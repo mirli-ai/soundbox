@@ -21,14 +21,13 @@ steuern. Kein Konto, keine Credits, funktioniert offline. MIT-lizenziert.
 
 <img src="../../site/public/product/app-studio.webp" alt="Das Mirli-Studio: ein Skript, verteilt auf drei Stimmen, über einer Timeline mit Erzählung, Dialog, Musikbett, Atmo und Soundeffekten auf fünf Spuren, daneben die Library" width="880">
 
-**Ansehen:** [30-Sekunden-Tour](https://mirli.app/media/soundbox-vibe.mp4) · [Unter der Haube](https://mirli.app/media/soundbox-tech.mp4) · [Agenten und MCP](https://mirli.app/media/soundbox-agents.mp4)
-
 </div>
 
-> Mirli hieß früher Soundbox. Das Repository, der Befehl `soundbox`, die
-> MCP-Tools `soundbox.*` und die Dateinamen der Installer behalten vorerst den
-> alten Namen. Die Umgebungsvariablen heißen `MIRLI_*`; die alten Namen
-> `SOUNDBOX_*` funktionieren weiterhin.
+> Mirli hieß früher Soundbox, und das Repository behält diesen Namen. Der Befehl
+> heißt `mirli` und die MCP-Tools heißen `mirli.*`; der alte Befehl `soundbox`
+> und die Tool-Namen `soundbox.*` funktionieren weiterhin. Die
+> Umgebungsvariablen heißen `MIRLI_*`; die alten Namen `SOUNDBOX_*`
+> funktionieren weiterhin.
 
 ## Funktionen
 
@@ -64,7 +63,7 @@ und andere Clients, drei Agent-Skills einschließlich eines kompletten
 Sound-Passes für Spiele, eine lokale HTTP-API und OpenAI-kompatible Routen
 `/v1/audio/speech` und `/v1/audio/transcriptions`.
 
-**Deins, auf deinem Rechner.** 65 Modelle im Katalog, vier davon verifiziert und
+**Deins, auf deinem Rechner.** 67 Modelle im Katalog, vier davon verifiziert und
 standardmäßig aktiv, jedes mit seiner Lizenz, die vor dem Download angezeigt
 wird. Alles liegt in einer SQLite-Datei und einem Ordner mit WAVs unter
 `~/.mirli`. Profile halten eine eigene Library pro Spiel oder Kunde. Wenn du
@@ -99,10 +98,10 @@ Die [Download-Seite](https://mirli.app/de/download/) wählt den Installer für d
 
 | Plattform | Installer |
 |---|---|
-| **Windows** 10 und 11 (x64) | [`Soundbox_x.y.z_x64-setup.exe`](https://mirli.app/de/download/) |
-| **macOS**, Apple Silicon | [`Soundbox_x.y.z_aarch64.dmg`](https://mirli.app/de/download/) |
-| **macOS**, Intel | [`Soundbox_x.y.z_x64.dmg`](https://mirli.app/de/download/) |
-| **Linux** x64 (glibc 2.35+) | [`Soundbox_x.y.z_amd64.AppImage` oder `.deb`](https://github.com/mirli-ai/soundbox/releases/latest) |
+| **Windows** 10 und 11 (x64) | [`Mirli_x.y.z_x64-setup.exe`](https://mirli.app/de/download/) |
+| **macOS**, Apple Silicon | [`Mirli_x.y.z_aarch64.dmg`](https://mirli.app/de/download/) |
+| **macOS**, Intel | [`Mirli_x.y.z_x64.dmg`](https://mirli.app/de/download/) |
+| **Linux** x64 (glibc 2.35+) | [`Mirli_x.y.z_amd64.AppImage` oder `.deb`](https://github.com/mirli-ai/soundbox/releases/latest) |
 
 Der Installer bringt seine eigene Runtime mit. Die Builds sind noch nicht
 signiert, deshalb musst du den ersten Start bestätigen ([wo](../../docs/DESKTOP.md#installation)).
@@ -164,7 +163,7 @@ aktiv:
 | **MiniMax Music 3** | Songs mit Text, etwa 10 GB VRAM | MiniMax-Music3 Community | ⚠️ Unter Bedingungen |
 
 <details>
-<summary><b>61 weitere im Katalog</b> · 45 Text-to-Speech, 6 Musik, 2 SFX, 4 Stem-Trennung, 4 Stimmkonvertierung</summary>
+<summary><b>63 weitere im Katalog</b> · 45 Text-to-Speech, 6 Musik, 2 SFX, 4 Stem-Trennung, 5 Stimmkonvertierung, 1 Transkription</summary>
 <br>
 
 | Art | Anzahl | Darunter |
@@ -173,7 +172,8 @@ aktiv:
 | Musik | 6 | ACE-Step 1.5 Base und XL, Stable Audio 3.0 Medium, HeartMuLa, MiniMax H3 |
 | Soundeffekte | 2 | MiDashengLM-Gen, ControlFoley |
 | Stem-Trennung | 4 | HTDemucs (4 und 6 Stems), BS-RoFormer, Mel-Band RoFormer |
-| Stimmkonvertierung | 4 | RVC, Seed-VC, MioCodec, MeanVC2 |
+| Stimmkonvertierung | 5 | RVC, Seed-VC (zwei Modelle), MioCodec, MeanVC2 |
+| Transkription | 1 | Qwen3-ASR |
 
 VibeVoice 1.5B, MiDashengLM-Gen, HTDemucs 6-Stem und Chatterbox Turbo wurden
 ebenfalls vollständig ausgeführt; der Rest gilt als nicht verifiziert, bis

@@ -21,12 +21,11 @@ vào game hoặc chat agent, hoặc để Claude Code, Cursor hay bất kỳ MCP
 
 <img src="../../site/public/product/app-studio.webp" alt="Studio của Mirli: một kịch bản phân vai cho ba giọng phía trên dòng thời gian, với lời dẫn, hội thoại, nhạc nền, âm nền và hiệu ứng âm thanh trên năm làn, cạnh đó là thư viện" width="880">
 
-**Xem:** [Giới thiệu 30 giây](https://mirli.app/media/soundbox-vibe.mp4) · [Bên trong](https://mirli.app/media/soundbox-tech.mp4) · [Agent và MCP](https://mirli.app/media/soundbox-agents.mp4)
-
 </div>
 
-> Mirli trước đây có tên là Soundbox. Kho mã, lệnh `soundbox`, các công cụ MCP
-> `soundbox.*` và tên file bộ cài tạm thời vẫn giữ tên cũ. Biến môi trường là
+> Mirli trước đây có tên là Soundbox, và kho mã vẫn giữ tên đó. Lệnh là `mirli`
+> và các công cụ MCP là `mirli.*`; lệnh cũ `soundbox` và tên công cụ
+> `soundbox.*` vẫn dùng được. Biến môi trường là
 > `MIRLI_*`; tên cũ `SOUNDBOX_*` vẫn dùng được.
 
 ## Tính năng
@@ -63,7 +62,7 @@ các client khác, ba agent skill trong đó có một skill làm trọn phần 
 game, một HTTP API cục bộ, và các route `/v1/audio/speech` và
 `/v1/audio/transcriptions` tương thích OpenAI.
 
-**Của bạn, trên máy của bạn.** 65 mô hình trong danh mục, bốn mô hình đã kiểm
+**Của bạn, trên máy của bạn.** 67 mô hình trong danh mục, bốn mô hình đã kiểm
 chứng và bật sẵn, mỗi mô hình đều hiện giấy phép trước khi tải. Mọi thứ nằm trong
 một file SQLite và một thư mục WAV trong `~/.mirli`. Hồ sơ (profile) giữ thư viện
 riêng cho từng game hoặc khách hàng. Nếu muốn dùng thêm mô hình trên đám mây,
@@ -97,10 +96,10 @@ bạn có thể dùng khóa ElevenLabs hoặc fal của riêng mình qua endpoin
 
 | Nền tảng | Bộ cài |
 |---|---|
-| **Windows** 10 và 11 (x64) | [`Soundbox_x.y.z_x64-setup.exe`](https://mirli.app/vi/download/) |
-| **macOS**, Apple silicon | [`Soundbox_x.y.z_aarch64.dmg`](https://mirli.app/vi/download/) |
-| **macOS**, Intel | [`Soundbox_x.y.z_x64.dmg`](https://mirli.app/vi/download/) |
-| **Linux** x64 (glibc 2.35+) | [`Soundbox_x.y.z_amd64.AppImage` hoặc `.deb`](https://github.com/mirli-ai/soundbox/releases/latest) |
+| **Windows** 10 và 11 (x64) | [`Mirli_x.y.z_x64-setup.exe`](https://mirli.app/vi/download/) |
+| **macOS**, Apple silicon | [`Mirli_x.y.z_aarch64.dmg`](https://mirli.app/vi/download/) |
+| **macOS**, Intel | [`Mirli_x.y.z_x64.dmg`](https://mirli.app/vi/download/) |
+| **Linux** x64 (glibc 2.35+) | [`Mirli_x.y.z_amd64.AppImage` hoặc `.deb`](https://github.com/mirli-ai/soundbox/releases/latest) |
 
 Bộ cài có sẵn runtime riêng. Các bản dựng chưa được ký số, nên lần mở đầu tiên
 sẽ yêu cầu bạn xác nhận ([ở đâu](../../docs/DESKTOP.md#installation)). Mở SFX, mô tả
@@ -161,7 +160,7 @@ không phải cài Python. Đã kiểm chứng đầy đủ và bật sẵn:
 | **MiniMax Music 3** | Bài hát có lời, khoảng 10 GB VRAM | MiniMax-Music3 Community | ⚠️ Có điều kiện |
 
 <details>
-<summary><b>Thêm 61 mô hình trong danh mục</b> · 45 chuyển văn bản thành giọng nói, 6 nhạc, 2 SFX, 4 tách stem, 4 chuyển đổi giọng</summary>
+<summary><b>Thêm 63 mô hình trong danh mục</b> · 45 chuyển văn bản thành giọng nói, 6 nhạc, 2 SFX, 4 tách stem, 5 chuyển đổi giọng, 1 chuyển giọng nói thành văn bản</summary>
 <br>
 
 | Loại | Số lượng | Gồm |
@@ -170,7 +169,8 @@ không phải cài Python. Đã kiểm chứng đầy đủ và bật sẵn:
 | Nhạc | 6 | ACE-Step 1.5 Base và XL, Stable Audio 3.0 Medium, HeartMuLa, MiniMax H3 |
 | Hiệu ứng âm thanh | 2 | MiDashengLM-Gen, ControlFoley |
 | Tách stem | 4 | HTDemucs (4 và 6 stem), BS-RoFormer, Mel-Band RoFormer |
-| Chuyển đổi giọng | 4 | RVC, Seed-VC, MioCodec, MeanVC2 |
+| Chuyển đổi giọng | 5 | RVC, Seed-VC (hai mô hình), MioCodec, MeanVC2 |
+| Chuyển giọng nói thành văn bản | 1 | Qwen3-ASR |
 
 VibeVoice 1.5B, MiDashengLM-Gen, HTDemucs 6-stem và Chatterbox Turbo cũng đã được
 chạy đầy đủ; số còn lại được đánh dấu chưa kiểm chứng cho đến khi có người báo

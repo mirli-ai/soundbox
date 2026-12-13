@@ -21,13 +21,12 @@
 
 <img src="../../site/public/product/app-studio.webp" alt="Mirli 스튜디오: 세 음성에 배정된 대본 아래로 내레이션, 대사, 음악 베드, 앰비언스, 효과음이 다섯 레인에 놓인 타임라인이 있고, 그 옆에 라이브러리가 있습니다" width="880">
 
-**영상:** [30초 투어](https://mirli.app/media/soundbox-vibe.mp4) · [내부 구조](https://mirli.app/media/soundbox-tech.mp4) · [에이전트와 MCP](https://mirli.app/media/soundbox-agents.mp4)
-
 </div>
 
-> Mirli의 예전 이름은 Soundbox입니다. 저장소, `soundbox` 명령어,
-> `soundbox.*` MCP 도구, 설치 파일 이름은 당분간 예전 이름을 씁니다.
-> 환경 변수는 `MIRLI_*`이며, 예전 `SOUNDBOX_*` 이름도 계속 작동합니다.
+> Mirli의 예전 이름은 Soundbox이며, 저장소는 그 이름을 그대로 씁니다.
+> 명령어는 `mirli`이고 MCP 도구는 `mirli.*`입니다. 예전 `soundbox` 명령어와
+> `soundbox.*` 도구 이름도 계속 작동합니다. 환경 변수는 `MIRLI_*`이며, 예전
+> `SOUNDBOX_*` 이름도 계속 작동합니다.
 
 ## 기능
 
@@ -62,7 +61,7 @@ MCP 서버, 게임 사운드 작업 전체를 맡는 스킬을 포함한 에이�
 HTTP API, 그리고 OpenAI 호환 `/v1/audio/speech`와
 `/v1/audio/transcriptions` 경로.
 
-**내 컴퓨터에서, 온전히 내 것.** 카탈로그에 모델 65개가 있고, 그중 네 개는
+**내 컴퓨터에서, 온전히 내 것.** 카탈로그에 모델 67개가 있고, 그중 네 개는
 검증을 마쳐 기본으로 켜져 있으며, 모두 다운로드 전에 라이선스를 보여 줍니다.
 모든 데이터는 `~/.mirli` 아래의 SQLite 파일 하나와 WAV 폴더에 있습니다.
 프로필을 쓰면 게임이나 고객마다 라이브러리를 따로 둘 수 있습니다. 호스팅
@@ -96,10 +95,10 @@ HTTP API, 그리고 OpenAI 호환 `/v1/audio/speech`와
 
 | 플랫폼 | 설치 프로그램 |
 |---|---|
-| **Windows** 10 및 11(x64) | [`Soundbox_x.y.z_x64-setup.exe`](https://mirli.app/ko/download/) |
-| **macOS**, Apple silicon | [`Soundbox_x.y.z_aarch64.dmg`](https://mirli.app/ko/download/) |
-| **macOS**, Intel | [`Soundbox_x.y.z_x64.dmg`](https://mirli.app/ko/download/) |
-| **Linux** x64(glibc 2.35+) | [`Soundbox_x.y.z_amd64.AppImage` 또는 `.deb`](https://github.com/mirli-ai/soundbox/releases/latest) |
+| **Windows** 10 및 11(x64) | [`Mirli_x.y.z_x64-setup.exe`](https://mirli.app/ko/download/) |
+| **macOS**, Apple silicon | [`Mirli_x.y.z_aarch64.dmg`](https://mirli.app/ko/download/) |
+| **macOS**, Intel | [`Mirli_x.y.z_x64.dmg`](https://mirli.app/ko/download/) |
+| **Linux** x64(glibc 2.35+) | [`Mirli_x.y.z_amd64.AppImage` 또는 `.deb`](https://github.com/mirli-ai/soundbox/releases/latest) |
 
 설치 프로그램에는 자체 런타임이 들어 있습니다. 빌드에 아직 서명이 없어서 처음
 실행할 때 확인을 요청합니다([어디서?](../../docs/DESKTOP.md#installation)). SFX를 열고
@@ -159,7 +158,7 @@ Python을 설정할 필요가 없습니다. 처음부터 끝까지 검증되어 
 | **MiniMax Music 3** | 가사가 있는 노래, VRAM 약 10 GB | MiniMax-Music3 Community | ⚠️ 조건부 |
 
 <details>
-<summary><b>카탈로그의 모델 61개 더 보기</b> · 텍스트 음성 변환 45개, 음악 6개, 효과음 2개, 스템 분리 4개, 음성 변환 4개</summary>
+<summary><b>카탈로그의 모델 63개 더 보기</b> · 텍스트 음성 변환 45개, 음악 6개, 효과음 2개, 스템 분리 4개, 음성 변환 5개, 음성 인식 1개</summary>
 <br>
 
 | 종류 | 개수 | 포함 모델 |
@@ -168,7 +167,8 @@ Python을 설정할 필요가 없습니다. 처음부터 끝까지 검증되어 
 | 음악 | 6 | ACE-Step 1.5 Base 및 XL, Stable Audio 3.0 Medium, HeartMuLa, MiniMax H3 |
 | 효과음 | 2 | MiDashengLM-Gen, ControlFoley |
 | 스템 분리 | 4 | HTDemucs(4스템, 6스템), BS-RoFormer, Mel-Band RoFormer |
-| 음성 변환 | 4 | RVC, Seed-VC, MioCodec, MeanVC2 |
+| 음성 변환 | 5 | RVC, Seed-VC(모델 두 개), MioCodec, MeanVC2 |
+| 음성 인식 | 1 | Qwen3-ASR |
 
 VibeVoice 1.5B, MiDashengLM-Gen, HTDemucs 6스템, Chatterbox Turbo도 처음부터
 끝까지 실행해 봤습니다. 나머지는 누군가 결과를 알려 줄 때까지 미검증으로

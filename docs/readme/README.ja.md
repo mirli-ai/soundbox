@@ -17,11 +17,9 @@ AI による効果音の生成、作曲と歌の生成、音声合成、ボイ�
 
 <img src="../../site/public/product/app-studio.webp" alt="Mirli のスタジオ: 3 人の声に割り当てた台本の下に、ナレーション、セリフ、音楽、環境音、効果音が 5 つのレーンに並ぶタイムライン。隣にライブラリ" width="880">
 
-**動画:** [30 秒ツアー](https://mirli.app/media/soundbox-vibe.mp4) · [仕組み](https://mirli.app/media/soundbox-tech.mp4) · [エージェントと MCP](https://mirli.app/media/soundbox-agents.mp4)
-
 </div>
 
-> Mirli の旧名は Soundbox です。リポジトリ、`soundbox` コマンド、`soundbox.*` の MCP ツール、インストーラーのファイル名は当面、旧名のままです。環境変数は `MIRLI_*` で、旧名の `SOUNDBOX_*` も引き続き使えます。
+> Mirli の旧名は Soundbox で、リポジトリはその名前のままです。コマンドは `mirli`、MCP ツールは `mirli.*` です。旧来の `soundbox` コマンドと `soundbox.*` のツール名も引き続き使えます。環境変数は `MIRLI_*` で、旧名の `SOUNDBOX_*` も引き続き使えます。
 
 ## 機能
 
@@ -39,7 +37,7 @@ AI による効果音の生成、作曲と歌の生成、音声合成、ボイ�
 
 **エージェント、MCP、API。** Claude Code、Cursor などのクライアント向けに 27 のツールを備えた MCP サーバー、ゲームの効果音を一通り作るものを含む 3 つのエージェントスキル、ローカルの HTTP API、そして OpenAI 互換の `/v1/audio/speech` と `/v1/audio/transcriptions` のルートがあります。
 
-**すべてがあなたのマシンに。** カタログには 65 のモデルがあり、うち 4 つは検証済みで最初から有効です。どれもダウンロード前にライセンスが表示されます。データはすべて `~/.mirli` 以下の SQLite ファイル 1 つと WAV のフォルダーに収まります。プロファイルを使えば、ゲームやクライアントごとに別々のライブラリを持てます。クラウドのモデルも使いたい場合は、カスタムエンドポイントで自分の ElevenLabs や fal のキーを使えます。
+**すべてがあなたのマシンに。** カタログには 67 のモデルがあり、うち 4 つは検証済みで最初から有効です。どれもダウンロード前にライセンスが表示されます。データはすべて `~/.mirli` 以下の SQLite ファイル 1 つと WAV のフォルダーに収まります。プロファイルを使えば、ゲームやクライアントごとに別々のライブラリを持てます。クラウドのモデルも使いたい場合は、カスタムエンドポイントで自分の ElevenLabs や fal のキーを使えます。
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="site/public/product/app-dashboard-light.webp">
@@ -69,10 +67,10 @@ AI による効果音の生成、作曲と歌の生成、音声合成、ボイ�
 
 | プラットフォーム | インストーラー |
 |---|---|
-| **Windows** 10 / 11 (x64) | [`Soundbox_x.y.z_x64-setup.exe`](https://mirli.app/ja/download/) |
-| **macOS**、Apple シリコン | [`Soundbox_x.y.z_aarch64.dmg`](https://mirli.app/ja/download/) |
-| **macOS**、Intel | [`Soundbox_x.y.z_x64.dmg`](https://mirli.app/ja/download/) |
-| **Linux** x64 (glibc 2.35 以降) | [`Soundbox_x.y.z_amd64.AppImage` または `.deb`](https://github.com/mirli-ai/soundbox/releases/latest) |
+| **Windows** 10 / 11 (x64) | [`Mirli_x.y.z_x64-setup.exe`](https://mirli.app/ja/download/) |
+| **macOS**、Apple シリコン | [`Mirli_x.y.z_aarch64.dmg`](https://mirli.app/ja/download/) |
+| **macOS**、Intel | [`Mirli_x.y.z_x64.dmg`](https://mirli.app/ja/download/) |
+| **Linux** x64 (glibc 2.35 以降) | [`Mirli_x.y.z_amd64.AppImage` または `.deb`](https://github.com/mirli-ai/soundbox/releases/latest) |
 
 インストーラーには必要なランタイムが含まれています。ビルドにはまだ署名がないため、初回起動時に確認を求められます ([詳しく](../../docs/DESKTOP.md#installation))。SFX を開き、素材、動作、空間を書いて生成してください。最初のモデルは選んだときにダウンロードされ、その前にライセンスが表示されます。
 
@@ -120,7 +118,7 @@ Cursor などの MCP クライアントでは `{ "type": "http", "url": "http://
 | **MiniMax Music 3** | 歌詞付きの歌、VRAM 約 10 GB | MiniMax-Music3 Community | ⚠️ 条件付き |
 
 <details>
-<summary><b>カタログにはさらに 61 モデル</b> · 音声合成 45、音楽 6、効果音 2、ステム分離 4、声質変換 4</summary>
+<summary><b>カタログにはさらに 63 モデル</b> · 音声合成 45、音楽 6、効果音 2、ステム分離 4、声質変換 5、文字起こし 1</summary>
 <br>
 
 | 種類 | 数 | 主なモデル |
@@ -129,7 +127,8 @@ Cursor などの MCP クライアントでは `{ "type": "http", "url": "http://
 | 音楽 | 6 | ACE-Step 1.5 Base と XL、Stable Audio 3.0 Medium、HeartMuLa、MiniMax H3 |
 | 効果音 | 2 | MiDashengLM-Gen、ControlFoley |
 | ステム分離 | 4 | HTDemucs (4 ステムと 6 ステム)、BS-RoFormer、Mel-Band RoFormer |
-| 声質変換 | 4 | RVC、Seed-VC、MioCodec、MeanVC2 |
+| 声質変換 | 5 | RVC、Seed-VC (2 モデル)、MioCodec、MeanVC2 |
+| 文字起こし | 1 | Qwen3-ASR |
 
 VibeVoice 1.5B、MiDashengLM-Gen、HTDemucs 6 ステム、Chatterbox Turbo もエンドツーエンドで実行済みです。それ以外は、誰かから報告があるまで未検証と表示しています。2026 年 10 月に追加した 19 モデルには audio.cpp 0.9.2 以降が必要です (`mirli model install audiocpp` で最新版を取得できます)。
 

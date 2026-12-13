@@ -21,12 +21,11 @@ Claude Code أو Cursor أو أي وكيل MCP يتولى القيادة. بلا
 
 <img src="../../site/public/product/app-studio.webp" alt="استوديو Mirli: سيناريو موزّع على ثلاثة أصوات فوق خط زمني فيه سرد وحوار وخلفية موسيقية وأجواء محيطة ومؤثرات صوتية على خمسة مسارات، والمكتبة بجانبه" width="880">
 
-**شاهد:** [جولة في 30 ثانية](https://mirli.app/media/soundbox-vibe.mp4) · [ما تحت الغطاء](https://mirli.app/media/soundbox-tech.mp4) · [الوكلاء و MCP](https://mirli.app/media/soundbox-agents.mp4)
-
 </div>
 
-> كان اسم Mirli سابقًا Soundbox. ويحتفظ المستودع والأمر `soundbox` وأدوات MCP
-> ‏`soundbox.*` وأسماء ملفات المثبّت بالاسم القديم حاليًا.
+> كان اسم Mirli سابقًا Soundbox، وما زال المستودع يحمل ذلك الاسم. الأمر هو
+> `mirli` وأدوات MCP هي `mirli.*`، والأمر القديم `soundbox` وأسماء الأدوات
+> `soundbox.*` ما زالت تعمل.
 > متغيرات البيئة هي `MIRLI_*`، والأسماء القديمة `SOUNDBOX_*` ما زالت تعمل.
 
 ## الميزات
@@ -62,7 +61,7 @@ Chatterbox و IndexTTS 2 و Fish Audio S2 Pro. استنسخ صوتًا من خم
 HTTP API محلية، ومسارات `/v1/audio/speech` و
 `/v1/audio/transcriptions` متوافقة مع OpenAI.
 
-**ملكك، على جهازك.** 65 نموذجًا في الكتالوج، أربعة منها متحقق منها ومفعّلة
+**ملكك، على جهازك.** 67 نموذجًا في الكتالوج، أربعة منها متحقق منها ومفعّلة
 افتراضيًا، ويُعرض ترخيص كل منها قبل التنزيل. كل شيء محفوظ في ملف
 SQLite واحد ومجلد من ملفات WAV داخل `~/.mirli`. والملفات الشخصية تحفظ مكتبة
 منفصلة لكل لعبة أو عميل. وإن أردت نموذجًا مستضافًا أيضًا، فاستخدم مفتاحك الخاص لـElevenLabs أو fal
@@ -96,10 +95,10 @@ SQLite واحد ومجلد من ملفات WAV داخل `~/.mirli`. والملف
 
 | النظام | المثبّت |
 |---|---|
-| **Windows** 10 و 11 (x64) | [`Soundbox_x.y.z_x64-setup.exe`](https://mirli.app/ar/download/) |
-| **macOS**، Apple silicon | [`Soundbox_x.y.z_aarch64.dmg`](https://mirli.app/ar/download/) |
-| **macOS**، Intel | [`Soundbox_x.y.z_x64.dmg`](https://mirli.app/ar/download/) |
-| **Linux** x64 (glibc 2.35+) | [`Soundbox_x.y.z_amd64.AppImage` أو `.deb`](https://github.com/mirli-ai/soundbox/releases/latest) |
+| **Windows** 10 و 11 (x64) | [`Mirli_x.y.z_x64-setup.exe`](https://mirli.app/ar/download/) |
+| **macOS**، Apple silicon | [`Mirli_x.y.z_aarch64.dmg`](https://mirli.app/ar/download/) |
+| **macOS**، Intel | [`Mirli_x.y.z_x64.dmg`](https://mirli.app/ar/download/) |
+| **Linux** x64 (glibc 2.35+) | [`Mirli_x.y.z_amd64.AppImage` أو `.deb`](https://github.com/mirli-ai/soundbox/releases/latest) |
 
 يحمل المثبّت بيئة التشغيل الخاصة به. الإصدارات غير موقّعة بعد، لذا يطلب منك
 التشغيل الأول التأكيد ([أين](../../docs/DESKTOP.md#installation)). افتح
@@ -158,7 +157,7 @@ claude mcp add --transport http mirli http://127.0.0.1:17494/mcp
 | **MiniMax Music 3** | أغانٍ بكلمات، ويحتاج نحو 10 GB من VRAM | MiniMax-Music3 Community | ⚠️ مشروط |
 
 <details>
-<summary><b>61 نموذجًا آخر في الكتالوج</b> · 45 لتحويل النص إلى كلام، و6 للموسيقى، و2 للمؤثرات الصوتية، و4 لفصل المكوّنات، و4 لتحويل الصوت</summary>
+<summary><b>63 نموذجًا آخر في الكتالوج</b> · 45 لتحويل النص إلى كلام، و6 للموسيقى، و2 للمؤثرات الصوتية، و4 لفصل المكوّنات، و5 لتحويل الصوت، و1 لتحويل الكلام إلى نص</summary>
 <br>
 
 | النوع | العدد | يشمل |
@@ -167,7 +166,8 @@ claude mcp add --transport http mirli http://127.0.0.1:17494/mcp
 | الموسيقى | 6 | ACE-Step 1.5 Base و XL، و Stable Audio 3.0 Medium، و HeartMuLa، و MiniMax H3 |
 | المؤثرات الصوتية | 2 | MiDashengLM-Gen، ControlFoley |
 | فصل المكوّنات | 4 | HTDemucs (بأربعة مكوّنات وستة)، BS-RoFormer، Mel-Band RoFormer |
-| تحويل الصوت | 4 | RVC، Seed-VC، MioCodec، MeanVC2 |
+| تحويل الصوت | 5 | RVC، Seed-VC (نموذجان)، MioCodec، MeanVC2 |
+| تحويل الكلام إلى نص | 1 | Qwen3-ASR |
 
 شُغّلت أيضًا VibeVoice 1.5B و MiDashengLM-Gen و HTDemucs 6-stem و Chatterbox Turbo
 بالكامل، أما البقية فمعلَّمة بأنها غير متحقق منها حتى يرسل أحدٌ تقريرًا. والنماذج

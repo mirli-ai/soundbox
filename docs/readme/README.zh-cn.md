@@ -17,11 +17,9 @@
 
 <img src="../../site/public/product/app-studio.webp" alt="Mirli Studio：剧本分配给三个声音，下方的时间线上有五条轨道，分别是旁白、对白、背景音乐、环境音和音效，旁边是音频库" width="880">
 
-**观看：** [30 秒导览](https://mirli.app/media/soundbox-vibe.mp4) · [幕后原理](https://mirli.app/media/soundbox-tech.mp4) · [智能体与 MCP](https://mirli.app/media/soundbox-agents.mp4)
-
 </div>
 
-> Mirli 的前身是 Soundbox。仓库、`soundbox` 命令、`soundbox.*` MCP 工具和安装包文件名暂时还沿用旧名。环境变量是 `MIRLI_*`；旧的 `SOUNDBOX_*` 名称仍然有效。
+> Mirli 的前身是 Soundbox，仓库仍沿用这个名字。命令是 `mirli`，MCP 工具是 `mirli.*`；旧的 `soundbox` 命令和 `soundbox.*` 工具名仍然有效。环境变量是 `MIRLI_*`；旧的 `SOUNDBOX_*` 名称仍然有效。
 
 ## 功能
 
@@ -39,7 +37,7 @@
 
 **智能体、MCP 和 API。** 一个带有 27 个工具的 MCP 服务器，支持 Claude Code、Cursor 和其他客户端；三个智能体技能，其中一个能完成整套游戏音效；一个本地 HTTP API；以及兼容 OpenAI 的 `/v1/audio/speech` 和 `/v1/audio/transcriptions` 路由。
 
-**属于你，在你的电脑上。** 目录中有 65 个模型，其中四个经过验证并默认启用，每个在下载前都会显示许可证。所有内容都保存在 `~/.mirli` 下的一个 SQLite 文件和一个 WAV 文件夹里。配置文件可以为每个游戏或客户分别保存音频库。如果你也想用托管模型，可以通过自定义端点接入你自己的 ElevenLabs 或 fal 密钥。
+**属于你，在你的电脑上。** 目录中有 67 个模型，其中四个经过验证并默认启用，每个在下载前都会显示许可证。所有内容都保存在 `~/.mirli` 下的一个 SQLite 文件和一个 WAV 文件夹里。配置文件可以为每个游戏或客户分别保存音频库。如果你也想用托管模型，可以通过自定义端点接入你自己的 ElevenLabs 或 fal 密钥。
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="site/public/product/app-dashboard-light.webp">
@@ -69,10 +67,10 @@
 
 | 平台 | 安装包 |
 |---|---|
-| **Windows** 10 和 11（x64） | [`Soundbox_x.y.z_x64-setup.exe`](https://mirli.app/zh-cn/download/) |
-| **macOS**，Apple 芯片 | [`Soundbox_x.y.z_aarch64.dmg`](https://mirli.app/zh-cn/download/) |
-| **macOS**，Intel | [`Soundbox_x.y.z_x64.dmg`](https://mirli.app/zh-cn/download/) |
-| **Linux** x64（glibc 2.35+） | [`Soundbox_x.y.z_amd64.AppImage` 或 `.deb`](https://github.com/mirli-ai/soundbox/releases/latest) |
+| **Windows** 10 和 11（x64） | [`Mirli_x.y.z_x64-setup.exe`](https://mirli.app/zh-cn/download/) |
+| **macOS**，Apple 芯片 | [`Mirli_x.y.z_aarch64.dmg`](https://mirli.app/zh-cn/download/) |
+| **macOS**，Intel | [`Mirli_x.y.z_x64.dmg`](https://mirli.app/zh-cn/download/) |
+| **Linux** x64（glibc 2.35+） | [`Mirli_x.y.z_amd64.AppImage` 或 `.deb`](https://github.com/mirli-ai/soundbox/releases/latest) |
 
 安装包自带运行时。安装包目前还没有签名，所以首次启动时需要你确认（[在哪里确认](../../docs/DESKTOP.md#installation)）。打开 SFX，描述材质、动作和空间，然后生成：第一个模型会在你选择时下载，下载前会先显示它的许可证。
 
@@ -120,7 +118,7 @@ Cursor 和其他 MCP 客户端使用 `{ "type": "http", "url": "http://127.0.0.1
 | **MiniMax Music 3** | 带歌词的歌曲，约需 10 GB 显存 | MiniMax-Music3 Community | ⚠️ 有条件 |
 
 <details>
-<summary><b>目录中另有 61 个</b> · 45 个文本转语音、6 个音乐、2 个音效、4 个音轨分离、4 个声音转换</summary>
+<summary><b>目录中另有 63 个</b> · 45 个文本转语音、6 个音乐、2 个音效、4 个音轨分离、5 个声音转换、1 个语音转写</summary>
 <br>
 
 | 类型 | 数量 | 包括 |
@@ -129,7 +127,8 @@ Cursor 和其他 MCP 客户端使用 `{ "type": "http", "url": "http://127.0.0.1
 | 音乐 | 6 | ACE-Step 1.5 Base 和 XL、Stable Audio 3.0 Medium、HeartMuLa、MiniMax H3 |
 | 音效 | 2 | MiDashengLM-Gen、ControlFoley |
 | 音轨分离 | 4 | HTDemucs（4 轨和 6 轨）、BS-RoFormer、Mel-Band RoFormer |
-| 声音转换 | 4 | RVC、Seed-VC、MioCodec、MeanVC2 |
+| 声音转换 | 5 | RVC、Seed-VC（两个模型）、MioCodec、MeanVC2 |
+| 语音转写 | 1 | Qwen3-ASR |
 
 VibeVoice 1.5B、MiDashengLM-Gen、HTDemucs 6 轨和 Chatterbox Turbo 也已端到端运行过；其余的在有人反馈之前都标记为未验证。2026 年 10 月新增的 19 个模型需要 audio.cpp 0.9.2 或更新版本（`mirli model install audiocpp` 会获取最新版）。
 

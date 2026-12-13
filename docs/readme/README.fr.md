@@ -22,14 +22,13 @@ piloter. Sans compte, sans crédits, fonctionne hors ligne. Sous licence MIT.
 
 <img src="../../site/public/product/app-studio.webp" alt="Le studio Mirli : un script réparti entre trois voix au-dessus d'une timeline avec narration, dialogues, fond musical, ambiance et effets sonores sur cinq pistes, et la bibliothèque à côté" width="880">
 
-**Regarder :** [Visite en 30 secondes](https://mirli.app/media/soundbox-vibe.mp4) · [Sous le capot](https://mirli.app/media/soundbox-tech.mp4) · [Agents et MCP](https://mirli.app/media/soundbox-agents.mp4)
-
 </div>
 
-> Mirli s'appelait auparavant Soundbox. Le dépôt, la commande `soundbox`, les
-> outils MCP `soundbox.*` et les noms des fichiers d'installation gardent l'ancien
-> nom pour l'instant. Les variables d'environnement sont `MIRLI_*` ; les anciens
-> noms `SOUNDBOX_*` fonctionnent toujours.
+> Mirli s'appelait auparavant Soundbox, et le dépôt garde ce nom. La commande
+> est `mirli` et les outils MCP sont `mirli.*` ; l'ancienne commande `soundbox`
+> et les noms d'outils `soundbox.*` fonctionnent toujours. Les variables
+> d'environnement sont `MIRLI_*` ; les anciens noms `SOUNDBOX_*` fonctionnent
+> toujours.
 
 ## Fonctionnalités
 
@@ -68,7 +67,7 @@ et d'autres clients, trois skills d'agent dont une passe sonore complète pour u
 jeu, une API HTTP locale, et des routes `/v1/audio/speech` et
 `/v1/audio/transcriptions` compatibles OpenAI.
 
-**À vous, sur votre machine.** 65 modèles au catalogue, dont quatre vérifiés et
+**À vous, sur votre machine.** 67 modèles au catalogue, dont quatre vérifiés et
 activés par défaut, chacun avec sa licence affichée avant le téléchargement. Tout
 tient dans un fichier SQLite et un dossier de WAV sous `~/.mirli`. Les profils
 gardent une bibliothèque séparée par jeu ou par client. Apportez votre propre clé
@@ -103,10 +102,10 @@ La [page de téléchargement](https://mirli.app/fr/download/) choisit l'installa
 
 | Plateforme | Installateur |
 |---|---|
-| **Windows** 10 et 11 (x64) | [`Soundbox_x.y.z_x64-setup.exe`](https://mirli.app/fr/download/) |
-| **macOS**, Apple silicon | [`Soundbox_x.y.z_aarch64.dmg`](https://mirli.app/fr/download/) |
-| **macOS**, Intel | [`Soundbox_x.y.z_x64.dmg`](https://mirli.app/fr/download/) |
-| **Linux** x64 (glibc 2.35+) | [`Soundbox_x.y.z_amd64.AppImage` ou `.deb`](https://github.com/mirli-ai/soundbox/releases/latest) |
+| **Windows** 10 et 11 (x64) | [`Mirli_x.y.z_x64-setup.exe`](https://mirli.app/fr/download/) |
+| **macOS**, Apple silicon | [`Mirli_x.y.z_aarch64.dmg`](https://mirli.app/fr/download/) |
+| **macOS**, Intel | [`Mirli_x.y.z_x64.dmg`](https://mirli.app/fr/download/) |
+| **Linux** x64 (glibc 2.35+) | [`Mirli_x.y.z_amd64.AppImage` ou `.deb`](https://github.com/mirli-ai/soundbox/releases/latest) |
 
 L'installateur embarque son propre runtime. Les builds ne sont pas encore
 signés : au premier lancement, il vous sera demandé de confirmer
@@ -169,7 +168,7 @@ n'y a pas de Python à installer. Vérifiés de bout en bout et activés par dé
 | **MiniMax Music 3** | Chansons avec paroles, environ 10 Go de VRAM | MiniMax-Music3 Community | ⚠️ Sous conditions |
 
 <details>
-<summary><b>61 autres au catalogue</b> · 45 de synthèse vocale, 6 de musique, 2 d'effets sonores, 4 de séparation de stems, 4 de conversion de voix</summary>
+<summary><b>63 autres au catalogue</b> · 45 de synthèse vocale, 6 de musique, 2 d'effets sonores, 4 de séparation de stems, 5 de conversion de voix, 1 de transcription</summary>
 <br>
 
 | Type | Nombre | Comprend |
@@ -178,7 +177,8 @@ n'y a pas de Python à installer. Vérifiés de bout en bout et activés par dé
 | Musique | 6 | ACE-Step 1.5 Base et XL, Stable Audio 3.0 Medium, HeartMuLa, MiniMax H3 |
 | Effets sonores | 2 | MiDashengLM-Gen, ControlFoley |
 | Séparation de stems | 4 | HTDemucs (4 et 6 stems), BS-RoFormer, Mel-Band RoFormer |
-| Conversion de voix | 4 | RVC, Seed-VC, MioCodec, MeanVC2 |
+| Conversion de voix | 5 | RVC, Seed-VC (deux modèles), MioCodec, MeanVC2 |
+| Transcription | 1 | Qwen3-ASR |
 
 VibeVoice 1.5B, MiDashengLM-Gen, HTDemucs 6 stems et Chatterbox Turbo ont aussi
 été testés de bout en bout ; les autres restent marqués non vérifiés jusqu'à ce

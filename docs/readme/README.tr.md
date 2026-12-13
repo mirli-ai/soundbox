@@ -22,13 +22,12 @@ herhangi bir MCP ajanının onu yönetmesine izin verin. Hesap yok, kredi yok,
 
 <img src="../../site/public/product/app-studio.webp" alt="Mirli stüdyosu: üç sese dağıtılmış bir senaryo, altında beş kanalda anlatım, diyalog, müzik altyapısı, ortam sesi ve ses efektleri olan bir zaman çizelgesi ve yanında kitaplık" width="880">
 
-**İzleyin:** [30 saniyelik tur](https://mirli.app/media/soundbox-vibe.mp4) · [Perde arkası](https://mirli.app/media/soundbox-tech.mp4) · [Ajanlar ve MCP](https://mirli.app/media/soundbox-agents.mp4)
-
 </div>
 
-> Mirli'nin eski adı Soundbox'tı. Depo, `soundbox` komutu, `soundbox.*` MCP
-> araçları ve yükleyici dosya adları şimdilik eski adı taşıyor. Ortam
-> değişkenleri `MIRLI_*`; eski `SOUNDBOX_*` adları hâlâ çalışır.
+> Mirli'nin eski adı Soundbox'tı ve depo bu adı koruyor. Komut `mirli`, MCP
+> araçları da `mirli.*`; eski `soundbox` komutu ve `soundbox.*` araç adları
+> hâlâ çalışır. Ortam değişkenleri `MIRLI_*`; eski `SOUNDBOX_*` adları hâlâ
+> çalışır.
 
 ## Özellikler
 
@@ -64,7 +63,7 @@ bir MCP sunucusu, eksiksiz bir oyun ses geçişi de dahil üç ajan becerisi, ye
 bir HTTP API ve OpenAI uyumlu `/v1/audio/speech` ve
 `/v1/audio/transcriptions` rotaları.
 
-**Sizin, kendi bilgisayarınızda.** Katalogda 65 model; dördü doğrulanmış ve
+**Sizin, kendi bilgisayarınızda.** Katalogda 67 model; dördü doğrulanmış ve
 varsayılan olarak açık, her birinin lisansı indirmeden önce gösterilir. Her şey
 `~/.mirli` altındaki tek bir SQLite dosyasında ve bir WAV klasöründe durur.
 Profiller her oyun ya da müşteri için ayrı bir kitaplık tutar. Barındırılan bir
@@ -99,10 +98,10 @@ kullanabilirsiniz.
 
 | Platform | Yükleyici |
 |---|---|
-| **Windows** 10 ve 11 (x64) | [`Soundbox_x.y.z_x64-setup.exe`](https://mirli.app/tr/download/) |
-| **macOS**, Apple silicon | [`Soundbox_x.y.z_aarch64.dmg`](https://mirli.app/tr/download/) |
-| **macOS**, Intel | [`Soundbox_x.y.z_x64.dmg`](https://mirli.app/tr/download/) |
-| **Linux** x64 (glibc 2.35+) | [`Soundbox_x.y.z_amd64.AppImage` ya da `.deb`](https://github.com/mirli-ai/soundbox/releases/latest) |
+| **Windows** 10 ve 11 (x64) | [`Mirli_x.y.z_x64-setup.exe`](https://mirli.app/tr/download/) |
+| **macOS**, Apple silicon | [`Mirli_x.y.z_aarch64.dmg`](https://mirli.app/tr/download/) |
+| **macOS**, Intel | [`Mirli_x.y.z_x64.dmg`](https://mirli.app/tr/download/) |
+| **Linux** x64 (glibc 2.35+) | [`Mirli_x.y.z_amd64.AppImage` ya da `.deb`](https://github.com/mirli-ai/soundbox/releases/latest) |
 
 Yükleyici kendi çalışma ortamını içinde taşır. Sürümler henüz imzalı değil, bu
 yüzden ilk açılışta onay istenir ([nerede](../../docs/DESKTOP.md#installation)). SFX'i
@@ -164,7 +163,7 @@ varsayılan olarak açık olanlar:
 | **MiniMax Music 3** | Sözlü şarkılar, yaklaşık 10 GB VRAM | MiniMax-Music3 Community | ⚠️ Koşullu |
 
 <details>
-<summary><b>Katalogda 61 model daha</b> · 45 metin okuma, 6 müzik, 2 SFX, 4 stem ayırma, 4 ses dönüştürme</summary>
+<summary><b>Katalogda 63 model daha</b> · 45 metin okuma, 6 müzik, 2 SFX, 4 stem ayırma, 5 ses dönüştürme, 1 transkripsiyon</summary>
 <br>
 
 | Tür | Sayı | Bunlar arasında |
@@ -173,7 +172,8 @@ varsayılan olarak açık olanlar:
 | Müzik | 6 | ACE-Step 1.5 Base ve XL, Stable Audio 3.0 Medium, HeartMuLa, MiniMax H3 |
 | Ses efektleri | 2 | MiDashengLM-Gen, ControlFoley |
 | Stem ayırma | 4 | HTDemucs (4 ve 6 stem), BS-RoFormer, Mel-Band RoFormer |
-| Ses dönüştürme | 4 | RVC, Seed-VC, MioCodec, MeanVC2 |
+| Ses dönüştürme | 5 | RVC, Seed-VC (iki model), MioCodec, MeanVC2 |
+| Transkripsiyon | 1 | Qwen3-ASR |
 
 VibeVoice 1.5B, MiDashengLM-Gen, HTDemucs 6-stem ve Chatterbox Turbo da baştan
 sona çalıştırıldı; geri kalanı biri geri bildirim verene kadar doğrulanmamış

@@ -21,12 +21,11 @@ Tanpa akun, tanpa kredit, bisa offline. Berlisensi MIT.
 
 <img src="../../site/public/product/app-studio.webp" alt="Studio Mirli: naskah yang dibagikan ke tiga suara, di atas timeline berisi narasi, dialog, musik latar, ambience, dan efek suara di lima jalur, dengan library di sampingnya" width="880">
 
-**Tonton:** [Tur 30 detik](https://mirli.app/media/soundbox-vibe.mp4) · [Di balik layar](https://mirli.app/media/soundbox-tech.mp4) · [Agen dan MCP](https://mirli.app/media/soundbox-agents.mp4)
-
 </div>
 
-> Mirli dulunya bernama Soundbox. Repositori, perintah `soundbox`, tool MCP
-> `soundbox.*`, dan nama file installer untuk sementara masih memakai nama lama.
+> Mirli dulunya bernama Soundbox, dan repositorinya tetap memakai nama itu.
+> Perintahnya `mirli` dan tool MCP-nya `mirli.*`; perintah lama `soundbox` dan
+> nama tool `soundbox.*` masih berfungsi.
 > Variabel lingkungannya `MIRLI_*`; nama lama `SOUNDBOX_*` masih berfungsi.
 
 ## Fitur
@@ -62,7 +61,7 @@ dan klien lain, tiga skill agen termasuk sound pass lengkap untuk game, HTTP API
 lokal, serta route `/v1/audio/speech` dan `/v1/audio/transcriptions` yang
 kompatibel dengan OpenAI.
 
-**Milik Anda, di komputer Anda.** 65 model di katalog, empat sudah terverifikasi
+**Milik Anda, di komputer Anda.** 67 model di katalog, empat sudah terverifikasi
 dan aktif secara default, masing-masing dengan lisensi yang ditampilkan sebelum
 diunduh. Semuanya tersimpan dalam satu file SQLite dan satu folder WAV di
 `~/.mirli`. Profil memisahkan library per game atau klien. Pakai kunci
@@ -97,10 +96,10 @@ memakai model hosted.
 
 | Platform | Installer |
 |---|---|
-| **Windows** 10 dan 11 (x64) | [`Soundbox_x.y.z_x64-setup.exe`](https://mirli.app/id/download/) |
-| **macOS**, Apple silicon | [`Soundbox_x.y.z_aarch64.dmg`](https://mirli.app/id/download/) |
-| **macOS**, Intel | [`Soundbox_x.y.z_x64.dmg`](https://mirli.app/id/download/) |
-| **Linux** x64 (glibc 2.35+) | [`Soundbox_x.y.z_amd64.AppImage` atau `.deb`](https://github.com/mirli-ai/soundbox/releases/latest) |
+| **Windows** 10 dan 11 (x64) | [`Mirli_x.y.z_x64-setup.exe`](https://mirli.app/id/download/) |
+| **macOS**, Apple silicon | [`Mirli_x.y.z_aarch64.dmg`](https://mirli.app/id/download/) |
+| **macOS**, Intel | [`Mirli_x.y.z_x64.dmg`](https://mirli.app/id/download/) |
+| **Linux** x64 (glibc 2.35+) | [`Mirli_x.y.z_amd64.AppImage` atau `.deb`](https://github.com/mirli-ai/soundbox/releases/latest) |
 
 Installer sudah membawa runtime sendiri. Build-nya belum ditandatangani, jadi
 saat pertama dibuka Anda akan diminta konfirmasi ([di mana](../../docs/DESKTOP.md#installation)).
@@ -162,7 +161,7 @@ akhir dan aktif secara default:
 | **MiniMax Music 3** | Lagu berlirik, VRAM sekitar 10 GB | MiniMax-Music3 Community | ⚠️ Bersyarat |
 
 <details>
-<summary><b>61 model lain di katalog</b> · 45 text-to-speech, 6 musik, 2 SFX, 4 pemisahan stem, 4 konversi suara</summary>
+<summary><b>63 model lain di katalog</b> · 45 text-to-speech, 6 musik, 2 SFX, 4 pemisahan stem, 5 konversi suara, 1 transkripsi</summary>
 <br>
 
 | Jenis | Jumlah | Termasuk |
@@ -171,7 +170,8 @@ akhir dan aktif secara default:
 | Musik | 6 | ACE-Step 1.5 Base dan XL, Stable Audio 3.0 Medium, HeartMuLa, MiniMax H3 |
 | Efek suara | 2 | MiDashengLM-Gen, ControlFoley |
 | Pemisahan stem | 4 | HTDemucs (4 dan 6 stem), BS-RoFormer, Mel-Band RoFormer |
-| Konversi suara | 4 | RVC, Seed-VC, MioCodec, MeanVC2 |
+| Konversi suara | 5 | RVC, Seed-VC (dua model), MioCodec, MeanVC2 |
+| Transkripsi | 1 | Qwen3-ASR |
 
 VibeVoice 1.5B, MiDashengLM-Gen, HTDemucs 6-stem, dan Chatterbox Turbo juga
 sudah dijalankan dari awal sampai akhir; sisanya ditandai belum terverifikasi

@@ -2,8 +2,9 @@
  * `/press` — the press kit.
  *
  * One link to hand a YouTuber, a journalist or a newsletter writer: what
- * Mirli is in words they can quote, the facts they would otherwise have to
- * dig out of the README, and every video, screenshot and mark with a direct
+ * Mirli is in words they can quote, what it does for voices and for music,
+ * an angle for each kind of reader, the facts they would otherwise have to
+ * dig out of the README, and every film, screenshot and mark with a direct
  * download. It argues for nothing; the other pages do that.
  *
  * Every number here is sourced, because a number in someone else's article is
@@ -13,14 +14,15 @@
  *     (`models` is the verified, on-by-default list; `catalog_extra` the
  *     opt-in rest);
  *   - the MCP tool count: `@/content/mcp/tools.ts`, the list `/mcp` renders;
- *   - timings: `docs/new-models-2026-10.md`, measured on an RTX 5080 with
- *     audio.cpp 0.9.2;
+ *   - the sound library's counts: `app/src/content/sfx/library-index.json`
+ *     (`count`) and the keys of `library-sounds.json`;
+ *   - timings: `docs/new-models-2026-10.md` and `docs/STREAMING.md`, measured
+ *     on an RTX 5080 with audio.cpp 0.9.2;
  *   - colours and type: `app/src/index.css` (the `.dark` palette is the one the
  *     films are cut on).
  *
- * The videos are the "-x" copies of the launch renders (under 10 MB each, so
- * they fit an X upload and a GitHub Pages deploy), in `site/public/media/`.
- * Posters, the mark and the GIFs are in `site/public/press/`.
+ * The films are `mirli-*.mp4` in `site/public/media/`, each under 10 MB so it
+ * fits an X upload, with a poster in `site/public/press/`.
  *
  * Site-only, so no `AppTopNav` — the site's own `SiteHeader` wraps it.
  */
@@ -31,7 +33,7 @@ import { DownloadIcon, ExternalLinkIcon } from "@/lib/icons";
 
 import { Button } from "@/components/ui/button";
 import { SeoHead } from "@/components/seo-head";
-import { C, CopyButton, Note } from "@/components/docs-primitives";
+import { CopyButton } from "@/components/docs-primitives";
 import { assetUrl } from "@/lib/asset-url";
 import { REPO_URL } from "@/lib/marketing-links";
 import { MCP_TOOLS } from "@/content/mcp/tools";
@@ -50,11 +52,15 @@ const HAS_CONTACT_EMAIL = !CONTACT_EMAIL.startsWith("{");
 
 /* Counted from audiocpp_models_catalog.json: 4 under `models`, 63 under
    `catalog_extra`. Not imported, because the file is 119 KB and would ship in
-   this page's bundle to print two integers. The one-paragraph description
-   (`press.describe.paragraph` in app/src/i18n) spells the 4 out as "Four",
-   since it opens a sentence; change both together. */
+   this page's bundle to print three integers. */
 const VERIFIED_MODELS = 4;
 const OPT_IN_MODELS = 63;
+const TOTAL_MODELS = VERIFIED_MODELS + OPT_IN_MODELS;
+
+/* The free sound library: `count` in library-index.json, and the number of
+   groups (the keys of library-sounds.json). Not imported, for the same reason. */
+const LIBRARY_SOUNDS = "11,134";
+const LIBRARY_GROUPS = 135;
 
 const RELEASES_URL = `${REPO_URL}/releases/latest`;
 
@@ -67,110 +73,99 @@ const RELEASES_URL = `${REPO_URL}/releases/latest`;
 const FACTS = [
   "price",
   "licence",
+  "makes",
+  "models",
+  "voices",
   "runsOn",
   "runtime",
-  "models",
-  "makes",
   "install",
   "agents",
   "data",
+  "formerly",
+  "founder",
 ] as const;
+
+/** The "Who it's for" cards, in order. */
+const AUDIENCES = ["games", "video", "audiobooks", "musicians", "developers"] as const;
 
 const AUDIOCPP_URL = "https://github.com/0xShug0/audio.cpp";
 
 /* Measured, not quoted: docs/new-models-2026-10.md, RTX 5080 16 GB, CUDA,
-   audio.cpp 0.9.2. "Warm" is with the model already in VRAM. */
+   audio.cpp 0.9.2. "Warm" is with the model already in VRAM. The speech row
+   is time to first audio from docs/STREAMING.md. */
 const TIMINGS: { id: TimingId; model: string }[] = [
   { id: "sfx", model: "Stable Audio 3.0 SFX" },
   { id: "instrumental", model: "Stable Audio 3.0 Small Music" },
   { id: "song", model: "ACE-Step 1.5 Turbo" },
   { id: "orchestral", model: "MiniMax Music 3" },
+  { id: "speech", model: "VoxCPM2" },
 ];
 
 type PressMessages = Messages["press"];
 type TimingId = keyof PressMessages["timings"]["rows"];
-type VideoId = keyof PressMessages["videos"]["items"];
+type FilmId = keyof PressMessages["films"]["items"];
 type StillId = keyof PressMessages["stills"]["items"];
 type MarkId = keyof PressMessages["brand"]["marks"];
 type ColourId = keyof PressMessages["brand"]["colourUses"];
 type LinkId = keyof PressMessages["links"]["items"];
 
-/* ----------------------------------------------------------------- videos */
+/* ------------------------------------------------------------------ films */
 
-interface Video {
-  id: VideoId;
+interface Film {
+  id: FilmId;
   src: string;
   poster: string;
-  /** Seconds, from ffprobe. */
-  seconds: number;
-  bytes: number;
+  /** The finished file: seconds from ffprobe, and its size. */
+  file: { seconds: number; bytes: number };
   vertical?: boolean;
 }
 
-const VIDEOS: Video[] = [
+/* Made from a build of main with HyperFrames, so every screen in them says
+   Mirli. To add one: put `mirli-<name>.mp4` in site/public/media and
+   `poster-<name>.jpg` in site/public/press, then add its entry here. */
+const FILMS: Film[] = [
   {
-    id: "vibe",
-    src: "/media/soundbox-vibe.mp4",
-    poster: "/press/poster-vibe.jpg",
-    seconds: 29.6,
-    bytes: 4_131_653,
+    id: "tour",
+    src: "/media/mirli-tour.mp4",
+    poster: "/press/poster-tour.jpg",
+    file: { seconds: 41, bytes: 7474879 },
   },
   {
-    id: "tech",
-    src: "/media/soundbox-tech.mp4",
-    poster: "/press/poster-tech.jpg",
-    seconds: 43.0,
-    bytes: 8_293_156,
+    id: "voices",
+    src: "/media/mirli-voices.mp4",
+    poster: "/press/poster-voices.jpg",
+    file: { seconds: 48, bytes: 4221173 },
   },
   {
-    id: "agents",
-    src: "/media/soundbox-agents.mp4",
-    poster: "/press/poster-agents.jpg",
-    seconds: 20.8,
-    bytes: 5_124_673,
+    id: "music",
+    src: "/media/mirli-music.mp4",
+    poster: "/press/poster-music.jpg",
+    file: { seconds: 57, bytes: 8307813 },
   },
   {
-    id: "games",
-    src: "/media/soundbox-games.mp4",
-    poster: "/press/poster-games.jpg",
-    seconds: 33.1,
-    bytes: 9_168_595,
+    id: "claude",
+    src: "/media/mirli-claude.mp4",
+    poster: "/press/poster-claude.jpg",
+    file: { seconds: 59, bytes: 3570547 },
   },
   {
-    id: "models3d",
-    src: "/media/soundbox-3d-models.mp4",
-    poster: "/press/poster-3d-models.jpg",
-    seconds: 28.6,
-    bytes: 8_675_009,
+    id: "audiobooks",
+    src: "/media/mirli-audiobooks.mp4",
+    poster: "/press/poster-audiobooks.jpg",
+    file: { seconds: 55, bytes: 2650775 },
   },
   {
-    id: "playlist",
-    src: "/media/soundbox-playlist.mp4",
-    poster: "/press/poster-playlist.jpg",
-    seconds: 32.2,
-    bytes: 6_318_268,
-  },
-  {
-    id: "hauntedHouse",
-    src: "/media/soundbox-haunted-house.mp4",
-    poster: "/press/poster-haunted-house.jpg",
-    seconds: 30.5,
-    bytes: 8_994_534,
-  },
-  {
-    id: "gamesVertical",
-    src: "/media/soundbox-games-vertical.mp4",
-    poster: "/press/poster-games-vertical.jpg",
-    seconds: 33.1,
-    bytes: 9_076_270,
+    id: "voicesVertical",
+    src: "/media/mirli-voices-vertical.mp4",
+    poster: "/press/poster-voices-vertical.jpg",
+    file: { seconds: 18, bytes: 1298813 },
     vertical: true,
   },
   {
-    id: "playlistVertical",
-    src: "/media/soundbox-playlist-vertical.mp4",
-    poster: "/press/poster-playlist-vertical.jpg",
-    seconds: 32.2,
-    bytes: 6_456_301,
+    id: "musicVertical",
+    src: "/media/mirli-music-vertical.mp4",
+    poster: "/press/poster-music-vertical.jpg",
+    file: { seconds: 18, bytes: 1048307 },
     vertical: true,
   },
 ];
@@ -185,20 +180,22 @@ interface Still {
 }
 
 const SCREENSHOTS: Still[] = [
-  { id: "studio", src: "/product/app-studio.webp", size: "2400 × 1500" },
-  { id: "sfx", src: "/product/app-sfx.webp", size: "2400 × 1500" },
-  { id: "music", src: "/product/app-music.webp", size: "2400 × 1500" },
-  { id: "models", src: "/product/app-models.webp", size: "2400 × 1500" },
-  { id: "agents", src: "/product/app-agents.webp", size: "2400 × 1500" },
-  { id: "library", src: "/product/app-library.webp", size: "2400 × 1500" },
+  { id: "dashboard", src: "/product/app-dashboard.webp", size: "2400 × 1500" },
+  { id: "dashboardLight", src: "/product/app-dashboard-light.webp", size: "2400 × 1500" },
   { id: "voiceLab", src: "/product/app-voice-lab.webp", size: "2400 × 1500" },
+  { id: "voiceClone", src: "/product/app-voice-clone.webp", size: "2400 × 1500" },
+  { id: "studio", src: "/product/app-studio.webp", size: "2400 × 1500" },
+  { id: "music", src: "/product/app-music.webp", size: "2400 × 1500" },
+  { id: "sfx", src: "/product/app-sfx.webp", size: "2400 × 1500" },
+  { id: "audiobookCast", src: "/product/app-audiobook-cast.webp", size: "2880 × 1800" },
+  { id: "audiobookAcx", src: "/product/app-audiobook-acx.webp", size: "2880 × 1800" },
+  { id: "listenPlayer", src: "/product/app-listen-player.webp", size: "2880 × 1800" },
+  { id: "agents", src: "/product/app-agents.webp", size: "2400 × 1500" },
+  { id: "models", src: "/product/app-models.webp", size: "2400 × 1500" },
 ];
 
 const GIFS: Still[] = [
   { id: "threeModels", src: "/product/same-prompt-three-models.gif", size: "640 × 360" },
-  { id: "timings", src: "/press/tech-timings.gif", size: "640 × 360" },
-  { id: "swapModels", src: "/press/tech-swap-models.gif", size: "640 × 360" },
-  { id: "noPython", src: "/press/tech-no-python.gif", size: "640 × 360" },
 ];
 
 const MARKS: { id: MarkId; svg: string; png: string; tile: string }[] = [
@@ -226,19 +223,19 @@ const COLOURS: { id: ColourId; name: string; hex: string; light?: boolean }[] = 
 ];
 
 const LINKS: { id: LinkId; href: string; internal?: boolean }[] = [
+  { id: "download", href: "/download", internal: true },
   { id: "source", href: REPO_URL },
   { id: "release", href: RELEASES_URL },
   { id: "docs", href: "/docs", internal: true },
-  { id: "sfx", href: "/sfx", internal: true },
+  { id: "voices", href: "/voices", internal: true },
   { id: "music", href: "/music", internal: true },
+  { id: "sfx", href: "/sfx", internal: true },
+  { id: "sfxLibrary", href: "/sfx/library", internal: true },
+  { id: "studio", href: "/studio", internal: true },
+  { id: "audiobooks", href: "/audiobooks", internal: true },
   { id: "models", href: "/models", internal: true },
   { id: "mcp", href: "/mcp", internal: true },
 ];
-
-/** The addresses and version the films' end cards carry (see the note). */
-const OLD_ADDRESS = "github.com/Gadurp1/soundbox";
-const NEW_ADDRESS = "github.com/mirli-ai/soundbox";
-const TECH_FILM_VERSION = "v0.2.0";
 
 /* ------------------------------------------------------------------ parts */
 
@@ -302,43 +299,90 @@ function DownloadLink({ href, children }: { href: string; children: ReactNode })
   );
 }
 
-function VideoCard({ video }: { video: Video }) {
-  const t = useMessages().press.videos;
-  const words = t.items[video.id];
+function FilmCard({ film }: { film: Film }) {
+  const t = useMessages().press.films;
+  const words = t.items[film.id];
+  const shape = film.vertical ? "aspect-[9/16]" : "aspect-video";
+  const frame = `${film.vertical ? "9:16" : "16:9"} · ${film.vertical ? "1080 × 1920" : "1920 × 1080"}`;
   return (
     <li className="border-border/60 flex min-w-0 flex-col overflow-hidden rounded-xl border">
       {/* Click to play, never autoplay: every one of these is about what it
-          sounds like, and a muted loop shows the wrong half. `preload="none"`
-          keeps the page at the weight of its posters. */}
+         sounds like, and a muted loop shows the wrong half. `preload="none"`
+         keeps the page at the weight of its posters. */}
       <video
         controls
         preload="none"
         playsInline
-        poster={assetUrl(video.poster)}
-        className={
-          video.vertical
-            ? "aspect-[9/16] w-full bg-dusk object-contain"
-            : "aspect-video w-full bg-dusk object-contain"
-        }
+        poster={assetUrl(film.poster)}
+        className={`${shape} w-full bg-dusk object-contain`}
         aria-label={words.title}
       >
-        <source src={assetUrl(video.src)} type="video/mp4" />
+        <source src={assetUrl(film.src)} type="video/mp4" />
       </video>
       <div className="flex flex-1 flex-col p-4">
         <h3 className="font-heading text-sm font-semibold tracking-tight">{words.title}</h3>
         <p className="text-muted-foreground mt-1 font-mono text-xs">
-          {formatLength(video.seconds)} · {video.vertical ? "9:16" : "16:9"} ·{" "}
-          {video.vertical ? "1080 × 1920" : "1920 × 1080"} · {formatSize(video.bytes)}
+          {`${formatLength(film.file.seconds)} · ${frame} · ${formatSize(film.file.bytes)}`}
         </p>
         <p className="text-muted-foreground mt-2 flex-1 text-sm leading-relaxed">
           {words.goodFor}
         </p>
         <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
-          <DownloadLink href={video.src}>MP4</DownloadLink>
-          <DownloadLink href={video.poster}>{t.poster}</DownloadLink>
+          <DownloadLink href={film.src}>MP4</DownloadLink>
+          <DownloadLink href={film.poster}>{t.poster}</DownloadLink>
         </div>
       </div>
     </li>
+  );
+}
+
+/** The film and screenshots a section or an audience card points to. */
+function Assets({ film, shots }: { film: string; shots: string }) {
+  const link =
+    "text-primary focus-visible:ring-ring/50 rounded underline-offset-4 outline-none hover:underline focus-visible:ring-3";
+  return (
+    <p className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-sm font-medium">
+      <a href="#films" className={link}>
+        {film}
+      </a>
+      <a href="#screenshots" className={link}>
+        {shots}
+      </a>
+    </p>
+  );
+}
+
+/** Voice and Music: a lead, a list a writer can lift, and what to use. */
+function Feature({
+  id,
+  words,
+}: {
+  id: string;
+  words: { title: string; lead: string; points: string[]; film: string; shots: string };
+}) {
+  return (
+    <Section id={id} title={words.title}>
+      <p className="text-muted-foreground mt-3 max-w-2xl leading-relaxed text-pretty">{words.lead}</p>
+      <ul className="text-muted-foreground mt-5 max-w-2xl list-disc space-y-2 pl-5 text-sm leading-relaxed">
+        {words.points.map((point) => (
+          <li key={point}>
+            {rich(point, {
+              b: (text) => <strong className="text-foreground font-semibold">{text}</strong>,
+            })}
+          </li>
+        ))}
+      </ul>
+      <Assets film={words.film} shots={words.shots} />
+    </Section>
+  );
+}
+
+/** Sound effects, the studio and agents: a heading and one paragraph. */
+function Brief({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return (
+    <Section id={id} title={title}>
+      <p className="text-muted-foreground mt-3 max-w-2xl leading-relaxed text-pretty">{children}</p>
+    </Section>
   );
 }
 
@@ -369,8 +413,9 @@ function StillCard({ still }: { still: Still }) {
 
 export function PressPage() {
   const t = useMessages().press;
-  const landscape = VIDEOS.filter((v) => !v.vertical);
-  const vertical = VIDEOS.filter((v) => v.vertical);
+  const landscape = FILMS.filter((f) => !f.vertical);
+  const vertical = FILMS.filter((f) => f.vertical);
+  const tools = MCP_TOOLS.length;
   return (
     <div className="text-foreground overflow-x-clip">
       <SeoHead
@@ -394,7 +439,10 @@ export function PressPage() {
           </p>
           <div className="mt-6 flex flex-wrap gap-2">
             <Button asChild>
-              <a href="#videos">{t.hero.videos}</a>
+              <a href="#films">{t.hero.films}</a>
+            </Button>
+            <Button variant="outline" asChild>
+              <a href="#facts">{t.hero.facts}</a>
             </Button>
             <Button variant="outline" asChild>
               <a href="#contact">{t.hero.contact}</a>
@@ -415,12 +463,78 @@ export function PressPage() {
               text={t.describe.line.text}
             />
             <Quotable
+              label={t.describe.short.label}
+              copyLabel={t.describe.short.copyLabel}
+              text={t.describe.short.text}
+            />
+            <Quotable
               label={t.describe.paragraph.label}
               copyLabel={t.describe.paragraph.copyLabel}
-              text={fmt(t.describe.paragraph.text, { optIn: OPT_IN_MODELS })}
+              text={fmt(t.describe.paragraph.text, { tools })}
+            />
+            <Quotable
+              label={t.describe.about.label}
+              copyLabel={t.describe.about.copyLabel}
+              text={t.describe.about.text}
             />
           </div>
         </section>
+
+        {/* ----------------------------------------------------------- films */}
+        <Section id="films" title={t.films.title}>
+          <p className="text-muted-foreground mt-3 max-w-2xl leading-relaxed">
+            {t.films.body}
+          </p>
+          <ul className="mt-6 grid gap-5 sm:grid-cols-2">
+            {landscape.map((film) => (
+              <FilmCard key={film.id} film={film} />
+            ))}
+          </ul>
+
+          <h3 className="font-heading mt-10 text-lg font-semibold tracking-tight">{t.films.vertical}</h3>
+          <ul className="mt-4 grid max-w-xl grid-cols-2 gap-5">
+            {vertical.map((film) => (
+              <FilmCard key={film.id} film={film} />
+            ))}
+          </ul>
+        </Section>
+
+        {/* -------------------------------------------------------- features */}
+        <Feature id="voice" words={t.voice} />
+        <Feature id="music" words={t.music} />
+        <Brief id="sfx" title={t.sfx.title}>
+          {fmt(t.sfx.body, { sounds: LIBRARY_SOUNDS, groups: LIBRARY_GROUPS })}
+        </Brief>
+        <Brief id="studio" title={t.studio.title}>
+          {t.studio.body}
+        </Brief>
+        <Brief id="agents" title={t.agents.title}>
+          {fmt(t.agents.body, { tools })}
+        </Brief>
+
+        {/* ------------------------------------------------------- audiences */}
+        <Section id="audiences" title={t.audiences.title}>
+          <p className="text-muted-foreground mt-3 max-w-2xl leading-relaxed">
+            {t.audiences.body}
+          </p>
+          <ul className="mt-6 grid gap-5 sm:grid-cols-2">
+            {AUDIENCES.map((id) => {
+              const card = t.audiences.items[id];
+              return (
+                <li key={id} className="border-border/60 flex min-w-0 flex-col rounded-xl border p-4 sm:p-5">
+                  <h3 className="font-heading text-base font-semibold tracking-tight">{card.title}</h3>
+                  <p className="text-muted-foreground mt-2 flex-1 text-sm leading-relaxed">
+                    {fmt(card.body, { total: TOTAL_MODELS, tools })}
+                  </p>
+                  <Assets film={card.film} shots={card.shots} />
+                </li>
+              );
+            })}
+          </ul>
+          <p className="text-muted-foreground mt-6 max-w-2xl text-sm leading-relaxed">
+            {t.audiences.caution}
+          </p>
+        </Section>
 
         {/* ----------------------------------------------------------- facts */}
         <Section id="facts" title={t.facts.title}>
@@ -437,9 +551,10 @@ export function PressPage() {
                       ),
                     },
                     {
+                      total: TOTAL_MODELS,
                       verified: VERIFIED_MODELS,
                       optIn: OPT_IN_MODELS,
-                      tools: MCP_TOOLS.length,
+                      tools,
                     },
                   )}
                 </dd>
@@ -472,38 +587,6 @@ export function PressPage() {
                 ))}
               </tbody>
             </table>
-          </div>
-        </Section>
-
-        {/* ---------------------------------------------------------- videos */}
-        <Section id="videos" title={t.videos.title}>
-          <p className="text-muted-foreground mt-3 max-w-2xl leading-relaxed">
-            {t.videos.body}
-          </p>
-          <ul className="mt-6 grid gap-5 sm:grid-cols-2">
-            {landscape.map((video) => (
-              <VideoCard key={video.src} video={video} />
-            ))}
-          </ul>
-
-          <h3 className="font-heading mt-10 text-lg font-semibold tracking-tight">{t.videos.vertical}</h3>
-          <ul className="mt-4 grid max-w-xl grid-cols-2 gap-5">
-            {vertical.map((video) => (
-              <VideoCard key={video.src} video={video} />
-            ))}
-          </ul>
-
-          <div className="mt-8">
-            <Note>
-              {rich(
-                t.videos.note,
-                {
-                  old: (text) => <C>{text}</C>,
-                  new: (text) => <C>{text}</C>,
-                },
-                { old: OLD_ADDRESS, new: NEW_ADDRESS, version: TECH_FILM_VERSION },
-              )}
-            </Note>
           </div>
         </Section>
 
