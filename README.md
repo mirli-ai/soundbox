@@ -124,8 +124,9 @@ The [download page](https://mirli.app/download/) picks the installer for your sy
 | **macOS**, Intel | [`Mirli_x.y.z_x64.dmg`](https://mirli.app/download/) |
 | **Linux** x64 (glibc 2.35+) | [`Mirli_x.y.z_amd64.AppImage` or `.deb`](https://github.com/mirli-ai/soundbox/releases/latest) |
 
-The installer carries its own runtime. The builds are not signed yet, so the
-first launch asks you to confirm ([where](docs/DESKTOP.md#installation)). Open
+The installer carries its own runtime. The macOS app is signed and notarized.
+The Windows installer is not signed yet, so its first launch asks you to
+confirm ([where](docs/DESKTOP.md#installation)). Open
 SFX, describe the material, the action and the space, and generate: the first
 model downloads when you pick it, with its licence shown first.
 
