@@ -67,7 +67,11 @@ when the check above is turned off.
 - **The Mirli Cloud waitlist** gets the email address you type into the Mirli
   Cloud dialog when you press Join. Your Mirli server passes it to
   cloud.mirli.app; nothing about your install goes with it. The email you get
-  back has a link that takes you off the list.
+  back has a link that takes you off the list. After you join, the dialog may
+  ask four optional questions: what you would make, what it is for, whether you
+  have a graphics card that runs AI, and how you heard about Mirli. The answers
+  you pick go to the same place when you press Send, and are stored with your
+  address. Skip sends nothing.
 
 Nothing else is sent. If you see a request that is not on this page, please
 open an issue.

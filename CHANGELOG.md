@@ -12,6 +12,7 @@ to follow [Semantic Versioning](https://semver.org/).
 - **A tour for each new feature.** What's new has ten walkthroughs: starting a book from a manuscript or a classic, the audiobook editor, beds and the suggested soundscape, the editor's assistant, export and the ACX check, Listen, the player, Explore, the quality check on every render, and Undo with the trash. A tour that can't run yet (no voiced book, the prompt assistant off) says what it needs instead of doing nothing.
 - **Tools.** A new page in the sidebar lists every tool in one searchable grid: Music, Sound Effects, Text to Speech, the script and music builders, Clone a Voice, Audiobooks, Console and Chat. A tool opened from the grid shows **Tools** in the breadcrumb as the way back.
 - **A sound library on mirli.app.** /sfx/library has thousands of ready-made sound effects to browse by category, play, and download as MP3, free for commercial use under the Mirli Sound Licence. Every sound has its own page with its prompt.
+- **Four optional questions after joining the Mirli Cloud waitlist.** What you would make, what it is for, whether you have a graphics card that runs AI, and how you heard about Mirli. One tap each; **Skip** sends nothing. They show only once the waitlist at cloud.mirli.app asks for them.
 
 ### Changed
 

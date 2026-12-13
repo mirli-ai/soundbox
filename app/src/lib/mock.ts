@@ -4173,7 +4173,12 @@ export const mockApi: MirliApi = {
     if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email.trim())) {
       throw new ApiError("That doesn't look like an email address.", 400);
     }
-    return { status: "joined" as const };
+    return { status: "joined" as const, survey_token: "mock-survey-token-0000" };
+  },
+
+  async answerCloudSurvey() {
+    await wait(300);
+    return { status: "thanks" as const };
   },
 
   async updateSettings(patch: SettingsPatch) {

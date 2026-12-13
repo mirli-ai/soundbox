@@ -120,6 +120,35 @@ export function TogglePill({
   );
 }
 
+/** Pick one of a few, as a row of pills. Pressing the chosen one clears it. */
+export function ChoicePills<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T | undefined;
+  options: { value: T; label: string }[];
+  onChange: (v: T | undefined) => void;
+}) {
+  return (
+    <div role="group" aria-label={label} className="flex flex-wrap gap-2">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          aria-pressed={value === o.value}
+          onClick={() => onChange(value === o.value ? undefined : o.value)}
+          className={cn(PILL, value === o.value ? PILL_ON : PILL_OFF)}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** One chosen filter value, as a chip whose × clears only it. */
 export function FilterChip({ label, onClear }: { label: string; onClear: () => void }) {
   return (
