@@ -14,6 +14,8 @@ MCP no controle. Sem conta, sem créditos, funciona offline. Licença MIT.
 
 [English](../../README.md) · [Español](README.es.md) · [Deutsch](README.de.md) · **Português (Brasil)** · [简体中文](README.zh-cn.md) · [Français](README.fr.md) · [العربية](README.ar.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Türkçe](README.tr.md) · [Bahasa Indonesia](README.id.md) · [Tiếng Việt](README.vi.md) · [Polski](README.pl.md)
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-mirli-ai-soundbox-07cf9153/badge.svg)](https://www.tensorblock.co/mcp/servers/github-mirli-ai-soundbox-07cf9153)
+
 [![Release mais recente](https://img.shields.io/github/v/release/mirli-ai/soundbox?label=release)](https://github.com/mirli-ai/soundbox/releases/latest)
 [![Licença MIT](https://img.shields.io/badge/licence-MIT-2ea44f)](../../LICENSE)
 [![Servidor MCP](https://img.shields.io/badge/MCP-27%20tools-6b4fbb)](../../docs/MCP.md)
