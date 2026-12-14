@@ -86,7 +86,7 @@ non-commercial.
 | ACE-Step 1.5 XL SFT | `ace_step` | music, lyrics, edits | MIT | yes | no |
 | HTDemucs 6-stem | `htdemucs_6stems` | stem separation | MIT code / research-only weights | no | **yes** |
 | Chatterbox Turbo | `chatterbox_turbo` | TTS, one built-in voice | MIT (output watermarked) | yes | **yes** |
-| Kokoro 82M | `kokoro_tts` | TTS, 54 voices | Apache-2.0 | yes | no (needs eSpeak-ng) |
+| Kokoro 82M | `kokoro_tts` | TTS, 49 voices (no Japanese) | Apache-2.0 | yes | no (needs eSpeak-ng) |
 | Fun-CosyVoice3 0.5B | `cosyvoice3` | TTS + cloning | Apache-2.0 | yes | no |
 | Maya1 | `maya1` | TTS, voice from a description | Apache-2.0 | yes | no |
 | BreezeTTS 2 | `breeze_tts` | TTS + cloning | BreezeBlue Research & Non-Commercial v1.1 | no | no |
