@@ -2083,8 +2083,11 @@ export interface MirliApi {
   /** Ask now, whatever the once-a-day throttle says. A no-op when the check is off. */
   checkForUpdate(): Promise<UpdateStatus>;
   /** Put an email on the Mirli Cloud waitlist (the app's sign-up dialog). The
-   *  server passes it to cloud.mirli.app; nothing else goes with it. */
-  joinCloudWaitlist(email: string): Promise<{ status: "joined" }>;
+   *  server passes it to cloud.mirli.app; nothing else goes with it. A
+   *  `survey_token` means the waitlist has its four optional questions to ask. */
+  joinCloudWaitlist(email: string): Promise<{ status: "joined"; survey_token: string | null }>;
+  /** Send the picked answers to those questions. 410 once the token has expired. */
+  answerCloudSurvey(token: string, answers: CloudSurveyAnswers): Promise<{ status: "thanks" }>;
   listProfiles(): Promise<ProfileList>;
   /** Creates without switching — making a library and opening it are separate
    *  decisions. */
@@ -2155,6 +2158,15 @@ export interface AuthStatus {
 export const AUTH_REQUIRED_EVENT = "soundbox:auth-required";
 
 /* ------------------------------------------------------------- transport */
+
+/** The Mirli Cloud waitlist's optional questions; the values are the server's
+ *  (server/src/cloudWaitlist.ts, SURVEY_CHOICES). */
+export interface CloudSurveyAnswers {
+  use?: "music" | "voice" | "sfx" | "mix";
+  made_for?: "videos" | "games" | "podcasts" | "music" | "other";
+  gpu?: "yes" | "no" | "unsure";
+  heard?: "search" | "social" | "github" | "friend" | "other";
+}
 
 export class ApiError extends Error {
   status: number;
@@ -2718,7 +2730,15 @@ export const httpApi: MirliApi = {
   checkForUpdate: () => request<UpdateStatus>("/api/update/check", { method: "POST" }),
 
   joinCloudWaitlist: (email) =>
-    request<{ status: "joined" }>("/api/cloud/waitlist", { method: "POST", body: JSON.stringify({ email }) }),
+    request<{ status: "joined"; survey_token: string | null }>("/api/cloud/waitlist", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    }),
+  answerCloudSurvey: (token, answers) =>
+    request<{ status: "thanks" }>("/api/cloud/waitlist/survey", {
+      method: "POST",
+      body: JSON.stringify({ token, answers }),
+    }),
 
   listProfiles: () => request<ProfileList>("/api/profiles"),
 

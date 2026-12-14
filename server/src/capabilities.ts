@@ -447,6 +447,9 @@ export const UNGUARDED_ROUTES: readonly string[] = [
   // Sends only the email the person typed into the Mirli Cloud dialog, on
   // their press, to the cloud.mirli.app waitlist (cloudWaitlist.ts).
   "POST /api/cloud/waitlist",
+  // Sends the answers the person picked to the dialog's four optional
+  // questions, on their press of Send, to the same waitlist.
+  "POST /api/cloud/waitlist/survey",
   "GET /api/llm/status",
   "POST /api/enhance",
   "POST /api/enhance/lyrics",
