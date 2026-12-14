@@ -93,8 +93,8 @@ const models: Messages["models"] = {
       "Código de referencia MIT. La licencia del checkpoint no está declarada en ninguna parte del proyecto original.",
     "mel-band-roformer-sep":
       "El hermano para separar voces. El autor lo marca como MIT, aunque solo en los metadatos del repositorio.",
-    vibevoice:
-      "Licencia MIT, hasta diez minutos de voz, y el único modelo de voz ejecutado aquí de principio a fin.",
+    vibevoice: "Licencia MIT, hasta diez minutos de voz.",
+    kokoro: "54 voces integradas, descarga de 190 MB, Apache-2.0. Sin clonación.",
     chatterbox: "MIT sin más: sin límite de ingresos y sin restricciones de acceso.",
     "fish-audio": "Solo investigación y uso no comercial. El uso comercial requiere un acuerdo por escrito.",
     "index-tts2":

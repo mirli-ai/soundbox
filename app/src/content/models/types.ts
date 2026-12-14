@@ -153,9 +153,13 @@ export interface ModelContent {
   distinctiveness: string;
   spec: ModelSpecTable;
   license: LicenseFinding;
+  /** Day the licence was checked, when it isn't the shared `RESEARCH_DATE`. */
+  licenceChecked?: string;
   /** Approximate on-disk download, e.g. "~2 GB". `null` when we do not know —
    *  most extras have never been pulled here. */
   downloadSize: string | null;
+  /** On-site page listing this model's built-in voices, when there is one. */
+  voicesHref?: string;
   /** Gotchas worth knowing before you run it. Short and specific. */
   quirks: string[];
   /** Upstream project, HF repo, paper. Primary sources only, never invented;

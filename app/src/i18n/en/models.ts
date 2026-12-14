@@ -107,8 +107,8 @@ export default {
       "MIT reference code. The checkpoint's licence is not declared anywhere upstream.",
     "mel-band-roformer-sep":
       "The vocal-separation sibling. Author-tagged MIT, though only as repo metadata.",
-    vibevoice:
-      "MIT-licensed, up to ten minutes of speech, and the only voice model run end-to-end here.",
+    vibevoice: "MIT-licensed, up to ten minutes of speech.",
+    kokoro: "54 built-in voices, a 190 MB download, Apache-2.0. No cloning.",
     chatterbox: "Plain MIT, no revenue cap, no gate.",
     "fish-audio": "Research and non-commercial only. Commercial use needs a written agreement.",
     "index-tts2":
