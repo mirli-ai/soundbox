@@ -1,12 +1,11 @@
 /**
  * What the `/voices` pages share: the clip manifest, the player that plays the
  * clips, the rail that moves between the pages, and the rows and cards each
- * clip and cast member is shown on.
+ * clip and starter voice is shown on.
  *
- * Laid out like `routes/music/shared.tsx`. The hub (`/voices`), the cast
- * (`/voices/cast`), each use (`/voices/narration` and the rest) and the two
- * guides (`/voices/api`, `/voices/scripts`) sit in `VoicesFrame`; a voice's own
- * page (`/voices/cast/:slug`) is one column like a music track's.
+ * Laid out like `routes/music/shared.tsx`. All three pages sit in `VoicesFrame`:
+ * the hub (`/voices`), the Kokoro list (`/voices/languages`) and the API
+ * (`/voices/api`).
  *
  * Like `/music` and `/sfx` these render outside the app shell and must work
  * with no backend: no query hooks, only static files from `site/public/voices/`.
@@ -26,7 +25,6 @@ import {
   PauseIcon,
   PlayIcon,
   PlugIcon,
-  ScrollTextIcon,
   UsersRoundIcon,
 } from "@/lib/icons";
 
@@ -48,7 +46,6 @@ import {
   clipAgents,
   clipModels,
   clipScript,
-  clipsIn,
 } from "@/content/voices/clips";
 import type { ClipSection, VoiceAgent, VoiceClip } from "@/content/voices/clips";
 import { SQUIRCLE_BOX } from "@/lib/squircle";
@@ -59,80 +56,15 @@ import { cn } from "@/lib/utils";
 
 /* -------------------------------------------------------------- sections */
 
-export type UseSection = Exclude<ClipSection, "intro">;
+export type UseSection = Exclude<ClipSection, "intro" | "languages">;
 
-export interface VoiceSectionInfo {
-  slug: UseSection;
-  /** Rail label and list name. */
-  name: string;
-  /** The page's h1. */
-  heading: string;
-  lede: string;
-  metaTitle: string;
-  metaDescription: string;
-  icon: SiteRailLink["icon"];
-}
-
-/** The uses, in the order the pages list them. Each is `/voices/<slug>`. */
-export const VOICE_SECTIONS: VoiceSectionInfo[] = [
-  {
-    slug: "narration",
-    name: "Narration",
-    heading: "AI narration voices",
-    lede: "Audiobooks, documentaries, podcast intros and sleep stories. Every row shows the exact words, so you can copy a script and hear it in a voice of your own.",
-    metaTitle: "AI narration voices: audiobooks, documentaries and podcasts | Mirli",
-    metaDescription:
-      "Hear AI narration for audiobooks, documentaries, podcast intros and sleep stories, made locally with free open-source voice models. Copy the script behind each clip.",
-    icon: BookOpenIcon,
-  },
-  {
-    slug: "assistants",
-    name: "Assistants",
-    heading: "Voices for assistants and agents",
-    lede: "Phone lines, reminders and an agent that reports on its own work. Short, plain lines where being clear matters more than drama.",
-    metaTitle: "AI voices for assistants, voicemail and agents | Mirli",
-    metaDescription:
-      "Hear AI voices for support lines, voicemail greetings, reminders and coding agents, made locally with free open-source voice models. Copy the script behind each clip.",
-    icon: BotIcon,
-  },
-  {
-    slug: "characters",
-    name: "Characters",
-    heading: "Voices for characters and games",
-    lede: "A quest giver, a ship's computer, an announcer and a bedtime story. The announcer is the radio host's voice with Chatterbox's exaggeration turned up.",
-    metaTitle: "AI character voices for games and stories | Mirli",
-    metaDescription:
-      "Hear AI voices for game characters, announcers and bedtime stories, made locally with free open-source voice models. Copy the script behind each clip.",
-    icon: Gamepad2Icon,
-  },
-  {
-    slug: "conversations",
-    name: "Conversations",
-    heading: "Conversations with several voices",
-    lede: "Several speakers in one script. Each line is read in its own voice and then the lines are joined, so voices from different models can talk to each other.",
-    metaTitle: "AI dialogue: scenes with several voices | Mirli",
-    metaDescription:
-      "Hear scenes with several AI voices, each line read in its own voice and model, made locally with free open-source voice models. Copy the script behind each clip.",
-    icon: MessagesSquareIcon,
-  },
-  {
-    slug: "languages",
-    name: "Languages",
-    heading: "Voices in other languages",
-    lede: "The same small model speaks Spanish, French, Italian, Portuguese, Mandarin and Hindi, each with built-in voices of its own.",
-    metaTitle: "AI voices in Spanish, French, Italian, Portuguese, Mandarin and Hindi | Mirli",
-    metaDescription:
-      "Hear free AI text to speech in Spanish, French, Italian, Portuguese, Mandarin and Hindi, made locally with the open-source Kokoro model. Copy the script behind each clip.",
-    icon: AudioLinesIcon,
-  },
+/** The uses, in the order the hub lists them. Each is a section of `/voices`. */
+export const VOICE_SECTIONS: { slug: UseSection; name: string; icon: SiteRailLink["icon"] }[] = [
+  { slug: "narration", name: "Narration", icon: BookOpenIcon },
+  { slug: "assistants", name: "Assistants", icon: BotIcon },
+  { slug: "characters", name: "Characters", icon: Gamepad2Icon },
+  { slug: "conversations", name: "Conversations", icon: MessagesSquareIcon },
 ];
-
-export function sectionBySlug(slug: string | undefined): VoiceSectionInfo | undefined {
-  return VOICE_SECTIONS.find((s) => s.slug === slug);
-}
-
-export const sectionHref = (slug: UseSection) => `/voices/${slug}`;
-export const agentHref = (agent: VoiceAgent) => `/voices/cast/${agent.slug}`;
 
 /* ---------------------------------------------------------------- audio */
 
@@ -162,18 +94,16 @@ export const helloSlug = (agent: VoiceAgent) => `${agent.slug}-hello`;
 const portraitUrl = (agent: VoiceAgent, thumb = false) =>
   assetUrl(`/voices/cast/${thumb ? agent.portrait.replace(".webp", "-thumb.webp") : agent.portrait}`);
 
-/** Where a clip lives: its use's page, or the speaker's page for a hello. */
+/** Where a clip lives: a section of the hub, or the Kokoro list. */
 export function clipHref(clip: VoiceClip): string {
-  if (clip.section === "intro") {
-    const agent = clipAgents(clip)[0];
-    return agent ? agentHref(agent) : "/voices/cast";
-  }
-  return `${sectionHref(clip.section)}#clip-${clip.slug}`;
+  if (clip.section === "intro") return "/voices/#cast";
+  if (clip.section === "languages") return `/voices/languages/#${clip.lines[0].voice?.voice ?? ""}`;
+  return `/voices/#clip-${clip.slug}`;
 }
 
 export function clipLog(clip: VoiceClip): string {
   const agents = clipAgents(clip);
-  if (clip.language) return agents[0] ? `${clip.language.name} · ${agents[0].name}` : clip.language.name;
+  if (clip.language) return clip.language.name;
   if (clip.lines.length === 1 && agents[0]) return `${agents[0].name} · ${agents[0].role}`;
   // A dialogue: the parts as the script names them ("Caller", "Juno").
   return [...new Set(clip.lines.map((l) => l.speaker ?? ""))].filter(Boolean).join(", ");
@@ -265,9 +195,9 @@ export function Section({
   children: ReactNode;
 }) {
   return (
-    <section aria-labelledby={id} className={cn("scroll-mt-20 pt-16", className)}>
+    <section aria-labelledby={id} className={cn("pt-16", className)}>
       <div className="flex items-baseline justify-between gap-4">
-        <h2 id={id} className="font-display text-2xl leading-none font-extrabold text-balance uppercase sm:text-3xl">
+        <h2 id={id} className="scroll-mt-6 font-display text-2xl leading-none font-extrabold text-balance uppercase sm:text-3xl">
           {title}
         </h2>
         {more}
@@ -321,16 +251,20 @@ export function Portrait({ agent, thumb, eager }: { agent: VoiceAgent; thumb?: b
   );
 }
 
+/** A language's short code, as a row tile. */
+export function LanguageTile({ code }: { code: string }) {
+  return (
+    <span aria-hidden="true" className="bg-muted text-muted-foreground flex size-full items-center justify-center font-mono text-sm">
+      {code}
+    </span>
+  );
+}
+
 /** A clip's tile: the portrait of whoever speaks first, or the language's
  *  short code for a clip read by a voice outside the cast. */
 export function ClipTile({ clip }: { clip: VoiceClip }) {
   const agent = clipAgents(clip)[0];
-  if (agent) return <Portrait agent={agent} thumb />;
-  return (
-    <span aria-hidden="true" className="bg-muted text-muted-foreground flex size-full items-center justify-center font-mono text-sm">
-      {clip.language?.code ?? ""}
-    </span>
-  );
+  return agent ? <Portrait agent={agent} thumb /> : <LanguageTile code={clip.language?.code ?? ""} />;
 }
 
 /* ----------------------------------------------------------------- cast */
@@ -342,9 +276,9 @@ export function AgentCard({ agent }: { agent: VoiceAgent }) {
   return (
     <li className="group/card min-w-0">
       <div className="relative">
-        <Link to={agentHref(agent)} className={cn("bg-muted block aspect-square overflow-hidden", SQUIRCLE_BOX.cover)}>
+        <div className={cn("bg-muted aspect-square overflow-hidden", SQUIRCLE_BOX.cover)}>
           <Portrait agent={agent} />
-        </Link>
+        </div>
         <PlayButton
           id={id}
           title={`${agent.name} saying hello`}
@@ -354,11 +288,8 @@ export function AgentCard({ agent }: { agent: VoiceAgent }) {
           )}
         />
       </div>
-      <Link to={agentHref(agent)} className="mt-3 block truncate px-1 text-sm font-semibold underline-offset-4 hover:underline">
-        {agent.name}
-      </Link>
+      <p className="mt-3 truncate px-1 text-sm font-semibold">{agent.name}</p>
       <p className="readout text-muted-foreground mt-0.5 truncate px-1">{agent.role}</p>
-      <p className="text-muted-foreground mt-2 px-1 text-sm leading-snug">{agent.about}</p>
       <p className="text-muted-foreground/80 mt-2 truncate px-1 font-mono text-[11px]">
         {voiceLabel(agent)} · {VOICE_MODEL_NAMES[agent.model]}
       </p>
@@ -382,13 +313,11 @@ export function ClipRow({ clip, meta }: { clip: VoiceClip; meta?: ClipMeta }) {
   const { current, playing, toggle } = usePlayer();
   const id = clipId(clip.slug);
   const script = clipScript(clip);
-  const first = clipAgents(clip)[0];
   return (
     <SiteTrackRow
       id={`clip-${clip.slug}`}
       tile={<ClipTile clip={clip} />}
       title={clip.title}
-      href={first ? agentHref(first) : undefined}
       log={clipLog(clip)}
       detail={
         clip.lines.length > 1 ? (
@@ -425,9 +354,6 @@ export function ClipList({ clips, manifest }: { clips: VoiceClip[]; manifest: Re
   );
 }
 
-/** The use's clips, for a section page or a shelf. */
-export const sectionClips = (slug: UseSection) => clipsIn(slug);
-
 /** The words of whatever is playing, beside the dock's timeline. */
 export function DockScript({ queue }: { queue: Playable[] }) {
   const { current } = usePlayer();
@@ -449,15 +375,17 @@ const RAIL: SiteRailGroup[] = [
   {
     heading: "Voices",
     links: [
-      { href: "/voices", label: "Overview", icon: MicVocalIcon },
-      { href: "/voices/cast", label: "The cast", icon: UsersRoundIcon },
-      { href: "/voices/scripts", label: "Scripts and delivery", icon: ScrollTextIcon },
-      { href: "/voices/api", label: "API and agents", icon: PlugIcon },
+      { href: "/voices/", label: "Overview", icon: MicVocalIcon },
+      { href: "/voices/languages/", label: "Languages", icon: AudioLinesIcon },
+      { href: "/voices/api/", label: "API", icon: PlugIcon },
     ],
   },
   {
     heading: "Listen",
-    links: VOICE_SECTIONS.map((s) => ({ href: sectionHref(s.slug), label: s.name, icon: s.icon })),
+    links: [
+      { href: "/voices/#cast", label: "Starter voices", icon: UsersRoundIcon },
+      ...VOICE_SECTIONS.map((s) => ({ href: `/voices/#${s.slug}`, label: s.name, icon: s.icon })),
+    ],
   },
 ];
 
@@ -484,7 +412,7 @@ export function VoicesFrame({
             cta={
               <SiteRailCard
                 title="Make your own"
-                body="Every script here is yours to copy and read in any voice."
+                body="Windows, macOS and Linux"
                 action={
                   <Button size="sm" className="w-full" asChild>
                     <MarketingLink href={GENERATOR_HREF}>Download Mirli</MarketingLink>

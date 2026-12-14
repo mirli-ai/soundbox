@@ -32,12 +32,8 @@ import { SfxLibrarySoundPage, librarySoundLoader } from "@/routes/sfx/library-so
 import { libraryStaticPaths } from "@/content/sfx/library";
 import { StudioMarketingPage } from "@/routes/studio-marketing";
 import { VoicesPage } from "@/routes/voices/hub";
-import { VoicesCastPage } from "@/routes/voices/cast";
-import { VoicesVoicePage } from "@/routes/voices/voice";
-import { VoicesSectionPage } from "@/routes/voices/section";
-import { VoicesApiPage, VoicesScriptsPage } from "@/routes/voices/guide";
-import { VOICE_SECTIONS } from "@/routes/voices/shared";
-import { VOICE_AGENTS } from "@/content/voices/clips";
+import { VoicesApiPage } from "@/routes/voices/api";
+import { VoicesLanguagesPage } from "@/routes/voices/languages";
 import { ModelsHubPage } from "@/routes/models-hub";
 import { ModelsDetailPage } from "@/routes/models-detail";
 import { SFX_CATEGORIES } from "@/content/sfx/categories";
@@ -163,42 +159,21 @@ const pages: RouteRecord[] = [
     entry: "../app/src/routes/studio-marketing.tsx",
   },
   {
-    // The voice landing page: the cast, the uses, the licence note and the
-    // questions. The rest of what used to be one long page has its own
-    // routes below; old anchors (/voices#scripts) are redirected by the hub.
+    // The voice landing page. The cast and use pages that used to sit under
+    // it redirect to its sections (vercel.json).
     path: "voices",
     Component: VoicesPage,
     entry: "../app/src/routes/voices/hub.tsx",
   },
   {
-    path: "voices/cast",
-    Component: VoicesCastPage,
-    entry: "../app/src/routes/voices/cast.tsx",
-  },
-  {
-    // One page per cast member.
-    path: "voices/cast/:slug",
-    Component: VoicesVoicePage,
-    entry: "../app/src/routes/voices/voice.tsx",
-    getStaticPaths: () => VOICE_AGENTS.map((a) => `voices/cast/${a.slug}`),
-  },
-  {
-    path: "voices/scripts",
-    Component: VoicesScriptsPage,
-    entry: "../app/src/routes/voices/guide.tsx",
+    path: "voices/languages",
+    Component: VoicesLanguagesPage,
+    entry: "../app/src/routes/voices/languages.tsx",
   },
   {
     path: "voices/api",
     Component: VoicesApiPage,
-    entry: "../app/src/routes/voices/guide.tsx",
-  },
-  {
-    // One page per use (narration, assistants, ...). Ranked below the
-    // static voices/* routes above by its dynamic segment.
-    path: "voices/:section",
-    Component: VoicesSectionPage,
-    entry: "../app/src/routes/voices/section.tsx",
-    getStaticPaths: () => VOICE_SECTIONS.map((s) => `voices/${s.slug}`),
+    entry: "../app/src/routes/voices/api.tsx",
   },
   {
     // Marketing content about the five models Mirli runs locally.

@@ -26,21 +26,6 @@
  "game-scene": {
   "durationS": 12.8
  },
- "lang-fr": {
-  "durationS": 5
- },
- "lang-it": {
-  "durationS": 4.4
- },
- "lang-pt": {
-  "durationS": 3.8
- },
- "lang-zh": {
-  "durationS": 5.3
- },
- "lang-hi": {
-  "durationS": 5.2
- },
  "atlas-hello": {
   "durationS": 8.5
  },
@@ -80,7 +65,151 @@
  "quest-giver": {
   "durationS": 9.9
  },
- "lang-es": {
-  "durationS": 5.7
+ "kokoro-af-heart": {
+  "durationS": 4.9
+ },
+ "kokoro-af-bella": {
+  "durationS": 5.3
+ },
+ "kokoro-af-nicole": {
+  "durationS": 7.4
+ },
+ "kokoro-af-aoede": {
+  "durationS": 4.8
+ },
+ "kokoro-af-kore": {
+  "durationS": 4.9
+ },
+ "kokoro-af-sarah": {
+  "durationS": 5.3
+ },
+ "kokoro-am-fenrir": {
+  "durationS": 4.8
+ },
+ "kokoro-am-michael": {
+  "durationS": 5.5
+ },
+ "kokoro-am-puck": {
+  "durationS": 4.8
+ },
+ "kokoro-af-alloy": {
+  "durationS": 5.1
+ },
+ "kokoro-af-nova": {
+  "durationS": 4.9
+ },
+ "kokoro-af-sky": {
+  "durationS": 4.9
+ },
+ "kokoro-af-jessica": {
+  "durationS": 4.2
+ },
+ "kokoro-af-river": {
+  "durationS": 4.4
+ },
+ "kokoro-am-echo": {
+  "durationS": 5.1
+ },
+ "kokoro-am-eric": {
+  "durationS": 4.3
+ },
+ "kokoro-am-liam": {
+  "durationS": 4.4
+ },
+ "kokoro-am-onyx": {
+  "durationS": 5
+ },
+ "kokoro-am-santa": {
+  "durationS": 5.1
+ },
+ "kokoro-am-adam": {
+  "durationS": 4.9
+ },
+ "kokoro-bf-emma": {
+  "durationS": 4.6
+ },
+ "kokoro-bf-isabella": {
+  "durationS": 4.9
+ },
+ "kokoro-bm-fable": {
+  "durationS": 4.9
+ },
+ "kokoro-bm-george": {
+  "durationS": 5.3
+ },
+ "kokoro-bm-lewis": {
+  "durationS": 5.4
+ },
+ "kokoro-bf-alice": {
+  "durationS": 4.7
+ },
+ "kokoro-bf-lily": {
+  "durationS": 4.7
+ },
+ "kokoro-bm-daniel": {
+  "durationS": 4.6
+ },
+ "kokoro-ef-dora": {
+  "durationS": 5.4
+ },
+ "kokoro-em-alex": {
+  "durationS": 5.5
+ },
+ "kokoro-em-santa": {
+  "durationS": 5.5
+ },
+ "kokoro-ff-siwis": {
+  "durationS": 5.3
+ },
+ "kokoro-if-sara": {
+  "durationS": 5.4
+ },
+ "kokoro-im-nicola": {
+  "durationS": 5.6
+ },
+ "kokoro-pf-dora": {
+  "durationS": 4.6
+ },
+ "kokoro-pm-alex": {
+  "durationS": 4.6
+ },
+ "kokoro-pm-santa": {
+  "durationS": 4.7
+ },
+ "kokoro-zf-xiaobei": {
+  "durationS": 6.7
+ },
+ "kokoro-zf-xiaoni": {
+  "durationS": 6.1
+ },
+ "kokoro-zf-xiaoxiao": {
+  "durationS": 5.8
+ },
+ "kokoro-zf-xiaoyi": {
+  "durationS": 5.8
+ },
+ "kokoro-zm-yunjian": {
+  "durationS": 5.9
+ },
+ "kokoro-zm-yunxi": {
+  "durationS": 5.5
+ },
+ "kokoro-zm-yunxia": {
+  "durationS": 6.2
+ },
+ "kokoro-zm-yunyang": {
+  "durationS": 5.4
+ },
+ "kokoro-hf-alpha": {
+  "durationS": 7.8
+ },
+ "kokoro-hf-beta": {
+  "durationS": 6.9
+ },
+ "kokoro-hm-omega": {
+  "durationS": 8.1
+ },
+ "kokoro-hm-psi": {
+  "durationS": 7.9
  }
 }
