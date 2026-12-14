@@ -10,6 +10,10 @@ to follow [Semantic Versioning](https://semver.org/).
 
 - **Four optional questions after joining the Mirli Cloud waitlist.** What you would make, what it is for, whether you have a graphics card that runs AI, and how you heard about Mirli. One tap each; **Skip** sends nothing. They show only once the waitlist at cloud.mirli.app asks for them.
 
+### Fixed
+
+- **The import window's footer stays inside it.** Back and Next in **Import a manuscript** sat on a bar wider than the window.
+
 ## [0.9.0] - 2026-12-14
 
 ### Added
