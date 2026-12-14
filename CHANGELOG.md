@@ -6,6 +6,8 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-14
+
 ### Added
 
 - **Starter voices.** Voice Lab opens with the cast from the website's voices page: Juno, Atlas, Sol, Pip and Marisol on Kokoro, Wren and Otis cloned on Chatterbox from CC0 speakers, and Dex on Chatterbox Turbo, each with its portrait and marked **Starter**. A starter whose model isn't installed says so and links to **Models**. They are added once, also on upgrade; delete one and it stays deleted.
@@ -554,7 +556,8 @@ Initial public release, MIT-licensed. Everything below is new.
   `SOUNDBOX_ALLOWED_HOSTS`), and requires JSON or an `X-Soundbox` header on
   mutating API requests.
 
-[Unreleased]: https://github.com/mirli-ai/soundbox/compare/v0.8.1...HEAD
+[Unreleased]: https://github.com/mirli-ai/soundbox/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/mirli-ai/soundbox/compare/v0.8.0...v0.9.0
 [0.8.1]: https://github.com/mirli-ai/soundbox/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/mirli-ai/soundbox/compare/v0.7.3...v0.8.0
 [0.7.3]: https://github.com/mirli-ai/soundbox/compare/v0.7.2...v0.7.3
