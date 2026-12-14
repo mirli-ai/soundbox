@@ -39,6 +39,7 @@ import { Button } from "@/components/ui/button";
 import { ProductShots } from "@/components/product-shots";
 import { DownloadButton, PlatformPicker } from "@/components/download-cta";
 import { HeroClips } from "@/components/hero-clips";
+import { HeroFilm } from "@/components/hero-film";
 import { type ExampleId } from "@/content/examples";
 import { assetUrl } from "@/lib/asset-url";
 import { cloudWaitlistHref, MODELS_HUB_HREF, REPO_URL, repoFile } from "@/lib/marketing-links";
@@ -181,10 +182,10 @@ function useStars(): number | null {
  * Say what it is, then let it be heard.
  *
  * The audio sites that do this well (Stable Audio, Suno, ElevenLabs) put real
- * output with a play button in the first screen. Here the output is the
- * first screen: one headline, one sentence and two buttons in the middle,
- * and six renders around them as cards, each playable without installing
- * anything (`HeroClips`). The layout is the one on claude.com/programs/startups,
+ * output with a play button in the first screen. Here the page opens on a film
+ * (`HeroFilm`) and this follows it: one headline, one sentence and two buttons
+ * in the middle, and six renders around them as cards, each playable without
+ * installing anything (`HeroClips`). The layout is the one on claude.com/programs/startups,
  * with sounds where that page has films: cards at three sizes scattered
  * either side of the copy, the corner ones cut off by the section's edge.
  */
@@ -758,6 +759,7 @@ export function WelcomePage() {
         {m.common.skipToContent}
       </a>
       <main id="main">
+        <HeroFilm />
         <Hero />
 
         <WhatItMakes />

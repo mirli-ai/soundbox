@@ -10,6 +10,10 @@ to follow [Semantic Versioning](https://semver.org/).
 
 - **Four optional questions after joining the Mirli Cloud waitlist.** What you would make, what it is for, whether you have a graphics card that runs AI, and how you heard about Mirli. One tap each; **Skip** sends nothing. They show only once the waitlist at cloud.mirli.app asks for them.
 
+### Changed
+
+- **mirli.app and the README open on a film.** "Just ask Claude" plays at the top of both: a Claude chat installs the Mirli plugin and builds a scene, voices first, then the sounds around them.
+
 ## [0.9.0] - 2026-12-14
 
 ### Added

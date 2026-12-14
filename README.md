@@ -2,6 +2,10 @@
 
 # Mirli
 
+<a href="https://mirli.app/media/mirli-claude.mp4"><img src="site/public/docs/gifs/ask-claude.gif" alt="Just ask Claude: a Claude chat installs the Mirli plugin and builds the Scrooge scene from A Christmas Carol in the Mirli studio, voices first, then the sounds around them" width="880"></a>
+
+[Watch with sound](https://mirli.app/media/mirli-claude.mp4) (0:59)
+
 **Free, open-source, local alternative to ElevenLabs and Suno.**
 
 An AI sound effects generator, AI music and song generator, text-to-speech and
