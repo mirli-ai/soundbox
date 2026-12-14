@@ -82,8 +82,9 @@ COPY server/skills ./server/skills
 COPY LICENSE ./
 
 # `mirli pull …`, `mirli list` and friends from `docker exec`.
-RUN printf '#!/bin/sh\nexec node /opt/soundbox/server/dist/cli.js "$@"\n' > /usr/local/bin/soundbox \
- && chmod +x /usr/local/bin/soundbox \
+RUN printf '#!/bin/sh\nexec node /opt/soundbox/server/dist/cli.js "$@"\n' > /usr/local/bin/mirli \
+ && chmod +x /usr/local/bin/mirli \
+ && ln -s mirli /usr/local/bin/soundbox \
  && mkdir -p /data/models \
  && chown -R ubuntu:ubuntu /data
 
