@@ -161,6 +161,25 @@ const SHOTS = [
   { name: "app-voice-new", route: "#/voice/new" },
   { name: "app-voice-clone", route: "#/voice/new/clone" },
   {
+    name: "app-audiobook-import",
+    route: "#/audiobooks",
+    viewport: BOOK_VIEWPORT,
+    prepare: async (page) => {
+      // The mock reads any file as its sample, the opening of Pride and Prejudice.
+      await page.getByRole("button", { name: "Import manuscript" }).first().click();
+      await page
+        .locator('input[type="file"]')
+        .first()
+        .setInputFiles({ name: "pride-and-prejudice.epub", mimeType: "application/epub+zip", buffer: Buffer.from("epub") });
+      await page.getByRole("button", { name: "Next", exact: true }).waitFor();
+      // Select Chapter I, so the pane beside the list shows the book.
+      await page.getByRole("textbox", { name: "Section title" }).nth(3).focus();
+      // The offer of a tour would sit over the corner of the shot.
+      await page.locator("[data-sonner-toaster]").evaluateAll((all) => all.forEach((el) => el.remove()));
+      await page.mouse.move(4, 4);
+    },
+  },
+  {
     name: "app-audiobook-cast",
     route: "#/audiobooks",
     viewport: BOOK_VIEWPORT,

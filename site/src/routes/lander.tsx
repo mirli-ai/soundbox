@@ -9,21 +9,17 @@
  * Pages link to each other and are in the sitemap, but not in the top nav.
  *
  * The page with the read-along scene is the site's `/audiobooks`: under the
- * scene it walks through the editor with screenshots (`AudiobookSections`)
- * instead of the short numbered list, and its questions fold open. Every word
- * is still in the HTML (folded answers included) and in the FAQ structured
- * data, so search sees the same page.
+ * scene it shows the steps as screenshots (`AudiobookFlow`) instead of the
+ * numbered list, and its questions fold open. The folded answers are still in
+ * the HTML and in the FAQ structured data.
  */
 
 import { Link } from "react-router-dom";
 
 import { DownloadButton, PlatformPicker } from "@/components/download-cta";
-import { BookOpenIcon } from "@/lib/icons";
 
-import { Button } from "@/components/ui/button";
-import { openCarolReader } from "../components/carol-reader";
 import { ReadAlong } from "../components/read-along";
-import { AudiobookSections } from "./audiobooks";
+import { AudiobookFlow } from "./audiobooks";
 import { SamplePlay } from "@/components/sample-play";
 import {
   faqJsonLd,
@@ -99,7 +95,7 @@ function TextHero({ lander }: { lander: Lander }) {
           <p className="label-caps text-muted-foreground mb-2">
             Hear one first
           </p>
-          <SamplePlay id={lander.hero} />
+          <SamplePlay id={lander.hero} compact={lander.heroCompact} />
         </div>
       </div>
     </section>
@@ -139,16 +135,6 @@ function WideHero({ lander }: { lander: Lander }) {
 
         <div className="mt-8 flex flex-wrap items-start gap-3">
           <DownloadButton pickerHref="#download" className="items-start" />
-          {lander.readAlong ? (
-            <Button
-              size="lg"
-              variant="outline"
-              onClick={() => openCarolReader(0)}
-            >
-              <BookOpenIcon aria-hidden="true" />
-              Open the reader
-            </Button>
-          ) : null}
         </div>
 
         {lander.readAlong ? (
@@ -201,10 +187,8 @@ function LanderPage({ lander }: { lander: Lander }) {
       )}
 
       {/* ---------------------------------------------------------- tricks */}
-      {/* The audiobooks page walks through the editor with screenshots
-          instead of the short list. */}
       {lander.readAlong ? (
-        <AudiobookSections />
+        <AudiobookFlow title={lander.tricksTitle} />
       ) : (
         <Block id="what" label="What it does" title={lander.tricksTitle}>
           <ol className="border-border grid border-t border-l sm:grid-cols-2 lg:grid-cols-3">

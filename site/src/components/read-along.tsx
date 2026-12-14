@@ -335,11 +335,7 @@ export function ReadAlong({
       </div>
       <CarolReader />
       <figcaption className="text-muted-foreground mt-3 text-xs leading-relaxed">
-        AI voices and sound, made in Mirli: the narrator, Scrooge and his nephew
-        are voices designed from a written description on VoxCPM2, and the
-        clock, fire, street and score are Stable Audio. Tags like “said Scrooge”
-        are left out, since the voice already tells you who is speaking. Click
-        any line to hear it from there.
+        AI voices (VoxCPM2) and sound (Stable Audio), made in Mirli.
       </figcaption>
     </figure>
   );
