@@ -1,6 +1,6 @@
 /**
  * `/sfx/library`: every category and subcategory of the sound library on R2,
- * with counts. The /sfx hub's shape (rail, search, one shelf per family), so
+ * with counts. The /sfx hub's shape (search, one shelf per family), so
  * the two read as one site; the families here are the library's categories.
  *
  * Everything on the page comes from the index snapshot
@@ -10,17 +10,14 @@
 
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { LayersIcon, LayoutGridIcon, ScrollTextIcon, SearchIcon, SunIcon, XIcon, ZapIcon } from "@/lib/icons";
+import { LayersIcon, LayoutGridIcon, SparklesIcon, SunIcon, ZapIcon } from "@/lib/icons";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { CollectionSearch, Stage, StageImage } from "./stage";
 import { MarketingLink } from "@/components/marketing-link";
 import { SeoHead, breadcrumbJsonLd } from "@/components/seo-head";
 import { SitePanel } from "@/components/site/site-frame";
 import {
-  SiteRail,
-  SiteRailCard,
-  SiteRailLayout,
   SiteShelf,
   SiteShelfTile,
   type SiteRailGroup,
@@ -51,24 +48,6 @@ const CATEGORY_ICONS: Record<string, SiteRailGroup["links"][number]["icon"]> = {
 function categoryId(category: string): string {
   return `library-${category}`;
 }
-
-const RAIL: SiteRailGroup[] = [
-  {
-    heading: "Browse",
-    links: LIBRARY_CATEGORIES.map((c) => ({
-      href: `#${categoryId(c.category)}`,
-      label: libraryCategoryLabel(c.category),
-      icon: CATEGORY_ICONS[c.category] ?? LayersIcon,
-    })),
-  },
-  {
-    heading: "Collections",
-    links: [
-      { href: "/sfx/", label: "All sound effects", icon: LayoutGridIcon },
-      { href: `${LICENCE_PATH}/`, label: "Licence", icon: ScrollTextIcon },
-    ],
-  },
-];
 
 const SUB_TOTAL = LIBRARY_CATEGORIES.reduce((n, c) => n + c.subcategories.length, 0);
 
@@ -103,63 +82,38 @@ export function SfxLibraryHubPage() {
         jsonLd={[breadcrumbJsonLd(LIBRARY_TRAIL.map((c) => ({ name: c.label, path: c.to })))]}
       />
 
-      <SiteRailLayout>
-        <SiteRail
-          groups={RAIL}
-          cta={
-            <SiteRailCard
-              title="Make your own"
-              body="Every prompt here is yours to copy, edit and generate again."
-              action={
-                <Button size="sm" className="w-full" asChild>
-                  <MarketingLink href={GENERATOR_HREF}>Open the generator</MarketingLink>
-                </Button>
-              }
-            />
-          }
-        />
         <SitePanel trail={LIBRARY_TRAIL}>
-          <main className="min-w-0 px-4 pb-28 md:pb-12 lg:px-8">
-            <header className="pt-8 pb-10 lg:pt-14">
-              <span className="label-caps text-muted-foreground">
-                {total} sounds · {SUB_TOTAL} groups · MP3
-              </span>
-              <h1 className="mt-3 max-w-xl text-4xl leading-none text-balance sm:text-5xl">Sound library</h1>
-              <p className="readout text-muted-foreground mt-4">
-                <Link className="underline underline-offset-4" to={LICENCE_PATH}>
-                  {LICENCE_NAME}
-                </Link>{" "}
-                · free for commercial use · no credit needed
-              </p>
-
-              <div className="relative mt-10">
-                <SearchIcon
-                  className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
-                  aria-hidden="true"
-                />
-                <Input
-                  type="search"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search the library, e.g. “rain”, “market”, “whoosh”"
-                  aria-label="Search the sound library"
-                  className="pr-9 pl-9"
-                />
-                {query && (
-                  <button
-                    type="button"
-                    onClick={() => setQuery("")}
-                    aria-label="Clear search"
-                    className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2 -translate-y-1/2 rounded-md p-1"
-                  >
-                    <XIcon className="size-4" />
-                  </button>
-                )}
-              </div>
-              <p className="readout text-muted-foreground mt-3" aria-live="polite">
-                {needle ? `${matched} of ${SUB_TOTAL} groups` : `${SUB_TOTAL} groups, ${total} sounds`}
-              </p>
-            </header>
+          <main className="sfx-page">
+            <Stage
+              tile={<StageImage src={libraryCover("ambience")} />}
+              kicker={`${total} sounds · ${SUB_TOTAL} groups · MP3`}
+              title="Sound library"
+              log={<><Link className="underline underline-offset-4" to={LICENCE_PATH}>{LICENCE_NAME}</Link> · free for commercial use · no credit needed</>}
+            >
+              <Button size="lg" asChild>
+                <MarketingLink href={GENERATOR_HREF}><SparklesIcon />Open the generator</MarketingLink>
+              </Button>
+              <Button size="lg" variant="ghost" asChild>
+                <Link to="/sfx"><LayoutGridIcon />All sound effects</Link>
+              </Button>
+            </Stage>
+            <div className="sfx-discovery">
+              <CollectionSearch query={query} onChange={setQuery} placeholder="Search the library, e.g. “rain”, “market”, “whoosh”"
+                label="Search the sound library" clear="Clear search" />
+              <nav className="sfx-jumps" aria-label="Browse">
+                {shown.map(({ category }) => {
+                  const Icon = CATEGORY_ICONS[category] ?? LayersIcon;
+                  return (
+                    <Button variant="outline" key={category} asChild>
+                      <a href={`#${categoryId(category)}`}><Icon />{libraryCategoryLabel(category)}</a>
+                    </Button>
+                  );
+                })}
+              </nav>
+            </div>
+            <p className="readout text-muted-foreground mt-3" aria-live="polite">
+              {needle && `${matched} of ${SUB_TOTAL} groups`}
+            </p>
 
             {LIBRARY_CATEGORIES.length === 0 && (
               <p className="border-border/60 text-muted-foreground border-t py-12 text-sm">Library coming soon</p>
@@ -174,7 +128,7 @@ export function SfxLibraryHubPage() {
             )}
 
             {shown.map((c) => (
-              <div key={c.category} className="scroll-mt-20 py-6 md:scroll-mt-0">
+              <div key={c.category} className="sfx-shelf">
                 <SiteShelf
                   id={categoryId(c.category)}
                   title={libraryCategoryLabel(c.category)}
@@ -217,7 +171,6 @@ export function SfxLibraryHubPage() {
             </section>
           </main>
         </SitePanel>
-      </SiteRailLayout>
     </div>
   );
 }

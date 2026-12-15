@@ -23,7 +23,6 @@ import { SeoHead, breadcrumbJsonLd } from "@/components/seo-head";
 import { TakeChips } from "@/components/sfx/sample-list";
 import { SitePanel } from "@/components/site/site-frame";
 import {
-  SiteCollectionHeader,
   SiteFactLog,
   SiteInlinePlayer,
   SitePlayButton,
@@ -32,6 +31,7 @@ import {
   useSiteAudio,
   type SiteTrack,
 } from "@/components/site/site-tracks";
+import { Stage } from "./stage";
 import { getModelByCatalogId } from "@/content/models/models";
 import { COVER_SIZE, coverCard, coverThumb } from "@/content/sfx/types";
 import { assetUrl, pageUrl } from "@/lib/asset-url";
@@ -194,7 +194,7 @@ function SoundBody({
         ]}
       />
 
-      <SiteCollectionHeader
+      <Stage
         tile={<Cover src={cover} size="full" />}
         kicker={`${label} · ${name}`}
         title={title}
@@ -212,10 +212,10 @@ function SoundBody({
         <Button size="sm" asChild>
           <MarketingLink href={GENERATOR_HREF}>Generate a variation</MarketingLink>
         </Button>
-      </SiteCollectionHeader>
+      </Stage>
 
       {sound.takes.length > 1 && (
-        <div className="-mt-6 mb-6">
+        <div className="mb-4">
           <TakeChips
             label={`Takes of ${title}`}
             options={sound.takes.map((t, i) => ({ key: t.id, label: `Take ${i + 1}` }))}
@@ -349,13 +349,13 @@ export function SfxLibrarySoundPage() {
         ...(data ? [{ label: title, to: librarySoundPath(category.category, sub.slug, librarySoundKey(data.sound)) }] : []),
       ]}
     >
-      <div className="mx-auto w-full max-w-3xl px-4 pb-28 md:pb-12">
+      <main className="sfx-page sfx-detail">
         {data ? (
           <SoundBody key={`${category.category}/${sub.slug}/${soundSlug}`} category={category} sub={sub} data={data} />
         ) : (
           <SoundFromList key={`${category.category}/${sub.slug}/${soundSlug}`} category={category} sub={sub} slug={soundSlug} />
         )}
-      </div>
+      </main>
     </SitePanel>
   );
 }

@@ -30,7 +30,6 @@ import { Button } from "@/components/ui/button";
 import { SitePanel } from "@/components/site/site-frame";
 import { CopyButton } from "@/components/docs-primitives";
 import {
-  SiteCollectionHeader,
   SiteDock,
   SiteFactLog,
   SitePlayButton,
@@ -55,6 +54,7 @@ import {
 import { siteUrl } from "@/lib/asset-url";
 import { GENERATOR_HREF } from "@/lib/marketing-links";
 import { cn } from "@/lib/utils";
+import { RecordControls, RecordStage } from "./record";
 
 function TrackBody({ track }: { track: MusicTrack }) {
   const { manifest, failed } = useMusicManifest();
@@ -132,11 +132,10 @@ function TrackBody({ track }: { track: MusicTrack }) {
 
       {/* Bottom padding clears the dock, which is fixed and would otherwise
           sit on top of the last section. */}
-      <div className="mx-auto w-full max-w-3xl px-4 pb-36">
-        <SiteCollectionHeader
-          tile={<MusicCover track={track} className="bg-muted size-full object-cover" fallbackTextClassName="text-5xl" />}
-          kicker={
-            <span className="inline-flex items-center gap-1.5">
+      <main className="record-page mx-auto w-full max-w-6xl px-4 pb-36">
+        <RecordStage track={track} spinning={isPlaying}>
+            <span className="label-caps inline-flex items-center gap-1.5">
+              <Link className="hover:underline" to="/music/library">Music library</Link> /
               {track.lyrics ? (
                 <MicVocalIcon className="size-3" aria-hidden="true" />
               ) : (
@@ -144,9 +143,8 @@ function TrackBody({ track }: { track: MusicTrack }) {
               )}
               {track.lyrics ? "Sung track" : "Instrumental"}
             </span>
-          }
-          title={track.title}
-          log={[
+          <h1 className="record-title">{track.title}</h1>
+          <p>{[
             track.genre,
             // Only when the scene is narrower than the genre.
             track.scene && track.scene !== track.genre ? track.scene : null,
@@ -154,18 +152,14 @@ function TrackBody({ track }: { track: MusicTrack }) {
             meta ? formatDuration(meta.durationS) : `${track.durationS}s requested`,
           ]
             .filter(Boolean)
-            .join(" · ")}
-          lede={
-            <>
-              {track.lyrics
-                ? "A sung track: the prompt below set the arrangement and the script is what the model was given to sing."
-                : "An instrumental track, made in a single pass from the prompt below."}{" "}
-              Copy the prompt, change a word and render your own.
-            </>
-          }
-        >
-          <SitePlayButton playing={isPlaying} onClick={() => audio.toggle(id)} label={track.title} size="icon-lg" />
-          <Button variant="outline" size="sm" asChild>
+            .join(" · ")}</p>
+          {audio.current?.id === id ? (
+            <RecordControls audio={audio} peaks={meta?.peaks}>
+              <SitePlayButton playing={isPlaying} onClick={() => audio.toggle(id)} label={track.title} size="icon-lg" />
+            </RecordControls>
+          ) : <SitePlayButton playing={false} onClick={() => audio.toggle(id)} label={track.title} size="icon-lg" />}
+          <div className="flex flex-wrap items-center gap-4">
+          <Button variant="ghost" size="sm" asChild>
             <a href={trackAudioUrl(track.slug)} download>
               <DownloadIcon />
               Download MP3
@@ -174,17 +168,19 @@ function TrackBody({ track }: { track: MusicTrack }) {
           <Button size="sm" asChild>
             <MarketingLink href={GENERATOR_HREF}>Generate a variation</MarketingLink>
           </Button>
-        </SiteCollectionHeader>
+          </div>
+        </RecordStage>
 
         {failed && <p className="text-muted-foreground mb-8 text-sm">This track could not be loaded.</p>}
 
+        <div className="record-notes">
         {track.lyrics && (
           <section aria-labelledby="script" className="pt-14">
             <h2 id="script" className="font-display text-2xl leading-none font-extrabold uppercase">
-              The script
+              Lyrics
             </h2>
             <p className="text-muted-foreground mt-3 text-base leading-relaxed">
-              What {MUSIC_MODEL_NAMES[track.model]} was given to sing, verbatim. Press play and it follows along.
+              Approximate timing · {totalLines} lines
             </p>
             <ol className="mt-5 max-w-lg space-y-1 text-base">
               {lines.map((line, i) =>
@@ -198,10 +194,10 @@ function TrackBody({ track }: { track: MusicTrack }) {
                 ) : (
                   <li
                     key={i}
-                    aria-current={line.sungIndex === activeLine ? "true" : undefined}
+                    aria-current={audio.current?.id === id && line.sungIndex === activeLine ? "true" : undefined}
                     className={cn(
                       "rounded-md px-2 py-1 transition-colors",
-                      line.sungIndex === activeLine
+                      audio.current?.id === id && line.sungIndex === activeLine
                         ? "bg-muted text-foreground font-medium"
                         : "text-muted-foreground",
                     )}
@@ -212,11 +208,6 @@ function TrackBody({ track }: { track: MusicTrack }) {
               )}
             </ol>
             <div className="mt-4 flex items-start gap-2">
-              <p className="text-muted-foreground/70 max-w-lg text-xs leading-relaxed">
-                Line positions are the rendered length divided by {totalLines} lines. Neither
-                model returns per-line timings and there is no forced aligner here, so the
-                highlight follows the playhead approximately.
-              </p>
               <CopyButton value={track.lyrics} label="Copy lyrics" className="shrink-0" />
             </div>
           </section>
@@ -224,7 +215,7 @@ function TrackBody({ track }: { track: MusicTrack }) {
 
         <section aria-labelledby="prompt" className="pt-14">
           <h2 id="prompt" className="font-display text-2xl leading-none font-extrabold uppercase">
-            The prompt
+            Prompt
           </h2>
           <div className="bg-muted/50 ring-border mt-4 min-w-0 overflow-hidden rounded-xl ring-1 ring-inset">
             <div className="flex items-start justify-between gap-2 px-4 py-4">
@@ -237,7 +228,7 @@ function TrackBody({ track }: { track: MusicTrack }) {
 
         <section aria-labelledby="spec" className="pt-14">
           <h2 id="spec" className="font-display text-2xl leading-none font-extrabold uppercase">
-            How it was rendered
+            Track details
           </h2>
           <div className="mt-4">
             <SiteFactLog
@@ -262,6 +253,7 @@ function TrackBody({ track }: { track: MusicTrack }) {
           </p>
         </section>
 
+        </div>
         {siblings.length > 0 && (
           <section aria-labelledby="more" className="pt-14">
             <h2 id="more" className="font-display text-2xl leading-none font-extrabold uppercase">
@@ -287,21 +279,21 @@ function TrackBody({ track }: { track: MusicTrack }) {
               })}
             </SiteTrackList>
             <Link
-              to="/music"
+              to="/music/library"
               className="text-muted-foreground hover:text-foreground mt-4 inline-block text-sm underline-offset-4 hover:underline"
             >
               Back to all tracks
             </Link>
           </section>
         )}
-      </div>
+      </main>
 
       {/* The dock, as the app's: pinned to the bottom, the only player here. */}
       <SiteDock
         audio={audio}
         trailing={
           <Button variant="ghost" size="icon-sm" asChild>
-            <a href={trackAudioUrl(track.slug)} download aria-label={`Download ${track.title}`}>
+            <a href={audio.current?.url} download aria-label={`Download ${audio.current?.title}`}>
               <DownloadIcon />
             </a>
           </Button>
