@@ -12,6 +12,7 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **The import window's footer stays inside it.** Back and Next in **Import a manuscript** sat on a bar wider than the window.
 - **Kokoro no longer offers five Japanese voices that always failed.** `jf_alpha`, `jf_gongitsune`, `jf_nezumi`, `jf_tebukuro` and `jm_kumo` need a Japanese dictionary that the model Mirli downloads does not include. The other 49 voices are unchanged.
 
 ## [0.9.0] - 2026-12-14

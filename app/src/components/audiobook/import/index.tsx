@@ -240,7 +240,7 @@ export function ImportWizard({ open, onOpenChange, onImported, initialSource = "
           )}
         </div>
 
-        <DialogFooter className="border-t p-4">
+        <DialogFooter className="mx-0 mb-0 border-t p-4">
           {busy && (
             <span className="text-muted-foreground mr-auto inline-flex items-center gap-2 text-sm">
               <Loader2Icon className="size-4 animate-spin" />

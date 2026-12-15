@@ -37,6 +37,8 @@ export interface Lander {
   lede: string;
   /** Played in the hero. */
   hero: ExampleId;
+  /** Only the sample's title, for a reading too long to print. */
+  heroCompact?: boolean;
   tricksTitle: string;
   tricks: Trick[];
   /** A real screenshot under the tricks. */
@@ -347,8 +349,8 @@ export const LANDERS: Lander[] = [
   },
   {
     // Every line is from docs/AUDIOBOOKS.md. This is the site's /audiobooks
-    // page: the header links here, and the walkthrough sections from
-    // routes/audiobooks.tsx sit under the read-along in place of `tricks`.
+    // page: the header links here, and the steps from routes/audiobooks.tsx
+    // sit under the read-along in place of `tricks`.
     slug: "audiobooks",
     path: "audiobooks",
     seoTitle: "Free multi-voice audiobook maker from EPUB or PDF | Mirli Audiobooks",
@@ -356,7 +358,7 @@ export const LANDERS: Lander[] = [
       "Make an audiobook from an EPUB, PDF or Word manuscript with AI narration: a narrator and a text-to-speech voice for each character, ACX checks and MP3, M4B, FLAC or WAV export. Free and MIT licensed.",
     eyebrow: "Audiobooks",
     headline: "Give every character in your audiobook their own voice",
-    lede: "Mirli Audiobooks is a free audiobook maker. Import an EPUB, PDF or Word manuscript, cast a narrator and a voice for each character, and export MP3, M4B, FLAC or WAV.",
+    lede: "A free audiobook maker for EPUB, PDF and Word manuscripts. It runs on your own machine.",
     hero: "voice-intro",
     heroWide: true,
     readAlong: true,
@@ -364,33 +366,9 @@ export const LANDERS: Lander[] = [
       src: "/product/app-audiobook-cast.webp",
       alt: "The Mirli audiobook editor: a chapter list, the chapter's paragraphs tagged with who reads each one (Narrator, Tomas, Mara), the Cast tab with a voice and model for the narrator and each character, and the chapter's timeline.",
     },
-    tricksTitle: "From a manuscript to finished files",
-    tricks: [
-      {
-        title: "Import a file, a web page or pasted text",
-        body: "Mirli reads EPUB, PDF, Word (DOCX), OpenDocument (ODT), RTF, FB2, plain text, Markdown and HTML. Chapters are found from the file's structure, and front and back matter are marked, so a copyright page can stay in the book without being read.",
-      },
-      {
-        title: "A narrator, and a voice for each character",
-        body: "Use one narrator for the whole book, or detect the speakers and give each character a voice. Any paragraph can have a voice of its own.",
-      },
-      {
-        title: "Pronunciation rules for names",
-        body: "Keep a pronunciation dictionary for each book and one shared by every book. A rule can be an alias, IPA or CMU.",
-      },
-      {
-        title: "Redo one paragraph, keep the rest",
-        body: "Each paragraph keeps its takes. Regenerate the one that is wrong, restore an earlier take, and lock the ones that are right.",
-      },
-      {
-        title: "Checked against ACX's published numbers",
-        body: "Mastering presets set loudness and peak. Each chapter is checked for RMS, peak, noise floor, room tone and length, and shown as pass or fail. Export MP3, M4B with chapter markers, FLAC or WAV.",
-      },
-      {
-        title: "Your agent can make the book",
-        body: "Every step has an MCP tool, so Claude Code, Cursor or any MCP client connected to Mirli can import, cast, render and export a book.",
-      },
-    ],
+    tricksTitle: "From manuscript to finished files",
+    // The steps are screenshots: AudiobookFlow in routes/audiobooks.tsx.
+    tricks: [],
     faq: [
       {
         question: "Which file types can it turn into an audiobook?",
@@ -402,21 +380,103 @@ export const LANDERS: Lander[] = [
         answer:
           "Mirli checks each chapter against the audio figures ACX publishes. Passing them does not mean ACX will accept a book: ACX also reviews the audio by ear, and its narration policy applies.",
       },
+      FREE,
+      GPU,
+    ],
+    related: ["make/epub-to-audiobook", "make/pdf-to-audiobook", "make/voiceovers"],
+  },
+  {
+    // From server/src/audiobook/import/epub.ts and drm.ts, and docs/AUDIOBOOKS.md.
+    slug: "epub-to-audiobook",
+    path: "make/epub-to-audiobook",
+    seoTitle: "EPUB to Audiobook Converter, Free and Offline | Mirli",
+    seoDescription:
+      "Turn an EPUB into an M4B or MP3 audiobook on your own computer, with chapters, cover and a voice for each character. No account, no upload. MIT licensed.",
+    eyebrow: "Make · EPUB to audiobook",
+    headline: "Turn an EPUB into an audiobook",
+    lede: "Free, on your own computer. Chapters and cover come with it.",
+    hero: "audiobook-carol",
+    heroCompact: true,
+    shot: {
+      src: "/product/app-audiobook-import.webp",
+      alt: "Importing Pride and Prejudice: the sections Mirli found in the file, each marked as a chapter or as front or back matter, with a switch to include it.",
+    },
+    tricksTitle: "Three steps",
+    tricks: [
       {
-        question: "Which voices read the book?",
-        answer:
-          "Any text-to-speech model Mirli runs, installed in the app or reached through an endpoint you add. Read the model's licence first: it decides what you may do with the recording.",
+        title: "Open the EPUB",
+        body: "Chapters come from the book's table of contents, with the title, author and cover. Leave out the copyright page and anything else you don't want read.",
       },
       {
-        question: "Can an agent make the whole book?",
+        title: "Pick the voices",
+        body: "One narrator for the whole book, or a voice for each character.",
+      },
+      {
+        title: "Export",
+        body: "M4B with chapter markers and the cover, or MP3, FLAC or WAV.",
+      },
+    ],
+    faq: [
+      {
+        question: "Does it work with Kindle books or DRM?",
         answer:
-          "Yes. Every step has an MCP tool, and the export tool returns the file's path and any ACX check that failed.",
+          "No. Kindle files and DRM-protected EPUBs are refused, and Mirli says why. Use a DRM-free EPUB, a PDF or a Word copy.",
+      },
+      {
+        question: "Which EPUB versions does it read?",
+        answer: "EPUB 2 and EPUB 3.",
       },
       FREE,
       GPU,
-      OFFLINE,
     ],
-    related: ["make/voiceovers", "alternatives/elevenlabs", "make/sound-effects"],
+    related: ["audiobooks", "make/pdf-to-audiobook"],
+  },
+  {
+    // From server/src/audiobook/import/pdf.ts and docs/AUDIOBOOKS.md.
+    slug: "pdf-to-audiobook",
+    path: "make/pdf-to-audiobook",
+    seoTitle: "PDF to Audiobook Converter, Free and Offline | Mirli",
+    seoDescription:
+      "Turn a PDF into an MP3 or M4B audiobook on your own computer. Page numbers and running headers are left out of the reading. No account, no upload.",
+    eyebrow: "Make · PDF to audiobook",
+    headline: "Turn a PDF into an audiobook",
+    lede: "Free, on your own computer. It skips the page numbers and running headers.",
+    hero: "audiobook-carol",
+    heroCompact: true,
+    shot: {
+      src: "/product/app-audiobook-cast.webp",
+      alt: "The Mirli audiobook editor: paragraphs tagged with who reads each one, and a voice for the narrator and each character.",
+    },
+    tricksTitle: "Three steps",
+    tricks: [
+      {
+        title: "Open the PDF",
+        body: "Broken lines are joined back into paragraphs, words split by a hyphen are mended, and headings become chapters you can check first.",
+      },
+      {
+        title: "Pick a voice",
+        body: "Any voice you have saved. Fix a wrong paragraph without redoing the rest.",
+      },
+      {
+        title: "Export",
+        body: "One MP3, a file per chapter, or an M4B with chapter markers.",
+      },
+    ],
+    faq: [
+      {
+        question: "Does it read scanned PDFs?",
+        answer:
+          "Not directly. A scan is a picture of the page with no text in it, so run it through OCR first. Mirli tells you when a PDF, or some of its pages, has no text.",
+      },
+      {
+        question: "Is my PDF uploaded anywhere?",
+        answer:
+          "No. The file is read and voiced on your own machine, unless you choose to add a text-to-speech endpoint that runs somewhere else.",
+      },
+      FREE,
+      GPU,
+    ],
+    related: ["audiobooks", "make/epub-to-audiobook"],
   },
 ];
 
