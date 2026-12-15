@@ -28,7 +28,6 @@ import { getCategory } from "@/content/sfx/categories";
 import { isPublished } from "@/content/sfx/types";
 import { trackBySlug } from "@/content/music/tracks";
 import { familyBySlug } from "@/content/music/families";
-import { agentBySlug } from "@/content/voices/clips";
 import { useMessages } from "@/i18n/context";
 import type { Messages } from "@/i18n/en";
 import { splitLocale } from "@/i18n/locales";
@@ -41,14 +40,8 @@ export interface Crumb {
 }
 
 const VOICE_PAGE_NAMES: Record<string, string> = {
-  cast: "The cast",
-  scripts: "Scripts",
-  api: "API",
-  narration: "Narration",
-  assistants: "Assistants",
-  characters: "Characters",
-  conversations: "Conversations",
   languages: "Languages",
+  api: "API",
 };
 
 /** Where a /sfx, /music or /voices path sits, as the app's header names a page. */
@@ -78,13 +71,10 @@ function siteCrumbs(pathname: string, m: Messages): Crumb[] {
   }
   if (root === "voices") {
     // English-only pages, so English names. Kept in step with the routes
-    // under app/src/routes/voices/ (the sections' names are VOICE_SECTIONS').
+    // under app/src/routes/voices/.
     const trail: Crumb[] = [{ label: "Voices", to: "/voices" }];
     const name = slug ? VOICE_PAGE_NAMES[slug] : undefined;
-    if (!name) return trail;
-    trail.push({ label: name, to: `/voices/${slug}` });
-    const agent = slug === "cast" && leaf ? agentBySlug(leaf) : undefined;
-    if (agent) trail.push({ label: agent.name, to: `/voices/cast/${agent.slug}` });
+    if (name) trail.push({ label: name, to: `/voices/${slug}` });
     return trail;
   }
   return [];

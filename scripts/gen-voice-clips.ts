@@ -1,7 +1,7 @@
 #!/usr/bin/env tsx
-// Renders the spoken clips on the /voices landing page.
+// Renders the spoken clips on /voices and the voice samples on /voices/languages.
 //
-// Reads the clips straight from app/src/content/voices/clips.ts, so the page
+// Reads the clips straight from app/src/content/voices/, so the page
 // and the audio cannot drift. Each line is read through a running Mirli:
 //
 // - Most lines go through the OpenAI-compatible route, POST /v1/audio/speech,
@@ -34,12 +34,14 @@ import {
   type VoiceClip,
   type VoiceModelId,
 } from "../app/src/content/voices/clips";
+import { KOKORO_CLIPS } from "../app/src/content/voices/kokoro";
 
 const run = promisify(execFile);
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const API = process.env.SOUNDBOX_API ?? "http://127.0.0.1:17494";
 const OUT = join(root, "site", "public", "voices");
 const GAP_S = 0.35;
+const CLIPS: VoiceClip[] = [...VOICE_CLIPS, ...KOKORO_CLIPS];
 
 interface Resolved {
   model: VoiceModelId;
@@ -137,12 +139,12 @@ async function main() {
     ? JSON.parse(await readFile(manifestPath, "utf8"))
     : {};
 
-  let queue = only.length ? VOICE_CLIPS.filter((c) => only.includes(c.slug)) : VOICE_CLIPS;
+  let queue = only.length ? CLIPS.filter((c) => only.includes(c.slug)) : CLIPS;
   if (newOnly) queue = queue.filter((c) => !(c.slug in manifest) || !existsSync(join(OUT, `${c.slug}.mp3`)));
 
   const work = await mkdtemp(join(tmpdir(), "voices-"));
   const failed: string[] = [];
-  console.log(`=== /voices: ${queue.length}/${VOICE_CLIPS.length} clips ===`);
+  console.log(`=== /voices: ${queue.length}/${CLIPS.length} clips ===`);
   for (const clip of queue) {
     process.stdout.write(`-> ${clip.slug} `);
     try {
@@ -161,7 +163,7 @@ async function main() {
 
   const missing = VOICE_CLIPS.filter((c) => !(c.slug in manifest)).map((c) => c.slug);
   if (failed.length) console.log(`failed this run: ${failed.join(", ")}`);
-  console.log(missing.length ? `still missing: ${missing.join(", ")}` : `all ${VOICE_CLIPS.length} clips have audio.`);
+  console.log(missing.length ? `still missing: ${missing.join(", ")}` : `all ${CLIPS.length} clips have audio.`);
 }
 
 main().catch((err) => {
