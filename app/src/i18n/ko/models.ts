@@ -94,7 +94,7 @@ const models: Messages["models"] = {
     "mel-band-roformer-sep":
       "보컬 분리용 형제 모델. 제작자가 MIT로 표시했지만 저장소 메타데이터에만 있습니다.",
     vibevoice: "MIT 라이선스, 최대 10분 분량의 음성.",
-    kokoro: "내장 음성 54개, 다운로드 190 MB, Apache-2.0. 음성 복제는 안 됩니다.",
+    kokoro: "내장 음성 49개, 다운로드 190 MB, Apache-2.0. 음성 복제는 안 됩니다.",
     chatterbox: "순수 MIT, 매출 상한도 접근 제한도 없습니다.",
     "fish-audio": "연구 및 비상업용 전용. 상업적으로 쓰려면 서면 계약이 필요합니다.",
     "index-tts2":

@@ -108,7 +108,7 @@ export default {
     "mel-band-roformer-sep":
       "The vocal-separation sibling. Author-tagged MIT, though only as repo metadata.",
     vibevoice: "MIT-licensed, up to ten minutes of speech.",
-    kokoro: "54 built-in voices, a 190 MB download, Apache-2.0. No cloning.",
+    kokoro: "49 built-in voices, a 190 MB download, Apache-2.0. No cloning.",
     chatterbox: "Plain MIT, no revenue cap, no gate.",
     "fish-audio": "Research and non-commercial only. Commercial use needs a written agreement.",
     "index-tts2":

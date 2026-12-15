@@ -94,7 +94,7 @@ const models: Messages["models"] = {
     "mel-band-roformer-sep":
       "Người anh em chuyên tách giọng hát. Tác giả gắn thẻ MIT, nhưng chỉ trong metadata của kho mã.",
     vibevoice: "Giấy phép MIT, đọc được tới mười phút.",
-    kokoro: "54 giọng có sẵn, tải về 190 MB, Apache-2.0. Không nhân bản giọng.",
+    kokoro: "49 giọng có sẵn, tải về 190 MB, Apache-2.0. Không nhân bản giọng.",
     chatterbox: "MIT thuần, không giới hạn doanh thu, không cần xin quyền truy cập.",
     "fish-audio": "Chỉ dùng cho nghiên cứu và phi thương mại. Dùng thương mại cần thỏa thuận bằng văn bản.",
     "index-tts2":

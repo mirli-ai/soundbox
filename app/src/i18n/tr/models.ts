@@ -94,7 +94,7 @@ const models: Messages["models"] = {
     "mel-band-roformer-sep":
       "Vokal ayırma kardeşi. Yazarı MIT olarak etiketlemiş, ama yalnızca depo meta verisinde.",
     vibevoice: "MIT lisanslı, on dakikaya kadar konuşma.",
-    kokoro: "54 yerleşik ses, 190 MB indirme, Apache-2.0. Klonlama yok.",
+    kokoro: "49 yerleşik ses, 190 MB indirme, Apache-2.0. Klonlama yok.",
     chatterbox: "Düz MIT; gelir sınırı yok, erişim kapısı yok.",
     "fish-audio": "Yalnızca araştırma ve ticari olmayan kullanım. Ticari kullanım için yazılı anlaşma gerekir.",
     "index-tts2":

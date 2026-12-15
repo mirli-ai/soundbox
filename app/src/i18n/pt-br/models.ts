@@ -94,7 +94,7 @@ const models: Messages["models"] = {
     "mel-band-roformer-sep":
       "O irmão para separação de voz. Marcado como MIT pelo autor, mas só nos metadados do repositório.",
     vibevoice: "Licença MIT, até dez minutos de fala.",
-    kokoro: "54 vozes integradas, download de 190 MB, Apache-2.0. Sem clonagem.",
+    kokoro: "49 vozes integradas, download de 190 MB, Apache-2.0. Sem clonagem.",
     chatterbox: "MIT puro, sem teto de receita, sem restrição de acesso.",
     "fish-audio": "Só pesquisa e uso não comercial. Uso comercial exige um acordo por escrito.",
     "index-tts2":

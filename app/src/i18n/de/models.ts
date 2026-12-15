@@ -94,7 +94,7 @@ const models: Messages["models"] = {
     "mel-band-roformer-sep":
       "Das Geschwistermodell für Gesangstrennung. Vom Autor als MIT getaggt, aber nur in den Repo-Metadaten.",
     vibevoice: "MIT-lizenziert, bis zu zehn Minuten Sprache.",
-    kokoro: "54 integrierte Stimmen, 190 MB Download, Apache-2.0. Kein Klonen.",
+    kokoro: "49 integrierte Stimmen, 190 MB Download, Apache-2.0. Kein Klonen.",
     chatterbox: "Schlichtes MIT, keine Umsatzgrenze, kein Gate.",
     "fish-audio": "Nur für Forschung und nicht kommerzielle Zwecke. Kommerzielle Nutzung braucht eine schriftliche Vereinbarung.",
     "index-tts2":

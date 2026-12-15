@@ -94,7 +94,7 @@ const models: Messages["models"] = {
     "mel-band-roformer-sep":
       "专做人声分离的兄弟模型。作者标注为 MIT，但只出现在仓库元数据里。",
     vibevoice: "MIT 许可证，最长可生成十分钟语音。",
-    kokoro: "54 种内置声音，下载 190 MB，Apache-2.0。不支持声音克隆。",
+    kokoro: "49 种内置声音，下载 190 MB，Apache-2.0。不支持声音克隆。",
     chatterbox: "纯 MIT，没有收入上限，也没有访问限制。",
     "fish-audio": "仅限研究和非商用。商用需要签订书面协议。",
     "index-tts2":

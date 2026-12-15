@@ -94,7 +94,7 @@ const models: Messages["models"] = {
     "mel-band-roformer-sep":
       "Saudaranya untuk pemisahan vokal. Diberi tag MIT oleh pembuatnya, tetapi hanya sebagai metadata repo.",
     vibevoice: "Berlisensi MIT, hingga sepuluh menit ucapan.",
-    kokoro: "54 suara bawaan, unduhan 190 MB, Apache-2.0. Tanpa kloning.",
+    kokoro: "49 suara bawaan, unduhan 190 MB, Apache-2.0. Tanpa kloning.",
     chatterbox: "MIT murni, tanpa batas pendapatan, tanpa gerbang akses.",
     "fish-audio": "Hanya untuk riset dan nonkomersial. Penggunaan komersial butuh perjanjian tertulis.",
     "index-tts2":

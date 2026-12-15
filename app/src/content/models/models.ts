@@ -918,10 +918,10 @@ export const MODELS: ModelContent[] = [
     capabilities: ["tts"],
     metaTitle: "Kokoro 82M TTS: run it locally, free | Mirli",
     metaDescription:
-      "Run Kokoro TTS on your own computer, free. 54 built-in voices, a 190 MB download, about 600 MB of VRAM, Apache-2.0. Needs eSpeak NG. No voice cloning.",
-    tagline: "54 built-in voices, a 190 MB download, Apache-2.0. No cloning.",
+      "Run Kokoro TTS on your own computer, free. 49 built-in voices, a 190 MB download, about 600 MB of VRAM, Apache-2.0. Needs eSpeak NG. No voice cloning.",
+    tagline: "49 built-in voices, a 190 MB download, Apache-2.0. No cloning.",
     distinctiveness:
-      "A small text-to-speech model: 82 million parameters, about 600 MB of VRAM. It has 54 built-in voices in English, Spanish, French, Italian, Portuguese, Hindi, Mandarin and Japanese. It can't clone a voice, and it needs eSpeak NG installed.",
+      "A small text-to-speech model: 82 million parameters, about 600 MB of VRAM. In Mirli it has 49 built-in voices in English, Spanish, French, Italian, Portuguese, Hindi and Mandarin. It can't clone a voice, and it needs eSpeak NG installed.",
     spec: {
       vendor: "hexgrad",
       family: "kokoro_tts",
@@ -938,7 +938,6 @@ export const MODELS: ModelContent[] = [
     voicesHref: "/voices/languages",
     quirks: [
       "Install eSpeak NG first. Without it, requests fail.",
-      "The five Japanese voices don't work in Mirli yet.",
       "Very short lines, under about 20 tokens, can come out weak, per the model's voice notes.",
       "The model card says it was trained only on permissively licensed or non-copyrighted audio, including synthetic speech from closed commercial models.",
     ],

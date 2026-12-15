@@ -94,7 +94,7 @@ const models: Messages["models"] = {
     "mel-band-roformer-sep":
       "Wersja do wydzielania wokalu. Autor oznaczył ją jako MIT, ale tylko w metadanych repozytorium.",
     vibevoice: "Na licencji MIT, do dziesięciu minut mowy.",
-    kokoro: "54 wbudowane głosy, 190 MB do pobrania, Apache-2.0. Bez klonowania.",
+    kokoro: "49 wbudowanych głosów, 190 MB do pobrania, Apache-2.0. Bez klonowania.",
     chatterbox: "Czyste MIT, bez limitu przychodów, bez bramki.",
     "fish-audio": "Tylko do badań i użytku niekomercyjnego. Użytek komercyjny wymaga pisemnej umowy.",
     "index-tts2":
