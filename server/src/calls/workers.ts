@@ -43,7 +43,7 @@ export class CallWorkers {
     try {
       r = await this.fetchImpl(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
     } catch {
-      throw new WorkerError(503, `The live voice server isn't running at ${new URL(url).host}. Start it with: cd live/voice && npm start`);
+      throw new WorkerError(503, `The live voice server isn't running at ${new URL(url).host}. Setup: https://github.com/mirli-ai/soundbox/blob/main/live/README.md`);
     }
     if (!r.ok) {
       const said = (await r.text().catch(() => "")).slice(0, 200);

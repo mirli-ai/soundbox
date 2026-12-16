@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 
 import type { CallState } from "@/calls/call-session";
 import { CallEnded } from "@/calls/components/call-ended";
-import { LogLabel, STATE_WORDS, VoicePicker, WORKER_DOWN } from "@/calls/components/call-bits";
+import { LogLabel, STATE_WORDS, VoicePicker, WorkerDown } from "@/calls/components/call-bits";
 import { CharacterGrid, Portrait } from "@/calls/components/character-grid";
 import { PenLine } from "@/calls/components/pen-line";
 import { calls } from "@/calls/live-client";
@@ -139,7 +139,7 @@ export function VoiceCallPage() {
                 {character ? <Portrait name={character.name} url={character.portrait_url} round className="size-10 border border-border text-lg" /> : null}
               </div>
               {call.error ? <p className="text-sm text-danger" role="alert">{call.error}</p> : voiceDown ? (
-                <p className="font-log text-xs text-muted-foreground" data-testid="worker-down">{WORKER_DOWN}</p>
+                <p className="font-log text-xs text-muted-foreground" data-testid="worker-down"><WorkerDown /></p>
               ) : null}
             </div>
           )}

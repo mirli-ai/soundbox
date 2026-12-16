@@ -4,19 +4,19 @@
  * voice worker.
  */
 
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { FastifyInstance } from "fastify";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { buildApp } from "../src/app.js";
 import { CharacterStore, SANTA_PERSONA, SPOKEN, callPersona } from "../src/calls/characters.js";
 import { CallBusyError, CallRegistry } from "../src/calls/registry.js";
-import { signCallToken, verifyCallToken } from "../src/calls/token.js";
+import { callSecret, signCallToken, verifyCallToken } from "../src/calls/token.js";
 import { CallWorkers, WorkerError } from "../src/calls/workers.js";
 import { Config } from "../src/config.js";
 
@@ -194,20 +194,42 @@ describe("/api/calls and /api/characters", () => {
   });
 });
 
-describe("calls are off unless MIRLI_CALLS=1", () => {
-  it("serves no Call API by default", async () => {
+describe("MIRLI_CALLS", () => {
+  async function statusWith(value: string | undefined): Promise<number> {
     const saved = process.env.MIRLI_CALLS;
-    delete process.env.MIRLI_CALLS;
+    if (value === undefined) delete process.env.MIRLI_CALLS; else process.env.MIRLI_CALLS = value;
     const dir = await mkdtemp(join(tmpdir(), "mirli-nocalls-"));
     const app = buildApp(new Config(dir), { serveUi: false });
     try {
       await app.ready();
-      expect((await app.inject({ method: "GET", url: "/api/calls/status" })).statusCode).toBe(404);
-      expect((await app.inject({ method: "POST", url: "/api/calls", headers: h, payload: {} })).statusCode).toBe(404);
+      return (await app.inject({ method: "GET", url: "/api/calls/history" })).statusCode;
     } finally {
       await app.close();
       await rm(dir, { recursive: true, force: true });
-      if (saved !== undefined) process.env.MIRLI_CALLS = saved;
+      if (saved === undefined) delete process.env.MIRLI_CALLS; else process.env.MIRLI_CALLS = saved;
     }
+  }
+
+  it("serves the Call API by default", async () => expect(await statusWith(undefined)).toBe(200));
+  it("serves no Call API with MIRLI_CALLS=0", async () => expect(await statusWith("0")).toBe(404));
+});
+
+describe("the call secret", () => {
+  it("is made once and shared through its file", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "mirli-secret-"));
+    const env = { MIRLI_CALL_SECRET_FILE: join(dir, "live", "call-secret") };
+    const first = callSecret(env);
+    expect(callSecret(env)).toBe(first);
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  it("doesn't stop the server when the file can't be written", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "mirli-secret-"));
+    await writeFile(join(dir, "file"), "");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(callSecret({ MIRLI_CALL_SECRET_FILE: join(dir, "file", "call-secret") })).toHaveLength(43);
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
+    await rm(dir, { recursive: true, force: true });
   });
 });

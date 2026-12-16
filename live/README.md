@@ -6,6 +6,10 @@ Mirli, or bring a character into a Discord voice channel.
 
 Video calls (a talking face) are not part of this yet.
 
+Calls are on by default. The installers and the Docker image have the **Calls** page and the Call API but not the voice
+worker: that runs from a checkout of this repository, on Windows with an NVIDIA GPU. `MIRLI_CALLS=0` turns the API off,
+and building the app with `VITE_CALLS=0` removes the page.
+
 | Part | Where | What |
 |---|---|---|
 | App | `app/src/routes/calls/`, `app/src/calls/` | **Calls** in the sidebar: the hub (`/calls`), a voice call (`/calls/voice[/:id]`), make or edit a character (`/calls/new`, `/calls/characters/:id`). Talks to the server only through `app/src/calls/live-client.ts`. |
