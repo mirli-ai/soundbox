@@ -17,6 +17,7 @@ import { buildApp } from "../src/app.js";
 import { CharacterStore, SANTA_PERSONA, SPOKEN, callPersona } from "../src/calls/characters.js";
 import { CallBusyError, CallRegistry } from "../src/calls/registry.js";
 import { signCallToken, verifyCallToken } from "../src/calls/token.js";
+import { CallWorkers, WorkerError } from "../src/calls/workers.js";
 import { Config } from "../src/config.js";
 
 const SECRET = "calls-test-secret";
@@ -99,6 +100,22 @@ function fakeWorker() {
   });
   return { srv, seen };
 }
+
+describe("the voice worker client", () => {
+  it("never passes a worker's 401 on as Mirli's own (the app reads a 401 as \"sign in to Mirli\")", async () => {
+    const refuse = (async () => new Response("token required", { status: 401 })) as typeof fetch;
+    const workers = new CallWorkers({ voiceUrl: "http://127.0.0.1:17650", secret: SECRET }, refuse);
+    const err = await workers.voices().then(() => null, (e: unknown) => e);
+    expect(err).toBeInstanceOf(WorkerError);
+    expect((err as WorkerError).status).toBe(502);
+    expect((err as WorkerError).message).toMatch(/refused Mirli \(HTTP 401: token required\)/);
+    // An honest "not found" still is one, and a worker that is down is still 503.
+    const missing = new CallWorkers({ voiceUrl: "http://127.0.0.1:17650", secret: SECRET }, (async () => new Response("nope", { status: 404 })) as typeof fetch);
+    expect(await missing.voices().then(() => null, (e: WorkerError) => e.status)).toBe(404);
+    const down = new CallWorkers({ voiceUrl: "http://127.0.0.1:17650", secret: SECRET }, (async () => { throw new Error("ECONNREFUSED"); }) as typeof fetch);
+    expect(await down.voices().then(() => null, (e: WorkerError) => e.status)).toBe(503);
+  });
+});
 
 describe("/api/calls and /api/characters", () => {
   let app: FastifyInstance;

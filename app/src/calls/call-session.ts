@@ -48,7 +48,7 @@ export interface CallHandlers {
 
 const MIC_CONSTRAINTS: MediaTrackConstraints = { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 };
 /** Close codes the worker uses (4000-4999 are ours). */
-const CLOSE = { replaced: 4000, ended: 4001 } as const;
+const CLOSE = { replaced: 4000, ended: 4001, unauthorized: 4401, forbidden: 4403 } as const;
 
 export class CallSession {
   ctx: AudioContext | null = null;
@@ -138,6 +138,9 @@ export class CallSession {
   }
 
   /** Hang up here: stop the mic and the audio, tell the API. */
+  /** The call is over on this side (hanging up has begun). */
+  get over() { return this.#ending; }
+
   async hangUp(reason = "hangup") {
     if (this.#ending) return;
     this.#ending = true;
@@ -147,7 +150,21 @@ export class CallSession {
     try { await this.ctx?.close(); } catch { /* already closed */ }
     this.on.state?.("closed");
     this.on.ended?.(reason);
-    if (reason !== "lapsed") await this.client.endCall(this.callId).catch(() => {});
+    if (reason === "lapsed") return;
+    // The server holds the line until it is told, or until the heartbeat lapses: say so if it can't be told.
+    try {
+      await this.client.endCall(this.callId);
+    } catch (e) {
+      if ((e as { status?: number }).status === 404) return; // already over there
+      try {
+        await new Promise((r) => setTimeout(r, 400));
+        await this.client.endCall(this.callId);
+      } catch (e2) {
+        if ((e2 as { status?: number }).status !== 404) {
+          this.on.note?.(`The call ended here, but Mirli couldn't be told (${(e2 as Error).message}). The line frees itself in about ${Math.round(this.grant.heartbeat_s * 3)} seconds.`, true);
+        }
+      }
+    }
   }
 
   get seconds() { return this.startedAt ? (Date.now() - this.startedAt) / 1000 : 0; }
@@ -160,9 +177,11 @@ export class CallSession {
       if (typeof e.data !== "string") return this.#onPcm(e.data as ArrayBuffer);
       this.#onJson(JSON.parse(e.data)).catch((err) => this.#fail(err));
     };
-    ws.onerror = () => { if (!this.startedAt) this.#fail(new Error("Couldn't reach the live voice worker.")); };
+    ws.onerror = () => { if (!this.startedAt && !this.#ending) this.#fail(new Error("Couldn't reach the live voice worker.")); };
     ws.onclose = (e) => {
       if (this.#ending) return;
+      // The worker turned the call away and said why (a refused handshake can't).
+      if (e.code === CLOSE.unauthorized || e.code === CLOSE.forbidden) return this.#fail(new Error(e.reason || "The live voice worker refused the call."));
       if (e.code === CLOSE.replaced) return void this.hangUp("replaced");
       if (e.code === CLOSE.ended) return void this.hangUp("ended");
       if (this.startedAt) void this.hangUp("dropped");

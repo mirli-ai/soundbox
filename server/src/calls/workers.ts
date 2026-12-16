@@ -45,7 +45,14 @@ export class CallWorkers {
     } catch {
       throw new WorkerError(503, `The live voice server isn't running at ${new URL(url).host}. Start it with: cd live/voice && npm start`);
     }
-    if (!r.ok) throw new WorkerError(r.status >= 500 ? 502 : r.status, (await r.text().catch(() => "")) || `HTTP ${r.status}`);
+    if (!r.ok) {
+      const said = (await r.text().catch(() => "")).slice(0, 200);
+      // Never pass a worker's 401 or 403 on as Mirli's own: the app would take it for "sign in to Mirli".
+      if (r.status === 401 || r.status === 403) {
+        throw new WorkerError(502, `The live voice server at ${new URL(url).host} refused Mirli (HTTP ${r.status}${said ? `: ${said}` : ""}). Is something else running on that port?`);
+      }
+      throw new WorkerError(r.status >= 500 ? 502 : r.status, said || `HTTP ${r.status}`);
+    }
     return (await r.json()) as T;
   }
 

@@ -124,7 +124,14 @@ server.on("upgrade", (req, socket, head) => {
   try {
     who = gate.check(req, path === "/tap" ? "tap" : "voice");
   } catch (e) {
-    socket.end(`HTTP/1.1 ${e.status ?? 401} ${e.status === 403 ? "Forbidden" : "Unauthorized"}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
+    const status = e.status ?? 401;
+    console.log(`refused a ${path} socket: ${status} ${e.message}`);
+    // A page can't read the status of a failed WebSocket handshake, only that it failed. So a browser's socket is
+    // opened and closed at once with the reason (4401 / 4403), and the Calls page can say what is wrong.
+    if (req.headers.origin && CallGate.pickProtocol(new Set(String(req.headers["sec-websocket-protocol"] ?? "").split(",").map((s) => s.trim())))) {
+      return wss.handleUpgrade(req, socket, head, (ws) => ws.close(4000 + status, refusal(status, e.message)));
+    }
+    socket.end(`HTTP/1.1 ${status} ${status === 403 ? "Forbidden" : "Unauthorized"}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
     return;
   }
   wss.handleUpgrade(req, socket, head, (ws) => {
@@ -138,6 +145,14 @@ server.on("upgrade", (req, socket, head) => {
     converse(ws, who.call);
   });
 });
+
+/** Why a call's socket was turned away, in words a caller can act on (a close reason holds 123 bytes). */
+function refusal(status, why) {
+  if (status === 403) return `The voice worker refused this page: ${why}.`;
+  if (why === "expired") return "This call's token had expired. Call again.";
+  if (why === "bad signature") return "Mirli and the voice worker have different call secrets. Restart the voice worker.";
+  return `The voice worker refused the call: ${why}.`;
+}
 
 async function converse(ws, call) {
   routes.attach(call, ws);

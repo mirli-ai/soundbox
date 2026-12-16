@@ -28,6 +28,8 @@ export async function* chat(llm, history, signal, system = config.llm.system) {
   });
   if (!resp.ok) throw new Error(`LLM HTTP ${resp.status}: ${(await resp.text()).slice(0, 300)}`);
   for await (const msg of sseJson(resp.body)) {
+    // A failure after the stream opened (the Claude brain reports its errors this way) is a failed reply, not an empty one.
+    if (msg.error) throw new Error(`LLM: ${typeof msg.error === "string" ? msg.error : msg.error.message ?? JSON.stringify(msg.error)}`.slice(0, 400));
     const delta = msg.choices?.[0]?.delta?.content;
     // Emoji can't be spoken, and small models add them anyway.
     const clean = typeof delta === "string" ? delta.replace(/[\p{Extended_Pictographic}\u{1F3FB}-\u{1F3FF}️‍]/gu, "") : "";
@@ -35,7 +37,11 @@ export async function* chat(llm, history, signal, system = config.llm.system) {
   }
 }
 
-const SENTENCE_END = /[.!?…]+["')\]]*\s/;
+// A line break ends a piece too: a list or a heading has no full stop, and would otherwise reach the voice as one long run.
+const SENTENCE_END = /[.!?…]+["')\]]*\s|\n+/g;
+// "1." at the start of a line is a list number, not a sentence, when the numbers count up from one. Anything
+// else ("4." in answer to a sum) is a sentence, and is said.
+const LIST_NUMBER = /^\s*(\d{1,3})[.)]$/;
 const CLAUSE_END = /[,;:—–]\s/;
 
 /**
@@ -45,13 +51,23 @@ const CLAUSE_END = /[,;:—–]\s/;
 export class SentenceChunker {
   #buf = "";
   #first = true;
+  #lineStart = true;
+  #listNext = 1;
 
   /** @returns {string[]} pieces completed by this delta */
   push(delta) {
     this.#buf += delta;
     const out = [];
     for (;;) {
-      let m = SENTENCE_END.exec(this.#buf);
+      let m = null;
+      let listItem = false; // this piece opens with a list number, which is not where it ends
+      SENTENCE_END.lastIndex = 0;
+      for (let c; (c = SENTENCE_END.exec(this.#buf)); ) {
+        const n = this.#lineStart && !listItem && !c[0].includes("\n") ? LIST_NUMBER.exec(this.#buf.slice(0, c.index + c[0].length).trimEnd()) : null;
+        if (n && Number(n[1]) === this.#listNext) { listItem = true; continue; }
+        m = c;
+        break;
+      }
       if (this.#first && config.firstClauseWords > 0) {
         const c = CLAUSE_END.exec(this.#buf);
         if (c && (!m || c.index < m.index)) {
@@ -63,6 +79,8 @@ export class SentenceChunker {
       const end = m.index + m[0].length;
       const piece = this.#buf.slice(0, end).trim();
       this.#buf = this.#buf.slice(end);
+      this.#lineStart = m[0].includes("\n");
+      if (listItem) this.#listNext++;
       if (piece) {
         out.push(piece);
         this.#first = false;

@@ -28,6 +28,11 @@ to follow [Semantic Versioning](https://semver.org/).
 - **Installers are named `Mirli_<version>_…`.** For example `Mirli_0.9.0_x64-setup.exe`. The app still installs to the same folder and updates in place.
 - **Includes everything in 0.8.1.** Its security, macOS and Docker fixes are listed under [0.8.1](https://github.com/mirli-ai/soundbox/blob/v0.9.0/CHANGELOG.md#081---2026-12-09).
 
+### Fixed
+
+- **Calls stop cutting you off and going quiet on a long call.** Calls are still off by default (`VITE_CALLS=1` and `MIRLI_CALLS=1` turn them on); these fixes are for when they are on. The end of your turn waits for 600 ms of silence instead of 400, and up to 1.4 seconds when what was heard can't be a whole sentence yet (English only), so a pause in the middle of a thought isn't taken for the end. This adds about 200 ms before a reply starts. A long conversation is trimmed to the local model's context window (`LLM_CONTEXT`); before, once it outgrew the window every later turn failed and the call sat on "thinking". A reply that fails now ends its turn with an error. Markdown in a reply (headings, list numbers, bold, code, links, table rows) is no longer read aloud or shown in the caption.
+- **Call failures say what went wrong.** A call the live voice worker turns away (a bad or expired token, the wrong origin) shows the worker's reason instead of "Couldn't reach the live voice worker." With `LLM_PROVIDER=claude`, a sign-in failure is retried once on a fresh `claude` process and then the caller is told to sign in, where it used to be silence. A 401 or 403 from the worker comes back from the Mirli API as a 502 that names the worker, so it no longer reads as Mirli's own. If hanging up can't reach Mirli, the app tries once more, and the Call ended screen says so and how soon the line frees itself.
+
 ## [0.8.1] - 2026-12-09
 
 ### Fixed

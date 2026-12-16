@@ -91,7 +91,9 @@ listens to (`DISCORD_ALLOWED_USERS` in the bot).
 | `LLM_PROVIDER`, `LLM_*`, `CLAUDE_BRAIN_*` | `local` | See above. |
 | `LLM_GPU_LAYERS` | `99` | llama-server layers on the GPU; `0` runs the LLM on the CPU. |
 | `SPIKE_VOICE_REF` | unset | A WAV to clone when the call picks no voice. Unset uses VoxCPM2's default voice, held steady for the call (see Voices). |
-| `VAD_ENDPOINT_MS` | `400` | Trailing silence that ends your turn. |
+| `LLM_CONTEXT` | `4096` (local) | Tokens the reply model can read. Older turns are left out of the prompt once a call outgrows it. Unlimited for `openai` and `claude`; set it if your endpoint has a small window. |
+| `VAD_ENDPOINT_MS` | `600` | Trailing silence that ends your turn. |
+| `VAD_ENDPOINT_MAX_MS` | `1400` | Silence allowed when what was heard can't be a whole sentence yet ("so I went to the"). English only. |
 | `VAD_SPECULATE_MS` | `160` (`0` with Claude) | Silence after which a reply starts speculatively. |
 | `VAD_BARGE_FRAMES` | `6` | 32 ms speech frames needed to interrupt (192 ms). |
 | `STT_PARTIAL_MS` | `480` | How often the live transcript is refreshed while you talk. |
@@ -124,10 +126,15 @@ persona or voice clears it (`lib/voice-lock.mjs`).
 - **Out:** `hello` `{call, mic_rate, tts:{sample_rate, channels, chunk_samples}, vad, vram}`,
   then binary reply PCM (48 kHz mono s16le, sent faster than real time) and JSON
   events `state` (listening, thinking, speaking, idle), `partial`, `final`,
-  `reply_delta`, `voice`, `flush` (barge-in: drop queued audio), `turn`
-  (latency record), `error`.
+  `reply_delta` (the caption: what is about to be said, a sentence at a time,
+  with markdown already removed), `voice`, `flush` (barge-in: drop queued audio),
+  `turn` (latency record; `reply` is what the model wrote, `spoken` what was
+  sent to the voice), `error`.
 - **Close codes:** `4000` replaced by a newer socket for the same call, `4001`
-  the call was ended by the Mirli server.
+  the call was ended by the Mirli server, `4401` the token was missing, expired
+  or signed with another secret, `4403` the page's origin isn't allowed. A
+  browser can't read a refused handshake, so browsers get the last two as close
+  codes with a reason; other clients get HTTP 401 or 403.
 
 Other endpoints: `GET /readyz`, `GET /voices`, `GET /metrics`, ws `/tap?call=<id>`
 (that call's speech, for a face renderer), and `POST /internal/calls/:id/end`
@@ -139,7 +146,14 @@ Other endpoints: `GET /readyz`, `GET /voices`, `GET /metrics`, ws `/tap?call=<id
 npm test
 ```
 
-Per-call routing and tokens (`test/calls.test.mjs`) and the Claude brain
-(`test/claude-brain.test.mjs`), with stand-ins: no GPU, no `claude` needed.
+Per-call routing and tokens (`test/calls.test.mjs`), the Claude brain
+(`test/claude-brain.test.mjs`), and the voice loop: end of turn, markdown, long
+calls, failed replies (`test/voice-loop.test.mjs`, `test/conversation.test.mjs`).
+All with stand-ins: no GPU, no `claude` needed.
+
+`npm run call -- scenario.json` places a scripted call through a running Mirli
+server and worker (it speaks the caller's lines with the TTS engine) and checks
+what was heard, what was said and that hanging up frees the line. See the top
+of `bench/scripted-call.mjs`.
 `npm run fake` starts a worker with the real routing and a fake conversation (port 17750),
 for testing clients on any machine.
