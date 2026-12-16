@@ -710,6 +710,14 @@ function Footer() {
             </li>
             <li>
               <Link
+                to="/games"
+                className="hover:text-foreground focus-visible:ring-ring rounded focus-visible:ring-2 focus-visible:outline-none"
+              >
+                {t.games}
+              </Link>
+            </li>
+            <li>
+              <Link
                 to="/make/game-audio"
                 className="hover:text-foreground focus-visible:ring-ring rounded focus-visible:ring-2 focus-visible:outline-none"
               >

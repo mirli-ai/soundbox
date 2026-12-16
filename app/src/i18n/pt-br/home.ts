@@ -137,6 +137,7 @@ const home: Messages["home"] = {
     suno: "Alternativa ao Suno",
     sfx: "Gerador de efeitos sonoros",
     gameAudio: "Áudio para jogos",
+    games: "Áudio grátis para jogos",
     voiceovers: "Texto para fala e clonagem",
     languages: "Idiomas",
   },
