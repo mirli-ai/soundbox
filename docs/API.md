@@ -82,7 +82,7 @@ The endpoints are grouped as `server/src/routes/` registers them:
 |---|---|
 | `/api/endpoints` | [Custom endpoints](./ENDPOINTS-REFERENCE.md#http-api) |
 | `/mcp` | [MCP tools](./MCP.md) |
-| `/api/calls`, `/api/characters` | Registered only with `MIRLI_CALLS=1`; `live/README.md` |
+| `/api/calls`, `/api/characters` | [Live voice calls](https://github.com/mirli-ai/soundbox/blob/main/live/README.md). Not registered with `MIRLI_CALLS=0` |
 | `/api/trainer`, `/api/voices/trained`, `/api/voices/<VOICE_ID>/train`, `/training-clips` | Registered only with `MIRLI_SING=1`; [trained singing voices](./API-VOICES.md#trained-singing-voices) |
 | `GET /` | The built app when it is staged in `server/web`, otherwise a JSON stub |
 

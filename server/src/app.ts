@@ -267,15 +267,14 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
   registerOpenAi(app, svc);
   registerSounds(app, svc);
   registerVoices(app, svc);
-  // Singing is pulled from releases until it is ready, like calls below: the
+  // Singing is pulled from releases until it is ready: the
   // trainer API and text to vocals (sing.ts) only exist with MIRLI_SING=1.
   if (envVar("MIRLI_SING") === "1") {
     registerTraining(app, svc);
     registerSing(app, svc);
   }
-  // Live voice calls are pulled from releases until they are ready: the Call
-  // API (and the call secret it writes) only exists with MIRLI_CALLS=1.
-  if (envVar("MIRLI_CALLS") === "1") registerCalls(app, svc);
+  // Live voice calls. MIRLI_CALLS=0 turns off the Call API (and the call secret it writes).
+  if (envVar("MIRLI_CALLS") !== "0") registerCalls(app, svc);
   registerSessions(app, svc);
   registerHistory(app, svc);
   registerStories(app, svc);

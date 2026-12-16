@@ -14,8 +14,18 @@ export const STATE_WORDS: Record<string, string> = {
   speaking: "speaking", error: "error", closed: "call ended",
 };
 
+/** The voice worker is a separate process that the installers don't include. */
+const WORKER_GUIDE = "https://github.com/mirli-ai/soundbox/blob/main/live/README.md";
+
 /** What to do when the live voice worker isn't running. */
-export const WORKER_DOWN = "The live voice worker isn't running. Start the live voice worker: cd live/voice && npm start";
+export function WorkerDown() {
+  return (
+    <>
+      Voice worker not running. Needs Windows, an NVIDIA GPU and a{" "}
+      <a href={WORKER_GUIDE} target="_blank" rel="noreferrer noopener" className="underline hover:text-foreground">separate setup</a>.
+    </>
+  );
+}
 
 /** The voices a call can use: the live worker's list (Mirli's saved voices). */
 export function VoicePicker({ value, onChange, className }: { value: string; onChange: (id: string) => void; className?: string }) {

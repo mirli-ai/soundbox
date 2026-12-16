@@ -4,7 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-import { WORKER_DOWN } from "@/calls/components/call-bits";
+import { WorkerDown } from "@/calls/components/call-bits";
 import { CharacterGrid } from "@/calls/components/character-grid";
 import { clock } from "@/calls/prefs";
 import { useCallHistory, useCallStatus, useCharacters } from "@/calls/queries";
@@ -33,7 +33,7 @@ export function CallsHomePage() {
 
       {!status.isLoading && !voiceUp ? (
         <p className="rounded-lg border border-border bg-card px-4 py-3 font-log text-sm text-muted-foreground" role="status" data-testid="worker-down">
-          {status.isError ? `Can't reach the Mirli server: ${(status.error as Error).message}` : WORKER_DOWN}
+          {status.isError ? `Can't reach the Mirli server: ${(status.error as Error).message}` : <WorkerDown />}
         </p>
       ) : null}
 

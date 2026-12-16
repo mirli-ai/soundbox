@@ -5,7 +5,7 @@
 //
 //   node bench/scripted-call.mjs scenario.json
 //
-// Needs the worker (npm start) and a Mirli server with MIRLI_CALLS=1. Options, all from the environment:
+// Needs the worker (npm start) and a running Mirli server. Options, all from the environment:
 //   MIRLI_API   the Mirli server's API base (default http://127.0.0.1:17494/api)
 //   CALLER_TTS  the audio.cpp TTS engine that speaks the caller's lines (default http://127.0.0.1:17651)
 //
