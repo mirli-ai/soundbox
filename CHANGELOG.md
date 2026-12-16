@@ -6,6 +6,8 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-16
+
 ### Added
 
 - **Calls.** Talk out loud with a character in real time: it answers in one of your voices, with live captions, and you can talk over it. Santa is built in; write your own with a persona, a voice and a portrait. **Calls** is in the sidebar and under **Tools**, and the Discord bot's calls work again. The voice worker that runs a call is not in the installers or the Docker image: it needs Windows, an NVIDIA GPU and a [separate setup from the source](https://github.com/mirli-ai/soundbox/blob/main/live/README.md). Until it is running, the page says so. `MIRLI_CALLS=0` turns the Call API off.
@@ -569,7 +571,8 @@ Initial public release, MIT-licensed. Everything below is new.
   `SOUNDBOX_ALLOWED_HOSTS`), and requires JSON or an `X-Soundbox` header on
   mutating API requests.
 
-[Unreleased]: https://github.com/mirli-ai/soundbox/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/mirli-ai/soundbox/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/mirli-ai/soundbox/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/mirli-ai/soundbox/compare/v0.8.0...v0.9.0
 [0.8.1]: https://github.com/mirli-ai/soundbox/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/mirli-ai/soundbox/compare/v0.7.3...v0.8.0
