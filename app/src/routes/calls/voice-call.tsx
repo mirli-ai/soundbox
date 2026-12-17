@@ -12,7 +12,7 @@ import { CharacterGrid, Portrait } from "@/calls/components/character-grid";
 import { PenLine } from "@/calls/components/pen-line";
 import { calls } from "@/calls/live-client";
 import { clock, pad, prefs } from "@/calls/prefs";
-import { useCallStatus, useCharacters } from "@/calls/queries";
+import { canCall, useCallStatus, useCharacters } from "@/calls/queries";
 import { useCall } from "@/calls/use-call";
 
 /** The newest words of a reply: a long reply keeps its tail in view. */
@@ -102,7 +102,7 @@ export function VoiceCallPage() {
   }
 
   const words = tailWords(reply);
-  const voiceDown = status.data && !status.data.voice;
+  const voiceDown = status.data && !canCall(status.data);
   const picker = <VoicePicker value={voice || character?.voice_id || session?.grant.voice_id || ""} onChange={setVoice} />;
 
   return (
@@ -139,7 +139,7 @@ export function VoiceCallPage() {
                 {character ? <Portrait name={character.name} url={character.portrait_url} round className="size-10 border border-border text-lg" /> : null}
               </div>
               {call.error ? <p className="text-sm text-danger" role="alert">{call.error}</p> : voiceDown ? (
-                <p className="font-log text-xs text-muted-foreground" data-testid="worker-down"><WorkerDown /></p>
+                <div className="font-log text-xs text-muted-foreground" data-testid="worker-down"><WorkerDown /></div>
               ) : null}
             </div>
           )}

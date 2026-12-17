@@ -191,6 +191,7 @@ export const GUARDED_ROUTES: Record<string, CapabilityKey> = {
   "POST /api/models/:model_id/selftest": "local_models",
   // A live call runs on the live voice worker on this machine (live/voice).
   "POST /api/calls": "local_models",
+  "POST /api/calls/setup": "downloads",
   "POST /api/mcp/skills/install": "skills_install",
   "POST /api/sounds/:sound_id/reveal": "reveal",
   "POST /api/update/check": "updates",

@@ -90,6 +90,8 @@ listens to (`DISCORD_ALLOWED_USERS` in the bot).
 | `MIRLI_ALLOWED_ORIGINS` | any | Comma-separated browser origins allowed to connect. Clients without an `Origin` (the Discord bot) still need a token. |
 | `LLM_PROVIDER`, `LLM_*`, `CLAUDE_BRAIN_*` | `local` | See above. |
 | `LLM_GPU_LAYERS` | `99` | llama-server layers on the GPU; `0` runs the LLM on the CPU. |
+| `SPIKE_RUN_LOG` | `turns.jsonl` | The file under `runs/` that records each turn, words included. `off` writes none; Mirli starts its own worker that way. |
+| `MIRLI_SOUNDS_DIR` | `<data dir>/sounds` | Where the voices' clips are. |
 | `SPIKE_VOICE_REF` | unset | A WAV to clone when the call picks no voice. Unset uses VoxCPM2's default voice, held steady for the call (see Voices). |
 | `LLM_CONTEXT` | `4096` (local) | Tokens the reply model can read. Older turns are left out of the prompt once a call outgrows it. Unlimited for `openai` and `claude`; set it if your endpoint has a small window. |
 | `VAD_ENDPOINT_MS` | `600` | Trailing silence that ends your turn. |

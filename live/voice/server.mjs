@@ -20,8 +20,18 @@ import { Vad } from "./lib/vad.mjs";
 import { voiceLock } from "./lib/voice-lock.mjs";
 import { listVoices } from "./lib/voices.mjs";
 
+// Started by the Mirli server (server/src/calls/bundledWorker.ts), which holds an IPC channel: when it closes, because
+// Mirli stopped this worker or died, the engines go too. On Windows a plain kill would leave them holding the GPU.
+if (process.send) {
+  process.on("disconnect", () => {
+    stopEngines();
+    process.exit(0);
+  });
+}
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const gpu = new GpuMeter();
+process.on("exit", () => gpu.stop());
 await gpu.start();
 const vram = { baseline: gpu.current };
 console.log(`VRAM before engines: ${vram.baseline} MiB`);
@@ -61,13 +71,15 @@ const lockDir = join(config.scratch, "voice-lock");
 rmSync(lockDir, { recursive: true, force: true });
 const locks = voiceLock(lockDir, () => (tap.format.channels === 1 ? tap.format.sample_rate : 0));
 
-mkdirSync(join(config.root, "runs"), { recursive: true });
-const turnsLog = join(config.root, "runs", process.env.SPIKE_RUN_LOG ?? "turns.jsonl");
+// Every turn, words included, for measuring. `off` keeps no record of what was said: that is how Mirli starts it.
+const runLog = process.env.SPIKE_RUN_LOG ?? "turns.jsonl";
+const turnsLog = runLog === "off" ? null : join(config.root, "runs", runLog);
+if (turnsLog) mkdirSync(join(config.root, "runs"), { recursive: true });
 const recent = [];
 function logTurn(rec) {
   recent.push(rec);
   if (recent.length > 200) recent.shift();
-  appendFileSync(turnsLog, JSON.stringify(rec) + "\n");
+  if (turnsLog) appendFileSync(turnsLog, JSON.stringify(rec) + "\n");
   const f = (v) => (v == null ? "   -" : String(v).padStart(4));
   console.log(
     `turn ${String(rec.turn).padStart(2)} | eos->transcript ${f(rec.eos_to_transcript_ms)} | ->first token ${f(rec.eos_to_first_token_ms)}` +

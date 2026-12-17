@@ -10,6 +10,7 @@
  *   build/desktop/                         → $RESOURCE/app/
  *     server/{dist,web,skills,package.json} the built server, as `npm run build` leaves it
  *     server/node_modules/                  its production dependencies only
+ *     live/voice/                           the voice worker for Calls, Windows x64 only
  *     README.md, docs/*.md, LICENSE         read by the assistant (server/src/llm/docs.ts)
  *   src-tauri/binaries/node-<triple>[.exe]  → next to the app's executable
  *
@@ -167,6 +168,38 @@ if (!existsSync(join(stagedServer, "node_modules", "better-sqlite3", "build", "R
 // Test fixtures nothing loads at runtime. Apple's notary also can't unpack
 // the pre-compressed ones and says so on every submission.
 rmSync(join(stagedServer, "node_modules", "@fastify", "static", "test"), { recursive: true, force: true });
+
+/*
+ * The voice worker behind Calls (live/voice), where it can run: Windows x64
+ * with an NVIDIA GPU. The server starts it when a call is placed
+ * (server/src/calls/bundledWorker.ts). Its models are several GB, so they are
+ * downloaded from the Calls page, not shipped.
+ */
+if (target.dist === "win-x64") {
+  const worker = join(stage, "live", "voice");
+  // Tracked files only, and only what it runs on: `runs/` holds transcripts of calls made from this checkout.
+  const tracked = execFileSync("git", ["ls-files", "live/voice"], { cwd: root, encoding: "utf8" })
+    .split(/\r?\n/)
+    .filter((p) => /^live\/voice\/(lib\/.+|server\.mjs|package\.json|package-lock\.json|README\.md)$/.test(p));
+  if (!tracked.includes("live/voice/server.mjs")) throw new Error("live/voice/server.mjs is not in this checkout.");
+  for (const file of tracked) cpSync(join(root, file), join(stage, file), { recursive: true });
+  // --ignore-scripts: onnxruntime-node's install step only fetches CUDA libraries for Linux.
+  run("npm ci --omit=dev --ignore-scripts --no-audit --no-fund", worker);
+  // Its package carries every platform's runtime, about 290 MB; this one needs 70.
+  const napi = join(worker, "node_modules", "onnxruntime-node", "bin");
+  for (const abi of readdirSync(napi)) {
+    for (const os of readdirSync(join(napi, abi))) {
+      if (os !== "win32") rmSync(join(napi, abi, os), { recursive: true, force: true });
+      else for (const arch of readdirSync(join(napi, abi, os))) {
+        if (arch !== target.arch) rmSync(join(napi, abi, os, arch), { recursive: true, force: true });
+      }
+    }
+  }
+  // Load it on the spot, as better-sqlite3 is checked above: a missing native module must fail the build, not a call.
+  if (process.platform === "win32" && process.arch === "x64") {
+    execFileSync(process.execPath, ["-e", "require('onnxruntime-node'); require('ws')"], { cwd: worker, stdio: "inherit" });
+  }
+}
 
 /*
  * A Developer ID build: sign the native modules in node_modules.
