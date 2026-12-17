@@ -6,6 +6,10 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Calls work from the Windows installer.** The voice worker now comes with the app. Press **Set up calls** once on the Calls page to download its models (up to about 6 GB, less if you already have the prompt assistant's), then place a call: Mirli starts the worker, and stops it again after the idle time set in Settings. Needs an NVIDIA GPU. A worker you run yourself is still used if it is up. The voice list fills before the first call.
+
 ## [0.10.0] - 2026-12-16
 
 ### Added

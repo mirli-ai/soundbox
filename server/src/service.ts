@@ -339,6 +339,8 @@ function chooseSeed(seed: number | null | undefined): number {
 /** What "New story" names a story before you name it yourself. Also the
  *  marker `pruneEmptyStories` uses to tell an abandoned one from a deliberate
  *  blank. */
+/** The job model name of the one-time download for calls. */
+export const CALLS_SETUP = "calls";
 const DEFAULT_STORY_TITLE = "Untitled story";
 
 /**
@@ -4804,6 +4806,28 @@ export class MirliService {
     if (audiocppBinary.isManagedPath(binary) && !(await model.depsInstalled())) {
       await this.installAudiocppEngine(handle);
     }
+  }
+
+  /**
+   * The one-time download calls need (calls/bundledWorker.ts): engines and
+   * models that aren't on this machine yet. One job, however often it's asked for.
+   */
+  submitCallsSetup(
+    setup: (
+      progress: (fraction: number, message: string) => void,
+      installAudiocpp: () => Promise<void>,
+    ) => Promise<void>,
+  ): Job {
+    const active = this.jobs.findActive("download", CALLS_SETUP);
+    if (active !== null) return active;
+    return this.jobs.submit("download", { model: CALLS_SETUP }, async (handle) => {
+      handle.phase("downloading", "Setting up calls");
+      await setup(
+        (fraction, message) => handle.progress(fraction, message, "downloading"),
+        () => this.installAudiocppEngine(handle),
+      );
+      return { model: CALLS_SETUP };
+    });
   }
 
   /**
