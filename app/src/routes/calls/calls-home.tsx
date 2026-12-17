@@ -43,14 +43,14 @@ export function CallsHomePage() {
           <b className="font-display text-3xl font-extrabold uppercase tracking-wide">Talk to Mirli</b>
           <span className="text-sm text-muted-foreground">A voice call with Mirli herself, with live captions.</span>
         </Link>
-        <Link to="/calls/new" className="grid gap-2 rounded-xl border border-dashed border-border-strong/60 bg-card p-5 hover:border-foreground" data-testid="new-character-card">
+        <Link to="/calls/new" className="grid gap-2 rounded-xl border border-dashed border-border-strong/60 bg-card p-5 hover:border-foreground" data-testid="new-character-card" data-tour="calls-new">
           <span className="flex items-center gap-2 font-log text-xs text-muted-foreground"><Plus className="size-3.5" /> character</span>
           <b className="font-display text-3xl font-extrabold uppercase tracking-wide">New character</b>
           <span className="text-sm text-muted-foreground">Write who they are and pick a voice. A portrait is optional: upload one or have Mirli draw it.</span>
         </Link>
       </section>
 
-      <section className="grid gap-4">
+      <section className="grid gap-4" data-tour="calls-characters">
         <h2 className="font-medium">Characters</h2>
         {chars.isLoading ? <p className="text-sm text-muted-foreground">Loading…</p> : chars.isError ? (
           <p className="text-sm text-danger">Couldn't load characters: {(chars.error as Error).message}</p>
@@ -95,7 +95,7 @@ export function CallsHomePage() {
 
 function ServiceLine({ loading, unreachable, voice, ready }: { loading: boolean; unreachable: boolean; voice: boolean; ready: boolean }) {
   return (
-    <div className="flex items-center gap-2 font-log text-xs text-muted-foreground" data-testid="call-service">
+    <div className="flex items-center gap-2 font-log text-xs text-muted-foreground" data-testid="call-service" data-tour="calls-status">
       <span className={cn("size-2 rounded-full", loading ? "bg-muted-foreground/40" : voice || ready ? "bg-ok" : "bg-danger")} />
       voice worker {loading ? "…" : unreachable ? "unknown" : voice ? "running" : ready ? "ready" : "not running"}
     </div>

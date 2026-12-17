@@ -27,7 +27,6 @@ import {
   ChartNoAxesGanttIcon,
   MicIcon,
   MicVocalIcon,
-  PhoneIcon,
   MoonIcon,
   PlusIcon,
   SearchIcon,
@@ -76,7 +75,7 @@ import { api, type Model, type Session, type Sound } from "@/lib/api";
 import { DETAIL_PARAM, dockKey } from "@/lib/dock";
 import { cn } from "@/lib/utils";
 import { isDesktop } from "@/lib/desktop";
-import { CALLS_ENABLED, SING_ENABLED } from "@/lib/features";
+import { SING_ENABLED } from "@/lib/features";
 import { CloudSignupDialog } from "@/components/cloud-signup-dialog";
 import { ThemeDialog } from "@/components/theme-dialog";
 import { hidesSidebar, useSidebarPeek } from "@/components/sidebar-peek";
@@ -133,9 +132,6 @@ const NAV_STUDIO: NavItem[] = [
         { to: "/voice/singing", label: "Singing Voices", icon: AudioWaveformIcon, end: false, hue: "voice" },
       ] as NavItem[])
     : []),
-  // Calls: talking with a character in real time, by voice. Pulled from
-  // releases until they are ready (lib/features.ts).
-  ...(CALLS_ENABLED ? [{ to: "/calls", label: "Calls", icon: PhoneIcon, end: false, hue: "voice" } as NavItem] : []),
   // A project is a folder over many samples, not a single kind of one — so
   // unlike Samples below it isn't category-scoped, and it isn't a browse
   // surface either (it's where you organize what Studio work produced). That
@@ -164,7 +160,15 @@ const NAV_SAMPLES: NavItem[] = [
   },
   // Every tool on one page (routes/tools.tsx). Between the verb and the
   // shelf: it is the long way to the same making that Create is the short way to.
-  { to: "/tools", label: "Tools", icon: LayoutGridIcon, end: true, hue: "studio" },
+  // Calls has no entry of its own, so its pages light this one.
+  {
+    to: "/tools",
+    label: "Tools",
+    icon: LayoutGridIcon,
+    end: true,
+    hue: "studio",
+    match: /^\/(tools|calls)(\/|$)/,
+  },
   { to: "/library", label: "Library", icon: LibraryIcon, end: true, hue: "sfx" },
 ];
 

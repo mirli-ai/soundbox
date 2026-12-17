@@ -6,9 +6,21 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-17
+
+### Screens
+
+![The Tools page: ten tools, each with its own picture](https://raw.githubusercontent.com/mirli-ai/soundbox/v0.11.0/site/public/product/app-tools.webp)
+
 ### Added
 
 - **Calls work from the Windows installer.** The voice worker now comes with the app. Press **Set up calls** once on the Calls page to download its models (up to about 6 GB, less if you already have the prompt assistant's), then place a call: Mirli starts the worker, and stops it again after the idle time set in Settings. Needs an NVIDIA GPU. A worker you run yourself is still used if it is up. The voice list fills before the first call.
+- **A Calls walkthrough in What's new.** Three steps: set up, pick who to call, make your own character.
+
+### Changed
+
+- **Calls is under Tools.** It no longer has its own entry in the sidebar: open it from **Tools**, or with **Go to Calls** in the command palette.
+- **A picture for every tool.** The cards on the **Tools** page show what each tool is, in place of the plain gradient tiles.
 
 ## [0.10.0] - 2026-12-16
 
@@ -575,7 +587,8 @@ Initial public release, MIT-licensed. Everything below is new.
   `SOUNDBOX_ALLOWED_HOSTS`), and requires JSON or an `X-Soundbox` header on
   mutating API requests.
 
-[Unreleased]: https://github.com/mirli-ai/soundbox/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/mirli-ai/soundbox/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/mirli-ai/soundbox/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/mirli-ai/soundbox/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/mirli-ai/soundbox/compare/v0.8.0...v0.9.0
 [0.8.1]: https://github.com/mirli-ai/soundbox/compare/v0.8.0...v0.8.1

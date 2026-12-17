@@ -1,7 +1,7 @@
 # Live voice (Calls)
 
 Talk out loud with a character, in real time: you speak, it answers in one of
-your Mirli voices, and you can interrupt it. Use it from the **Calls** page in
+your Mirli voices, and you can interrupt it. Use it from **Tools > Calls** in
 Mirli, or bring a character into a Discord voice channel.
 
 Video calls (a talking face) are not part of this yet.
@@ -12,7 +12,7 @@ and building the app with `VITE_CALLS=0` removes the page.
 
 | Part | Where | What |
 |---|---|---|
-| App | `app/src/routes/calls/`, `app/src/calls/` | **Calls** in the sidebar: the hub (`/calls`), a voice call (`/calls/voice[/:id]`), make or edit a character (`/calls/new`, `/calls/characters/:id`). Talks to the server only through `app/src/calls/live-client.ts`. |
+| App | `app/src/routes/calls/`, `app/src/calls/` | **Calls** under **Tools**: the hub (`/calls`), a voice call (`/calls/voice[/:id]`), make or edit a character (`/calls/new`, `/calls/characters/:id`). Talks to the server only through `app/src/calls/live-client.ts`. |
 | Server | `server/src/routes/calls.ts`, `server/src/calls/` | The Call API inside the Mirli server: characters (Santa built in), call grants, tokens, heartbeats. |
 | Worker | `live/voice/` | The process that holds the conversation: VAD, speech-to-text, the LLM, streaming TTS. See [voice/README.md](voice/README.md). |
 | Discord | `integrations/discord/` | A bot that joins your voice channel as one of your characters. See [its README](../integrations/discord/README.md). |
@@ -35,7 +35,7 @@ setting `MIRLI_CALL_VOICE_URL` turns the built-in one off. `server/src/calls/bun
 2. Start the worker: `cd live/voice`, then `npm install`, `npm run setup` once,
    and `npm start`. To answer with your own Claude instead of the local model:
    `LLM_PROVIDER=claude npm start` (see the worker's README).
-3. Open **Calls** in Mirli. Pick a character, or **Talk to Mirli**. Use
+3. Open **Tools > Calls** in Mirli. Pick a character, or **Talk to Mirli**. Use
    headphones: with speakers it can hear itself and interrupt itself.
 
 The Mirli server finds the worker at `MIRLI_CALL_VOICE_URL` (default
