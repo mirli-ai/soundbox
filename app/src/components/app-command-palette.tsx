@@ -35,7 +35,7 @@ import {
 import { isDownloadable } from "@/components/model-shared";
 import { MOD } from "@/lib/platform";
 import { useSessionStore } from "@/lib/session-store";
-import { SING_ENABLED } from "@/lib/features";
+import { CALLS_ENABLED, SING_ENABLED } from "@/lib/features";
 import type { CapabilityKey, Model, Profile } from "@/lib/api";
 import { useAudiobookCommands } from "@/components/audiobook/shelf/use-audiobook-commands"; // [audiobooks:core]
 
@@ -46,6 +46,7 @@ const PAGES: { label: string; to: string }[] = [
   { label: "Go to Generate", to: "/chat" },
   { label: "Go to Console", to: "/console" },
   { label: "Go to Tools", to: "/tools" },
+  ...(CALLS_ENABLED ? [{ label: "Go to Calls", to: "/calls" }] : []),
   { label: "Go to Library", to: "/library" },
   { label: "Go to SFX", to: "/library/sfx" },
   { label: "Go to Music", to: "/library/music" },

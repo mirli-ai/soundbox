@@ -30,6 +30,8 @@ const TITLES: Record<string, string> = {
   "/library/speech": "Text to Speech",
   "/studio": "Studio",
   "/tools": "Tools",
+  "/calls": "Calls",
+  "/calls/new": "New Character",
   "/voice/lab": "Voice Lab",
   "/voice/convert": "Convert Vocals",
   "/voice/singing": "Singing Voices",
@@ -70,7 +72,9 @@ export function Breadcrumb({ className }: { className?: string }) {
   const { pathname, state } = useLocation();
   // A tool opened from the Tools grid keeps the way back in its crumb, as
   // Comfy's open app keeps "All apps" (routes/tools.tsx sets the state).
-  const fromTools = (state as { fromTools?: boolean } | null)?.fromTools === true;
+  // Calls has no sidebar entry, so it belongs to Tools however you got there.
+  const inCalls = /^\/calls(\/|$)/.test(pathname);
+  const fromTools = inCalls || (state as { fromTools?: boolean } | null)?.fromTools === true;
   // The header sits beside <Routes>, not inside the matched Route, so
   // useParams() can't see :id here — read it off the pathname directly.
   const soundId = pathname.startsWith("/sounds/") ? pathname.slice("/sounds/".length) : null;
@@ -123,7 +127,9 @@ export function Breadcrumb({ className }: { className?: string }) {
               <span aria-hidden="true">/</span>
             </>
           )}
-          <span className="text-foreground font-medium">{TITLES[pathname] ?? "Mirli"}</span>
+          <span className="text-foreground font-medium">
+            {TITLES[pathname] ?? (inCalls ? "Calls" : "Mirli")}
+          </span>
         </>
       )}
     </nav>
