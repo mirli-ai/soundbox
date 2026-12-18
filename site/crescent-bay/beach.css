@@ -1037,3 +1037,24 @@ body:not(.scene-ready) > :is(header, main, footer, button) {
 body.no-menu footer {
   display: none;
 }
+
+#hideMenu {
+  flex: 0 0 38px;
+  min-width: 0;
+  height: 38px;
+  padding: 0;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.09);
+}
+#hideMenu:hover {
+  background: rgb(255 255 255 / 0.2);
+}
+@media (max-width: 420px) {
+  #hideMenu {
+    flex-basis: 32px;
+    height: 32px;
+  }
+  nav {
+    gap: 1px;
+  }
+}

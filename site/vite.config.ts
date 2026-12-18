@@ -186,7 +186,7 @@ export default defineConfig({
   environments: {
     client: {
       build: {
-        rolldownOptions: { input: { beach: path.resolve(__dirname, "beach/index.html") } },
+        rolldownOptions: { input: { crescentBay: path.resolve(__dirname, "crescent-bay/index.html") } },
       },
     },
   },

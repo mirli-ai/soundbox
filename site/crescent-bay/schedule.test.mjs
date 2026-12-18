@@ -16,7 +16,7 @@ test("every broadcast has a packaged clip", () => {
         new URL(
           (mix.some(([key]) => key === id)
             ? "../public/music/"
-            : "../public/beach/media/") +
+            : "../public/crescent-bay/media/") +
             id +
             ".mp3",
           import.meta.url,
@@ -51,7 +51,7 @@ test("elapsed time carries over across calls even while tuned away", () => {
 });
 
 test("the library lists every packaged sound and tuner noise exactly once", () => {
-  const clips = readdirSync(new URL("../public/beach/media/", import.meta.url))
+  const clips = readdirSync(new URL("../public/crescent-bay/media/", import.meta.url))
     .filter((name) => name.endsWith(".mp3"))
     .map((name) => name.slice(0, -4));
   assert.deepEqual(

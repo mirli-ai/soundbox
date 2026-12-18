@@ -7,6 +7,7 @@
   "ignoreCommand": "git diff --quiet HEAD^ HEAD -- api site app/src docs README.md package-lock.json vercel.json",
   "trailingSlash": true,
   "redirects": [
+    { "source": "/beach/", "destination": "/crescent-bay/", "permanent": true },
     { "source": "/voices/cast/", "destination": "/voices/#cast", "permanent": true },
     {
       "source": "/voices/cast/:voice(juno|atlas|wren|otis|sol|pip|dex|marisol)/",

@@ -207,7 +207,7 @@ async function tune(i, fromStart = false) {
   $("power").setAttribute("aria-label", i ? "Turn radio off" : "Turn radio on");
 
   document
-    .querySelectorAll("nav button")
+    .querySelectorAll("nav button:not(#hideMenu)")
     .forEach((b, j) => b.setAttribute("aria-pressed", i === j));
 }
 $("surf").oninput = $("dial").oninput = levels;
@@ -448,7 +448,7 @@ function select(i, fromMenu = false) {
 $("begin").onclick = () => select(0);
 
 document
-  .querySelectorAll("nav button")
+  .querySelectorAll("nav button:not(#hideMenu)")
   .forEach((b, i) => (b.onclick = () => select(i, true)));
 // Anchor zoom under the midpoint, then rebase a one-finger pan when
 // either finger lifts. Pointer capture keeps gestures on the scene.
@@ -527,6 +527,10 @@ function syncMenu() {
   document.body.classList.toggle("no-menu", !menu.checked);
 }
 syncMenu();
+$("hideMenu").onclick = () => {
+  menu.click();
+  $("mix").focus({ preventScroll: true });
+};
 menu.onchange = () => {
   syncMenu();
   try {

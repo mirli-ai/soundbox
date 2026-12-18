@@ -8,7 +8,7 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- Explore Crescent Bay at `/beach/`, an interactive radio demo with music, voices and beach sounds made in Mirli. Preview individual clips in the sound library or tune in to Surf Club and Mirli Mix. The beach adjusts rendering to your device and keeps the radio usable without WebGL.
+- Explore Crescent Bay at `/crescent-bay/`, an interactive radio demo with music, voices and beach sounds made in Mirli. Preview individual clips in the sound library or tune in to Surf Club and Mirli Mix. Hide the bottom menu with its chevron and bring it back in Settings. The beach adjusts rendering to your device and keeps the radio usable without WebGL.
 
 ## [0.11.0] - 2026-12-17
 
