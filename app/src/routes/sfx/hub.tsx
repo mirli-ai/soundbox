@@ -25,16 +25,15 @@ import {
   PlayIcon,
   SlidersHorizontalIcon,
   SparklesIcon,
-  SearchIcon,
   SunIcon,
   UserIcon,
   WrenchIcon,
-  XIcon,
 } from "@/lib/icons";
 
 import { Button } from "@/components/ui/button";
 import { SitePanel } from "@/components/site/site-frame";
-import { Input } from "@/components/ui/input";
+import { CollectionSearch, Stage, StageImage } from "./stage";
+import { sampleAudioUrl } from "@/lib/sfx-sample";
 import { MarketingLink } from "@/components/marketing-link";
 import { SeoHead } from "@/components/seo-head";
 import { GENERATOR_HREF } from "@/lib/marketing-links";
@@ -47,15 +46,13 @@ import {
 import { coverTile, isPublished, type SfxCategory } from "@/content/sfx/types";
 import { assetUrl } from "@/lib/asset-url";
 import {
-  SiteRail,
-  SiteRailCard,
-  SiteRailLayout,
+  SitePlayButton,
+  useSiteAudio,
   SiteShelf,
   SiteShelfTile,
   type SiteRailGroup,
 } from "@/components/site/site-tracks";
 import { DuskTile } from "@/components/site/dusk-tile";
-import { SiteArt } from "@/components/site-art";
 import { useMessages, usePlural } from "@/i18n/context";
 import { fmt, rich } from "@/i18n/format";
 import type { Messages } from "@/i18n/en";
@@ -125,38 +122,36 @@ const GROUP_ICONS: Record<SfxGroup, SiteRailGroup["links"][number]["icon"]> = {
 /** The sound-effect half of the prompting guide. */
 const SFX_PROMPTING_HREF = "/docs/generating-prompts#describe-a-sound-effect";
 
-/**
- * The rail beside the hub, in the /music page's shape: one jump link per
- * collection family, then the prompting guide. It turns the long run of
- * shelves into something you can skip around in. The anchors stay English,
- * so a link to `#group-film-video` works in every language.
- */
-function railGroups(t: SfxMessages): SiteRailGroup[] {
-  return [
-    {
-      heading: t.rail.browse,
-      links: GROUP_ORDER.map((group) => ({
-        href: `#${groupId(group)}`,
-        label: t.groups[GROUP_KEYS[group]],
-        icon: GROUP_ICONS[group],
-      })),
-    },
-    {
-      heading: t.rail.library,
-      links: [{ href: "/sfx/library/", label: t.rail.soundLibrary, icon: LibraryIcon }],
-    },
-    {
-      heading: t.rail.learn,
-      links: [
-        { href: SFX_PROMPTING_HREF, label: t.rail.howToPrompt, icon: SparklesIcon },
-      ],
-    },
-  ];
-}
-
 // Counted, not written down, so the title cannot drift from the catalogue.
 const PUBLISHED = SFX_CATEGORIES.filter(isPublished);
 const TOTAL_SAMPLES = PUBLISHED.reduce((n, c) => n + sampleCount(c), 0);
+const FEATURE = PUBLISHED.find((category) => category.slug === "thunder") ?? PUBLISHED[0];
+// A single preview doesn't need the model catalogue or every clip's file facts.
+const PREVIEW = FEATURE?.content.samples.slice(0, 1).map((sample) => ({
+  id: sample.slug,
+  title: sample.title,
+  sub: FEATURE.name,
+  url: sampleAudioUrl(FEATURE.slug, sample.slug),
+  tile: null,
+  durationS: sample.durationS,
+})) ?? [];
+
+function FeaturedSound() {
+  const t = useMessages().sfx;
+  const audio = useSiteAudio(PREVIEW);
+  const track = PREVIEW[0];
+  if (!FEATURE || !track) return null;
+  const name = categoryName(t, FEATURE);
+  return (
+    <>
+      {audio.element}
+      <div className="sfx-preview">
+        <SitePlayButton playing={audio.playing} onClick={() => audio.toggle(track.id)} label={name} size="icon-lg" />
+        <Link to={`/sfx/${FEATURE.slug}`} className="hover:underline">{name}</Link>
+      </div>
+    </>
+  );
+}
 
 function CategoryTile({ category }: { category: SfxCategory }) {
   const t = useMessages().sfx;
@@ -191,7 +186,6 @@ export function SfxHubPage() {
   const t = useMessages().sfx;
   const plural = usePlural();
   const [query, setQuery] = useState("");
-  const rail = useMemo(() => railGroups(t), [t]);
 
   // Indexed once. The taxonomy is a module constant, so there is nothing here
   // that can change between renders — recomputing the haystack on every
@@ -250,76 +244,25 @@ export function SfxHubPage() {
       />
 
 
-      <SiteRailLayout>
-      <SiteRail
-        groups={rail}
-        cta={
-          <SiteRailCard
-            title={t.rail.cta.title}
-            body={t.rail.cta.body}
-            action={
-              <Button size="sm" className="w-full" asChild>
-                <MarketingLink href={GENERATOR_HREF}>{t.rail.cta.action}</MarketingLink>
-              </Button>
-            }
-          />
-        }
-      />
       <SitePanel>
-      <main className="min-w-0 px-4 pb-28 md:pb-12 lg:px-8">
-        <header className="pt-8 pb-10 lg:pt-14">
-          <div className="grid items-center gap-10 md:grid-cols-[minmax(0,1fr)_18rem] lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-14">
-            <div className="min-w-0">
-              <span className="label-caps text-muted-foreground">
-                {fmt(t.hero.eyebrow, { samples: TOTAL_SAMPLES })}
-              </span>
-              <h1 className="mt-3 max-w-xl text-4xl leading-none text-balance sm:text-5xl">
-                {t.hero.title}
-              </h1>
-              <p className="text-muted-foreground mt-5 max-w-xl text-base leading-relaxed sm:text-lg">
-                {t.hero.lede}
-              </p>
-              <div className="mt-7 flex flex-wrap items-center gap-3">
-                <Button size="lg" asChild>
-                  <MarketingLink href={GENERATOR_HREF}>{t.hero.generate}</MarketingLink>
-                </Button>
-                <Button size="lg" variant="ghost" asChild>
-                  <a href="#collections">{t.hero.browse}</a>
-                </Button>
-                <Button size="lg" variant="ghost" asChild>
-                  <Link to="/sfx/library">{t.rail.soundLibrary}</Link>
-                </Button>
-              </div>
-            </div>
-            <SiteArt slot="sfx" shape="side" className="max-md:hidden" />
-          </div>
-
-          <div id="collections" className="relative mt-12 scroll-mt-20 md:scroll-mt-4">
-            <SearchIcon
-              className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
-              aria-hidden="true"
-            />
-            <Input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={t.search.placeholder}
-              aria-label={t.search.label}
-              className="pr-9 pl-9"
-            />
-            {query && (
-              <button
-                type="button"
-                onClick={() => setQuery("")}
-                aria-label={t.search.clear}
-                className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2 -translate-y-1/2 rounded-md p-1"
-              >
-                <XIcon className="size-4" />
-              </button>
-            )}
-          </div>
-
-          <p className="readout text-muted-foreground mt-3" aria-live="polite">
+      <main className="sfx-page">
+        <Stage
+          tile={<StageImage src={FEATURE?.coverImage ?? "/art/sfx.webp"} />}
+          kicker={fmt(t.hero.eyebrow, { samples: TOTAL_SAMPLES })}
+          title={t.hero.title}
+          feature={<FeaturedSound />}
+        >
+          <Button size="lg" asChild>
+            <MarketingLink href={GENERATOR_HREF}><SparklesIcon />{t.hero.generate}</MarketingLink>
+          </Button>
+          <Button size="lg" variant="ghost" asChild>
+            <Link to="/sfx/library"><LibraryIcon />{t.rail.soundLibrary}</Link>
+          </Button>
+          <a className="px-2 text-sm underline underline-offset-4" href="#collections">{t.hero.browse}</a>
+        </Stage>
+        <div id="collections" className="sfx-discovery">
+          <CollectionSearch query={query} onChange={setQuery} placeholder={t.search.placeholder} label={t.search.label} clear={t.search.clear} />
+          <p className="readout text-muted-foreground break-all" aria-live="polite">
             {needle
               ? fmt(t.search.matches, {
                   matches: matches.length,
@@ -328,7 +271,17 @@ export function SfxHubPage() {
                 })
               : fmt(t.search.summary, { collections: indexed.length, samples: totalSamples })}
           </p>
-        </header>
+        </div>
+        <nav className="sfx-jumps mt-4" aria-label={t.rail.browse}>
+          {GROUP_ORDER.filter((group) => byGroup.has(group)).map((group) => {
+            const Icon = GROUP_ICONS[group];
+            return (
+              <Button key={group} variant="outline" asChild>
+                <a href={`#${groupId(group)}`}><Icon />{t.groups[GROUP_KEYS[group]]}</a>
+              </Button>
+            );
+          })}
+        </nav>
 
         {matches.length === 0 && (
           <p className="border-border/60 text-muted-foreground border-t py-12 text-sm">
@@ -346,7 +299,7 @@ export function SfxHubPage() {
           const items = byGroup.get(group) ?? [];
           if (items.length === 0) return null;
           return (
-            <div key={group} className="scroll-mt-20 py-6 md:scroll-mt-0">
+            <div key={group} className="sfx-shelf">
               <SiteShelf
                 id={groupId(group)}
                 title={t.groups[GROUP_KEYS[group]]}
@@ -386,7 +339,6 @@ export function SfxHubPage() {
         </section>
       </main>
       </SitePanel>
-      </SiteRailLayout>
     </div>
   );
 }
