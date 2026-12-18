@@ -182,6 +182,14 @@ export default defineConfig({
       "tailwind-merge",
     ],
   },
+  // The beach is a standalone WebGL entry. Keep Three.js out of the SSG app.
+  environments: {
+    client: {
+      build: {
+        rolldownOptions: { input: { crescentBay: path.resolve(__dirname, "crescent-bay/index.html") } },
+      },
+    },
+  },
   // The site's own media: /sfx and /music sample MP3s + manifests and covers,
   // blog images, product screenshots. None of it ships with the app. The
   // scripts/gen-*-tracks.mjs and scripts/gen-sfx-samples.ts renderers write
