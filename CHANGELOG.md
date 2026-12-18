@@ -6,6 +6,10 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Explore Crescent Bay at `/beach/`, an interactive radio demo with music, voices and beach sounds made in Mirli.
+
 ## [0.11.0] - 2026-12-17
 
 ### Screens

@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="%BASE_URL%favicon.svg" />
+    <title>Crescent Bay | An interactive audio demo by Mirli</title>
+    <meta
+      name="description"
+      content="Take a seat at Crescent Bay. Tune a beach radio and hear the music, voices and sound effects made locally with Mirli."
+    />
+    <link rel="canonical" href="https://mirli.app/beach/" />
+    <meta property="og:title" content="Crescent Bay | A Mirli sound demo" />
+    <meta property="og:type" content="website" />
+    <meta
+      property="og:description"
+      content="Settle into a beach chair and tune four radio stations. Hear music, voices and sound effects made with Mirli."
+    />
+    <meta property="og:url" content="https://mirli.app/beach/" />
+    <meta
+      property="og:image"
+      content="https://mirli.app/beach/media/preview.jpg"
+    />
+    <link rel="stylesheet" href="./beach.css" />
+  </head>
+  <body>
+    <div id="scene"><canvas></canvas></div>
+    <div id="shade"></div>
+    <header>
+      <button id="logo" title="About Mirli" aria-label="About Mirli">
+        <img id="mark" alt="" src="%BASE_URL%favicon.svg" /><span>Mirli</span>
+      </button>
+      <div>
+        <button id="look">Sea view</button
+        ><button
+          id="mix"
+          title="Settings"
+          aria-label="Settings"
+          aria-controls="panel"
+          aria-expanded="false"
+        >
+          <svg viewBox="0 0 24 24">
+            <path d="M3 7h4m5 0h9M3 17h10m5 0h3" />
+            <circle cx="9.5" cy="7" r="2.5" />
+            <circle cx="15.5" cy="17" r="2.5" />
+          </svg>
+        </button>
+        <button id="full" title="Fullscreen" aria-label="Fullscreen">
+          <svg viewBox="0 0 24 24">
+            <path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" />
+          </svg>
+        </button>
+      </div>
+      <section id="panel" hidden aria-label="Settings">
+        <h2>Settings</h2>
+        <button id="close" aria-label="Close settings">×</button
+        ><label
+          >Beach<input
+            type="range"
+            id="surf"
+            max="1"
+            step=".01"
+            value=".8" /></label
+        ><label
+          >Radio<input
+            type="range"
+            id="dial"
+            max="1"
+            step=".01"
+            value=".85" /></label
+        ><button id="mute">Mute all</button>
+      </section>
+    </header>
+    <main>
+      <div class="eyebrow">A Mirli sound demo</div>
+      <h1>Crescent <i>Bay</i></h1>
+      <p>Hear the waves, music and radio voices made with Mirli.</p>
+      <div class="actions">
+        <button id="begin">
+          <svg viewBox="0 0 24 24">
+            <path
+              d="M3 16v-4a9 9 0 0118 0v4M3 14h4v7H5a2 2 0 01-2-2zm18 0h-4v7h2a2 2 0 002-2z"
+            /></svg
+          >Start listening</button
+        ><a href="%BASE_URL%download/" target="_blank" rel="noopener noreferrer"
+          >Download Mirli ↗</a
+        >
+      </div>
+    </main>
+    <button id="power" title="Power · Drag for volume">
+      <span
+        ><svg viewBox="0 0 24 24"><path d="M12 2v10M6 5a9 9 0 1012 0" /></svg
+      ></span>
+    </button>
+    <button
+      id="tuner"
+      class="part"
+      title="Next station · Drag to tune"
+      aria-label="Next station"
+    ></button>
+    <button
+      id="scale"
+      class="part"
+      title="Pick a frequency"
+      aria-label="Tune to station"
+    ></button>
+    <button
+      id="speaker"
+      class="part"
+      title="Toggle radio"
+      aria-label="Toggle radio"
+    ></button>
+    <dialog id="story" aria-labelledby="pitchTitle">
+      <article>
+        <button id="dismiss" aria-label="Close">×</button
+        ><strong>INSIDE MIRLI</strong>
+        <h2 id="pitchTitle">How the beach<br />got its sound</h2>
+        <p>
+          Turn off the radio. The waves roll in, and a gull calls overhead.
+          Switch to Island Talk and the surf drops just enough to hear June tell
+          you about her missing rubber duck.
+        </p>
+        <p>
+          Mirli made the sounds you hear here, from the surf and guitar tracks
+          to the callers and their host. We generated them locally, then used
+          Three.js for the scene and Web Audio to place the radio beside your
+          chair.
+        </p>
+        <p>
+          Make sound effects, music and dialogue for your own game, film or
+          podcast with Mirli, a free, open-source desktop app.
+        </p>
+        <div>
+          <button id="listen">Listen from the start</button
+          ><a
+            href="%BASE_URL%download/"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Download Mirli ↗</a
+          >
+        </div>
+      </article>
+    </dialog>
+    <footer>
+      <div id="now">
+        <button id="prev">‹</button>
+        <div id="status" aria-live="polite"></div>
+        <button id="next">›</button><button id="read">Read more ↗</button>
+      </div>
+      <nav>
+        <button>Beach</button><button>Music</button><button>Talk</button
+        ><button>News</button><button>About</button>
+      </nav>
+      <p>
+        Drag to look &nbsp; · &nbsp; Left knob for power &nbsp; · &nbsp; Right
+        to tune
+      </p>
+    </footer>
+    <img hidden id="photo" alt="" />
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>
