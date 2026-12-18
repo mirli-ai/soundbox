@@ -1,3 +1,4 @@
+export const frequencies = [0, 90.5, 95.5, 100.5, 105.5];
 export const playlists = [
   [],
   [

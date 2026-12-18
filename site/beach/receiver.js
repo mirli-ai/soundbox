@@ -1,6 +1,6 @@
 import * as T from "three";
+import { frequencies } from "./schedule.js";
 // Model coordinates are millimetres from the upper left of the front bezel.
-const frequencies = [0, 90.5, 95.5, 100.5, 105.5];
 const dialX = (mhz) => 78 + (mhz - 88) * 10.2;
 function receiver(world, cam, daylight, sight, $) {
   const root = new T.Group();
@@ -293,4 +293,4 @@ function receiver(world, cam, daylight, sight, $) {
     target("speaker", 180, 137, 0, 338, 65);
   };
 }
-export { receiver, frequencies };
+export { receiver };

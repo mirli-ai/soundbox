@@ -1,7 +1,6 @@
 import { setupLibrary } from "./library.js";
-import { playlists, airing } from "./schedule.js";
-import { createRenderer } from "./ocean.js";
-import { frequencies } from "./receiver.js";
+import { playlists, airing, frequencies } from "./schedule.js";
+
 const samples = new Set([
   "sea",
   "birds",
@@ -63,11 +62,20 @@ function init() {
   high.frequency.value = 145;
   high.connect(low);
   radio = gain(high, 0);
+  let loaded = 0;
+  const context = ctx;
   return Promise.all(
     Array.from(samples, async (key) => {
       const response = await fetch(new URL(key + ".mp3", media));
       if (!response.ok) throw new Error("Could not load " + key);
-      buffers[key] = await ctx.decodeAudioData(await response.arrayBuffer());
+      const decoded = await context.decodeAudioData(
+        await response.arrayBuffer(),
+      );
+      if (context !== ctx) return;
+      buffers[key] = decoded;
+      const message = "Loading sounds " + ++loaded + " / " + samples.size;
+      if (ready) $("begin").textContent = message;
+      if ($("library").open) $("libCount").textContent = message;
     }),
   ).then(() => {
     prepareMusic();
@@ -127,6 +135,7 @@ async function tune(i, fromStart = false) {
   }
   if (token !== request) return;
   document.body.classList.add("live");
+  revealHud();
   if (program) {
     program.s.onended = null;
     program.v.cancelScheduledValues(ctx.currentTime);
@@ -302,7 +311,12 @@ $("full").onclick = () =>
     ? document.exitFullscreen()
     : document.documentElement.requestFullscreen();
 window.onkeydown = (e) => {
-  if ($("story").open || $("library").open) return;
+  if (
+    !document.body.classList.contains("scene-ready") ||
+    $("story").open ||
+    $("library").open
+  )
+    return;
   if (e.key !== "Escape" && ["INPUT", "SELECT"].includes(e.target.tagName))
     return;
   if (/^[0-4]$/.test(e.key)) select(+e.key);
@@ -314,18 +328,32 @@ window.onkeydown = (e) => {
   if (e.key === "ArrowLeft") focusRadio(false);
   if (e.key.toLowerCase() === "r") power.click();
 };
-Promise.all([
-  document.fonts.load("800 21px Display"),
-  $("mark").decode(),
-  img.decode(),
-]).then(() => {
-  window.onresize = resize;
-  resize();
-  x = tx;
-  y = ty;
-  draw = createRenderer(canvas, img, selectedSeat, $);
-  requestAnimationFrame(frame);
-});
+async function enterBay() {
+  try {
+    const [renderer] = await Promise.all([
+      import("./ocean.js"),
+      $("mark").decode(),
+      img.decode(),
+      document.fonts.load("800 21px Display").catch(() => []),
+    ]);
+    $("loadMessage").textContent = "Preparing the scene\u2026";
+    window.onresize = resize;
+    resize();
+    x = tx;
+    y = ty;
+    draw = renderer.createRenderer(canvas, img, selectedSeat, $);
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    frame(performance.now());
+    document.body.classList.add("scene-ready");
+    revealHud();
+  } catch (error) {
+    console.error(error);
+    $("loadMessage").textContent =
+      "The beach couldn\u2019t load. Check your connection.";
+    $("arrival").classList.add("failed");
+  }
+}
+enterBay();
 
 function bindKnob(id, isTune) {
   const el = $(id);
@@ -528,3 +556,33 @@ setupLibrary({
     return play(id, ctx.destination, 0.76, false, 0, offset).s;
   },
 });
+
+let hudTimer;
+function revealHud() {
+  clearTimeout(hudTimer);
+  document.body.classList.remove("hud-idle");
+  hudTimer = setTimeout(() => {
+    if (
+      document.body.classList.contains("scene-ready") &&
+      (!ready || document.body.classList.contains("live")) &&
+      $("panel").hidden &&
+      !document.querySelector("dialog[open]")
+    ) {
+      document.body.classList.add("hud-idle");
+    }
+  }, 10000);
+}
+for (const type of [
+  "pointermove",
+  "pointerdown",
+  "pointerup",
+  "wheel",
+  "keydown",
+  "click",
+  "input",
+  "focusin",
+  "close",
+]) {
+  document.addEventListener(type, revealHud, { capture: true, passive: true });
+}
+revealHud();

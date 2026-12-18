@@ -883,3 +883,128 @@ main p {
     width: 15px;
   }
 }
+
+/* Leave the Mirli mark and physical radio in the scene. */
+header > div,
+main,
+footer,
+#power,
+.part {
+  transition:
+    opacity 0.28s ease,
+    visibility 0s;
+}
+.hud-idle :is(header > div, main, footer) {
+  visibility: hidden;
+  transition-delay: 0s, 0.55s;
+}
+.hud-idle :is(header > div, main, footer, #power, .part) {
+  opacity: 0;
+  transition-duration: 0.55s, 0s;
+}
+@media (prefers-reduced-motion: reduce) {
+  body :is(header > div, main, footer, #power, .part) {
+    transition: none;
+  }
+}
+
+#arrival {
+  --sand: rgb(255 246 222);
+  --lagoon: rgb(14 79 82);
+  --deep: rgb(10 37 41);
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  color: var(--sand);
+  background: radial-gradient(ellipse at 50% 22%, var(--lagoon), var(--deep));
+  transition:
+    opacity 0.5s ease,
+    visibility 0s 0.5s;
+}
+#arrival > div:nth-child(2) {
+  font:
+    normal clamp(45px, 7vw, 86px) / 1 Georgia,
+    serif;
+  letter-spacing: -0.06em;
+}
+#arrival p,
+#arrival a {
+  font:
+    500 14px/1.6 Inter,
+    Arial,
+    sans-serif;
+}
+#arrival a {
+  color: inherit;
+  text-underline-offset: 4px;
+  visibility: hidden;
+  animation: offer-retry 0s 15s forwards;
+}
+#arrival.failed a {
+  visibility: visible;
+  animation: none;
+}
+#arrival.failed .equalizer i {
+  animation: none;
+}
+.equalizer {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  height: 40px;
+  margin-bottom: 20px;
+}
+.equalizer i {
+  height: 30px;
+  width: 4px;
+  background: var(--accent);
+  border-radius: 4px;
+  animation: shore-wave 1s ease-in-out infinite alternate;
+}
+.equalizer i:nth-child(2) {
+  animation-delay: -0.4s;
+}
+.equalizer i:nth-child(3) {
+  animation-delay: -0.8s;
+}
+.equalizer i:nth-child(4) {
+  animation-delay: -1.2s;
+}
+.equalizer i:nth-child(5) {
+  animation-delay: -1.6s;
+}
+@keyframes shore-wave {
+  from {
+    transform: scaleY(0.22);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+@keyframes offer-retry {
+  to {
+    visibility: visible;
+  }
+}
+body:not(.scene-ready) > :is(header, main, footer, button) {
+  visibility: hidden;
+}
+.scene-ready #arrival {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+.scene-ready #arrival a {
+  animation: none;
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  #arrival,
+  .equalizer i {
+    transition: none;
+    animation: none;
+  }
+}
