@@ -31,7 +31,15 @@
         <img id="mark" alt="" src="%BASE_URL%favicon.svg" /><span>Mirli</span>
       </button>
       <div>
-        <button id="look">Sea view</button
+        <button
+          id="browse"
+          aria-label="Sound library"
+          title="Sound library"
+          aria-haspopup="dialog"
+        >
+          <svg viewBox="0 0 24 24"><path d="M4 4v16M9 4v16M14 5l6 14" /></svg
+          ><span>Library</span></button
+        ><button id="look">Sea view</button
         ><button
           id="mix"
           title="Settings"
@@ -112,34 +120,78 @@
     ></button>
     <dialog id="story" aria-labelledby="pitchTitle">
       <article>
-        <button id="dismiss" aria-label="Close">×</button
+        <button id="dismiss" aria-label="Close">&times;</button
         ><strong>INSIDE MIRLI</strong>
-        <h2 id="pitchTitle">How the beach<br />got its sound</h2>
+        <h2 id="pitchTitle">Give your project<br />its own sound.</h2>
         <p>
-          Turn off the radio. The waves roll in, and a gull calls overhead.
-          Switch to Island Talk and the surf drops just enough to hear June tell
-          you about her missing rubber duck.
+          Mirli is a free, open-source desktop app that turns text into sound
+          effects, music and speech. Download a model once and create offline,
+          right on your computer. No credits to count.
         </p>
         <p>
-          Mirli made the sounds you hear here, from the surf and guitar tracks
-          to the callers and their host. We generated them locally, then used
-          Three.js for the scene and Web Audio to place the radio beside your
-          chair.
-        </p>
-        <p>
-          Make sound effects, music and dialogue for your own game, film or
-          podcast with Mirli, a free, open-source desktop app.
+          We used Mirli for the waves, the songs on Surf Club and both sides of
+          every call on Island Talk. Try it for your next game, video or
+          podcast.
         </p>
         <div>
-          <button id="listen">Listen from the start</button
-          ><a
+          <a
             href="%BASE_URL%download/"
             target="_blank"
             rel="noopener noreferrer"
-            >Download Mirli ↗</a
+            >Download Mirli &#8599;</a
+          ><a
+            id="star"
+            href="https://github.com/mirli-ai/soundbox"
+            target="_blank"
+            rel="noopener noreferrer"
+            ><svg viewBox="0 0 24 24">
+              <path
+                d="m12 2 3 6.5 7 .9-5.2 5 1.3 7-6.1-3.5-6.1 3.5 1.3-7-5.2-5 7-.9Z"
+              /></svg
+            >Star on GitHub</a
           >
         </div>
+        <div class="storyLinks">
+          <button id="explore" aria-haspopup="dialog">Browse all sounds</button
+          ><button id="listen">Play the radio intro</button>
+        </div>
       </article>
+    </dialog>
+    <dialog id="library" aria-labelledby="libTitle">
+      <div class="libHead">
+        <button id="exitLib" aria-label="Close library">&times;</button>
+        <h2 id="libTitle">Library</h2>
+        <span id="libCount" aria-live="polite"></span>
+        <div id="kinds" role="group" aria-label="Sound type">
+          <button aria-pressed="true">All</button
+          ><button aria-pressed="false">Music</button
+          ><button aria-pressed="false">SFX</button
+          ><button aria-pressed="false">Speech</button>
+        </div>
+        <label class="libSearch"
+          ><svg viewBox="0 0 24 24">
+            <circle cx="10" cy="10" r="7" />
+            <path d="m15 15 6 6" /></svg
+          ><input
+            id="findSound"
+            aria-label="Search sounds"
+            type="search"
+            placeholder="Search sounds, stations and models"
+        /></label>
+      </div>
+      <div id="soundRows"></div>
+      <div id="player" hidden>
+        <div id="selection"></div>
+        <button id="preview" aria-label="Play"></button
+        ><input
+          id="seekSound"
+          aria-label="Playback position"
+          type="range"
+          min="0"
+          step="0.01"
+          value="0"
+        /><output id="elapsed" aria-live="off"></output>
+      </div>
     </dialog>
     <footer>
       <div id="now">

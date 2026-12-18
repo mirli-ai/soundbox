@@ -574,3 +574,312 @@ main p {
     display: none;
   }
 }
+
+#browse {
+  width: auto;
+  font-size: 13px;
+  padding: 0 15px;
+  gap: 7px;
+}
+#star {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: var(--glass);
+  color: inherit;
+  border: 1px solid currentColor;
+}
+.storyLinks {
+  margin-top: 12px;
+}
+.storyLinks button {
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  padding: 8px;
+  font-size: 13px;
+}
+#library {
+  --paper: rgb(25 25 25);
+  --ink: rgb(244 239 225);
+  --sub: rgb(186 182 171);
+  --tile: rgb(42 42 40);
+  --line: rgb(65 64 60);
+  --signal: rgb(242 164 12);
+  --field: rgb(17 17 17);
+  color-scheme: dark;
+  background: var(--paper);
+  color: var(--ink);
+  width: min(94vw, 790px);
+  height: min(88dvh, 730px);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  text-align: left;
+  font:
+    500 14px Inter,
+    sans-serif;
+}
+#library[open] {
+  display: flex;
+  flex-direction: column;
+}
+@media (prefers-color-scheme: light) {
+  #library {
+    color-scheme: light;
+    --paper: rgb(250 246 236);
+    --ink: rgb(20 19 15);
+    --sub: rgb(92 88 80);
+    --tile: rgb(231 224 208);
+    --line: rgb(209 201 183);
+    --field: rgb(255 253 246);
+  }
+}
+#library button {
+  transform: none;
+  background: transparent;
+  border-radius: 6px;
+}
+#library button:hover {
+  background: var(--tile);
+}
+#library :focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: -2px;
+}
+.libHead {
+  padding: 24px 24px 10px;
+}
+#exitLib {
+  float: right;
+  font-size: 25px;
+  width: 36px;
+  height: 36px;
+}
+#libTitle {
+  font:
+    800 29px/1 Display,
+    sans-serif;
+  text-transform: uppercase;
+  margin: 0 0 5px;
+}
+#libCount,
+#kinds {
+  font-size: 13px;
+  color: var(--sub);
+}
+#kinds {
+  display: flex;
+  gap: 18px;
+  border-bottom: 1px solid var(--line);
+  margin: 10px 0 14px;
+}
+#library #kinds button {
+  padding: 10px 1px;
+  border-radius: 0;
+}
+#kinds [aria-pressed="true"] {
+  color: var(--ink);
+  box-shadow: inset 0 -2px;
+}
+.libSearch {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border-radius: 6px;
+  background: var(--field);
+  border: 1px solid var(--line);
+  padding: 0 10px;
+  color: var(--sub);
+}
+.libSearch svg {
+  width: 16px;
+}
+#findSound {
+  color: var(--ink);
+  width: 100%;
+  background: transparent;
+  border: 0;
+  font: 500 13px Inter;
+  padding: 10px 0;
+}
+#findSound::placeholder {
+  color: var(--sub);
+}
+#soundRows {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 14px 12px;
+  flex: 1;
+  scrollbar-width: thin;
+}
+#library .soundRow {
+  width: 100%;
+  padding: 8px 10px;
+  gap: 12px;
+  text-align: left;
+}
+#library .soundRow.current {
+  background: var(--tile);
+  box-shadow: inset 3px 0 var(--signal);
+}
+#library .soundRow[hidden] {
+  display: none;
+}
+.waveTile {
+  width: 40px;
+  height: 40px;
+  background: var(--tile);
+  border-radius: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  flex-shrink: 0;
+}
+.waveTile i {
+  width: 2px;
+  background: currentColor;
+  border-radius: 2px;
+}
+.soundRow:is(:hover, .current, :focus-visible) i {
+  display: none;
+}
+.soundRow:is(:hover, .current, :focus-visible) .waveTile:after {
+  content: "\25B6";
+}
+.soundRow.playing .waveTile:after {
+  content: "\275A\275A";
+}
+.clipName {
+  flex: 1;
+}
+.soundRow em,
+.soundRow time,
+.model,
+#elapsed {
+  font:
+    12px ui-monospace,
+    monospace;
+  color: var(--sub);
+}
+.soundRow em {
+  display: block;
+  margin-top: 4px;
+}
+.soundRow time {
+  width: 52px;
+  text-align: right;
+}
+#player:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--line);
+  background: var(--field);
+}
+#selection {
+  width: 26%;
+}
+#library #preview {
+  width: 36px;
+  height: 36px;
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: 50%;
+}
+#seekSound {
+  min-width: 0;
+  flex: 1;
+  accent-color: var(--signal);
+}
+@media (max-width: 620px) {
+  #browse {
+    width: 44px;
+    padding: 0;
+  }
+  #browse span,
+  .model {
+    display: none;
+  }
+  .libHead {
+    padding: 16px 14px 8px;
+  }
+  #soundRows {
+    padding: 0 5px 6px;
+  }
+  #player:not([hidden]) {
+    padding: 10px;
+    gap: 9px;
+    flex-wrap: wrap;
+  }
+  #selection {
+    width: 100%;
+    font-size: 12px;
+  }
+  #library .soundRow {
+    gap: 8px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 410px) {
+  .live #logo span {
+    display: none;
+  }
+  header div {
+    gap: 5px;
+  }
+}
+@media (max-height: 480px) {
+  .libHead {
+    padding: 6px 12px;
+  }
+  #libTitle,
+  #libCount {
+    display: none;
+  }
+  #kinds {
+    margin: 0 0 5px;
+  }
+  #selection {
+    display: none;
+  }
+  #player:not([hidden]) {
+    padding: 5px 12px;
+  }
+}
+
+@media (max-width: 520px) {
+  #story article {
+    padding: 20px;
+  }
+  #pitchTitle {
+    font-size: clamp(28px, 8.8vw, 40px);
+    margin: 18px 0;
+    letter-spacing: -1px;
+  }
+  #story p {
+    font-size: 14px;
+    line-height: 1.43;
+  }
+  #story article div {
+    gap: 6px;
+    margin-top: 14px;
+  }
+  #story article div > * {
+    font-size: 12px;
+    padding: 12px 5px;
+  }
+  #story .storyLinks button {
+    padding: 6px 2px;
+    white-space: normal;
+  }
+  #star {
+    gap: 4px;
+  }
+  #star svg {
+    width: 15px;
+  }
+}

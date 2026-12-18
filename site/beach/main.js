@@ -1,3 +1,4 @@
+import { setupLibrary } from "./library.js";
 import { playlists, airing } from "./schedule.js";
 import { createRenderer } from "./ocean.js";
 import { frequencies } from "./receiver.js";
@@ -37,7 +38,7 @@ function play(id, dest, level = 1, loop = false, delay = 0, offset = 0) {
   return { s, v: v.gain };
 }
 function levels() {
-  if (!ctx) return;
+  if (!ready || !ctx) return;
   beach.gain.setTargetAtTime(
     $("surf").value * (station ? 0.46 : 0.85),
     ctx.currentTime,
@@ -47,9 +48,11 @@ function levels() {
 }
 function init() {
   ctx = new AudioContext();
+  if (muted) ctx.suspend();
   let limiter = ctx.createDynamicsCompressor();
   limiter.threshold.value = -6;
-  limiter.connect(ctx.destination);
+  sceneOutput = gain(ctx.destination, 1);
+  limiter.connect(sceneOutput);
   beach = gain(limiter, 0);
   pan = ctx.createStereoPanner();
   pan.connect(limiter);
@@ -110,7 +113,7 @@ async function tune(i, fromStart = false) {
   const token = ++request;
   if (!ready) {
     $("begin").innerText = "Loading…";
-    ready = init();
+    ready = ensureAudio();
   }
   if (!muted) ctx.resume();
   try {
@@ -119,8 +122,6 @@ async function tune(i, fromStart = false) {
     if (token !== request) return;
     console.error(error);
     $("begin").textContent = "Retry listening";
-    await ctx.close();
-    ctx = null;
     ready = null;
     return;
   }
@@ -301,7 +302,7 @@ $("full").onclick = () =>
     ? document.exitFullscreen()
     : document.documentElement.requestFullscreen();
 window.onkeydown = (e) => {
-  if ($("story").open) return;
+  if ($("story").open || $("library").open) return;
   if (e.key !== "Escape" && ["INPUT", "SELECT"].includes(e.target.tagName))
     return;
   if (/^[0-4]$/.test(e.key)) select(+e.key);
@@ -501,3 +502,29 @@ $("listen").onclick = () => {
 };
 $("prev").onclick = () => skip(-1);
 $("next").onclick = () => skip(1);
+
+let loading, sceneOutput;
+function ensureAudio() {
+  if (!loading)
+    loading = init().catch((error) => {
+      ctx.close();
+      ctx = null;
+      loading = null;
+      throw error;
+    });
+  return loading;
+}
+setupLibrary({
+  $,
+  settings,
+  load: ensureAudio,
+  buffers,
+  isMuted: () => muted,
+  now: () => ctx.currentTime,
+  quiet: (value) =>
+    sceneOutput.gain.setTargetAtTime(value ? 0 : 1, ctx.currentTime, 0.012),
+  start: (id, offset) => {
+    ctx.resume();
+    return play(id, ctx.destination, 0.76, false, 0, offset).s;
+  },
+});

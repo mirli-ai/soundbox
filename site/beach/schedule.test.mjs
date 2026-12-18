@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { catalog } from "./library.js";
+import { existsSync, readdirSync } from "node:fs";
 import test from "node:test";
 import { airing, playlists } from "./schedule.js";
 
@@ -39,4 +40,11 @@ test("elapsed time carries over across calls even while tuned away", () => {
   const result = airing(2, buffers, 27.68);
   assert.equal(playlists[2][result.index][1], "Lou");
   assert.ok(Math.abs(result.offset - 3) < 0.001);
+});
+
+test("the library lists every packaged sound and tuner noise exactly once", () => {
+  const clips = readdirSync(new URL("../public/beach/media/", import.meta.url))
+    .filter((name) => name.endsWith(".mp3"))
+    .map((name) => name.slice(0, -4));
+  assert.deepEqual(catalog.map(([id]) => id).sort(), [...clips, "hiss"].sort());
 });
