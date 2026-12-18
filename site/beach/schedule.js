@@ -1,10 +1,14 @@
-export const frequencies = [0, 90.5, 95.5, 100.5, 105.5];
+import { mix } from "./tracks.js";
+export const frequencies = [0, 90.5, 94.5, 98.5, 102.5, 106.5];
 export const playlists = [
   [],
   [
     ["music", "Surf Club"],
+    ["riptide", "Riptide Run"],
     ["lagoon", "Lagoon Café"],
+    ["salty", "Salt in My Hair"],
     ["summer", "Summer Nights"],
+    ["point", "Last Light at the Point"],
     ["spot", "Mirli break"],
   ],
   [
@@ -16,11 +20,12 @@ export const playlists = [
   ],
   [["news", "Bay News"]],
   [["about", "Inside Mirli"]],
+  mix,
 ];
 
-const gaps = [0, 0.08, 0.34, 0.6, 0.8];
+const gaps = [0, 0.08, 0.34, 0.6, 0.8, 0.08];
 
-// Use the duration the browser decoded, including any trims. This also
+// Cached durations keep the dial live without downloading every song. This
 // resolves a return after several broadcasts or an entire playlist loop.
 export function airing(station, buffers, elapsed) {
   const spans = playlists[station].map(

@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { catalog } from "./library.js";
 import { existsSync, readdirSync } from "node:fs";
 import test from "node:test";
-import { airing, playlists } from "./schedule.js";
+import { mix, tracks } from "./tracks.js";
+import { airing, playlists, frequencies } from "./schedule.js";
 
 const buffers = Object.fromEntries(
   playlists.flat().map(([id]) => [id, { duration: 12 }]),
@@ -12,7 +13,14 @@ test("every broadcast has a packaged clip", () => {
   for (const id of Object.keys(buffers)) {
     assert.ok(
       existsSync(
-        new URL("../public/beach/media/" + id + ".mp3", import.meta.url),
+        new URL(
+          (mix.some(([key]) => key === id)
+            ? "../public/music/"
+            : "../public/beach/media/") +
+            id +
+            ".mp3",
+          import.meta.url,
+        ),
       ),
       id,
     );
@@ -46,5 +54,27 @@ test("the library lists every packaged sound and tuner noise exactly once", () =
   const clips = readdirSync(new URL("../public/beach/media/", import.meta.url))
     .filter((name) => name.endsWith(".mp3"))
     .map((name) => name.slice(0, -4));
-  assert.deepEqual(catalog.map(([id]) => id).sort(), [...clips, "hiss"].sort());
+  assert.deepEqual(
+    catalog.map(([id]) => id).sort(),
+    [...clips, "hiss", ...mix.map(([id]) => id)].sort(),
+  );
+});
+
+test("Mirli Mix includes the full website catalog and every station has equal dial spacing", () => {
+  const songs = readdirSync(new URL("../public/music/", import.meta.url))
+    .filter((f) => f.endsWith(".mp3"))
+    .map((f) => f.slice(0, -4));
+  assert.deepEqual(playlists[5].map(([id]) => id).sort(), songs.sort());
+  for (const id of songs) assert.ok(tracks[id].duration > 0);
+  assert.equal(playlists.length, frequencies.length);
+  for (let i = 2; i < frequencies.length; i++)
+    assert.equal(frequencies[i] - frequencies[i - 1], 4);
+});
+
+test("all on-demand broadcasts have timing and waveform data before loading", () => {
+  for (const id of Object.keys(buffers)) {
+    if (id === "music") continue;
+    assert.ok(tracks[id]?.duration > 0, id);
+    assert.equal(tracks[id].peaks.length, 11, id);
+  }
 });

@@ -1,9 +1,11 @@
 @font-face {
+  font-display: swap;
   font-family: Display;
   src: url(@fontsource-variable/big-shoulders-display/files/big-shoulders-display-latin-wght-normal.woff2);
   font-weight: 100 900;
 }
 @font-face {
+  font-display: swap;
   font-family: Inter;
   src: url(@fontsource-variable/inter/files/inter-latin-wght-normal.woff2);
 }
@@ -1007,4 +1009,31 @@ body:not(.scene-ready) > :is(header, main, footer, button) {
     transition: none;
     animation: none;
   }
+}
+
+@media (max-width: 650px) {
+  nav {
+    width: 94vw;
+  }
+  nav button {
+    min-width: 0;
+    padding: 12px 0;
+    font-size: clamp(10px, 3vw, 13px);
+  }
+  #status {
+    white-space: normal;
+  }
+  #now {
+    max-width: 94vw;
+  }
+}
+
+#panel #showMenu {
+  width: 19px;
+  height: 19px;
+  cursor: pointer;
+  margin: 0;
+}
+body.no-menu footer {
+  display: none;
 }

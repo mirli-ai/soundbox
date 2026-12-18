@@ -1,8 +1,12 @@
 import * as T from "three";
 // Integrate a drifting volume above the horizon. Cache radiance and
 // transmittance in a sky strip independent of camera zoom.
-function skyPass(renderer) {
-  const target = new T.WebGLRenderTarget(976, 180, { depthBuffer: false });
+function skyPass(renderer, modest) {
+  const target = new T.WebGLRenderTarget(
+    modest ? 488 : 976,
+    modest ? 90 : 180,
+    { depthBuffer: false },
+  );
   const data = new Uint8Array(64 ** 3);
   let state = 4591;
   for (let i = 0; i < data.length; i++) {
@@ -56,10 +60,14 @@ function skyPass(renderer) {
   volume.frustumCulled = false;
   sky.add(volume);
   const clouds = { value: target.texture };
-  function update(t) {
+  function update(t, quality) {
     light.value =
       0.945 + 0.045 * Math.cos(0.32 * t) + 0.034 * Math.sin(0.133 * t + 0.6);
-    if (tick.value && t - tick.value < 0.09) return;
+    if (
+      tick.value &&
+      t - tick.value < (quality < 0.75 ? 0.36 : modest ? 0.24 : 0.13)
+    )
+      return;
     tick.value = t;
     renderer.setRenderTarget(target);
     renderer.render(sky, camera);

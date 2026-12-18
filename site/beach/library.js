@@ -1,3 +1,4 @@
+import { mix } from "./tracks.js";
 export const catalog = [
   ["sea", "Breaking waves", "SFX", "Beach", "Stable Audio 3"],
   ["music", "Surf Club", "Music", "Surf Club", "ACE-Step"],
@@ -13,13 +14,17 @@ export const catalog = [
   ["nell", "Nell", "Speech", "Island Talk", "Chatterbox"],
   ["news", "Bay News", "Speech", "News", "Chatterbox"],
   ["spot", "Mirli break", "Speech", "Surf Club / Island Talk", "Chatterbox"],
+  ["riptide", "Riptide Run", "Music", "Surf Club", "ACE-Step"],
+  ["salty", "Salt in My Hair", "Music", "Surf Club", "ACE-Step"],
+  ["point", "Last Light at the Point", "Music", "Surf Club", "ACE-Step"],
+  ...mix.map(([id, title]) => [id, title, "Music", "Mirli Mix", "ACE-Step XL"]),
   ["about", "Inside Mirli", "Speech", "About", "Chatterbox"],
 ];
 function clock(t, duration = t) {
   if (duration < 10) return t.toFixed(1) + "s";
   return Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0");
 }
-function waveform(buffer) {
+function measure(buffer) {
   const data = buffer.getChannelData(0);
   const peaks = Array.from({ length: 11 }, (_, i) => {
     let peak = 0;
@@ -31,6 +36,10 @@ function waveform(buffer) {
       peak = Math.max(peak, Math.abs(data[j]));
     return peak;
   });
+  return peaks;
+}
+function waveform(buffer) {
+  const peaks = buffer.peaks ?? measure(buffer);
   const max = Math.max(...peaks, 0.001);
   return peaks
     .map(
@@ -42,6 +51,8 @@ export function setupLibrary({
   $,
   settings,
   load,
+  fetchTrack,
+  release,
   buffers,
   start,
   now,
@@ -65,7 +76,10 @@ export function setupLibrary({
       clock(t, Number(seek.max)) + " / " + clock(Number(seek.max));
     if (source) frame = requestAnimationFrame(update);
   }
+  let attempt = 0;
   function pause() {
+    attempt++;
+    release();
     cancelAnimationFrame(frame);
     if (source) {
       source.onended = null;
@@ -83,13 +97,24 @@ export function setupLibrary({
     current = null;
     player.hidden = true;
   }
-  function resume() {
+  async function resume() {
     pause();
     if (isMuted()) {
       $("selection").textContent = "Unmute in Settings to listen";
       return;
     }
     if (Number(seek.value) >= Number(seek.max)) seek.value = 0;
+    const token = attempt;
+    const id = current.dataset.id;
+    $("selection").textContent = "Loading...";
+    try {
+      await fetchTrack(id);
+    } catch {
+      if (token === attempt) $("selection").textContent = "Press play to retry";
+      return;
+    }
+    if (token !== attempt || !modal.open) return;
+    $("selection").textContent = current.dataset.title;
     quiet(true);
     started = now() - Number(seek.value);
     source = start(current.dataset.id, Number(seek.value));
@@ -136,6 +161,7 @@ export function setupLibrary({
         row = document.createElement("button");
       row.className = "soundRow";
       row.dataset.id = id;
+      row.dataset.title = title;
       row.innerHTML =
         '<span class="waveTile" aria-hidden="true">' +
         waveform(b) +

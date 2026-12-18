@@ -1,13 +1,8 @@
+import { mix, tracks } from "./tracks.js";
 import { setupLibrary } from "./library.js";
 import { playlists, airing, frequencies } from "./schedule.js";
 
-const samples = new Set([
-  "sea",
-  "birds",
-  "click",
-  "cove",
-  ...playlists.flat().map(([id]) => id),
-]);
+const samples = new Set(["sea", "birds", "click", "cove", "music"]);
 const media = new URL("media/", document.baseURI);
 const $ = (id) => document.getElementById(id);
 let ctx,
@@ -20,7 +15,60 @@ let ctx,
   station = 0,
   lastStation = 1,
   muted = false;
-const buffers = {};
+const buffers = { ...tracks };
+// Keep the shore and opening song resident. Share pending requests between
+// previews and stations, and bound the decoded music cache on phones.
+// The radio and the library can share a download. Abandon a superseded
+// tune without cancelling a preview of the same sound, or vice versa.
+const cache = new Map(),
+  pending = new Map();
+const siteSongs = new Set(mix.map(([key]) => key));
+function releaseTrack(owner, keep) {
+  for (const [key, job] of pending) {
+    if (key === keep) continue;
+    job.users.delete(owner);
+    if (!job.users.size) {
+      job.controller.abort();
+      pending.delete(key);
+    }
+  }
+}
+function fetchTrack(id, owner) {
+  releaseTrack(owner, id);
+  if (!tracks[id] || cache.has(id)) return Promise.resolve();
+  const existing = pending.get(id);
+  if (existing) {
+    existing.users.add(owner);
+    return existing.promise;
+  }
+  const controller = new AbortController(),
+    { signal } = controller;
+  const url = new URL(
+    (siteSongs.has(id) ? "../../music/" : "") + id + ".mp3",
+    media,
+  );
+  const promise = fetch(url, { signal })
+    .then(async (response) => {
+      if (!response.ok) throw new Error("Could not load " + id);
+      const bytes = await response.arrayBuffer();
+      if (signal.aborted) return;
+      // Long stereo tracks would otherwise cost over 70 MB each at 48 kHz.
+      const decoder =
+        modest && siteSongs.has(id)
+          ? new OfflineAudioContext(2, 1, 24000)
+          : ctx;
+      const audio = await decoder.decodeAudioData(bytes);
+      if (signal.aborted) return;
+      cache.set(id, audio);
+      while (cache.size > (modest ? 1 : 2))
+        cache.delete(cache.keys().next().value);
+    })
+    .finally(() => {
+      if (pending.get(id)?.controller === controller) pending.delete(id);
+    });
+  pending.set(id, { promise, controller, users: new Set([owner]) });
+  return promise;
+}
 function gain(dest, value) {
   let n = ctx.createGain();
   n.gain.value = value;
@@ -30,7 +78,7 @@ function gain(dest, value) {
 function play(id, dest, level = 1, loop = false, delay = 0, offset = 0) {
   let s = ctx.createBufferSource(),
     v = gain(dest, level);
-  s.buffer = buffers[id];
+  s.buffer = cache.get(id) ?? buffers[id];
   s.loop = loop;
   s.connect(v);
   s.start(ctx.currentTime + delay, offset);
@@ -116,9 +164,12 @@ function init() {
       d[i] = (Math.random() - 0.5) * Math.sin((Math.PI * i) / d.length) ** 2;
   });
 }
-let request = 0;
+let request = 0,
+  preload;
 async function tune(i, fromStart = false) {
   const token = ++request;
+  clearTimeout(preload);
+  releaseTrack("radio");
   if (!ready) {
     $("begin").innerText = "Loading…";
     ready = ensureAudio();
@@ -203,20 +254,133 @@ function settings(open) {
   $("mix").setAttribute("aria-expanded", open);
 }
 $("close").onclick = () => settings(false);
+const modest =
+  (navigator.deviceMemory || 8) <= 4 ||
+  (navigator.hardwareConcurrency || 8) <= 4;
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+let quality = modest ? 0.8 : 1;
+const pixels = modest ? 1200000 : 3000000;
+let windowStart = 0,
+  frames = 0,
+  fast = 0,
+  stalled = 0;
+function sizeBuffer() {
+  if (canvas.hidden) return;
+  const scale =
+    quality *
+    Math.min(
+      devicePixelRatio,
+      Math.sqrt(pixels / (innerWidth * innerHeight)),
+      2560 / innerWidth,
+      2048 / innerHeight,
+    );
+  const width = Math.max(1, Math.round(innerWidth * scale)),
+    height = Math.max(1, Math.round(innerHeight * scale));
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+}
+// Drop resolution quickly under pressure. Require several good windows
+// before increasing it again to avoid oscillation on borderline devices.
+function adapt(t) {
+  if (!windowStart || t - prev > 2500) {
+    windowStart = t;
+    frames = 0;
+    return;
+  }
+  frames++;
+  if (t - windowStart < 1600) return;
+  const fps = (1000 * frames) / (t - windowStart);
+  stalled = quality <= 0.53 && fps < 9 ? stalled + 1 : 0;
+  if (stalled >= 2) {
+    stillScene();
+    return;
+  }
+  fast = fps > 53 ? fast + 1 : 0;
+  const next = clamp(
+    quality *
+      (fps < 25
+        ? 0.78
+        : !reduced.matches && fps < 35
+          ? 0.9
+          : fast >= 4
+            ? 1.08
+            : 1),
+    0.52,
+    1,
+  );
+  if (next !== quality) {
+    quality = next;
+    sizeBuffer();
+    fast = 0;
+  }
+  frames = 0;
+  windowStart = t;
+}
+function stillScene() {
+  document.body.classList.add("modeled", "still");
+  lastWidth = 0;
+  canvas.hidden = true;
+  canvas.width = canvas.height = 1;
+  scene.style.background = "url(" + img.src + ") no-repeat";
+  let previous = "";
+
+  draw = (_t, { w, h, left, top }) => {
+    const key = [w, h, left, top].map(Math.round).join();
+    if (key !== previous) {
+      previous = key;
+      const target = (id, x, y, width, height) =>
+        Object.assign($(id).style, {
+          left: left + w * x + "px",
+          top: top + h * y + "px",
+          width: Math.max(32, w * width) + "px",
+          height: Math.max(32, h * height) + "px",
+        });
+      target("power", 0.719, 0.562, 0.036, 0.062);
+      target("tuner", 0.881, 0.604, 0.036, 0.062);
+      target("speaker", 0.799, 0.683, 0.188, 0.105);
+      target("scale", 0.799, 0.58, 0.13, 0.05);
+      $("scale").breaks = [0.752, 0.778, 0.804, 0.83].map((x) => left + w * x);
+      scene.style.backgroundSize = w + "px " + h + "px";
+      scene.style.backgroundPosition = left + "px " + top + "px";
+    }
+    return [left + 0.802 * w, top + 0.62 * h, w, h];
+  };
+}
 function resize() {
-  let scale = Math.min(devicePixelRatio, 2304 / innerWidth, 1800 / innerHeight);
-  canvas.width = innerWidth * scale;
-  canvas.height = innerHeight * scale;
+  sizeBuffer();
   if (!ready) {
     tx = innerWidth < innerHeight ? 0.32 : 0.5;
     ty = 0.45;
   } else if (!seaView) focusRadio(!!station);
 }
-let prev = 0;
+let prev = 0,
+  lastPan = -5,
+  lastWidth = 0,
+  lastHeight = 0;
 function frame(t) {
+  if (
+    prev &&
+    (document.hidden || t - prev < (canvas.hidden || reduced.matches ? 31 : 14))
+  ) {
+    requestAnimationFrame(frame);
+    return;
+  }
+  if (
+    canvas.hidden &&
+    prev &&
+    Math.abs(tx - x) + Math.abs(ty - y) + Math.abs(tz - z) < 0.00001 &&
+    innerWidth === lastWidth &&
+    innerHeight === lastHeight
+  ) {
+    requestAnimationFrame(frame);
+    return;
+  }
+  lastWidth = innerWidth;
+  lastHeight = innerHeight;
+  if (!canvas.hidden) adapt(t);
   const W = innerWidth,
     H = innerHeight,
-    k = 1 - Math.exp(-Math.min(80, t - prev) / (drag ? 40 : 260));
+    k = 1 - Math.exp(-Math.min(80, t - prev) / (drag ? 28 : 390));
   prev = t;
   x += (tx - x) * k;
   y += (ty - y) * k;
@@ -225,23 +389,18 @@ function frame(t) {
   h = (w * img.naturalHeight) / img.naturalWidth;
   left = clamp(W * 0.5 - w * x, W - w, 0);
   top = clamp(H * 0.5 - h * y, H - h, 0);
-  const [rx, ry, rw, rh] = draw(t, {
-    w,
-    h,
-    left,
-    top,
-    ready,
-    station,
-    lastStation,
-  });
-  if (!document.body.classList.contains("modeled"))
-    Object.assign(power.style, {
-      left: rx + "px",
-      top: ry + "px",
-      width: 0.211 * rw + "px",
-      height: 0.205 * rh + "px",
-    });
-  if (pan) {
+  const view = { quality, w, h, left, top, ready, station, lastStation };
+  let result;
+  try {
+    result = draw(t, view);
+  } catch (error) {
+    console.warn(error);
+    stillScene();
+    result = draw(t, view);
+  }
+  const [rx] = result;
+  if (pan && !muted && ready && Math.abs(rx / W - lastPan) > 0.0005) {
+    lastPan = rx / W;
     let side = clamp((rx - W * 0.5) / W, -0.5, 0.5);
     pan.pan.setTargetAtTime(side * 1.24, ctx.currentTime, 0.06);
     low.frequency.setTargetAtTime(
@@ -271,39 +430,111 @@ $("look").onclick = () => {
   ty = 0.37;
   tz = 1.72;
 };
-function select(i) {
+function select(i, fromMenu = false) {
   settings(false);
-  focusRadio(i > 0);
+  if (fromMenu && i) {
+    // Keep the view steady while hopping stations. Only frame the radio
+    // gently when leaving Beach, and respect a closer user-selected zoom.
+    if (!station && !seaView && !reduced.matches && tz <= 1.1) {
+      const portrait = innerWidth < innerHeight;
+      tx = portrait ? 0.75 : 0.625;
+      ty = 0.54;
+      tz = portrait ? 1.075 : 1.22;
+    }
+    $("look").textContent = seaView ? "Radio view" : "Sea view";
+  } else focusRadio(i > 0);
   tune(i);
 }
 $("begin").onclick = () => select(0);
 
 document
   .querySelectorAll("nav button")
-  .forEach((b, i) => (b.onclick = () => select(i)));
-scene.onpointerdown = (e) => {
-  if (!ready) return;
-  settings(false);
-  scene.setPointerCapture(e.pointerId);
-  drag = [
-    e.clientX,
-    e.clientY,
-    (innerWidth / 2 - left) / w,
-    (innerHeight / 2 - top) / h,
-  ];
-  tx = x = drag[2];
-  ty = y = drag[3];
-};
+  .forEach((b, i) => (b.onclick = () => select(i, true)));
+// Anchor zoom under the midpoint, then rebase a one-finger pan when
+// either finger lifts. Pointer capture keeps gestures on the scene.
+const pointers = new Map();
+function gesture() {
+  const [a, b] = pointers.values();
+  if (!a) return null;
+  return b
+    ? {
+        x: (a.x + b.x) / 2,
+        y: (a.y + b.y) / 2,
+        span: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
+      }
+    : { ...a, span: 0 };
+}
+function anchor() {
+  const g = gesture();
+  drag = g && { ...g, u: (g.x - left) / w, v: (g.y - top) / h, zoom: z };
+  if (g) {
+    tx = x = (innerWidth / 2 - left) / w;
+    ty = y = (innerHeight / 2 - top) / h;
+    tz = z;
+  }
+}
+function screenPoint(e) {
+  return { x: e.clientX, y: e.clientY };
+}
+document.addEventListener(
+  "pointerdown",
+  (e) => {
+    if (
+      !document.body.classList.contains("live") ||
+      e.button !== 0 ||
+      !e.target.closest("#scene,#power,.part")
+    )
+      return;
+    if (e.target.closest("#power,.part") && e.pointerType !== "touch") return;
+    const control = e.target.closest("#power,.part");
+    pointers.set(e.pointerId, screenPoint(e));
+    if (control && pointers.size === 1) return;
+    settings(false);
+    for (const id of pointers.keys()) scene.setPointerCapture(id);
+    anchor();
+  },
+  { capture: true },
+);
 scene.onpointermove = (e) => {
-  if (!drag) return;
-  if (Math.hypot(e.clientX - drag[0], e.clientY - drag[1]) > 12)
-    tz = Math.max(tz, 1.28);
-  tx = clamp(drag[2] + (drag[0] - e.clientX) / w, 0, 1);
-  ty = clamp(drag[3] + (drag[1] - e.clientY) / h, 0, 1);
+  if (!drag || !pointers.has(e.pointerId)) return;
+  pointers.set(e.pointerId, screenPoint(e));
+  const g = gesture();
+  if (g.span && drag.span) tz = clamp((drag.zoom * g.span) / drag.span, 1, 2.6);
+  const ratio = tz / z;
+  tx = clamp(drag.u + (innerWidth / 2 - g.x) / (w * ratio), 0, 1);
+  ty = clamp(drag.v + (innerHeight / 2 - g.y) / (h * ratio), 0, 1);
 };
-scene.onlostpointercapture = () => (drag = null);
+function releasePointer(e) {
+  if (!pointers.delete(e.pointerId) || !drag) return;
+  if (pointers.size) anchor();
+  else drag = null;
+}
+for (const type of ["pointerup", "pointercancel"])
+  document.addEventListener(type, releasePointer, true);
+scene.onlostpointercapture = releasePointer;
+window.addEventListener("blur", () => {
+  pointers.clear();
+  drag = null;
+});
 scene.onwheel = (e) => {
-  if (ready) tz = clamp(tz - e.deltaY * 0.001, 1, 2);
+  if (ready) tz = clamp(tz - e.deltaY * 0.001, 1, 2.6);
+};
+const menu = $("showMenu");
+try {
+  menu.checked = localStorage.getItem("crescentBay.menu") !== "hidden";
+} catch {}
+function syncMenu() {
+  document.body.classList.toggle("no-menu", !menu.checked);
+}
+syncMenu();
+menu.onchange = () => {
+  syncMenu();
+  try {
+    localStorage.setItem(
+      "crescentBay.menu",
+      menu.checked ? "visible" : "hidden",
+    );
+  } catch {}
 };
 $("mix").onclick = () => settings($("panel").hidden);
 $("full").onclick = () =>
@@ -319,7 +550,7 @@ window.onkeydown = (e) => {
     return;
   if (e.key !== "Escape" && ["INPUT", "SELECT"].includes(e.target.tagName))
     return;
-  if (/^[0-4]$/.test(e.key)) select(+e.key);
+  if (/^[0-5]$/.test(e.key)) select(+e.key);
   if (e.key === "Escape") {
     if (!$("panel").hidden) settings(false);
     else focusRadio(false);
@@ -330,9 +561,17 @@ window.onkeydown = (e) => {
 };
 async function enterBay() {
   try {
+    let gl;
+    try {
+      gl = canvas.getContext("webgl2", { alpha: false, antialias: !modest });
+    } catch {
+      gl = null;
+    }
     const [renderer] = await Promise.all([
-      import("./ocean.js"),
-      $("mark").decode(),
+      gl ? import("./ocean.js").catch(() => null) : null,
+      $("mark")
+        .decode()
+        .catch(() => null),
       img.decode(),
       document.fonts.load("800 21px Display").catch(() => []),
     ]);
@@ -341,7 +580,22 @@ async function enterBay() {
     resize();
     x = tx;
     y = ty;
-    draw = renderer.createRenderer(canvas, img, selectedSeat, $);
+    if (renderer && $("mark").naturalWidth) {
+      try {
+        draw = renderer.createRenderer(
+          canvas,
+          img,
+          selectedSeat,
+          $,
+          gl,
+          modest,
+        );
+        canvas.addEventListener("webglcontextlost", stillScene, { once: true });
+      } catch (error) {
+        console.warn(error);
+        stillScene();
+      }
+    } else stillScene();
     await new Promise((resolve) => requestAnimationFrame(resolve));
     frame(performance.now());
     document.body.classList.add("scene-ready");
@@ -360,14 +614,14 @@ function bindKnob(id, isTune) {
   let gesture,
     dragged = false;
   function shift(n) {
-    if (isTune) select(1 + (((station || lastStation) - 1 + n + 4) % 4));
+    if (isTune) select(1 + (((station || lastStation) - 1 + n + 5) % 5));
     else {
       $("dial").value = clamp(Number($("dial").value) + n * 0.05, 0, 1);
       levels();
     }
   }
   el.onpointerdown = (e) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || pointers.size > 1) return;
     el.setPointerCapture(e.pointerId);
     dragged = false;
     gesture = { x: e.clientX, y: e.clientY };
@@ -415,11 +669,11 @@ $("speaker").onclick = () => select(station ? 0 : lastStation);
 
 // Pick the initial Surf Club position once. All subsequent tunes follow elapsed time.
 let firstMusic = true;
-const shifts = [0, 0, 0, 0, 0];
+const shifts = playlists.map(() => 0);
 const clockSeconds = () => Date.now() / 1000;
 const currentProgram = (i, delay) =>
   airing(i, buffers, clockSeconds() + delay + shifts[i]);
-function broadcast(delay, fromStart = false) {
+async function broadcast(delay, fromStart = false) {
   const i = station,
     list = playlists[i];
   if (i === 1 && firstMusic) {
@@ -440,10 +694,25 @@ function broadcast(delay, fromStart = false) {
     offset = 0;
   }
   const [key, title] = list[index];
+  if (tracks[key] && !cache.has(key)) {
+    const token = request;
+    const deadline = clockSeconds() + delay;
+    $("status").textContent = "Tuning in...";
+    try {
+      await fetchTrack(key, "radio");
+    } catch (error) {
+      if (token === request)
+        $("status").textContent = "Offline? Select station to retry";
+      return;
+    }
+    // Re-read the live clock in case the track changed during the download.
+    if (token === request) broadcast(Math.max(0, deadline - clockSeconds()));
+    return;
+  }
   program = play(
     key,
     radio,
-    key === "lagoon" ? 1.19 : i === 1 ? 0.99 : 1,
+    siteSongs.has(key) ? 0.54 : key === "lagoon" ? 1.19 : i === 1 ? 0.99 : 1,
     false,
     delay,
     offset,
@@ -461,7 +730,20 @@ function broadcast(delay, fromStart = false) {
     t + Math.max(0.01, buffers[key].duration - offset - 0.04),
     0.009,
   );
+  // Warm only the next clip near the end of the current one.
+  const next = list[(index + 1) % list.length][0];
+  if (next !== key && tracks[next] && !navigator.connection?.saveData) {
+    clearTimeout(preload);
+    preload = setTimeout(
+      () => {
+        if (program === playing && !muted)
+          fetchTrack(next, "radio").catch(() => {});
+      },
+      1000 * Math.max(0, buffers[key].duration - offset - 7),
+    );
+  }
   playing.s.onended = () => {
+    clearTimeout(preload);
     if (program === playing && station === i) broadcast(0);
   };
   $("status").textContent =
@@ -479,33 +761,27 @@ function skip(step) {
 }
 // Trim quiet lead-ins and tails before computing the station's duration.
 function prepareMusic() {
-  for (const [id] of playlists[1]) {
-    if (id === "spot") continue;
-    const b = buffers[id],
-      channel = b.getChannelData(0),
-      span = Math.floor(b.sampleRate * 0.04);
-    const quiet = (start) => {
-      let total = 0;
-      for (let j = 0; j < span; j++) total += channel[start + j] ** 2;
-      return total / span < 0.00038;
-    };
-    let start = 0,
-      end = b.length;
-    while (start < span * 75 && quiet(start)) start += span;
-    while (end > b.length - span * 75 && quiet(end - span)) end -= span;
-    if (!start && end === b.length) continue;
-    let trimmed = ctx.createBuffer(
-      b.numberOfChannels,
-      end - start,
-      b.sampleRate,
-    );
-    for (let ch = 0; ch < b.numberOfChannels; ch++)
-      trimmed.copyToChannel(b.getChannelData(ch).subarray(start, end), ch);
-    buffers[id] = trimmed;
-  }
+  const id = "music";
+  const b = buffers[id],
+    channel = b.getChannelData(0),
+    span = Math.floor(b.sampleRate * 0.04);
+  const quiet = (start) => {
+    let total = 0;
+    for (let j = 0; j < span; j++) total += channel[start + j] ** 2;
+    return total / span < 0.00038;
+  };
+  let start = 0,
+    end = b.length;
+  while (start < span * 75 && quiet(start)) start += span;
+  while (end > b.length - span * 75 && quiet(end - span)) end -= span;
+  if (!start && end === b.length) return;
+  let trimmed = ctx.createBuffer(b.numberOfChannels, end - start, b.sampleRate);
+  for (let ch = 0; ch < b.numberOfChannels; ch++)
+    trimmed.copyToChannel(b.getChannelData(ch).subarray(start, end), ch);
+  buffers[id] = trimmed;
 }
 function stationControls(i) {
-  $("now").classList.toggle("playlist", i === 1 || i === 2);
+  $("now").classList.toggle("playlist", i === 1 || i === 2 || i === 5);
   $("now").classList.toggle("feature", i === 4);
   const type = i === 2 ? "caller" : "track";
   $("prev").title = "Previous " + type;
@@ -546,6 +822,8 @@ setupLibrary({
   $,
   settings,
   load: ensureAudio,
+  fetchTrack: (id) => fetchTrack(id, "preview"),
+  release: () => releaseTrack("preview"),
   buffers,
   isMuted: () => muted,
   now: () => ctx.currentTime,
@@ -553,7 +831,14 @@ setupLibrary({
     sceneOutput.gain.setTargetAtTime(value ? 0 : 1, ctx.currentTime, 0.012),
   start: (id, offset) => {
     ctx.resume();
-    return play(id, ctx.destination, 0.76, false, 0, offset).s;
+    return play(
+      id,
+      ctx.destination,
+      siteSongs.has(id) ? 0.41 : 0.76,
+      false,
+      0,
+      offset,
+    ).s;
   },
 });
 

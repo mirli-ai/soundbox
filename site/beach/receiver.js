@@ -170,7 +170,7 @@ function receiver(world, cam, daylight, sight, $) {
     c.font = "bold 7.5px Arial";
     for (let i = 1; i < frequencies.length; i++) {
       const x = dialX(frequencies[i]);
-      c.fillText(["", "MUSIC", "TALK", "NEWS", "ABOUT"][i], x, 56);
+      c.fillText(["", "SURF", "TALK", "NEWS", "ABOUT", "MIX"][i], x, 56);
       rect(x - 1.4, 42, 2.8, 2.8, 1.4, "#ffb053");
     }
     rect(63, 11, 234, 21, 4, grad(63, 11, 63, 32, "#ffffff22", "#ffffff04"));
