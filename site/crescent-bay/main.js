@@ -414,13 +414,10 @@ function frame(t) {
 function focusRadio(on) {
   seaView = false;
   $("look").textContent = "Sea view";
-  tx = on ? 0.8 : innerWidth < innerHeight ? 0.32 : 0.5;
-  ty = on ? 0.647 : 0.46;
-  tz = on
-    ? Math.min(1.93, Math.max(1, (innerWidth / innerHeight) * 1.94))
-    : innerWidth < innerHeight
-      ? 1
-      : 1.085;
+  const portrait = innerWidth < innerHeight;
+  tx = on ? (portrait ? 0.79 : 0.64) : portrait ? 0.32 : 0.5;
+  ty = on ? 0.55 : 0.46;
+  tz = on ? (portrait ? 1.04 : 1.16) : 1;
 }
 $("look").onclick = () => {
   if (seaView) return focusRadio(!!station);
@@ -428,21 +425,20 @@ $("look").onclick = () => {
   $("look").textContent = station ? "Radio view" : "Seat view";
   tx = innerWidth < innerHeight ? 0.58 : 0.46;
   ty = 0.37;
-  tz = 1.72;
+  tz = 1.32;
 };
 function select(i, fromMenu = false) {
   settings(false);
-  if (fromMenu && i) {
-    // Keep the view steady while hopping stations. Only frame the radio
-    // gently when leaving Beach, and respect a closer user-selected zoom.
-    if (!station && !seaView && !reduced.matches && tz <= 1.1) {
-      const portrait = innerWidth < innerHeight;
-      tx = portrait ? 0.75 : 0.625;
-      ty = 0.54;
-      tz = portrait ? 1.075 : 1.22;
-    }
-    $("look").textContent = seaView ? "Radio view" : "Sea view";
-  } else focusRadio(i > 0);
+  // Beach changes the view only. The physical power control still tunes out.
+  if (fromMenu && i === 0 && ready) {
+    focusRadio(false);
+    return;
+  }
+  if (!ready) focusRadio(false);
+  else if (fromMenu && i && !seaView && !reduced.matches && tz <= 1.01) {
+    focusRadio(true);
+  }
+  if (seaView) $("look").textContent = i ? "Radio view" : "Seat view";
   tune(i);
 }
 $("begin").onclick = () => select(0);
@@ -554,7 +550,7 @@ window.onkeydown = (e) => {
     return;
   if (e.key !== "Escape" && ["INPUT", "SELECT"].includes(e.target.tagName))
     return;
-  if (/^[0-5]$/.test(e.key)) select(+e.key);
+  if (/^[0-5]$/.test(e.key)) select(+e.key, true);
   if (e.key === "Escape") {
     if (!$("panel").hidden) settings(false);
     else focusRadio(false);
