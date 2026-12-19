@@ -45,7 +45,7 @@ export interface Lander {
   headline: string;
   lede: string;
   /** Played in the hero. */
-  hero: ExampleId;
+  hero?: ExampleId;
   /** Only the sample's title, for a reading too long to print. */
   heroCompact?: boolean;
   tricksTitle: string;
@@ -103,41 +103,47 @@ export const LANDERS: Lander[] = [
   {
     slug: "elevenlabs",
     path: "alternatives/elevenlabs",
-    seoTitle: "Free Open-Source ElevenLabs Alternative, Runs Locally | Mirli",
+    seoTitle: "6 Free ElevenLabs Alternatives for Local Text to Speech | Mirli",
     seoDescription:
-      "Sound effects, speech and voice cloning from open-weight models on your own machine. No account, no credits, works offline. MIT licensed.",
+      "Compare six free ElevenLabs alternatives. Hear an original audio thriller and see how Mirli brings voice cloning, music and sound effects together offline.",
     eyebrow: "Alternatives · ElevenLabs",
-    headline: "A free, open-source alternative to ElevenLabs",
-    lede: "Describe a sound and get a WAV. Read a script in a cloned voice. Everything runs on your own GPU, so there is no account, no credits and nothing to upload.",
-    hero: "chip-ambience",
+    headline: "6 free ElevenLabs alternatives you can run offline",
+    lede: "Mirli generates voices, music and sound effects on your computer. Cast your script, score the scene and mix it all on one timeline. Free, open source and offline after setup.",
     shot: {
       src: "/product/app-studio.webp",
       alt: 'The Mirli studio: a script cast across three voices above a timeline with narration, dialogue, a music bed, ambience and sound effects on five lanes.',
     },
-    tricksTitle: "What you can do with it",
+    tricksTitle: "How to build a scene like Six Knocks in Mirli",
+    tricksLabel: "Inside the mix",
     tricks: [
       {
-        title: "Sound effects from a description",
-        body: "Name the material, the action and the space. The prompt shown next to each sound on this site is the exact text that made it.",
-        sample: "door-heavy-vault",
+        title: "Cast the diver and the captain",
+        body: "Six Knocks uses Heart and George from Kokoro. You can also clone a voice with permission or describe a new one in Qwen3-TTS VoiceDesign.",
+        link: { to: "/voices", label: "Audition voices" },
       },
       {
-        title: "Speech and voice cloning",
-        body: "Read a script aloud, clone a voice from a short clip, and save voices to cast onto the lines of a script. Only clone a voice you have permission to use.",
-        sample: "voice-intro",
+        title: "Direct the last line",
+        body: "Our first take rushed the reveal. We changed it to “Wait. Six? I knocked three times.” In Mirli you can regenerate just that line and keep the captain’s take.",
       },
       {
-        title: "Music, instrumental or with lyrics",
-        body: "A style prompt gives an instrumental. Add a lyric sheet and a model that supports it sings.",
-        sample: "song-own-machine",
+        title: "Make steel sound like steel",
+        body: "Start with one hammer strike on a hollow steel hull. Repeat it three times, then slow the second set down so it sounds like a reply from inside the wreck.",
+        link: { to: "/sfx", label: "Explore sound effects" },
       },
       {
-        title: "One timeline for all of it",
-        body: "Arrange sounds, music and spoken lines on a multi-track timeline, then export a mixdown.",
+        title: "Score the silence",
+        body: "We asked for a slow bass pulse in D minor and bowed strings. Let the cello swell in the gap after the diver speaks. For a song, give Mirli lyrics as well as a style.",
+        link: { to: "/music", label: "Hear songs and scores" },
       },
       {
-        title: "Your agent can drive it",
-        body: `An MCP server with ${MCP_TOOLS.length} tools lets Claude Code, Cursor or any MCP client make and place the audio for you.`,
+        title: "Mix on one timeline",
+        body: "Lay underwater ambience beneath the dialogue. Give the knocks their own track so you can move the reply a fraction later without shifting the score. Export the mix as a WAV.",
+        link: { to: "/studio", label: "Explore the studio" },
+      },
+      {
+        title: "Try a different ending",
+        body: "Ask your coding agent to make one last knock and place it after the music fades. Mirli’s MCP tools let the agent generate audio and arrange clips in the studio.",
+        link: { to: "/mcp", label: "Connect an agent" },
       },
     ],
     compare: "Mirli next to a hosted service",
@@ -146,7 +152,7 @@ export const LANDERS: Lander[] = [
       {
         question: "Is the quality the same as ElevenLabs?",
         answer:
-          "No, and this page does not claim it. Open-weight models are not tuned into one consistent product, and quality varies by model. Every sample on this site shows its prompt and model so you can judge the output before you install anything.",
+          "It varies by model and voice. Choose Voices in the Six Knocks player to hear the two Kokoro performances without the score or effects. Try your own script before committing to a long recording.",
       },
       GPU,
       OFFLINE,

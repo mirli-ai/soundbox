@@ -14,6 +14,11 @@
  * - `github_click`: any other link to the repository (star, source, issues).
  * - `cloud_waitlist_click`: a link to cloud.mirli.app (the Mirli Cloud waitlist).
  *
+ * The shared lander template adds its path as `lander` on every event.
+ * Its other links send lander_link_click or download_picker_click. Sample
+ * buttons measure intent (sample_play_click), not successful playback.
+ * Film starts count once per mounted video, and FAQ opens exclude closes.
+ *
  * Every event carries `placement`, which says where on the page the click was:
  * the nearest `data-track` attribute if one is set, else the header, nav,
  * footer or aside it sits in, else the id of the nearest element that has one
@@ -34,7 +39,12 @@ declare global {
 
 export function track(name: string, params: Params = {}): void {
   if (typeof window === "undefined" || typeof window.gtag !== "function") return;
-  window.gtag("event", name, { page_path: window.location.pathname, ...params });
+  const lander = document.querySelector<HTMLElement>("[data-lander]")?.dataset.lander;
+  window.gtag("event", name, {
+    page_path: window.location.pathname,
+    ...(lander ? { lander } : {}),
+    ...params,
+  });
 }
 
 const REPO = "github.com/mirli-ai/soundbox";
@@ -57,7 +67,21 @@ function placementOf(el: Element): string {
 }
 
 function onClick(event: MouseEvent): void {
-  const link = (event.target as Element | null)?.closest?.("a[href]");
+  const target = event.target;
+  if (!(target instanceof Element)) return;
+  const lander = target.closest("[data-lander]");
+  if (lander) {
+    const button = target.closest<HTMLElement>("button");
+    const placement = placementOf(button ?? target);
+    if (button?.dataset.sample && button.getAttribute("aria-pressed") === "false") {
+      track("sample_play_click", { placement, sample_id: button.dataset.sample });
+    } else if (button?.closest("#connect")) {
+      track("copy_command_click", { placement });
+    } else if (button?.closest("#scene") && button.getAttribute("aria-pressed") !== "true") {
+      track(button.hasAttribute("aria-pressed") ? "reader_play_click" : "reader_open_click", { placement });
+    }
+  }
+  const link = target.closest("a[href]");
   if (!(link instanceof HTMLAnchorElement)) return;
   let url: URL;
   try {
@@ -74,12 +98,22 @@ function onClick(event: MouseEvent): void {
       platform: platformOf(url),
       file_name: url.pathname.split("/").pop(),
     });
-  } else if (url.host === window.location.host && /^\/download\/?$/.test(url.pathname)) {
+  } else if (url.host === window.location.host && /^\/(?:[a-z]{2}(?:-[a-z]+)?\/)?download\/?$/i.test(url.pathname)) {
     track("download_page_click", where);
   } else if (href.startsWith(REPO)) {
     track("github_click", { ...where, link_url: url.href });
   } else if (url.host === "cloud.mirli.app") {
     track("cloud_waitlist_click", where);
+  } else if (
+    lander && url.origin === location.origin &&
+    url.pathname === location.pathname && url.hash === "#download"
+  ) {
+    track("download_picker_click", where);
+  } else if (lander) {
+    track("lander_link_click", {
+      ...where,
+      destination: (url.origin === location.origin ? "" : url.host) + url.pathname + url.hash,
+    });
   }
 }
 
@@ -91,4 +125,20 @@ export function installClickTracking(): void {
   installed = true;
   // Capture phase, so a handler that stops propagation can't hide the click.
   document.addEventListener("click", onClick, { capture: true });
+  document.addEventListener("playing", (event) => {
+    const video = event.target;
+    if (video instanceof HTMLVideoElement && video.closest("[data-lander]") && !video.dataset.tracked) {
+      video.dataset.tracked = "true";
+      track("film_start", { placement: placementOf(video) });
+    }
+  }, true);
+  document.addEventListener("toggle", (event) => {
+    const item = event.target;
+    if (item instanceof HTMLDetailsElement && item.open && item.closest("[data-lander] #questions")) {
+      track("faq_open", {
+        placement: "questions",
+        question: item.dataset.question?.slice(0, 100),
+      });
+    }
+  }, true);
 }
