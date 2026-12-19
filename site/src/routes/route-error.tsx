@@ -34,7 +34,7 @@ export function RouteError() {
   if (!missing) console.error(error);
 
   return (
-    <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
+    <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
       <AppFrame>
         <SitePanel trail={[]}>
           <div className="mx-auto w-full max-w-xl px-4 py-24">

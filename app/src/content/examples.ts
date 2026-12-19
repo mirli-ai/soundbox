@@ -143,7 +143,7 @@ export const EXAMPLES = {
   "voice-intro": {
     origin: "render",
     kind: "voice",
-    title: "A voice, read aloud",
+    title: "Mirli in 13 seconds",
     text: "Describe a sound, and get a file on your disk. Write some lyrics and get a song. Clone a voice from a short clip. It all runs on your own machine, with no account and no credits.",
     model: "audiocpp-chatterbox",
     file: "/examples/voice-intro.mp3",

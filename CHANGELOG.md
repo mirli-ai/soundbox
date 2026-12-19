@@ -8,6 +8,8 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Compare six local ElevenLabs alternatives and switch between the voices, score and sound effects in *Six Knocks*. The website follows your system theme by default, and the theme picker can switch back to System.
+
 - Crescent Bay now picks from three seated views, with a 5% chance of a bear taking the chair instead. The bear also appears in link previews. Beach ambience now starts at 25% volume.
 
 - Sharing Crescent Bay now shows a wide preview of the beach and radio, with a description for screen readers.

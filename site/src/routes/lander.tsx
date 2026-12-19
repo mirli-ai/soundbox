@@ -20,6 +20,7 @@ import { Link } from "react-router-dom";
 
 import { DownloadButton, PlatformPicker } from "@/components/download-cta";
 
+import { VoiceComparison, VoiceHero } from "../landers/voice-comparison";
 import { ReadAlong } from "../components/read-along";
 import { AudiobookFlow } from "./audiobooks";
 import { CopyBlock } from "@/components/docs-primitives";
@@ -143,7 +144,7 @@ function HeroButtons({ lander }: { lander: Lander }) {
 /** The default hero: centred text, the download button and one sample. */
 function TextHero({ lander }: { lander: Lander }) {
   return (
-    <section aria-labelledby="lander-h1" className="px-4">
+    <section data-track="hero" aria-labelledby="lander-h1" className="px-4">
       <div className="mx-auto w-full max-w-3xl py-16 text-center sm:py-24">
         <p className="label-caps text-muted-foreground">{lander.eyebrow}</p>
         <h1 id="lander-h1" className="mt-4 text-4xl text-balance sm:text-6xl">
@@ -160,7 +161,7 @@ function TextHero({ lander }: { lander: Lander }) {
           <p className="label-caps text-muted-foreground mb-2">
             Hear one first
           </p>
-          <SamplePlay id={lander.hero} compact={lander.heroCompact} />
+          {lander.hero && <SamplePlay id={lander.hero} compact={lander.heroCompact} />}
         </div>
       </div>
     </section>
@@ -175,7 +176,7 @@ function TextHero({ lander }: { lander: Lander }) {
  */
 function WideHero({ lander }: { lander: Lander }) {
   return (
-    <section aria-labelledby="lander-h1" className="px-4">
+    <section data-track="hero" aria-labelledby="lander-h1" className="px-4">
       <div className="mx-auto w-full max-w-6xl pt-14 pb-16 sm:pt-20 sm:pb-20">
         <div className="grid gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-end lg:gap-16">
           <div>
@@ -209,7 +210,7 @@ function WideHero({ lander }: { lander: Lander }) {
             <p className="label-caps text-muted-foreground mb-2">
               Hear one first
             </p>
-            <SamplePlay id={lander.hero} />
+            {lander.hero && <SamplePlay id={lander.hero} />}
           </div>
         )}
       </div>
@@ -231,7 +232,7 @@ function LanderPage({ lander }: { lander: Lander }) {
       : [{ name: lander.eyebrow.split(" · ")[1] ?? lander.eyebrow, path: `/${lander.path}` }];
 
   return (
-    <main id="main">
+    <main id="main" data-lander={lander.path}>
       <SeoHead
         title={lander.seoTitle}
         description={lander.seoDescription}
@@ -251,7 +252,14 @@ function LanderPage({ lander }: { lander: Lander }) {
       />
 
       {/* ------------------------------------------------------------ hero */}
-      {lander.heroWide ? (
+      {lander.slug === "elevenlabs" ? (
+        <>
+          <VoiceHero lander={lander} />
+          <Block id="alternatives" label="Quick comparison" title="Which one fits your project?">
+            <VoiceComparison />
+          </Block>
+        </>
+      ) : lander.heroWide ? (
         <WideHero lander={lander} />
       ) : (
         <TextHero lander={lander} />
@@ -401,6 +409,7 @@ function LanderPage({ lander }: { lander: Lander }) {
             {lander.faq.map((f) => (
               <details
                 key={f.question}
+                data-question={f.question}
                 className="border-border group border-b"
               >
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 font-semibold tracking-tight [&::-webkit-details-marker]:hidden">
@@ -435,7 +444,7 @@ function LanderPage({ lander }: { lander: Lander }) {
       {/* -------------------------------------------------------- download */}
       <Block id="download" label="Download" title="Free, and on your machine">
         <PlatformPicker />
-        <div className="mt-10 flex flex-wrap gap-x-6 gap-y-2 text-sm">
+        <div data-track="related" className="mt-10 flex flex-wrap gap-x-6 gap-y-2 text-sm">
           {related.map((l) => (
             <Link
               key={l.path}
