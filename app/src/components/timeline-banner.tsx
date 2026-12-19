@@ -1,27 +1,10 @@
 /**
- * The studio timeline, as a banner — what the product looks like, above the fold.
- *
- * This is deliberately *not* `story-timeline.tsx`. That component is three
- * thousand lines wired to a live backend: a player store, a recorder, Web Audio
- * decoding, drag-and-drop, device chains and server-backed segment mutations.
- * None of that can exist on a prerendered marketing page with no server behind
- * it, and none of it is what a first-time visitor needs to see. What they need
- * is the *shape* of the thing — clips on lanes, arranged in time, a playhead
- * moving through them — which is a picture, not an application.
- *
- * So this borrows the real vocabulary and none of the machinery: the same lane
- * hues from `lib/lanes` (so the colours here are the colours you get), the same
- * clip-on-a-ruler layout, the same idea that a lane is an instrument and a clip
- * is a sound. It plays no audio and accepts no input.
- *
- * It animates because a still timeline reads as a screenshot, and a screenshot
- * of a timeline is indistinguishable from every other DAW screenshot. Movement
- * is what says "these are separate sounds at separate moments". It stops for
- * `prefers-reduced-motion`, parking the playhead mid-arrangement with the clips
- * under it lit — the same bargain `docs/islands/signal-chain.tsx` makes.
+ * Lightweight studio timeline for prerendered pages. By default the download
+ * page loops the studio demo. A player can supply real tracks and a clock
+ * without mounting the editor or its backend and recording dependencies.
  */
 
-import { useEffect, useRef } from "react";
+import { memo, useEffect, useMemo, useRef } from "react";
 
 import { laneColor } from "@/lib/lanes";
 import { cn } from "@/lib/utils";
@@ -33,7 +16,7 @@ import {
   STUDIO_LANES as LANES,
   STUDIO_MIN_LABEL_S as MIN_LABEL_S,
   studioPeaksFor as peaksFor,
-  type StudioClip as Clip,
+  type StudioClip,
 } from "@/lib/studio-scene";
 
 /** Where the playhead parks when motion is suppressed. Chosen to sit inside
@@ -41,10 +24,22 @@ import {
  *  rather than an empty ruler with a line on it. */
 const STILL_T = 0.46;
 
-function ClipBlock({ clip }: { clip: Clip }) {
-  const peaks = peaksFor(clip);
-  const left = (clip.startS / LOOP_S) * 100;
-  const width = (clip.durationS / LOOP_S) * 100;
+type Clip = StudioClip | (Omit<StudioClip, "shape"> & { peaks: readonly number[] });
+
+interface Playback {
+  duration: number;
+  position: number;
+  tracks: readonly { label: string; peaks: readonly number[] }[];
+  solo: number | null;
+  onSolo: (lane: number) => void;
+  onSeek: (seconds: number) => void;
+  seekLabel: string;
+}
+
+const ClipBlock = memo(function ClipBlock({ clip, duration }: { clip: Clip; duration: number }) {
+  const peaks = "peaks" in clip ? clip.peaks : peaksFor(clip);
+  const left = (clip.startS / duration) * 100;
+  const width = (clip.durationS / duration) * 100;
 
   return (
     <div
@@ -91,7 +86,7 @@ function ClipBlock({ clip }: { clip: Clip }) {
           row read as broken placeholder text rather than as three footsteps.
           Hidden on the narrowest screens for the same reason: below `sm` even
           the long clips are too short to hold a word. */}
-      {clip.durationS >= MIN_LABEL_S && (
+      {clip.label && clip.durationS >= MIN_LABEL_S && (
         <span
           className={cn(
             "text-foreground/90 absolute inset-x-0 top-0 hidden truncate px-1 py-px",
@@ -107,15 +102,23 @@ function ClipBlock({ clip }: { clip: Clip }) {
       )}
     </div>
   );
-}
+});
 
-export function TimelineBanner({ className }: { className?: string }) {
+export function TimelineBanner({ className, playback }: { className?: string; playback?: Playback }) {
+  const duration = playback?.duration ?? LOOP_S;
+  const tracks = playback?.tracks;
+  const lanes = tracks?.map(track => track.label) ?? LANES;
+  const clips = useMemo<Clip[]>(() => tracks?.map(({ label, peaks }, lane) => ({
+    id: label, label: "", lane, startS: 0, durationS: duration, peaks,
+  })) ?? CLIPS, [duration, tracks]);
+  const interactive = !!playback;
+  const Row = interactive ? "button" : "div";
   const rootRef = useRef<HTMLDivElement>(null);
   const t = useMessages().download.timeline;
 
   useEffect(() => {
     const root = rootRef.current;
-    if (!root) return;
+    if (!root || interactive) return;
 
     const clipEls = new Map<string, HTMLElement>();
     for (const el of root.querySelectorAll<HTMLElement>("[data-clip]")) {
@@ -172,7 +175,7 @@ export function TimelineBanner({ className }: { className?: string }) {
       cancelAnimationFrame(frame);
       motionOk.removeEventListener("change", run);
     };
-  }, []);
+  }, [interactive]);
 
   return (
     <div
@@ -184,46 +187,51 @@ export function TimelineBanner({ className }: { className?: string }) {
         "[--t:0%]",
         className,
       )}
-      // Decorative in the accessibility tree, but not *meaningless* — one
-      // sentence is worth more here than nine clip labels read in sequence.
-      role="img"
-      aria-label={t.label}
+      role={playback ? "group" : "img"}
+      aria-label={playback?.seekLabel ?? t.label}
     >
-      <WindowChrome label={t.window} />
+      {!playback && <WindowChrome label={t.window} />}
 
       <div className="relative flex">
-        {/* The gutter. Narrower than the app's 168px: these lanes carry a name
-            and nothing else, because there is nothing here to mute or solo. */}
-        <div className="border-border/60 w-16 shrink-0 border-r sm:w-24" aria-hidden="true">
+        <div
+          className={cn("border-border/60 shrink-0 border-r", playback ? "w-20" : "w-16 sm:w-24")}
+          aria-hidden={!playback}
+        >
           <div className="border-border/40 h-5 border-b" />
-          {LANES.map((name, lane) => (
-            <div
+          {lanes.map((name, lane) => (
+            <Row
               key={name}
-              className="border-border/40 flex h-11 items-center gap-1.5 border-b px-2 last:border-b-0 sm:h-12"
+              type={playback ? "button" : undefined}
+              aria-pressed={playback ? playback.solo === lane : undefined}
+              onClick={playback ? () => playback.onSolo(lane) : undefined}
+              className={cn(
+                "border-border/40 flex h-11 w-full items-center gap-1.5 border-b px-2 last:border-b-0 sm:h-12",
+                playback && "hover:bg-muted aria-pressed:bg-accent cursor-pointer",
+              )}
             >
               <span
                 className="size-1.5 shrink-0 rounded-full"
                 style={{ backgroundColor: laneColor(lane, 0.9) }}
               />
-              <span className="text-muted-foreground truncate text-[10px] font-medium sm:text-[11px]">
+              <span className={cn("truncate font-medium", playback ? "text-xs" : "text-muted-foreground text-[10px] sm:text-[11px]")}>
                 {name}
               </span>
-            </div>
+            </Row>
           ))}
         </div>
 
         {/* The tracks. */}
-        <div className="relative min-w-0 flex-1">
-          {/* Ruler: one tick a second, labelled every other one. */}
+        <div className="focus-within:ring-ring relative min-w-0 flex-1 focus-within:ring-2 focus-within:ring-inset">
+          {/* Keep six labelled divisions at either scale. */}
           <div className="border-border/40 relative h-5 border-b" aria-hidden="true">
-            {Array.from({ length: LOOP_S + 1 }, (_, s) => (
+            {Array.from({ length: duration + 1 }, (_, s) => (
               <div
                 key={s}
                 className="absolute top-0 bottom-0"
-                style={{ left: `${(s / LOOP_S) * 100}%` }}
+                style={{ left: `${(s / duration) * 100}%` }}
               >
                 <span className="bg-border/70 absolute top-0 bottom-0 w-px" />
-                {s % 2 === 0 && s < LOOP_S && (
+                {s % Math.ceil(duration / 6) === 0 && s < duration && (
                   <span className="text-muted-foreground absolute top-0.5 left-1 text-[9px] tabular-nums">
                     {s}s
                   </span>
@@ -232,10 +240,11 @@ export function TimelineBanner({ className }: { className?: string }) {
             ))}
           </div>
 
-          {LANES.map((name, lane) => (
+          {lanes.map((name, lane) => (
             <div
               key={name}
-              className="border-border/40 relative h-11 border-b last:border-b-0 sm:h-12"
+              className="border-border/40 relative h-11 border-b transition-opacity last:border-b-0 sm:h-12"
+              style={{ opacity: playback?.solo != null && playback.solo !== lane ? 0.3 : 1 }}
             >
               {/* Lane tint, so an empty stretch still reads as belonging to
                   this instrument rather than as background. */}
@@ -244,16 +253,32 @@ export function TimelineBanner({ className }: { className?: string }) {
                 style={{ backgroundColor: laneColor(lane, 0.04) }}
                 aria-hidden="true"
               />
-              {CLIPS.filter((c) => c.lane === lane).map((clip) => (
-                <ClipBlock key={clip.id} clip={clip} />
+              {clips.filter((c) => c.lane === lane).map((clip) => (
+                <ClipBlock key={clip.id} clip={clip} duration={duration} />
               ))}
             </div>
           ))}
 
+          {playback && (
+            <input
+              aria-label={playback.seekLabel}
+              type="range"
+              min={0}
+              max={duration}
+              step={0.05}
+              value={playback.position}
+              onChange={e => playback.onSeek(e.target.valueAsNumber)}
+              className="absolute inset-0 z-10 m-0 size-full cursor-crosshair appearance-none opacity-0 [&::-webkit-slider-thumb]:w-px [&::-webkit-slider-thumb]:appearance-none"
+            />
+          )}
+
           {/* The playhead, spanning the ruler and every lane. */}
           <div
             className="pointer-events-none absolute inset-y-0 z-10 w-0.5"
-            style={{ left: "var(--t)", backgroundColor: "var(--signal)" }}
+            style={{
+              left: playback ? `min(calc(100% - 2px), ${100 * playback.position / duration}%)` : "var(--t)",
+              backgroundColor: "var(--signal)",
+            }}
             aria-hidden="true"
           >
             <span
