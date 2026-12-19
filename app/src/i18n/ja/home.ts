@@ -137,6 +137,7 @@ const home: Messages["home"] = {
     suno: "Suno の代替",
     sfx: "効果音ジェネレーター",
     gameAudio: "ゲームオーディオ",
+    games: "ゲーム用の無料オーディオ",
     voiceovers: "音声合成とクローン",
     languages: "言語",
   },

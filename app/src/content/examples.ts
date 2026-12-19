@@ -2,8 +2,9 @@
  * The short list of real renders the marketing pages let you play: one next to
  * each place a page talks about a kind of sound.
  *
- * Two origins. `catalogue` entries are copied from the SFX catalogue and link
- * to their page there. `render` entries were made for these pages, and
+ * Three origins. `catalogue` entries are copied from the SFX catalogue and link
+ * to their page there. `voices` entries are copied from the clips on `/voices`
+ * (content/voices/clips.ts). `render` entries were made for these pages, and
  * `site/public/examples/renders.json` records how: the model, the exact
  * prompt (and lyrics, or the text read), the seed, which take of how many was
  * kept, and its loudness. Every file under `site/public/examples/` is
@@ -13,7 +14,7 @@
  */
 
 export interface Example {
-  origin: "catalogue" | "render";
+  origin: "catalogue" | "voices" | "render";
   kind: "sfx" | "music" | "voice";
   title: string;
   /** What was typed to make it. Absent for a voice clip, which has `text`. */
@@ -162,6 +163,87 @@ export const EXAMPLES = {
     text: "He had so heated himself with rapid walking in the fog and frost, this nephew of Scrooge’s, that he was all in a glow; his face was ruddy and handsome; his eyes sparkled, and his breath smoked again.",
     model: "audiocpp-voxcpm2",
     file: "/examples/voice-narrator-carol.mp3",
+  },
+  "game-chest-open": {
+    origin: "catalogue",
+    kind: "sfx",
+    title: "Treasure chest",
+    prompt: "heavy wooden treasure chest lid creaking open with an iron latch release, stone room reverb",
+    model: "audiocpp-stable-audio-3-sfx",
+    file: "/examples/game-chest-open.mp3",
+    page: "/sfx/video-game/game-chest-open",
+  },
+  "8bit-item-get": {
+    origin: "catalogue",
+    kind: "sfx",
+    title: "Item get",
+    prompt: "8-bit item acquired jingle, four rising square wave notes ending on a held high note, bright major key, dry",
+    model: "audiocpp-stable-audio-3-sfx",
+    file: "/examples/8bit-item-get.mp3",
+    page: "/sfx/8bit/8bit-item-get",
+  },
+  "retro-extra-life": {
+    origin: "catalogue",
+    kind: "sfx",
+    title: "Extra life",
+    prompt: "retro arcade extra life jingle, rapid ascending square wave run of six notes, bright, dry",
+    model: "audiocpp-stable-audio-3-sfx",
+    file: "/examples/retro-extra-life.mp3",
+    page: "/sfx/retro-game/retro-extra-life",
+  },
+  "nes-title-screen-theme": {
+    origin: "catalogue",
+    kind: "music",
+    title: "NES title screen theme",
+    prompt: "NES-style 8-bit title screen theme, bold square wave lead synth fanfare opening into a looping pulse wave melody, triangle wave bass synth, noise-channel snare hits, heroic major key, seamless loop",
+    model: "audiocpp-ace-step-xl-turbo",
+    file: "/examples/nes-title-screen-theme.mp3",
+    page: "/sfx/8bit-music/nes-title-screen-theme",
+  },
+  "8bit-shop-menu-loop": {
+    origin: "catalogue",
+    kind: "music",
+    title: "Shop menu loop",
+    prompt: "8-bit shop menu background loop, gentle square wave lead synth melody, soft triangle wave bass synth, sparse noise-channel percussion, relaxed mid-tempo major key, seamless loop",
+    model: "audiocpp-ace-step-xl-turbo",
+    file: "/examples/8bit-shop-menu-loop.mp3",
+    page: "/sfx/8bit-music/8bit-shop-menu-loop",
+  },
+  "8bit-boss-theme-loop": {
+    origin: "catalogue",
+    kind: "music",
+    title: "Boss theme loop",
+    prompt: "8-bit boss battle theme, driving square wave bass synth, fast arpeggiated pulse wave lead synth, noise-channel drum machine on the offbeat, tense minor key, 140 BPM, seamless loop",
+    model: "audiocpp-ace-step-xl-turbo",
+    file: "/examples/8bit-boss-theme-loop.mp3",
+    page: "/sfx/8bit/8bit-boss-theme-loop",
+  },
+  "quest-giver": {
+    origin: "voices",
+    kind: "voice",
+    title: "Quest giver",
+    text: "You came all this way for the key? Then find the river first. Follow the lanterns, and whatever you do, don't stop for anything that calls your name.",
+    model: "audiocpp-chatterbox",
+    file: "/examples/quest-giver.mp3",
+    page: "/voices",
+  },
+  "ship-computer": {
+    origin: "voices",
+    kind: "voice",
+    title: "Ship's computer",
+    text: "Hull breach on deck four. Sealing the doors in ten seconds. I'd move quickly, if I were you.",
+    model: "audiocpp-chatterbox-turbo",
+    file: "/examples/ship-computer.mp3",
+    page: "/voices",
+  },
+  "arena-announcer": {
+    origin: "voices",
+    kind: "voice",
+    title: "Arena announcer",
+    text: "Ladies and gentlemen! In the blue corner, undefeated in forty rounds, the one, the only, the Iron Kettle!",
+    model: "audiocpp-chatterbox",
+    file: "/examples/arena-announcer.mp3",
+    page: "/voices",
   },
 } as const satisfies Record<string, Example>;
 

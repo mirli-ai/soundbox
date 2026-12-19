@@ -16,6 +16,8 @@ import type { ExampleId } from "@/content/examples";
 import { MCP_TOOLS } from "@/content/mcp/tools";
 import { COMMERCIAL, FREE, GPU, MAC, OFFLINE, type Faq } from "@/content/faq";
 
+import { GAME_LANDERS } from "./games";
+
 export interface Trick {
   title: string;
   body: string;
@@ -25,9 +27,16 @@ export interface Trick {
   link?: { to: string; label: string };
 }
 
+/** A page to listen to, with how much is on it. */
+export interface ListenLink {
+  to: string;
+  label: string;
+  count: string;
+}
+
 export interface Lander {
   slug: string;
-  /** Under `/alternatives/` or `/make/`, no leading slash. */
+  /** Under `/alternatives/`, `/make/` or `/games`, no leading slash. */
   path: string;
   /** `<title>`, under about 60 characters. */
   seoTitle: string;
@@ -40,9 +49,43 @@ export interface Lander {
   /** Only the sample's title, for a reading too long to print. */
   heroCompact?: boolean;
   tricksTitle: string;
+  /** The small label over the list. Defaults to "What it does". */
+  tricksLabel?: string;
   tricks: Trick[];
   /** A real screenshot under the tricks. */
-  shot: { src: string; alt: string };
+  shot?: { src: string; alt: string };
+  /**
+   * A second hero button. With `lead` it goes first and is the filled one,
+   * for a page whose main offer is not the app.
+   */
+  button?: { to: string; label: string; lead?: boolean };
+  /** The share card, 1200x630 (scripts/gen-og-cards.py). */
+  image?: string;
+  imageAlt?: string;
+  /** The licence question, answered right under the hero. */
+  licence?: { title: string; body: string; link: { to: string; label: string } };
+  /** A film, under the hero. */
+  film?: { src: string; poster: string; title: string; label: string; caption: string };
+  /** A command to copy, with what to do before and after it. */
+  command?: {
+    title: string;
+    intro: string;
+    code: string;
+    /** What the copy button says it copies. */
+    label: string;
+    after: string;
+    link: { to: string; label: string };
+  };
+  /**
+   * Pages to listen to, as a grid, with an optional second group. It sits
+   * above the numbered list, or below it with `last`.
+   */
+  listen?: {
+    title: string;
+    links: ListenLink[];
+    more?: { title: string; links: ListenLink[] };
+    last?: boolean;
+  };
   /**
    * Lead with the headline across the full width, the lede and download on
    * the left and the sample on the right, instead of the centred hero.
@@ -110,7 +153,7 @@ export const LANDERS: Lander[] = [
       COMMERCIAL,
       MAC,
     ],
-    related: ["alternatives/suno", "make/voiceovers", "make/sound-effects"],
+    related: ["alternatives/suno", "make/voiceovers", "make/sound-effects", "games"],
   },
   {
     slug: "suno",
@@ -167,7 +210,7 @@ export const LANDERS: Lander[] = [
       GPU,
       COMMERCIAL,
     ],
-    related: ["alternatives/elevenlabs", "make/game-audio", "make/sound-effects"],
+    related: ["alternatives/elevenlabs", "make/game-audio", "make/sound-effects", "games/music"],
   },
   {
     slug: "sound-effects",
@@ -226,7 +269,7 @@ export const LANDERS: Lander[] = [
       OFFLINE,
       COMMERCIAL,
     ],
-    related: ["make/game-audio", "alternatives/elevenlabs", "make/voiceovers"],
+    related: ["games/sound-effects", "games", "make/game-audio", "alternatives/elevenlabs", "make/voiceovers"],
   },
   {
     slug: "game-audio",
@@ -289,7 +332,7 @@ export const LANDERS: Lander[] = [
       GPU,
       OFFLINE,
     ],
-    related: ["make/sound-effects", "alternatives/suno", "alternatives/elevenlabs"],
+    related: ["games", "games/vibe-coding", "make/sound-effects", "alternatives/suno", "alternatives/elevenlabs"],
   },
   {
     slug: "voiceovers",
@@ -345,7 +388,7 @@ export const LANDERS: Lander[] = [
       GPU,
       OFFLINE,
     ],
-    related: ["audiobooks", "alternatives/elevenlabs", "make/game-audio", "make/sound-effects"],
+    related: ["audiobooks", "games/voices", "alternatives/elevenlabs", "make/game-audio", "make/sound-effects"],
   },
   {
     // Every line is from docs/AUDIOBOOKS.md. This is the site's /audiobooks
@@ -478,8 +521,19 @@ export const LANDERS: Lander[] = [
     ],
     related: ["audiobooks", "make/epub-to-audiobook"],
   },
+  ...GAME_LANDERS,
 ];
 
 export function getLander(path: string): Lander | undefined {
   return LANDERS.find((l) => l.path === path);
+}
+
+/** Where a lander sits: `Games / Music` for the pages under /games, and the
+ *  eyebrow alone for the rest, which have no parent page. */
+export function landerTrail(lander: Lander): { label: string; to: string }[] {
+  const [group, leaf] = lander.eyebrow.split(" · ");
+  const to = `/${lander.path}`;
+  return leaf && lander.path.startsWith("games/")
+    ? [{ label: group, to: "/games" }, { label: leaf, to }]
+    : [{ label: lander.eyebrow, to }];
 }

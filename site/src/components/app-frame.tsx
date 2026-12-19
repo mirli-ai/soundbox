@@ -42,7 +42,7 @@ import { cn } from "@/lib/utils";
 
 import { postBySlug } from "../blog/posts";
 import { docBySlug } from "../docs/pages";
-import { getLander } from "../landers/content";
+import { getLander, landerTrail } from "../landers/content";
 import { navGroups, SiteHeader } from "./site-header";
 
 // The site starts on the Liquid background for anyone who has not picked one
@@ -84,7 +84,7 @@ function pageCrumbs(pathname: string, m: Messages): Crumb[] {
   const clean = pathname.replace(/^\/+|\/+$/g, "");
   if (!clean) return [];
   const lander = getLander(clean);
-  if (lander) return [{ label: lander.eyebrow, to: `/${clean}` }];
+  if (lander) return landerTrail(lander);
   const [root, slug] = clean.split("/");
   const trail: Crumb[] = [{ label: PAGE_NAMES[root] ?? root, to: `/${root}` }];
   if (!slug) return trail;
