@@ -118,11 +118,11 @@ export const LANDERS: Lander[] = [
     tricks: [
       {
         title: "Cast the diver and the captain",
-        body: "Six Knocks uses Heart and George from Kokoro. You can also clone a voice with permission or describe a new one in Qwen3-TTS VoiceDesign.",
+        body: "Six Knocks casts Kokoro’s Heart as the diver, George as the captain and Fenrir as the voice on the radio. You can also clone a voice with permission or describe a new one in Qwen3-TTS VoiceDesign.",
         link: { to: "/voices", label: "Audition voices" },
       },
       {
-        title: "Direct the last line",
+        title: "Direct a single line",
         body: "Our first take rushed the reveal. We changed it to “Wait. Six? I knocked three times.” In Mirli you can regenerate just that line and keep the captain’s take.",
       },
       {
@@ -132,7 +132,7 @@ export const LANDERS: Lander[] = [
       },
       {
         title: "Score the silence",
-        body: "We asked for a slow bass pulse in D minor and bowed strings. Let the cello swell in the gap after the diver speaks. For a song, give Mirli lyrics as well as a style.",
+        body: "We asked for a slow bass pulse in D minor and bowed strings. The strings build under the distress call and cut out for the captain’s final word. For a song, give Mirli lyrics as well as a style.",
         link: { to: "/music", label: "Hear songs and scores" },
       },
       {
@@ -152,7 +152,7 @@ export const LANDERS: Lander[] = [
       {
         question: "Is the quality the same as ElevenLabs?",
         answer:
-          "It varies by model and voice. Choose Voices in the Six Knocks player to hear the two Kokoro performances without the score or effects. Try your own script before committing to a long recording.",
+          "It varies by model and voice. Choose Voices in the Six Knocks player to hear the three Kokoro performances without the score or effects. Try your own script before committing to a long recording.",
       },
       GPU,
       OFFLINE,

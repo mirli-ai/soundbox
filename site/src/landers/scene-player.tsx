@@ -5,14 +5,16 @@ import { usePlayerStore } from "@/lib/player-store";
 import { track } from "../lib/analytics";
 
 const layers = [
-  { id: "mix", label: "Full mix", credit: "Two voices, a cello score and a submerged wreck" },
-  { id: "voices", label: "Voices", credit: "Kokoro · Heart as the diver, George as the captain" },
+  { id: "mix", label: "Full mix", credit: "Three voices, a string score and a submerged wreck" },
+  { id: "voices", label: "Voices", credit: "Kokoro · Heart, George and Fenrir" },
   { id: "music", label: "Music", credit: "Stable Audio 3 Small Music · Bowed strings in D minor" },
   { id: "sfx", label: "SFX", credit: "Stable Audio 3 Small SFX · Steel hull and underwater ambience" },
 ];
 const source = (id: string) => assetUrl(`/six-knocks/${id}.mp3`);
 const owner = "six-knocks";
-const clock = (seconds: number) => "0:" + String(Math.floor(seconds)).padStart(2, "0");
+const duration = 60;
+const clock = (seconds: number) =>
+  `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 
 export function ScenePlayer() {
   const audio = useRef<HTMLAudioElement>(null);
@@ -37,7 +39,7 @@ export function ScenePlayer() {
     const el = audio.current!;
     if (next !== layer) {
       // All four exports share a timeline. Keep the playhead when soloing a part.
-      const position = el.paused ? 0 : el.currentTime;
+      const position = el.ended ? 0 : el.currentTime;
       el.src = source(next.id);
       el.currentTime = position;
       setTime(position);
@@ -69,7 +71,7 @@ export function ScenePlayer() {
         <span className="font-mono text-xs">MIRLI ORIGINAL / 01</span>
         <div>
           <h2 className="text-4xl sm:text-5xl">Six Knocks</h2>
-          <p className="mt-1 text-sm">A deep-sea thriller in 17 seconds</p>
+          <p className="mt-1 text-sm">A deep-sea thriller in 60 seconds</p>
         </div>
       </div>
       <figcaption className="p-4 sm:p-5">
@@ -85,13 +87,13 @@ export function ScenePlayer() {
             onClick={() => playing ? audio.current?.pause() : play(layer)}>
             {playing ? <PauseIcon className="size-5" /> : <PlayIcon className="size-5 fill-current" />}
           </button>
-          <input aria-label="Scene position" type="range" min="0" max="17" step="0.05"
+          <input aria-label="Scene position" type="range" min="0" max={duration} step="0.05"
             value={time} className="min-w-0 flex-1 cursor-pointer" style={{ accentColor: "var(--signal)" }}
             onChange={e => {
               audio.current!.currentTime = e.target.valueAsNumber;
               setTime(e.target.valueAsNumber);
             }} />
-          <span className="font-mono text-xs">{clock(time)} / 0:17</span>
+          <span className="font-mono text-xs">{clock(time)} / {clock(duration)}</span>
         </div>
         <div role="group" aria-label="Listen to a layer" className="bg-muted mt-4 grid grid-cols-4 rounded-lg p-1">
           {layers.map(item => (
@@ -109,7 +111,22 @@ export function ScenePlayer() {
           <p><em>Three knocks on steel.</em></p>
           <p>Captain — Loud and clear. Six knocks.</p>
           <p>Diver — Wait. Six? I knocked three times.</p>
-          <p><em>Three deeper knocks answer.</em></p>
+          <p><em>Three deeper knocks answer. A sonar ping.</em></p>
+          <p>Diver — Control? How long has she been down here?</p>
+          <p>Captain — Eighty-six years.</p>
+          <p><em>The radio crackles.</em></p>
+          <p>Unknown voice — Eighty-seven.</p>
+          <p>Diver — Who’s on this channel?</p>
+          <p>Captain — Just you and me. Hang on. I’m picking up a second signal.</p>
+          <p>Diver — Where’s it coming from?</p>
+          <p>Captain — Inside the wreck.</p>
+          <p>Diver — Patch it through.</p>
+          <p><em>Static. The strings rise.</em></p>
+          <p>Captain — It’s a distress call. That’s your call sign.</p>
+          <p>Diver — When was it sent?</p>
+          <p>Captain — Tomorrow.</p>
+          <p>Radio — Control, I’m at the wreck. Tell me if you can hear this.</p>
+          <p><em>Three knocks. The transmission cuts out.</em></p>
         </details>
       </figcaption>
     </figure>
