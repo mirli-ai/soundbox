@@ -2,13 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import { PauseIcon, PlayIcon } from "@/lib/icons";
 import { assetUrl } from "@/lib/asset-url";
 import { usePlayerStore } from "@/lib/player-store";
+import { TimelineBanner } from "@/components/timeline-banner";
+import { scenePeaks } from "./scene-peaks";
 import { track } from "../lib/analytics";
 
-const layers = [
-  { id: "mix", label: "Full mix", credit: "Three voices, a string score and a submerged wreck" },
-  { id: "voices", label: "Voices", credit: "Kokoro · Heart, George and Fenrir" },
-  { id: "music", label: "Music", credit: "Stable Audio 3 Small Music · Bowed strings in D minor" },
-  { id: "sfx", label: "SFX", credit: "Stable Audio 3 Small SFX · Steel hull and underwater ambience" },
+const mix = { id: "mix", label: "Full mix", credit: "Select a track name to solo it. Drag across the waves to seek." };
+const tracks = [
+  { id: "voices", peaks: scenePeaks.voices, label: "Voices", credit: "Kokoro · Heart, George and Fenrir" },
+  { id: "music", peaks: scenePeaks.music, label: "Music", credit: "Stable Audio 3 Small Music · Bowed strings in D minor" },
+  { id: "sfx", peaks: scenePeaks.sfx, label: "SFX", credit: "Stable Audio 3 Small SFX · Steel hull and underwater ambience" },
 ];
 const source = (id: string) => assetUrl(`/six-knocks/${id}.mp3`);
 const owner = "six-knocks";
@@ -18,7 +20,7 @@ const clock = (seconds: number) =>
 
 export function ScenePlayer() {
   const audio = useRef<HTMLAudioElement>(null);
-  const [layer, setLayer] = useState(layers[0]);
+  const [layer, setLayer] = useState(mix);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
   const [failed, setFailed] = useState(false);
@@ -55,7 +57,7 @@ export function ScenePlayer() {
 
   return (
     <figure className="bg-card border-border min-w-0 overflow-hidden rounded-xl border">
-      <div style={{ minHeight: "12rem" }} className="bg-dusk relative isolate flex flex-col justify-between p-5 text-white">
+      <div style={{ minHeight: "9rem" }} className="bg-dusk relative isolate flex flex-col justify-between p-5 text-white">
         <img src={assetUrl("/sfx/covers/lib-ambience-underwater.webp")} alt=""
           className="absolute inset-0 -z-20 size-full object-cover" />
         <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black/90 to-black/30" />
@@ -76,7 +78,7 @@ export function ScenePlayer() {
       </div>
       <figcaption className="p-4 sm:p-5">
         {/* Source changes are imperative so a React render cannot restart an in-flight seek. */}
-        <audio ref={audio} preload="none" src={source(layers[0].id)}
+        <audio ref={audio} preload="none" src={source(mix.id)}
           onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
           onTimeUpdate={e => setTime(e.currentTarget.currentTime)}
           onEnded={() => usePlayerStore.getState().stop(owner)} />
@@ -87,47 +89,34 @@ export function ScenePlayer() {
             onClick={() => playing ? audio.current?.pause() : play(layer)}>
             {playing ? <PauseIcon className="size-5" /> : <PlayIcon className="size-5 fill-current" />}
           </button>
-          <input aria-label="Scene position" type="range" min="0" max={duration} step="0.05"
-            value={time} className="min-w-0 flex-1 cursor-pointer" style={{ accentColor: "var(--signal)" }}
-            onChange={e => {
-              audio.current!.currentTime = e.target.valueAsNumber;
-              setTime(e.target.valueAsNumber);
-            }} />
           <span className="font-mono text-xs">{clock(time)} / {clock(duration)}</span>
+          <button
+            type="button"
+            aria-pressed={layer === mix}
+            className="border-border aria-pressed:bg-foreground aria-pressed:text-background ml-auto cursor-pointer rounded-full border px-3 py-2 text-xs font-medium"
+            onClick={() => play(mix)}
+          >
+            {mix.label}
+          </button>
         </div>
-        <div role="group" aria-label="Listen to a layer" className="bg-muted mt-4 grid grid-cols-4 rounded-lg p-1">
-          {layers.map(item => (
-            <button type="button" key={item.id} aria-pressed={layer === item}
-              className={`cursor-pointer rounded-md py-2 text-xs font-medium ${layer === item ? "bg-foreground text-background" : ""}`}
-              onClick={() => play(item)}>{item.label}</button>
-          ))}
-        </div>
+        <TimelineBanner
+          className="mt-4 rounded-lg shadow-none"
+          playback={{
+            tracks,
+            duration,
+            position: time,
+            seekLabel: "Scene position",
+            solo: layer === mix ? null : tracks.findIndex(item => item === layer),
+            onSolo: lane => play(layer === tracks[lane] ? mix : tracks[lane]),
+            onSeek: seconds => {
+              audio.current!.currentTime = seconds;
+              setTime(seconds);
+            },
+          }}
+        />
         <p className="text-muted-foreground mt-3 text-xs" aria-live="polite">
           {failed ? "Couldn’t play this track. Try again." : layer.credit}
         </p>
-        <details className="mt-3 text-xs leading-relaxed">
-          <summary className="cursor-pointer">Read the scene</summary>
-          <p>Diver — Control, I’m at the wreck. Tell me if you can hear this.</p>
-          <p><em>Three knocks on steel.</em></p>
-          <p>Captain — Loud and clear. Six knocks.</p>
-          <p>Diver — Wait. Six? I knocked three times.</p>
-          <p><em>Three deeper knocks answer. A sonar ping.</em></p>
-          <p>Diver — Control? How long has she been down here?</p>
-          <p>Captain — Eighty-six years.</p>
-          <p><em>The radio crackles.</em></p>
-          <p>Unknown voice — Eighty-seven.</p>
-          <p>Diver — Who’s on this channel?</p>
-          <p>Captain — Just you and me. Hang on. I’m picking up a second signal.</p>
-          <p>Diver — Where’s it coming from?</p>
-          <p>Captain — Inside the wreck.</p>
-          <p>Diver — Patch it through.</p>
-          <p><em>Static. The strings rise.</em></p>
-          <p>Captain — It’s a distress call. That’s your call sign.</p>
-          <p>Diver — When was it sent?</p>
-          <p>Captain — Tomorrow.</p>
-          <p>Radio — Control, I’m at the wreck. Tell me if you can hear this.</p>
-          <p><em>Three knocks. The transmission cuts out.</em></p>
-        </details>
       </figcaption>
     </figure>
   );
