@@ -242,13 +242,12 @@ let x = 0.5,
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
 let draw,
   seaView = false;
-const seatsAvailable = ["photo", "woman", "seat3", "seat4", "seat5", "seat6"];
+const seatsAvailable = ["woman", "seat4", "seat6"];
 const selectedSeat =
-  seatsAvailable[Math.floor(Math.random() * seatsAvailable.length)];
-img.src = new URL(
-  (selectedSeat === "photo" ? "bay" : selectedSeat) + ".webp",
-  media,
-).href;
+  Math.random() < 0.05
+    ? "bear"
+    : seatsAvailable[Math.floor(Math.random() * seatsAvailable.length)];
+img.src = new URL(selectedSeat + ".webp", media).href;
 function settings(open) {
   $("panel").hidden = !open;
   $("mix").setAttribute("aria-expanded", open);

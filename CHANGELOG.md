@@ -8,6 +8,8 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Crescent Bay now picks from three seated views, with a 5% chance of a bear taking the chair instead.
+
 - Sharing Crescent Bay now shows a wide preview of the beach and radio, with a description for screen readers.
 
 - Explore Crescent Bay at `/crescent-bay/`, an interactive radio demo with music, voices and beach sounds made in Mirli. Preview individual clips in the sound library or tune in to Surf Club and Mirli Mix. Hide the bottom menu with its chevron and bring it back in Settings. The beach adjusts rendering to your device and keeps the radio usable without WebGL.

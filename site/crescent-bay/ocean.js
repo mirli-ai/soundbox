@@ -5,7 +5,7 @@ import { skyPass, skyLight } from "./daylight.js";
 import { water } from "./water.js";
 import { receiver } from "./receiver.js";
 import { seatLayer } from "./seats.js";
-// Calibrated to the seated eye in the six beach views. World units are eye heights.
+// Calibrated to the seated eye in the beach views. World units are eye heights.
 const aspect = 1672 / 941,
   focal = 0.82,
   horizon = 0.318;
