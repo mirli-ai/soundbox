@@ -103,7 +103,7 @@ void main() {
     disp -= s.zw * w * 0.03;
     blown += exp(-r2 / 0.02) * life * life * gust;
   }
-  p -= disp;
+  p -= disp * 0.32;
 
   // Sound speeds the smoke up through uDrift, a phase the host advances by
   // bass each frame. Scaling uTime by bass instead would jump the whole
@@ -143,7 +143,7 @@ void main() {
 
   vec2 dp = screen - uPointer;
   float clear = exp(-dot(dp, dp) / 0.025) * uPointerOn * 0.7;
-  clear = clamp(max(clear, blown * 0.9), 0.0, 1.0);
+  clear = clamp(max(clear, blown * 0.28), 0.0, 1.0);
 
   float amount = (wisp + haze) * uStrength * (1.0 - clear) * (1.0 + bass * 0.15);
   vec3 col = mix(uBg, smoke, clamp(amount, 0.0, 1.0));
@@ -170,10 +170,10 @@ void main() {
     disp += s.zw * w * 0.12;
     disp += vec2(-d.y, d.x) * length(s.zw) * w * 0.45;
   }
-  p -= disp;
+  p -= disp * 0.32;
 
   float level = uAudio.x, bass = uAudio.y, high = uAudio.z;
-  float t = uTime * (0.045 + bass * 0.03);
+  float t = uTime * 0.045 + uDrift;
 
   // Noise warping noise, so the pools fold rather than slide.
   vec2 q = vec2(fbm(p * 1.1 + vec2(0.0, t)), fbm(p * 1.1 + vec2(5.2, 1.3) - t * 0.8));
@@ -453,7 +453,7 @@ export function createAmbientField(canvas, options = {}) {
       if (i === 1) target = Math.min(1, 0.3 * target + 2.5 * Math.max(0, target - avg[i]));
       const k = target > audio[i] ? 1 - Math.exp(-dt / 0.06) : 1 - Math.exp(-dt / 0.6);
       audio[i] += (target - audio[i]) * k;
-      calm[i] += (audio[i] - calm[i]) * (1 - Math.exp(-dt / 0.35));
+      calm[i] += (audio[i] * 0.4 - calm[i]) * (1 - Math.exp(-dt / 0.35));
     }
     drift += dt * calm[1] * 0.015;
     const rawBands = bandSource && style === "pixel" ? bandSource() : null;
@@ -489,9 +489,10 @@ export function createAmbientField(canvas, options = {}) {
     gl.uniform1f(U.uStrength, strength);
     gl.uniform4fv(U.uTrail, trail);
     gl.uniform1fv(U.uAge, ages);
+    const soft = style === "smoke" || style === "liquid";
     gl.uniform2f(U.uPointer, pointer.x, pointer.y);
-    gl.uniform1f(U.uPointerOn, still ? 0 : pointer.on);
-    gl.uniform3fv(U.uAudio, still ? zeros3 : style === "smoke" ? calm : audio);
+    gl.uniform1f(U.uPointerOn, still ? 0 : pointer.on * (soft ? 0.35 : 1));
+    gl.uniform3fv(U.uAudio, still ? zeros3 : soft ? calm : audio);
     if (U.uDrift) gl.uniform1f(U.uDrift, still ? 0 : drift);
     if (U.uBands) gl.uniform1fv(U.uBands, still ? zerosBands : bands);
     if (U.uCell) gl.uniform1f(U.uCell, 6.0);
