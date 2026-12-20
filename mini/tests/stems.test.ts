@@ -42,3 +42,12 @@ it("keeps prompts and voice selection in the fragment and sends game music to Mu
   expect(url.search).toBe("");
   expect(url.hash).toBe("#/library/speech?prompt=Hey+%26+hi%3F&voice=af_heart");
 });
+
+it("links center and sides to a saved sound and includes them in the music library", async () => {
+  const [source] = await splitFile(new File(["audio"], "source.wav"), new AbortController().signal, () => {});
+  const { job_id } = await api.separateSound("mirli-stereo", source.id);
+  await vi.waitFor(async () => expect((await api.getJob(job_id)).status).toBe("done"));
+  const children = await api.listSounds({ parent_id: source.id, models: ["browser-htdemucs"] });
+  expect(children.total).toBe(2);
+  expect(children.items.every(item => item.model === "mirli-stereo" && item.parent_id === source.id)).toBe(true);
+});

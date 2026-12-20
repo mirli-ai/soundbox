@@ -37,6 +37,7 @@ export function StemPickerDialog({
   title = "Split into stems",
   description,
   stems = COMMON_STEM_NAMES,
+  allowStereo = false,
   confirmLabel = "Split",
   busy = false,
   onConfirm,
@@ -52,13 +53,17 @@ export function StemPickerDialog({
   stems?: string[];
   confirmLabel?: string;
   busy?: boolean;
-  onConfirm: (selection: StemSelection) => void;
+  allowStereo?: boolean;
+  onConfirm: (selection: StemSelection, stereo?: boolean) => void;
   /** A second way to finish with the same answers, for a surface with two
    *  destinations: the sound page splits into the library, or splits and
    *  lays the stems out in the studio. Shown only when both are given. */
   secondaryLabel?: string;
   onSecondary?: (selection: StemSelection) => void;
 }) {
+  const [research, setResearch] = useState(false);
+  const [rights, setRights] = useState(false);
+  const stereo = allowStereo && !research;
   const [picked, setPicked] = useState<string[]>(stems);
   const [rest, setRest] = useState<"discard" | "merge">("discard");
 
@@ -66,6 +71,8 @@ export function StemPickerDialog({
   // time's choice would silently throw away three stems on the next split.
   useEffect(() => {
     if (open) {
+      setResearch(false);
+      setRights(false);
       setPicked(stems);
       setRest("discard");
     }
@@ -77,16 +84,29 @@ export function StemPickerDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
+          <DialogDescription>{stereo
+            ? "Separate the center and sides locally. Vocals, drums and bass may share the center. Both tracks are saved in your library."
+            : description}</DialogDescription>
         </DialogHeader>
 
-        <StemChoice
+        {allowStereo && (
+          <div className="flex flex-wrap gap-2">
+            <Button variant={stereo ? "default" : "outline"} aria-pressed={stereo} disabled={busy} onClick={() => setResearch(false)}>Center &amp; sides</Button>
+            <Button variant={research ? "default" : "outline"} aria-pressed={research} disabled={busy} onClick={() => setResearch(true)}>HTDemucs · Research only</Button>
+          </div>
+        )}
+        {stereo ? (
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-0.5 size-4 shrink-0" checked={rights} disabled={busy} onChange={e => setRights(e.target.checked)} />
+            I have permission to process this recording and use the resulting stems.
+          </label>
+        ) : <StemChoice
           stems={stems}
           picked={picked}
           onPicked={setPicked}
           rest={rest}
           onRest={setRest}
-        />
+        />}
 
         <DialogFooter>
           <Button variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>
@@ -102,8 +122,8 @@ export function StemPickerDialog({
             </Button>
           )}
           <Button
-            disabled={busy || picked.length === 0}
-            onClick={() => onConfirm(toSelection(picked, rest, stems))}
+            disabled={busy || (stereo ? !rights : picked.length === 0)}
+            onClick={() => onConfirm(toSelection(picked, rest, stems), stereo)}
           >
             {busy && <Loader2Icon className="animate-spin" />}
             {busy ? <LoadingVerb /> : confirmLabel}

@@ -1,6 +1,6 @@
 import { count, rememberExample } from "./telemetry";
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SiteTrackList, SiteTrackRow, type SiteTrack } from "@/components/site/site-tracks";
@@ -25,7 +25,7 @@ import { usePrefillStore } from "@/lib/generate-store";
 import { usePlayerStore, type PlayerSound } from "@/lib/player-store";
 import { preferredModel } from "@/lib/session-store";
 import { formatDuration } from "@/lib/format";
-import { SparklesIcon } from "@/lib/icons";
+import { ScissorsIcon, SparklesIcon } from "@/lib/icons";
 
 interface Example extends SiteTrack {
   category: LibraryCategory;
@@ -175,10 +175,16 @@ function PreviewList({ items, reuse, available }: {
           else if (playing === item.id) player.stop(item.id);
           else player.playAt(sound, player.position >= sound.duration_s ? 0 : player.position);
         }}
-        actions={<Button size="sm" variant="outline" onClick={() => reuse(item)} disabled={!available(item)}
+        actions={<>
+          {item.category === "music" && <Button size="sm" variant="ghost" asChild>
+            <Link to={"/stem-splitter?track=" + encodeURIComponent(item.id)} aria-label={"Split stems for " + item.title} title="Split stems">
+              <ScissorsIcon /><span className="hidden lg:inline">Split stems</span>
+            </Link>
+          </Button>}
+          <Button size="sm" variant="outline" onClick={() => reuse(item)} disabled={!available(item)}
           title={available(item) ? "Use prompt" : "No compatible browser model"} aria-label={"Use prompt for " + item.title}>
           <SparklesIcon /><span className="hidden sm:inline">Use prompt</span>
-        </Button>}
+        </Button></>}
       />)}
     </SiteTrackList>
   </>;

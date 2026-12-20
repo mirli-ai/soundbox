@@ -18,6 +18,7 @@ import type { Project, GenerateRequest, SpeakRequest, Job, MirliApi, Model, Mode
 import { DESKTOP_CAPABILITIES } from "../../app/src/lib/api";
 import { mockApi } from "../../app/src/lib/mock";
 import { HTDEMUCS } from "mirli.js/audio";
+import { drawCover, imageStatus } from "./cover";
 import { confirmModel } from "./model-consent";
 import { splitAudio } from "./split-audio";
 import { toast } from "sonner";
@@ -332,6 +333,20 @@ export const separator: Model = {
 };
 
 const own: Partial<MirliApi> = {
+  async getImageStatus() {
+    return imageStatus(await hasWebGpu());
+  },
+  async generateSoundArtwork(id) {
+    await ready();
+    if (!await hasWebGpu()) throw new Error("Cover generation requires WebGPU.");
+    const artwork = await drawCover(findSound(id));
+    const sound = findSound(id);
+    if (sound.deleted_at) throw new Error("This sound is in the trash.");
+    const next = { ...sound, artwork };
+    await updateSong(next);
+    sound.artwork = artwork;
+    return next;
+  },
   async getCapabilities() {
     return CAPABILITIES;
   },
@@ -397,15 +412,16 @@ const own: Partial<MirliApi> = {
   },
 
   async separateSound(modelId, sourceSoundId, stems) {
-    if (modelId !== separator.id) throw new Error("Unsupported separator");
+    const stereo = modelId === "mirli-stereo";
+    if (!stereo && modelId !== separator.id) throw new Error("Unsupported separator");
     await ready();
     const source = findSound(sourceSoundId);
-    await confirmModel(separator);
+    if (!stereo) await confirmModel(separator);
     metric("render_start", "split", modelId);
     const job = newJob("separate", { model: modelId, source_sound_id: source.id, stems });
     const signal = aborts.get(job.id)!.signal;
     update(job.id, { status: "running", phase: "loading" });
-    void splitAudio(source.file, stems ?? { keep: [], rest: "discard" }, signal,
+    void splitAudio(source.file, stereo ? "stereo" : stems ?? { keep: [], rest: "discard" }, signal,
       progress => update(job.id, { phase: "generating", progress }))
       .then(parts => {
         signal.throwIfAborted();
@@ -470,7 +486,8 @@ const own: Partial<MirliApi> = {
   },
   async listSounds(query?: SoundQuery) {
     await ready();
-    let items = sounds.filter(s => !s.deleted_at && (!query?.models || query.models.includes(s.model)));
+    let items = sounds.filter(s => !s.deleted_at && (!query?.models || query.models.includes(s.model) ||
+      (s.model === "mirli-stereo" && query.models.includes(separator.id))));
     if (query?.model) items = items.filter(s => s.model === query.model);
     if (query?.tag) items = items.filter(s => s.tags.includes(query.tag!));
     if (query?.project_id) items = items.filter(s => s.project_id === query.project_id);

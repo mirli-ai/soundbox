@@ -8,6 +8,9 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Split saved sounds from the list or detail page. Stereo recordings can be separated into center and sides without a model.
+- Draw a cover on demand in WebGPU browsers with Chitra Tiny. The first use loads about 833 MB.
+
 - Browse all 135 sound effect collections in Mirli Web. Use a library prompt with Stable Audio on WebGPU or choose Synth FX for nine synthesized effects.
 
 - Mirli Web asks you to confirm input rights and review model terms before first use, and checks permission for each track you split.

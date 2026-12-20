@@ -12,6 +12,7 @@ import {
   FolderIcon,
   FolderOpenIcon,
   Maximize2Icon,
+  ImageIcon,
   MicIcon,
   MoreHorizontalIcon,
   PencilIcon,
@@ -64,6 +65,8 @@ import {
   useSettings,
   useUpdateSound,
   useCan,
+  useImageStatus,
+  useSoundArtwork,
 } from "@/lib/queries";
 import { api } from "@/lib/api";
 import { usePlayerStore } from "@/lib/player-store";
@@ -104,6 +107,15 @@ interface SoundCardProps {
 /** How recent a sound has to be, when its row first mounts, to count as one
  *  that has just arrived rather than one the page is merely listing. */
 const FRESH_MS = 20_000;
+
+function BrowserArtworkAction({ sound }: { sound: Sound }) {
+  const artwork = useSoundArtwork();
+  const status = useImageStatus();
+  if (!status.data?.ready) return null;
+  return <DropdownMenuItem disabled={artwork.isPending} onClick={() => artwork.mutate(sound.id)}>
+    <ImageIcon />{sound.artwork ? "Redraw cover" : "Draw cover"}
+  </DropdownMenuItem>;
+}
 
 export function SoundCard({
   sound,
@@ -174,7 +186,7 @@ export function SoundCard({
   const sepModel = models?.find((e) => e.task === "sep");
   // A derived sound — a stem, a split half, an edit — has already been
   // taken apart as far as it goes, so it only ever opens whole.
-  const splittable = Boolean(sepModel) && sound.parent_id == null;
+  const splittable = Boolean(sepModel) && sound.parent_id == null && sound.model !== "mirli-stereo";
   const canExtend = Boolean(onEdit) && Boolean(models?.some((m) => m.task === "gen" && m.supports.extend));
   const canCover = Boolean(onEdit) && Boolean(models?.some((m) => m.task === "gen" && m.supports.cover));
   const [projectMenuOpen, setProjectMenuOpen] = useState(false);
@@ -320,10 +332,11 @@ export function SoundCard({
       onOpenChange={setStemPicker}
       busy={separating}
       description={can.browser_only ? sepModel.description : `Each stem you keep becomes its own sound in the library, under “${sound.name}”.`}
-      onConfirm={(stems) => {
+      allowStereo={can.browser_only && sound.channels === 2}
+      onConfirm={(stems, stereo) => {
         setSeparating(true);
         separate.mutate(
-          { modelId: sepModel.id, sourceSoundId: sound.id, stems },
+          { modelId: stereo ? "mirli-stereo" : sepModel.id, sourceSoundId: sound.id, stems: stereo ? null : stems },
           {
             onSuccess: ({ job_id }) => {
               const stop = api.subscribeJob(job_id, (job) => {
@@ -503,6 +516,7 @@ export function SoundCard({
                   Open full page
                 </Link>
               </DropdownMenuItem>
+              {can.browser_only && <BrowserArtworkAction sound={sound} />}
               {webEvents.share && sound.prompt.trim() && sound.model !== "browser-htdemucs" && (
                 <DropdownMenuItem onSelect={() => webEvents.share?.(sound)}>
                   <SendIcon /> Share prompt with Mirli…
@@ -607,6 +621,7 @@ export function SoundCard({
       <TooltipContent className="@4xl:hidden">{label}</TooltipContent>
     </Tooltip>
   );
+  const splitAction = can.browser_only && splittable && quickAction("split", "Split stems", <ScissorsIcon />, splitStems, separating);
   const quickActions = (
     <>
       {!can.browser_only && quickAction("studio", "Open in Studio", <SlidersHorizontalIcon />, startStudio, opening)}
@@ -693,6 +708,7 @@ export function SoundCard({
             </Tooltip>
           )}
 
+          {splitAction}
           {actions}
         </div>
     </>
@@ -792,6 +808,7 @@ export function SoundCard({
         <div className="flex items-center gap-0.5">
           {/* On a phone-width list the name needs the room; the same three
               actions head the ··· menu. */}
+          {splitAction}
           <span className="hidden @xl:contents">{quickActions}</span>
           {actions}
         </div>
