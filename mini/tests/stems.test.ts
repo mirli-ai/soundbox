@@ -4,6 +4,7 @@ import { countsAllowed, shareOnce } from "../src/telemetry";
 import { sampleKind } from "../../app/src/content/sfx/game-music";
 import { creatorHref } from "../../app/src/lib/marketing-links";
 
+vi.mock("../src/model-consent", () => ({ confirmModel: async () => {} }));
 vi.mock("../../app/src/lib/api", () => ({ DESKTOP_CAPABILITIES: {} }));
 vi.mock("../../app/src/lib/mock", () => ({ mockApi: {} }));
 const save = vi.hoisted(() => vi.fn(async () => {}));

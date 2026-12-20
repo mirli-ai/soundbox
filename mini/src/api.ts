@@ -18,6 +18,7 @@ import type { Project, GenerateRequest, SpeakRequest, Job, MirliApi, Model, Mode
 import { DESKTOP_CAPABILITIES } from "../../app/src/lib/api";
 import { mockApi } from "../../app/src/lib/mock";
 import { HTDEMUCS } from "mirli.js/audio";
+import { confirmModel } from "./model-consent";
 import { splitAudio } from "./split-audio";
 import { toast } from "sonner";
 
@@ -341,9 +342,11 @@ const own: Partial<MirliApi> = {
   },
   async downloadModel(id) {
     if (!isWebGpuModel(id)) throw new Error(IN_THE_APP);
+    await confirmModel(asModel(id));
     return { job_id: download(id) };
   },
   async loadModel(id) {
+    await confirmModel(asModel(id));
     const start = performance.now();
     metric("model_load", "cached", id);
     try {
@@ -365,6 +368,7 @@ const own: Partial<MirliApi> = {
   },
   async clearModelDownloadFailure() {},
   async selfTestModel(id): Promise<ModelSelfTest> {
+    await confirmModel(asModel(id));
     const r = await selfTestWebGpuModel(id);
     return { model: id, ok: r.ok, device: asModel(id).task === "tts" ? "Browser" : "WebGPU", elapsed_s: r.elapsedS, rendered_s: r.renderedS, error: r.error };
   },
@@ -382,11 +386,13 @@ const own: Partial<MirliApi> = {
     if (!model || req.lines.some(line => line.voice_id && !(model.runtime === "phonon" && line.voice_id === "phonon-default") && !model.model.voice_ids.includes(line.voice_id))) throw new Error(IN_THE_APP);
     const prompt = req.lines.map(line => line.text.trim()).join(" ").trim();
     if (!prompt) throw new Error("Enter some text to read.");
+    await confirmModel(asModel(model.id));
     return { job_id: render({ model: model.id, prompt, duration_s: 0, seed: req.seed, track_name: req.name, tags: req.tags, project_id: req.project_id }, req) };
   },
   async generate(req) {
     if (!isWebGpuModel(req.model)) throw new Error(IN_THE_APP);
     if (req.edit) throw new Error(IN_THE_APP);
+    await confirmModel(asModel(req.model));
     return { job_id: render(req) };
   },
 
@@ -394,6 +400,7 @@ const own: Partial<MirliApi> = {
     if (modelId !== separator.id) throw new Error("Unsupported separator");
     await ready();
     const source = findSound(sourceSoundId);
+    await confirmModel(separator);
     metric("render_start", "split", modelId);
     const job = newJob("separate", { model: modelId, source_sound_id: source.id, stems });
     const signal = aborts.get(job.id)!.signal;

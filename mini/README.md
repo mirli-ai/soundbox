@@ -13,6 +13,14 @@ Run `npm test -w mini` for offline tests. No model weights are bundled.
 The free splitter uses stereo placement. HTDemucs is separate, experimental
 and limited to scientific use per the weight provider.
 
+## Rights acknowledgment
+
+Mirli claims no ownership of user inputs or outputs. Users confirm rights to
+their inputs and accept each model’s terms before first use in a page session.
+Imported tracks and scientific separation each require separate confirmation.
+Nothing about these choices is sent to the metrics collector. The checkboxes
+are local safeguards and do not create a server-side record of consent.
+
 ## Usage counts
 
 The public website tracks installer and web entry clicks through its existing

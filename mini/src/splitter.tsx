@@ -8,6 +8,7 @@ import { usePlayerStore } from "@/lib/player-store";
 import { splitFile, type Sound } from "./api";
 
 export default function Splitter() {
+  const [rights, setRights] = useState(false);
   const [file, setFile] = useState<File>();
   const [progress, setProgress] = useState<number>();
   const [error, setError] = useState("");
@@ -18,7 +19,7 @@ export default function Splitter() {
   useEffect(() => () => controller.current?.abort(), []);
 
   async function split() {
-    if (!file || controller.current) return;
+    if (!file || !rights || controller.current) return;
     const abort = new AbortController();
     controller.current = abort;
     setError("");
@@ -47,13 +48,20 @@ export default function Splitter() {
         const next = e.target.files?.[0];
         const tooLarge = next && next.size > 150000000;
         setError(tooLarge ? "Choose a file under 150 MB." : "");
+        setRights(false);
         setFile(tooLarge ? undefined : next);
         setResults([]);
       }} />
+      <label className="flex items-start gap-3 text-sm">
+        <input className="mt-0.5 size-4 shrink-0" type="checkbox" checked={rights} disabled={!file || busy}
+          onChange={e => setRights(e.target.checked)} />
+        <span>I have permission to process this recording and use the resulting stems.</span>
+      </label>
+      <p className="text-muted-foreground text-xs">Mirli claims no ownership of your audio. Splitting a recording grants no new rights.</p>
       {busy && <progress aria-label="Splitting audio" className="w-full" value={progress} max={1} />}
       {error && <p role="alert" className="text-destructive text-sm">{error}</p>}
       <div className="flex items-center gap-3">
-        <Button type="submit" disabled={!file || busy}><ScissorsIcon />{busy ? "Splitting…" : "Split track"}</Button>
+        <Button type="submit" disabled={!file || !rights || busy}><ScissorsIcon />{busy ? "Splitting…" : "Split track"}</Button>
         {busy && <Button type="button" variant="ghost" onClick={() => controller.current?.abort()}>Cancel</Button>}
       </div>
     </form>

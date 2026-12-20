@@ -629,7 +629,10 @@ export function useInstallSkills() {
 
 /** Nothing fails silently — every mutation surfaces its error as a toast. */
 function fail(action: string) {
-  return (err: unknown) => toast.error(action, { description: errorMessage(err) });
+  return (err: unknown) => {
+    if (err instanceof DOMException && err.name === "AbortError") return;
+    toast.error(action, { description: errorMessage(err) });
+  };
 }
 
 export function useGenerate() {

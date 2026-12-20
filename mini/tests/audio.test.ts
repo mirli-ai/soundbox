@@ -4,6 +4,7 @@ import { renderBrowserAudio, WEBGPU_SPECS } from "../src/webgpu-models";
 import { stereo, timestep } from "mirli-test/stable-audio";
 import { cachedFileBytes, base, files } from "mirli-test/browser-files";
 
+vi.mock("../src/model-consent", () => ({ confirmModel: async () => {} }));
 vi.mock("../../app/src/lib/api", () => ({ DESKTOP_CAPABILITIES: {} }));
 vi.mock("../../app/src/lib/mock", () => ({ mockApi: {} }));
 vi.mock("../src/song-store", () => ({ loadSongs: async () => [], saveSong: async () => {} }));

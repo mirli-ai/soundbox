@@ -11,7 +11,13 @@ export {
 export const WEBGPU_SPECS = models.map(spec => ({
   ...spec,
   model: {
-    ...spec.model, browser_bytes: spec.downloadBytes, hf_repo: spec.repo, gated: false, params: [], extras: [],
+    ...spec.model,
+    license: spec.id === "webgpu-stable-audio-open-small"
+      ? { ...spec.model.license, url: import.meta.env.BASE_URL + "stability-license.txt" }
+      : spec.id === "webgpu-ace-step-1.5-turbo"
+        ? { ...spec.model.license, commercial: "conditional" as const }
+        : spec.model.license,
+    browser_bytes: spec.downloadBytes, hf_repo: spec.repo, gated: false, params: [], extras: [],
     provider: "local", metered: false, downloadable: true, installed_deps: true, avg_duration_s: null,
   } satisfies Omit<Model, "status" | "active_job_id">,
 }));

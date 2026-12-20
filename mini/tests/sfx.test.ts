@@ -1,6 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { api } from "../src/api";
 
+vi.mock("../src/model-consent", () => ({ confirmModel: async () => {} }));
 vi.mock("../../app/src/lib/api", () => ({ DESKTOP_CAPABILITIES: {} }));
 vi.mock("../../app/src/lib/mock", () => ({ mockApi: {} }));
 vi.mock("../src/song-store", () => ({ loadSongs: async () => [], saveSong: async () => {} }));

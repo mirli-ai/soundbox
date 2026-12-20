@@ -17,10 +17,11 @@ if (sharing) webEvents.share = ({ prompt, model, file }) =>
 export function PrivacyMenu() {
   const [enabled, setEnabled] = useState(countsAllowed);
   const submission = useReview(s => s.submission);
+  const [permission, setPermission] = useState(false);
   const [busy, setBusy] = useState(false);
-  const close = () => useReview.setState({ submission: undefined });
+  const close = () => { setPermission(false); useReview.setState({ submission: undefined }); };
   async function send() {
-    if (!submission || busy) return;
+    if (!submission || busy || !permission) return;
     setBusy(true);
     try {
       if (!await shareOnce(submission.model, submission.prompt, submission.downloaded)) throw new Error();
@@ -60,9 +61,13 @@ export function PrivacyMenu() {
         <pre className="bg-muted max-h-52 overflow-auto rounded-md p-3 text-sm whitespace-pre-wrap break-all">{submission.prompt}</pre>
         <p className="text-sm">Model · {submission.model}<br />Export requested in this tab · {submission.downloaded ? "Yes" : "No"}</p>
         {submission.prompt.length > 4000 && <p>Only prompts up to 4,000 characters can be shared.</p>}
+        <label className="flex items-start gap-3 text-sm">
+          <input type="checkbox" className="mt-0.5 size-4 shrink-0" checked={permission} onChange={e => setPermission(e.target.checked)} />
+          <span>I have permission to share this text with Mirli for review.</span>
+        </label>
         <DialogFooter>
           <Button variant="outline" disabled={busy} onClick={close}>Cancel</Button>
-          <Button disabled={busy || submission.prompt.length > 4000} onClick={send}>Share once</Button>
+          <Button disabled={!permission || busy || submission.prompt.length > 4000} onClick={send}>Share once</Button>
         </DialogFooter>
       </DialogContent>}
     </Dialog>

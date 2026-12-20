@@ -16,6 +16,7 @@ import { libraryRoutes } from "@/library-routes";
 import { usePrefillStore } from "@/lib/generate-store";
 import { useCan } from "@/lib/queries";
 import { cloudWaitlistHref } from "@/lib/marketing-links";
+import { ModelReview } from "./model-review";
 import { PrivacyMenu } from "./privacy";
 import { count, rememberExample } from "./telemetry";
 import { hasWebGpu, WEBGPU_SPECS, KOKORO } from "./webgpu-models";
@@ -153,6 +154,7 @@ createRoot(document.getElementById("root")!).render(
         <TooltipProvider>
           <HashRouter>
             <Shell />
+            <ModelReview />
           </HashRouter>
           <Toaster position="bottom-right" closeButton />
         </TooltipProvider>
