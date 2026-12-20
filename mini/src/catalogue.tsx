@@ -7,7 +7,12 @@ import { SiteTrackList, SiteTrackRow, type SiteTrack } from "@/components/site/s
 import { sampleQueue } from "@/components/sfx/sample-list";
 import { SFX_CATEGORIES } from "@/content/sfx/categories";
 import { gameMusic } from "@/content/sfx/game-music";
-import { isPublished } from "@/content/sfx/types";
+import { Combobox } from "@/components/ui/combobox";
+import {
+  LIBRARY, LIBRARY_CATEGORIES, LICENCE_PATH, libraryCategoryLabel, libraryCover,
+  libraryFileUrl, librarySubName, useLibraryList, type LibrarySubcategory,
+} from "@/content/sfx/library";
+import { coverThumb, isPublished } from "@/content/sfx/types";
 import { KOKORO_CLIPS } from "@/content/voices/kokoro";
 import { stockPortrait } from "@/lib/stock-voices";
 import { VOICE_CLIPS } from "@/content/voices/clips";
@@ -41,7 +46,47 @@ const effects: Example[] = SFX_CATEGORIES.filter(isPublished).flatMap(c =>
     }))),
 );
 
+const shelves = LIBRARY_CATEGORIES.flatMap(({ category, subcategories }) =>
+  subcategories.map(sub => ({
+    value: sub.list, label: librarySubName(sub), group: libraryCategoryLabel(category),
+    hint: String(sub.count), category, sub,
+  })),
+);
+const options = [{ value: "featured", label: "Featured effects", hint: String(effects.length) }, ...shelves];
+
+function LibraryShelf({ sub, category }: { sub: LibrarySubcategory; category: string }) {
+  const state = useLibraryList(sub);
+  if (state.status === "loading") return <p role="status">Loading sounds…</p>;
+  if (state.status === "error") return <p role="alert">Could not load this collection. Try another or <a
+    href="https://mirli.app/sfx/library/" className="underline" target="_blank" rel="noreferrer">open the library</a>.</p>;
+  const cover = coverThumb(libraryCover(category, sub.slug));
+  return <Examples items={state.items.map(item => ({
+    id: "mirli-library-" + item.id, category: "sfx", title: item.title, prompt: item.prompt,
+    genre: librarySubName(sub), modelLabel: "Mirli Library", sub: libraryCategoryLabel(category),
+    durationS: item.duration_s, url: libraryFileUrl(item.key),
+    tile: <img src={cover} alt="" loading="lazy" className="size-full object-cover" />,
+  }))} />;
+}
+
+function EffectLibrary() {
+  const [selection, setSelection] = useState("featured");
+  const shelf = shelves.find(s => s.value === selection);
+  return <div className="grid min-w-0 gap-3">
+    <div className="flex flex-wrap items-center gap-3">
+      <Combobox aria-label="Browse sound effects" options={options} value={selection} onChange={setSelection}
+        searchPlaceholder="Find a collection" className="w-full sm:w-64" />
+      <span className="text-muted-foreground text-xs">{LIBRARY.count.toLocaleString("en-US")} effects in {shelves.length} collections</span>
+      <a href={"https://mirli.app" + LICENCE_PATH + "/"} target="_blank" rel="noreferrer" className="text-muted-foreground text-xs underline">Sound licence</a>
+    </div>
+    {shelf ? <LibraryShelf key={selection} sub={shelf.sub} category={shelf.category} /> : <Examples items={effects} />}
+  </div>;
+}
+
 export default function Catalogue({ category }: { category?: LibraryCategory }) {
+  return category === "sfx" ? <EffectLibrary /> : <CatalogueExamples category={category} />;
+}
+
+function CatalogueExamples({ category }: { category?: LibraryCategory }) {
   const music = useMusicItems();
   const voices = clipQueue(speechClips, useVoiceManifest());
   const all: Example[] = [
@@ -67,6 +112,8 @@ function Examples({ items }: { items: Example[] }) {
   const model = models?.find(m => m.id === id);
   const navigate = useNavigate();
   const target = (item: Example) => {
+    // A preset synth cannot recreate arbitrary field recordings from library prompts.
+    if (item.category === "sfx") return models?.find(m => m.id === "webgpu-stable-audio-open-small");
     if (item.voiceId) return models?.find(m => m.voice_ids.includes(item.voiceId!));
     return model?.category === item.category ? model :
       preferredModel((models ?? []).filter(m => m.category === item.category));

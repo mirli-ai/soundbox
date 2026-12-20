@@ -1,4 +1,5 @@
 /** Public site navigation. The mobile sheet keeps every destination in prerendered HTML. */
+import { SitePanelSurface } from "@/components/site/site-frame";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useEffect, useState } from "react";
@@ -135,7 +136,7 @@ function GroupMenu({ group, active }: { group: NavGroup; active: boolean }) {
   );
 }
 
-export function SiteHeader({ tools, crumbs }: { tools?: React.ReactNode; crumbs?: React.ReactNode }) {
+export function SiteHeader({ tools }: { tools?: React.ReactNode }) {
   const { pathname: fullPath } = useLocation();
   const pathname = splitLocale(fullPath).path;
   const m = useMessages();
@@ -168,7 +169,7 @@ export function SiteHeader({ tools, crumbs }: { tools?: React.ReactNode; crumbs?
 
   return (
     <>
-      <header className="border-border bg-background/95 sticky top-0 z-50 border-b backdrop-blur md:mx-2 md:mt-2 md:rounded-xl md:border-0 md:ring-1 md:ring-border">
+      <SitePanelSurface as="header" className="border-border sticky top-0 z-50 border-b md:mx-2 md:mt-2 md:border-0">
         <div className="mx-auto flex h-14 w-full max-w-screen-2xl items-center justify-between gap-4 px-4">
           <Link
             to="/"
@@ -214,12 +215,9 @@ export function SiteHeader({ tools, crumbs }: { tools?: React.ReactNode; crumbs?
             </Button>
           </div>
         </div>
-        {!sheet && crumbs}
-      </header>
+      </SitePanelSurface>
 
-      {/* The phone menu: the same groups, stacked, over the page. Outside the
-          header, whose backdrop blur would otherwise make it the box a fixed
-          child is positioned in, squashing the sheet to the header's height. */}
+      {/* The phone menu: the same groups, stacked, over the page. Outside the header. */}
       <div
         id="nav-sheet"
         hidden={!sheet}

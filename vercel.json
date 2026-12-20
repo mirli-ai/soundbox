@@ -6,10 +6,8 @@
   "outputDirectory": "site/dist",
   "ignoreCommand": "git diff --quiet HEAD^ HEAD -- api site mini app/src docs README.md package-lock.json vercel.json",
   "trailingSlash": true,
-  "rewrites": [
-    { "source": "/", "has": [{ "type": "host", "value": "web.mirli.app" }], "destination": "/mini/index.html" }
-  ],
   "redirects": [
+    { "source": "/", "has": [{ "type": "host", "value": "web.mirli.app" }], "destination": "https://mirli.app/mini/", "permanent": false },
     { "source": "/beach/", "destination": "/crescent-bay/", "permanent": true },
     { "source": "/voices/cast/", "destination": "/voices/#cast", "permanent": true },
     {

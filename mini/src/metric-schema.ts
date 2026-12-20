@@ -23,6 +23,6 @@ export const metrics = {
 } satisfies Record<string, string[]>;
 export type Metric = keyof typeof metrics;
 export function validMetric(event: string, model: string, detail: string): boolean {
-  return Object.hasOwn(metrics, event) && modelIds.some(id => id === model) &&
+  return Object.prototype.hasOwnProperty.call(metrics, event) && modelIds.some(id => id === model) &&
     metrics[event as Metric].includes(detail);
 }

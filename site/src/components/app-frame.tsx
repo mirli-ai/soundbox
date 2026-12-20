@@ -8,7 +8,7 @@ import { ThemeDialog } from "@/components/theme-dialog";
 import { preferBackground } from "@/lib/ui-prefs";
 
 import type { LibrarySoundPageData } from "@/content/sfx/library";
-import { SitePanelBar, SitePanel, type Crumb } from "@/components/site/site-frame";
+import { SitePanelBar, SitePanelBarContext, SitePanel, type Crumb } from "@/components/site/site-frame";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   DropdownMenu,
@@ -215,13 +215,15 @@ export function AppFrame({ children }: { children: ReactNode }) {
     : "var(--site-dock-live, 0px)";
   return (
     <TooltipProvider delayDuration={200}>
-      <div style={{ "--site-dock": dock, "--site-chrome": crumbs ? "7.5rem" : "5rem" } as CSSProperties} className="contents">
+      <div style={{ "--site-dock": dock, "--site-chrome": "5rem" } as CSSProperties} className="contents">
       {/* The flat ground, under the moving one: what a browser without WebGL
           (or with the background turned off) sees between the panels. */}
       <div aria-hidden="true" className="fixed inset-0 -z-20 bg-(--ambient-ground)" />
       <AmbientBackground />
-      <SiteHeader crumbs={crumbs} tools={<><LanguageButton /><ThemeButton /></>} />
-      <div className="md:p-2 md:pb-[calc(var(--site-dock)+0.5rem)]">{children}</div>
+      <SiteHeader tools={<><LanguageButton /><ThemeButton /></>} />
+      <SitePanelBarContext.Provider value={crumbs}>
+        <div className="md:p-2 md:pb-[calc(var(--site-dock)+0.5rem)]">{children}</div>
+      </SitePanelBarContext.Provider>
       </div>
     </TooltipProvider>
   );

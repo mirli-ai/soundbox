@@ -8,6 +8,8 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Browse all 135 sound effect collections in Mirli Web. Use a library prompt with Stable Audio on WebGPU or choose Synth FX for nine synthesized effects.
+
 - Mirli Web asks you to confirm input rights and review model terms before first use, and checks permission for each track you split.
 - The website links examples to the browser creator. Explore Mirli’s sample project, try a stock voice or split local stereo audio into center and sides for free.
 - The browser creator has a privacy control for aggregate counts and an optional one-time prompt review flow. Smoke and Liquid respond more gently to sound and pointer movement.
@@ -21,6 +23,10 @@ to follow [Semantic Versioning](https://semver.org/).
 - Sharing Crescent Bay now shows a wide preview of the beach and radio, with a description for screen readers.
 
 - Explore Crescent Bay at `/crescent-bay/`, an interactive radio demo with music, voices and beach sounds made in Mirli. Preview individual clips in the sound library or tune in to Surf Club and Mirli Mix. Hide the bottom menu with its chevron and bring it back in Settings. The beach adjusts rendering to your device and keeps the radio usable without WebGL.
+
+### Fixed
+
+- Opening web.mirli.app takes you to the same browser library as the website’s Create link. Breadcrumbs now sit inside the page panel below the navigation.
 
 ## [0.11.0] - 2026-12-17
 
