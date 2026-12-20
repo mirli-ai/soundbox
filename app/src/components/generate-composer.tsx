@@ -240,6 +240,8 @@ export function GenerateComposer({
 
   /** A read, not a generation. Drives the wording and which pills exist. */
   const isTts = model?.task === "tts";
+  const isSynth = model?.id === "mirli-synth-fx";
+  const stableAudio = isSynth ? models?.find(m => m.id === "webgpu-stable-audio-open-small") : undefined;
 
   /** Categories with at least one model, in the fixed display order. */
   const availableCategories = useMemo(() => {
@@ -430,6 +432,17 @@ export function GenerateComposer({
           onChange({ modelId: id });
         }} />
       )}
+      {isSynth && (
+        <p id="synth-scope" className="text-muted-foreground px-1 text-xs leading-relaxed">
+          Matches your prompt to one of nine effects.{" "}
+          {stableAudio ? (
+            <button type="button" className="text-foreground underline underline-offset-2"
+              onClick={() => onChange({ modelId: stableAudio.id })}>
+              Switch to Stable Audio for other sounds
+            </button>
+          ) : "Other sounds need a WebGPU browser or Mirli Desktop."}
+        </p>
+      )}
       {/* One textarea for both tasks, relabelled — not two. It carries the
           autofocus, the Ctrl/Cmd+Enter hint and the id that "reuse these
           settings" focuses, and a second copy would have to keep all of that
@@ -445,11 +458,13 @@ export function GenerateComposer({
           placeholder={
             isTts
               ? "What should this voice say?"
-              : "heavy wooden door slam, dry room, close mic"
+              : isSynth
+                ? "Try a bright chime, deep boom or laser zap"
+                : "heavy wooden door slam, dry room, close mic"
           }
           rows={2}
           autoFocus
-          aria-describedby="composer-hint"
+          aria-describedby={isSynth ? "synth-scope composer-hint" : "composer-hint"}
           className={cn(
             "max-h-44 min-h-[3.25rem] resize-none overflow-y-auto border-transparent bg-transparent px-2.5 pt-10 pb-2 text-base leading-relaxed shadow-none placeholder:text-muted-foreground/70 focus-visible:border-transparent focus-visible:ring-0 dark:bg-transparent",
             enhance.enabled && !isTts && "pr-16",
