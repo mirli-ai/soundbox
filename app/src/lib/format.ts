@@ -1,3 +1,4 @@
+import { webEvents } from "@/lib/web-events";
 /** Small presentation helpers shared across screens. */
 
 export function formatDuration(seconds: number): string {
@@ -75,12 +76,19 @@ export async function downloadSound(
   name: string,
   format: "wav" | "mp3" | undefined,
 ): Promise<"wav" | "mp3"> {
-  const res = await fetch(soundFileUrl(file, format));
-  if (!res.ok) throw new Error(`Download failed (${res.status})`);
-  const fellBack = res.headers.get("X-Soundbox-Format-Fallback") === "wav";
-  const delivered: "wav" | "mp3" = format === "mp3" && !fellBack ? "mp3" : "wav";
-  saveBlob(await res.blob(), soundDownloadName(name, delivered));
-  return delivered;
+  try {
+    if (file.startsWith("blob:")) format = "wav";
+    const res = await fetch(soundFileUrl(file, format));
+    if (!res.ok) throw new Error(`Download failed (${res.status})`);
+    const fellBack = res.headers.get("X-Soundbox-Format-Fallback") === "wav";
+    const delivered: "wav" | "mp3" = format === "mp3" && !fellBack ? "mp3" : "wav";
+    saveBlob(await res.blob(), soundDownloadName(name, delivered));
+    webEvents.exportAudio?.(file, delivered);
+    return delivered;
+  } catch (error) {
+    webEvents.exportAudio?.(file, "error");
+    throw error;
+  }
 }
 
 /** Hand a blob to the browser (or the desktop webview) as a file download:

@@ -22,7 +22,7 @@
  * motion, where the wave is drawn once and holds still.
  */
 
-import { ArrowDownIcon, ArrowUpRightIcon, CloudIcon, StarIcon } from "@/lib/icons";
+import { ArrowDownIcon, ArrowUpRightIcon, CloudIcon, SparklesIcon, StarIcon } from "@/lib/icons";
 import {
   useEffect,
   useRef,
@@ -45,7 +45,7 @@ import {
   type Release,
   type ReleaseAsset,
 } from "@/lib/installers";
-import { cloudWaitlistHref, REPO_URL } from "@/lib/marketing-links";
+import { creatorHref, webAppHref, cloudWaitlistHref, REPO_URL } from "@/lib/marketing-links";
 import { cn } from "@/lib/utils";
 import { useLocale, useMessages } from "@/i18n/context";
 import { fmt, rich } from "@/i18n/format";
@@ -56,31 +56,27 @@ interface Repo {
   forks_count: number;
 }
 
-/** The ticker: prompts in the material / action / space shape that works. */
+/** Public starter prompts for the browser generators. */
 const PROMPTS = [
-  "heavy wooden door slamming in a stone corridor",
-  "lo-fi hip hop, dusty vinyl, 82 bpm",
-  "rain on a tin roof, distant thunder",
-  "a warm narrator, close to the mic",
-  "synthwave chorus, big gated drums",
-  "boots on wet gravel at night",
-  "glass bottle shattering on tile",
-  "old freight lift starting under load",
-];
+  ["sfx", "heavy wooden door slamming in a stone corridor"],
+  ["music", "lo-fi hip hop, dusty vinyl, 82 bpm"],
+  ["sfx", "rain on a tin roof, distant thunder"],
+  ["voice", "The last train left just before sunrise."],
+  ["music", "synthwave chorus, big gated drums"],
+  ["sfx", "boots on wet gravel at night"],
+] as const;
 
 /** What is in the installer, in order; the words are `download.proof.inside`. */
 const INSIDE = ["app", "engine", "mcp"] as const;
 
 const STYLES = `
 @keyframes dl-draw { from { stroke-dashoffset: 1 } to { stroke-dashoffset: 0 } }
-@keyframes dl-ticker { to { transform: translateX(-50%) } }
 @keyframes dl-rise { from { opacity: 0; transform: translateY(.35em); filter: blur(10px) } to { opacity: 1; transform: none; filter: blur(0) } }
 @keyframes dl-flatten { from { transform: perspective(1600px) rotateX(18deg) scale(.93) } to { transform: none } }
 @keyframes dl-shine { from { opacity: 1; transform: translateX(-160%) skewX(-20deg) } to { opacity: 1; transform: translateX(520%) skewX(-20deg) } }
 .dl-shine { opacity: 0 }
 @media (prefers-reduced-motion: no-preference) {
   .dl-pen { animation: dl-draw 1.9s cubic-bezier(.65,0,.35,1) .5s both }
-  .dl-ticker { animation: dl-ticker 60s linear infinite }
   .dl-rise { animation: dl-rise .9s cubic-bezier(.16,1,.3,1) var(--d, 0s) both }
   .dl-cta:hover .dl-shine { animation: dl-shine .8s ease-out }
   @supports (animation-timeline: view()) {
@@ -458,7 +454,7 @@ export function DownloadPage() {
       <style>{STYLES}</style>
 
       {/* ------------------------------------------------------------ hero */}
-      <section aria-labelledby="download-heading" className="relative">
+      <section data-track="download-hero" aria-labelledby="download-heading" className="relative">
         {/* One light from above, and a ruled floor fading into the dark. */}
         <div
           aria-hidden="true"
@@ -529,18 +525,9 @@ export function DownloadPage() {
                 ? fmt(m.common.downloadCta.downloadFor, { os: m.common.platforms[primary.id].short })
                 : t.hero.downloadMirli}
             </ButtonLink>
-            <ButtonLink
-              href={REPO_URL}
-              external
-              className="h-14 w-full px-7 text-base sm:w-auto"
-            >
-              <StarIcon className="size-4" aria-hidden="true" />
-              {t.star}
-              {repo ? (
-                <span className="text-muted-foreground tabular-nums">
-                  {repo.stargazers_count.toLocaleString(tag)}
-                </span>
-              ) : null}
+            <ButtonLink href={webAppHref("/create")} className="h-14 w-full px-7 text-base sm:w-auto">
+              <SparklesIcon className="size-4" aria-hidden="true" />
+              {m.home.hero.tryWeb}
             </ButtonLink>
           </div>
           <p
@@ -579,18 +566,13 @@ export function DownloadPage() {
       </section>
 
       {/* ----------------------------------------------------------- ticker */}
-      <div
-        aria-hidden="true"
-        className="border-border mt-20 overflow-hidden border-y py-3.5 sm:mt-28"
-      >
-        <div className="dl-ticker label-caps text-muted-foreground flex w-max">
-          {[...PROMPTS, ...PROMPTS].map((p, i) => (
-            <span key={i} className="flex items-center whitespace-nowrap">
-              <span className="px-6">{p}</span>
-              <span className="text-border-strong">/</span>
-            </span>
-          ))}
-        </div>
+      <div className="border-border mt-20 flex flex-wrap justify-center gap-2 border-y px-4 py-5 sm:mt-28">
+        {PROMPTS.map(([kind, prompt]) => (
+          <a key={prompt} href={creatorHref(kind, prompt)}
+            className="border-border text-muted-foreground hover:text-foreground hover:bg-muted rounded-full border px-3 py-1.5 text-sm">
+            <SparklesIcon className="me-2 inline size-3.5" />{prompt}
+          </a>
+        ))}
       </div>
 
       {/* ------------------------------------------------------- installers */}

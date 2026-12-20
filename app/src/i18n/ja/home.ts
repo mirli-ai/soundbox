@@ -8,11 +8,10 @@ const home: Messages["home"] = {
       "自分の GPU で動く、ElevenLabs と Suno の無料オープンソース代替です。AI 効果音、歌詞付きの音楽、音声合成、ボイスクローンに対応。アカウントもクレジットも不要でオフラインでも使え、Claude Code や Cursor 向けの MCP サーバーも備えています。",
   },
   hero: {
-    eyebrow: "どのカードも再生できます",
-    title: "ElevenLabs と Suno の無料オープンソース代替",
-    lede: "効果音、音楽、音声。",
-    star: "GitHub でスターする",
-    noGpu: "グラフィックボードがない場合は<cloud>Mirli Cloud のウェイトリストに登録</cloud>",
+    title: "AIで音楽・効果音・音声を作成",
+    lede: "ブラウザでオープンモデルを実行。アカウントもクレジットも不要です。",
+    tryWeb: "ブラウザで試す",
+    desktop: "デスクトップ版を入手",
   },
   makes: {
     /** Screen-reader heading for the section; the visible text is `line`. */

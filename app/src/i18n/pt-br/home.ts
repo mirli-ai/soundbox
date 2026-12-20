@@ -8,11 +8,10 @@ const home: Messages["home"] = {
       "Alternativa gratuita e de código aberto ao ElevenLabs e ao Suno que roda na sua própria GPU: efeitos sonoros com IA, música com letra, texto para fala e clonagem de voz. Sem conta, sem créditos, funciona offline e tem um servidor MCP para o Claude Code e o Cursor.",
   },
   hero: {
-    eyebrow: "Aperte o play em qualquer cartão",
-    title: "Uma alternativa gratuita e de código aberto ao ElevenLabs e ao Suno",
-    lede: "Efeitos sonoros, música e vozes.",
-    star: "Dar estrela no GitHub",
-    noGpu: "Sem placa de vídeo? <cloud>Entre na lista de espera do Mirli Cloud</cloud>",
+    title: "Crie música, efeitos sonoros e vozes com IA",
+    lede: "Use modelos abertos no navegador. Sem conta nem créditos.",
+    tryWeb: "Testar no navegador",
+    desktop: "Baixar Mirli",
   },
   makes: {
     /** Screen-reader heading for the section; the visible text is `line`. */

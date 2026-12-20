@@ -15,6 +15,7 @@
  * side (story.tsx) gets exactly that.
  */
 
+import { BrowserModelPicker } from "@/components/model-shared";
 import { useEffect, useState } from "react";
 import {
   DicesIcon,
@@ -220,12 +221,10 @@ export function MusicRequestForm({
   useEffect(() => {
     if (!canSing) setInstrumental(true);
   }, [canSing]);
-  // Starting an edit on a sung take lands with its words in the box, so the
-  // box has to be open — otherwise they'd be sung unseen.
+  // Reveal lyrics supplied by an edit or a catalogue prompt.
   useEffect(() => {
-    if (edit && settings.lyrics.trim() && canSing) setInstrumental(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only on entering an edit
-  }, [edit, source?.id]);
+    if (settings.lyrics.trim() && canSing) setInstrumental(false);
+  }, [settings.lyrics, canSing]);
   const vocal = canSing && !instrumental;
 
   const toggleInstrumental = (on: boolean) => {
@@ -282,6 +281,9 @@ export function MusicRequestForm({
         <Label htmlFor="music-model" className="sr-only">
           Model
         </Label>
+        {model?.browser_bytes ? (
+          <BrowserModelPicker id="music-model" models={models} model={model} onSelect={id => patch({ modelId: id })} />
+        ) : (
         <Select
           // Controlled from the first render, empty string included: handing
           // Radix `undefined` before the catalogue names a default and a
@@ -303,6 +305,7 @@ export function MusicRequestForm({
             ))}
           </SelectContent>
         </Select>
+        )}
       </div>
 
       {/* Licence stays on the form rather than a click away: "can I ship

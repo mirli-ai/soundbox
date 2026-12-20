@@ -17,6 +17,8 @@ const common: Messages["common"] = {
     docs: { label: "Doku", blurb: "Installation, die API und wie die einzelnen Teile funktionieren." },
     studio: "Studio",
     blog: "Blog",
+    explore: "Entdecken",
+    library: "Bibliothek",
     press: "Presse",
     download: "Download",
     cloud: "Mirli Cloud",

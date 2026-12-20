@@ -7,11 +7,10 @@ const home: Messages["home"] = {
       "내 GPU에서 실행되는 무료 오픈소스 ElevenLabs·Suno 대안: AI 효과음, 가사가 있는 음악, 텍스트 음성 변환, 음성 복제. 계정도 크레딧도 필요 없고 오프라인에서 작동하며, Claude Code와 Cursor용 MCP 서버를 제공합니다.",
   },
   hero: {
-    eyebrow: "아무 카드나 눌러 들어 보세요",
-    title: "ElevenLabs와 Suno의 무료 오픈소스 대안",
-    lede: "효과음, 음악, 음성.",
-    star: "GitHub에서 Star 하기",
-    noGpu: "그래픽 카드가 없나요? <cloud>Mirli Cloud 대기자 명단에 등록하세요</cloud>",
+    title: "AI로 음악, 효과음, 음성 만들기",
+    lede: "브라우저에서 공개 모델을 실행하세요. 계정이나 크레딧 없이 사용할 수 있어요.",
+    tryWeb: "브라우저에서 체험",
+    desktop: "데스크톱 앱 다운로드",
   },
   makes: {
     /** Screen-reader heading for the section; the visible text is `line`. */

@@ -19,6 +19,7 @@
  * its own "Open stems in Studio".
  */
 
+import { prefillFromSound, usePrefillStore } from "@/lib/generate-store";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import {
@@ -458,6 +459,11 @@ function SoundDetail() {
   const percent = job && work && job.id === work.jobId ? Math.round(job.progress * 100) : 0;
 
   const reuse = () => {
+    if (can.browser_only) {
+      usePrefillStore.getState().setPrefill(prefillFromSound(sound));
+      navigate("/library/" + (model?.category === "voice" ? "speech" : model?.category ?? "music"));
+      return;
+    }
     navigate("/chat", {
       state: {
         reuse: {
@@ -641,10 +647,10 @@ function SoundDetail() {
 
         <span aria-hidden="true" className="bg-border mx-1 hidden h-6 w-px sm:block" />
 
-        <Button variant="outline" size="lg" disabled={busy} onClick={() => startOpen(false)}>
+        {!can.browser_only && <><Button variant="outline" size="lg" disabled={busy} onClick={() => startOpen(false)}>
           {work?.kind === "open" ? <Loader2Icon className="animate-spin" /> : <SlidersHorizontalIcon />}
           Open in Studio
-        </Button>
+        </Button></>}
         {splitUpFront && (
           <Button variant="outline" size="lg" disabled={busy} onClick={() => setPickerOpen(true)}>
             {work && work.kind !== "open" ? <Loader2Icon className="animate-spin" /> : <ScissorsIcon />}
@@ -668,14 +674,14 @@ function SoundDetail() {
               setRenaming(true);
             }}
           >
-            <DropdownMenuItem onClick={reuse}>
+            {(!can.browser_only || model?.task !== "sep") && <DropdownMenuItem onClick={reuse}>
               <RotateCcwIcon />
               Reuse prompt
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => navigate(`/voice/new/clone?from=${sound.id}`)}>
+            </DropdownMenuItem>}
+            {!can.browser_only && <><DropdownMenuItem onClick={() => navigate(`/voice/new/clone?from=${sound.id}`)}>
               <MicIcon />
               Make a voice from this
-            </DropdownMenuItem>
+            </DropdownMenuItem></>}
             {splittable && !splitUpFront && (
               <DropdownMenuItem disabled={busy} onClick={() => setPickerOpen(true)}>
                 <ScissorsIcon />
@@ -772,7 +778,7 @@ function SoundDetail() {
                         : "Pulling the track apart."}
                     </p>
                   </div>
-                  {stems.length > 0 && (
+                  {!can.browser_only && stems.length > 0 && (
                     <Button disabled={busy} onClick={() => startOpen(true)}>
                       {work?.kind === "split-open" ? (
                         <Loader2Icon className="animate-spin" />
@@ -834,7 +840,7 @@ function SoundDetail() {
           open={pickerOpen}
           onOpenChange={setPickerOpen}
           busy={busy}
-          description={`Each stem you keep becomes its own sound under “${sound.name}”. Open them in the studio now, or later from this page.`}
+          description={can.browser_only ? sepModel.description : `Each stem you keep becomes its own sound under “${sound.name}”. Open them in the studio now, or later from this page.`}
           confirmLabel="Split"
           onConfirm={(selection) => {
             // A plain split shows its progress on the page, where the stems
@@ -842,7 +848,7 @@ function SoundDetail() {
             setPickerOpen(false);
             startSplit(selection);
           }}
-          secondaryLabel="Split and open in Studio"
+          secondaryLabel={can.browser_only ? undefined : "Split and open in Studio"}
           onSecondary={(selection) => {
             // The same: progress on the page, then the studio opens.
             setPickerOpen(false);

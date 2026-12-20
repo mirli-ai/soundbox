@@ -36,7 +36,7 @@ export function RouteError() {
   return (
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
       <AppFrame>
-        <SitePanel trail={[]}>
+        <SitePanel>
           <div className="mx-auto w-full max-w-xl px-4 py-24">
             <p className="label-caps text-primary">{missing ? "404" : "Error"}</p>
             <h1 className="font-heading mt-3 text-3xl font-semibold tracking-tight">

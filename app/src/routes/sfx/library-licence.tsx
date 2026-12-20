@@ -62,7 +62,7 @@ export function SfxLibraryLicencePage() {
         path={LICENCE_PATH}
         jsonLd={[breadcrumbJsonLd(TRAIL.map((c) => ({ name: c.label, path: c.to })))]}
       />
-      <SitePanel trail={TRAIL}>
+      <SitePanel>
         <main className="mx-auto max-w-2xl px-4 pb-28 md:pb-12 lg:px-8">
           <header className="pt-8 pb-2 lg:pt-14">
             <span className="label-caps text-muted-foreground">{LICENCE_VERSION}</span>

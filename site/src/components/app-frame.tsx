@@ -1,29 +1,14 @@
-/**
- * The app's frame, around every page of the site: the moving ground behind
- * everything, a slim icon rail down the left as the app's collapsed sidebar,
- * and the page floating on the ground beside it in a panel (`SitePanel` in
- * app/src/components/site/). /sfx and /music draw their own panels, with a
- * rail panel beside the page and the player docked along the bottom; every
- * other page is put in one here, by `FramedPage`.
- *
- * The ground is the app's own `AmbientBackground`, so it follows the same
- * per-browser preference (`ui-prefs`; Pixel by default), draws one still frame
- * under reduced motion, falls back to the flat ground without WebGL, and
- * moves a little with whatever the page is playing.
- *
- * Below `md` there is no rail: the site's top nav takes its place and the
- * panels run edge to edge, as the app does on a phone.
- */
-
+/** Public site navigation and the ambient background behind page panels. */
 import { useState, type CSSProperties, type ReactNode } from "react";
-import { Link, Outlet, useLocation } from "react-router-dom";
-import { CloudIcon, DownloadIcon, LanguagesIcon, MoonIcon, NewspaperIcon, ChartNoAxesGanttIcon, SunIcon, type LucideIcon } from "@/lib/icons";
+import { Outlet, useLocation, useMatches } from "react-router-dom";
+import { LanguagesIcon, MoonIcon, SunIcon } from "@/lib/icons";
 
 import { AmbientBackground } from "@/components/ambient-background";
 import { ThemeDialog } from "@/components/theme-dialog";
 import { preferBackground } from "@/lib/ui-prefs";
-import { BrandMark } from "@/components/brand-mark";
-import { SitePanel, type Crumb } from "@/components/site/site-frame";
+
+import type { LibrarySoundPageData } from "@/content/sfx/library";
+import { SitePanelBar, SitePanel, type Crumb } from "@/components/site/site-frame";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   DropdownMenu,
@@ -37,7 +22,7 @@ import { useLanguageHref } from "@/i18n/language-links";
 import { LOCALES, splitLocale } from "@/i18n/locales";
 import type { Messages } from "@/i18n/en";
 import { getModel } from "@/content/models/models";
-import { cloudWaitlistHref } from "@/lib/marketing-links";
+
 import { cn } from "@/lib/utils";
 
 import { postBySlug } from "../blog/posts";
@@ -104,46 +89,22 @@ function pageCrumbs(pathname: string, m: Messages): Crumb[] {
 
 /** The routed page, in a panel unless it draws its own. */
 export function FramedPage() {
-  const m = useMessages();
   const pathname = useBarePath().replace(/\/+$/, "") || "/";
   if (drawsOwnPanel(pathname)) return <Outlet />;
   // One screen tall, as /music and /sfx are: the page scrolls inside the
   // panel, the bar stays along its top, and the panel stops above the docked
   // player (`--site-dock`) instead of running on under it.
   return (
-    <SitePanel trail={pageCrumbs(pathname, m)}>
+    <SitePanel>
       <Outlet />
     </SitePanel>
   );
 }
 
-interface RailItem {
-  to: string;
-  label: string;
-  icon: LucideIcon;
-}
-
-// The site's own nav, as icons: what Mirli makes, then the developer pages,
-// then the two plain links. One list, so the rail and the top nav cannot drift.
-function railItems(m: Messages): RailItem[][] {
-  return [
-    ...navGroups(m).map((g) => g.items.map(({ to, label, icon }) => ({ to, label, icon }))),
-    [
-      { to: "/studio", label: m.common.nav.studio, icon: ChartNoAxesGanttIcon },
-      { to: "/blog", label: m.common.nav.blog, icon: NewspaperIcon },
-    ],
-  ];
-}
-
-function isUnder(path: string, to: string): boolean {
-  const clean = path.replace(/\/+$/, "") || "/";
-  return clean === to || clean.startsWith(`${to}/`);
-}
-
 /** One icon in the rail: the app sidebar's frosted-glass button, with its name
  *  in a tooltip. `data-sidebar`/`data-active` pick up the glass styles in the
  *  app's index.css. */
-function RailButton({
+function HeaderButton({
   label,
   active,
   children,
@@ -166,7 +127,7 @@ function RailButton({
           {children}
         </span>
       </TooltipTrigger>
-      <TooltipContent side="right">{label}</TooltipContent>
+      <TooltipContent side="bottom">{label}</TooltipContent>
     </Tooltip>
   );
 }
@@ -179,14 +140,14 @@ function ThemeButton() {
   const label = useMessages().common.rail.theme;
   return (
     <>
-      <RailButton label={label}>
+      <HeaderButton label={label}>
         <button type="button" aria-label={label} onClick={() => setOpen(true)}>
           {/* Both drawn and one hidden by the theme class, so the prerendered
               HTML is right before next-themes knows the theme. */}
           <MoonIcon className="hidden dark:block" aria-hidden="true" />
           <SunIcon className="dark:hidden" aria-hidden="true" />
         </button>
-      </RailButton>
+      </HeaderButton>
       <ThemeDialog open={open} onOpenChange={setOpen} />
     </>
   );
@@ -215,9 +176,9 @@ function LanguageButton() {
             </DropdownMenuTrigger>
           </span>
         </TooltipTrigger>
-        <TooltipContent side="right">{m.label}</TooltipContent>
+        <TooltipContent side="bottom">{m.label}</TooltipContent>
       </Tooltip>
-      <DropdownMenuContent side="right" align="end" className="min-w-48">
+      <DropdownMenuContent side="bottom" align="end" className="min-w-48">
         <DropdownMenuLabel>{m.label}</DropdownMenuLabel>
         {LOCALES.map((l) => (
           <DropdownMenuItem key={l.code} asChild>
@@ -237,59 +198,14 @@ function LanguageButton() {
   );
 }
 
-function IconRail() {
-  const pathname = useBarePath();
-  const m = useMessages();
-  return (
-    <nav
-      aria-label="Mirli"
-      className="fixed top-0 bottom-(--site-dock) left-0 z-30 hidden w-14 flex-col items-center gap-1 py-3 md:flex"
-    >
-      <Link
-        to="/"
-        aria-label={m.common.rail.home}
-        className="bg-sidebar-primary text-sidebar-primary-foreground focus-visible:ring-sidebar-ring mb-3 flex size-9 shrink-0 items-center justify-center rounded-lg outline-none focus-visible:ring-2"
-      >
-        <BrandMark inset={0.04} className="size-7" />
-      </Link>
-      {railItems(m).map((group, i) => (
-        <ul key={i} className={cn("flex flex-col items-center gap-1", i > 0 && "border-sidebar-border mt-2 border-t pt-3")}>
-          {group.map((item) => {
-            const Icon = item.icon;
-            const active = isUnder(pathname, item.to);
-            return (
-              <li key={item.to}>
-                <RailButton label={item.label} active={active}>
-                  <Link to={item.to} aria-label={item.label} aria-current={active ? "page" : undefined}>
-                    <Icon aria-hidden="true" />
-                  </Link>
-                </RailButton>
-              </li>
-            );
-          })}
-        </ul>
-      ))}
-      <div className="mt-auto flex flex-col items-center gap-1">
-        <RailButton label={m.common.nav.cloud}>
-          <a href={cloudWaitlistHref("rail")} aria-label={m.common.nav.cloud}>
-            <CloudIcon aria-hidden="true" />
-          </a>
-        </RailButton>
-        <RailButton label={m.common.rail.downloadMirli}>
-          <Link to="/download" aria-label={m.common.rail.downloadMirli}>
-            <DownloadIcon aria-hidden="true" />
-          </Link>
-        </RailButton>
-        <LanguageButton />
-        <ThemeButton />
-      </div>
-    </nav>
-  );
-}
-
 export function AppFrame({ children }: { children: ReactNode }) {
-  const pathname = useBarePath();
-  // The docked player's height, which the rail and the panels stop above.
+  const pathname = useBarePath().replace(/\/+$/, "") || "/";
+  const m = useMessages();
+  const data = useMatches().at(-1)?.data as LibrarySoundPageData | undefined;
+  const crumbs = pathname === "/" ? null : (
+    <SitePanelBar trail={drawsOwnPanel(pathname) ? undefined : pageCrumbs(pathname, m)} data={data} />
+  );
+  // The docked player's height, which the panels stop above.
   // The dock sets `--site-dock-live` itself: 72px while it is open, 0px once
   // closed. Before it mounts, /music (which opens with a track in the dock)
   // assumes it is there. Everywhere else, /sfx included, the dock starts
@@ -299,18 +215,13 @@ export function AppFrame({ children }: { children: ReactNode }) {
     : "var(--site-dock-live, 0px)";
   return (
     <TooltipProvider delayDuration={200}>
-      <div style={{ "--site-dock": dock } as CSSProperties} className="contents">
+      <div style={{ "--site-dock": dock, "--site-chrome": crumbs ? "7.5rem" : "5rem" } as CSSProperties} className="contents">
       {/* The flat ground, under the moving one: what a browser without WebGL
           (or with the background turned off) sees between the panels. */}
       <div aria-hidden="true" className="fixed inset-0 -z-20 bg-(--ambient-ground)" />
       <AmbientBackground />
-      <div className="md:hidden">
-        <SiteHeader />
-      </div>
-      <IconRail />
-      {/* 8px of ground around the panels, as the app's inset shell, and room
-          for the dock where there is one. */}
-      <div className="min-h-svh md:pt-2 md:pr-2 md:pb-[calc(var(--site-dock)+0.5rem)] md:pl-14">{children}</div>
+      <SiteHeader crumbs={crumbs} tools={<><LanguageButton /><ThemeButton /></>} />
+      <div className="md:p-2 md:pb-[calc(var(--site-dock)+0.5rem)]">{children}</div>
       </div>
     </TooltipProvider>
   );

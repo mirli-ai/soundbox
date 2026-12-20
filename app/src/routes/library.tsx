@@ -7,10 +7,13 @@
  *  out of the others' lists entirely, not just out of the model dropdown, so
  *  a music generation never shows up while browsing SFX. */
 
-import { useEffect, useMemo, useState } from "react";
+import { LibrarySource } from "@/components/library-source";
+import { useContext, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { BotIcon, SearchIcon, StarIcon } from "@/lib/icons";
 
+import { BrowserModelUnavailable } from "@/components/create-panel";
+import { useCan } from "@/lib/queries";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { FilterChip, FilterMenu, SortMenu, TogglePill } from "@/components/filter-pills";
@@ -64,6 +67,8 @@ const CATEGORY_EMPTY_HINT: Record<LibraryCategory, string> = {
 };
 
 export function LibraryPage({ category }: { category?: LibraryCategory }) {
+  const browser = useCan().browser_only;
+  const Source = useContext(LibrarySource);
   const navigate = useNavigate();
   const setPrefill = usePrefillStore((s) => s.setPrefill);
   // The "now playing" dock pins to the same viewport-bottom spot the
@@ -104,7 +109,7 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
   // sense letting an SFX page filter down to a music model, since it would
   // always come back empty.
   const categoryModels = useMemo(
-    () => (listCategory ? (models ?? []).filter((m) => m.category === listCategory) : models ?? []),
+    () => (listCategory ? (models ?? []).filter((m) => m.category === listCategory || (listCategory === "music" && m.browser_bytes && m.task === "sep")) : models ?? []),
     [models, listCategory],
   );
   const categoryModelIds = useMemo(
@@ -150,8 +155,8 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
   // Previous / next in the bottom player walk the list on screen.
   const setQueue = usePlayerStore((s) => s.setQueue);
   useEffect(() => {
-    if (data?.items) setQueue(data.items);
-  }, [data?.items, setQueue]);
+    if (data?.items && (!Source || projectId)) setQueue(data.items);
+  }, [data?.items, setQueue, Source, projectId]);
 
   // The composer that lets a category page create directly from the list
   // view, instead of a trip to Generate — shares the same session Generate
@@ -277,56 +282,11 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
 
   const title = project ? project.name : category ? CATEGORY_LABEL[category] : "Library";
 
-  return (
-    /*
-     * At least a viewport tall, as a flex column, so the composer below is
-     * pinned to the bottom of the screen rather than to the bottom of the
-     * results.
-     *
-     * `sticky bottom-0` alone could not do that. Sticky only holds an element
-     * against the scrollport while it *would otherwise* have scrolled past —
-     * and the composer is the last child, so on a short page (one result, an
-     * empty search, a category you have not used yet) its natural position is
-     * already on screen and it simply sits there, floating in the middle with
-     * dead space under it. Giving the column a viewport-height floor puts that
-     * natural position at the bottom of the screen, and the sticky behaviour
-     * still does its job once the list is long enough to scroll.
-     *
-     * The subtraction is the shell's header (h-12) plus `main`'s own py-6.
-     */
-    <div className="flex min-h-[calc(100svh-6rem)] flex-col gap-5">
-      {project ? (
-        <CollectionHeader project={project} sounds={items} />
-      ) : (
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="max-w-2xl" data-tour="lib-header">
-            <h1 className="font-heading text-3xl font-semibold tracking-tight">{title}</h1>
-            <p className="text-muted-foreground mt-1 text-base leading-relaxed">
-              {data && (
-                <span className="text-foreground font-medium">
-                  {total} sound{total === 1 ? "" : "s"}.{" "}
-                </span>
-              )}
-              Click a row to play it. From any row you can split it into stems
-              (vocals, drums, bass and the rest), open it in the Studio, or — for
-              music — extend it. The ··· menu, or a right-click, has the rest.
-            </p>
-          </div>
-        </div>
+  const created = (
+    <>
+      {Source && !projectId && data && (
+        <p className="text-muted-foreground text-sm">{total} sound{total === 1 ? "" : "s"} saved in this browser.</p>
       )}
-
-      {/* Kinds as tabs, the way a music app's library splits Songs from the
-          rest; the filter row below narrows within the tab. */}
-      {!category && !project && (
-        <LibraryKindChips
-          value={kindFilter}
-          onChange={(k) => {
-            setKindFilter(k);
-            setModelId(ALL);
-          }}
-        />
-      )}
-
       {/* ------------------------------------------------------------ filters */}
       {/* One row: search, then each filter as a small pill. A dropdown pill
           names its choice once one is made ("Tag · door"); a toggle pill is
@@ -369,12 +329,12 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
           icon={<StarIcon className={favoritesOnly ? "fill-current" : ""} />}
           label="Favourites"
         />
-        <TogglePill
+        {!browser && <TogglePill
           pressed={agentsOnly}
           onToggle={() => setAgentsOnly((a) => !a)}
           icon={<BotIcon />}
           label="By agents"
-        />
+        />}
         {project && (
           <FilterChip
             label={`Project: ${project.name}`}
@@ -406,7 +366,7 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
         <EmptyState tone="error" title="Could not load the library">
           {error instanceof Error ? error.message : "Unknown error"}
         </EmptyState>
-      ) : !items.length && !pending.length ? (
+      ) : !items.length && !pending.length && !failed.length ? (
         <EmptyState>
           {filtered ? (
             <p className="text-sm">
@@ -424,7 +384,7 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
             <>
               <p className="text-foreground text-sm font-medium">Nothing here yet</p>
               <p className="max-w-xs text-sm">
-                {category
+                {browser ? "Create a sound to save it here." : category
                   ? CATEGORY_EMPTY_HINT[category]
                   : "Generated sounds are saved automatically — head to Generate and describe something."}
               </p>
@@ -480,9 +440,10 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
               modelName={modelNames.get(sound.model)}
               className="animate-in fade-in-0 slide-in-from-bottom-1 duration-300 fill-mode-both"
               style={{ animationDelay: `${Math.min(i, 8) * 30}ms` }}
-              onReuse={(s) => {
+              onReuse={browser && modelCategories.get(sound.model) === "utility" ? undefined : (s) => {
                 setPrefill(prefillFromSound(s));
-                navigate("/chat");
+                const kind = modelCategories.get(s.model);
+                navigate(browser ? "/library/" + (kind === "voice" ? "speech" : kind) : "/chat");
               }}
             />
           ))}
@@ -490,6 +451,63 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
           )}
         </div>
       )}
+
+    </>
+  );
+
+  return (
+    /*
+     * At least a viewport tall, as a flex column, so the composer below is
+     * pinned to the bottom of the screen rather than to the bottom of the
+     * results.
+     *
+     * `sticky bottom-0` alone could not do that. Sticky only holds an element
+     * against the scrollport while it *would otherwise* have scrolled past —
+     * and the composer is the last child, so on a short page (one result, an
+     * empty search, a category you have not used yet) its natural position is
+     * already on screen and it simply sits there, floating in the middle with
+     * dead space under it. Giving the column a viewport-height floor puts that
+     * natural position at the bottom of the screen, and the sticky behaviour
+     * still does its job once the list is long enough to scroll.
+     *
+     * The subtraction is the shell's header (h-12) plus `main`'s own py-6.
+     */
+    <div className="flex min-h-[calc(100svh-6rem)] flex-col gap-5">
+      {project ? (
+        <CollectionHeader project={project} sounds={items} />
+      ) : (
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="max-w-2xl" data-tour="lib-header">
+            <h1 className="font-heading text-3xl font-semibold tracking-tight">{title}</h1>
+            {!Source && <p className="text-muted-foreground mt-1 text-base leading-relaxed">
+              {data && (
+                <span className="text-foreground font-medium">
+                  {total} sound{total === 1 ? "" : "s"}.{" "}
+                </span>
+              )}
+              Click a row to play it. From any row you can split it into stems
+              (vocals, drums, bass and the rest), open it in the Studio, or — for
+              music — extend it. The ··· menu, or a right-click, has the rest.
+            </p>}
+          </div>
+        </div>
+      )}
+
+      {/* Kinds as tabs, the way a music app's library splits Songs from the
+          rest; the filter row below narrows within the tab. */}
+      {!category && !project && (
+        <LibraryKindChips
+          value={kindFilter}
+          onChange={(k) => {
+            setKindFilter(k);
+            setModelId(ALL);
+          }}
+        />
+      )}
+
+      {Source && !projectId ? (
+        <Source category={listCategory} sounds={data?.items} total={data?.total} running={running}>{created}</Source>
+      ) : created}
 
       {/* ---------------------------------------------------------- composer */}
       {/* Only on a category page — the unfiltered library (a project's view
@@ -519,7 +537,7 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
           {/* Capped and centred: a prompt box the full width of the list is
               a long line to read and a long way to the Generate button. */}
           <div className="mx-auto w-full max-w-3xl">
-          <GenerateComposer
+          {browser && !sessionModelsLoading && !composerModels?.length ? <BrowserModelUnavailable /> : <GenerateComposer
             settings={settings}
             onChange={patch}
             models={composerModels}
@@ -554,7 +572,7 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
               error: lyricsError,
               write: writeLyrics,
             }}
-          />
+          />}
           </div>
         </div>
       )}

@@ -17,6 +17,8 @@ const common: Messages["common"] = {
     docs: { label: "문서", blurb: "설치, API, 각 기능의 작동 방식." },
     studio: "스튜디오",
     blog: "블로그",
+    explore: "둘러보기",
+    library: "라이브러리",
     press: "보도 자료",
     download: "다운로드",
     cloud: "Mirli Cloud",

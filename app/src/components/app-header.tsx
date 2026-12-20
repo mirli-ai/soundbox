@@ -39,6 +39,8 @@ const TITLES: Record<string, string> = {
   "/voice/new/clone": "Clone a Voice",
   "/voice/new/builtin": "Built-in Voice",
   "/projects": "Projects",
+  "/projects/mirli": "Mirli catalogue",
+  "/stem-splitter": "Stem splitter",
   "/audiobooks": "Audiobooks", // [audiobooks:core]
   "/listen": "Listen", // [audiobooks:listen]
   "/listen/explore": "Explore", // [audiobooks:listen]
@@ -68,7 +70,7 @@ function SoundCrumb({ id }: { id: string }) {
 
 /** Where you are: "Mirli / Library / Rain on tin". Shared by the page
  *  header (web) and the window title bar (desktop). */
-export function Breadcrumb({ className }: { className?: string }) {
+export function Breadcrumb({ className, home }: { className?: string; home?: string }) {
   const { pathname, state } = useLocation();
   // A tool opened from the Tools grid keeps the way back in its crumb, as
   // Comfy's open app keeps "All apps" (routes/tools.tsx sets the state).
@@ -94,7 +96,7 @@ export function Breadcrumb({ className }: { className?: string }) {
       aria-label="Breadcrumb"
       className={cn("text-muted-foreground flex min-w-0 items-center gap-1.5 text-sm", className)}
     >
-      <span>Mirli</span>
+      {home ? <a href={home} className="hover:text-foreground hover:underline" aria-label="Mirli website">Mirli</a> : <span>Mirli</span>}
       {soundId ? (
         <SoundCrumb id={soundId} />
       ) : bookId ? ( // [audiobooks:core]
@@ -145,7 +147,7 @@ function SingingVoiceCrumb({ id }: { id: string }) {
 
 /** The page panel's first row, in a browser. The desktop app draws
  *  `WindowTitleBar` across the window instead and leaves this out. */
-export function AppHeader() {
+export function AppHeader({ actions, home }: { actions?: React.ReactNode; home?: string } = {}) {
   return (
     // The first row of the page panel, not a bar across the window: the
     // sidebar keeps the logo, and each panel carries its own controls.
@@ -158,12 +160,12 @@ export function AppHeader() {
     >
       <div className="-ml-1 flex items-center">
         {/* On a tablet the rail carries this button; phones and desktops keep it here. */}
-        <span className="contents medium:max-expanded:hidden">
+        <span className={actions ? "contents" : "contents medium:max-expanded:hidden"}>
           <SidebarButton />
         </span>
         <HistoryButtons />
       </div>
-      <Breadcrumb />
+      <Breadcrumb home={home} />
 
       {/* Whatever the open page wants in this bar: a title, the tools that act
           on it. Empty on most pages, which costs nothing. */}
@@ -178,7 +180,7 @@ export function AppHeader() {
       <CommunityLinks />
 
       {/* Phones: the way to Projects, Models, Agents, Activity and Settings. */}
-      <YouButton />
+      {actions ?? <YouButton />}
     </header>
   );
 }
