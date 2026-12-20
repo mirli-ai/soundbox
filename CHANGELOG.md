@@ -6,7 +6,15 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Removed the breadcrumb row from public website pages.
+
+- Moved Mirli Web breadcrumbs into page content and removed the Library shortcut from site and web app navigation.
+
 ### Added
+
+- Mirli Web offers optional Google Analytics for repeat visits and audio creation, with controls in Privacy.
 
 - Mirli Web remembers model terms in this browser and includes review outcomes in optional usage counts.
 - Split saved sounds from the list or detail page. Stereo recordings can be separated into center and sides without a model.

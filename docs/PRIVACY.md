@@ -9,11 +9,22 @@ them. Models and examples are fetched from their hosts when needed.
 
 On mirli.app and web.mirli.app the creator sends daily usage counts to Mirli.
 These include the model, type of action, browser GPU availability, prompt
-length ranges, generation time ranges, saves, plays and export requests.
+length ranges, generation time ranges, model terms reviews, saves, plays and
+export requests.
 The counter stores no account, device ID, recording, filename or prompt text.
 As with any web request, the hosting provider receives network information.
 Turn off counts in **Privacy** in the sidebar. Do Not Track and Global Privacy
 Control also disable counts.
+
+If you select **Allow analytics**, the creator also loads Google Analytics.
+Google receives browser and network information, a referring site origin and
+activity such as model loads, generations and export requests. Cookies help
+estimate distinct visitors, traffic sources and country. This browser stores
+your first and last visit days and whether you generated audio to measure
+return visits. The integration excludes your prompt text, lyrics, audio,
+filenames and project links. You can turn off Google Analytics in **Privacy**
+without disabling anonymous counts. Disabling counts also stops Google
+Analytics in the creator. The public website has separate analytics settings.
 
 Where available, **Share prompt with Mirli** lets you review and send one
 prompt or speech script, its model and whether you requested an export in

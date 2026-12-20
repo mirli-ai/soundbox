@@ -45,6 +45,7 @@ import {
 
 import { stockPortrait } from "../../app/src/lib/stock-voices";
 import { webEvents } from "../../app/src/lib/web-events";
+import { rememberTake } from "./analytics";
 import { count as metric, exported, promptStats, timing } from "./telemetry";
 export * from "../../app/src/lib/api";
 
@@ -58,7 +59,7 @@ webEvents.exportAudio = (file, format) => {
   const sound = sounds.find(s => s.file === file);
   if (!sound) return;
   if (format !== "error") exported.add(file);
-  metric("audio_export", format, sound.model);
+  metric("audio_export", format, sound.model, file);
 };
 webEvents.play = sound => sound.preview ? metric("play", "mirli") : metric("play", "created", sound.model);
 webEvents.select = (model, status) =>
@@ -151,6 +152,7 @@ function addSound(req: GenerateRequest, take: WebGpuTake, voiceId?: string | nul
     size_bytes: blob.size,
     source: "app",
   };
+  if (req.model !== "mirli-stereo" && req.model !== separator.id) rememberTake(sound.file);
   sounds.unshift(sound);
   const seconds = sound.duration_s;
   metric("output", seconds < 5 ? "under_5s" : seconds < 30 ? "5_30s" : seconds <= 60 ? "30_60s" : "over_60s", req.model);

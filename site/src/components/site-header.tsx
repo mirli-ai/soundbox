@@ -13,7 +13,6 @@ import {
   ChevronDownIcon,
   CloudIcon,
   PlusIcon,
-  LibraryIcon,
   DownloadIcon,
   MenuIcon,
   MicVocalIcon,
@@ -46,7 +45,7 @@ interface NavGroup {
 }
 
 /** The nav, in the page's language. */
-export function navGroups(m: Messages): NavGroup[] {
+function navGroups(m: Messages): NavGroup[] {
   const nav = m.common.nav;
   return [
     {
@@ -78,7 +77,6 @@ function navLinks(m: Messages) {
     { to: "/studio", label: m.common.nav.studio },
     { to: "/blog", label: m.common.nav.blog },
     { to: webAppHref("/create"), label: m.common.nav.create, external: true },
-    { to: webAppHref("/library"), label: m.common.nav.library, external: true },
   ];
 }
 
@@ -194,9 +192,6 @@ export function SiteHeader({ tools }: { tools?: React.ReactNode }) {
           <div className="ml-auto hidden items-center gap-1 md:flex">
             <Button asChild variant="ghost">
               <a href={webAppHref("/create")}><PlusIcon />{nav.create}</a>
-            </Button>
-            <Button asChild variant="ghost">
-              <a href={webAppHref("/library")}><LibraryIcon />{nav.library}</a>
             </Button>
             <span className="bg-border mx-2 h-5 w-px" />
             <Button asChild variant="outline">

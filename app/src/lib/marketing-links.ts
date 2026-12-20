@@ -75,7 +75,7 @@ export function isExternalHref(href: string): boolean {
   return /^[a-z]+:/i.test(href);
 }
 
-/** Use one origin for example links and both navigation links so
+/** Use one origin for example links and the Create link so
  * the browser shares its model cache and library between them. */
 export function webAppHref(path: string): string {
   const local = import.meta.env.DEV ? "http://localhost:5174/" : import.meta.env.BASE_URL + "mini/";
