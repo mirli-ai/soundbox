@@ -29,13 +29,46 @@ it("blocks loading and speech before consent and remembers acceptance for that m
   await expect(other).rejects.toMatchObject({ name: "AbortError" });
 });
 
-it("requires fresh research confirmation for each separation", async () => {
-  for (let i = 0; i < 2; ++i) {
+it("remembers terms across reloads, but asks again after changes or clearing storage", async () => {
+  const data = new Map<string, string>();
+  vi.stubGlobal("localStorage", { getItem: data.get.bind(data), setItem: data.set.bind(data) });
+  const count = vi.fn();
+  vi.doMock("../src/telemetry", () => ({ count }));
+  try {
+    vi.resetModules();
+    const page = await import("../src/model-consent");
+    const first = page.confirmModel(separator);
+    page.useModelReview.getState().current!.finish(true);
+    await first;
+    vi.resetModules();
+    const next = await import("../src/model-consent");
+    const repeat = next.confirmModel(separator);
+    expect(next.useModelReview.getState().current).toBeUndefined();
+    await repeat;
+    const changed = next.confirmModel({ ...separator, license: { ...separator.license, note: "Updated" } });
+    next.useModelReview.getState().current!.finish(false);
+    await expect(changed).rejects.toMatchObject({ name: "AbortError" });
+    data.clear();
+    const again = next.confirmModel(separator);
+    next.useModelReview.getState().current!.finish(true);
+    await again;
+    expect(count.mock.calls).toEqual(["shown", "accepted", "shown", "cancelled", "shown", "accepted"]
+      .map(detail => ["model_terms", detail, separator.id]));
+  } finally {
+    vi.unstubAllGlobals();
+    vi.doUnmock("../src/telemetry");
+    vi.resetModules();
+  }
+});
+
+it("falls back to page memory when storage is blocked", async () => {
+  vi.stubGlobal("localStorage", undefined);
+  try {
     const pending = confirmModel(separator);
-    expect(useModelReview.getState().current?.model).toBe(separator);
     useModelReview.getState().current!.finish(true);
     await pending;
-  }
+    await confirmModel(separator);
+  } finally { vi.unstubAllGlobals(); }
 });
 
 it("routes browser recovery through the selector instead of a desktop-only page", () => {

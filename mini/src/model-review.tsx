@@ -39,12 +39,13 @@ function Review({ model, finish }: NonNullable<ReturnType<typeof useModelReview.
       </div>
       <label className="flex items-start gap-3 text-sm">
         <input type="checkbox" className="mt-0.5 size-4 shrink-0" checked={rights} onChange={e => setRights(e.target.checked)} />
-        <span>I have the rights and permissions needed for {research ? "this recording" : model.task === "image" ? "the material I use for this cover" : "the text, lyrics and voices I use"}.</span>
+        <span>I have the rights and permissions needed for {research ? "the recordings I process" : model.task === "image" ? "the material I use for covers" : "the text, lyrics and voices I use"}.</span>
       </label>
       <label className="flex items-start gap-3 text-sm">
         <input type="checkbox" className="mt-0.5 size-4 shrink-0" checked={terms} onChange={e => setTerms(e.target.checked)} />
         <span>I agree to the model terms{research ? " and will use these weights only for scientific research" : ""}.</span>
       </label>
+      <p className="text-muted-foreground text-xs">This browser will remember your agreement for this model until its terms change or you clear site data.</p>
       <DialogFooter>
         <Button variant="outline" onClick={() => finish(false)}>Cancel</Button>
         <Button disabled={!rights || !terms} onClick={() => finish(true)}>Continue</Button>

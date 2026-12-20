@@ -47,3 +47,16 @@ it("keeps counts and reviewed text separate and binds text as a parameter", asyn
   deps.env.PROMPT_REVIEW_TOKEN = deps.env.COUNTS_TOKEN;
   expect((await post(share)).status).toBe(404);
 });
+
+it("counts only known model review outcomes without expanding prompt sharing", async () => {
+  const { post } = harness();
+  const review = { event: "model_terms", model, detail: "accepted" };
+  for (const id of [model, "chitra-tiny", "browser-htdemucs"]) {
+    for (const detail of ["shown", "accepted", "cancelled"]) {
+      expect((await post({ ...review, model: id, detail })).status).toBe(204);
+    }
+  }
+  for (const bad of [{ ...review, detail: "private" }, { ...review, model: "none" }, { ...share, model: "chitra-tiny" }]) {
+    expect((await post(bad)).status).toBe(400);
+  }
+});

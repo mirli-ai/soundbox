@@ -47,7 +47,7 @@ export function PrivacyMenu() {
             setEnabled(countsAllowed());
           }} />
         </label>
-        <p className="text-muted-foreground text-sm">Mirli counts model loads, generation times, prompt lengths, playback and exports. These counts exclude your text, audio and identifiers. Do Not Track and Global Privacy Control turn them off.</p>
+        <p className="text-muted-foreground text-sm">Mirli counts model terms shown, accepted or cancelled, model loads, generation times, prompt lengths, playback and exports. These counts exclude your text, audio and identifiers. Do Not Track and Global Privacy Control turn them off.</p>
         {!production && <p className="text-sm">Collection is off on this site.</p>}
         {sharing && <p className="text-sm">You can separately share one prompt from a sound’s menu after reviewing it.</p>}
       </DialogContent>
