@@ -19,7 +19,7 @@
  * is kept for a page that has to run on past the fold.
  */
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/lib/icons";
 
@@ -100,7 +100,7 @@ export function SitePanelBar({ trail: given, data }: { trail?: Crumb[]; data?: L
   const m = useMessages();
   const trail = given ?? siteCrumbs(pathname, m, data);
   return (
-    <div className="border-border mx-auto flex h-10 w-full max-w-screen-2xl items-center gap-1 border-t px-3">
+    <div className="border-border mx-auto flex h-10 w-full shrink-0 items-center gap-1 border-b px-3">
       <div className="hidden items-center sm:flex">
         <Button variant="ghost" size="icon-sm" aria-label={m.common.panel.back} onClick={() => window.history.back()}>
           <ChevronLeftIcon className="rtl:-scale-x-100" />
@@ -150,6 +150,20 @@ export function SitePanelBar({ trail: given, data }: { trail?: Crumb[]; data?: L
   );
 }
 
+export const SitePanelBarContext = createContext<ReactNode>(null);
+
+export function SitePanelSurface({ as: Tag = "div", className, children }: {
+  as?: "header" | "div";
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <Tag className={cn("bg-background text-foreground min-w-0 md:rounded-xl md:ring-1 md:ring-border", className)}>
+      {children}
+    </Tag>
+  );
+}
+
 /**
  * A page panel: the app's `SidebarInset` look (solid fill, rounded, a hairline
  * ring) from `md` up, edge to edge below it, with the bar along its top.
@@ -167,6 +181,7 @@ export function SitePanel({
   className?: string;
   fit?: "viewport" | "content";
 }) {
+  const bar = useContext(SitePanelBarContext);
   const scroller = useRef<HTMLDivElement>(null);
   const { pathname, hash } = useLocation();
   // A new page starts at its top (or at its anchor), as a document would; the
@@ -179,28 +194,29 @@ export function SitePanel({
     else el.scrollTop = 0;
   }, [pathname, hash, fit]);
 
-  if (fit === "content") {
-    return (
-      <div
-        className={cn(
-          "bg-background text-foreground min-w-0 md:min-h-[calc(100svh-var(--site-chrome,4.5rem)-var(--site-dock,0px))] md:rounded-xl md:ring-1 md:ring-border",
-          className,
-        )}
-      >
-        {children}
-      </div>
-    );
-  }
   return (
-    <div
+    <SitePanelSurface
       className={cn(
-        "bg-background text-foreground min-w-0 md:flex md:h-[calc(100svh-var(--site-chrome,4.5rem)-var(--site-dock,0px))] md:flex-col md:overflow-hidden md:rounded-xl md:ring-1 md:ring-border",
+        fit === "content"
+          ? "md:min-h-[calc(100svh-var(--site-chrome,4.5rem)-var(--site-dock,0px))]"
+          : "md:flex md:h-[calc(100svh-var(--site-chrome,4.5rem)-var(--site-dock,0px))] md:flex-col md:overflow-hidden",
         className,
       )}
     >
-      <div ref={scroller} className="min-w-0 md:relative md:min-h-0 md:flex-1 md:overflow-y-auto md:overscroll-contain md:[--stage-h:calc(100svh-var(--site-chrome,4.5rem)-var(--site-dock,0px))] md:[--stage-top:0px]">
-        {children}
-      </div>
-    </div>
+      {bar}
+      {fit === "content" ? children : (
+        <div
+          ref={scroller}
+          className={cn(
+            "min-w-0 md:relative md:min-h-0 md:flex-1 md:overflow-y-auto md:overscroll-contain md:[--stage-top:0px]",
+            bar
+              ? "md:[--stage-h:calc(100svh-var(--site-chrome,4.5rem)-var(--site-dock,0px)-2.5rem)]"
+              : "md:[--stage-h:calc(100svh-var(--site-chrome,4.5rem)-var(--site-dock,0px))]",
+          )}
+        >
+          {children}
+        </div>
+      )}
+    </SitePanelSurface>
   );
 }
