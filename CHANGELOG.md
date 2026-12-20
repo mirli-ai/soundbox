@@ -8,6 +8,8 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Browse all 135 sound effect collections in Mirli Web. Use a library prompt with Stable Audio on WebGPU or choose Synth FX for nine synthesized effects.
+
 - Mirli Web asks you to confirm input rights and review model terms before first use, and checks permission for each track you split.
 - The website links examples to the browser creator. Explore Mirli’s sample project, try a stock voice or split local stereo audio into center and sides for free.
 - The browser creator has a privacy control for aggregate counts and an optional one-time prompt review flow. Smoke and Liquid respond more gently to sound and pointer movement.
