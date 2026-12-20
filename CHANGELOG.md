@@ -6,10 +6,20 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
 - The website links examples to the browser creator. Explore Mirli’s sample project, try a stock voice or split local stereo audio into center and sides for free.
 - The browser creator has a privacy control for aggregate counts and an optional one-time prompt review flow. Smoke and Liquid respond more gently to sound and pointer movement.
 
 - Mirli Web shares the app’s creation, library, project, sound detail and trash pages. Try prompts from the website with local speech, music and sound effects models. Mirli Synth FX uses MiniLM to select one of nine synthesized game and interface effects on the CPU.
+
+- Compare six local ElevenLabs alternatives and solo the voices, score and sound effects on the *Six Knocks* timeline. The website follows your system theme by default, and the theme picker can switch back to System.
+
+- Crescent Bay now picks from three seated views, with a 5% chance of a bear taking the chair instead. The bear also appears in link previews. Beach ambience now starts at 25% volume.
+
+- Sharing Crescent Bay now shows a wide preview of the beach and radio, with a description for screen readers.
+
+- Explore Crescent Bay at `/crescent-bay/`, an interactive radio demo with music, voices and beach sounds made in Mirli. Preview individual clips in the sound library or tune in to Surf Club and Mirli Mix. Hide the bottom menu with its chevron and bring it back in Settings. The beach adjusts rendering to your device and keeps the radio usable without WebGL.
 
 ## [0.11.0] - 2026-12-17
 

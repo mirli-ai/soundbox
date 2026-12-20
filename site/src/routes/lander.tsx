@@ -6,6 +6,8 @@
  * once, a short numbered list of what it does (each with a real sound where
  * there is one), an honest comparison where the page is about an alternative,
  * the questions people actually ask, and the installers again at the bottom.
+ * A page may also answer the licence question under its hero, show a film or a
+ * command to copy, and list pages to listen to (the /games pages do).
  * Pages link to each other and are in the sitemap, but not in the top nav.
  *
  * The page with the read-along scene is the site's `/audiobooks`: under the
@@ -18,9 +20,13 @@ import { Link } from "react-router-dom";
 
 import { DownloadButton, PlatformPicker } from "@/components/download-cta";
 
+import { VoiceComparison, VoiceHero } from "../landers/voice-comparison";
 import { ReadAlong } from "../components/read-along";
 import { AudiobookFlow } from "./audiobooks";
+import { CopyBlock } from "@/components/docs-primitives";
 import { SamplePlay } from "@/components/sample-play";
+import { SiteVideo } from "@/components/site-video";
+import { Button } from "@/components/ui/button";
 import {
   faqJsonLd,
   breadcrumbJsonLd,
@@ -30,7 +36,7 @@ import {
 import { COMPARISON, COMPARISON_HEAD } from "@/content/comparison";
 import { assetUrl } from "@/lib/asset-url";
 import { REPO_URL } from "@/lib/marketing-links";
-import { getLander, LANDERS, type Lander } from "../landers/content";
+import { getLander, LANDERS, landerTrail, type Lander, type ListenLink } from "../landers/content";
 
 function Block({
   id,
@@ -75,10 +81,70 @@ function SourceLink({ className }: { className?: string }) {
   );
 }
 
+/** Pages to listen to, each with how much is on it. */
+function ListenGrid({ links }: { links: ListenLink[] }) {
+  return (
+    <ul className="border-border grid border-t border-l sm:grid-cols-2 lg:grid-cols-4">
+      {links.map((l) => (
+        <li key={l.to} className="border-border border-r border-b">
+          <Link
+            to={l.to}
+            className="hover:bg-accent focus-visible:ring-ring flex h-full flex-col gap-1 p-5 transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
+          >
+            <span className="font-semibold tracking-tight">{l.label}</span>
+            <span className="readout text-muted-foreground text-xs">{l.count}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The pages to listen to, in one or two groups. */
+function Listen({ listen }: { listen: NonNullable<Lander["listen"]> }) {
+  return (
+    <Block id="listen" label="Listen" title={listen.title}>
+      <ListenGrid links={listen.links} />
+      {listen.more ? (
+        <>
+          <h3 className="mt-10 mb-4 text-base font-semibold tracking-tight">{listen.more.title}</h3>
+          <ListenGrid links={listen.more.links} />
+        </>
+      ) : null}
+    </Block>
+  );
+}
+
+/** The hero's buttons: the download, and the page's own second button. */
+function HeroButtons({ lander }: { lander: Lander }) {
+  const { button } = lander;
+  if (!button) return <DownloadButton pickerHref="#download" className="mt-8" />;
+  if (button.lead) {
+    return (
+      <div className="mt-8 flex flex-wrap justify-center gap-3">
+        <Button size="lg" asChild>
+          <Link to={button.to}>{button.label}</Link>
+        </Button>
+        <Button size="lg" variant="outline" asChild>
+          <a href="#download">Download Mirli</a>
+        </Button>
+      </div>
+    );
+  }
+  return (
+    <div className="mt-8 flex flex-wrap items-start justify-center gap-3">
+      <DownloadButton pickerHref="#download" />
+      <Button size="lg" variant="outline" asChild>
+        <Link to={button.to}>{button.label}</Link>
+      </Button>
+    </div>
+  );
+}
+
 /** The default hero: centred text, the download button and one sample. */
 function TextHero({ lander }: { lander: Lander }) {
   return (
-    <section aria-labelledby="lander-h1" className="px-4">
+    <section data-track="hero" aria-labelledby="lander-h1" className="px-4">
       <div className="mx-auto w-full max-w-3xl py-16 text-center sm:py-24">
         <p className="label-caps text-muted-foreground">{lander.eyebrow}</p>
         <h1 id="lander-h1" className="mt-4 text-4xl text-balance sm:text-6xl">
@@ -88,14 +154,14 @@ function TextHero({ lander }: { lander: Lander }) {
           {lander.lede}
         </p>
 
-        <DownloadButton pickerHref="#download" className="mt-8" />
+        <HeroButtons lander={lander} />
         <SourceLink className="mt-3 text-xs" />
 
         <div className="border-border mx-auto mt-10 max-w-md rounded-md border p-3 text-left">
           <p className="label-caps text-muted-foreground mb-2">
             Hear one first
           </p>
-          <SamplePlay id={lander.hero} compact={lander.heroCompact} />
+          {lander.hero && <SamplePlay id={lander.hero} compact={lander.heroCompact} />}
         </div>
       </div>
     </section>
@@ -110,7 +176,7 @@ function TextHero({ lander }: { lander: Lander }) {
  */
 function WideHero({ lander }: { lander: Lander }) {
   return (
-    <section aria-labelledby="lander-h1" className="px-4">
+    <section data-track="hero" aria-labelledby="lander-h1" className="px-4">
       <div className="mx-auto w-full max-w-6xl pt-14 pb-16 sm:pt-20 sm:pb-20">
         <div className="grid gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-end lg:gap-16">
           <div>
@@ -144,7 +210,7 @@ function WideHero({ lander }: { lander: Lander }) {
             <p className="label-caps text-muted-foreground mb-2">
               Hear one first
             </p>
-            <SamplePlay id={lander.hero} />
+            {lander.hero && <SamplePlay id={lander.hero} />}
           </div>
         )}
       </div>
@@ -158,12 +224,21 @@ function LanderPage({ lander }: { lander: Lander }) {
     .map((path) => getLander(path))
     .filter((l): l is Lander => Boolean(l));
 
+  // The pages under /games name their parent; the rest have none to name.
+  const trail = landerTrail(lander);
+  const crumbs =
+    trail.length > 1
+      ? trail.map((c) => ({ name: c.label, path: c.to }))
+      : [{ name: lander.eyebrow.split(" · ")[1] ?? lander.eyebrow, path: `/${lander.path}` }];
+
   return (
-    <main id="main">
+    <main id="main" data-lander={lander.path}>
       <SeoHead
         title={lander.seoTitle}
         description={lander.seoDescription}
         path={`/${lander.path}`}
+        image={lander.image}
+        imageAlt={lander.imageAlt}
         jsonLd={[
           ...(lander.readAlong ? [softwareAppJsonLd()] : []),
           faqJsonLd(
@@ -171,26 +246,75 @@ function LanderPage({ lander }: { lander: Lander }) {
           ),
           breadcrumbJsonLd([
             { name: "Mirli", path: "/" },
-            {
-              name: lander.eyebrow.split(" · ")[1] ?? lander.eyebrow,
-              path: `/${lander.path}`,
-            },
+            ...crumbs,
           ]),
         ]}
       />
 
       {/* ------------------------------------------------------------ hero */}
-      {lander.heroWide ? (
+      {lander.slug === "elevenlabs" ? (
+        <>
+          <VoiceHero lander={lander} />
+          <Block id="alternatives" label="Quick comparison" title="Which one fits your project?">
+            <VoiceComparison />
+          </Block>
+        </>
+      ) : lander.heroWide ? (
         <WideHero lander={lander} />
       ) : (
         <TextHero lander={lander} />
       )}
 
+      {/* ------------------------------------------------------------ film */}
+      {lander.film ? (
+        <Block id="film" label="Film" title={lander.film.title}>
+          <SiteVideo
+            src={lander.film.src}
+            poster={lander.film.poster}
+            label={lander.film.label}
+            caption={lander.film.caption}
+          />
+        </Block>
+      ) : null}
+
+      {/* --------------------------------------------------------- command */}
+      {lander.command ? (
+        <Block id="connect" label="Set up" title={lander.command.title}>
+          <div className="max-w-3xl space-y-4">
+            <p className="leading-relaxed">{lander.command.intro}</p>
+            <CopyBlock code={lander.command.code} label={lander.command.label} />
+            <p className="leading-relaxed">{lander.command.after}</p>
+            <p className="text-sm">
+              <Link to={lander.command.link.to} className="underline underline-offset-4">
+                {lander.command.link.label}
+              </Link>
+            </p>
+          </div>
+        </Block>
+      ) : null}
+
+      {/* --------------------------------------------------------- licence */}
+      {lander.licence ? (
+        <Block id="licence" label="Licence" title={lander.licence.title}>
+          <p className="max-w-3xl leading-relaxed">{lander.licence.body}</p>
+          <p className="mt-4 text-sm">
+            <Link to={lander.licence.link.to} className="underline underline-offset-4">
+              {lander.licence.link.label}
+            </Link>
+          </p>
+        </Block>
+      ) : null}
+
+      {/* ---------------------------------------------------------- listen */}
+      {lander.listen && !lander.listen.last ? (
+        <Listen listen={lander.listen} />
+      ) : null}
+
       {/* ---------------------------------------------------------- tricks */}
       {lander.readAlong ? (
         <AudiobookFlow title={lander.tricksTitle} />
       ) : (
-        <Block id="what" label="What it does" title={lander.tricksTitle}>
+        <Block id="what" label={lander.tricksLabel ?? "What it does"} title={lander.tricksTitle}>
           <ol className="border-border grid border-t border-l sm:grid-cols-2 lg:grid-cols-3">
             {lander.tricks.map((trick, i) => (
               <li key={trick.title} className="border-border flex flex-col gap-3 border-r border-b p-5">
@@ -218,16 +342,20 @@ function LanderPage({ lander }: { lander: Lander }) {
             ))}
           </ol>
 
-          <figure className="border-border mt-10 overflow-hidden rounded-md border">
-            <img
-              src={assetUrl(lander.shot.src)}
-              alt={lander.shot.alt}
-              loading="lazy"
-              className="block h-auto w-full"
-            />
-          </figure>
+          {lander.shot ? (
+            <figure className="border-border mt-10 overflow-hidden rounded-md border">
+              <img
+                src={assetUrl(lander.shot.src)}
+                alt={lander.shot.alt}
+                loading="lazy"
+                className="block h-auto w-full"
+              />
+            </figure>
+          ) : null}
         </Block>
       )}
+
+      {lander.listen?.last ? <Listen listen={lander.listen} /> : null}
 
       {/* --------------------------------------------------------- compare */}
       {lander.compare ? (
@@ -281,6 +409,7 @@ function LanderPage({ lander }: { lander: Lander }) {
             {lander.faq.map((f) => (
               <details
                 key={f.question}
+                data-question={f.question}
                 className="border-border group border-b"
               >
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 font-semibold tracking-tight [&::-webkit-details-marker]:hidden">
@@ -315,7 +444,7 @@ function LanderPage({ lander }: { lander: Lander }) {
       {/* -------------------------------------------------------- download */}
       <Block id="download" label="Download" title="Free, and on your machine">
         <PlatformPicker />
-        <div className="mt-10 flex flex-wrap gap-x-6 gap-y-2 text-sm">
+        <div data-track="related" className="mt-10 flex flex-wrap gap-x-6 gap-y-2 text-sm">
           {related.map((l) => (
             <Link
               key={l.path}

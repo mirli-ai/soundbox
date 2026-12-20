@@ -2,6 +2,7 @@
 
     default.jpg  every page that does not name its own card
     mcp.jpg      /mcp, with the one line that connects an agent
+    games*.jpg   /games and the five pages under it
 
 Each is a real product screenshot (site/public/product/, taken by
 scripts/capture-media.mjs) under the name and one line of copy, set in the
@@ -13,6 +14,7 @@ for the rest. The command on the MCP card uses Consolas when it is installed
     python scripts/gen-og-cards.py
 """
 
+import json
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -60,7 +62,14 @@ def rounded(im: Image.Image, radius: int) -> Image.Image:
     return out
 
 
-def card(screenshot: str | None, eyebrow: str, title: str, line: str, command: str | None = None) -> Image.Image:
+def card(
+    screenshot: str | None,
+    eyebrow: str,
+    title: str,
+    line: str,
+    command: str | None = None,
+    note: str = "24 tools · Claude Code, Cursor or any MCP client · no API key",
+) -> Image.Image:
     im = Image.new("RGB", (W, H), BACKGROUND)
     draw = ImageDraw.Draw(im)
 
@@ -95,13 +104,19 @@ def card(screenshot: str | None, eyebrow: str, title: str, line: str, command: s
         draw.text((left + pad + prompt_w, top + 27), command, font=font, fill=FOREGROUND)
         draw.text(
             (left, top + 112),
-            "24 tools · Claude Code, Cursor or any MCP client · no API key",
+            note,
             font=inter(24, "Regular"),
             fill=MUTED,
         )
 
     draw.text((left, H - 64), "mirli.app", font=inter(22, "Medium"), fill=MUTED)
     return im
+
+
+def library_count() -> str:
+    """The sound library's count, from the index the site is built from."""
+    index = ROOT / "app" / "src" / "content" / "sfx" / "library-index.json"
+    return f"{json.loads(index.read_text(encoding='utf-8'))['count']:,}"
 
 
 def main() -> None:
@@ -119,6 +134,44 @@ def main() -> None:
             "Mirli for agents",
             "Sound effects, music and speech,\ngenerated locally for your coding agent.",
             command="claude mcp add --transport http soundbox http://127.0.0.1:17494/mcp",
+        ),
+        "games.jpg": card(
+            "app-library.webp",
+            "Games",
+            "Free audio for your game",
+            "Sound effects, music and character voices.",
+        ),
+        "games-sound-effects.jpg": card(
+            "app-sfx.webp",
+            "Games · Sound effects",
+            "Free game sound effects",
+            f"{library_count()} sounds, free for commercial use.\nNo credit needed.",
+        ),
+        "games-music.jpg": card(
+            "app-music.webp",
+            "Games · Music",
+            "Free indie game music",
+            "Menu themes, level loops, boss fights and jingles.",
+        ),
+        "games-voices.jpg": card(
+            "app-voice-lab.webp",
+            "Games · Voices",
+            "Free character voices",
+            "Type the line, pick a voice, get the audio.",
+        ),
+        "games-retro-sounds.jpg": card(
+            "app-sfx.webp",
+            "Games · Retro sounds",
+            "Free 8-bit game sounds",
+            "Jumps, coins, power-ups, lasers\nand chiptune loops.",
+        ),
+        "games-vibe-coding.jpg": card(
+            None,
+            "Games · Vibe coding",
+            "Vibe coding a game?",
+            "Let Claude add the sound.",
+            command="claude mcp add --transport http mirli http://127.0.0.1:17494/mcp",
+            note="Free · Claude Code, Cursor or any MCP client",
         ),
     }
     for name, im in cards.items():

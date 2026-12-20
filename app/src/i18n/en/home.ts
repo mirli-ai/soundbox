@@ -136,6 +136,7 @@ export default {
     suno: "Suno alternative",
     sfx: "Sound effects generator",
     gameAudio: "Game audio",
+    games: "Free audio for games",
     voiceovers: "Text to speech and cloning",
     languages: "Languages",
   },

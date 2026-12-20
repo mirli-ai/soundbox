@@ -16,6 +16,8 @@ import type { ExampleId } from "@/content/examples";
 import { MCP_TOOLS } from "@/content/mcp/tools";
 import { COMMERCIAL, FREE, GPU, MAC, OFFLINE, type Faq } from "@/content/faq";
 
+import { GAME_LANDERS } from "./games";
+
 export interface Trick {
   title: string;
   body: string;
@@ -25,9 +27,16 @@ export interface Trick {
   link?: { to: string; label: string };
 }
 
+/** A page to listen to, with how much is on it. */
+export interface ListenLink {
+  to: string;
+  label: string;
+  count: string;
+}
+
 export interface Lander {
   slug: string;
-  /** Under `/alternatives/` or `/make/`, no leading slash. */
+  /** Under `/alternatives/`, `/make/` or `/games`, no leading slash. */
   path: string;
   /** `<title>`, under about 60 characters. */
   seoTitle: string;
@@ -36,13 +45,47 @@ export interface Lander {
   headline: string;
   lede: string;
   /** Played in the hero. */
-  hero: ExampleId;
+  hero?: ExampleId;
   /** Only the sample's title, for a reading too long to print. */
   heroCompact?: boolean;
   tricksTitle: string;
+  /** The small label over the list. Defaults to "What it does". */
+  tricksLabel?: string;
   tricks: Trick[];
   /** A real screenshot under the tricks. */
-  shot: { src: string; alt: string };
+  shot?: { src: string; alt: string };
+  /**
+   * A second hero button. With `lead` it goes first and is the filled one,
+   * for a page whose main offer is not the app.
+   */
+  button?: { to: string; label: string; lead?: boolean };
+  /** The share card, 1200x630 (scripts/gen-og-cards.py). */
+  image?: string;
+  imageAlt?: string;
+  /** The licence question, answered right under the hero. */
+  licence?: { title: string; body: string; link: { to: string; label: string } };
+  /** A film, under the hero. */
+  film?: { src: string; poster: string; title: string; label: string; caption: string };
+  /** A command to copy, with what to do before and after it. */
+  command?: {
+    title: string;
+    intro: string;
+    code: string;
+    /** What the copy button says it copies. */
+    label: string;
+    after: string;
+    link: { to: string; label: string };
+  };
+  /**
+   * Pages to listen to, as a grid, with an optional second group. It sits
+   * above the numbered list, or below it with `last`.
+   */
+  listen?: {
+    title: string;
+    links: ListenLink[];
+    more?: { title: string; links: ListenLink[] };
+    last?: boolean;
+  };
   /**
    * Lead with the headline across the full width, the lede and download on
    * the left and the sample on the right, instead of the centred hero.
@@ -60,41 +103,47 @@ export const LANDERS: Lander[] = [
   {
     slug: "elevenlabs",
     path: "alternatives/elevenlabs",
-    seoTitle: "Free Open-Source ElevenLabs Alternative, Runs Locally | Mirli",
+    seoTitle: "6 Free ElevenLabs Alternatives for Local Text to Speech | Mirli",
     seoDescription:
-      "Sound effects, speech and voice cloning from open-weight models on your own machine. No account, no credits, works offline. MIT licensed.",
+      "Compare six free ElevenLabs alternatives. Hear an original audio thriller and see how Mirli brings voice cloning, music and sound effects together offline.",
     eyebrow: "Alternatives · ElevenLabs",
-    headline: "A free, open-source alternative to ElevenLabs",
-    lede: "Describe a sound and get a WAV. Read a script in a cloned voice. Everything runs on your own GPU, so there is no account, no credits and nothing to upload.",
-    hero: "chip-ambience",
+    headline: "6 free ElevenLabs alternatives you can run offline",
+    lede: "Mirli generates voices, music and sound effects on your computer. Cast your script, score the scene and mix it all on one timeline. Free, open source and offline after setup.",
     shot: {
       src: "/product/app-studio.webp",
       alt: 'The Mirli studio: a script cast across three voices above a timeline with narration, dialogue, a music bed, ambience and sound effects on five lanes.',
     },
-    tricksTitle: "What you can do with it",
+    tricksTitle: "How to build a scene like Six Knocks in Mirli",
+    tricksLabel: "Inside the mix",
     tricks: [
       {
-        title: "Sound effects from a description",
-        body: "Name the material, the action and the space. The prompt shown next to each sound on this site is the exact text that made it.",
-        sample: "door-heavy-vault",
+        title: "Cast the diver and the captain",
+        body: "Six Knocks casts Kokoro’s Heart as the diver, George as the captain and Fenrir as the voice on the radio. You can also clone a voice with permission or describe a new one in Qwen3-TTS VoiceDesign.",
+        link: { to: "/voices", label: "Audition voices" },
       },
       {
-        title: "Speech and voice cloning",
-        body: "Read a script aloud, clone a voice from a short clip, and save voices to cast onto the lines of a script. Only clone a voice you have permission to use.",
-        sample: "voice-intro",
+        title: "Direct a single line",
+        body: "Our first take rushed the reveal. We changed it to “Wait. Six? I knocked three times.” In Mirli you can regenerate just that line and keep the captain’s take.",
       },
       {
-        title: "Music, instrumental or with lyrics",
-        body: "A style prompt gives an instrumental. Add a lyric sheet and a model that supports it sings.",
-        sample: "song-own-machine",
+        title: "Make steel sound like steel",
+        body: "Start with one hammer strike on a hollow steel hull. Repeat it three times, then slow the second set down so it sounds like a reply from inside the wreck.",
+        link: { to: "/sfx", label: "Explore sound effects" },
       },
       {
-        title: "One timeline for all of it",
-        body: "Arrange sounds, music and spoken lines on a multi-track timeline, then export a mixdown.",
+        title: "Score the silence",
+        body: "We asked for a slow bass pulse in D minor and bowed strings. The strings build under the distress call and cut out for the captain’s final word. For a song, give Mirli lyrics as well as a style.",
+        link: { to: "/music", label: "Hear songs and scores" },
       },
       {
-        title: "Your agent can drive it",
-        body: `An MCP server with ${MCP_TOOLS.length} tools lets Claude Code, Cursor or any MCP client make and place the audio for you.`,
+        title: "Mix on one timeline",
+        body: "Lay underwater ambience beneath the dialogue. Give the knocks their own track so you can move the reply a fraction later without shifting the score. Export the mix as a WAV.",
+        link: { to: "/studio", label: "Explore the studio" },
+      },
+      {
+        title: "Try a different ending",
+        body: "Ask your coding agent to make one last knock and place it after the music fades. Mirli’s MCP tools let the agent generate audio and arrange clips in the studio.",
+        link: { to: "/mcp", label: "Connect an agent" },
       },
     ],
     compare: "Mirli next to a hosted service",
@@ -103,14 +152,14 @@ export const LANDERS: Lander[] = [
       {
         question: "Is the quality the same as ElevenLabs?",
         answer:
-          "No, and this page does not claim it. Open-weight models are not tuned into one consistent product, and quality varies by model. Every sample on this site shows its prompt and model so you can judge the output before you install anything.",
+          "It varies by model and voice. Choose Voices in the Six Knocks player to hear the three Kokoro performances without the score or effects. Try your own script before committing to a long recording.",
       },
       GPU,
       OFFLINE,
       COMMERCIAL,
       MAC,
     ],
-    related: ["alternatives/suno", "make/voiceovers", "make/sound-effects"],
+    related: ["alternatives/suno", "make/voiceovers", "make/sound-effects", "games"],
   },
   {
     slug: "suno",
@@ -167,7 +216,7 @@ export const LANDERS: Lander[] = [
       GPU,
       COMMERCIAL,
     ],
-    related: ["alternatives/elevenlabs", "make/game-audio", "make/sound-effects"],
+    related: ["alternatives/elevenlabs", "make/game-audio", "make/sound-effects", "games/music"],
   },
   {
     slug: "sound-effects",
@@ -226,7 +275,7 @@ export const LANDERS: Lander[] = [
       OFFLINE,
       COMMERCIAL,
     ],
-    related: ["make/game-audio", "alternatives/elevenlabs", "make/voiceovers"],
+    related: ["games/sound-effects", "games", "make/game-audio", "alternatives/elevenlabs", "make/voiceovers"],
   },
   {
     slug: "game-audio",
@@ -289,7 +338,7 @@ export const LANDERS: Lander[] = [
       GPU,
       OFFLINE,
     ],
-    related: ["make/sound-effects", "alternatives/suno", "alternatives/elevenlabs"],
+    related: ["games", "games/vibe-coding", "make/sound-effects", "alternatives/suno", "alternatives/elevenlabs"],
   },
   {
     slug: "voiceovers",
@@ -345,7 +394,7 @@ export const LANDERS: Lander[] = [
       GPU,
       OFFLINE,
     ],
-    related: ["audiobooks", "alternatives/elevenlabs", "make/game-audio", "make/sound-effects"],
+    related: ["audiobooks", "games/voices", "alternatives/elevenlabs", "make/game-audio", "make/sound-effects"],
   },
   {
     // Every line is from docs/AUDIOBOOKS.md. This is the site's /audiobooks
@@ -478,8 +527,19 @@ export const LANDERS: Lander[] = [
     ],
     related: ["audiobooks", "make/epub-to-audiobook"],
   },
+  ...GAME_LANDERS,
 ];
 
 export function getLander(path: string): Lander | undefined {
   return LANDERS.find((l) => l.path === path);
+}
+
+/** Where a lander sits: `Games / Music` for the pages under /games, and the
+ *  eyebrow alone for the rest, which have no parent page. */
+export function landerTrail(lander: Lander): { label: string; to: string }[] {
+  const [group, leaf] = lander.eyebrow.split(" · ");
+  const to = `/${lander.path}`;
+  return leaf && lander.path.startsWith("games/")
+    ? [{ label: group, to: "/games" }, { label: leaf, to }]
+    : [{ label: lander.eyebrow, to }];
 }

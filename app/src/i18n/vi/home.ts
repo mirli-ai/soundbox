@@ -136,6 +136,7 @@ const home: Messages["home"] = {
     suno: "Thay thế Suno",
     sfx: "Trình tạo hiệu ứng âm thanh",
     gameAudio: "Âm thanh cho game",
+    games: "Âm thanh miễn phí cho game",
     voiceovers: "Giọng nói và nhân bản giọng",
     languages: "Ngôn ngữ",
   },

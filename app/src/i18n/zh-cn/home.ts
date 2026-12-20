@@ -135,6 +135,7 @@ const home: Messages["home"] = {
     suno: "Suno 替代品",
     sfx: "音效生成器",
     gameAudio: "游戏音频",
+    games: "免费游戏音频",
     voiceovers: "文本转语音与声音克隆",
     languages: "语言",
   },

@@ -136,6 +136,7 @@ const home: Messages["home"] = {
     suno: "Suno alternatifi",
     sfx: "Ses efekti üretici",
     gameAudio: "Oyun sesleri",
+    games: "Oyunlar için ücretsiz ses",
     voiceovers: "Metin okuma ve ses klonlama",
     languages: "Diller",
   },

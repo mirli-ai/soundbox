@@ -10,6 +10,7 @@
     { "source": "/", "has": [{ "type": "host", "value": "web.mirli.app" }], "destination": "/mini/index.html" }
   ],
   "redirects": [
+    { "source": "/beach/", "destination": "/crescent-bay/", "permanent": true },
     { "source": "/voices/cast/", "destination": "/voices/#cast", "permanent": true },
     {
       "source": "/voices/cast/:voice(juno|atlas|wren|otis|sol|pip|dex|marisol)/",
