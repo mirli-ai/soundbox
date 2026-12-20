@@ -10,6 +10,7 @@ export const metrics = {
   web_open: ["direct", "example"], capability: ["webgpu", "cpu"],
   page: [...kinds, "library", "projects", "trash", "sound", "stem-splitter"],
   source: ["created", "mirli"], example_reuse: kinds,
+  model_terms: ["shown", "accepted", "cancelled"],
   model_select: ["available", "cached", "loaded"],
   model_load: ["first", "resume", "cached"], model_ready: timings,
   model_failed: ["error", "cancelled"], model_unload: ["ok"],
@@ -23,6 +24,10 @@ export const metrics = {
 } satisfies Record<string, string[]>;
 export type Metric = keyof typeof metrics;
 export function validMetric(event: string, model: string, detail: string): boolean {
+  if (event === "model_terms") {
+    return (model === "chitra-tiny" || (model !== "none" && model !== "mirli-stereo" && modelIds.some(id => id === model))) &&
+      metrics.model_terms.includes(detail);
+  }
   return Object.prototype.hasOwnProperty.call(metrics, event) && modelIds.some(id => id === model) &&
     metrics[event as Metric].includes(detail);
 }

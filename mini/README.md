@@ -16,10 +16,12 @@ and limited to scientific use per the weight provider.
 ## Rights acknowledgment
 
 Mirli claims no ownership of user inputs or outputs. Users confirm rights to
-their inputs and accept each model’s terms before first use in a page session.
-Imported tracks and scientific separation each require separate confirmation.
-Nothing about these choices is sent to the metrics collector. The checkboxes
-are local safeguards and do not create a server-side record of consent.
+their inputs and accept each model’s terms before first use. Acceptance is
+saved per model in localStorage, with a page-only fallback. Changes to the
+license or terms version trigger a new review. Each recording still requires
+permission before splitting. When usage counts are enabled, model_terms
+counts reviews shown, accepted and cancelled by model. Remembered choices
+do not count again. These totals cannot identify who agreed.
 
 ## Usage counts
 
