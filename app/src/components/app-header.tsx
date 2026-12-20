@@ -147,7 +147,7 @@ function SingingVoiceCrumb({ id }: { id: string }) {
 
 /** The page panel's first row, in a browser. The desktop app draws
  *  `WindowTitleBar` across the window instead and leaves this out. */
-export function AppHeader({ actions, home }: { actions?: React.ReactNode; home?: string } = {}) {
+export function AppHeader({ actions, showBreadcrumb = true }: { actions?: React.ReactNode; showBreadcrumb?: boolean } = {}) {
   return (
     // The first row of the page panel, not a bar across the window: the
     // sidebar keeps the logo, and each panel carries its own controls.
@@ -165,7 +165,7 @@ export function AppHeader({ actions, home }: { actions?: React.ReactNode; home?:
         </span>
         <HistoryButtons />
       </div>
-      <Breadcrumb home={home} />
+      {showBreadcrumb && <Breadcrumb />}
 
       {/* Whatever the open page wants in this bar: a title, the tools that act
           on it. Empty on most pages, which costs nothing. */}

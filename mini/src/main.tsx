@@ -8,7 +8,7 @@ import { HashRouter, Link, Navigate, Route, Routes, useLocation } from "react-ro
 import { AmbientBackground } from "@/components/ambient-background";
 import { CreatePanel, KINDS } from "@/components/create-panel";
 import { AppSidebar } from "@/components/app-sidebar";
-import { AppHeader } from "@/components/app-header";
+import { AppHeader, Breadcrumb } from "@/components/app-header";
 import { DetailDock } from "@/components/detail-dock";
 import { LibrarySource } from "@/components/library-source";
 import { WebLibrary } from "./web-library";
@@ -114,8 +114,9 @@ function Shell() {
         <AppSidebar siteHome={siteHome} privacy={<PrivacyMenu />} />
         <CreatePanel />
         <SidebarInset className="bg-background text-foreground min-w-0 expanded:h-(--panel-h) expanded:overflow-y-auto">
-          <AppHeader home={siteHome} actions={<WebActions />} />
-          <main className="w-full flex-1 px-6 py-6 [&_p]:max-w-prose">
+          <AppHeader showBreadcrumb={false} actions={<WebActions />} />
+          <main className="w-full flex-1 px-6 pt-2 pb-6 [&_p]:max-w-prose">
+            <Breadcrumb home={siteHome} className="mb-4" />
             {categoryFor[pathname] && (
               <nav aria-label="Create" className="mb-4 flex gap-4 text-sm expanded:hidden">
                 {KINDS.map(k => <Link key={k.to} to={k.to} aria-current={pathname === k.to ? "page" : undefined}

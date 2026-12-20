@@ -782,9 +782,8 @@ export function AppSidebar({ siteHome, privacy }: { siteHome?: string; privacy?:
         )}
 
         <SidebarContent>
-          {/* Create and Library first: making a sound and finding one are
-              the two things you open the app to do. */}
-          <NavGroup items={can.browser_only ? NAV_SAMPLES.filter(i => i.to !== "/tools") : desktop ? [NAV_HOME, ...NAV_SAMPLES] : NAV_SAMPLES} onNavigate={() => setOpenMobile(false)} className="mt-3" />
+          {/* Mini keeps saved sounds under Created on each creation page. */}
+          <NavGroup items={can.browser_only ? NAV_SAMPLES.filter(i => i.to === "/create") : desktop ? [NAV_HOME, ...NAV_SAMPLES] : NAV_SAMPLES} onNavigate={() => setOpenMobile(false)} className="mt-3" />
           <NavGroup label={can.browser_only ? "Workspace" : "Studio"} items={can.browser_only ? [...NAV_STUDIO.filter(i => i.to === "/projects"), { to: "/stem-splitter", label: "Stem splitter", icon: ScissorsIcon, end: true, hue: "music" }] : NAV_STUDIO} onNavigate={() => setOpenMobile(false)} />
 
           {!can.browser_only && <RecentSessions />}

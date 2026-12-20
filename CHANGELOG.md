@@ -6,6 +6,10 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Moved Mirli Web breadcrumbs into page content and removed the Library shortcut from site and web app navigation.
+
 ### Added
 
 - Mirli Web offers optional Google Analytics for repeat visits and audio creation, with controls in Privacy.
