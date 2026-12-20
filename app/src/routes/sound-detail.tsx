@@ -358,7 +358,7 @@ function SoundDetail() {
   // separator installed, "open in the studio" still works, just as one track.
   const sepModel = models?.find((m) => m.task === "sep");
   const sepIds = useMemo(
-    () => new Set((models ?? []).filter((m) => m.task === "sep").map((m) => m.id)),
+    () => new Set([...(models ?? []).filter((m) => m.task === "sep").map((m) => m.id), "mirli-stereo"]),
     [models],
   );
   // A sound's children are its stems and its edits. A stem is what a
@@ -391,7 +391,7 @@ function SoundDetail() {
       }
       const n = job.result?.sounds?.length ?? 0;
       toast.success(n ? `Split into ${n} stem${n === 1 ? "" : "s"}` : "Stems ready", {
-        action: { label: "Open in Studio", onClick: () => startOpen(true) },
+        action: can.browser_only ? undefined : { label: "Open in Studio", onClick: () => startOpen(true) },
       });
       // Past the next paint, so the section the stems land in exists.
       window.setTimeout(
@@ -418,10 +418,10 @@ function SoundDetail() {
     );
   }
 
-  function startSplit(selection: StemSelection) {
+  function startSplit(selection: StemSelection, stereo = false) {
     if (!sepModel || !id) return;
     separate.mutate(
-      { modelId: sepModel.id, sourceSoundId: id, stems: selection },
+      { modelId: stereo ? "mirli-stereo" : sepModel.id, sourceSoundId: id, stems: stereo ? null : selection },
       { onSuccess: ({ job_id }) => setWork({ jobId: job_id, kind: "split" }) },
     );
   }
@@ -451,10 +451,10 @@ function SoundDetail() {
   const isStem = sound.parent_id != null && sepIds.has(sound.model);
   // A derived sound — a stem, a split half, an edit — has already been
   // taken apart as far as it goes, so it only ever opens whole.
-  const splittable = Boolean(sepModel) && sound.parent_id == null;
+  const splittable = Boolean(sepModel) && sound.parent_id == null && sound.model !== "mirli-stereo";
   // Stems are a music idea. A door slam can still be split, but the offer
   // moves into the menu instead of sitting beside Play.
-  const splitUpFront = splittable && (model === undefined || model.category === "music");
+  const splitUpFront = splittable && (can.browser_only || model === undefined || model.category === "music");
   const busy = work !== null || separate.isPending || openInStudio.isPending;
   const percent = job && work && job.id === work.jobId ? Math.round(job.progress * 100) : 0;
 
@@ -774,7 +774,7 @@ function SoundDetail() {
                     </h2>
                     <p className="text-muted-foreground text-sm">
                       {stems.length
-                        ? "Play them together, mute any of them, or take them to the studio."
+                        ? can.browser_only ? "Play the stems together or mute individual parts." : "Play them together, mute any of them, or take them to the studio."
                         : "Pulling the track apart."}
                     </p>
                   </div>
@@ -842,11 +842,12 @@ function SoundDetail() {
           busy={busy}
           description={can.browser_only ? sepModel.description : `Each stem you keep becomes its own sound under “${sound.name}”. Open them in the studio now, or later from this page.`}
           confirmLabel="Split"
-          onConfirm={(selection) => {
+          allowStereo={can.browser_only && sound.channels === 2}
+          onConfirm={(selection, stereo) => {
             // A plain split shows its progress on the page, where the stems
             // will land, so the dialog gets out of the way.
             setPickerOpen(false);
-            startSplit(selection);
+            startSplit(selection, stereo);
           }}
           secondaryLabel={can.browser_only ? undefined : "Split and open in Studio"}
           onSecondary={(selection) => {
