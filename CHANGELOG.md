@@ -8,6 +8,8 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Mirli Web offers optional Google Analytics for repeat visits and audio creation, with controls in Privacy.
+
 - Mirli Web remembers model terms in this browser and includes review outcomes in optional usage counts.
 - Split saved sounds from the list or detail page. Stereo recordings can be separated into center and sides without a model.
 - Draw a cover on demand in WebGPU browsers with Chitra Tiny. The first use loads about 833 MB.

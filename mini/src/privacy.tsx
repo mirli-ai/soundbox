@@ -7,7 +7,30 @@ import { SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { countsAllowed, exported, production, setCounts, shareOnce, sharing } from "./telemetry";
+import { analyticsChoice } from "./analytics";
+import { setAnalytics, countsAllowed, exported, production, setCounts, shareOnce, sharing } from "./telemetry";
+
+const useAnalytics = create(() => ({ choice: analyticsChoice() }));
+function decide(enabled: boolean) {
+  try {
+    setAnalytics(enabled);
+    useAnalytics.setState({ choice: analyticsChoice() });
+  } catch { toast.error("Cannot save your preference"); }
+}
+
+const disclosure = "Google Analytics uses cookies to measure repeat visits, traffic sources, country, model loads, generations and exports. We exclude prompts, lyrics and audio.";
+
+export function AnalyticsNotice() {
+  const choice = useAnalytics(s => s.choice);
+  if (choice !== null || !countsAllowed()) return null;
+  return <aside aria-label="Optional analytics" className="bg-popover text-popover-foreground fixed inset-x-3 bottom-3 z-40 mx-auto max-w-md rounded-xl border p-4 shadow-lg">
+    <p className="text-sm">{disclosure} Change this anytime in Privacy.</p>
+    <div className="mt-3 flex gap-2">
+      <Button className="flex-1" variant="outline" onClick={() => decide(false)}>No thanks</Button>
+      <Button className="flex-1" variant="outline" onClick={() => decide(true)}>Allow analytics</Button>
+    </div>
+  </aside>;
+}
 
 type Submission = { prompt: string; model: string; downloaded: boolean };
 const useReview = create<{ submission?: Submission }>(() => ({}));
@@ -15,6 +38,7 @@ if (sharing) webEvents.share = ({ prompt, model, file }) =>
   useReview.setState({ submission: { prompt, model, downloaded: exported.has(file) } });
 
 export function PrivacyMenu() {
+  const choice = useAnalytics(s => s.choice);
   const [enabled, setEnabled] = useState(countsAllowed);
   const submission = useReview(s => s.submission);
   const [permission, setPermission] = useState(false);
@@ -43,11 +67,16 @@ export function PrivacyMenu() {
         <label className="flex items-center justify-between text-sm font-medium">
           Share usage counts
           <Switch checked={enabled} disabled={!production} onCheckedChange={value => {
-            try { setCounts(value); } catch { toast.error("Cannot save your preference"); }
+            try { setCounts(value); useAnalytics.setState({ choice: analyticsChoice() }); } catch { toast.error("Cannot save your preference"); }
             setEnabled(countsAllowed());
           }} />
         </label>
         <p className="text-muted-foreground text-sm">Mirli counts model terms shown, accepted or cancelled, model loads, generation times, prompt lengths, playback and exports. These counts exclude your text, audio and identifiers. Do Not Track and Global Privacy Control turn them off.</p>
+        <label className="flex items-center justify-between text-sm font-medium">
+          Google Analytics
+          <Switch checked={enabled && choice === "on"} disabled={!enabled} onCheckedChange={decide} />
+        </label>
+        <p className="text-muted-foreground text-sm">{disclosure}</p>
         {!production && <p className="text-sm">Collection is off on this site.</p>}
         {sharing && <p className="text-sm">You can separately share one prompt from a sound’s menu after reviewing it.</p>}
       </DialogContent>

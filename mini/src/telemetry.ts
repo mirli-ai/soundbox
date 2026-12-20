@@ -1,18 +1,37 @@
 import { validMetric, type Metric } from "./metric-schema";
 
+import { analyticsChoice, chooseAnalytics, isInternal, leaving, prepareBrowser, stopAnalytics, trackMini } from "./analytics";
+
 const preference = "mirli.web.usage";
 export const production = typeof location !== "undefined" && import.meta.env.PROD &&
   ["https://mirli.app", "https://web.mirli.app"].includes(location.origin);
 export const sharing = production && import.meta.env.VITE_PROMPT_SHARING === "true";
+const entry = typeof location !== "undefined" && new URLSearchParams(location.hash.split("?")[1]).has("prompt") ? "example" : "direct";
+if (production) {
+  prepareBrowser();
+  window.addEventListener("storage", () => {
+    if (!countsAllowed() || analyticsChoice() !== "on") stopAnalytics();
+  });
+  window.addEventListener("pagehide", e => {
+    if (!e.persisted && countsAllowed() && analyticsChoice() === "on") leaving();
+  });
+}
 export function countsAllowed() {
   try {
-    return production && navigator.doNotTrack !== "1" &&
+    return production && !isInternal() && navigator.doNotTrack !== "1" &&
       !(navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl &&
       localStorage.getItem(preference) !== "off";
   } catch { return false; }
 }
 export function setCounts(enabled: boolean) {
+  if (!enabled) chooseAnalytics(false);
   localStorage.setItem(preference, enabled ? "on" : "off");
+}
+
+export function setAnalytics(enabled: boolean) {
+  if (enabled && !countsAllowed()) return;
+  chooseAnalytics(enabled);
+  if (enabled) trackMini("web_open", entry, "none");
 }
 
 function post(body: object) {
@@ -22,8 +41,9 @@ function post(body: object) {
   });
 }
 
-export function count(event: Metric, detail: string, model = "none") {
+export function count(event: Metric, detail: string, model = "none", file?: string) {
   if (!countsAllowed() || !validMetric(event, model, detail)) return;
+  trackMini(event, detail, model, file);
   void post({ event, model, detail }).catch(() => {});
 }
 

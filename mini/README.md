@@ -23,6 +23,43 @@ permission before splitting. When usage counts are enabled, model_terms
 counts reviews shown, accepted and cancelled by model. Remembered choices
 do not count again. These totals cannot identify who agreed.
 
+## Google Analytics reporting
+
+The web creator loads GA4 only after opt-in, on supported production origins
+with counts allowed. The tag runs inside the empty measure/ document to keep
+automatic measurements away from the editor. Mini events start with mini_.
+The regular website still records web_open_click separately.
+
+For internal testing open /mini/?mirli_internal=1 before testing in each
+browser profile. This skips Mini counts and GA4, including GA4 on subsequent
+main-site loads on the same origin. Use /mini/?mirli_internal=0 to reset.
+
+To authorize the local reporting command, enable the Google Analytics Data
+API and Google Analytics Admin API in the Google Cloud project. Create a
+Desktop OAuth client, keep its JSON outside the repository and run:
+
+```sh
+uv run scripts/mini-analytics.py --login /path/to/desktop-client.json
+uv run scripts/mini-analytics.py --days 7
+```
+
+Sign in with a property Viewer. Only analytics.readonly is requested.
+The OS keyring stores the refresh credentials. Application Default Credentials
+also work when no keyring entry exists. Setting GA4_PROPERTY_ID to the numeric
+property ID skips Admin API discovery. Never put credentials in Vite variables.
+Run python scripts/test_mini_analytics.py for the offline report fixtures.
+
+Counts cover consenting browsers. A repeat open on the first UTC day is
+mini_repeat_open. Later days emit mini_return_open. Days 1 and 7 count
+one return per browser profile on that UTC day. Rates compare completed
+return days with first opens shifted back by the corresponding interval.
+GA property time zones, cleared storage, blockers and incomplete data can
+affect estimates. mini_generated_export counts the first successful export
+request per newly created take in that tab, excluding splits. The ratio uses
+distinct exporters and creators in the report window. Loads still pending on
+page exit emit mini_load_abandoned on a best-effort basis. Cancellations
+and errors have separate events.
+
 ## Usage counts
 
 The public website tracks installer and web entry clicks through its existing
