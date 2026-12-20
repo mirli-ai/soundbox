@@ -140,9 +140,10 @@ function SoundForm({ kind }: { kind: "sfx" | "voice" }) {
 
 const LAST_KIND_KEY = "mirli.create.kind";
 
-/** `/create`: the kind page you used last, Music the first time. */
+/** `/create`: the last kind used. Start small on phones running Mirli Web. */
 export function CreateRedirect() {
-  let to = "/library/music";
+  const smallBrowser = useCan().browser_only && window.matchMedia("(max-width: 839px)").matches;
+  let to = smallBrowser ? "/library/speech" : "/library/music";
   try {
     const saved = localStorage.getItem(LAST_KIND_KEY);
     if (saved && KINDS.some((k) => k.to === saved)) to = saved;

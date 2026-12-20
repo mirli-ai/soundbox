@@ -171,6 +171,11 @@ export function ModelPrimaryAction({
   const dl = useRequestDownload(model);
   const can = modelCan(model, useCan());
   if (downloading) return null;
+  if (can.repair && model.browser_bytes)
+    return (
+      <Button type="button" size={size} variant="outline" onClick={dl.request} disabled={dl.pending}
+        aria-label={`Resume loading ${model.name}`}>Resume</Button>
+    );
   if (can.repair)
     return (
       <Button size={size} variant="outline" className={className} onClick={dl.request} disabled={dl.pending} aria-label={`Repair ${model.name}: download what is missing`}>
@@ -250,12 +255,12 @@ export function BrowserModelPicker({ id, models, model, onSelect }: {
           <span className="text-muted-foreground text-xs">Model</span>
           <span className="flex-1 truncate text-left font-medium">{model.name}</span>
           {downloading ? <span role="status" className="readout">{progressPct}%</span>
-            : model.status !== "loaded" && model.status !== "installed" && <span className="text-xs">Load</span>}
+            : model.status !== "loaded" && model.status !== "installed" && <span className="text-xs">{model.status === "incomplete" ? "Resume" : "Load"}</span>}
           <ChevronDownIcon className="text-muted-foreground size-4 shrink-0" />
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" aria-label="Choose a model"
-        className="w-[max(var(--radix-popover-trigger-width),20rem)] max-w-[calc(100vw-2rem)] space-y-1 p-1.5">
+        className="w-[max(var(--radix-popover-trigger-width),20rem)] max-w-[calc(100vw-2rem)] max-h-[var(--radix-popover-content-available-height)] overflow-y-auto space-y-1 p-1.5">
         {models.map(option => (
           <div key={option.id} className={cn("rounded-lg p-2", option.id === model.id && "bg-muted")}>
             <div className="flex items-center gap-2">
@@ -264,7 +269,7 @@ export function BrowserModelPicker({ id, models, model, onSelect }: {
                 <span className="block font-medium">{option.name}</span>
                 <span className="text-muted-foreground text-xs">
                   {option.status === "loaded" ? "Loaded" : option.status === "installed" ? "Cached" :
-                    option.status === "downloading" ? "Loading" : "First use"} · {browserModelSize(option.browser_bytes!)}
+                    option.status === "downloading" ? "Loading" : option.status === "incomplete" ? "Partial" : option.status === "error" ? "Retry" : "First use"} · {browserModelSize(option.browser_bytes!)}
                 </span>
               </button>
               {option.id === model.id && downloading ? <span role="status">{progressPct}%</span> :

@@ -1,3 +1,4 @@
+import { composerBlocker } from "../../app/src/lib/composer-blocker";
 import { expect, it, vi } from "vitest";
 import { api, separator } from "../src/api";
 import { confirmModel, useModelReview } from "../src/model-consent";
@@ -34,5 +35,16 @@ it("requires fresh research confirmation for each separation", async () => {
     expect(useModelReview.getState().current?.model).toBe(separator);
     useModelReview.getState().current!.finish(true);
     await pending;
+  }
+});
+
+it("routes browser recovery through the selector instead of a desktop-only page", () => {
+  for (const status of ["incomplete", "error"] as const) {
+    const result = composerBlocker({
+      modelId: separator.id, model: { ...separator, status }, modelsLoading: false,
+      prompt: "test", edit: null, duration: 2, sourceDurationS: null,
+    });
+    expect(result?.sentence).toContain("model selector");
+    expect(result?.link).toBeUndefined();
   }
 });

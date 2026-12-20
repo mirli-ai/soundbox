@@ -3,3 +3,9 @@
 @import "@/index.css";
 @source "../../app/src";
 @source "./";
+
+/* The browser shell has no desktop mobile tab bar below the player. */
+:root { --tabbar-h: env(safe-area-inset-bottom, 0px); }
+@media (max-width: 839px) {
+  textarea#prompt { font-size: 16px; }
+}

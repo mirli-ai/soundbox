@@ -74,11 +74,13 @@ export function composerBlocker(input: {
         link: { to: "/models", label: "Watch progress in Models" },
       };
     case "incomplete":
+      if (model.browser_bytes) return { sentence: "Partially loaded. Open the model selector to resume." };
       return {
         sentence: `${model.name}'s download did not finish, so its weights can't be used yet. What is already there is kept.`,
         link: { to: "/models", label: "Repair it in Models" },
       };
     case "error":
+      if (model.browser_bytes) return { sentence: "Couldn’t load this model. Open the model selector to retry or choose another." };
       return {
         sentence:
           model.error || `${model.name} is in an error state and can't generate right now.`,

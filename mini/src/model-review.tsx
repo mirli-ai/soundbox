@@ -30,6 +30,10 @@ function Review({ model, finish }: NonNullable<ReturnType<typeof useModelReview.
           {model.hf_repo && <a className="underline underline-offset-4" href={"https://huggingface.co/" + model.hf_repo} target="_blank" rel="noreferrer">Model card</a>}
         </div>
         {license.note && <p>{license.note}</p>}
+        {(model.browser_bytes ?? 0) > 1e9 && (
+          <p>First load can transfer {((model.browser_bytes ?? 0) / 1e9).toFixed(1)} GB.
+            Phones may run out of memory. Use Wi-Fi or try a desktop.</p>
+        )}
         {research && <p>Scientific use only. The first split loads 181 MB.</p>}
         {model.family === "stable_audio" && <a href="https://stability.ai/license" target="_blank" rel="noreferrer" className="underline">Stability AI commercial terms</a>}
       </div>
