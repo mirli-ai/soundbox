@@ -39,7 +39,7 @@ function Review({ model, finish }: NonNullable<ReturnType<typeof useModelReview.
       </div>
       <label className="flex items-start gap-3 text-sm">
         <input type="checkbox" className="mt-0.5 size-4 shrink-0" checked={rights} onChange={e => setRights(e.target.checked)} />
-        <span>I have the rights and permissions needed for {research ? "this recording" : "the text, lyrics and voices I use"}.</span>
+        <span>I have the rights and permissions needed for {research ? "this recording" : model.task === "image" ? "the material I use for this cover" : "the text, lyrics and voices I use"}.</span>
       </label>
       <label className="flex items-start gap-3 text-sm">
         <input type="checkbox" className="mt-0.5 size-4 shrink-0" checked={terms} onChange={e => setTerms(e.target.checked)} />
