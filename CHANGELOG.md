@@ -8,6 +8,8 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Removed the breadcrumb row from public website pages.
+
 - Moved Mirli Web breadcrumbs into page content and removed the Library shortcut from site and web app navigation.
 
 ### Added

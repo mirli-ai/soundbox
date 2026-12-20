@@ -1,14 +1,13 @@
 /** Public site navigation and the ambient background behind page panels. */
 import { useState, type CSSProperties, type ReactNode } from "react";
-import { Outlet, useLocation, useMatches } from "react-router-dom";
+import { Outlet, useLocation } from "react-router-dom";
 import { LanguagesIcon, MoonIcon, SunIcon } from "@/lib/icons";
 
 import { AmbientBackground } from "@/components/ambient-background";
 import { ThemeDialog } from "@/components/theme-dialog";
 import { preferBackground } from "@/lib/ui-prefs";
 
-import type { LibrarySoundPageData } from "@/content/sfx/library";
-import { SitePanelBar, SitePanelBarContext, SitePanel, type Crumb } from "@/components/site/site-frame";
+import { SitePanel } from "@/components/site/site-frame";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   DropdownMenu,
@@ -20,15 +19,10 @@ import {
 import { useLocale, useMessages } from "@/i18n/context";
 import { useLanguageHref } from "@/i18n/language-links";
 import { LOCALES, splitLocale } from "@/i18n/locales";
-import type { Messages } from "@/i18n/en";
-import { getModel } from "@/content/models/models";
 
 import { cn } from "@/lib/utils";
 
-import { postBySlug } from "../blog/posts";
-import { docBySlug } from "../docs/pages";
-import { getLander, landerTrail } from "../landers/content";
-import { navGroups, SiteHeader } from "./site-header";
+import { SiteHeader } from "./site-header";
 
 // The site starts on the Liquid background for anyone who has not picked one
 // (the app starts on Pixel). Browser only: the prerender draws no background.
@@ -49,51 +43,10 @@ function opensWithDock(pathname: string): boolean {
   return /^\/music(\/|$)/.test(pathname);
 }
 
-// The top-level pages' names, as the nav names them.
-function pageNames(m: Messages): Record<string, string> {
-  return {
-    ...Object.fromEntries(navGroups(m).flatMap((g) => g.items.map((i) => [i.to.slice(1), i.label]))),
-    studio: m.common.nav.studio,
-    blog: m.common.nav.blog,
-    press: m.common.nav.press,
-    download: m.common.nav.download,
-    // /video is English-only, so its crumb is too.
-    video: "Video",
-  };
-}
-
-/** Where a site page sits, for the panel bar: `Mirli / Docs / Install`.
- *  `pathname` is the English path; the links take the page's language. */
-function pageCrumbs(pathname: string, m: Messages): Crumb[] {
-  const PAGE_NAMES = pageNames(m);
-  const clean = pathname.replace(/^\/+|\/+$/g, "");
-  if (!clean) return [];
-  const lander = getLander(clean);
-  if (lander) return landerTrail(lander);
-  const [root, slug] = clean.split("/");
-  const trail: Crumb[] = [{ label: PAGE_NAMES[root] ?? root, to: `/${root}` }];
-  if (!slug) return trail;
-  const leaf =
-    root === "docs"
-      ? slug === "reference"
-        ? m.common.panel.reference
-        : docBySlug(slug)?.title
-      : root === "blog"
-        ? postBySlug(slug)?.title
-        : root === "models"
-          ? getModel(slug)?.name
-          : undefined;
-  if (leaf) trail.push({ label: leaf, to: `/${root}/${slug}` });
-  return trail;
-}
-
 /** The routed page, in a panel unless it draws its own. */
 export function FramedPage() {
   const pathname = useBarePath().replace(/\/+$/, "") || "/";
   if (drawsOwnPanel(pathname)) return <Outlet />;
-  // One screen tall, as /music and /sfx are: the page scrolls inside the
-  // panel, the bar stays along its top, and the panel stops above the docked
-  // player (`--site-dock`) instead of running on under it.
   return (
     <SitePanel>
       <Outlet />
@@ -200,11 +153,6 @@ function LanguageButton() {
 
 export function AppFrame({ children }: { children: ReactNode }) {
   const pathname = useBarePath().replace(/\/+$/, "") || "/";
-  const m = useMessages();
-  const data = useMatches().at(-1)?.data as LibrarySoundPageData | undefined;
-  const crumbs = pathname === "/" ? null : (
-    <SitePanelBar trail={drawsOwnPanel(pathname) ? undefined : pageCrumbs(pathname, m)} data={data} />
-  );
   // The docked player's height, which the panels stop above.
   // The dock sets `--site-dock-live` itself: 72px while it is open, 0px once
   // closed. Before it mounts, /music (which opens with a track in the dock)
@@ -221,9 +169,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
       <div aria-hidden="true" className="fixed inset-0 -z-20 bg-(--ambient-ground)" />
       <AmbientBackground />
       <SiteHeader tools={<><LanguageButton /><ThemeButton /></>} />
-      <SitePanelBarContext.Provider value={crumbs}>
-        <div className="md:p-2 md:pb-[calc(var(--site-dock)+0.5rem)]">{children}</div>
-      </SitePanelBarContext.Provider>
+      <div className="md:p-2 md:pb-[calc(var(--site-dock)+0.5rem)]">{children}</div>
       </div>
     </TooltipProvider>
   );

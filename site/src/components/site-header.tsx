@@ -45,7 +45,7 @@ interface NavGroup {
 }
 
 /** The nav, in the page's language. */
-export function navGroups(m: Messages): NavGroup[] {
+function navGroups(m: Messages): NavGroup[] {
   const nav = m.common.nav;
   return [
     {
