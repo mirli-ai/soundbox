@@ -40,13 +40,7 @@ export function repoFile(path: string): string {
  *  asking "what is this" is actually best served. */
 export const SITE_URL = REPO_URL;
 
-/**
- * "Open the generator".
- *
- * Off-site on purpose: the generator is the local app, and a visitor reading
- * the marketing site does not have it yet. Sending them to a route that only
- * exists on `127.0.0.1` would be a broken link dressed as a CTA.
- */
+/** Desktop installer links. */
 export const GENERATOR_HREF = "/download";
 
 /** "What Mirli is" — the landing page, which is now the site's front door. */
@@ -79,4 +73,21 @@ export function cloudWaitlistHref(src: string): string {
  *  rendering — see `components/marketing-link`. */
 export function isExternalHref(href: string): boolean {
   return /^[a-z]+:/i.test(href);
+}
+
+/** Use one origin for example links and both navigation links so
+ * the browser shares its model cache and library between them. */
+export function webAppHref(path: string): string {
+  const local = import.meta.env.DEV ? "http://localhost:5174/" : import.meta.env.BASE_URL + "mini/";
+  const base = (import.meta.env.VITE_WEB_URL || local).replace(/\/+$/, "");
+  return base + "/#" + path;
+}
+
+/** Public catalogue text only. Fragments stay out of HTTP requests. */
+export function creatorHref(kind: "music" | "sfx" | "voice", prompt?: string, lyrics?: string | null, voice?: string) {
+  const params = new URLSearchParams();
+  if (prompt) params.set("prompt", prompt);
+  if (voice && kind === "voice") params.set("voice", voice);
+  if (lyrics) params.set("lyrics", lyrics);
+  return webAppHref("/library/" + (kind === "voice" ? "speech" : kind) + (prompt ? "?" + params : ""));
 }

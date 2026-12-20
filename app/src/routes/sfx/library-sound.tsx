@@ -36,7 +36,7 @@ import { getModelByCatalogId } from "@/content/models/models";
 import { COVER_SIZE, coverCard, coverThumb } from "@/content/sfx/types";
 import { assetUrl, pageUrl } from "@/lib/asset-url";
 import { formatBytes, formatDuration } from "@/lib/format";
-import { GENERATOR_HREF } from "@/lib/marketing-links";
+import { creatorHref } from "@/lib/marketing-links";
 import {
   LIBRARY_TRAIL,
   LICENCE_NAME,
@@ -210,7 +210,7 @@ function SoundBody({
           </a>
         </Button>
         <Button size="sm" asChild>
-          <MarketingLink href={GENERATOR_HREF}>Generate a variation</MarketingLink>
+          <MarketingLink href={creatorHref("sfx", sound.prompt)}>Generate a variation</MarketingLink>
         </Button>
       </SiteCollectionHeader>
 
@@ -339,16 +339,9 @@ export function SfxLibrarySoundPage() {
   if (!found || !soundSlug) return <Navigate to="/sfx/library" replace />;
   const { category, sub } = found;
   const data = loaded && loaded.category === category.category && loaded.sub === sub.slug ? loaded : null;
-  const title = data ? librarySoundTitle(librarySoundKey(data.sound)) : librarySubName(sub);
 
   return (
-    <SitePanel
-      trail={[
-        ...LIBRARY_TRAIL,
-        { label: librarySubName(sub), to: libraryPath(category.category, sub.slug) },
-        ...(data ? [{ label: title, to: librarySoundPath(category.category, sub.slug, librarySoundKey(data.sound)) }] : []),
-      ]}
-    >
+    <SitePanel>
       <div className="mx-auto w-full max-w-3xl px-4 pb-28 md:pb-12">
         {data ? (
           <SoundBody key={`${category.category}/${sub.slug}/${soundSlug}`} category={category} sub={sub} data={data} />

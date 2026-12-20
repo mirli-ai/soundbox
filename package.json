@@ -31,7 +31,8 @@
   "workspaces": [
     "app",
     "site",
-    "server"
+    "server",
+    "mini"
   ],
   "scripts": {
     "build": "node scripts/build.mjs",
@@ -45,8 +46,9 @@
     "desktop:build": "tauri build --config src-tauri/tauri.bundle.conf.json",
     "tauri": "tauri",
     "site:dev": "npm run dev --workspace site",
-    "site:build": "turbo run build --filter=site",
-    "capture:media": "node scripts/capture-media.mjs"
+    "site:build": "turbo run build --filter=site && npm run build:site --workspace mini",
+    "capture:media": "node scripts/capture-media.mjs",
+    "mini:dev": "npm run dev --workspace mini"
   },
   "engines": {
     "node": ">=22.12.0"

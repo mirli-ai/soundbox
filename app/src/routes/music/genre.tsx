@@ -15,7 +15,7 @@ import { MarketingLink } from "@/components/marketing-link";
 import { SeoHead, breadcrumbJsonLd } from "@/components/seo-head";
 import { useSiteAudio } from "@/components/site/site-tracks";
 import { familyBySlug } from "@/content/music/families";
-import { GENERATOR_HREF } from "@/lib/marketing-links";
+import { creatorHref } from "@/lib/marketing-links";
 import {
   MUSIC_PROMPTING_HREF,
   MusicFrame,
@@ -72,7 +72,7 @@ export function MusicGenrePage() {
         <p className="text-muted-foreground mt-4 max-w-2xl text-base leading-relaxed sm:text-lg">{family.intro}</p>
         <div className="mt-6 flex flex-wrap items-center gap-3">
           <Button asChild>
-            <MarketingLink href={GENERATOR_HREF}>Generate your own</MarketingLink>
+            <MarketingLink href={creatorHref("music", members[0]?.prompt, members[0]?.lyrics)}>Generate your own</MarketingLink>
           </Button>
           <Button variant="ghost" asChild>
             <Link to={MUSIC_PROMPTING_HREF}>How to prompt</Link>

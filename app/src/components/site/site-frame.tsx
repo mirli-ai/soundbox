@@ -3,7 +3,7 @@
  * on the moving ground, with the app's slim bar along its top (back and
  * forward, then where you are as `Mirli / Sound effects / Video game`).
  *
- * The ground, the icon rail and the ambient field around these panels are the
+ * The ground,  the ambient field around these panels are the
  * site's layout (site/src/components/app-frame.tsx), which also wraps the
  * site's own pages in this panel. /sfx and /music render it themselves, since
  * their rail panel sits beside it, so it lives here with them in app/src.
@@ -19,11 +19,12 @@
  * is kept for a page that has to run on past the fold.
  */
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { ChevronLeftIcon, ChevronRightIcon, CloudIcon } from "@/lib/icons";
+import { ChevronLeftIcon, ChevronRightIcon } from "@/lib/icons";
 
 import { Button } from "@/components/ui/button";
+import { getLibrarySub, LIBRARY_TRAIL, libraryPath, librarySubName, librarySoundTitle, librarySoundKey, type LibrarySoundPageData } from "@/content/sfx/library";
 import { getCategory } from "@/content/sfx/categories";
 import { isPublished } from "@/content/sfx/types";
 import { trackBySlug } from "@/content/music/tracks";
@@ -31,7 +32,7 @@ import { familyBySlug } from "@/content/music/families";
 import { useMessages } from "@/i18n/context";
 import type { Messages } from "@/i18n/en";
 import { splitLocale } from "@/i18n/locales";
-import { cloudWaitlistHref } from "@/lib/marketing-links";
+
 import { cn } from "@/lib/utils";
 
 export interface Crumb {
@@ -45,11 +46,23 @@ const VOICE_PAGE_NAMES: Record<string, string> = {
 };
 
 /** Where a /sfx, /music or /voices path sits, as the app's header names a page. */
-function siteCrumbs(pathname: string, m: Messages): Crumb[] {
+function siteCrumbs(pathname: string, m: Messages, data?: LibrarySoundPageData): Crumb[] {
   const parts = pathname.replace(/^\/+|\/+$/g, "").split("/").filter(Boolean);
   const [root, slug, leaf] = parts;
   if (root === "sfx") {
     const trail: Crumb[] = [{ label: m.common.nav.sfx.label, to: "/sfx" }];
+    if (slug === "library") {
+      if (leaf === "licence") return [...LIBRARY_TRAIL, { label: "Licence", to: pathname }];
+      const found = getLibrarySub(leaf, parts[3]);
+      if (!found) return LIBRARY_TRAIL;
+      const { category, sub } = found;
+      const crumbs = [...LIBRARY_TRAIL, { label: librarySubName(sub), to: libraryPath(category.category, sub.slug) }];
+      if (parts[4]) crumbs.push({
+        label: data?.sound ? librarySoundTitle(librarySoundKey(data.sound)) : parts[4].replace(/-\d+$/, "").replaceAll("-", " "),
+        to: pathname,
+      });
+      return crumbs;
+    }
     const category = getCategory(slug);
     if (!category || !isPublished(category)) return trail;
     trail.push({ label: category.name, to: `/sfx/${category.slug}` });
@@ -82,29 +95,12 @@ function siteCrumbs(pathname: string, m: Messages): Crumb[] {
 
 /** The app's header bar, for a site panel. `trail` names the page for paths
  *  outside /sfx and /music, whose names this side of the build cannot see. */
-export function SitePanelBar({ trail: given, sticky = false }: { trail?: Crumb[]; sticky?: boolean }) {
+export function SitePanelBar({ trail: given, data }: { trail?: Crumb[]; data?: LibrarySoundPageData }) {
   const pathname = splitLocale(useLocation().pathname).path;
   const m = useMessages();
-  const trail = given ?? siteCrumbs(pathname, m);
-  // Clear over the page until the page scrolls under it: a sticky bar only
-  // needs its frosted fill once there is content behind it. A bar that does
-  // not stick never has anything behind it, so it stays clear.
-  const [scrolled, setScrolled] = useState(false);
-  useEffect(() => {
-    if (!sticky) return;
-    const update = () => setScrolled(window.scrollY > 4);
-    update();
-    window.addEventListener("scroll", update, { passive: true });
-    return () => window.removeEventListener("scroll", update);
-  }, [sticky]);
+  const trail = given ?? siteCrumbs(pathname, m, data);
   return (
-    <div
-      className={cn(
-        "z-30 flex h-12 shrink-0 items-center gap-1 px-3 transition-[background-color,backdrop-filter] duration-300 md:rounded-t-xl",
-        scrolled && "bg-background/85 supports-[backdrop-filter]:bg-background/70 backdrop-blur-md",
-        sticky && "md:sticky md:top-0",
-      )}
-    >
+    <div className="border-border mx-auto flex h-10 w-full max-w-screen-2xl items-center gap-1 border-t px-3">
       <div className="hidden items-center sm:flex">
         <Button variant="ghost" size="icon-sm" aria-label={m.common.panel.back} onClick={() => window.history.back()}>
           <ChevronLeftIcon className="rtl:-scale-x-100" />
@@ -150,22 +146,6 @@ export function SitePanelBar({ trail: given, sticky = false }: { trail?: Crumb[]
           })}
         </ol>
       </nav>
-      {/* Below md the site's own top nav carries these. */}
-      <div className="hidden shrink-0 items-center gap-2 md:flex">
-        <a
-          href={cloudWaitlistHref("panel-bar")}
-          className="label-caps border-border-strong text-foreground hover:bg-accent focus-visible:ring-ring/50 inline-flex h-8 items-center gap-1.5 rounded-full border px-3.5 outline-none transition-colors focus-visible:ring-3"
-        >
-          <CloudIcon className="size-3.5" aria-hidden="true" />
-          {m.common.nav.cloud}
-        </a>
-        <Link
-          to="/download"
-          className="label-caps bg-foreground text-background hover:bg-foreground/85 focus-visible:ring-ring/50 inline-flex h-8 items-center rounded-full px-3.5 outline-none transition-colors focus-visible:ring-3"
-        >
-          {m.common.nav.download}
-        </Link>
-      </div>
     </div>
   );
 }
@@ -181,12 +161,10 @@ export function SitePanelBar({ trail: given, sticky = false }: { trail?: Crumb[]
 export function SitePanel({
   children,
   className,
-  trail,
   fit = "viewport",
 }: {
   children: ReactNode;
   className?: string;
-  trail?: Crumb[];
   fit?: "viewport" | "content";
 }) {
   const scroller = useRef<HTMLDivElement>(null);
@@ -205,11 +183,10 @@ export function SitePanel({
     return (
       <div
         className={cn(
-          "bg-background text-foreground min-w-0 md:min-h-[calc(100svh-1rem-var(--site-dock,0px))] md:rounded-xl md:ring-1 md:ring-border",
+          "bg-background text-foreground min-w-0 md:min-h-[calc(100svh-var(--site-chrome,4.5rem)-var(--site-dock,0px))] md:rounded-xl md:ring-1 md:ring-border",
           className,
         )}
       >
-        <SitePanelBar trail={trail} sticky />
         {children}
       </div>
     );
@@ -217,12 +194,11 @@ export function SitePanel({
   return (
     <div
       className={cn(
-        "bg-background text-foreground min-w-0 md:flex md:h-[calc(100svh-1rem-var(--site-dock,0px))] md:flex-col md:overflow-hidden md:rounded-xl md:ring-1 md:ring-border",
+        "bg-background text-foreground min-w-0 md:flex md:h-[calc(100svh-var(--site-chrome,4.5rem)-var(--site-dock,0px))] md:flex-col md:overflow-hidden md:rounded-xl md:ring-1 md:ring-border",
         className,
       )}
     >
-      <SitePanelBar trail={trail} />
-      <div ref={scroller} className="min-w-0 md:relative md:min-h-0 md:flex-1 md:overflow-y-auto md:overscroll-contain md:[--stage-h:calc(100svh-4rem-var(--site-dock,0px))] md:[--stage-top:0px]">
+      <div ref={scroller} className="min-w-0 md:relative md:min-h-0 md:flex-1 md:overflow-y-auto md:overscroll-contain md:[--stage-h:calc(100svh-var(--site-chrome,4.5rem)-var(--site-dock,0px))] md:[--stage-top:0px]">
         {children}
       </div>
     </div>

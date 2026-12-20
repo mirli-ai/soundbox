@@ -49,6 +49,7 @@ export function composerBlocker(input: {
 
   switch (model.status) {
     case "not_installed":
+      if (model.browser_bytes) return { sentence: "Load this model to start creating." };
       return {
         sentence: `${model.name} isn't installed: its weights need downloading before it can run.`,
         link: { to: "/models", label: "Download it in Models" },
@@ -67,6 +68,7 @@ export function composerBlocker(input: {
         link: { to: "/models", label: "See the install command in Models" },
       };
     case "downloading":
+      if (model.browser_bytes) return { sentence: "The model is loading in your browser." };
       return {
         sentence: `${model.name} is still downloading. Generate unlocks when it finishes.`,
         link: { to: "/models", label: "Watch progress in Models" },

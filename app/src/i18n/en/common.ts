@@ -16,6 +16,8 @@ export default {
     docs: { label: "Docs", blurb: "Install, the API, and how each part works." },
     studio: "Studio",
     blog: "Blog",
+    explore: "Explore",
+    library: "Library",
     press: "Press",
     download: "Download",
     cloud: "Mirli Cloud",

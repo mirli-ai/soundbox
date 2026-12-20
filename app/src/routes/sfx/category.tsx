@@ -1,3 +1,5 @@
+import { sampleKind } from "@/content/sfx/game-music";
+import { TryPrompt } from "@/components/site/try-prompt";
 /**
  * `/sfx/:slug` — the programmatic landing-page template.
  *
@@ -48,7 +50,7 @@ import { SeoHead, breadcrumbJsonLd, faqJsonLd } from "@/components/seo-head";
 import { getCategory } from "@/content/sfx/categories";
 import { COVER_SIZE, coverCard, isPublished } from "@/content/sfx/types";
 import type { PublishedCategory } from "@/content/sfx/types";
-import { GENERATOR_HREF, REPO_URL, WELCOME_HREF } from "@/lib/marketing-links";
+import { creatorHref, REPO_URL, WELCOME_HREF } from "@/lib/marketing-links";
 import { cn } from "@/lib/utils";
 import { assetUrl } from "@/lib/asset-url";
 
@@ -155,7 +157,7 @@ function CategoryBody({ category }: { category: PublishedCategory }) {
           label={category.name}
         />
         <Button size="sm" asChild>
-          <MarketingLink href={GENERATOR_HREF}>Generate your own</MarketingLink>
+          <MarketingLink href={creatorHref(sampleKind(category.slug, category.content.samples[0]?.slug), category.content.samples[0]?.prompt)}>Generate your own</MarketingLink>
         </Button>
         <Button variant="outline" size="sm" asChild>
           <a href={REPO_URL} target="_blank" rel="noreferrer noopener">
@@ -170,7 +172,7 @@ function CategoryBody({ category }: { category: PublishedCategory }) {
         // names are now plural or compound — "10 trailer hits & braams samples"
         // is what the obvious template produces.
         title={`Listen: ${content.samples.length} samples from the ${category.name.toLowerCase()} collection`}
-        lede="Every clip shows the exact prompt that produced it. Copy one, change a word and generate your own."
+        lede="Every clip shows the exact prompt that produced it. Try a prompt in your browser and make it your own."
       >
         <SampleList categorySlug={category.slug} samples={content.samples} audio={audio} />
       </Section>
@@ -188,7 +190,7 @@ function CategoryBody({ category }: { category: PublishedCategory }) {
                 <p className="text-muted-foreground min-w-0 font-mono text-xs leading-relaxed">
                   {r.prompt}
                 </p>
-                <CopyButton value={r.prompt} label="Copy prompt" className="-mt-1 -mr-1 shrink-0" />
+                <><TryPrompt kind={sampleKind(category.slug)} prompt={r.prompt} /><CopyButton value={r.prompt} label="Copy prompt" className="-mt-1 -mr-1 shrink-0" /></>
               </div>
               <p className="text-muted-foreground mt-2 text-sm leading-relaxed">{r.why}</p>
             </li>
@@ -303,7 +305,7 @@ export function SfxCategoryPage() {
               body="Every prompt here is yours to copy, edit and generate again."
               action={
                 <Button size="sm" className="w-full" asChild>
-                  <MarketingLink href={GENERATOR_HREF}>Open the generator</MarketingLink>
+                  <MarketingLink href={creatorHref(sampleKind(category.slug, category.content.samples[0]?.slug), category.content.samples[0]?.prompt)}>Open the generator</MarketingLink>
                 </Button>
               }
             />

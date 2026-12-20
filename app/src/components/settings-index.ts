@@ -297,7 +297,7 @@ const WHEN: Record<string, (can: Capabilities) => boolean> = {
 export function settingAllowed(id: string, can: Capabilities): boolean {
   const need = NEEDS[id];
   const when = WHEN[id];
-  return (!need || can[need]) && (!when || when(can));
+  return (!need || Boolean(can[need])) && (!when || when(can));
 }
 
 export function settingMeta(id: string): SettingMeta {

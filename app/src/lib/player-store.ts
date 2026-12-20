@@ -13,20 +13,23 @@
 import { create } from "zustand";
 import type { Sound } from "@/lib/api";
 
+/** Catalogue previews play in the same dock but have no editable library record. */
+export type PlayerSound = Sound & { preview?: boolean };
+
 interface PlayerState {
   playingId: string | null;
   /** The sound the fixed bottom player is showing, or null when it's closed. */
-  sound: Sound | null;
+  sound: PlayerSound | null;
   /** Claim playback for `id`. Every other player pauses. */
   play: (id: string) => void;
   /** Release playback if `id` currently owns it (omit to always release). */
   stop: (id?: string) => void;
   /** Open (or close, with null) the fixed bottom player on this sound. */
-  setSound: (sound: Sound | null) => void;
+  setSound: (sound: PlayerSound | null) => void;
   /** The list the bottom player steps through with previous / next: the
    *  Library sets it to whatever it is showing. */
-  queue: Sound[];
-  setQueue: (queue: Sound[]) => void;
+  queue: PlayerSound[];
+  setQueue: (queue: PlayerSound[]) => void;
   /** Where the bottom player is, in seconds, for rows that draw progress. */
   position: number;
   setPosition: (t: number) => void;
@@ -34,7 +37,7 @@ interface PlayerState {
    *  repeat request for the same time a new one. */
   seekRequest: { id: string; t: number; n: number } | null;
   /** Open `sound` in the bottom player, playing from `t` seconds. */
-  playAt: (sound: Sound, t: number) => void;
+  playAt: (sound: PlayerSound, t: number) => void;
 }
 
 export const usePlayerStore = create<PlayerState>((set) => ({

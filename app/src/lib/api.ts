@@ -32,6 +32,8 @@ export type ModelProvider = "local" | "endpoint";
  * flag is true; a sandboxed server (MIRLI_SANDBOXED=1) turns them all off.
  */
 export interface Capabilities {
+  /** All inference and storage stay in this browser. */
+  browser_only?: boolean;
   sandboxed: boolean;
   /** Settings keys the server ignores on PATCH. */
   settings_locked: string[];
@@ -159,6 +161,8 @@ export interface VcControls {
 }
 
 export interface Model {
+  /** Network size on first use for an in-browser model. */
+  browser_bytes?: number;
   id: string;
   name: string;
   vendor: string;

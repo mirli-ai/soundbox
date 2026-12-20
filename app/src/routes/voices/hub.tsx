@@ -16,7 +16,7 @@ import { useSiteAudio } from "@/components/site/site-tracks";
 import { VOICE_AGENTS, VOICE_CLIPS, agentBySlug, clipsIn } from "@/content/voices/clips";
 import { KOKORO_CLIPS } from "@/content/voices/kokoro";
 import { SQUIRCLE_BOX } from "@/lib/squircle";
-import { GENERATOR_HREF, MODELS_HUB_HREF } from "@/lib/marketing-links";
+import { creatorHref, MODELS_HUB_HREF } from "@/lib/marketing-links";
 import { cn } from "@/lib/utils";
 import {
   AgentGrid,
@@ -95,7 +95,7 @@ export function VoicesPage() {
           </p>
           <div className="mt-7 flex flex-wrap items-center gap-3">
             <Button size="lg" asChild>
-              <MarketingLink href={GENERATOR_HREF}>Download Mirli</MarketingLink>
+              <MarketingLink href={creatorHref("voice")}>Generate speech</MarketingLink>
             </Button>
             <Button size="lg" variant="ghost" asChild>
               <Link to="/voices/languages">Hear {KOKORO_CLIPS.length} Kokoro voices</Link>

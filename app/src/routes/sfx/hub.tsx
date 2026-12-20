@@ -37,7 +37,7 @@ import { SitePanel } from "@/components/site/site-frame";
 import { Input } from "@/components/ui/input";
 import { MarketingLink } from "@/components/marketing-link";
 import { SeoHead } from "@/components/seo-head";
-import { GENERATOR_HREF } from "@/lib/marketing-links";
+import { creatorHref } from "@/lib/marketing-links";
 import {
   GROUP_ORDER,
   SFX_CATEGORIES,
@@ -259,7 +259,7 @@ export function SfxHubPage() {
             body={t.rail.cta.body}
             action={
               <Button size="sm" className="w-full" asChild>
-                <MarketingLink href={GENERATOR_HREF}>{t.rail.cta.action}</MarketingLink>
+                <MarketingLink href={creatorHref("sfx")}>{t.rail.cta.action}</MarketingLink>
               </Button>
             }
           />
@@ -281,7 +281,7 @@ export function SfxHubPage() {
               </p>
               <div className="mt-7 flex flex-wrap items-center gap-3">
                 <Button size="lg" asChild>
-                  <MarketingLink href={GENERATOR_HREF}>{t.hero.generate}</MarketingLink>
+                  <MarketingLink href={creatorHref("sfx")}>{t.hero.generate}</MarketingLink>
                 </Button>
                 <Button size="lg" variant="ghost" asChild>
                   <a href="#collections">{t.hero.browse}</a>
@@ -334,7 +334,7 @@ export function SfxHubPage() {
           <p className="border-border/60 text-muted-foreground border-t py-12 text-sm">
             {rich(t.search.none, {
               generate: (text) => (
-                <MarketingLink href={GENERATOR_HREF} className="text-foreground underline">
+                <MarketingLink href={creatorHref("sfx")} className="text-foreground underline">
                   {text}
                 </MarketingLink>
               ),

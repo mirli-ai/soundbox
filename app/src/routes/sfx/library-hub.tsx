@@ -27,7 +27,7 @@ import {
 } from "@/components/site/site-tracks";
 import { assetUrl } from "@/lib/asset-url";
 import { coverCard, coverTile } from "@/content/sfx/types";
-import { GENERATOR_HREF } from "@/lib/marketing-links";
+import { creatorHref } from "@/lib/marketing-links";
 import {
   LIBRARY,
   LIBRARY_CATEGORIES,
@@ -112,13 +112,13 @@ export function SfxLibraryHubPage() {
               body="Every prompt here is yours to copy, edit and generate again."
               action={
                 <Button size="sm" className="w-full" asChild>
-                  <MarketingLink href={GENERATOR_HREF}>Open the generator</MarketingLink>
+                  <MarketingLink href={creatorHref("sfx")}>Open the generator</MarketingLink>
                 </Button>
               }
             />
           }
         />
-        <SitePanel trail={LIBRARY_TRAIL}>
+        <SitePanel>
           <main className="min-w-0 px-4 pb-28 md:pb-12 lg:px-8">
             <header className="pt-8 pb-10 lg:pt-14">
               <span className="label-caps text-muted-foreground">
@@ -167,7 +167,7 @@ export function SfxLibraryHubPage() {
             {LIBRARY_CATEGORIES.length > 0 && shown.length === 0 && (
               <p className="border-border/60 text-muted-foreground border-t py-12 text-sm">
                 No matches.{" "}
-                <MarketingLink href={GENERATOR_HREF} className="text-foreground underline">
+                <MarketingLink href={creatorHref("sfx")} className="text-foreground underline">
                   Generate it
                 </MarketingLink>
               </p>

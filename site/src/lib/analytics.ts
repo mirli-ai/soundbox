@@ -65,6 +65,11 @@ function onClick(event: MouseEvent): void {
   } catch {
     return;
   }
+  const route = /^#\/(create|stem-splitter|library(?:\/(?:music|speech|sfx))?)(?:\?|$)/.exec(url.hash);
+  if (route && (url.pathname.endsWith("/mini/") || url.hostname === "web.mirli.app" || url.port === "5174")) {
+    track("web_open_click", { placement: placementOf(link), destination: route[1], source: url.hash.includes("?prompt=") ? "example" : "nav" });
+    return;
+  }
   const where = { placement: placementOf(link), link_text: link.textContent?.trim().slice(0, 60) };
   const href = `${url.host}${url.pathname}`.toLowerCase();
 

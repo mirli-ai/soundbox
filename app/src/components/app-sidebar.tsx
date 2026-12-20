@@ -30,6 +30,7 @@ import {
   MoonIcon,
   PlusIcon,
   SearchIcon,
+  ScissorsIcon,
   SettingsIcon,
   SunIcon,
   Trash2Icon,
@@ -726,7 +727,7 @@ function ThemeButton() {
   );
 }
 
-export function AppSidebar() {
+export function AppSidebar({ siteHome, privacy }: { siteHome?: string; privacy?: React.ReactNode } = {}) {
   const { setOpenMobile } = useSidebar();
   const { pathname } = useLocation();
   const peek = useSidebarPeek((s) => s.peek);
@@ -734,6 +735,14 @@ export function AppSidebar() {
   useRailOnImmersivePages();
   const desktop = isDesktop();
 
+  const logo = (
+    <>
+      <span className="bg-sidebar-primary text-sidebar-primary-foreground flex size-8 shrink-0 items-center justify-center rounded-sm">
+        <BrandMark inset={0.04} className="size-6" />
+      </span>
+      <Wordmark className="truncate text-lg leading-none font-extrabold" />
+    </>
+  );
   return (
     <>
       {/* pr-2.5: panels sit 8px apart, the same as their margin from the
@@ -761,12 +770,11 @@ export function AppSidebar() {
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton size="lg" asChild tooltip="Mirli home">
-                <NavLink to="/" end onClick={() => setOpenMobile(false)}>
-                  <span className="bg-sidebar-primary text-sidebar-primary-foreground flex size-8 shrink-0 items-center justify-center rounded-sm">
-                    <BrandMark inset={0.04} className="size-6" />
-                  </span>
-                  <Wordmark className="truncate text-lg leading-none font-extrabold" />
-                </NavLink>
+                {siteHome ? (
+                  <a href={siteHome} aria-label="Mirli home">{logo}</a>
+                ) : (
+                  <NavLink to="/" end onClick={() => setOpenMobile(false)}>{logo}</NavLink>
+                )}
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
@@ -776,35 +784,36 @@ export function AppSidebar() {
         <SidebarContent>
           {/* Create and Library first: making a sound and finding one are
               the two things you open the app to do. */}
-          <NavGroup items={desktop ? [NAV_HOME, ...NAV_SAMPLES] : NAV_SAMPLES} onNavigate={() => setOpenMobile(false)} className="mt-3" />
-          <NavGroup label="Studio" items={NAV_STUDIO} onNavigate={() => setOpenMobile(false)} />
+          <NavGroup items={can.browser_only ? NAV_SAMPLES.filter(i => i.to !== "/tools") : desktop ? [NAV_HOME, ...NAV_SAMPLES] : NAV_SAMPLES} onNavigate={() => setOpenMobile(false)} className="mt-3" />
+          <NavGroup label={can.browser_only ? "Workspace" : "Studio"} items={can.browser_only ? [...NAV_STUDIO.filter(i => i.to === "/projects"), { to: "/stem-splitter", label: "Stem splitter", icon: ScissorsIcon, end: true, hue: "music" }] : NAV_STUDIO} onNavigate={() => setOpenMobile(false)} />
 
-          <RecentSessions />
+          {!can.browser_only && <RecentSessions />}
 
           {/* Still page navigation (it gets the active-route highlight
               Recent entries don't), just app-level rather than content
               you're working in. */}
-          <NavGroup items={NAV_FOOTER} onNavigate={() => setOpenMobile(false)} className="mt-auto" />
+          <NavGroup items={can.browser_only ? NAV_FOOTER.filter(i => i.to === "/trash") : NAV_FOOTER} onNavigate={() => setOpenMobile(false)} className="mt-auto" />
         </SidebarContent>
 
         <SidebarFooter>
           <SidebarMenu>
+            {privacy}
             {/* The landing page is part of the public site now, not the app,
                 so this leaves the app rather than routing inside it — the
                 app has no /welcome route any more. */}
             <SidebarMenuItem>
               <SidebarMenuButton tooltip="About Mirli" asChild>
-                <a href={SITE_URL} target="_blank" rel="noreferrer noopener">
+                <a href={can.browser_only ? "https://mirli.app" : SITE_URL} target="_blank" rel="noreferrer noopener">
                   <InfoIcon />
                   <span>About Mirli</span>
                 </a>
               </SidebarMenuButton>
             </SidebarMenuItem>
-            <WhatsNew />
+            {!can.browser_only && <WhatsNew />}
             {/* The hosted version, while it takes a waitlist. Here with About
                 rather than in the top bar: findable, never in the way. */}
             <SidebarMenuItem>
-              <CloudButton />
+              {!can.browser_only && <CloudButton />}
             </SidebarMenuItem>
             {can.updates && <UpdateNotice />}
             <SidebarMenuItem>
@@ -817,7 +826,7 @@ export function AppSidebar() {
             )}
             {/* The profile, last, like an account: whose library this is. */}
             <SidebarMenuItem>
-              <ProfileSwitcher />
+              {!can.browser_only && <ProfileSwitcher />}
             </SidebarMenuItem>
           </SidebarMenu>
         </SidebarFooter>

@@ -1,0 +1,5 @@
+/* The app's stylesheet (tokens, type, utilities), and the components Mini
+   borrows from it, which Tailwind would otherwise not scan from this root. */
+@import "@/index.css";
+@source "../../app/src";
+@source "./";

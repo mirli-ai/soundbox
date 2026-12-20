@@ -1,3 +1,4 @@
+import { webEvents } from "@/lib/web-events";
 /** One saved sound: rename, play, tag, favourite, download, reuse, delete. */
 
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
@@ -44,6 +45,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { OpenInStudioDialog, StemPickerDialog } from "@/components/stem-picker";
+import { stockPortrait } from "@/lib/stock-voices";
 import { useVoice } from "@/components/voice-avatar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { PeakGlyph } from "@/components/peak-glyph";
@@ -317,7 +319,7 @@ export function SoundCard({
       open={stemPicker}
       onOpenChange={setStemPicker}
       busy={separating}
-      description={`Each stem you keep becomes its own sound in the library, under “${sound.name}”.`}
+      description={can.browser_only ? sepModel.description : `Each stem you keep becomes its own sound in the library, under “${sound.name}”.`}
       onConfirm={(stems) => {
         setSeparating(true);
         separate.mutate(
@@ -466,14 +468,14 @@ export function SoundCard({
             >
               {/* What you make from a sound comes first: split it, take it
                   to the Studio, extend it. Housekeeping follows. */}
-              <DropdownMenuItem disabled={separating} onClick={splitStems}>
+              {(!can.browser_only || splittable) && <DropdownMenuItem disabled={separating} onClick={splitStems}>
                 <ScissorsIcon />
                 Split into stems…
-              </DropdownMenuItem>
-              <DropdownMenuItem disabled={opening} onClick={startStudio}>
+              </DropdownMenuItem>}
+              {!can.browser_only && <><DropdownMenuItem disabled={opening} onClick={startStudio}>
                 <SlidersHorizontalIcon />
                 {sound.parent_id == null ? "Open in Studio…" : "Open in Studio"}
-              </DropdownMenuItem>
+              </DropdownMenuItem></>}
               {canExtend && (
                 <DropdownMenuItem onClick={() => onEdit!("extend", sound)}>
                   <ExpandIcon />
@@ -486,10 +488,10 @@ export function SoundCard({
                   Cover in a new style
                 </DropdownMenuItem>
               )}
-              <DropdownMenuItem onClick={() => navigate(`/voice/new/clone?from=${sound.id}`)}>
+              {!can.browser_only && <><DropdownMenuItem onClick={() => navigate(`/voice/new/clone?from=${sound.id}`)}>
                 <MicIcon />
                 Make a voice from this
-              </DropdownMenuItem>
+              </DropdownMenuItem></>}
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={() => openDetails(sound)}>
                 <Maximize2Icon />
@@ -501,6 +503,11 @@ export function SoundCard({
                   Open full page
                 </Link>
               </DropdownMenuItem>
+              {webEvents.share && sound.prompt.trim() && sound.model !== "browser-htdemucs" && (
+                <DropdownMenuItem onSelect={() => webEvents.share?.(sound)}>
+                  <SendIcon /> Share prompt with Mirli…
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem onClick={() => (renameAfterMenu.current = true)}>
                 <PencilIcon />
                 Rename
@@ -602,7 +609,7 @@ export function SoundCard({
   );
   const quickActions = (
     <>
-      {quickAction("studio", "Open in Studio", <SlidersHorizontalIcon />, startStudio, opening)}
+      {!can.browser_only && quickAction("studio", "Open in Studio", <SlidersHorizontalIcon />, startStudio, opening)}
       {canExtend && quickAction("extend", "Extend", <ExpandIcon />, () => onEdit!("extend", sound))}
     </>
   );
@@ -850,7 +857,7 @@ export function SoundTileArt({ sound }: { sound: Sound }) {
   // Unconditionally, not folded into the `??` chain below: short-circuiting
   // past it would make the hook conditional on the sound having its own cover.
   const voice = useVoice(sound.voice_id);
-  const art = sound.artwork ?? voice?.artwork ?? null;
+  const art = sound.artwork ?? voice?.artwork ?? stockPortrait(voice?.voice_id) ?? null;
 
   if (art && !failed) {
     return (

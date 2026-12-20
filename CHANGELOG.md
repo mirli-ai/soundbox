@@ -6,6 +6,11 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- The website links examples to the browser creator. Explore Mirli’s sample project, try a stock voice or split local stereo audio into center and sides for free.
+- The browser creator has a privacy control for aggregate counts and an optional one-time prompt review flow. Smoke and Liquid respond more gently to sound and pointer movement.
+
+- Mirli Web shares the app’s creation, library, project, sound detail and trash pages. Try prompts from the website with local speech, music and sound effects models. Mirli Synth FX uses MiniLM to select one of nine synthesized game and interface effects on the CPU.
+
 ## [0.11.0] - 2026-12-17
 
 ### Screens

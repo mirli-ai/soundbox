@@ -22,7 +22,7 @@ import { SQUIRCLE_BOX } from "@/lib/squircle";
 import { SiteShelf, SiteShelfTile, useSiteAudio } from "@/components/site/site-tracks";
 import { FEATURED_SLUG, MUSIC_TRACKS, trackBySlug } from "@/content/music/tracks";
 import { getModelByCatalogId } from "@/content/models/models";
-import { GENERATOR_HREF } from "@/lib/marketing-links";
+import { creatorHref } from "@/lib/marketing-links";
 import { cn } from "@/lib/utils";
 import { useLocale, useMessages, usePlural } from "@/i18n/context";
 import { fmt } from "@/i18n/format";
@@ -143,7 +143,7 @@ export function MusicHubPage() {
           </p>
           <div className="mt-7 flex flex-wrap items-center gap-3">
             <Button size="lg" asChild>
-              <MarketingLink href={GENERATOR_HREF}>{t.hero.generate}</MarketingLink>
+              <MarketingLink href={creatorHref("music")}>{t.hero.generate}</MarketingLink>
             </Button>
             <Button size="lg" variant="ghost" asChild>
               <Link to="/music/library">{t.hero.browse}</Link>

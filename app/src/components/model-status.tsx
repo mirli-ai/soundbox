@@ -33,10 +33,12 @@ const OUTDATED_LABEL = "Needs update";
 
 export function ModelStatusPill({
   status,
+  browser = false,
   runtimeOutdated,
   className,
 }: {
   status: ModelStatus;
+  browser?: boolean;
   /** The model's `runtime_outdated`: relabels needs_runtime. */
   runtimeOutdated?: boolean;
   className?: string;
@@ -54,7 +56,7 @@ export function ModelStatusPill({
         data-live={status === "downloading" || status === "loaded" || undefined}
         aria-hidden="true"
       />
-      {modelStatusLabel(status, runtimeOutdated)}
+      {browser && status === "not_installed" ? "Available" : browser && status === "installed" ? "Cached" : browser && status === "downloading" ? "Loading" : modelStatusLabel(status, runtimeOutdated)}
     </span>
   );
 }

@@ -8,11 +8,10 @@ const home: Messages["home"] = {
       "Kendi GPU'nuzda çalışan, ücretsiz ve açık kaynaklı bir ElevenLabs ve Suno alternatifi: yapay zekâ ses efektleri, sözlü müzik, metin okuma ve ses klonlama. Hesap yok, kredi yok, çevrimdışı çalışır; Claude Code ve Cursor için bir MCP sunucusu da var.",
   },
   hero: {
-    eyebrow: "Herhangi bir kartta oynat'a basın",
-    title: "ElevenLabs ve Suno'ya ücretsiz, açık kaynaklı bir alternatif",
-    lede: "Ses efektleri, müzik ve sesler.",
-    star: "GitHub'da yıldız verin",
-    noGpu: "Ekran kartınız yok mu? <cloud>Mirli Cloud bekleme listesine katılın</cloud>",
+    title: "Yapay zekâyla müzik, ses efektleri ve konuşma üretin",
+    lede: "Açık modelleri tarayıcınızda çalıştırın. Hesap veya kredi gerekmez.",
+    tryWeb: "Tarayıcıda dene",
+    desktop: "Mirli’yi indir",
   },
   makes: {
     /** Screen-reader heading for the section; the visible text is `line`. */
