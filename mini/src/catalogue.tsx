@@ -1,3 +1,4 @@
+import { AdPreview, useAdPreview } from "@/components/site/ad-preview";
 import { count, rememberExample } from "./telemetry";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -78,7 +79,7 @@ function EffectLibrary() {
       <span className="text-muted-foreground text-xs">{LIBRARY.count.toLocaleString("en-US")} effects in {shelves.length} collections</span>
       <a href={"https://mirli.app" + LICENCE_PATH + "/"} target="_blank" rel="noreferrer" className="text-muted-foreground text-xs underline">Sound licence</a>
     </div>
-    {shelf ? <LibraryShelf key={selection} sub={shelf.sub} category={shelf.category} /> : <Examples items={effects} />}
+    {shelf ? <LibraryShelf key={selection} sub={shelf.sub} category={shelf.category} /> : <Examples items={effects} featured />}
   </div>;
 }
 
@@ -101,7 +102,8 @@ function CatalogueExamples({ category }: { category?: LibraryCategory }) {
   return <Examples items={category ? all.filter(item => item.category === category) : all} />;
 }
 
-function Examples({ items }: { items: Example[] }) {
+function Examples({ items, featured = false }: { items: Example[]; featured?: boolean }) {
+  const previewAds = useAdPreview();
   const [search, setSearch] = useState("");
   const [limit, setLimit] = useState(24);
   const query = search.trim().toLowerCase();
@@ -140,13 +142,15 @@ function Examples({ items }: { items: Example[] }) {
         value={search} onChange={e => { setSearch(e.target.value); setLimit(24); }} />
       <span className="text-muted-foreground shrink-0 text-xs">{matches.length} sounds</span>
     </div>
-    <PreviewList key={query} items={matches.slice(0, limit)} reuse={reuse} available={item => !!target(item)} />
+    <PreviewList key={query} items={matches.slice(0, limit)} showPreview={!!previewAds && !query && featured}
+      reuse={reuse} available={item => !!target(item)} />
     {!matches.length && <p className="text-muted-foreground py-8 text-center">No matching Mirli sounds.</p>}
     {matches.length > limit && <Button variant="outline" className="justify-self-center" onClick={() => setLimit(limit + 24)}>Show more</Button>}
   </div>;
 }
 
-function PreviewList({ items, reuse, available }: {
+function PreviewList({ items, reuse, available, showPreview }: {
+  showPreview: boolean;
   items: Example[];
   reuse: (item: Example) => void;
   available: (item: Example) => boolean;
@@ -162,9 +166,12 @@ function PreviewList({ items, reuse, available }: {
     }));
     usePlayerStore.getState().setQueue(queue);
   }, [items]);
-  return <>
+  // Keep a single playback queue even when the preview separates collections.
+  const split = showPreview
+    ? items.findIndex(item => item.genre !== items[0].genre) : -1;
+  const list = (rows: Example[]) => (
     <SiteTrackList>
-      {items.map(item => <SiteTrackRow key={item.id} title={item.title} tile={item.tile} log={item.genre}
+      {rows.map(item => <SiteTrackRow key={item.id} title={item.title} tile={item.tile} log={item.genre}
         detail={<p className="text-muted-foreground line-clamp-2 text-xs" title={item.prompt}>{item.prompt}</p>}
         model={item.modelLabel} length={item.durationS ? formatDuration(item.durationS) : ""}
         isCurrent={current === item.id} playing={playing === item.id} onPlay={() => {
@@ -187,5 +194,13 @@ function PreviewList({ items, reuse, available }: {
         </Button></>}
       />)}
     </SiteTrackList>
-  </>;
+  );
+  if (split < 1) return list(items);
+  return <div className="preview-catalogue">
+    <div className="preview-results">
+      {list(items.slice(0, split))}
+      <AdPreview />
+      {list(items.slice(split))}
+    </div>
+  </div>;
 }
