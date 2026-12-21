@@ -1,3 +1,4 @@
+import { AdPreview, useAdPreview } from "@/components/site/ad-preview";
 import { sampleKind } from "@/content/sfx/game-music";
 import { TryPrompt } from "@/components/site/try-prompt";
 /**
@@ -86,7 +87,7 @@ function Section({
 
 /* ---------------------------------------------------------------- page */
 
-function CategoryBody({ category }: { category: PublishedCategory }) {
+function CategoryBody({ category, banner }: { category: PublishedCategory; banner: boolean }) {
   const { content } = category;
   const related = content.related
     .map((slug) => getCategory(slug))
@@ -209,6 +210,7 @@ function CategoryBody({ category }: { category: PublishedCategory }) {
         </div>
       </Section>
 
+      {banner && <AdPreview variant="banner" />}
       <Section id="faq" title="Frequently asked questions">
         <dl className="max-w-2xl space-y-6">
           {content.faqs.map((f) => (
@@ -284,6 +286,7 @@ function railGroups(category: PublishedCategory): SiteRailGroup[] {
 }
 
 export function SfxCategoryPage() {
+  const placement = useAdPreview();
   const { slug } = useParams();
   const category = getCategory(slug);
 
@@ -299,7 +302,7 @@ export function SfxCategoryPage() {
       <SiteRailLayout>
         <SiteRail
           groups={railGroups(category)}
-          cta={
+          cta={placement === "rail" ? <AdPreview variant="rail" /> :
             <SiteRailCard
               title="Make your own"
               body="Every prompt here is yours to copy, edit and generate again."
@@ -314,7 +317,7 @@ export function SfxCategoryPage() {
         <SitePanel>
         <main className="min-w-0 px-4 pb-28 md:pb-12 lg:px-8">
           <div className="mx-auto w-full max-w-5xl">
-            <CategoryBody category={category} />
+            <CategoryBody category={category} banner={placement === "preview"} />
           </div>
         </main>
         </SitePanel>

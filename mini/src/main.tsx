@@ -115,7 +115,7 @@ function Shell() {
         <CreatePanel />
         <SidebarInset className="bg-background text-foreground min-w-0 expanded:h-(--panel-h) expanded:overflow-y-auto">
           <AppHeader showBreadcrumb={false} actions={<WebActions />} />
-          <main className="w-full flex-1 px-6 pt-2 pb-6 [&_p]:max-w-prose">
+          <main className={`w-full flex-1 px-6 pt-2 pb-6 [&_p]:max-w-prose ${pathname === "/stem-splitter" ? "flex flex-col" : ""}`}>
             <Breadcrumb home={siteHome} className="mb-4" />
             {categoryFor[pathname] && (
               <nav aria-label="Create" className="mb-4 flex gap-4 text-sm expanded:hidden">

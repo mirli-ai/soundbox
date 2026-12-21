@@ -8,6 +8,8 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Mirli Web's stereo splitter now supports drag and drop and explains the center and side tracks before splitting.
+
 - Removed the breadcrumb row from public website pages.
 
 - Moved Mirli Web breadcrumbs into page content and removed the Library shortcut from site and web app navigation.
