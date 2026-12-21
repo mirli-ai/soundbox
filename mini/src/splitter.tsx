@@ -141,8 +141,8 @@ function SplitForm({ track }: { track?: { title: string; url: string } }) {
       <p className="text-muted-foreground mt-4 text-sm">Find both stems in Library → Created. Use each row’s menu to save a WAV.</p>
     </section>}
   </div>
-  {preview && !file && !track && <div className="mt-auto w-full shrink-0 bottom-0 [@media(min-width:840px)_and_(min-height:800px)]:sticky">
-    <AdPreview />
+  {preview && !file && !track && <div className="mt-auto w-full shrink-0">
+    <AdPreview splitter />
   </div>}
   </>;
 }

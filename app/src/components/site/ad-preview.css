@@ -1,3 +1,4 @@
+.ad-preview:has(ins[data-ad-status="unfilled"]) { display: none; }
 .ad-preview {
   container-type: inline-size;
   width: min(100%, 728px);

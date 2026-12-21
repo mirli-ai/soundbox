@@ -64,6 +64,7 @@ export function PrivacyMenu() {
           <DialogTitle>Privacy</DialogTitle>
           <DialogDescription>Your sounds and prompts are saved in this browser. Clearing site data removes them.</DialogDescription>
         </DialogHeader>
+        <p className="text-muted-foreground text-sm">The featured effects library and empty splitter can load Google AdSense separately from optional analytics. <a href="/ad-privacy.html" target="_blank" rel="noreferrer" className="underline">Ad privacy and controls</a></p>
         <label className="flex items-center justify-between text-sm font-medium">
           Share usage counts
           <Switch checked={enabled} disabled={!production} onCheckedChange={value => {
