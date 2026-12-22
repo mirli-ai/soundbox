@@ -8,15 +8,16 @@ export {
   unloadWebGpuModel, webGpuState, type WebGpuTake,
 } from "mirli.js/audio";
 
-export const WEBGPU_SPECS = models.map(spec => ({
+/** Mirli Synth FX is withdrawn from Mirli Web. */
+const HIDDEN = new Set(["mirli-synth-fx"]);
+
+export const WEBGPU_SPECS = models.filter(spec => !HIDDEN.has(spec.id)).map(spec => ({
   ...spec,
   model: {
     ...spec.model,
-    description: spec.id === "mirli-synth-fx"
-      ? "Synthesizes one of nine effects: laser, chime, click, impact, boom, wind, whoosh, rise or alert."
-      : spec.id === "webgpu-stable-audio-open-small"
-        ? "Generates stereo audio from a text prompt with WebGPU. Experimental. Powered by Stability AI."
-        : spec.model.description,
+    description: spec.id === "webgpu-stable-audio-open-small"
+      ? "Generates stereo audio from a text prompt with WebGPU. Experimental. Powered by Stability AI."
+      : spec.model.description,
     license: spec.id === "webgpu-stable-audio-open-small"
       ? { ...spec.model.license, url: import.meta.env.BASE_URL + "stability-license.txt" }
       : spec.id === "webgpu-ace-step-1.5-turbo"

@@ -73,7 +73,7 @@ export default {
       gpu: {
         question: "Do I need a GPU?",
         answer:
-          "Speech and Mirli Synth FX run on a CPU in your browser. Music and Stable Audio need WebGPU. The desktop app can use your GPU directly for faster rendering.",
+          "Speech runs on a CPU in your browser. Music and Stable Audio need WebGPU. The desktop app can use your GPU directly for faster rendering.",
       },
       offline: {
         question: "Does it work offline?",
@@ -93,7 +93,7 @@ export default {
       models: {
         question: "Which models does it run?",
         answer:
-          "Mirli Web offers ACE-Step for music, Stable Audio and Mirli Synth FX for effects, and Kokoro and Phonon for speech. The desktop app adds models including MiniMax Music 3. Check each model’s licence before commercial use.",
+          "Mirli Web offers ACE-Step for music, Stable Audio for effects, and Kokoro and Phonon for speech. The desktop app adds models including MiniMax Music 3. Check each model’s licence before commercial use.",
       },
       renamed: {
         question: "Wasn't this called Soundbox?",

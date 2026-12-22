@@ -16,7 +16,7 @@ vi.mock("phonon-tts", () => ({
 const voice = WEBGPU_SPECS.find(s => s.model.category === "voice")!.id;
 
 it("offers speech without WebGPU and stores a spoken line as a mono take", async () => {
-  expect((await api.listModels()).map(m => m.id)).toEqual([voice, "browser-kokoro-en", "mirli-synth-fx", "browser-htdemucs"]);
+  expect((await api.listModels()).map(m => m.id)).toEqual([voice, "browser-kokoro-en", "browser-htdemucs"]);
   const { job_id } = await api.speak({ model: voice, lines: [{ text: "Hello" }], seed: 17 });
   await vi.waitFor(async () => expect(await api.getJob(job_id)).toMatchObject({ kind: "speak", status: "done" }));
   expect(synth).toHaveBeenCalledWith("Hello", expect.objectContaining({ seed: 17 }));

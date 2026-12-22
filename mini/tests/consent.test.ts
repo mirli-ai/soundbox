@@ -23,8 +23,8 @@ it("blocks loading and speech before consent and remembers acceptance for that m
   await approve;
   await confirmModel(first.model);
   expect(useModelReview.getState().current).toBeUndefined();
-  const other = api.generate({ model: "mirli-synth-fx", prompt: "click", duration_s: 1 });
-  expect(useModelReview.getState().current!.model.id).toBe("mirli-synth-fx");
+  const other = api.generate({ model: "webgpu-stable-audio-open-small", prompt: "click", duration_s: 1 });
+  expect(useModelReview.getState().current!.model.id).toBe("webgpu-stable-audio-open-small");
   useModelReview.getState().current!.finish(false);
   await expect(other).rejects.toMatchObject({ name: "AbortError" });
 });
