@@ -11,13 +11,12 @@ import {
   BotIcon,
   BoxesIcon,
   ChevronDownIcon,
-  CloudIcon,
-  PlusIcon,
   DownloadIcon,
   MenuIcon,
   MicVocalIcon,
   MusicIcon,
   PlugIcon,
+  StarIcon,
   XIcon,
   type LucideIcon,
 } from "@/lib/icons";
@@ -27,7 +26,7 @@ import { useMessages } from "@/i18n/context";
 import type { Messages } from "@/i18n/en";
 import { LanguageLinks } from "@/i18n/language-links";
 import { splitLocale } from "@/i18n/locales";
-import { cloudWaitlistHref, webAppHref } from "@/lib/marketing-links";
+import { cloudWaitlistHref, REPO_URL, webAppHref } from "@/lib/marketing-links";
 import { cn } from "@/lib/utils";
 
 export interface NavItem {
@@ -168,7 +167,7 @@ export function SiteHeader({ tools }: { tools?: React.ReactNode }) {
   return (
     <>
       <SitePanelSurface as="header" className="border-border sticky top-0 z-50 border-b md:mx-2 md:mt-2 md:border-0">
-        <div className="mx-auto flex h-14 w-full max-w-screen-2xl items-center justify-between gap-4 px-4">
+        <div className="mx-auto flex h-14 w-full max-w-screen-2xl items-center justify-between gap-2 px-2 sm:gap-4 sm:px-4">
           <Link
             to="/"
             className="focus-visible:ring-ring/50 flex items-center gap-2 rounded outline-none focus-visible:ring-3"
@@ -176,31 +175,40 @@ export function SiteHeader({ tools }: { tools?: React.ReactNode }) {
             <span className="bg-foreground text-background flex size-8 items-center justify-center rounded-sm">
               <BrandMark inset={0.04} className="size-6" />
             </span>
-            <Wordmark className="text-2xl leading-none font-extrabold" />
+            <Wordmark className="text-xl leading-none font-extrabold sm:text-2xl" />
           </Link>
 
-          <nav aria-label={nav.primary} className="hidden min-w-0 flex-1 items-center gap-0.5 xl:flex">
-            {GROUPS.map(group => (
-              <GroupMenu key={group.id} group={group} active={group.items.some(item => isUnder(pathname, item.to))} />
-            ))}
-            {LINKS.filter(link => !link.external).map(link => (
-              <Button key={link.to} variant="ghost" asChild className={cn("px-3", !isUnder(pathname, link.to) && "text-muted-foreground")}>
-                <Link to={link.to}>{link.label}</Link>
-              </Button>
-            ))}
+          <nav aria-label={nav.primary} className="me-auto hidden items-center gap-0.5 md:flex">
+            <div className="hidden items-center gap-0.5 xl:contents">
+              {GROUPS.map(group => (
+                <GroupMenu key={group.id} group={group} active={group.items.some(item => isUnder(pathname, item.to))} />
+              ))}
+              {LINKS.filter(link => !link.external).map(link => (
+                <Button key={link.to} variant="ghost" asChild className={cn("px-3", !isUnder(pathname, link.to) && "text-muted-foreground")}>
+                  <Link to={link.to}>{link.label}</Link>
+                </Button>
+              ))}
+            </div>
+            <Button asChild variant="ghost" className="text-muted-foreground px-3">
+              <a href={webAppHref("/create")}>{nav.create}</a>
+            </Button>
+            <Button asChild variant="ghost" className="text-muted-foreground px-3">
+              <a href={cloudWaitlistHref("nav")}>{nav.cloud}</a>
+            </Button>
           </nav>
-          <div className="ml-auto hidden items-center gap-1 md:flex">
-            <Button asChild variant="ghost">
-              <a href={webAppHref("/create")}><PlusIcon />{nav.create}</a>
-            </Button>
-            <span className="bg-border mx-2 h-5 w-px" />
-            <Button asChild variant="outline">
-              <a href={cloudWaitlistHref("nav")}><CloudIcon />{nav.cloud}</a>
-            </Button>
-          </div>
           <div className="flex items-center gap-2">
-            <Button asChild>
-              <Link to="/download"><DownloadIcon />{nav.download}</Link>
+            <Button asChild variant="ghost" className="gap-1.5 px-1.5 sm:px-3">
+              <a href={REPO_URL} target="_blank" rel="noopener noreferrer" aria-label={m.download.star} title={m.download.star}>
+                <StarIcon className="fill-signal text-signal" aria-hidden="true" />
+                <span className="lg:hidden">GitHub</span>
+                <span className="hidden lg:inline">{m.download.star}</span>
+              </a>
+            </Button>
+            <Button asChild className="max-sm:px-2.5">
+              <Link to="/download" aria-label={nav.download}>
+                <DownloadIcon className="min-[360px]:hidden" aria-hidden="true" />
+                <span className="hidden min-[360px]:inline">{nav.download}</span>
+              </Link>
             </Button>
             <div className="hidden items-center xl:flex">{tools}</div>
             <Button size="icon" variant="ghost" className="xl:hidden"
