@@ -21,6 +21,8 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Restored the Star on GitHub link in the website header on desktop and mobile.
+
 - Mirli Web offers optional Google Analytics for repeat visits and audio creation, with controls in Privacy.
 
 - Mirli Web remembers model terms in this browser and includes review outcomes in optional usage counts.

@@ -18,6 +18,7 @@ import {
   MicVocalIcon,
   MusicIcon,
   PlugIcon,
+  StarIcon,
   XIcon,
   type LucideIcon,
 } from "@/lib/icons";
@@ -27,7 +28,7 @@ import { useMessages } from "@/i18n/context";
 import type { Messages } from "@/i18n/en";
 import { LanguageLinks } from "@/i18n/language-links";
 import { splitLocale } from "@/i18n/locales";
-import { cloudWaitlistHref, webAppHref } from "@/lib/marketing-links";
+import { cloudWaitlistHref, REPO_URL, webAppHref } from "@/lib/marketing-links";
 import { cn } from "@/lib/utils";
 
 export interface NavItem {
@@ -168,7 +169,7 @@ export function SiteHeader({ tools }: { tools?: React.ReactNode }) {
   return (
     <>
       <SitePanelSurface as="header" className="border-border sticky top-0 z-50 border-b md:mx-2 md:mt-2 md:border-0">
-        <div className="mx-auto flex h-14 w-full max-w-screen-2xl items-center justify-between gap-4 px-4">
+        <div className="mx-auto flex h-14 w-full max-w-screen-2xl items-center justify-between gap-2 px-2 sm:gap-4 sm:px-4">
           <Link
             to="/"
             className="focus-visible:ring-ring/50 flex items-center gap-2 rounded outline-none focus-visible:ring-3"
@@ -176,7 +177,7 @@ export function SiteHeader({ tools }: { tools?: React.ReactNode }) {
             <span className="bg-foreground text-background flex size-8 items-center justify-center rounded-sm">
               <BrandMark inset={0.04} className="size-6" />
             </span>
-            <Wordmark className="text-2xl leading-none font-extrabold" />
+            <Wordmark className="text-xl leading-none font-extrabold sm:text-2xl" />
           </Link>
 
           <nav aria-label={nav.primary} className="hidden min-w-0 flex-1 items-center gap-0.5 xl:flex">
@@ -199,8 +200,18 @@ export function SiteHeader({ tools }: { tools?: React.ReactNode }) {
             </Button>
           </div>
           <div className="flex items-center gap-2">
-            <Button asChild>
-              <Link to="/download"><DownloadIcon />{nav.download}</Link>
+            <Button asChild variant="outline" className="border-border-strong max-sm:px-2">
+              <a href={REPO_URL} target="_blank" rel="noopener noreferrer" aria-label={m.download.star} title={m.download.star}>
+                <StarIcon aria-hidden="true" />
+                <span className="lg:hidden">GitHub</span>
+                <span className="hidden lg:inline">{m.download.star}</span>
+              </a>
+            </Button>
+            <Button asChild className="max-sm:px-2">
+              <Link to="/download" aria-label={nav.download}>
+                <DownloadIcon aria-hidden="true" />
+                <span className="hidden min-[420px]:inline">{nav.download}</span>
+              </Link>
             </Button>
             <div className="hidden items-center xl:flex">{tools}</div>
             <Button size="icon" variant="ghost" className="xl:hidden"
