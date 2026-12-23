@@ -46,11 +46,12 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { downloadSound, formatDuration } from "@/lib/format";
 import { useDock } from "@/lib/dock";
-import { useSettings, useUpdateSound } from "@/lib/queries";
+import { useSettings, useSound, useUpdateSound } from "@/lib/queries";
 import type { Sound } from "@/lib/api";
 import { usePlayerStore } from "@/lib/player-store";
 import { usePlaybackPrefs } from "@/lib/playback-prefs";
 import { applySink, useOutputStore } from "@/lib/audio-output";
+import { useGaplessLoop } from "@/lib/gapless-loop";
 import { cn } from "@/lib/utils";
 
 /** m:ss for the dock's clock, which needs a steady width while it counts. */
@@ -93,6 +94,16 @@ export function NowPlayingBar() {
     [claim, setSound],
   );
 
+  // The player holds the sound as it was when it was opened; its loop may have
+  // been set or cleared since.
+  const { data: saved } = useSound(sound && !sound.preview ? sound.id : null);
+  const gapless = useGaplessLoop(audioRef, saved ?? sound, repeat, sinkId);
+  const now = (a: HTMLAudioElement) => gapless.current?.position() ?? a.currentTime;
+  const seekTo = (a: HTMLAudioElement, t: number) => {
+    a.currentTime = t;
+    gapless.current?.seek(t);
+  };
+
   // A new sound: load it and start. The element is kept across sounds.
   useEffect(() => {
     const a = audioRef.current;
@@ -118,7 +129,7 @@ export function NowPlayingBar() {
     const a = audioRef.current;
     if (!a || !sound || !seekRequest || seekRequest.id !== sound.id) return;
     const go = () => {
-      a.currentTime = seekRequest.t;
+      seekTo(a, seekRequest.t);
       setTime(seekRequest.t);
       setPosition(seekRequest.t);
       claim(sound.id);
@@ -142,8 +153,9 @@ export function NowPlayingBar() {
     const tick = () => {
       const a = audioRef.current;
       if (a && !dragging.current) {
-        setTime(a.currentTime);
-        setPosition(a.currentTime);
+        const t = now(a);
+        setTime(t);
+        setPosition(t);
       }
       raf = requestAnimationFrame(tick);
     };
@@ -168,7 +180,7 @@ export function NowPlayingBar() {
     const t = Math.min(1, Math.max(0, (clientX - r.left) / r.width)) * duration;
     setTime(t);
     // Written live: playback carries on from wherever the pointer is.
-    a.currentTime = t;
+    seekTo(a, t);
     setPosition(t);
   };
 
@@ -228,13 +240,13 @@ export function NowPlayingBar() {
         const a = audioRef.current;
         if (!a) return;
         const step = e.shiftKey ? 15 : 5;
-        if (e.key === "ArrowRight") a.currentTime = Math.min(duration, a.currentTime + step);
-        else if (e.key === "ArrowLeft") a.currentTime = Math.max(0, a.currentTime - step);
-        else if (e.key === "Home") a.currentTime = 0;
-        else if (e.key === "End") a.currentTime = Math.max(0, duration - 0.05);
+        if (e.key === "ArrowRight") seekTo(a, Math.min(duration, now(a) + step));
+        else if (e.key === "ArrowLeft") seekTo(a, Math.max(0, now(a) - step));
+        else if (e.key === "Home") seekTo(a, 0);
+        else if (e.key === "End") seekTo(a, Math.max(0, duration - 0.05));
         else return;
         e.preventDefault();
-        setTime(a.currentTime);
+        setTime(now(a));
       }}
     >
       <span className="bg-border relative h-1 w-full overflow-hidden rounded-full transition-[height] duration-(--duration-fast) group-hover/scrub:h-1.5">

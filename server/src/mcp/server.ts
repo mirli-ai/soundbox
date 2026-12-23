@@ -32,6 +32,7 @@ import { DEFAULT_HOST, DEFAULT_PORT, VERSION } from "../config.js";
 import { allowedHostEntries, isListedHost, isTrustedOrigin } from "../origins.js";
 import type {
   Job,
+  LoopPoints,
   ModelInfo,
   ModelSupports,
   McpToolInfo,
@@ -177,6 +178,8 @@ export interface SoundResult {
   /** The sound this one was made from — a stem's mix, an edit's original —
    *  or null for a sound generated from a prompt. */
   parent_id: string | null;
+  /** Where the sound repeats, for one that loops. */
+  loop_points?: LoopPoints;
   /** Which stem this is ("vocals", "drums", "rest"), when it came out of a
    *  separation. Absent for everything else, including edits, whose names
    *  carry a parenthesised suffix too. */
@@ -342,6 +345,7 @@ function toResult(
     seed: sound.seed ?? null,
     tags: sound.tags,
     parent_id: sound.parent_id ?? null,
+    loop_points: sound.loop_points ?? undefined,
     stem_name: separators?.has(sound.model) ? stemNameOf(sound) : undefined,
     quality: sound.qa
       ? {
@@ -953,6 +957,13 @@ const GENERATE_INPUT = {
     .max(4)
     .default(1)
     .describe("How many different takes to generate."),
+  loop: z
+    .boolean()
+    .optional()
+    .describe(
+      "Make a seamless loop, for ambience and textures: rain, wind, room tone, a hum. " +
+        "`duration_s` must be at least 2. The WAV carries its loop points for game engines.",
+    ),
   tags: z.array(z.string()).optional().describe("Library tags."),
   lyrics: z
     .string()
@@ -1448,14 +1459,14 @@ export function buildMcp(
     },
     async (args, extra) => {
       const {
-        prompt, duration_s, model, negative_prompt, seed, variations, tags, lyrics, track_name,
+        prompt, duration_s, model, negative_prompt, seed, variations, loop, tags, lyrics, track_name,
         source_sound_id, edit, edit_options,
       } = args;
       return await track(
         extra,
         "mirli.generate",
         {
-          prompt, duration_s, model, negative_prompt, seed, variations, tags, lyrics, track_name,
+          prompt, duration_s, model, negative_prompt, seed, variations, loop, tags, lyrics, track_name,
           source_sound_id, edit, edit_options,
         },
         async (rec) => {
@@ -1491,6 +1502,7 @@ export function buildMcp(
             duration_s,
             seed: seed ?? null,
             variations,
+            loop: loop ?? false,
             tags: tags ?? [],
             lyrics: lyrics ?? null,
             track_name: track_name ?? null,

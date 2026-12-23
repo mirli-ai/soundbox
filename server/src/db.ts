@@ -31,6 +31,7 @@ import type {
   Project,
   SegmentPatch,
   Session,
+  LoopPoints,
   Sound,
   Source,
   Story,
@@ -331,6 +332,8 @@ interface SoundRow {
   voice_id: string | null;
   /** JSON of the quality check's report, or null — see `Sound.qa`. */
   qa: string | null;
+  /** JSON of `Sound.loop_points`, or null. */
+  loop_points: string | null;
   /** When it went to the trash, or null. */
   deleted_at: string | null;
 }
@@ -584,6 +587,8 @@ export class Database {
       // The automatic quality check's report, as JSON (audio/qa.ts). Null for
       // every sound made before the check, which reads as "not checked".
       "ALTER TABLE sounds ADD COLUMN qa TEXT",
+      // Where a loop repeats, as JSON. Null for everything that is not one.
+      "ALTER TABLE sounds ADD COLUMN loop_points TEXT",
       "ALTER TABLE voices ADD COLUMN artwork TEXT",
       // A trained singing voice's state, as JSON (TrainedVoiceInfo). Null for
       // every other kind.
@@ -683,8 +688,8 @@ export class Database {
              lyrics, track_name, edit, edit_options,
              duration_s, seed, steps, cfg, sample_rate, channels, filename,
              peaks, favorite, name, size_bytes, session_id, project_id,
-             source, client, parent_id, voice_id, qa)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+             source, client, parent_id, voice_id, qa, loop_points)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       ).run(
         s.id,
         s.created_at,
@@ -713,6 +718,7 @@ export class Database {
         s.parent_id ?? null,
         s.voice_id ?? null,
         s.qa ? JSON.stringify(s.qa) : null,
+        s.loop_points ? JSON.stringify(s.loop_points) : null,
       );
       this.setTags(s.id, s.tags);
       if (s.session_id) {
@@ -1879,6 +1885,15 @@ export class Database {
 
   /* ------------------------------------------------------------ sound writes */
 
+  /** The loop lives in the file as well, so its size changes with it. */
+  setLoopPoints(soundId: string, loop: LoopPoints | null, sizeBytes: number): void {
+    this.prep("UPDATE sounds SET loop_points=?, size_bytes=? WHERE id=?").run(
+      loop ? JSON.stringify(loop) : null,
+      sizeBytes,
+      soundId,
+    );
+  }
+
   updateSound(soundId: string, patch: UpdateSoundPatch): Sound | null {
     const apply = this.conn.transaction(() => {
       const sets: string[] = [];
@@ -2478,6 +2493,7 @@ function rowToSound(row: SoundRow, tags: string[]): Sound {
     artwork: row.artwork ? `/artwork/${row.artwork}` : null,
     voice_id: row.voice_id,
     qa: row.qa ? (JSON.parse(row.qa) as AudioQa) : null,
+    loop_points: row.loop_points ? (JSON.parse(row.loop_points) as LoopPoints) : null,
     deleted_at: row.deleted_at ?? null,
   };
 }

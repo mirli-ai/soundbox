@@ -22,6 +22,7 @@ import { StemGroup } from "@/components/stem-group";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatBytes, formatDuration, formatHz, formatRelative } from "@/lib/format";
+import { formatLoop } from "@/lib/loops";
 import { useModels } from "@/lib/queries";
 import type { Sound } from "@/lib/api";
 
@@ -80,6 +81,7 @@ export function SoundArtifact({ sound }: { sound: Sound | null }) {
         <Fact label="Steps" value={sound.steps} />
         <Fact label="CFG" value={sound.cfg} />
         <Fact label="Duration" value={formatDuration(sound.duration_s)} />
+        <Fact label="Loop" value={formatLoop(sound.loop_points)} />
         <Fact
           label="Sample rate"
           value={`${formatHz(sound.sample_rate)} ${sound.channels === 2 ? "stereo" : "mono"}`}

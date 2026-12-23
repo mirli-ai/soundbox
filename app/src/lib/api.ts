@@ -907,8 +907,16 @@ export interface Sound {
    *  renders. Null/absent for sounds it never ran on (older sounds, imports,
    *  stems, splits and mixes). */
   qa?: SoundQa | null;
+  /** Where it repeats, in seconds, or null for a sound that is not a loop.
+   *  `end_s` is where playback jumps back to `start_s`. */
+  loop_points?: LoopPoints | null;
   /** When it went to the trash, or null. Lists leave trashed sounds out. */
   deleted_at?: string | null;
+}
+
+export interface LoopPoints {
+  start_s: number;
+  end_s: number;
 }
 
 /** What the automatic check found about one sound (server `audio/qa.ts`). */
@@ -984,6 +992,8 @@ export interface GenerateRequest {
   steps?: number | null;
   cfg?: number | null;
   variations?: number;
+  /** Make the take repeat with no audible seam. */
+  loop?: boolean;
   tags?: string[];
   /** Group this generation into an existing session. Omit and the server
    *  starts a new one titled from the prompt; the id comes back on the job's
@@ -1682,6 +1692,8 @@ export interface SoundPatch {
    *  override that beats whatever it would otherwise inherit from its
    *  session. Omit entirely to leave filing untouched. */
   project_id?: string | null;
+  /** Set where the sound repeats, or (explicit `null`) clear it. */
+  loop_points?: LoopPoints | null;
 }
 
 export interface TagCount {

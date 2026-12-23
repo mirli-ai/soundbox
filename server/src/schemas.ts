@@ -528,9 +528,18 @@ export interface Sound {
    *  blown-out or off-level renders. Null for sounds made before the check
    *  existed, and for imports, stems, splits and mixes, which are not checked. */
   qa?: AudioQa | null;
+  /** Where it repeats, in seconds from its start: `end_s` is where playback
+   *  jumps back to `start_s`. Null for a sound that is not a loop. The WAV
+   *  carries the same points (audio/smpl.ts). */
+  loop_points?: LoopPoints | null;
   /** When it went to the trash, or null. Lists leave trashed sounds out; a
    *  sound fetched by id still says so, since a timeline can still use it. */
   deleted_at?: string | null;
+}
+
+export interface LoopPoints {
+  start_s: number;
+  end_s: number;
 }
 
 export interface McpCall {
@@ -708,6 +717,8 @@ export const generateRequestSchema = z.object({
   edit: z.enum(EDIT_KINDS).nullish(),
   edit_options: editOptionsSchema.nullish(),
   variations: z.number().int().min(1).max(4).default(1),
+  /** Make the take repeat with no audible seam (audio/loop.ts). */
+  loop: z.boolean().nullish(),
   tags: z.array(z.string()).default([]).transform(normalizeTags),
   session_id: z.string().nullish(),
   project_id: z.string().nullish(),
@@ -1035,6 +1046,8 @@ export const soundPatchSchema = z.object({
   favorite: z.boolean().nullish(),
   tags: z.array(z.string()).nullish(),
   project_id: z.string().nullish(),
+  /** Null clears the loop; left out, it is unchanged. */
+  loop_points: z.object({ start_s: z.number().min(0), end_s: z.number().gt(0) }).nullish(),
 });
 
 export type SoundPatch = z.infer<typeof soundPatchSchema>;

@@ -25,6 +25,8 @@ import { type DuckOptions, applyDucking } from "../audio/duck.js";
 import * as dsp from "../audio/dsp.js";
 import * as rack from "../audio/rack.js";
 import type { DeviceSpec } from "../devices.js";
+import { repeatLoop } from "../audio/loop.js";
+import type { LoopPoints } from "../schemas.js";
 
 /** One audible clip, everything the renderer needs to place it. */
 export interface PlannedClip {
@@ -40,6 +42,8 @@ export interface PlannedClip {
   /** The clip's own gain. The track's gain is its lane's `gain_db` in
    *  `MixPlan.lanes`, applied after the lane's devices. */
   gain_db: number;
+  /** The sound's loop, which a clip longer than what is left of it repeats. */
+  loop?: LoopPoints | null;
 }
 
 /** A lane's insert chain (bypassed devices already left out) and fader. */
@@ -251,9 +255,11 @@ export function renderMixLanes(
     const from = c.trim_start_s;
     if (from > 0 || c.length_s !== null) {
       const full = dsp.frameCount(audio) / sampleRate;
+      const repeats = c.loop && c.length_s !== null && from + c.length_s > full + 0.001;
       const to = c.length_s === null ? full : Math.min(full, from + c.length_s);
-      if (to <= from) continue;
-      if (from > 0 || to < full) audio = dsp.trimRange(audio, sampleRate, from, to);
+      if (to <= from && !repeats) continue;
+      if (repeats) audio = repeatLoop(audio, sampleRate, c.loop!, from, c.length_s!);
+      else if (from > 0 || to < full) audio = dsp.trimRange(audio, sampleRate, from, to);
     }
     const faded = c.fade_in_s > 0 || c.fade_out_s > 0 ? dsp.applyFades(audio, sampleRate, c.fade_in_s, c.fade_out_s) : audio;
     placed.push({ audio: c.gain_db ? dsp.applyGainDb(faded, c.gain_db) : faded, startS: c.start_s, lane: c.lane });

@@ -31,6 +31,7 @@ Renders one or more sounds from a text description, saves them to the library, a
 | `negative_prompt` | string | No | What to avoid. Ignored by models without `supports.negative_prompt` |
 | `seed` | integer | No | ≥ 0. Default random |
 | `variations` | integer | No | 1–4 takes. Default `1` |
+| `loop` | boolean | No | Make a seamless loop. `duration_s` must be at least 2. Not with `edit`. The result carries `loop_points`, and so does the WAV |
 | `tags` | string[] | No | Library tags |
 | `lyrics` | string | No | Up to 4,000 characters to sing, e.g. `[verse]\nGame over`. Ignored by models without `supports.lyrics` |
 | `track_name` | string | No | Track title, used only with `lyrics` |
@@ -59,6 +60,7 @@ Example arguments:
 **Errors:**
 
 - `duration_s` greater than the model's `max_duration_s`.
+- `loop` with a `duration_s` under 2, with an `edit`, or on a take that came back under 2 seconds.
 - A model whose `task` is not `gen`.
 - An `edit` the model does not support. In the shipped catalogue the ACE-Step models support all three edits and
   lyrics; MiniMax Music 3 supports lyrics only.
