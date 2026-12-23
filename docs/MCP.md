@@ -19,7 +19,7 @@ This reference covers the transports and every tool. To connect a particular ass
 | Page | What it covers |
 |---|---|
 | [Transports](./MCP-CONNECT.md) | Streamable HTTP, the stdio bridge, access tokens, allowed hosts, progress notifications |
-| [Sound tools](./MCP-SOUNDS.md) | `generate`, `separate`, `enhance_prompt`, `list_models`, the library and trash tools, `search_docs` |
+| [Sound tools](./MCP-SOUNDS.md) | `generate`, `separate`, `repair_sound`, `enhance_prompt`, `list_models`, the library and trash tools, `search_docs` |
 | [Voice and story tools](./MCP-STORIES.md) | `list_voices`, `speak`, model selection, `delivery`, and the nine story tools |
 | [Studio tools](./MCP-STUDIO.md) | Lanes, the device rack, and reading and editing the open studio |
 | [Audiobook tools](./MCP-AUDIOBOOKS.md) | Import, cast, edit, voice, beds, and master and export a book |
@@ -27,11 +27,11 @@ This reference covers the transports and every tool. To connect a particular ass
 
 ## The tools
 
-There are forty-nine tools in ten groups. Every name is prefixed `soundbox.`, which this table leaves off.
+There are fifty tools in ten groups. Every name is prefixed `soundbox.`, which this table leaves off.
 
 | Group | Tools | Page |
 |---|---|---|
-| Sounds | `generate`, `separate`, `enhance_prompt`, `list_models`, `list_sounds`, `get_sound`, `delete_sound` | [Sound tools](./MCP-SOUNDS.md) |
+| Sounds | `generate`, `separate`, `repair_sound`, `enhance_prompt`, `list_models`, `list_sounds`, `get_sound`, `delete_sound` | [Sound tools](./MCP-SOUNDS.md) |
 | Trash | `list_trash`, `restore_from_trash` | [Sound tools](./MCP-SOUNDS.md#soundboxlist_trash) |
 | Voices | `list_voices`, `speak` | [Voice and story tools](./MCP-STORIES.md#voices) |
 | Stories | `create_story`, `list_stories`, `get_story`, `add_lines`, `update_line`, `speak_story`, `delete_line`, `split_line`, `export_story` | [Voice and story tools](./MCP-STORIES.md#stories) |
@@ -49,11 +49,10 @@ with a prompt. They send [progress notifications](./MCP-CONNECT.md#progress-and-
 remove something for good: `delete_line`, `remove_track`, `delete_chapter`, and `studio_apply` when it carries
 `delete_clip` with `allow_delete`.
 
-Every tool carries MCP annotations that clients use to decide when to ask before a call. Nine only read
-(`readOnlyHint`). Nine add something new and change nothing already there (`destructiveHint: false`): `generate`,
-`separate`, `speak`, `create_story`, `add_lines`, `speak_story`, `open_in_studio`, `add_device` and `export_story`.
-The other nine change or delete something that exists (`destructiveHint: true`). The table is `TOOL_ANNOTATIONS` in
-`server/src/mcp/server.ts`.
+Every tool carries MCP annotations that clients use to decide when to ask before a call. Twelve only read
+(`readOnlyHint`). Seventeen add something new and change nothing already there (`destructiveHint: false`), such as
+`generate`, `separate` and `repair_sound`. The other twenty-one change or delete something that exists
+(`destructiveHint: true`). The table is `TOOL_ANNOTATIONS` in `server/src/mcp/server.ts`.
 
 The authority is `server/src/mcp/server.ts`: the `MCP_TOOLS` table for names and descriptions, and the zod
 `inputSchema` on each `registerTool` call for arguments. Where these pages and that file disagree, the file is right.

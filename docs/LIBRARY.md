@@ -102,10 +102,14 @@ too loud, and, for speech with a transcription model installed, words that
 don't match the script. A silent or clipped take is made once more with a new
 seed. If that one fails too, Mirli keeps it and labels it in the list.
 
-![Two rows of the SFX list: Coin pickup, and Thunder crack with a red Clipped label before its model name](../site/public/docs/making/docs-making-quality.webp)
+![Two rows of the SFX list: Coin pickup, and Thunder crack with a red Clipped label and Repair before its model name](../site/public/docs/making/docs-making-quality.webp)
 
 The label is **Silent**, **Clipped**, **Garbled** or **Too loud**. Hover it for
 what the check found, then generate the sound again.
+
+A **Clipped** sound can also be mended: click **Repair** next to the label. A
+sound with many clicks is labelled **Clicks** and has the same button. The
+repaired version is checked and saved beside the original.
 
 ## Back up your library
 

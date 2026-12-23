@@ -192,6 +192,17 @@ export const MCP_TOOLS: McpToolDoc[] = [
     ],
   },
   {
+    name: "mirli.repair_sound",
+    title: "Repair clipping and clicks",
+    blurb:
+      "Rebuilds clipped peaks and removes clicks without generating the sound again. The repaired version is checked and saved as a new sound beside the original.",
+    group: "sounds",
+    args: [
+      { name: "sound_id", type: "string", required: true },
+      { name: "op", type: '"repair" | "declip" | "declick"', note: "Which repair to run. Default repair, which is both." },
+    ],
+  },
+  {
     name: "mirli.delete_sound",
     title: "Delete a sound",
     blurb: "Moves a sound to the trash. It leaves the library and is deleted for good after 30 days unless restored.",

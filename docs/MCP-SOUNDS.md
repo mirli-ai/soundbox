@@ -8,6 +8,7 @@ absolute `path` to a WAV on the server's machine, a `url` under `/files/`, and i
 |---|---|
 | [`mirli.generate`](#soundboxgenerate) | Render sounds from a text description |
 | [`mirli.separate`](#soundboxseparate) | Split a sound into stems |
+| [`mirli.repair_sound`](#soundboxrepair_sound) | Repair clipped peaks and clicks |
 | [`mirli.enhance_prompt`](#soundboxenhance_prompt) | Rewrite a prompt for a sound model |
 | [`mirli.list_models`](#soundboxlist_models) | List models with licence and capabilities |
 | [`mirli.list_sounds`](#soundboxlist_sounds) | Search the library |
@@ -80,6 +81,20 @@ is on disk.
 **Result:** `sounds` (the stems, each with `stem_name`), `model` and `elapsed_s`.
 
 **Errors:** no separation model installed; no sound with that id; the job failed or was cancelled.
+
+### `mirli.repair_sound`
+
+Rebuilds clipped peaks and removes clicks in a library sound, without generating it again. The repaired version is a new
+sound with `parent_id` set to the original, and the quality check runs on it.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `sound_id` | string | Yes | The sound to repair |
+| `op` | `repair`, `declip`, `declick` | No | `declip` rebuilds clipped peaks, `declick` removes clicks, `repair` does both. Default `repair` |
+
+**Result:** the new sound, with its `path` and `quality`.
+
+**Errors:** `No sound with id <SOUND_ID>`; `No clipped peaks or clicks found.` when there is nothing to repair.
 
 ### `mirli.enhance_prompt`
 
