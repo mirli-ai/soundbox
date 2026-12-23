@@ -44,7 +44,31 @@ original can be split, not a stem or an edited version.
 
 ![The Split into stems dialog with Vocals cleared and the choice between Scrap them and Keep as one](../site/public/docs/making/docs-making-stems.webp)
 
-The stems appear on the track's full page, with **Open stems in Studio**.
+The stems appear on the track's full page, under **Stems**.
+
+## Mix the stems
+
+1. On the track's full page, under **Stems**, click the play button. All the
+   stems play together.
+2. Set the balance while it plays. Each stem has a volume slider, **M** (mute)
+   and **S** (solo). While any stem is soloed, only soloed stems are heard.
+   Double-click a slider to put it back to 0 dB.
+3. Click **Save this mix**. The mix is a new sound, listed under **Versions**
+   on the track's page.
+
+A saved mix keeps the level you set. If it would clip, the whole mix is turned
+down by the same amount.
+
+To keep the stems themselves, click **Download stems** for a zip with one WAV
+per stem. Volume, mute and solo do not change these files.
+
+To carry on in the studio, click **Open stems in Studio**. Each stem gets its
+own track, with the volume, mute and solo you set.
+
+If you split a track more than once, **Stems** shows the latest split and the
+earlier stems are listed under **Versions**. Stems split before Mirli kept
+their original levels were each evened to the same loudness, so quiet parts
+play too loud. Split the track again to fix that.
 
 ## What's next
 

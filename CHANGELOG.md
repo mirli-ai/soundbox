@@ -21,6 +21,8 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Mix a split track's stems on its own page: volume, mute and solo for each stem as it plays, **Save this mix**, and **Download stems** as a zip. **Open stems in Studio** carries the balance across. New stems keep the level they had in the track instead of each being evened to the same loudness.
+
 - Restored the Star on GitHub link in the website header on desktop and mobile.
 
 - Mirli Web offers optional Google Analytics for repeat visits and audio creation, with controls in Privacy.

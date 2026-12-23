@@ -1016,6 +1016,14 @@ export interface StemSelection {
   rest: "discard" | "merge";
 }
 
+/** One stem in a balance: the same three controls a studio track has. */
+export interface StemLevel {
+  sound_id: string;
+  gain_db: number;
+  muted: boolean;
+  soloed: boolean;
+}
+
 /** What htdemucs and its siblings produce. A default for a picker that has to
  *  offer something before any separation has actually run — the real names
  *  come from the separator's own output. */
@@ -1933,6 +1941,10 @@ export interface MirliApi {
     sourceSoundId: string,
     stems?: StemSelection | null,
   ): Promise<JobRef>;
+  /** Render a balance of a sound's stems to a new sound made from it. */
+  saveStemMix(soundId: string, stems: StemLevel[]): Promise<Sound>;
+  /** The named stems as one zip of WAVs. */
+  downloadStems(soundId: string, stemIds: string[]): Promise<Blob>;
   /** Regenerate one window of a sound, keeping the rest of it. Async like
    *  `generate` — it is a model render, so it returns a job. */
   repaintSound(req: RepaintRequest): Promise<JobRef>;
@@ -2005,12 +2017,14 @@ export interface MirliApi {
   /** Mix the whole timeline down to one sound. Async: returns a job. */
   exportStory(storyId: string): Promise<JobRef>;
   /** Open a library sound in the studio. With `separate`, it is split into
-   *  stems first and each lands on its own track. Async: the job's result
-   *  carries `story_id`. */
+   *  stems first and each lands on its own track. With `levels`, those
+   *  existing stems are laid out with their volume, mute and solo. Async: the
+   *  job's result carries `story_id`. */
   storyFromSound(
     soundId: string,
     separate?: boolean,
     stems?: StemSelection | null,
+    levels?: StemLevel[] | null,
   ): Promise<JobRef>;
   listProjects(): Promise<Project[]>;
   createProject(name: string): Promise<Project>;
@@ -2401,6 +2415,18 @@ export const httpApi: MirliApi = {
       body: JSON.stringify({ model: modelId, source_sound_id: sourceSoundId, stems }),
     }),
 
+  saveStemMix: (soundId, stems) =>
+    request<Sound>(`/api/sounds/${encodeURIComponent(soundId)}/stem-mix`, {
+      method: "POST",
+      body: JSON.stringify({ stems }),
+    }),
+
+  downloadStems: async (soundId, stemIds) => {
+    const res = await fetch(`/api/sounds/${encodeURIComponent(soundId)}/stems.zip${qs({ ids: stemIds })}`);
+    if (!res.ok) throw new ApiError(`Download failed (${res.status})`, res.status);
+    return res.blob();
+  },
+
   repaintSound: (req) =>
     request<JobRef>("/api/repaint", { method: "POST", body: JSON.stringify(req) }),
 
@@ -2578,10 +2604,10 @@ export const httpApi: MirliApi = {
   exportStory: (storyId) =>
     request<JobRef>(`/api/stories/${encodeURIComponent(storyId)}/export`, { method: "POST" }),
 
-  storyFromSound: (soundId, separate = false, stems = null) =>
+  storyFromSound: (soundId, separate = false, stems = null, levels = null) =>
     request<JobRef>("/api/stories/from-sound", {
       method: "POST",
-      body: JSON.stringify({ sound_id: soundId, separate, stems }),
+      body: JSON.stringify({ sound_id: soundId, separate, stems, levels }),
     }),
 
   listProjects: () => request<Project[]>("/api/projects"),

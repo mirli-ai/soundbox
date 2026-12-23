@@ -116,6 +116,7 @@ export function registerStories(app: FastifyInstance, svc: MirliService): void {
       separate: body.separate,
       model: body.model ?? null,
       stems: body.stems ?? null,
+      levels: body.levels ?? null,
     });
     return reply.code(202).send({ job_id: job.id });
   });
