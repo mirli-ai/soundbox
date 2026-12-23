@@ -17,7 +17,7 @@ The job endpoints return this object:
 | Field | Type | Description |
 |---|---|---|
 | `id` | string | The job's id |
-| `kind` | string | `generate`, `download`, `separate`, `speak`, `convert`, `segment`, `export`, `selftest` or `transcribe` |
+| `kind` | string | `generate`, `download`, `separate`, `speak`, `convert`, `segment`, `export`, `master`, `selftest` or `transcribe` |
 | `status` | string | `queued`, `running`, `done`, `error` or `cancelled`. The last three are terminal |
 | `phase` | string | `queued`, `installing`, `loading`, `downloading`, `generating`, `encoding` or `done` |
 | `progress` | number | 0 to 1 |

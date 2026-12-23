@@ -15,6 +15,7 @@ import * as dsp from "./audio/dsp.js";
 import * as qa from "./audio/qa.js";
 import type { GenerationModel } from "./models/types.js";
 import { partGapS, type SpokenPart } from "./audiobook/dialogue-parts.js"; // [audiobooks:voice]
+import { runMusicMaster } from "./audio/music-master-worker.js";
 import { extendWindowed as extendInPasses } from "./audio/extendWindowed.js";
 import * as reference from "./audio/reference.js";
 import {
@@ -125,6 +126,7 @@ import type {
   SegmentGenerate,
   SegmentPatch,
   RepaintRequest,
+  MasterSettings,
   SeparateRequest,
   Session,
   Sound,
@@ -1424,14 +1426,73 @@ export class MirliService {
     });
   }
 
-  submitStoryExport(storyId: string): Job {
+  /**
+   * Mix a story down to the library. With `mastering`, the mix is mastered
+   * too and both are kept: the master first, with the mix as its `parent_id`
+   * so the two can be compared.
+   */
+  submitStoryExport(storyId: string, mastering: MasterSettings | null = null): Job {
     if (this.db.getStory(storyId) === null) {
       throw new ModelError("Story not found.");
     }
-    return this.jobs.submit("export", { story_id: storyId }, async (handle) => {
+    const request = { story_id: storyId, ...(mastering ? { mastering } : {}) };
+    return this.jobs.submit("export", request, async (handle) => {
       const sound = this.exportStory(storyId, handle);
-      return { sounds: sound ? [sound.id] : [], story_id: storyId };
+      if (sound === null || mastering === null) {
+        return { sounds: sound ? [sound.id] : [], story_id: storyId };
+      }
+      const master = await this.masterSound(sound, mastering, handle);
+      return { sounds: [master.id, sound.id], story_id: storyId };
     });
+  }
+
+  /** Master a library sound into a new one. The original is not changed. */
+  submitMaster(soundId: string, settings: MasterSettings): Job {
+    const source = this.db.getSound(soundId);
+    if (source === null) throw new ModelError(`Sound '${soundId}' not found.`);
+    return this.jobs.submit("master", { sound_id: soundId, ...settings }, async (handle) => {
+      const sound = await this.masterSound(source, settings, handle);
+      return { sounds: [sound.id] };
+    });
+  }
+
+  private async masterSound(source: Sound, settings: MasterSettings, handle: JobHandle): Promise<Sound> {
+    handle.progress(0.6, "Mastering", "encoding");
+    const sourcePath = this.absolutePath(source.id);
+    if (sourcePath === null) throw new ModelError(`Sound '${source.id}' has no file on disk.`);
+    const id = randomUUID();
+    const path = join(this.config.paths.sounds, `${id}.wav`);
+    const result = await runMusicMaster({ source: sourcePath, target: path, settings });
+    if (handle.cancelled) await rm(path, { force: true });
+    handle.checkCancelled();
+    const sound: Sound = {
+      id,
+      created_at: now(),
+      model: source.model,
+      prompt: source.prompt,
+      negative_prompt: source.negative_prompt,
+      lyrics: source.lyrics,
+      duration_s: round3(result.durationS),
+      seed: source.seed,
+      steps: source.steps,
+      cfg: source.cfg,
+      sample_rate: result.sampleRate,
+      channels: result.channels,
+      file: `/files/${id}.wav`,
+      peaks: result.peaks,
+      favorite: false,
+      tags: source.tags,
+      name: `${source.name} (${settings.character} master)`,
+      size_bytes: result.sizeBytes,
+      session_id: source.session_id,
+      project_id: source.project_id,
+      source: source.source,
+      client: source.client,
+      parent_id: source.id,
+      mastering: result.mastering,
+    };
+    this.db.insertSound(sound, `${id}.wav`);
+    return sound;
   }
 
   /**

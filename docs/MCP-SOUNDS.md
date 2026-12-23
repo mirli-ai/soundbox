@@ -8,6 +8,7 @@ absolute `path` to a WAV on the server's machine, a `url` under `/files/`, and i
 |---|---|
 | [`mirli.generate`](#soundboxgenerate) | Render sounds from a text description |
 | [`mirli.separate`](#soundboxseparate) | Split a sound into stems |
+| [`mirli.master`](#soundboxmaster) | Master a song or mix |
 | [`mirli.enhance_prompt`](#soundboxenhance_prompt) | Rewrite a prompt for a sound model |
 | [`mirli.list_models`](#soundboxlist_models) | List models with licence and capabilities |
 | [`mirli.list_sounds`](#soundboxlist_sounds) | Search the library |
@@ -80,6 +81,21 @@ is on disk.
 **Result:** `sounds` (the stems, each with `stem_name`), `model` and `elapsed_s`.
 
 **Errors:** no separation model installed; no sound with that id; the job failed or was cancelled.
+
+### `mirli.master`
+
+Masters a song or mix in the library, saves it as a new sound, and blocks until the audio is on disk.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `sound_id` | string | Yes | The sound to master |
+| `character` | `warm`, `balanced`, `bright` | No | Default `balanced` |
+| `loudness` | `low`, `medium`, `high` | No | -16, -14 or -11 LUFS. Default `medium` |
+
+**Result:** the master, with `mastering`: the presets, `lufs`, `true_peak_db` (never above -1), `loudness_range` and
+`source_lufs`.
+
+**Errors:** no sound with that id; the sound is silent or shorter than 0.4 seconds.
 
 ### `mirli.enhance_prompt`
 

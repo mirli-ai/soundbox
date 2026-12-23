@@ -81,7 +81,7 @@ for the running install.
 |---|---|
 | Build | The file exists only after `npm run build` (or `npm run build --workspace server`). A fresh clone does not have it |
 | Path | Absolute. `npx mirli-mcp` fails because the package is private, and a bare `mirli-mcp` fails because the bin is linked only into the checkout's own `node_modules/.bin`, which is not on the `PATH` an editor starts MCP servers with |
-| Tools | Six: `generate`, `enhance_prompt`, `list_models`, `list_sounds`, `get_sound`, `delete_sound`. `separate`, speech, stories and the studio are HTTP only |
+| Tools | Six: `generate`, `enhance_prompt`, `list_models`, `list_sounds`, `get_sound`, `delete_sound`. `separate`, `master`, speech, stories and the studio are HTTP only |
 | Results | A sound is the HTTP API's object, with a `file` URL such as `/files/<SOUND_ID>.wav` and no absolute path |
 
 Environment variables the bridge reads:
@@ -132,6 +132,6 @@ request carries `_meta.progressToken`, Mirli sends `notifications/progress` whil
 | Behaviour | Detail |
 |---|---|
 | Frequency | One when the job moves, at most once a second, plus one every 5 seconds while nothing moves, such as while weights load |
-| Tools | Every tool that waits on a job: `generate`, `speak`, `speak_story` (one bar across all the lines it reads), `separate`, `export_story`, `open_in_studio`. Also `render_audiobook` (one step per paragraph voiced), `master_and_export_audiobook`, and `add_bed` with a prompt. Over the stdio bridge, `generate` |
+| Tools | Every tool that waits on a job: `generate`, `speak`, `speak_story` (one bar across all the lines it reads), `separate`, `master`, `export_story`, `open_in_studio`. Also `render_audiobook` (one step per paragraph voiced), `master_and_export_audiobook`, and `add_bed` with a prompt. Over the stdio bridge, `generate` |
 | No token | No notifications. A client that neither sends a token nor resets its timeout on progress needs a longer tool timeout or a shorter `duration_s` |
 | Server limit | 15 minutes per job (per line, for `speak_story`). The job is then cancelled and the tool returns an error. `render_audiobook` and `master_and_export_audiobook` instead stop waiting after their `timeout_s` (default an hour) and return; the work carries on in the app |

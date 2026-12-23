@@ -192,6 +192,19 @@ export const MCP_TOOLS: McpToolDoc[] = [
     ],
   },
   {
+    name: "mirli.master",
+    title: "Master a song",
+    blurb:
+      "Masters a song or mix from a character and a loudness level, saved as a new sound with its integrated loudness, true peak and loudness range. The true peak never goes above -1 dBTP.",
+    group: "sounds",
+    slow: true,
+    args: [
+      { name: "sound_id", type: "string", required: true },
+      { name: "character", type: '"warm" | "balanced" | "bright"', note: "Default balanced." },
+      { name: "loudness", type: '"low" | "medium" | "high"', note: "−16, −14 or −11 LUFS. Default medium." },
+    ],
+  },
+  {
     name: "mirli.delete_sound",
     title: "Delete a sound",
     blurb: "Moves a sound to the trash. It leaves the library and is deleted for good after 30 days unless restored.",
@@ -378,7 +391,10 @@ export const MCP_TOOLS: McpToolDoc[] = [
       "Mixes the whole arrangement to one sound, honouring where each clip sits, its trim, its gain, and whether it is muted.",
     group: "stories",
     slow: true,
-    args: [{ name: "story_id", type: "string", required: true }],
+    args: [
+      { name: "story_id", type: "string", required: true },
+      { name: "mastering", type: "object", note: "`character` and `loudness`, as in master. Masters the mix too." },
+    ],
   },
 
   /* -------------------------------------------------------- arrangement */

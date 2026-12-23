@@ -21,6 +21,8 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Master a song or a studio mix.** **Master…** in a sound's menu, and **Export** in the studio, offer three characters (Warm, Balanced, Bright) at three loudness levels. The master is a new sound that lists its integrated loudness, true peak (never above -1 dBTP) and loudness range, and it plays against the original at matched loudness. Also `POST /api/sounds/<SOUND_ID>/master` and `mirli.master`.
+
 - Restored the Star on GitHub link in the website header on desktop and mobile.
 
 - Mirli Web offers optional Google Analytics for repeat visits and audio creation, with controls in Privacy.

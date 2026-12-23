@@ -17,6 +17,7 @@
 import { Link } from "react-router-dom";
 import { ExternalLinkIcon } from "@/lib/icons";
 
+import { MasterCompare } from "@/components/master-compare";
 import { SoundEditor } from "@/components/sound-editor";
 import { StemGroup } from "@/components/stem-group";
 import { Badge } from "@/components/ui/badge";
@@ -55,6 +56,8 @@ export function SoundArtifact({ sound }: { sound: Sound | null }) {
           selection, and both belong to the sound that was on screen when they
           were made. */}
       <SoundEditor key={sound.id} sound={sound} />
+
+      <MasterCompare sound={sound} className="mt-3" />
 
       <StemGroup sourceId={sound.id} className="mt-3" />
 

@@ -232,7 +232,9 @@ disk. Devices on the lanes are not applied.
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `story_id` | string | Yes | The story |
+| `mastering` | object | No | `character` and `loudness`, as in [`mirli.master`](./MCP-SOUNDS.md#soundboxmaster). Masters the mix too |
 
-**Result:** the new sound and `open_in_studio`.
+**Result:** the new sound and `open_in_studio`. With `mastering`, the sound is the master and its `parent_id` is the
+plain mix.
 
 **Errors:** the export failed or produced no audio.

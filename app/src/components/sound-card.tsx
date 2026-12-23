@@ -5,6 +5,7 @@ import { useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNod
 import { Link, useNavigate } from "react-router-dom";
 import {
   AudioLinesIcon,
+  AudioWaveformIcon,
   BotIcon,
   DownloadIcon,
   ExpandIcon,
@@ -45,6 +46,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { MasterDialog } from "@/components/master-dialog";
 import { OpenInStudioDialog, StemPickerDialog } from "@/components/stem-picker";
 import { stockPortrait } from "@/lib/stock-voices";
 import { useVoice } from "@/components/voice-avatar";
@@ -179,6 +181,7 @@ export function SoundCard({
    *  onto lanes). */
   const [stemPicker, setStemPicker] = useState(false);
   const [studioDialog, setStudioDialog] = useState(false);
+  const [masterDialog, setMasterDialog] = useState(false);
   const qc = useQueryClient();
   // First available stem-separation model, if any — sep models aren't
   // model-per-sound configurable from here, so "split into stems" always
@@ -489,6 +492,12 @@ export function SoundCard({
                 <SlidersHorizontalIcon />
                 {sound.parent_id == null ? "Open in Studio…" : "Open in Studio"}
               </DropdownMenuItem></>}
+              {!can.browser_only && (
+                <DropdownMenuItem onClick={() => setMasterDialog(true)}>
+                  <AudioWaveformIcon />
+                  Master…
+                </DropdownMenuItem>
+              )}
               {canExtend && (
                 <DropdownMenuItem onClick={() => onEdit!("extend", sound)}>
                   <ExpandIcon />
@@ -590,6 +599,7 @@ export function SoundCard({
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          {masterDialog && <MasterDialog sound={sound} open onOpenChange={setMasterDialog} />}
     </>
   );
 

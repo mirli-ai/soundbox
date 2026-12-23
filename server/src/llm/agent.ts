@@ -99,6 +99,7 @@ const COSTLY = new Set([
   "mirli.speak",
   "mirli.speak_story",
   "mirli.separate",
+  "mirli.master",
   "mirli.open_in_studio",
   "mirli.render_audiobook",
   "mirli.master_and_export_audiobook",

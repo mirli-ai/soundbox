@@ -33,6 +33,7 @@ import type {
   UpdateStatus,
   Job,
   JobRef,
+  MasterSettings,
   ImageModelEntry,
   ImageStatus,
   LlmModelEntry,
@@ -1863,6 +1864,51 @@ function startMockJob(
 }
 
 
+/** A master's shape without its DSP: a tilt per character and a peak-safe
+ *  gain, with readings taken from plain RMS. */
+async function mockMaster(id: string, settings: MasterSettings): Promise<MockSound> {
+  await ensureAudio();
+  const source = sounds.find((s) => s.id === id);
+  if (!source) throw new Error(`Unknown sound ${id}`);
+  const { samples, sampleRate } = await decodeMono(source.file);
+  const level = (s: Float32Array) => {
+    let sum = 0;
+    for (const v of s) sum += v * v;
+    return 10 * Math.log10(sum / Math.max(1, s.length) + 1e-12);
+  };
+  const lows = onePoleLowpass(samples, sampleRate, 1200);
+  const tilt = { warm: -0.5, balanced: 0.1, bright: 0.8 }[settings.character];
+  const toned = samples.map((v, i) => v + tilt * (v - lows[i]));
+  const target = { low: -16, medium: -14, high: -11 }[settings.loudness];
+  const gain = 10 ** ((target - level(toned)) / 20);
+  const ceiling = 10 ** (-1.2 / 20);
+  const out = toned.map((v) => ceiling * Math.tanh((v * gain) / ceiling));
+  let peak = 0;
+  for (const v of out) peak = Math.max(peak, Math.abs(v));
+  const round1 = (v: number) => Math.round(v * 10) / 10;
+  return {
+    ...source,
+    id: nextId("snd"),
+    created_at: new Date().toISOString(),
+    channels: 1,
+    sample_rate: sampleRate,
+    file: URL.createObjectURL(encodeMonoWav(out, sampleRate)),
+    peaks: computePeaksFromSamples(out),
+    favorite: false,
+    name: `${source.name} (${settings.character} master)`,
+    size_bytes: out.length * 2 + 44,
+    parent_id: source.id,
+    mastering: {
+      ...settings,
+      target_lufs: target,
+      lufs: round1(level(out)),
+      true_peak_db: round1(20 * Math.log10(peak + 1e-12)),
+      loudness_range: samples.length / sampleRate < 3 ? null : 4.2,
+      source_lufs: round1(level(samples)),
+    },
+  };
+}
+
 /* ------------------------------------------------------ trained voices */
 
 /**
@@ -3154,6 +3200,14 @@ export const mockApi: MirliApi = {
     await wait(80);
   },
 
+  async masterSound(id, settings): Promise<JobRef> {
+    const master = await mockMaster(id, settings);
+    return startMockJob("master", () => {
+      sounds.unshift(master);
+      return { sounds: [master.id] };
+    }, { sound_id: id, ...settings });
+  },
+
   async editSound(id, req: SoundEditRequest) {
     await ensureAudio();
     const source = sounds.find((s) => s.id === id);
@@ -3729,12 +3783,17 @@ export const mockApi: MirliApi = {
     return { removed_clips: doomed.length };
   },
 
-  async exportStory(storyId): Promise<JobRef> {
+  async exportStory(storyId, mastering = null): Promise<JobRef> {
     await wait(80);
-    return startMockJob("export", () => {
-      const first = segments.find((s) => s.story_id === storyId && s.sound_id);
-      return { sounds: first?.sound_id ? [first.sound_id] : [] };
-    });
+    const first = segments.find((s) => s.story_id === storyId && s.sound_id)?.sound_id;
+    if (first && mastering) {
+      const master = await mockMaster(first, mastering);
+      return startMockJob("export", () => {
+        sounds.unshift(master);
+        return { sounds: [master.id, first] };
+      });
+    }
+    return startMockJob("export", () => ({ sounds: first ? [first] : [] }));
   },
 
   async listProjects(): Promise<Project[]> {

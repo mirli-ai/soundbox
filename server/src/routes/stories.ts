@@ -22,6 +22,7 @@ import {
   segmentPatchSchema,
   segmentReorderSchema,
   segmentSplitSchema,
+  storyExportSchema,
   storyFromSoundSchema,
   studioReplySchema,
   storyPatchSchema,
@@ -284,7 +285,8 @@ export function registerStories(app: FastifyInstance, svc: MirliService): void {
   );
 
   app.post<StoryParams>("/api/stories/:story_id/export", async (request, reply) => {
-    const job = svc.submitStoryExport(request.params.story_id);
+    const { mastering } = storyExportSchema.parse(request.body ?? {});
+    const job = svc.submitStoryExport(request.params.story_id, mastering ?? null);
     return reply.code(202).send({ job_id: job.id });
   });
 }

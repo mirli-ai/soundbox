@@ -11,9 +11,10 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 
 import * as dsp from "../audio/dsp.js";
+import { masterPresets } from "../audio/music-master.js";
 import { SOUND_SORTS, UNSET, type UpdateSoundPatch } from "../db.js";
 import type { Source } from "../schemas.js";
-import { soundEditRequestSchema, soundPatchSchema } from "../schemas.js";
+import { masterSettingsSchema, soundEditRequestSchema, soundPatchSchema } from "../schemas.js";
 import type { MirliService } from "../service.js";
 import { trashItem } from "../trash.js";
 import { HttpError, boolQuery, enumQuery, intQuery, listQuery, permanent, strQuery } from "./helpers.js";
@@ -159,6 +160,16 @@ export function registerSounds(app: FastifyInstance, svc: MirliService): void {
     if (sound === null) throw new HttpError(404, "Sound not found");
     return reply.code(201).send(sound);
   });
+
+  /** Master a sound into a new one: a character and a loudness level. */
+  app.post<IdParams>("/api/sounds/:sound_id/master", async (request, reply) => {
+    const settings = masterSettingsSchema.parse(request.body ?? {});
+    if (svc.getSound(request.params.sound_id) === null) throw new HttpError(404, "Sound not found");
+    const job = svc.submitMaster(request.params.sound_id, settings);
+    return reply.code(202).send({ job_id: job.id });
+  });
+
+  app.get("/api/master/presets", async () => masterPresets());
 
   /** Reveal the WAV on disk in the OS file manager — Explorer, Finder, or
    *  whatever the desktop's default is on Linux. Only meaningful because

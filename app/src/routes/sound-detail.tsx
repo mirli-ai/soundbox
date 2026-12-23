@@ -23,6 +23,7 @@ import { prefillFromSound, usePrefillStore } from "@/lib/generate-store";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import {
+  AudioWaveformIcon,
   CheckIcon,
   ChevronRightIcon,
   CopyIcon,
@@ -62,6 +63,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { LicenseChip } from "@/components/license-badge";
 import { PeakGlyph } from "@/components/peak-glyph";
 import { SoundTileArt } from "@/components/sound-card";
+import { MasterCompare } from "@/components/master-compare";
+import { MasterDialog } from "@/components/master-dialog";
 import { SoundEditor, type SoundEditorHandle } from "@/components/sound-editor";
 import { StemGroup } from "@/components/stem-group";
 import { StemPickerDialog } from "@/components/stem-picker";
@@ -94,6 +97,7 @@ import { recipeText } from "@/lib/recipe";
 import { SiteCollectionHeader } from "@/components/site/site-tracks";
 import { cn } from "@/lib/utils";
 import type { Model, Sound, StemSelection } from "@/lib/api";
+import { characterLabel, loudnessLabel } from "@/lib/mastering";
 
 /* ------------------------------------------------------------------ parts */
 
@@ -350,6 +354,7 @@ function SoundDetail() {
    *  closed and let go of focus (the same handoff as `sound-card.tsx`). */
   const renameAfterMenu = useRef(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [masterOpen, setMasterOpen] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [work, setWork] = useState<Work | null>(null);
   const { job } = useJobStream(work?.jobId ?? null);
@@ -681,6 +686,10 @@ function SoundDetail() {
             {!can.browser_only && <><DropdownMenuItem onClick={() => navigate(`/voice/new/clone?from=${sound.id}`)}>
               <MicIcon />
               Make a voice from this
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => setMasterOpen(true)}>
+              <AudioWaveformIcon />
+              Master…
             </DropdownMenuItem></>}
             {splittable && !splitUpFront && (
               <DropdownMenuItem disabled={busy} onClick={() => setPickerOpen(true)}>
@@ -761,6 +770,19 @@ function SoundDetail() {
           waveHeight={144}
         />
       </section>
+
+      {sound.mastering && (
+        <section
+          aria-labelledby="master"
+          className="bg-card ring-border/70 mt-4 rounded-xl p-4 ring-1 sm:p-5"
+        >
+          <h2 id="master" className="font-heading text-lg font-semibold tracking-tight">
+            {characterLabel(sound.mastering.character)} master · {loudnessLabel(sound.mastering.loudness)}
+          </h2>
+          <MasterCompare sound={sound} className="mt-3" />
+        </section>
+      )}
+      {masterOpen && <MasterDialog sound={sound} open onOpenChange={setMasterOpen} />}
 
       <div className={cn("mt-8 grid gap-8", hasMain && "lg:grid-cols-[minmax(0,1fr)_21rem]")}>
         {hasMain && (

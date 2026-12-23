@@ -10,9 +10,14 @@
 
 1. Optional: to keep the level exactly as you hear it, go to **Settings > Sound & files** and turn off
    **Normalise loudness**.
-2. In the studio header, click **Export**. A progress card appears while the mix is made.
-3. Wait for the message *Story exported to the library*. The card shows the new sound, named after the story, with
+2. In the studio header, click **Export**.
+3. Optional: under **Master**, select **Warm**, **Balanced** or **Bright**, and then a loudness level. See
+   [Master a song](./LIBRARY-EDITING.md#master-a-song).
+4. Click **Export**. A progress card appears while the mix is made.
+5. Wait for the message *Story exported to the library*. The card shows the new sound, named after the story, with
    a player.
+
+With a master selected, the library gets two sounds: the plain mix, and the master made from it.
 
 The export leaves out muted clips, muted tracks and every unsoloed track once any track is soloed. Each track's
 device rack is applied after clip gain and before the track's volume, as the timeline plays it. Bypassed devices are

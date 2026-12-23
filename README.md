@@ -18,7 +18,7 @@ offline. MIT licensed.
 
 [![Latest release](https://img.shields.io/github/v/release/mirli-ai/soundbox?label=release)](https://github.com/mirli-ai/soundbox/releases/latest)
 [![MIT licence](https://img.shields.io/badge/licence-MIT-2ea44f)](LICENSE)
-[![MCP server](https://img.shields.io/badge/MCP-49%20tools-6b4fbb)](docs/MCP.md)
+[![MCP server](https://img.shields.io/badge/MCP-50%20tools-6b4fbb)](docs/MCP.md)
 [![mirli-ai/soundbox MCP server](https://glama.ai/mcp/servers/mirli-ai/soundbox/badges/score.svg)](https://glama.ai/mcp/servers/mirli-ai/soundbox)
 [![Patreon](https://img.shields.io/badge/Patreon-support-f96854?logo=patreon&logoColor=white)](https://patreon.com/soundboxai)
 
@@ -76,7 +76,7 @@ clipping and a level that is too loud, and speech is checked against its
 script when a transcription model is installed. A bad take is made once more
 with a new seed; one that fails twice is kept and labelled in the Library.
 
-**Agents, MCP and API.** An MCP server with 49 tools for Claude Code, Cursor
+**Agents, MCP and API.** An MCP server with 50 tools for Claude Code, Cursor
 and other clients, three agent skills including a full game sound pass, a local
 HTTP API, and OpenAI-compatible `/v1/audio/speech` and
 `/v1/audio/transcriptions` routes.
@@ -167,7 +167,7 @@ claude mcp add --transport http mirli http://127.0.0.1:17494/mcp
 Cursor and other MCP clients take `{ "type": "http", "url": "http://127.0.0.1:17494/mcp" }`.
 Then ask: "add a door slam and a coin pickup to this game", "voice these three
 lines as two characters", "write a 20-second loading-screen loop". The agent
-gets 49 tools for sounds, speech, multi-track stories, audiobooks and the studio you have open, and three skills:
+gets 50 tools for sounds, speech, multi-track stories, audiobooks and the studio you have open, and three skills:
 `soundbox-sfx`, `soundbox-sound-pass` and `soundbox-voice-story`. Every tool,
 the stdio bridge and the skills are in [docs/MCP.md](docs/MCP.md).
 

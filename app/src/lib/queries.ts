@@ -43,6 +43,7 @@ import {
   type UpdateStatus,
   type Job,
   type JobRef,
+  type MasterSettings,
   type ImageStatus,
   type InstrumentInfo,
   type LlmStatus,
@@ -758,6 +759,14 @@ export function useEditSound() {
   });
 }
 
+/** Master a sound. The caller follows the returned job. */
+export function useMasterSound() {
+  return useMutation<JobRef, Error, { id: string; settings: MasterSettings }>({
+    mutationFn: ({ id, settings }) => api.masterSound(id, settings),
+    onError: fail("Could not start mastering"),
+  });
+}
+
 /**
  * Split a sound into stems. Async, unlike editSound — separation runs the
  * same audio.cpp subprocess path as generation, so it returns a job to poll
@@ -1419,8 +1428,8 @@ export function useInsertTrack(storyId: string) {
 }
 
 export function useExportStory(storyId: string) {
-  return useMutation<JobRef, Error, void>({
-    mutationFn: () => api.exportStory(storyId),
+  return useMutation<JobRef, Error, MasterSettings | null>({
+    mutationFn: (mastering) => api.exportStory(storyId, mastering),
     onError: fail("Could not start the export"),
   });
 }
