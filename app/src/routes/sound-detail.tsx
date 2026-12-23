@@ -488,8 +488,8 @@ function SoundDetail() {
           description: "Install ffmpeg and it'll transcode automatically next time.",
         });
       }
-    } catch {
-      toast.error("Download failed");
+    } catch (e) {
+      toast.error("Download failed", { description: e instanceof Error ? e.message : undefined });
     } finally {
       setDownloading(false);
     }

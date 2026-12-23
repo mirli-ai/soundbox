@@ -15,6 +15,7 @@
 
 import { randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { join } from "node:path";
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
@@ -57,6 +58,7 @@ import * as audiobook from "./audiobook.js"; // [audiobooks:soundscape]
 import { listTrash, restoreItem, TRASH_DAYS, trashItem } from "../trash.js";
 import { CHAPTER_KINDS } from "../audiobook/store.js";
 import type { ChapterKind } from "../audiobook/types.js";
+import { MAX_EXPORT_SOUNDS, exportSounds, listPresets, presetStore } from "../soundExport/index.js";
 import { aliasLegacyToolNames } from "./names.js";
 
 export const MCP_INSTRUCTIONS = `Mirli makes audio locally from open-weight models: sound effects, music, and speech.
@@ -469,6 +471,26 @@ export const MCP_TOOLS: McpToolInfo[] = [
     calls: 0,
   },
   {
+    name: "mirli.list_export_presets",
+    title: "List export presets",
+    description:
+      "List the presets mirli.export_sounds can use: Godot, Unity, Unreal, " +
+      "web and mobile, plus the user's own. Each says its file format, " +
+      "sample rate, bit depth, channels, peak ceiling and naming. A `problem` " +
+      "means this machine can't write that format, and says why.",
+    calls: 0,
+  },
+  {
+    name: "mirli.export_sounds",
+    title: "Export sounds with a preset",
+    description:
+      "Convert library sounds to the format a game engine, web page or app " +
+      "takes, and write them to one new folder with a manifest.json of names " +
+      "and lengths. The library's own files are untouched. Returns absolute " +
+      "paths. OGG, Opus and MP3 presets need ffmpeg; WAV presets don't.",
+    calls: 0,
+  },
+  {
     name: "mirli.list_voices",
     title: "List saved voices",
     description:
@@ -863,6 +885,9 @@ export const TOOL_ANNOTATIONS: Record<string, ToolAnnotations> = {
   "mirli.list_sounds": READ_ONLY,
   "mirli.get_sound": READ_ONLY,
   "mirli.delete_sound": CHANGES,
+  "mirli.list_export_presets": READ_ONLY,
+  // Writes a new folder; the sounds are untouched.
+  "mirli.export_sounds": ADDS,
   "mirli.list_voices": READ_ONLY,
   "mirli.speak": ADDS,
   "mirli.create_story": ADDS,
@@ -1611,6 +1636,48 @@ export function buildMcp(
         return json({
           trashed: sound_id,
           note: "In the trash for 30 days. mirli.restore_from_trash with kind sound brings it back.",
+        });
+      }),
+  );
+
+  mcp.registerTool(
+    "mirli.list_export_presets",
+    {
+      title: meta["mirli.list_export_presets"].title ?? undefined,
+      annotations: TOOL_ANNOTATIONS["mirli.list_export_presets"],
+      description: meta["mirli.list_export_presets"].description,
+    },
+    async (extra) =>
+      await track(extra, "mirli.list_export_presets", {}, async () => json(await listPresets(getService()))),
+  );
+
+  mcp.registerTool(
+    "mirli.export_sounds",
+    {
+      title: meta["mirli.export_sounds"].title ?? undefined,
+      annotations: TOOL_ANNOTATIONS["mirli.export_sounds"],
+      description: meta["mirli.export_sounds"].description,
+      inputSchema: {
+        sound_ids: z.array(z.string()).min(1).max(MAX_EXPORT_SOUNDS).describe("Library sounds, in order."),
+        preset: z.string().describe("A preset's id from mirli.list_export_presets, e.g. godot."),
+      },
+    },
+    async ({ sound_ids, preset }, extra) =>
+      await track(extra, "mirli.export_sounds", { sound_ids, preset }, async (rec) => {
+        const svc = getService();
+        const progress = new ProgressReporter(extra);
+        const done = await exportSounds(svc, sound_ids, presetStore(svc).get(preset), (n, total) =>
+          progress.update(n / total, `${n} of ${total}`),
+        );
+        rec.setSounds(done.manifest.sounds.map((s) => s.id));
+        return json({
+          folder: done.folder,
+          manifest_path: done.manifest_path,
+          sounds: done.manifest.sounds.map((s) => ({
+            id: s.id,
+            path: join(done.folder, s.file),
+            duration_s: s.duration_s,
+          })),
         });
       }),
   );

@@ -22,7 +22,7 @@ import { HttpError, boolQuery, enumQuery, intQuery, listQuery, permanent, strQue
  *  Mirli is local-only by design — the server and the browser hitting it
  *  always share a machine — so shelling out here is the same trust boundary
  *  as reading the file off disk in the first place. */
-function revealInFileManager(path: string): void {
+export function revealInFileManager(path: string): void {
   const child =
     process.platform === "win32"
       ? spawn("explorer.exe", [`/select,${path}`], { detached: true, stdio: "ignore" })

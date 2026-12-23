@@ -14,7 +14,7 @@ The settings endpoints return this object, one per profile:
 | Field | Type | Description |
 |---|---|---|
 | `data_dir` | string | The active profile's directory |
-| `output_format` | string | `wav` or `mp3`. Default `wav` |
+| `output_format` | string | `wav`, `mp3`, `ogg` or `opus`. Default `wav` |
 | `normalize_lufs` | number or null | Loudness target in LUFS, or `null` for none. Default −16 |
 | `trim_silence` | boolean | Trim silence from new sounds. Default `true` |
 | `auto_unload_minutes` | integer | Idle minutes before the loaded model and engines stop, 0 to 600 (0: never). Default 10 |

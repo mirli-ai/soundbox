@@ -21,6 +21,8 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Export sounds with a preset for Godot, Unity, Unreal, web or mobile, or save your own. Many sounds go to one folder with a JSON manifest. Downloads can also be OGG Vorbis or Opus. Available in the library, over HTTP and over MCP.
+
 - Restored the Star on GitHub link in the website header on desktop and mobile.
 
 - Mirli Web offers optional Google Analytics for repeat visits and audio creation, with controls in Privacy.
