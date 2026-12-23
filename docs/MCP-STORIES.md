@@ -227,12 +227,15 @@ Cuts a voiced line into two clips. The text stays with the first.
 ### `mirli.export_story`
 
 Mixes the arrangement to one sound, honouring each clip's position, trim, gain and mute, and blocks until it is on
-disk. Devices on the lanes are not applied.
+disk. Devices on the lanes are applied, except bypassed ones.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `story_id` | string | Yes | The story |
+| `captions` | string | No | `srt` or `vtt`: also return the spoken lines as captions, timed to the new sound |
+| `speaker_names` | boolean | No | Put speaker names in the captions. Default `true` |
 
-**Result:** the new sound and `open_in_studio`.
+**Result:** the new sound and `open_in_studio`. With `captions`, also `captions`: its `format`, a suggested
+`filename`, and the file's text in `content`. Save `content` to write the file.
 
-**Errors:** the export failed or produced no audio.
+**Errors:** the export failed or produced no audio; `captions` was asked for and no spoken line is heard.

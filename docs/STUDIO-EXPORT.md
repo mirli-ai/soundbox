@@ -19,6 +19,21 @@ device rack is applied after clip gain and before the track's volume, as the tim
 skipped, and reverb and delay tails ring on past the last clip. The server renders the devices with its own DSP, so
 the file sounds the same as playback but is not bit-for-bit identical.
 
+## Export captions
+
+Once a line with text has been read, a captions button appears beside **Export**.
+
+1. Click the captions button.
+2. Optional: turn off **Speaker names**.
+3. Select **SRT** or **VTT**. The file downloads.
+
+Captions are timed to the exported mix and leave out the same muted and unsoloed clips. Only lines with text are
+captioned, so sound effects and music are not. Long lines are split into cues of up to two rows. Lines spoken at once
+get overlapping cues.
+
+Each cue's time is worked out from its share of the line's text, not from word timings. On a trimmed clip, that also
+decides which words are left out, so check those cues against the audio.
+
 ## Delete a story
 
 > [!WARNING]

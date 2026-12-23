@@ -28,6 +28,7 @@ import type {
 import { isInitializeRequest } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 
+import { CAPTION_FORMATS } from "../captions.js";
 import { DEFAULT_HOST, DEFAULT_PORT, VERSION } from "../config.js";
 import { allowedHostEntries, isListedHost, isTrustedOrigin } from "../origins.js";
 import type {
@@ -40,6 +41,7 @@ import type {
   StorySegment,
 } from "../schemas.js";
 import type { MirliService } from "../service.js";
+import { storyCaptions } from "../story-captions.js";
 import { findSections } from "../llm/docs.js";
 import { STUDIO_ACTIONS_HELP, applyToStudio, liveContext, resolveStudio } from "../studio-link.js";
 import type { CallRecord, TrackOptions } from "../telemetry.js";
@@ -619,7 +621,8 @@ export const MCP_TOOLS: McpToolInfo[] = [
     description:
       "Mix the whole arrangement to one sound, honouring where each clip sits, " +
       "its trim, its gain, and whether it is muted, with each track run " +
-      "through its device rack.",
+      "through its device rack. Pass `captions` to also get the spoken lines " +
+      "as SRT or VTT, timed to that sound.",
     calls: 0,
   },
   // [audiobooks:soundscape] audiobook tools, implemented in ./audiobook.ts
@@ -1879,12 +1882,23 @@ export function buildMcp(
       title: meta["mirli.export_story"].title ?? undefined,
       annotations: TOOL_ANNOTATIONS["mirli.export_story"],
       description: meta["mirli.export_story"].description,
-      inputSchema: { story_id: z.string() },
+      inputSchema: {
+        story_id: z.string(),
+        captions: z
+          .enum(CAPTION_FORMATS)
+          .optional()
+          .describe("Also return the spoken lines as captions in this format."),
+        speaker_names: z.boolean().default(true).describe("Put speaker names in the captions."),
+      },
     },
-    async ({ story_id }, extra) =>
-      await track(extra, "mirli.export_story", { story_id }, async (rec) => {
+    async ({ story_id, captions, speaker_names }, extra) =>
+      await track(extra, "mirli.export_story", { story_id, captions, speaker_names }, async (rec) => {
         const svc = getService();
         return claiming(svc, story_id, "mixing it down", async () => {
+        // First, so a story with nothing to caption says so before the mix.
+        const captionFile = captions
+          ? storyCaptions(svc, story_id, { format: captions, speakers: speaker_names })
+          : null;
         const progress = new ProgressReporter(extra);
         const job = await awaitJob(svc, svc.submitStoryExport(story_id).id, (j) => progress.job(j));
         if (job.status !== "done") throw new Error(job.error ?? "The export " + job.status);
@@ -1892,7 +1906,11 @@ export function buildMcp(
         rec.setSounds(ids);
         const sound = ids[0] ? svc.getSound(ids[0]) : null;
         if (sound === null) throw new Error("The export produced no audio.");
-        return json({ ...toResult(svc, sound), open_in_studio: studioUrl(svc, story_id) });
+        return json({
+          ...toResult(svc, sound),
+          ...(captionFile ? { captions: captionFile } : {}),
+          open_in_studio: studioUrl(svc, story_id),
+        });
         });
       }),
   );

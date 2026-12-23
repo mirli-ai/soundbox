@@ -49,7 +49,8 @@ import type { MasterPart } from "./export-worker.js";
 import { type ExportedChapterAudio, setExportAudioProvider } from "./publish/manifest.js";
 import { type ZipEntry, writeZip } from "./export-zip.js";
 import { type BookDetail, audiobooks } from "./service.js";
-import { type ReadAlongChapter, cues, paragraphTimings, readAlong, toSrt, toVtt } from "./timings.js";
+import { cues, toSrt, toVtt } from "../captions.js";
+import { type ReadAlongChapter, paragraphTimings, readAlong } from "./timings.js";
 import type {
   BookExport,
   Chapter,

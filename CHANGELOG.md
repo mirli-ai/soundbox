@@ -21,6 +21,8 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Studio stories export captions of their spoken lines as SRT or VTT, with speaker names on or off. `mirli.export_story` takes `captions` too.
+
 - Restored the Star on GitHub link in the website header on desktop and mobile.
 
 - Mirli Web offers optional Google Analytics for repeat visits and audio creation, with controls in Privacy.
