@@ -45,6 +45,8 @@ export function Combobox({
   empty = "Nothing matches",
   className,
   disabled,
+  toolbar,
+  shows,
   "aria-label": ariaLabel,
 }: {
   value: string | null;
@@ -55,6 +57,11 @@ export function Combobox({
   empty?: string;
   className?: string;
   disabled?: boolean;
+  /** Between the search field and the list: filters. */
+  toolbar?: React.ReactNode;
+  /** Whether those filters let an option through. The chosen one still
+   *  shows on the trigger. */
+  shows?: (value: string) => boolean;
   "aria-label"?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -64,7 +71,10 @@ export function Combobox({
   const id = useId();
   const selected = options.find((o) => o.value === value) ?? null;
 
-  const shown = useMemo(() => options.filter((o) => matches(o, query)), [options, query]);
+  const shown = useMemo(
+    () => options.filter((o) => matches(o, query) && (shows?.(o.value) ?? true)),
+    [options, query, shows],
+  );
   // Grouped in first-seen order, so the caller's order holds inside a group.
   const groups = useMemo(() => {
     const out: { name: string | undefined; items: { o: ComboboxOption; i: number }[] }[] = [];
@@ -87,6 +97,10 @@ export function Combobox({
   useEffect(() => {
     list.current?.querySelector<HTMLElement>(`[data-index="${active}"]`)?.scrollIntoView({ block: "nearest" });
   }, [active, open]);
+
+  useEffect(() => {
+    setActive((a) => Math.min(a, Math.max(0, shown.length - 1)));
+  }, [shown.length]);
 
   const pick = (o: ComboboxOption | undefined) => {
     if (!o || o.disabled) return;
@@ -155,6 +169,7 @@ export function Combobox({
             className="placeholder:text-muted-foreground h-9 min-w-0 flex-1 bg-transparent text-sm outline-none"
           />
         </div>
+        {toolbar}
         <div ref={list} id={`${id}-list`} role="listbox" aria-label={ariaLabel} className="max-h-72 overflow-y-auto p-1">
           {flat.length === 0 ? (
             <p className="text-muted-foreground px-2 py-6 text-center text-sm">{empty}</p>

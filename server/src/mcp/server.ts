@@ -58,6 +58,7 @@ import { listTrash, restoreItem, TRASH_DAYS, trashItem } from "../trash.js";
 import { CHAPTER_KINDS } from "../audiobook/store.js";
 import type { ChapterKind } from "../audiobook/types.js";
 import { aliasLegacyToolNames } from "./names.js";
+import { matchesVoiceFilter, voiceFilterShape } from "../voices/attributes.js";
 
 export const MCP_INSTRUCTIONS = `Mirli makes audio locally from open-weight models: sound effects, music, and speech.
 
@@ -472,8 +473,9 @@ export const MCP_TOOLS: McpToolInfo[] = [
     name: "mirli.list_voices",
     title: "List saved voices",
     description:
-      "List the saved voices a script can be read in. Call this before " +
-      "writing a story so lines can be cast to real voice ids.",
+      "List the saved voices a script can be read in, optionally only those " +
+      "with a given gender, age, accent, language, use case or tag. Call this " +
+      "before writing a story so lines can be cast to real voice ids.",
     calls: 0,
   },
   {
@@ -1623,12 +1625,14 @@ export function buildMcp(
       title: meta["mirli.list_voices"].title ?? undefined,
       annotations: TOOL_ANNOTATIONS["mirli.list_voices"],
       description: meta["mirli.list_voices"].description,
+      inputSchema: voiceFilterShape,
     },
-    async (extra) =>
-      await track(extra, "mirli.list_voices", {}, () =>
+    async (filter, extra) =>
+      await track(extra, "mirli.list_voices", filter, () =>
         json(
           getService()
             .listVoices()
+            .filter((v) => matchesVoiceFilter(v, filter))
             .map((v) => ({
               id: v.id,
               name: v.name,
@@ -1637,6 +1641,8 @@ export function buildMcp(
               // another, so the caller has to know which.
               model_id: v.model_id ?? null,
               notes: v.notes ?? null,
+              tags: v.tags ?? [],
+              attributes: v.attributes,
             })),
         ),
       ),

@@ -35,6 +35,8 @@ export function RichPicker<T>({
   ariaLabel,
   className,
   contentClassName,
+  toolbar,
+  shows,
 }: {
   groups: PickerGroup<T>[];
   value: string | null;
@@ -51,6 +53,11 @@ export function RichPicker<T>({
   ariaLabel: string;
   className?: string;
   contentClassName?: string;
+  /** Between the search field and the list: filters. */
+  toolbar?: ReactNode;
+  /** Whether those filters let an item through. The chosen one still shows
+   *  on the trigger. */
+  shows?: (item: T) => boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -62,9 +69,9 @@ export function RichPicker<T>({
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return groups
-      .map((g) => ({ ...g, items: q ? g.items.filter((i) => textOf(i).toLowerCase().includes(q)) : g.items }))
+      .map((g) => ({ ...g, items: g.items.filter((i) => (!q || textOf(i).toLowerCase().includes(q)) && (shows?.(i) ?? true)) }))
       .filter((g) => g.items.length > 0);
-  }, [groups, query, textOf]);
+  }, [groups, query, textOf, shows]);
   const flat = filtered.flatMap((g) => g.items);
 
   useEffect(() => {
@@ -76,6 +83,7 @@ export function RichPicker<T>({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
   useEffect(() => setActive(0), [query]);
+  useEffect(() => setActive((a) => Math.min(a, Math.max(0, flat.length - 1))), [flat.length]);
   useEffect(() => {
     list.current?.querySelector(`[data-index="${active}"]`)?.scrollIntoView({ block: "nearest" });
   }, [active]);
@@ -132,6 +140,7 @@ export function RichPicker<T>({
             }}
           />
         </div>
+        {toolbar}
         <div ref={list} role="listbox" aria-label={ariaLabel} className="max-h-80 overflow-y-auto p-1">
           {flat.length === 0 && <p className="text-muted-foreground px-3 py-6 text-center text-sm">{empty}</p>}
           {filtered.map((g, gi) => (

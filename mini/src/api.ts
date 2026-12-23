@@ -44,6 +44,7 @@ import {
 } from "./webgpu-models";
 
 import { stockPortrait } from "../../app/src/lib/stock-voices";
+import { kokoroAttributes } from "../../app/src/lib/voice-attributes";
 import { webEvents } from "../../app/src/lib/web-events";
 import { rememberTake } from "./analytics";
 import { count as metric, exported, promptStats, timing } from "./telemetry";
@@ -393,7 +394,7 @@ const own: Partial<MirliApi> = {
     const phonon = WEBGPU_SPECS.find(s => s.runtime === "phonon")!;
     return [{ id: "phonon-default", name: "Phonon English", artwork: stockPortrait("phonon-default"), model_id: phonon.id, kind: "builtin" as const,
       created_at: "2025-01-27T00:00:00Z" }, ...kokoroVoices.map(id => ({
-      id, voice_id: id, artwork: stockPortrait(id), model_id: KOKORO.id, kind: "builtin" as const,
+      id, voice_id: id, attributes: kokoroAttributes(id), artwork: stockPortrait(id), model_id: KOKORO.id, kind: "builtin" as const,
       name: id[3].toUpperCase() + id.slice(4) + (id.startsWith("a") ? " (US)" : " (UK)"),
       created_at: "2025-01-27T00:00:00Z",
     }))];

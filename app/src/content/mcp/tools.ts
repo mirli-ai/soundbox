@@ -226,7 +226,14 @@ export const MCP_TOOLS: McpToolDoc[] = [
     blurb:
       "The voices a script can be read in. Call it before writing one, so lines can be cast to real voice ids.",
     group: "voices",
-    args: [],
+    args: [
+      { name: "gender", type: "string", note: "female, male or neutral." },
+      { name: "age", type: "string", note: "child, teen, young_adult, middle_aged or senior." },
+      { name: "accent", type: "string", note: "Such as British. Case is ignored." },
+      { name: "language", type: "string", note: "A language code, such as en." },
+      { name: "use_case", type: "string", note: "Such as narration, characters or assistant." },
+      { name: "tag", type: "string", note: "One free tag." },
+    ],
   },
   {
     name: "mirli.speak",

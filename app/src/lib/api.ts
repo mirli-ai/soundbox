@@ -190,6 +190,8 @@ export interface Model {
   /** Built-in voice names this model ships (for a "tts" model that has them),
    *  or empty when a reference clip is the only way to pick a voice. */
   voice_ids: string[];
+  /** What is documented about those voices, by voice id. */
+  voice_attributes?: Record<string, VoiceAttributes>;
   /** True for a cloning/conversion-only family with no default voice at all
    *  (e.g. Chatterbox) — pickers must not offer a "Model default" choice for
    *  one of these. */
@@ -348,6 +350,28 @@ export interface TrainingFolderResult {
   skipped: { file: string; reason: string }[];
 }
 
+/** What a voice sounds like; null where unset. Mirrors the server's
+ *  voices/attributes.ts. */
+export interface VoiceAttributes {
+  gender: "female" | "male" | "neutral" | null;
+  age: "child" | "teen" | "young_adult" | "middle_aged" | "senior" | null;
+  /** As typed: "American". */
+  accent: string | null;
+  /** ISO 639 code: "en". */
+  language: string | null;
+  use_case:
+    | "narration"
+    | "conversational"
+    | "characters"
+    | "assistant"
+    | "support"
+    | "broadcast"
+    | "education"
+    | "meditation"
+    | "advertising"
+    | null;
+}
+
 export interface Voice {
   id: string;
   name: string;
@@ -364,6 +388,9 @@ export interface Voice {
   /** Free text about the voice — and the description a generated avatar is
    *  drawn from, so it is worth filling in. */
   notes?: string | null;
+  /** Free tags and structured attributes. Absent on an older server. */
+  tags?: string[];
+  attributes?: VoiceAttributes;
   /** Served URL of a generated avatar (`/artwork/…png`), or null/absent when
    *  none has been drawn. Optional so a server predating artwork still fits. */
   artwork?: string | null;
@@ -415,6 +442,10 @@ export interface VoiceCreate {
 export interface VoicePatch {
   name?: string;
   notes?: string | null;
+  /** Replaces the whole list. */
+  tags?: string[];
+  /** Only the fields given change; null clears one. */
+  attributes?: Partial<VoiceAttributes>;
   /** A clone's model; null unpins it. A built-in voice can't move. */
   model_id?: string | null;
   samples?: { id: string; reference_text?: string | null }[];

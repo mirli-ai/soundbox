@@ -21,6 +21,8 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Voices have tags and attributes (gender, age, accent, language and use case). Filter by them in the Voice Lab, every voice picker and `mirli.list_voices`.
+
 - Restored the Star on GitHub link in the website header on desktop and mobile.
 
 - Mirli Web offers optional Google Analytics for repeat visits and audio creation, with controls in Privacy.

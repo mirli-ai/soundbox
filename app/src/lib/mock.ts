@@ -56,6 +56,7 @@ import type {
   TrainerStatus,
   TrainingFolderResult,
   Voice,
+  VoiceAttributes,
   SettingsPatch,
   SkillInstallRequest,
   SkillInstallResult,
@@ -1044,6 +1045,8 @@ const voices: Voice[] = [
     voice_id: "peter_yearsley",
     model_id: "audiocpp-pocket-tts",
     notes: "Measured, documentary read.",
+    tags: ["Measured"],
+    attributes: { gender: null, age: null, accent: null, language: "en", use_case: "narration" },
   },
   {
     id: "voice-mock-ada",
@@ -1061,8 +1064,12 @@ const voices: Voice[] = [
     // picker, which is exactly what happens to the builtin above.
     model_id: "audiocpp-chatterbox",
     notes: "Cloned from a studio read.",
+    tags: ["Warm", "Studio"],
+    attributes: { gender: "female", age: "young_adult", accent: "British", language: "en", use_case: "characters" },
   },
 ];
+
+const NO_ATTRIBUTES: VoiceAttributes = { gender: null, age: null, accent: null, language: null, use_case: null };
 
 /** A voice as the server returns it: with its library count, which the
  *  server computes rather than stores. */
@@ -3790,6 +3797,11 @@ export const mockApi: MirliApi = {
       voice_id: req.voice_id ?? null,
       model_id: req.model_id ?? null,
       notes: req.notes ?? null,
+      tags: [],
+      attributes: {
+        ...NO_ATTRIBUTES,
+        ...models.find((m) => m.id === req.model_id)?.voice_attributes?.[req.voice_id ?? ""],
+      },
     };
     if (voice.kind === "clone" && voice.reference_file) {
       voice.samples = [{ id: nextId("sample"), file: voice.reference_file,
@@ -3920,6 +3932,8 @@ export const mockApi: MirliApi = {
         voice_id: voice.voice_id ?? null,
         model_id: voice.model_id ?? null,
         notes: voice.notes ?? null,
+        tags: voice.tags ?? [],
+        attributes: voice.attributes,
       },
       samples: [],
     };
@@ -3943,6 +3957,8 @@ export const mockApi: MirliApi = {
       voice_id: f.voice.voice_id ?? null,
       model_id: f.voice.model_id ?? null,
       notes: f.voice.notes ?? null,
+      tags: f.voice.tags ?? [],
+      attributes: f.voice.attributes ?? { ...NO_ATTRIBUTES },
       samples: [],
     };
     voices.unshift(voice);
@@ -3955,6 +3971,8 @@ export const mockApi: MirliApi = {
     if (!voice) throw new Error(`Unknown voice ${id}`);
     if (patch.name !== undefined) voice.name = patch.name;
     if (patch.notes !== undefined) voice.notes = patch.notes ?? null;
+    if (patch.tags) voice.tags = [...patch.tags];
+    if (patch.attributes) voice.attributes = { ...NO_ATTRIBUTES, ...voice.attributes, ...patch.attributes };
     if (patch.model_id !== undefined && voice.kind === "clone") voice.model_id = patch.model_id ?? null;
     for (const sample of patch.samples ?? []) {
       const stored = voice.samples?.find((s) => s.id === sample.id);

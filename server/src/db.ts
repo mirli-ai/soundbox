@@ -23,6 +23,12 @@ import { catalogById } from "./models/audiocpp.js";
 import { HistoryStore } from "./history.js";
 import { AudiobookStore } from "./audiobook/store.js"; // [audiobooks:core]
 import { clipMidiSchema } from "./schemas.js";
+import {
+  NO_ATTRIBUTES,
+  defaultAttributes,
+  mergeAttributes,
+  type VoiceAttributes,
+} from "./voices/attributes.js";
 
 import type {
   ClipMidi,
@@ -407,6 +413,10 @@ interface VoiceRow {
   notes: string | null;
   /** `trained` voices: TrainedVoiceInfo as JSON. */
   trained?: string | null;
+  /** string[] as JSON. */
+  tags: string | null;
+  /** VoiceAttributes as JSON, or null when never edited. */
+  attributes: string | null;
   /** Bare filename of a generated avatar in `<data dir>/artwork/`, or null.
    *  Stored as a filename, not a URL, for the same reason `filename` is: the
    *  route prefix is the API's business, not the database's. */
@@ -588,6 +598,10 @@ export class Database {
       // A trained singing voice's state, as JSON (TrainedVoiceInfo). Null for
       // every other kind.
       "ALTER TABLE voices ADD COLUMN trained TEXT",
+      // Free tags and structured attributes, as JSON (voices/attributes.ts).
+      // Null attributes mean "never edited": the documented defaults show.
+      "ALTER TABLE voices ADD COLUMN tags TEXT",
+      "ALTER TABLE voices ADD COLUMN attributes TEXT",
       "ALTER TABLE voice_samples ADD COLUMN reference_text TEXT",
       "ALTER TABLE story_segments ADD COLUMN kind TEXT NOT NULL DEFAULT 'line'",
       "ALTER TABLE story_segments ADD COLUMN trim_start_s REAL NOT NULL DEFAULT 0",
@@ -1633,8 +1647,8 @@ export class Database {
 
   createVoice(voice: Voice, filename: string | null): Voice {
     this.prep(
-      `INSERT INTO voices (id, name, kind, created_at, filename, voice_id, model_id, notes, trained)
-       VALUES (?,?,?,?,?,?,?,?,?)`,
+      `INSERT INTO voices (id, name, kind, created_at, filename, voice_id, model_id, notes, trained, tags, attributes)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
     ).run(
       voice.id,
       voice.name,
@@ -1645,6 +1659,8 @@ export class Database {
       voice.model_id ?? null,
       voice.notes ?? null,
       voice.trained ? JSON.stringify(voice.trained) : null,
+      voice.tags?.length ? JSON.stringify(voice.tags) : null,
+      voice.attributes ? JSON.stringify(voice.attributes) : null,
     );
     return voice;
   }
@@ -1800,6 +1816,15 @@ export class Database {
     if (patch.model_id !== undefined) {
       sets.push("model_id=?");
       args.push(patch.model_id ?? null);
+    }
+    if (patch.tags !== undefined) {
+      sets.push("tags=?");
+      args.push(JSON.stringify(patch.tags));
+    }
+    const attributes = patch.attributes && this.getVoice(voiceId)?.attributes;
+    if (patch.attributes && attributes) {
+      sets.push("attributes=?");
+      args.push(JSON.stringify(mergeAttributes(attributes, patch.attributes)));
     }
     return this.conn.transaction(() => {
       if (sets.length) {
@@ -2439,6 +2464,10 @@ function rowToVoice(row: VoiceRow, samples: VoiceSample[] = []): Voice {
     voice_id: row.voice_id,
     model_id: row.model_id,
     notes: row.notes,
+    tags: row.tags ? (JSON.parse(row.tags) as string[]) : [],
+    attributes: row.attributes
+      ? { ...NO_ATTRIBUTES, ...(JSON.parse(row.attributes) as Partial<VoiceAttributes>) }
+      : defaultAttributes({ ...row, kind }),
     artwork: row.artwork ? `/artwork/${row.artwork}` : null,
     read_count: row.read_count ?? 0,
     samples: kind === "builtin" ? [] : samples,

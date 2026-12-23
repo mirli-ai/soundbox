@@ -10,6 +10,20 @@ To open the Voice Lab, click **Voice Lab** in the sidebar.
 2. Under **Try it**, enter a line.
 3. Click **Read it**. The take plays and is added to **Recent reads**.
 
+## Find a voice by its attributes
+
+A voice can have a gender, age, accent, language and use case, plus tags of your
+own.
+
+- To filter, select a value in the **Gender**, **Age**, **Accent**, **Language**
+  or **Use case** pill on the **Voice Lab** page. The number beside each value is
+  how many voices it leaves. The same pills are in every voice picker.
+- To search, type a tag or an attribute in **Search voices**.
+- To set them, open a voice and edit **Attributes** in its details panel.
+
+Built-in and starter voices arrive with what their model documents. The rest is
+left as **Not set**. A voice file you export carries tags and attributes with it.
+
 ## Compare voices
 
 1. On the **Voice Lab** page, in the **Compare voices** panel, select two to four
