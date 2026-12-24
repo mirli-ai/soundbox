@@ -140,3 +140,15 @@ export function kokoroAttributes(voiceId: string): VoiceAttributes | undefined {
     use_case: null,
   };
 }
+
+/** A typed search and the pills together. `unknown` is true when the words
+ *  match no voice at all, rather than only ones the pills hide. */
+export function searchVoices<T extends Tagged & { name: string }>(
+  voices: T[],
+  query: string,
+  filter: AttributeFilter,
+): { matches: T[]; unknown: boolean } {
+  const q = query.trim().toLowerCase();
+  const found = voices.filter((v) => !q || `${v.name} ${voiceSearchText(v)}`.toLowerCase().includes(q));
+  return { matches: found.filter((v) => matchesFacets(v, filter)), unknown: q !== "" && found.length === 0 };
+}

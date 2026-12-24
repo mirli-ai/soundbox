@@ -69,14 +69,34 @@ export const importedAttributesSchema = z
   })
   .nullish();
 
+const MAX_TAGS = 20;
+const MAX_TAG_CHARS = 40;
+
+function uniqueTags(tags: string[]): string[] {
+  const seen = new Set<string>();
+  return tags.filter((t) => !seen.has(t.toLowerCase()) && seen.add(t.toLowerCase()));
+}
+
 /** Up to 20 tags; repeats that differ only in case are dropped. */
 export const voiceTagsSchema = z
-  .array(z.string().trim().min(1).max(40))
-  .max(20)
-  .transform((tags) => {
-    const seen = new Set<string>();
-    return tags.filter((t) => !seen.has(t.toLowerCase()) && seen.add(t.toLowerCase()));
-  });
+  .array(z.string().trim().min(1).max(MAX_TAG_CHARS))
+  .max(MAX_TAGS)
+  .transform(uniqueTags);
+
+/** Tags read from a voice file. One this version can't hold is cut to length
+ *  or left out rather than losing them all. */
+export const importedTagsSchema = z
+  .array(z.unknown())
+  .transform((tags) =>
+    uniqueTags(
+      tags.flatMap((t) => {
+        // Not ending on half of a surrogate pair.
+        const cut = typeof t === "string" ? t.trim().slice(0, MAX_TAG_CHARS).replace(/[\uD800-\uDBFF]$/, "").trim() : "";
+        return cut ? [cut] : [];
+      }),
+    ).slice(0, MAX_TAGS),
+  )
+  .nullish();
 
 /** What `mirli.list_voices` can narrow by. */
 export const voiceFilterShape = {

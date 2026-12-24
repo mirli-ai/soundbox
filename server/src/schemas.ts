@@ -17,6 +17,7 @@ import { DEVICE_KINDS, MAX_DEVICES_PER_TRACK, type DeviceSpec } from "./devices.
 import type { ModelParam } from "./models/params.js";
 import {
   importedAttributesSchema,
+  importedTagsSchema,
   voiceAttributesSchema,
   voiceTagsSchema,
   type VoiceAttributes,
@@ -1018,7 +1019,7 @@ export const voiceExportSchema = z.object({
     model_id: z.string().nullish(),
     notes: z.string().max(2000).nullish(),
     // Absent from files saved before voices carried them.
-    tags: voiceTagsSchema.nullish().catch(null),
+    tags: importedTagsSchema.catch(null),
     attributes: importedAttributesSchema.catch(null),
   }),
   samples: z

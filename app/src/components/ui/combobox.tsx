@@ -10,6 +10,7 @@ import { CheckIcon, ChevronDownIcon, SearchIcon } from "@/lib/icons";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { homeIndex } from "@/lib/picker";
 import { cn } from "@/lib/utils";
 
 export interface ComboboxOption {
@@ -88,19 +89,18 @@ export function Combobox({
   const flat = groups.flatMap((g) => g.items);
 
   useEffect(() => {
-    if (!open) return;
-    setQuery("");
-    const at = options.filter((o) => matches(o, "")).findIndex((o) => o.value === value);
-    setActive(Math.max(0, at));
-  }, [open, options, value]);
+    if (open) setQuery("");
+  }, [open]);
+
+  // `active` indexes `shown`, so it starts over whenever that list changes:
+  // on open, on typing and on a filter.
+  const shownKey = JSON.stringify(shown.map((o) => o.value));
+  const home = homeIndex(shown.map((o) => o.value), value, query);
+  useEffect(() => setActive(home), [open, shownKey, home]);
 
   useEffect(() => {
     list.current?.querySelector<HTMLElement>(`[data-index="${active}"]`)?.scrollIntoView({ block: "nearest" });
   }, [active, open]);
-
-  useEffect(() => {
-    setActive((a) => Math.min(a, Math.max(0, shown.length - 1)));
-  }, [shown.length]);
 
   const pick = (o: ComboboxOption | undefined) => {
     if (!o || o.disabled) return;

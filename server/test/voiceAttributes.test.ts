@@ -14,9 +14,11 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
   attributeFacets,
   kokoroAttributes,
+  searchVoices,
   matchesFacets,
   voiceSearchText,
 } from "../../app/src/lib/voice-attributes.js";
+import { homeIndex } from "../../app/src/lib/picker.js";
 import { buildApp } from "../src/app.js";
 import * as dsp from "../src/audio/dsp.js";
 import { Config } from "../src/config.js";
@@ -27,6 +29,7 @@ import type { Voice } from "../src/schemas.js";
 import { MirliService } from "../src/service.js";
 import {
   NO_ATTRIBUTES,
+  importedTagsSchema,
   matchesVoiceFilter,
   presetAttributes,
   presetAttributesFor,
@@ -252,5 +255,31 @@ describe("the API", () => {
     await patch(made.id, { attributes: { accent: null } });
     const file = (await app.inject({ url: `/api/voices/${made.id}/export` })).json();
     expect((await post("/api/voices/import", file)).json().attributes).toMatchObject({ gender: "male", accent: null });
+  });
+});
+
+describe("the pickers", () => {
+  it("starts the highlight from the list as filtered", () => {
+    // "c" is chosen; the filters leave it second of two, or hide it.
+    expect(homeIndex(["a", "c"], "c", "")).toBe(1);
+    expect(homeIndex(["a", "b"], "c", "")).toBe(0);
+    expect(homeIndex(["a", "c"], "c", "c")).toBe(0);
+    expect(homeIndex([], null, "")).toBe(0);
+  });
+
+  it("only offers typed words as a speaker name when no voice has them", () => {
+    const voices = [{ name: "Bob", attributes: { ...NO_ATTRIBUTES, gender: "male" as const } }];
+    expect(searchVoices(voices, "bob", { gender: "female" })).toEqual({ matches: [], unknown: false });
+    expect(searchVoices(voices, "zed", {})).toEqual({ matches: [], unknown: true });
+    expect(searchVoices(voices, "bob", {})).toEqual({ matches: voices, unknown: false });
+  });
+});
+
+describe("tags in a voice file", () => {
+  it("keeps the ones it can hold", () => {
+    const many = Array.from({ length: 30 }, (_, i) => `t${i}`);
+    expect(importedTagsSchema.parse(["x".repeat(50), 7, "", "Warm", "warm"])).toEqual(["x".repeat(40), "Warm"]);
+    expect(importedTagsSchema.parse(many)).toEqual(many.slice(0, 20));
+    expect(importedTagsSchema.parse(undefined)).toBeUndefined();
   });
 });

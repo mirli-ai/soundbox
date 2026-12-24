@@ -47,7 +47,7 @@ import { autoCast, castVoices, SAMPLE_SCRIPT } from "@/lib/script-parse";
 import { PeakScrubber } from "@/components/peak-scrubber";
 import { VoiceAvatar } from "@/components/voice-avatar";
 import { VoiceFilterBar } from "@/components/voice-filters";
-import { matchesFacets, voiceSearchText, type AttributeFilter } from "@/lib/voice-attributes";
+import { searchVoices, type AttributeFilter } from "@/lib/voice-attributes";
 import { cn } from "@/lib/utils";
 import type {
   Model,
@@ -688,9 +688,7 @@ function VoiceMenu({
   // slash menu behaves.
   const q = filter.trim().toLowerCase();
   const [attributes, setAttributes] = useState<AttributeFilter>({});
-  const matches = voices.filter(
-    (v) => matchesFacets(v, attributes) && (!q || `${v.name} ${voiceSearchText(v)}`.toLowerCase().includes(q)),
-  );
+  const { matches, unknown } = searchVoices(voices, filter, attributes);
   const filtering = Object.values(attributes).some(Boolean);
 
   return (
@@ -714,7 +712,7 @@ function VoiceMenu({
         ))}
         {matches.length === 0 && (
           <p className="text-muted-foreground px-2 py-2 text-xs">
-            {q ? (
+            {unknown ? (
               <>
                 No voice matches “{q}”.{" "}
                 <button

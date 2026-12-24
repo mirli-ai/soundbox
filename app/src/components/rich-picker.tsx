@@ -14,6 +14,7 @@ import type { ReactNode } from "react";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ChevronDownIcon, SearchIcon } from "@/lib/icons";
+import { homeIndex } from "@/lib/picker";
 import { cn } from "@/lib/utils";
 
 export interface PickerGroup<T> {
@@ -75,18 +76,17 @@ export function RichPicker<T>({
   const flat = filtered.flatMap((g) => g.items);
 
   useEffect(() => {
-    if (!open) return;
-    setQuery("");
-    const i = all.findIndex((x) => keyOf(x) === value);
-    setActive(Math.max(0, i));
-    // On open only.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (open) setQuery("");
   }, [open]);
-  useEffect(() => setActive(0), [query]);
-  useEffect(() => setActive((a) => Math.min(a, Math.max(0, flat.length - 1))), [flat.length]);
+  // `active` indexes `flat`, so it starts over whenever that list changes:
+  // on open, on typing and on a filter.
+  const flatKeys = flat.map(keyOf);
+  const flatKey = JSON.stringify(flatKeys);
+  const home = homeIndex(flatKeys, value, query);
+  useEffect(() => setActive(home), [open, flatKey, home]);
   useEffect(() => {
     list.current?.querySelector(`[data-index="${active}"]`)?.scrollIntoView({ block: "nearest" });
-  }, [active]);
+  }, [active, open]);
 
   const choose = (item: T) => {
     onChange(keyOf(item), item);
