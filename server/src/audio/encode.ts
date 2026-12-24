@@ -41,7 +41,7 @@ export const FORMAT_ENCODER: Record<ExportFormat, keyof FfmpegInfo["encoders"] |
   m4b: "aac",
 };
 
-function capture(args: string[], timeoutMs = 10_000): Promise<{ code: number | null; out: string }> {
+export function capture(args: string[], timeoutMs = 10_000): Promise<{ code: number | null; out: string }> {
   return new Promise((resolve) => {
     let out = "";
     let proc: ReturnType<typeof spawn>;

@@ -70,8 +70,11 @@ panel. Deleting a project keeps its sounds; they stay in the library, unfiled.
   **Settings > Storage > Sounds folder**. **Browse** moves the folder, and your
   existing sounds move with it.
 - To choose what **Download** gives you, go to
-  **Settings > Sound & files > File format**. WAV keeps full quality; MP3 is
-  smaller. MP3 needs ffmpeg installed; without it you get the WAV.
+  **Settings > Sound & files > File format**. WAV keeps full quality; MP3, OGG
+  Vorbis and Opus are smaller and need ffmpeg installed. Without it, MP3 gives
+  you the WAV, and OGG and Opus say what is missing.
+- To get files ready for a game engine, the web or a phone app, see
+  [Export presets](./EXPORT-PRESETS.md).
 
 ## Restore from the Trash
 

@@ -1081,7 +1081,7 @@ export class MirliService {
     for (const filename of this.db.deleteSession(sessionId)) {
       // Removing the row does not reclaim the disk, and the audio is the part
       // that actually takes space.
-      await unlinkQuiet(join(this.config.paths.sounds, filename));
+      await this.unlinkSoundFiles(filename);
     }
     return true;
   }
@@ -1176,8 +1176,7 @@ export class MirliService {
   async deleteStory(storyId: string, deleteSounds = false): Promise<boolean> {
     if (this.db.getStory(storyId) === null) return false;
     for (const filename of this.db.deleteStory(storyId, deleteSounds)) {
-      await unlinkQuiet(join(this.config.paths.sounds, filename));
-      await unlinkQuiet(join(this.config.paths.cache, `${filename.replace(/\.[^.]*$/, "")}.mp3`));
+      await this.unlinkSoundFiles(filename);
     }
     return true;
   }
@@ -2026,10 +2025,17 @@ export class MirliService {
   async deleteSound(soundId: string): Promise<boolean> {
     const filename = this.db.deleteSound(soundId);
     if (filename === null) return false;
-    const stem = filename.replace(/\.[^.]*$/, "");
-    await unlinkQuiet(join(this.config.paths.sounds, filename));
-    await unlinkQuiet(join(this.config.paths.cache, `${stem}.mp3`));
+    await this.unlinkSoundFiles(filename);
     return true;
+  }
+
+  /** A sound's audio, and the copies `/files/?format=` left in the cache. */
+  private async unlinkSoundFiles(filename: string): Promise<void> {
+    await unlinkQuiet(join(this.config.paths.sounds, filename));
+    const stem = filename.replace(/\.[^.]*$/, "");
+    for (const format of ["mp3", "ogg", "opus"]) {
+      await unlinkQuiet(join(this.config.paths.cache, `${stem}.${format}`));
+    }
   }
 
   /**

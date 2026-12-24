@@ -1428,7 +1428,7 @@ export const soundEditRequestSchema = z.object({
 export type SoundEditRequest = z.infer<typeof soundEditRequestSchema>;
 
 export const settingsPatchSchema = z.object({
-  output_format: z.enum(["wav", "mp3"]).nullish(),
+  output_format: z.enum(["wav", "mp3", "ogg", "opus"]).nullish(),
   normalize_lufs: z.number().nullish(),
   trim_silence: z.boolean().nullish(),
   auto_unload_minutes: z.number().int().min(0).max(600).nullish(),

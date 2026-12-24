@@ -211,6 +211,24 @@ export const MCP_TOOLS: McpToolDoc[] = [
     args: [{ name: "sound_id", type: "string", required: true }],
   },
   {
+    name: "mirli.list_export_presets",
+    title: "List export presets",
+    blurb: "The file formats export_sounds can write: Godot, Unity, Unreal, web and mobile, plus your own presets.",
+    group: "sounds",
+    args: [],
+  },
+  {
+    name: "mirli.export_sounds",
+    title: "Export sounds with a preset",
+    blurb:
+      "Converts library sounds to a preset's format and writes them to one folder, with a JSON manifest of names and lengths. OGG, Opus and MP3 need ffmpeg.",
+    group: "sounds",
+    args: [
+      { name: "sound_ids", type: "string[]", required: true },
+      { name: "preset", type: "string", required: true, note: "A preset's id, such as godot." },
+    ],
+  },
+  {
     name: "mirli.list_trash",
     title: "List the trash",
     blurb:

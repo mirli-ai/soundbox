@@ -69,7 +69,7 @@ const PAGES: { label: string; to: string }[] = [
 /** Settings rows, by the words people search for. Each lands on its section
  *  of the one Settings page. Hidden until typed: see the file comment. */
 const SETTINGS: { label: string; section: string; keywords: string; needs?: CapabilityKey }[] = [
-  { label: "Output format", section: "audio", keywords: "wav mp3 output device" },
+  { label: "Output format", section: "audio", keywords: "wav mp3 ogg opus output device" },
   { label: "Loudness and silence", section: "audio", keywords: "normalise lufs trim silence" },
   {
     label: "Prompt assistant",

@@ -333,7 +333,7 @@ seek.
 | Name | Type | Required | Description |
 |---|---|---|---|
 | `<SOUND_ID>` | string | Yes | The sound's id |
-| `?format` | string | No | `mp3` transcodes the file when `ffmpeg` is installed, and caches the result |
+| `?format` | string | No | `mp3`, `ogg` (Vorbis) or `opus` transcodes the file with `ffmpeg`, and caches the result |
 
 This request saves a sound as MP3:
 
@@ -343,12 +343,82 @@ curl -o door.mp3 \
 ```
 
 A successful response is `200 OK` (or `206 Partial Content` for a range) with
-`audio/wav` or `audio/mpeg`. When `format=mp3` is asked for and `ffmpeg` is
+`audio/wav`, `audio/mpeg` or `audio/ogg`. When `format=mp3` is asked for and `ffmpeg` is
 missing, the response is the WAV with the header
-`X-Soundbox-Format-Fallback: wav`.
+`X-Soundbox-Format-Fallback: wav`. OGG and Opus are refused instead.
 
 | Status | Cause |
 |---|---|
-| `400` | The file name contains a path |
+| `400` | The file name contains a path, or `ogg` or `opus` was asked for and `ffmpeg` can't make it |
 | `404` | No such file |
 | `416` | The requested range is outside the file |
+
+## Export presets
+
+`GET /api/export-presets` · `POST /api/export-presets` ·
+`PUT /api/export-presets/<PRESET_ID>` · `DELETE /api/export-presets/<PRESET_ID>`
+
+A preset is the file format and naming an export uses.
+[Export presets](./EXPORT-PRESETS.md) describes the built-in ones, which can't
+be changed or deleted.
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | string | `godot`, `godot-music`, `unity`, `unreal`, `web`, `mobile`, or a custom preset's id. Set by the server |
+| `name` | string | 1–60 characters, unique |
+| `format` | string | `wav`, `ogg`, `opus` or `mp3` |
+| `sample_rate` | integer | `22050`, `44100` or `48000`. Opus takes only `48000` |
+| `bit_depth` | integer | `16` (default) or `24`. Used by WAV |
+| `channels` | string | `source` (default), `mono` or `stereo` |
+| `peak_db` | number or null | True-peak ceiling in dBTP, −24 to 0. Default −1; `null` for none |
+| `naming` | string | File name with `{name}`, `{index}` or `{id}`. Default `{name}` |
+| `name_case` | string | `keep` (default), `snake`, `kebab` or `pascal` |
+| `built_in` | boolean | Set by the server |
+| `docs` | string or null | The documentation a built-in follows |
+| `problem` | string or null | In the list only: why this machine can't write the format |
+
+`GET` answers with an array. `POST` takes `name` and the settings, and answers
+`201 Created` with the preset. `PUT` takes the same body and replaces the
+preset. `DELETE` answers `204 No Content`.
+
+| Status | Cause |
+|---|---|
+| `400` | The preset is built in, or the name is taken |
+| `404` | No preset has this id |
+| `422` | A setting is out of range |
+
+## Export sounds
+
+`POST /api/sound-exports`
+
+Converts sounds and writes them to one new folder with a
+[`manifest.json`](./EXPORT-PRESETS.md#the-manifest). The request answers when
+every file is written.
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `sound_ids` | string[] | Yes | 1–500 sound ids, in order |
+| `preset_id` | string | One of the two | A preset to use |
+| `settings` | object | One of the two | A preset's settings, for this export only |
+
+This request exports two sounds for Godot:
+
+```bash
+curl -X POST -H "Content-Type: application/json" \
+  -d '{"sound_ids": ["<SOUND_ID>", "<SOUND_ID>"], "preset_id": "godot"}' \
+  http://127.0.0.1:17494/api/sound-exports
+```
+
+A successful response is `201 Created` with `id`, `folder` and `manifest_path`
+(absolute paths on the server's machine) and the `manifest`.
+
+| Status | Cause |
+|---|---|
+| `400` | The format needs `ffmpeg` and it is missing or lacks the encoder. Nothing is written |
+| `404` | A sound or the preset doesn't exist |
+| `422` | Neither or both of `preset_id` and `settings`, or a setting is out of range |
+
+`GET /api/sound-exports/<EXPORT_ID>/download` returns the folder as a ZIP, or
+one file from it with `?file=<FILE>`.
+`POST /api/sound-exports/<EXPORT_ID>/reveal` opens it in the file manager on
+the server's machine, unless the server's capabilities turn `reveal` off.

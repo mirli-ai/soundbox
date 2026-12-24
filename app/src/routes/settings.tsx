@@ -150,7 +150,7 @@ function SoundGroup({ settings }: { settings: Settings }) {
         control={
           <Select
             value={settings.output_format}
-            onValueChange={(v) => save("output-format", { output_format: v as "wav" | "mp3" })}
+            onValueChange={(v) => save("output-format", { output_format: v as Settings["output_format"] })}
           >
             <SelectTrigger id="output-format" className="w-32">
               <SelectValue />
@@ -158,6 +158,8 @@ function SoundGroup({ settings }: { settings: Settings }) {
             <SelectContent>
               <SelectItem value="wav">WAV</SelectItem>
               <SelectItem value="mp3">MP3</SelectItem>
+              <SelectItem value="ogg">OGG Vorbis</SelectItem>
+              <SelectItem value="opus">Opus</SelectItem>
             </SelectContent>
           </Select>
         }
