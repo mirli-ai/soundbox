@@ -1441,8 +1441,15 @@ export class MirliService {
       if (sound === null || mastering === null) {
         return { sounds: sound ? [sound.id] : [], story_id: storyId };
       }
-      const master = await this.masterSound(sound, mastering, handle);
-      return { sounds: [master.id, sound.id], story_id: storyId };
+      try {
+        const master = await this.masterSound(sound, mastering, handle);
+        return { sounds: [master.id, sound.id], story_id: storyId };
+      } catch (exc) {
+        // A mastered export is both sounds or neither: a failed or cancelled
+        // one must not leave a mix behind that nothing reports.
+        await this.discardSound(sound.id).catch((e) => log.info(`kept the mix ${sound.id}: ${String(e)}`));
+        throw exc;
+      }
     });
   }
 
@@ -1462,33 +1469,48 @@ export class MirliService {
     if (sourcePath === null) throw new ModelError(`Sound '${source.id}' has no file on disk.`);
     const id = randomUUID();
     const path = join(this.config.paths.sounds, `${id}.wav`);
-    const result = await runMusicMaster({ source: sourcePath, target: path, settings });
-    if (handle.cancelled) await rm(path, { force: true });
-    handle.checkCancelled();
+    // The source can be deleted for good while the worker runs: a master may
+    // not point at it, and nothing may be left on disk.
+    const current = () => {
+      const found = this.db.getSound(source.id);
+      if (found === null) throw new ModelError("The original was deleted while it was being mastered.");
+      return found;
+    };
+    let result: Awaited<ReturnType<typeof runMusicMaster>>;
+    let original: Sound;
+    try {
+      result = await runMusicMaster({ source: sourcePath, target: path, settings }, handle.signal);
+      handle.checkCancelled();
+      original = current();
+    } catch (exc) {
+      await rm(path, { force: true });
+      if (!(exc instanceof CancelledJob)) current();
+      throw exc;
+    }
     const sound: Sound = {
       id,
       created_at: now(),
-      model: source.model,
-      prompt: source.prompt,
-      negative_prompt: source.negative_prompt,
-      lyrics: source.lyrics,
+      model: original.model,
+      prompt: original.prompt,
+      negative_prompt: original.negative_prompt,
+      lyrics: original.lyrics,
       duration_s: round3(result.durationS),
-      seed: source.seed,
-      steps: source.steps,
-      cfg: source.cfg,
+      seed: original.seed,
+      steps: original.steps,
+      cfg: original.cfg,
       sample_rate: result.sampleRate,
       channels: result.channels,
       file: `/files/${id}.wav`,
       peaks: result.peaks,
       favorite: false,
-      tags: source.tags,
-      name: `${source.name} (${settings.character} master)`,
+      tags: original.tags,
+      name: `${original.name} (${settings.character} master)`,
       size_bytes: result.sizeBytes,
-      session_id: source.session_id,
-      project_id: source.project_id,
-      source: source.source,
-      client: source.client,
-      parent_id: source.id,
+      session_id: original.session_id,
+      project_id: original.project_id,
+      source: original.source,
+      client: original.client,
+      parent_id: original.id,
       mastering: result.mastering,
     };
     this.db.insertSound(sound, `${id}.wav`);
@@ -2461,7 +2483,7 @@ export class MirliService {
     );
     if (separators.size === 0) return [];
     const [children] = this.db.listSounds({ parent_id: soundId, limit: 64 });
-    const stems = children.filter((c) => separators.has(c.model));
+    const stems = children.filter((c) => separators.has(c.model) && !c.mastering);
 
     // One set, not every set ever made. A sound separated twice — before this
     // reuse existed, or with two different separators — has two full sets of

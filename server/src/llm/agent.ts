@@ -194,8 +194,8 @@ export const TOOL_GROUPS = [
   },
   {
     id: "export",
-    about: "master and export the book as MP3, M4B, WAV or FLAC",
-    verbs: ["master_and_export_audiobook"],
+    about: "master and export the book as MP3, M4B, WAV or FLAC, or master one song or mix",
+    verbs: ["master_and_export_audiobook", "master"],
   },
   {
     id: "library",

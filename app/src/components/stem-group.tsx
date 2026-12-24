@@ -163,7 +163,8 @@ export function StemGroup({ sourceId, stems: given, className }: StemGroupProps)
     { parent_id: sourceId, limit: 12 },
     given === undefined,
   );
-  const stems = given ?? data?.items ?? [];
+  // A master is a child of its source too, but not a part of it.
+  const stems = given ?? data?.items.filter((s) => !s.mastering) ?? [];
   const isLoading = given === undefined && fetching;
 
   const groupId = `stem-group:${sourceId}`;

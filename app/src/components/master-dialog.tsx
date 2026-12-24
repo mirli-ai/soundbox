@@ -3,10 +3,8 @@
  * Both ask the same two things: a character and a loudness level.
  */
 
-import { useEffect, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { toast } from "sonner";
 
 import { MasterCompare } from "@/components/master-compare";
 import { Button } from "@/components/ui/button";
@@ -18,9 +16,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { useJobStream } from "@/hooks/use-job-stream";
 import type { MasterSettings, Sound } from "@/lib/api";
 import { Loader2Icon } from "@/lib/icons";
+import { forgetMasterRun, useMasterRuns } from "@/lib/master-jobs";
 import { MASTER_CHARACTERS, MASTER_LOUDNESS } from "@/lib/mastering";
 import { useMasterSound, useSound } from "@/lib/queries";
 import { cn } from "@/lib/utils";
@@ -80,31 +78,17 @@ export function MasterDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const [settings, setSettings] = useState(DEFAULTS);
-  const [jobId, setJobId] = useState<string | null>(null);
-  const [masterId, setMasterId] = useState<string | null>(null);
+  // Kept outside the dialog, so reopening it mid-job shows the job.
+  const run = useMasterRuns((s) => s.runs[sound.id]);
+  const [settings, setSettings] = useState(run?.settings ?? DEFAULTS);
   const start = useMasterSound();
-  const { job, active, error } = useJobStream(jobId);
-  const { data: master } = useSound(masterId);
-  const qc = useQueryClient();
-  const busy = start.isPending || (active && !error);
-
-  useEffect(() => {
-    if (!job || job.id !== jobId) return;
-    if (job.status === "done") {
-      setMasterId(job.result?.sounds?.[0] ?? null);
-      setJobId(null);
-      void qc.invalidateQueries({ queryKey: ["sounds"] });
-    } else if (job.status === "error" || job.status === "cancelled") {
-      setJobId(null);
-      if (job.status === "error") toast.error(job.error || "Mastering failed");
-    }
-  }, [job, jobId, qc]);
+  const { data: master } = useSound(run?.masterId ?? null);
+  const busy = start.isPending || run?.masterId === null;
 
   /** Another choice is another master, so the last one leaves the dialog. */
   const change = (patch: Partial<MasterSettings>) => {
     setSettings((s) => ({ ...s, ...patch }));
-    setMasterId(null);
+    forgetMasterRun(sound.id);
   };
 
   return (
@@ -131,7 +115,7 @@ export function MasterDialog({
         {master && <MasterCompare sound={master} className="border-border border-t pt-4" />}
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            {master ? "Close" : "Cancel"}
+            {busy || master ? "Close" : "Cancel"}
           </Button>
           {master ? (
             <Button asChild>
@@ -142,9 +126,7 @@ export function MasterDialog({
           ) : (
             <Button
               disabled={busy}
-              onClick={() =>
-                start.mutate({ id: sound.id, settings }, { onSuccess: ({ job_id }) => setJobId(job_id) })
-              }
+              onClick={() => start.mutate({ id: sound.id, settings })}
             >
               {busy && <Loader2Icon className="animate-spin" />}
               {busy ? "Mastering" : "Master"}

@@ -371,12 +371,13 @@ function SoundDetail() {
   const stems = useMemo(
     () =>
       (children?.items ?? [])
-        .filter((s) => sepIds.has(s.model))
+        // A master copies its source's model, so a stem's master has one too.
+        .filter((s) => sepIds.has(s.model) && !s.mastering)
         .sort((a, b) => stemRank(a.name) - stemRank(b.name)),
     [children, sepIds],
   );
   const versions = useMemo(
-    () => (children?.items ?? []).filter((s) => !sepIds.has(s.model)),
+    () => (children?.items ?? []).filter((s) => !sepIds.has(s.model) || s.mastering),
     [children, sepIds],
   );
 
@@ -453,7 +454,7 @@ function SoundDetail() {
   const model = models?.find((e) => e.id === sound.model);
   const modelName = model?.name ?? sound.model;
   const currentProject = projects?.find((p) => p.id === sound.effective_project_id);
-  const isStem = sound.parent_id != null && sepIds.has(sound.model);
+  const isStem = sound.parent_id != null && sepIds.has(sound.model) && !sound.mastering;
   // A derived sound — a stem, a split half, an edit — has already been
   // taken apart as far as it goes, so it only ever opens whole.
   const splittable = Boolean(sepModel) && sound.parent_id == null && sound.model !== "mirli-stereo";

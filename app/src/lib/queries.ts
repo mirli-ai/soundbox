@@ -12,6 +12,7 @@ import { toast } from "sonner";
 
 import { forgetStoryDevices } from "@/hooks/use-track-devices";
 import { followPlacement } from "@/lib/reading-order";
+import { followMasterJob } from "@/lib/master-jobs";
 import { useDock } from "@/lib/dock";
 import { reversible, undoable, useHiddenFilter, useHiddenStore, type HiddenKind } from "@/lib/undo";
 import {
@@ -759,10 +760,13 @@ export function useEditSound() {
   });
 }
 
-/** Master a sound. The caller follows the returned job. */
+/** Master a sound. The job is followed in `lib/master-jobs`. */
 export function useMasterSound() {
+  const qc = useQueryClient();
   return useMutation<JobRef, Error, { id: string; settings: MasterSettings }>({
     mutationFn: ({ id, settings }) => api.masterSound(id, settings),
+    // Here, not on `mutate`: this still runs after the dialog has closed.
+    onSuccess: ({ job_id }, { id, settings }) => followMasterJob(id, job_id, settings, qc),
     onError: fail("Could not start mastering"),
   });
 }

@@ -3,7 +3,7 @@
  * with meters that are not the ones the mastering chain steers by.
  */
 
-import { mkdtemp, rm } from "node:fs/promises";
+import { access, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -17,7 +17,9 @@ import { buildMcp } from "../src/mcp/server.js";
 import { buildApp } from "../src/app.js";
 import { type Audio, fft, integratedLoudness, readWav, truePeak } from "../src/audio/dsp.js";
 import { prng } from "../src/audio/master.js";
+import { CancelledJob } from "../src/errors.js";
 import { loudnessRange, masterMusic, masterPresets } from "../src/audio/music-master.js";
+import { runMusicMaster } from "../src/audio/music-master-worker.js";
 import { Config } from "../src/config.js";
 import { MASTER_CHARACTERS, MASTER_LOUDNESS, type Sound } from "../src/schemas.js";
 import type { MirliService } from "../src/service.js";
@@ -310,6 +312,64 @@ describe("in the library", { timeout: 120_000 }, () => {
     const plain = await app.inject({ method: "POST", url: `/api/stories/${story.id}/export`, headers: { "x-soundbox": "1" } });
     expect((await finished(plain.json().job_id)).sounds).toHaveLength(1);
   }, 60_000);
+
+  const settled = async (jobId: string) => {
+    for (;;) {
+      const job = svc.jobs.get(jobId)!;
+      if (["done", "error", "cancelled"].includes(job.status)) return job;
+      await new Promise((r) => setTimeout(r, 5));
+    }
+  };
+  const wavs = async () => (await readdir(join(dir, "sounds"))).filter((f) => f.endsWith(".wav")).sort();
+  const soundCount = () => svc.db.listSounds({ limit: 500 })[1];
+
+  it("leaves no mix behind when a mastered export cannot be mastered", async () => {
+    // Under the 0.4 s a loudness reading needs, so mastering throws.
+    const blip = svc.importSound(song(0.2, -12), RATE, { name: "Blip", source: "import", normalize: false });
+    const story = svc.createStory("Short");
+    svc.createSegment(story.id, { sound_id: blip.id, text: "" } as Parameters<typeof svc.createSegment>[1]);
+    const before = [soundCount(), await wavs()];
+    const job = await settled(svc.submitStoryExport(story.id, { character: "warm", loudness: "low" }).id);
+    expect(job).toMatchObject({ status: "error", error: expect.stringContaining("too short") });
+    expect([soundCount(), await wavs()]).toEqual(before);
+  });
+
+  // With the file gone the worker fails to read it; with only the row gone it
+  // succeeds, and the master would point at a sound that no longer exists.
+  it.each([true, false])("fails cleanly when the original is deleted while mastering (file too: %s)", async (file) => {
+    const doomed = svc.importSound(song(5, -12), RATE, { name: "Doomed", source: "import", normalize: false });
+    const path = svc.absolutePath(doomed.id)!;
+    const before = (await wavs()).filter((f) => !file || f !== `${doomed.id}.wav`);
+    const id = svc.submitMaster(doomed.id, { character: "warm", loudness: "low" }).id;
+    while (svc.jobs.get(id)!.phase !== "encoding") await new Promise((r) => setTimeout(r, 1));
+    svc.db.deleteSound(doomed.id);
+    if (file) await rm(path, { force: true });
+    const job = await settled(id);
+    expect(job).toMatchObject({ status: "error", error: expect.stringContaining("original was deleted") });
+    expect(await wavs()).toEqual(before);
+  });
+
+  it("stops the worker when the job is cancelled", async () => {
+    const target = join(dir, "cancelled.wav");
+    const long = svc.importSound(song(60, -12), RATE, { name: "Long", source: "import", normalize: false });
+    const aborter = new AbortController();
+    const running = runMusicMaster(
+      { source: svc.absolutePath(long.id)!, target, settings: { character: "warm", loudness: "high" } },
+      aborter.signal,
+    );
+    const refused = expect(running).rejects.toBeInstanceOf(CancelledJob);
+    setTimeout(() => aborter.abort(), 200);
+    await refused;
+    await expect(access(target)).rejects.toThrow();
+
+    // And through the queue: the job ends cancelled with nothing added.
+    const before = [soundCount(), await wavs()];
+    const id = svc.submitMaster(long.id, { character: "warm", loudness: "high" }).id;
+    while (svc.jobs.get(id)!.phase !== "encoding") await new Promise((r) => setTimeout(r, 1));
+    svc.jobs.cancel(id);
+    expect((await settled(id)).status).toBe("cancelled");
+    expect([soundCount(), await wavs()]).toEqual(before);
+  });
 
   it("answers 404 and 422 for a missing sound and an unknown preset", async () => {
     const post = (id: string, payload: object) => app.inject({ method: "POST", url: `/api/sounds/${id}/master`, payload });

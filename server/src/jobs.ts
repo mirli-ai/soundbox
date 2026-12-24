@@ -104,7 +104,7 @@ export class AsyncQueue<T> implements AsyncIterableIterator<T> {
 export class JobHandle {
   readonly job: Job;
   private readonly manager: JobManager;
-  private cancelFlag = false;
+  private readonly aborter = new AbortController();
   private lastLoggedProgress = -1.0;
 
   constructor(job: Job, manager: JobManager) {
@@ -121,15 +121,20 @@ export class JobHandle {
   }
 
   cancel(): void {
-    this.cancelFlag = true;
+    this.aborter.abort();
   }
 
   get cancelled(): boolean {
-    return this.cancelFlag;
+    return this.aborter.signal.aborted;
+  }
+
+  /** Fires on cancel, for work that has to be stopped rather than asked. */
+  get signal(): AbortSignal {
+    return this.aborter.signal;
   }
 
   checkCancelled(): void {
-    if (this.cancelFlag) throw new CancelledJob();
+    if (this.cancelled) throw new CancelledJob();
   }
 
   progress(fraction: number, message = "", phase?: JobPhase | string): void {

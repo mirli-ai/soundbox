@@ -11,7 +11,7 @@ import { Worker, isMainThread, parentPort, workerData } from "node:worker_thread
 
 import { type ProcessResult, readWav, writeProcessed } from "./dsp.js";
 import { masterMusic } from "./music-master.js";
-import { ModelError } from "../errors.js";
+import { CancelledJob, ModelError } from "../errors.js";
 import type { MasterSettings, SoundMastering } from "../schemas.js";
 
 export interface MusicMasterJob {
@@ -37,19 +37,29 @@ export function runMusicMasterJob(job: MusicMasterJob): MusicMasterResult {
   };
 }
 
-export function runMusicMaster(job: MusicMasterJob): Promise<MusicMasterResult> {
+/** `signal` stops the worker; the promise rejects with `CancelledJob` once
+ *  it has exited, so nothing is written after that. */
+export function runMusicMaster(job: MusicMasterJob, signal?: AbortSignal): Promise<MusicMasterResult> {
+  if (signal?.aborted) return Promise.reject(new CancelledJob());
   const fromSource = import.meta.url.endsWith(".ts");
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL(import.meta.url), {
       workerData: { musicMaster: job },
       execArgv: fromSource ? ["--import", "tsx"] : [],
     });
+    const stop = () => {
+      void worker.terminate().then(() => reject(new CancelledJob()), reject);
+    };
+    signal?.addEventListener("abort", stop, { once: true });
     worker.once("message", (msg: Answer) => {
       if (msg.ok) resolve(msg.result);
       else reject(new ModelError(msg.error));
     });
     worker.once("error", reject);
-    worker.once("exit", (code) => reject(new Error(`The mastering worker stopped (exit ${code}).`)));
+    worker.once("exit", (code) => {
+      signal?.removeEventListener("abort", stop);
+      reject(signal?.aborted ? new CancelledJob() : new Error(`The mastering worker stopped (exit ${code}).`));
+    });
   });
 }
 

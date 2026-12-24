@@ -140,6 +140,12 @@ describe("routing", () => {
     expect(parseGroups("voices", "What voices do I have?")).toEqual(["answer"]);
   });
 
+  it("offers song mastering to a request that says master", () => {
+    const master: AgentTool = { name: "mirli.master", description: "Master a song.", inputSchema: {} };
+    const groups = parseGroups("", "Master this song");
+    expect(toolsFor([...tools, master], groups, "Master this song")).toContain(master);
+  });
+
   it("lets the request's own words win over the router's extras", () => {
     // Routed to export and sound, the model wrote a music bed.
     expect(parseGroups("export, sound", "Export the book as an M4B")).toEqual(["export"]);
