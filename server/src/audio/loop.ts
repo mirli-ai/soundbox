@@ -173,7 +173,9 @@ function findCuts(audio: Audio, sampleRate: number, fade: number, target: number
   const factor = Math.max(1, Math.floor(sampleRate / SEARCH_HZ));
   const small = audio.map((ch) => decimate(ch, factor));
   const n = frameCount(small);
-  const f = Math.floor(fade / factor);
+  // Rounded up: a start of `f` must leave a whole crossfade before it at the
+  // full rate, or the fade reads from before the file and comes out NaN.
+  const f = Math.ceil(fade / factor);
   const want = target / factor;
   const energy = energyPrefix(small);
   const cuts: Cut[] = [];
@@ -255,28 +257,33 @@ function build(audio: Audio, cut: Cut, fade: number): Audio {
   });
 }
 
+/** The loops worth measuring for a take, best cut first, each built as it is
+ *  asked for. */
+export function* loopCandidates(audio: Audio, sampleRate: number, seconds: number): Generator<Audio> {
+  const n = frameCount(audio);
+  // A take that came back shorter than asked loops at what it has, less the
+  // pre-roll and a little room for the search.
+  const fade = Math.round(Math.min(fadeSeconds(seconds), (n / sampleRate) * 0.1) * sampleRate);
+  const target = Math.min(Math.round(seconds * sampleRate), Math.floor((n - fade) * 0.95));
+  for (const cut of findCuts(audio, sampleRate, fade, target)) yield build(audio, cut, fade);
+}
+
 /**
  * Make a seamless loop of about `seconds` from a take: play the result end to
  * end with itself and the seam cannot be heard. Refused, with the reason, when
  * there is not enough sound to loop.
  */
 export function makeLoop(audio: Audio, sampleRate: number, seconds: number): { audio: Audio; seam: SeamCheck } {
-  const n = frameCount(audio);
-  const length = n / sampleRate;
+  const length = frameCount(audio) / sampleRate;
   if (length < MIN_LOOP_S) {
     throw new ModelError(
       `This take is a one-shot: ${length.toFixed(1)}s of sound, and a loop needs at least ${MIN_LOOP_S}s. ` +
         `Turn Loop off, or describe a continuous sound such as rain or a hum.`,
     );
   }
-  // A take that came back shorter than asked loops at what it has, less the
-  // pre-roll and a little room for the search.
-  const fade = Math.round(Math.min(fadeSeconds(seconds), length * 0.1) * sampleRate);
-  const target = Math.min(Math.round(seconds * sampleRate), Math.floor((n - fade) * 0.95));
 
   let best: { audio: Audio; seam: SeamCheck } | null = null;
-  for (const cut of findCuts(audio, sampleRate, fade, target)) {
-    const loop = build(audio, cut, fade);
+  for (const loop of loopCandidates(audio, sampleRate, seconds)) {
     const seam = checkSeam(loop, sampleRate);
     if (seamWarnings(seam).length === 0 && Math.abs(seam.level_change_db) <= SEAM_LEVEL_DB / 2) {
       return { audio: loop, seam };

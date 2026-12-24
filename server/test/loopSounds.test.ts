@@ -11,6 +11,8 @@ import { frameCount, readWav, writeWav } from "../src/audio/dsp.js";
 import { checkSeam, seamWarnings } from "../src/audio/loop.js";
 import { readWavLoop } from "../src/audio/smpl.js";
 import { type PlannedClip, renderMixLanes } from "../src/audiobook/export-mix.js";
+import { chapterMix } from "../src/audiobook/publish/mix.js";
+import type { Chapter } from "../src/audiobook/types.js";
 import { buildApp } from "../src/app.js";
 import { Config } from "../src/config.js";
 import type { JobHandle } from "../src/jobs.js";
@@ -183,6 +185,52 @@ describe("a studio clip longer than its loop", () => {
     expect(straight).toEqual(readWav(path).audio[0]);
     const capped = renderMixLanes({ clips: [clip(path, { length_s: 4 })] }).lanes.get(0)![0]!;
     expect(capped).toHaveLength(2 * SR);
+  });
+
+  it("has no sharper step at the seam when the mix resamples it", () => {
+    const first = join(dataDir, "first.wav");
+    const hum = join(dataDir, "hum.wav");
+    writeWav(first, noise(0.1), SR);
+    // Whole periods in 2 s, so the file itself loops without a step.
+    writeWav(hum, [Float32Array.from({ length: 2 * 44100 }, (_, i) => 0.5 * Math.cos((2 * Math.PI * 441 * i) / 44100))], 44100);
+    const loop = { start_s: 0, end_s: 2 };
+    const out = renderMixLanes({ clips: [clip(first, {}), clip(hum, { length_s: 5, lane: 1, loop })] }).lanes.get(1)![0]!;
+    let seam = 0;
+    let elsewhere = 0;
+    // The clip's own two edges are not seams.
+    for (let i = 100; i < 5 * SR - 100; i++) {
+      const step = Math.abs(out[i]! - out[i - 1]!);
+      if ([2, 4].some((s) => Math.abs(i - s * SR) <= 32)) seam = Math.max(seam, step);
+      else elsewhere = Math.max(elsewhere, step);
+    }
+    expect(seam).toBeLessThanOrEqual(elsewhere + 1e-4);
+  });
+
+  it("repeats in an audiobook's chapter mix, which is redone when the loop moves", async () => {
+    stub();
+    const sound = await run({ loop: true });
+    const story = svc.createStory("Bed");
+    svc.createSegment(story.id, { sound_id: sound.id, duration_s: 10, kind: "line" } as never);
+    const chapter = { id: "chapter", story_id: story.id } as Chapter;
+    const mix = () => {
+      const path = chapterMix(svc, chapter)!;
+      return { path, audio: readWav(path).audio[0]! };
+    };
+
+    const looped = mix();
+    expect(looped.audio).toHaveLength(10 * SR);
+    const source = readWav(svc.absolutePath(sound.id)!).audio[0]!;
+    expect(looped.audio[source.length + 10]).toBeCloseTo(source[10]!, 5);
+
+    await patch(sound.id, { loop_points: { start_s: 0.5, end_s: 3 } });
+    const moved = mix();
+    expect(moved.path).not.toBe(looped.path);
+    expect(moved.audio[source.length + 10]).not.toBeCloseTo(looped.audio[source.length + 10]!, 5);
+
+    await patch(sound.id, { loop_points: null });
+    const cleared = mix();
+    expect(cleared.path).not.toBe(moved.path);
+    expect(cleared.audio).toHaveLength(source.length);
   });
 
   it("keeps its length when it is placed, and is cut as it plays", async () => {

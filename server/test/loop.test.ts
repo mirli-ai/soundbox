@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 
 import { type Audio, frameCount, integratedLoudness } from "../src/audio/dsp.js";
-import { checkSeam, loopRenderSeconds, makeLoop, repeatLoop, seamWarnings } from "../src/audio/loop.js";
+import { checkSeam, loopRenderSeconds, makeLoop, repeatLoop, seamWarnings, loopCandidates } from "../src/audio/loop.js";
 import { analyseAudio } from "../src/audio/qa.js";
 
 const SR = 44100;
@@ -155,5 +155,20 @@ describe("repeatLoop", () => {
   });
   it("starts inside the loop when the clip is trimmed past its end", () => {
     expect([...repeatLoop(ramp, 1, { start_s: 4, end_s: 8 }, 9, 4)[0]!]).toEqual([5, 6, 7, 4]);
+  });
+});
+
+describe("loop candidates", () => {
+  // 44.1 kHz is searched at a fifth of the rate, and a 2.3 s request has a
+  // crossfade of 10143 samples, which five does not divide.
+  it("are all finite when the crossfade does not divide by the search step", () => {
+    let s = 9;
+    const take = Float32Array.from({ length: Math.round(2.9 * 44100) }, () => {
+      s = (s * 16807) % 2147483647;
+      return (s / 2147483647 - 0.5) * 0.3;
+    });
+    const candidates = [...loopCandidates([take], 44100, 2.3)];
+    expect(candidates.length).toBeGreaterThan(0);
+    for (const loop of candidates) expect(loop[0]!.every(Number.isFinite)).toBe(true);
   });
 });
