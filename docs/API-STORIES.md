@@ -184,6 +184,7 @@ reused when they cover the request.
 | `separate` | boolean | No | Split it into stems first. Default `false` |
 | `model` | string or null | No | A separation model, such as `audiocpp-htdemucs-sep`. Default: a ready one |
 | `stems` | object or null | No | Which stems get a lane: `keep`, up to 16 stem names, and `rest`, `discard` (the default) or `merge` to put the other stems on one lane. Default: all of them |
+| `levels` | object[] or null | No | Existing stems of the sound, one lane each in this order, as in [Mix a sound's stems](./API-SOUNDS.md#mix-a-sounds-stems). Each lane gets the stem's `gain_db`, `muted` and `soloed`. Nothing is separated, and `separate`, `model` and `stems` are ignored |
 
 This request opens a sound as vocals and drums, with the rest merged:
 
@@ -211,7 +212,7 @@ A successful response is `202 Accepted` with the id of the job, which
 
 | Status | Cause |
 |---|---|
-| `400` | No sound has this id, or with `separate`, `model` is unknown or cannot separate stems. The body has `detail` and [`failure`](./API-ERRORS.md#failure-object) |
+| `400` | No sound has this id, with `separate`, `model` is unknown or cannot separate stems, or `levels` names a sound that is not a stem of this one. The body has `detail` and [`failure`](./API-ERRORS.md#failure-object) |
 
 ## Stream story events
 

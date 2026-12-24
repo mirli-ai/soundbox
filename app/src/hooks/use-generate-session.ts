@@ -42,6 +42,7 @@ import { ApiError,
 } from "@/lib/api";
 import { usePrefillStore } from "@/lib/generate-store";
 import { composerBlocker } from "@/lib/composer-blocker";
+import { canLoop } from "@/lib/loops";
 import { isNotReady, notReadyReason } from "@/lib/model-ready";
 import {
   clampDuration,
@@ -114,6 +115,7 @@ export function buildRequest(
           ? settings.cfg
           : null,
     variations: settings.variations,
+    ...(settings.loop && canLoop(settings, model) ? { loop: true } : {}),
     tags: settings.tags,
     // An edit rides along only when the chosen model can actually do it —
     // the server would refuse otherwise, but a request that silently became
@@ -390,14 +392,11 @@ export function useGenerateSession({ hotkey = true }: GenerateSessionOptions = {
         modelsLoading,
         edit: settings.edit,
         duration: settings.duration,
+        loop: settings.loop && canLoop(settings, model),
         sourceDurationS: settings.sourceSound?.duration_s ?? null,
       }),
     [
-      settings.prompt,
-      settings.modelId,
-      settings.edit,
-      settings.duration,
-      settings.sourceSound,
+      settings,
       model,
       modelsLoading,
     ],
@@ -484,6 +483,7 @@ export function useGenerateSession({ hotkey = true }: GenerateSessionOptions = {
       steps: prefill.steps,
       cfg: prefill.cfg,
       variations: 1,
+      loop: false,
       tags: prefill.tags,
       edit: null,
       sourceSound: null,
@@ -740,6 +740,7 @@ export function useGenerateSession({ hotkey = true }: GenerateSessionOptions = {
         steps: r.steps ?? null,
         cfg: r.cfg ?? null,
         variations: r.variations ?? 1,
+        loop: r.loop ?? false,
         tags: r.tags ?? [],
       edit: null,
       sourceSound: null,

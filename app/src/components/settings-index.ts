@@ -104,8 +104,8 @@ export const SETTINGS: SettingMeta[] = [
     id: "output-format",
     group: "sound",
     label: "File format",
-    description: "WAV keeps full quality; MP3 is transcoded on download.",
-    keywords: ["wav", "mp3", "export", "codec"],
+    description: "WAV keeps full quality. MP3, OGG and Opus need ffmpeg.",
+    keywords: ["wav", "mp3", "ogg", "vorbis", "opus", "export", "codec"],
   },
   {
     id: "normalize",

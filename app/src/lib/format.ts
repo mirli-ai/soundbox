@@ -42,20 +42,23 @@ export function formatHz(hz: number): string {
   return `${(hz / 1000).toFixed(1)} kHz`;
 }
 
+/** What Download can hand over. All but WAV are made by ffmpeg. */
+export type DownloadFormat = "wav" | "mp3" | "ogg" | "opus";
+
 /**
  * File URL for a sound, honouring the user's preferred download format.
  *
- * `sound.file` always points at the stored WAV master; mp3 is a lazy
- * transcode the server produces on request via `?format=mp3`. wav stays the
+ * `sound.file` always points at the stored WAV master; the others are lazy
+ * transcodes the server produces on request via `?format=`. wav stays the
  * bare URL rather than an explicit `?format=wav`, since that's what every
  * cached/pre-transcode reference to `sound.file` already looks like.
  */
-export function soundFileUrl(file: string, format: "wav" | "mp3" | undefined): string {
-  return format === "mp3" ? `${file}?format=mp3` : file;
+export function soundFileUrl(file: string, format: DownloadFormat | undefined): string {
+  return !format || format === "wav" ? file : `${file}?format=${format}`;
 }
 
-export function soundDownloadName(name: string, format: "wav" | "mp3" | undefined): string {
-  return `${name}.${format === "mp3" ? "mp3" : "wav"}`;
+export function soundDownloadName(name: string, format: DownloadFormat | undefined): string {
+  return `${name}.${format ?? "wav"}`;
 }
 
 /**
@@ -68,22 +71,29 @@ export function soundDownloadName(name: string, format: "wav" | "mp3" | undefine
  * X-Soundbox-Format-Fallback and say so, instead of handing over a .mp3
  * filename that's actually a wav with no explanation.
  *
- * Returns "mp3" | "wav" — the format actually delivered — so the caller can
- * decide whether it owes the user an explanation.
+ * OGG and Opus have no such fallback: without ffmpeg the server refuses them,
+ * and the error thrown here carries its reason.
+ *
+ * Returns the format actually delivered, so the caller can decide whether it
+ * owes the user an explanation.
  */
 export async function downloadSound(
   file: string,
   name: string,
-  format: "wav" | "mp3" | undefined,
-): Promise<"wav" | "mp3"> {
+  format: DownloadFormat | undefined,
+): Promise<DownloadFormat> {
   try {
     if (file.startsWith("blob:")) format = "wav";
     const res = await fetch(soundFileUrl(file, format));
-    if (!res.ok) throw new Error(`Download failed (${res.status})`);
+    if (!res.ok) {
+      const body = (await res.json().catch(() => null)) as { detail?: unknown } | null;
+      throw new Error(typeof body?.detail === "string" ? body.detail : `Download failed (${res.status})`);
+    }
     const fellBack = res.headers.get("X-Soundbox-Format-Fallback") === "wav";
-    const delivered: "wav" | "mp3" = format === "mp3" && !fellBack ? "mp3" : "wav";
+    const delivered: DownloadFormat = fellBack ? "wav" : (format ?? "wav");
     saveBlob(await res.blob(), soundDownloadName(name, delivered));
-    webEvents.exportAudio?.(file, delivered);
+    // Counted on the web app only, which has no server to make the other two.
+    if (delivered === "wav" || delivered === "mp3") webEvents.exportAudio?.(file, delivered);
     return delivered;
   } catch (error) {
     webEvents.exportAudio?.(file, "error");

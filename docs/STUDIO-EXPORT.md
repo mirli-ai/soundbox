@@ -13,6 +13,8 @@
 2. In the studio header, click **Export**. A progress card appears while the mix is made.
 3. Wait for the message *Story exported to the library*. The card shows the new sound, named after the story, with
    a player.
+4. Optional: to save it as WAV, OGG Vorbis, Opus or MP3 for a game engine, the web or mobile, select **Export…** in
+   the card's **⋯** menu. See [Export presets](./EXPORT-PRESETS.md).
 
 The export leaves out muted clips, muted tracks and every unsoloed track once any track is soloed. Each track's
 device rack is applied after clip gain and before the track's volume, as the timeline plays it. Bypassed devices are

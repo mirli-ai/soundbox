@@ -77,7 +77,10 @@ export type SoundEditOp =
   | "highpass"
   | "lowpass"
   | "pitch"
-  | "stretch";
+  | "stretch"
+  | "declip"
+  | "declick"
+  | "repair";
 
 export interface LicenseInfo {
   name: string;
@@ -515,6 +518,8 @@ export interface Sound {
   source: Source;
   client?: string | null;
   parent_id?: string | null;
+  /** Shared by the stems one split wrote; null for anything else. */
+  split_id?: string | null;
   /** Served URL of generated cover art (`/artwork/<file>.png`), or null when
    *  none has been made. Only music sounds get one in the app, but nothing
    *  here restricts it — the restriction is a product decision, not a shape. */
@@ -528,9 +533,18 @@ export interface Sound {
    *  blown-out or off-level renders. Null for sounds made before the check
    *  existed, and for imports, stems, splits and mixes, which are not checked. */
   qa?: AudioQa | null;
+  /** Where it repeats, in seconds from its start: `end_s` is where playback
+   *  jumps back to `start_s`. Null for a sound that is not a loop. The WAV
+   *  carries the same points (audio/smpl.ts). */
+  loop_points?: LoopPoints | null;
   /** When it went to the trash, or null. Lists leave trashed sounds out; a
    *  sound fetched by id still says so, since a timeline can still use it. */
   deleted_at?: string | null;
+}
+
+export interface LoopPoints {
+  start_s: number;
+  end_s: number;
 }
 
 export interface McpCall {
@@ -685,6 +699,25 @@ export const stemSelectionSchema = z.object({
 
 export type StemSelectionRequest = z.infer<typeof stemSelectionSchema>;
 
+/** One stem in a balance: its fader, mute and solo, on the same scale as a
+ *  studio track's. See `stem-mix.ts`. */
+export const stemLevelSchema = z.object({
+  sound_id: z.string().min(1),
+  gain_db: z.number().min(-40).max(24).default(0),
+  muted: z.boolean().default(false),
+  soloed: z.boolean().default(false),
+});
+
+export type StemLevel = z.infer<typeof stemLevelSchema>;
+
+const stemLevels = z
+  .array(stemLevelSchema)
+  .min(1)
+  .max(32)
+  .refine((levels) => new Set(levels.map((l) => l.sound_id)).size === levels.length, "A stem is listed twice");
+
+export const stemMixSchema = z.object({ stems: stemLevels });
+
 export const generateRequestSchema = z.object({
   model: z.string(),
   prompt: z.string().min(1).max(2000),
@@ -708,6 +741,8 @@ export const generateRequestSchema = z.object({
   edit: z.enum(EDIT_KINDS).nullish(),
   edit_options: editOptionsSchema.nullish(),
   variations: z.number().int().min(1).max(4).default(1),
+  /** Make the take repeat with no audible seam (audio/loop.ts). */
+  loop: z.boolean().nullish(),
   tags: z.array(z.string()).default([]).transform(normalizeTags),
   session_id: z.string().nullish(),
   project_id: z.string().nullish(),
@@ -1035,6 +1070,8 @@ export const soundPatchSchema = z.object({
   favorite: z.boolean().nullish(),
   tags: z.array(z.string()).nullish(),
   project_id: z.string().nullish(),
+  /** Null clears the loop; left out, it is unchanged. */
+  loop_points: z.object({ start_s: z.number().min(0), end_s: z.number().gt(0) }).nullish(),
 });
 
 export type SoundPatch = z.infer<typeof soundPatchSchema>;
@@ -1288,6 +1325,9 @@ export const storyFromSoundSchema = z.object({
   model: z.string().nullish(),
   /** Which stems get a lane. Omit for all of them. */
   stems: stemSelectionSchema.nullish(),
+  /** Stems that already exist, one lane each with this fader, mute and solo.
+   *  Nothing is separated, and `stems` and `model` are ignored. */
+  levels: stemLevels.nullish(),
 });
 
 export const segmentSplitSchema = z.object({
@@ -1408,6 +1448,10 @@ export const soundEditRequestSchema = z.object({
     "lowpass",
     "pitch",
     "stretch",
+    "declip",
+    "declick",
+    // Both of the above in one pass.
+    "repair",
   ]),
   start_s: z.number().min(0).nullish(),
   end_s: z.number().gt(0).nullish(),
@@ -1421,7 +1465,7 @@ export const soundEditRequestSchema = z.object({
 export type SoundEditRequest = z.infer<typeof soundEditRequestSchema>;
 
 export const settingsPatchSchema = z.object({
-  output_format: z.enum(["wav", "mp3"]).nullish(),
+  output_format: z.enum(["wav", "mp3", "ogg", "opus"]).nullish(),
   normalize_lufs: z.number().nullish(),
   trim_silence: z.boolean().nullish(),
   auto_unload_minutes: z.number().int().min(0).max(600).nullish(),

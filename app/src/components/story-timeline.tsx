@@ -62,6 +62,7 @@ import { toast } from "sonner";
 
 import { AUDIO_ACCEPT, stemOf, toWav } from "@/lib/audio-file";
 import { formatDuration } from "@/lib/format";
+import { bufferKey, clipPeaks, loopPosition, loopSafeDecoder } from "@/lib/loops";
 import { cn } from "@/lib/utils";
 import { createLaneChain } from "@/lib/device-chain";
 import { currentSoundDrag, getSoundDrag, isSoundDrag } from "@/lib/dnd";
@@ -932,7 +933,8 @@ export function StoryTimeline({
       durationS: segment.duration_s ?? estimateDuration(segment),
       trimStartS: segment.trim_start_s ?? 0,
       // A pause has no source to run out of, so it stretches freely.
-      sourceS: segment.sound?.duration_s ?? Infinity,
+      // Nor does a loop: past its end it goes round again.
+      sourceS: segment.sound?.loop_points ? Infinity : (segment.sound?.duration_s ?? Infinity),
       currentStartS: segment.start_s,
       currentDurationS: segment.duration_s ?? estimateDuration(segment),
       targets: snapTargets(segment.id),
@@ -1278,12 +1280,12 @@ export function StoryTimeline({
     const unplayable: string[] = [];
     await Promise.all(
       audible.map(async (segment) => {
-        const key = segment.sound!.id;
+        const key = bufferKey(segment.sound!);
         if (buffersRef.current.has(key)) return;
         try {
           const response = await fetch(segment.sound!.file);
           if (!response.ok) throw new Error(`HTTP ${response.status}`);
-          buffersRef.current.set(key, await ctx.decodeAudioData(await response.arrayBuffer()));
+          buffersRef.current.set(key, await loopSafeDecoder(ctx, segment.sound!).decodeAudioData(await response.arrayBuffer()));
         } catch {
           unplayable.push(segment.sound!.name || segment.speaker || "a clip");
         }
@@ -1316,18 +1318,22 @@ export function StoryTimeline({
     );
     const base = ctx.currentTime + 0.05; // a beat of headroom to schedule into
     for (const segment of audible) {
-      const buffer = buffersRef.current.get(segment.sound!.id);
+      const buffer = buffersRef.current.get(bufferKey(segment.sound!));
       if (!buffer) continue;
+      const loop = segment.sound!.loop_points;
+      const left = buffer.duration - (segment.trim_start_s ?? 0);
+      const repeats = Boolean(loop) && (segment.duration_s ?? 0) > left + 0.001;
       const end =
-        segment.start_s +
-        Math.min(
-          segment.duration_s ?? buffer.duration,
-          buffer.duration - (segment.trim_start_s ?? 0),
-        );
+        segment.start_s + (repeats ? segment.duration_s! : Math.min(segment.duration_s ?? buffer.duration, left));
       if (end <= from) continue; // already finished by the time we start
 
       const source = ctx.createBufferSource();
       source.buffer = buffer;
+      if (repeats) {
+        source.loop = true;
+        source.loopStart = loop!.start_s;
+        source.loopEnd = loop!.end_s;
+      }
       const gain = ctx.createGain();
       const peak = 10 ** (segment.gain_db / 20);
       gain.gain.value = peak;
@@ -1338,10 +1344,7 @@ export function StoryTimeline({
       // has to stop early here too — otherwise it would sound right on the
       // timeline and wrong on export.
       const trim = segment.trim_start_s ?? 0;
-      const plays = Math.min(
-        segment.duration_s ?? buffer.duration - trim,
-        buffer.duration - trim,
-      );
+      const plays = repeats ? segment.duration_s! : Math.min(segment.duration_s ?? left, left);
       if (plays <= 0) continue;
 
       // A clip the playhead is already inside starts mid-buffer rather than
@@ -1350,12 +1353,16 @@ export function StoryTimeline({
       let into = 0;
       if (segment.start_s >= from) {
         startAt = base + (segment.start_s - from);
-        source.start(startAt, trim, plays);
+        source.start(startAt, repeats ? loopPosition(trim, loop!) : trim, plays);
       } else {
         into = from - segment.start_s;
         if (into >= plays) continue; // already finished
         startAt = base;
-        source.start(base, trim + into, plays - into);
+        source.start(
+          base,
+          repeats ? loopPosition(trim + into, loop!) : trim + into,
+          plays - into,
+        );
       }
       sources.push(source);
 
@@ -3338,7 +3345,7 @@ function Clip({
       {generating && <GeneratingOutline />}
 
       {segment.sound?.peaks?.length ? (
-        <Waveform peaks={segment.sound.peaks} width={width} color={laneColor(lane, 0.85)} />
+        <Waveform peaks={clipPeaks(segment, segment.sound)} width={width} color={laneColor(lane, 0.85)} />
       ) : null}
       <div className="absolute inset-x-0 top-0 flex items-center gap-1 px-1.5 py-0.5">
         {voice && width > 36 && (

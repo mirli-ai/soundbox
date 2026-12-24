@@ -26,6 +26,23 @@ Every edit saves a new version and leaves the original in your library.
 | **EQ** | Whole clip | Cuts rumble below a frequency, or hiss above one. |
 | **Pitch & speed** | Whole clip | Shifts the pitch without changing the length, or the speed without changing the pitch. |
 
+## Set loop points
+
+Loop points mark the part of a sound that repeats: in the player bar with
+**Repeat this sound** on, in a studio clip longer than the sound, and in game
+engines that read them from the WAV file.
+
+1. On the sound's full page or in its details panel, drag across the waveform to
+   select the part to repeat.
+2. In the **Selection** group, click **Set loop**. A line under the waveform
+   shows the loop, and **Loop** in the details gives its times.
+3. To remove it, in the **Whole clip** group, click **Clear loop**.
+
+Loop points do not change the audio. Setting them by hand does not smooth the
+join either; to get a seamless one, [generate a
+loop](./GENERATING-SFX.md#make-a-seamless-loop). Edited versions start without
+loop points.
+
 ## Split a track into stems
 
 Splitting separates a track into **stems**: vocals, drums, bass and other. Each
@@ -44,7 +61,37 @@ original can be split, not a stem or an edited version.
 
 ![The Split into stems dialog with Vocals cleared and the choice between Scrap them and Keep as one](../site/public/docs/making/docs-making-stems.webp)
 
-The stems appear on the track's full page, with **Open stems in Studio**.
+The stems appear on the track's full page, under **Stems**.
+
+## Mix the stems
+
+1. On the track's full page, under **Stems**, click the play button. All the
+   stems play together.
+2. Set the balance while it plays. Each stem has a volume slider, **M** (mute)
+   and **S** (solo). While any stem is soloed, only soloed stems are heard.
+   Double-click a slider to put it back to 0 dB.
+3. Click **Save this mix**. The mix is a new sound, listed under **Versions**
+   on the track's page.
+
+A saved mix keeps the level you set. If it would clip, the whole mix is turned
+down by the same amount.
+
+To keep the stems themselves, click **Download stems** for a zip with one WAV
+per stem. Volume, mute and solo do not change these files.
+
+To carry on in the studio, click **Open stems in Studio**. Each stem gets its
+own track, with the volume, mute and solo you set.
+
+If you split a track more than once, **Stems** shows the latest split that
+covers the whole track: one that kept every stem, or merged the rest into one.
+Other stems are listed under **Versions**, including those from a later split
+that threw some away. Stems split before Mirli kept
+their original levels were each evened to the same loudness, so quiet parts
+play too loud. Split the track again to fix that.
+
+Long tracks are heavy. Playing loads every stem into memory, about 110 MB per
+stem for each 5 minutes of stereo. **Save this mix** can take a minute or more
+for a track of a few minutes, and Mirli answers nothing else until it is done.
 
 ## What's next
 
