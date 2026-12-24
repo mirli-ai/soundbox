@@ -161,6 +161,7 @@ import {
   type StemSelection,
 } from "./stems.js";
 import { audibleLevels, mixStems } from "./stem-mix.js";
+import { currentStems, PARTIAL_SPLIT } from "./stem-set.js";
 import { StoryHub } from "./story-hub.js";
 import { McpTelemetry } from "./telemetry.js";
 import { UpdateChecker } from "./updateCheck.js";
@@ -2339,6 +2340,8 @@ export class MirliService {
 
     handle.progress(0.95, "Writing stems", "encoding");
 
+    // One id for the whole split, marked when stems were thrown away.
+    const splitId = randomUUID() + (rest.length && wanted?.rest !== "merge" ? PARTIAL_SPLIT : "");
     const soundIds: string[] = [];
     for (const { stemName, audio } of write) {
       const soundId = randomUUID();
@@ -2377,6 +2380,7 @@ export class MirliService {
         source: source.source,
         client: source.client,
         parent_id: source.id,
+        split_id: splitId,
       };
       this.db.insertSound(sound, `${soundId}.wav`);
       soundIds.push(soundId);
@@ -2405,17 +2409,8 @@ export class MirliService {
     const [children] = this.db.listSounds({ parent_id: soundId, limit: 64 });
     const stems = children.filter((c) => separators.has(c.model));
 
-    // One set, not every set ever made. A sound separated twice — before this
-    // reuse existed, or with two different separators — has two full sets of
-    // children, and laying both out would give eight tracks of four stems.
-    // Keyed by name because that is what distinguishes "vocals" from "drums",
-    // keeping the newest of each.
-    const newest = new Map<string, (typeof stems)[number]>();
-    for (const stem of stems) {
-      const seen = newest.get(stem.name);
-      if (!seen || stem.created_at > seen.created_at) newest.set(stem.name, stem);
-    }
-    return [...newest.values()]
+    // One set, not every set ever made: the one the sound's page shows.
+    return currentStems(stems)
       .sort((a, b) => a.name.localeCompare(b.name))
       // The stem's own name is the parenthesised suffix the separation gave
       // it ("Take 3 (vocals)"), which is what a selection is matched against.

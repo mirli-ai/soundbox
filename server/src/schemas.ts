@@ -515,6 +515,8 @@ export interface Sound {
   source: Source;
   client?: string | null;
   parent_id?: string | null;
+  /** Shared by the stems one split wrote; null for anything else. */
+  split_id?: string | null;
   /** Served URL of generated cover art (`/artwork/<file>.png`), or null when
    *  none has been made. Only music sounds get one in the app, but nothing
    *  here restricts it — the restriction is a product decision, not a shape. */

@@ -31,11 +31,13 @@ export function registerStemMix(app: FastifyInstance, svc: MirliService): void {
     if (source === null) throw new HttpError(404, "Sound not found");
     const ids = [...new Set(listQuery((request.query as { ids?: string }).ids) ?? [])];
     if (ids.length === 0) throw new HttpError(400, "Name the stems to pack in 'ids'.");
+    // Built first: once the zip is open, only sending it deletes it.
+    const attachment = disposition(`${fileSafe(source.name, "sound")} stems.zip`);
     const { stream, size } = await zipStems(svc.stemFiles(source.id, ids), svc.config.paths.cache);
     return reply
       .header("Content-Type", "application/zip")
       .header("Content-Length", size)
-      .header("Content-Disposition", disposition(`${fileSafe(source.name, "sound")} stems.zip`))
+      .header("Content-Disposition", attachment)
       .send(stream);
   });
 }

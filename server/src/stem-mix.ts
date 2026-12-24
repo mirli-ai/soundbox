@@ -78,7 +78,9 @@ export function stemLabel(name: string): string {
 
 /** A name every file system takes. */
 export function fileSafe(name: string, fallback: string): string {
-  return name.replace(/[<>:"/\\|?*\u0000-\u001f]+/g, "_").replace(/[. ]+$/, "").trim().slice(0, 120) || fallback;
+  // Cut by code point, and no half of a pair: `encodeURIComponent` throws on one.
+  const safe = name.replace(/[<>:"/\\|?*\u0000-\u001f\p{Surrogate}]+/gu, "_");
+  return Array.from(safe).slice(0, 120).join("").replace(/[. ]+$/, "").trim() || fallback;
 }
 
 /** One zip name per stem; a second "vocals" becomes "vocals 2". */

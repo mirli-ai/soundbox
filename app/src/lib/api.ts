@@ -895,6 +895,8 @@ export interface Sound {
    *  normalise, reverse, gain, EQ, pitch/time-stretch), or null for an
    *  original generation. */
   parent_id?: string | null;
+  /** Shared by the stems one split wrote; absent on an older server. */
+  split_id?: string | null;
   /** Served URL of generated cover art (`/artwork/…png`), or null/absent.
    *  Only music tracks get one in the app. */
   artwork?: string | null;

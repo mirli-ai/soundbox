@@ -103,7 +103,8 @@ import {
   demoVoices,
 } from "./mock-demo";
 import { mockZip } from "./mock-zip";
-import { stemGains, stemLabel } from "./stems";
+import { currentStems, separatorIds, stemGains, stemLabel } from "./stems";
+import { PARTIAL_SPLIT } from "../../../server/src/stem-set";
 import { followPlacement } from "./reading-order";
 
 /**
@@ -857,6 +858,8 @@ export interface SeedSound {
   project_id?: string | null;
   /** The seed this was split or edited from. */
   parent_id?: string;
+  /** The split that wrote this seed stem. */
+  split_id?: string;
   /** The quality check's report, for a seed that should show the failed badge. */
   qa?: SoundQa;
 }
@@ -996,6 +999,7 @@ const plainSeedSounds: SeedSound[] = [
       favorite: false,
       hours_ago: 1.9,
       parent_id: "snd-split",
+      split_id: "split-seed",
     }),
   ),
 ];
@@ -1165,6 +1169,7 @@ const sounds: MockSound[] = seedSounds.map((s, i) => {
     client: s.client ?? null,
     voice_id: s.voice_id ?? null,
     parent_id: s.parent_id ?? null,
+    split_id: s.split_id ?? null,
     qa: s.qa ?? null,
     _shape: s.shape,
     _seed: seed,
@@ -2384,6 +2389,8 @@ async function runSeparateJob(
     emit(job);
   }
 
+  const dropped = selection?.rest !== "merge" && names.length < STEM_NAMES.length;
+  const splitId = nextId("split") + (dropped ? PARTIAL_SPLIT : "");
   const created: string[] = [];
   for (const [i, stemName] of names.entries()) {
     const seed = source._seed + i * 17;
@@ -2404,6 +2411,7 @@ async function runSeparateJob(
       tags: source.tags,
       name: `${source.name} (${stemName})`,
       parent_id: source.id,
+      split_id: splitId,
       _shape: source._shape,
       _seed: seed,
     };
@@ -3715,11 +3723,15 @@ export const mockApi: MirliApi = {
     // As the server does: a derived sound opens whole, and a sound that was
     // already split reuses its stems instead of being separated again.
     const split = separate && source.parent_id == null;
-    const existing = (): MockSound[] =>
-      sounds.filter((s) => s.parent_id === source.id && /\((vocals|drums|bass|other|rest)\)$/.test(s.name));
+    const existing = (): MockSound[] => {
+      const separators = separatorIds(models);
+      return currentStems(sounds.filter((s) => s.parent_id === source.id && separators.has(s.model))).sort(
+        (a, b) => a.name.localeCompare(b.name),
+      );
+    };
     const layOut = (): { sounds: string[]; story_id: string } => {
       const mixed = (levels ?? []).flatMap((l) => sounds.find((s) => s.id === l.sound_id) ?? []);
-      const lanes = mixed.length ? mixed : split && existing().length ? [...existing()].reverse() : [source];
+      const lanes = mixed.length ? mixed : split && existing().length ? existing() : [source];
       const now = new Date().toISOString();
       const story: Story = {
         id: nextId("story"), title: source.name, created_at: now, updated_at: now,

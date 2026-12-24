@@ -65,10 +65,16 @@ per stem. Volume, mute and solo do not change these files.
 To carry on in the studio, click **Open stems in Studio**. Each stem gets its
 own track, with the volume, mute and solo you set.
 
-If you split a track more than once, **Stems** shows the latest split and the
-earlier stems are listed under **Versions**. Stems split before Mirli kept
+If you split a track more than once, **Stems** shows the latest split that
+covers the whole track: one that kept every stem, or merged the rest into one.
+Other stems are listed under **Versions**, including those from a later split
+that threw some away. Stems split before Mirli kept
 their original levels were each evened to the same loudness, so quiet parts
 play too loud. Split the track again to fix that.
+
+Long tracks are heavy. Playing loads every stem into memory, about 110 MB per
+stem for each 5 minutes of stereo. **Save this mix** can take a minute or more
+for a track of a few minutes, and Mirli answers nothing else until it is done.
 
 ## What's next
 

@@ -32,6 +32,7 @@ The sound endpoints return this object:
 | `source` | string | Where the request came from: `app`, `api` or `mcp` |
 | `client` | string or null | The MCP client name and version, when an agent made it |
 | `parent_id` | string or null | The sound it was derived from (a stem, an edit, a split half) |
+| `split_id` | string or null | Shared by the stems one split wrote. Ends in `:part` if that split threw stems away |
 | `artwork` | string or null | URL of its cover art, `/artwork/<FILE>.png` |
 | `voice_id` | string or null | The saved voice that read it, when exactly one did |
 | `qa` | object or null | The automatic quality check. See [Quality check](#quality-check). Null for sounds it never ran on |
@@ -272,6 +273,10 @@ A successful response is `201 Created` with the new
 Renders a balance of a sound's stems to a new sound, whose `parent_id` points
 at the original. The mix is not normalised: with every stem at 0 dB it is the
 sum of the stems. If the sum would clip, the whole mix is turned down.
+
+The mix is rendered during the request, and the server answers nothing else
+until it is written. For a track of a few minutes this can take a minute or
+more.
 
 | Name | Type | Required | Description |
 |---|---|---|---|

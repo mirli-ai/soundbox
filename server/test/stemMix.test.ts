@@ -119,6 +119,14 @@ describe("a split", () => {
   });
 });
 
+describe("which split is current", () => {
+  it("is recorded on every stem of one split", () => {
+    const ids = new Set(Object.values(stems).map((s) => s.split_id));
+    expect(ids.size).toBe(1);
+    expect([...ids][0]).toEqual(expect.any(String));
+  });
+});
+
 describe("saving a mix", () => {
   it("at unity is the sum of the stems, and so the track they came from", async () => {
     const res = await saveMix(Object.values(stems).map((s) => ({ sound_id: s.id })));
@@ -202,6 +210,16 @@ describe("downloading the stems", () => {
     });
   });
 
+  it("takes a source name an emoji straddles the length limit of", async () => {
+    const id = source.id;
+    const rename = (name: string) => app.inject({ method: "PATCH", url: `/api/sounds/${id}`, payload: { name } });
+    await rename(`${"x".repeat(119)}\u{1F3B5}`);
+    const res = await app.inject({ url: `/api/sounds/${id}/stems.zip?ids=${stems.bass.id}` });
+    await rename("Song");
+    expect(res.statusCode).toBe(200);
+    expect(res.headers["content-disposition"]).toContain(`${"x".repeat(119)}%F0%9F%8E%B5%20stems.zip`);
+  });
+
   it("only packs stems of this sound", async () => {
     const res = await app.inject({ url: `/api/sounds/${source.id}/stems.zip?ids=${source.id}` });
     expect(res.statusCode).toBe(400);
@@ -232,6 +250,25 @@ describe("opening the stems in the studio", () => {
       { gain_db: 3, muted: false, soloed: true },
       { gain_db: 0, muted: true, soloed: false },
     ]);
+  });
+});
+
+describe("after a split that threw stems away", () => {
+  it("still opens the whole set in the studio", async () => {
+    const split = await app.inject({
+      method: "POST",
+      url: "/api/separate",
+      payload: { model: SEPARATOR, source_sound_id: source.id, stems: { keep: ["vocals"], rest: "discard" } },
+    });
+    const [vocal] = (await finished(split.json().job_id)).result!.sounds as string[];
+    expect(svc.getSound(vocal)!.split_id).toMatch(/:part$/);
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/stories/from-sound",
+      payload: { sound_id: source.id, separate: true },
+    });
+    const { sounds } = (await finished(res.json().job_id)).result as { sounds: string[] };
+    expect([...sounds].sort()).toEqual(Object.values(stems).map((s) => s.id).sort());
   });
 });
 
