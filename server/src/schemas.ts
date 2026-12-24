@@ -518,6 +518,8 @@ export interface Sound {
   source: Source;
   client?: string | null;
   parent_id?: string | null;
+  /** Shared by the stems one split wrote; null for anything else. */
+  split_id?: string | null;
   /** Served URL of generated cover art (`/artwork/<file>.png`), or null when
    *  none has been made. Only music sounds get one in the app, but nothing
    *  here restricts it — the restriction is a product decision, not a shape. */
@@ -696,6 +698,25 @@ export const stemSelectionSchema = z.object({
 });
 
 export type StemSelectionRequest = z.infer<typeof stemSelectionSchema>;
+
+/** One stem in a balance: its fader, mute and solo, on the same scale as a
+ *  studio track's. See `stem-mix.ts`. */
+export const stemLevelSchema = z.object({
+  sound_id: z.string().min(1),
+  gain_db: z.number().min(-40).max(24).default(0),
+  muted: z.boolean().default(false),
+  soloed: z.boolean().default(false),
+});
+
+export type StemLevel = z.infer<typeof stemLevelSchema>;
+
+const stemLevels = z
+  .array(stemLevelSchema)
+  .min(1)
+  .max(32)
+  .refine((levels) => new Set(levels.map((l) => l.sound_id)).size === levels.length, "A stem is listed twice");
+
+export const stemMixSchema = z.object({ stems: stemLevels });
 
 export const generateRequestSchema = z.object({
   model: z.string(),
@@ -1304,6 +1325,9 @@ export const storyFromSoundSchema = z.object({
   model: z.string().nullish(),
   /** Which stems get a lane. Omit for all of them. */
   stems: stemSelectionSchema.nullish(),
+  /** Stems that already exist, one lane each with this fader, mute and solo.
+   *  Nothing is separated, and `stems` and `model` are ignored. */
+  levels: stemLevels.nullish(),
 });
 
 export const segmentSplitSchema = z.object({

@@ -63,7 +63,7 @@ import { LicenseChip } from "@/components/license-badge";
 import { PeakGlyph } from "@/components/peak-glyph";
 import { SoundTileArt } from "@/components/sound-card";
 import { SoundEditor, type SoundEditorHandle } from "@/components/sound-editor";
-import { StemGroup } from "@/components/stem-group";
+import { StemMixer } from "@/components/stem-mixer";
 import { StemPickerDialog } from "@/components/stem-picker";
 import { useVoice } from "@/components/voice-avatar";
 import { useJobStream } from "@/hooks/use-job-stream";
@@ -92,6 +92,7 @@ import {
   useUpdateSound,
 } from "@/lib/queries";
 import { recipeText } from "@/lib/recipe";
+import { currentStems, separatorIds, toStemLevels, type StemLevels } from "@/lib/stems";
 import { SiteCollectionHeader } from "@/components/site/site-tracks";
 import { cn } from "@/lib/utils";
 import type { Model, Sound, StemSelection } from "@/lib/api";
@@ -106,15 +107,6 @@ function kindLabel(sound: Sound, model: Model | undefined, isStem: boolean): str
   if (model?.category === "music") return sound.lyrics?.trim() ? "Song" : "Music";
   if (model?.category === "sfx") return "Sound effect";
   return "Sound";
-}
-
-/** Stems in the order a mixer lays them out, whatever order they were
- *  written in: the voice on top, the leftovers at the bottom. */
-const STEM_ORDER = ["vocals", "drums", "bass", "guitar", "piano", "other", "rest"];
-function stemRank(name: string): number {
-  const stem = /\(([^()]+)\)\s*$/.exec(name)?.[1]?.toLowerCase() ?? "";
-  const at = STEM_ORDER.indexOf(stem);
-  return at === -1 ? STEM_ORDER.length : at;
 }
 
 /** The cover: generated art, or the voice's avatar for a read, or the sound's
@@ -358,23 +350,19 @@ function SoundDetail() {
   // Separation is only offered when something can actually do it; without a
   // separator installed, "open in the studio" still works, just as one track.
   const sepModel = models?.find((m) => m.task === "sep");
-  const sepIds = useMemo(
-    () => new Set([...(models ?? []).filter((m) => m.task === "sep").map((m) => m.id), "mirli-stereo"]),
-    [models],
-  );
+  const sepIds = useMemo(() => separatorIds(models), [models]);
   // A sound's children are its stems and its edits. A stem is what a
-  // separator wrote; everything else derived from this sound is a version.
+  // separator wrote; everything else derived from this sound is a version,
+  // and so is a stem a later split replaced.
   const stems = useMemo(
-    () =>
-      (children?.items ?? [])
-        .filter((s) => sepIds.has(s.model))
-        .sort((a, b) => stemRank(a.name) - stemRank(b.name)),
+    () => currentStems((children?.items ?? []).filter((s) => sepIds.has(s.model))),
     [children, sepIds],
   );
   const versions = useMemo(
-    () => (children?.items ?? []).filter((s) => !sepIds.has(s.model)),
-    [children, sepIds],
+    () => (children?.items ?? []).filter((s) => !stems.includes(s)),
+    [children, stems],
   );
+  const [levels, setLevels] = useState<StemLevels>({});
 
   // The split or hand-off finishing: go to the studio, or show the stems.
   useEffect(() => {
@@ -410,11 +398,13 @@ function SoundDetail() {
   }, [job, work]);
 
   /** Put this sound in the studio: whole on one track, or (with `asStems`)
-   *  a lane per stem. The server reuses stems that already exist. */
+   *  a lane per stem. Stems already on the page go as they are, with their
+   *  volume, mute and solo, unless `selection` asks for a split of its own. */
   function startOpen(asStems: boolean, selection: StemSelection | null = null) {
     if (!id) return;
+    const mixed = asStems && !selection && stems.length ? toStemLevels(stems, levels) : null;
     openInStudio.mutate(
-      { soundId: id, separate: asStems, stems: selection },
+      { soundId: id, separate: asStems, stems: selection, levels: mixed },
       { onSuccess: ({ job_id }) => setWork({ jobId: job_id, kind: asStems ? "split-open" : "open" }) },
     );
   }
@@ -770,16 +760,9 @@ function SoundDetail() {
             {(stems.length > 0 || splitting) && (
               <section ref={stemsRef} aria-labelledby="stems" className="scroll-mt-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h2 id="stems" className="font-heading text-lg font-semibold tracking-tight">
-                      Stems
-                    </h2>
-                    <p className="text-muted-foreground text-sm">
-                      {stems.length
-                        ? can.browser_only ? "Play the stems together or mute individual parts." : "Play them together, mute any of them, or take them to the studio."
-                        : "Pulling the track apart."}
-                    </p>
-                  </div>
+                  <h2 id="stems" className="font-heading text-lg font-semibold tracking-tight">
+                    Stems
+                  </h2>
                   {!can.browser_only && stems.length > 0 && (
                     <Button disabled={busy} onClick={() => startOpen(true)}>
                       {work?.kind === "split-open" ? (
@@ -805,7 +788,17 @@ function SoundDetail() {
                     <Progress value={percent} className="mt-2 h-1" />
                   </div>
                 )}
-                {stems.length > 0 && <StemGroup sourceId={sound.id} stems={stems} className="mt-3" />}
+                {stems.length > 0 && (
+                  <StemMixer
+                    key={stems.map((s) => s.id).join()}
+                    source={sound}
+                    stems={stems}
+                    levels={levels}
+                    onLevelsChange={setLevels}
+                    canSave={!can.browser_only}
+                    className="mt-3"
+                  />
+                )}
               </section>
             )}
 

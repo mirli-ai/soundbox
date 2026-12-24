@@ -136,6 +136,7 @@ import type {
   SoundPage,
   SpeakRequest,
   SpeakStreamRequest,
+  StemLevel,
   Story,
   StoryBuilder,
   StorySegment,
@@ -163,6 +164,8 @@ import {
   stemKey,
   type StemSelection,
 } from "./stems.js";
+import { audibleLevels, mixStems } from "./stem-mix.js";
+import { currentStems, PARTIAL_SPLIT } from "./stem-set.js";
 import { StoryHub } from "./story-hub.js";
 import { McpTelemetry } from "./telemetry.js";
 import { UpdateChecker } from "./updateCheck.js";
@@ -2464,19 +2467,22 @@ export class MirliService {
 
     handle.progress(0.95, "Writing stems", "encoding");
 
+    // One id for the whole split, marked when stems were thrown away.
+    const splitId = randomUUID() + (rest.length && wanted?.rest !== "merge" ? PARTIAL_SPLIT : "");
     const soundIds: string[] = [];
     for (const { stemName, audio } of write) {
       const soundId = randomUUID();
       const path = join(this.config.paths.sounds, `${soundId}.wav`);
-      const settings = this.config.settings;
       const { sizeBytes, durationS, peaks, channels } = dsp.processAndWrite(
         audio.audio,
         audio.sampleRate,
         path,
         // Stems are already normalized/trimmed as part of the source — don't
         // re-trim silence out of a stem that's legitimately silent for long
-        // stretches (e.g. "vocals" on an instrumental section).
-        { trim: false, normalizeLufs: settings.normalize_lufs },
+        // stretches (e.g. "vocals" on an instrumental section), and don't
+        // level each one on its own: that lifts a quiet part to the loudness
+        // of a loud one, and the stems no longer add up to the track.
+        { trim: false, normalizeLufs: null },
       );
 
       const sound: Sound = {
@@ -2501,6 +2507,7 @@ export class MirliService {
         source: source.source,
         client: source.client,
         parent_id: source.id,
+        split_id: splitId,
       };
       this.db.insertSound(sound, `${soundId}.wav`);
       soundIds.push(soundId);
@@ -2529,21 +2536,54 @@ export class MirliService {
     const [children] = this.db.listSounds({ parent_id: soundId, limit: 64 });
     const stems = children.filter((c) => separators.has(c.model));
 
-    // One set, not every set ever made. A sound separated twice — before this
-    // reuse existed, or with two different separators — has two full sets of
-    // children, and laying both out would give eight tracks of four stems.
-    // Keyed by name because that is what distinguishes "vocals" from "drums",
-    // keeping the newest of each.
-    const newest = new Map<string, (typeof stems)[number]>();
-    for (const stem of stems) {
-      const seen = newest.get(stem.name);
-      if (!seen || stem.created_at > seen.created_at) newest.set(stem.name, stem);
-    }
-    return [...newest.values()]
+    // One set, not every set ever made: the one the sound's page shows.
+    return currentStems(stems)
       .sort((a, b) => a.name.localeCompare(b.name))
       // The stem's own name is the parenthesised suffix the separation gave
       // it ("Take 3 (vocals)"), which is what a selection is matched against.
       .map((c) => ({ id: c.id, stemName: /\(([^()]*)\)\s*$/.exec(c.name)?.[1] ?? c.name }));
+  }
+
+  /**
+   * The files behind a sound's stems, in the order asked for. Throws when one
+   * is not a stem of this sound, so a request cannot mix or pack anything else.
+   */
+  stemFiles(soundId: string, stemIds: readonly string[]): { id: string; name: string; path: string }[] {
+    return stemIds.map((id) => {
+      const stem = this.db.getSound(id);
+      if (stem === null || stem.parent_id !== soundId) {
+        throw new ModelError(`Sound '${id}' is not a stem of this sound.`);
+      }
+      const path = this.absolutePath(id);
+      if (path === null || !existsSync(path)) throw new ModelError(`${stem.name} has no file on disk.`);
+      return { id, name: stem.name, path };
+    });
+  }
+
+  /** Render a balance of a sound's stems to a new sound made from it. Null
+   *  when the source does not exist. See ./stem-mix.ts. */
+  saveStemMix(soundId: string, levels: StemLevel[]): Sound | null {
+    const source = this.db.getSound(soundId);
+    if (source === null) return null;
+    const files = new Map(this.stemFiles(soundId, levels.map((l) => l.sound_id)).map((f) => [f.id, f.path]));
+    const audible = audibleLevels(levels);
+    if (audible.length === 0) throw new ModelError("Every stem is muted.");
+    const { audio, sampleRate } = mixStems(
+      audible.map((l) => ({ path: files.get(l.sound_id)!, gain_db: l.gain_db })),
+    );
+    return this.writeSound(audio, sampleRate, {
+      model: "mix",
+      prompt: source.prompt,
+      name: `${source.name} (mix)`,
+      seed: null,
+      steps: null,
+      cfg: null,
+      projectId: source.effective_project_id ?? null,
+      parentId: source.id,
+      trim: false,
+      // The level is part of the balance someone set.
+      normalize: false,
+    });
   }
 
   /* ----------------------------------------------------------- transcribe */
@@ -2685,17 +2725,25 @@ export class MirliService {
    */
   submitStoryFromSound(
     soundId: string,
-    options: { separate?: boolean; model?: string | null; stems?: StemSelection | null } = {},
+    options: {
+      separate?: boolean;
+      model?: string | null;
+      stems?: StemSelection | null;
+      /** Stems that already exist, laid out with this balance. */
+      levels?: StemLevel[] | null;
+    } = {},
   ): Job {
     const source = this.db.getSound(soundId);
     if (source === null) throw new ModelError(`Sound '${soundId}' not found.`);
+    const levels = options.levels?.length ? options.levels : null;
+    if (levels) this.stemFiles(soundId, levels.map((l) => l.sound_id));
 
     // A sound derived from another — a stem, a split half, an edit — has
     // already been taken apart as far as it goes. Asking a separator to split
     // a vocal stem out of a vocal stem produces four near-identical files and
     // no information, so this quietly opens it whole instead of refusing: the
     // user asked to work with it, and that part still makes sense.
-    const separate = (options.separate ?? false) && source.parent_id == null;
+    const separate = levels === null && (options.separate ?? false) && source.parent_id == null;
 
     // An explicitly named model is checked now, so a wrong id fails on the
     // click. Choosing one automatically needs the async catalogue, so it
@@ -2711,7 +2759,7 @@ export class MirliService {
       "separate",
       { source_sound_id: soundId, model: options.model ?? undefined, open_in_studio: true },
       async (handle) => {
-        let ids = [soundId];
+        let ids = levels?.map((l) => l.sound_id) ?? [soundId];
         if (separate) {
           // Splitting the same sound twice would double its stems in the
           // library for no gain — separation is deterministic enough that the
@@ -2759,6 +2807,9 @@ export class MirliService {
             sound_id: id,
             durationS: sound?.duration_s ?? null,
           });
+        });
+        levels?.forEach(({ gain_db, muted, soloed }, lane) => {
+          this.updateTrack(story.id, lane, { gain_db, muted, soloed });
         });
         return { story_id: story.id, sounds: ids };
       },

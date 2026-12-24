@@ -102,6 +102,9 @@ import {
   demoTracks,
   demoVoices,
 } from "./mock-demo";
+import { mockZip } from "./mock-zip";
+import { currentStems, separatorIds, stemGains, stemLabel } from "./stems";
+import { PARTIAL_SPLIT } from "../../../server/src/stem-set";
 import { followPlacement } from "./reading-order";
 
 /**
@@ -856,6 +859,10 @@ export interface SeedSound {
   lyrics?: string;
   voice_id?: string;
   project_id?: string | null;
+  /** The seed this was split or edited from. */
+  parent_id?: string;
+  /** The split that wrote this seed stem. */
+  split_id?: string;
   /** The quality check's report, for a seed that should show the failed badge. */
   qa?: SoundQa;
 }
@@ -984,6 +991,33 @@ const plainSeedSounds: SeedSound[] = [
     lyrics:
       "[verse]\nPaper lanterns on the water\nCarry what we could not say\nEvery light a little letter\nDrifting slowly out of frame\n\n[chorus]\nLet them go, let them glow\nLet the river take them home\nWhat we were, what we know\nFloating out where the dark is slow\n\n[verse]\nMorning finds the banks are empty\nJust the reeds and one grey bird\nBut I can hear it, low and steady\nEvery word I never heard",
   },
+  // A track that is already split, so its page opens on the stem mixer.
+  {
+    id: "snd-split",
+    name: "Harbour Lights",
+    prompt: "slow synth pop, warm bass, brushed drums, airy female vocal, 88 BPM",
+    tags: ["synth pop"],
+    model: "audiocpp-ace-step",
+    duration_s: 12,
+    shape: "tonal",
+    favorite: false,
+    hours_ago: 2,
+  },
+  ...(["vocals", "drums", "bass", "other"] as const).map(
+    (stem): SeedSound => ({
+      id: `snd-split-${stem}`,
+      name: `Harbour Lights (${stem})`,
+      prompt: "slow synth pop, warm bass, brushed drums, airy female vocal, 88 BPM",
+      tags: ["synth pop"],
+      model: "audiocpp-htdemucs",
+      duration_s: 12,
+      shape: stem === "drums" ? "burst" : "tonal",
+      favorite: false,
+      hours_ago: 1.9,
+      parent_id: "snd-split",
+      split_id: "split-seed",
+    }),
+  ),
 ];
 
 const seedSounds: SeedSound[] = DEMO ? demoSounds : plainSeedSounds;
@@ -1150,6 +1184,8 @@ const sounds: MockSound[] = seedSounds.map((s, i) => {
     source: s.source ?? "app",
     client: s.client ?? null,
     voice_id: s.voice_id ?? null,
+    parent_id: s.parent_id ?? null,
+    split_id: s.split_id ?? null,
     qa: s.qa ?? null,
     _shape: s.shape,
     _seed: seed,
@@ -2370,12 +2406,17 @@ async function runSeparateJob(
     emit(job);
   }
 
+  const dropped = selection?.rest !== "merge" && names.length < STEM_NAMES.length;
+  const splitId = nextId("split") + (dropped ? PARTIAL_SPLIT : "");
   const created: string[] = [];
   for (const [i, stemName] of names.entries()) {
     const seed = source._seed + i * 17;
     const peaks = synthPeaks(seed, source._shape);
     const id = nextId("snd");
-    const file = await renderBlobUrl(Math.min(source.duration_s, 6), peaks, source._shape, seed);
+    // The source's whole length, as a real stem has: they play as one track.
+    const file = await renderBlobUrl(
+      source.duration_s, peaks, source._shape, seed, source.duration_s > 15 ? 8000 : 44100,
+    );
     const stem: MockSound = {
       ...source,
       id,
@@ -2387,6 +2428,7 @@ async function runSeparateJob(
       tags: source.tags,
       name: `${source.name} (${stemName})`,
       parent_id: source.id,
+      split_id: splitId,
       _shape: source._shape,
       _seed: seed,
     };
@@ -3249,6 +3291,54 @@ export const mockApi: MirliApi = {
     return { ...edited };
   },
 
+  async saveStemMix(soundId, stems): Promise<Sound> {
+    await ensureAudio();
+    const source = sounds.find((s) => s.id === soundId);
+    if (!source) throw new Error(`Unknown sound ${soundId}`);
+    const gains = stemGains(stems);
+    let out = new Float32Array(0);
+    let rate = source.sample_rate;
+    for (const [id, gain] of gains) {
+      const stem = sounds.find((s) => s.id === id);
+      if (!stem || gain === 0) continue;
+      const { samples, sampleRate } = await decodeMono(stem.file);
+      if (samples.length > out.length) {
+        const longer = new Float32Array(samples.length);
+        longer.set(out);
+        out = longer;
+      }
+      rate = sampleRate;
+      for (let i = 0; i < samples.length; i++) out[i] += samples[i] * gain;
+    }
+    if (!out.length) throw new Error("Every stem is muted.");
+    const peak = out.reduce((max, v) => Math.max(max, Math.abs(v)), 0);
+    if (peak > 1) out = out.map((v) => (v * 0.9885) / peak);
+    const mix: MockSound = {
+      ...source,
+      id: nextId("snd"),
+      created_at: new Date().toISOString(),
+      model: "mix",
+      duration_s: out.length / rate,
+      sample_rate: rate,
+      channels: 1,
+      file: URL.createObjectURL(encodeMonoWav(out, rate)),
+      peaks: computePeaksFromSamples(out),
+      favorite: false,
+      tags: [],
+      name: `${source.name} (mix)`,
+      size_bytes: out.length * 2 + 44,
+      parent_id: source.id,
+    };
+    sounds.unshift(mix);
+    return { ...mix };
+  },
+
+  async downloadStems(_soundId, stemIds): Promise<Blob> {
+    await ensureAudio();
+    const stems = stemIds.flatMap((id) => sounds.find((s) => s.id === id) ?? []);
+    return mockZip(stems.map((s) => ({ name: `${stemLabel(s)}.wav`, url: s.file })));
+  },
+
   /* ------------------------------------------------------------- history */
 
   async listConversations(limit = 50): Promise<Conversation[]> {
@@ -3656,17 +3746,22 @@ export const mockApi: MirliApi = {
     return [{ ...segment }, { ...tail }];
   },
 
-  async storyFromSound(soundId, separate = false, stems = null): Promise<JobRef> {
+  async storyFromSound(soundId, separate = false, stems = null, levels = null): Promise<JobRef> {
     await wait(80);
     const source = sounds.find((s) => s.id === soundId);
     if (!source) throw new Error(`Unknown sound ${soundId}`);
     // As the server does: a derived sound opens whole, and a sound that was
     // already split reuses its stems instead of being separated again.
     const split = separate && source.parent_id == null;
-    const existing = (): MockSound[] =>
-      sounds.filter((s) => s.parent_id === source.id && /\((vocals|drums|bass|other|rest)\)$/.test(s.name));
+    const existing = (): MockSound[] => {
+      const separators = separatorIds(models);
+      return currentStems(sounds.filter((s) => s.parent_id === source.id && separators.has(s.model))).sort(
+        (a, b) => a.name.localeCompare(b.name),
+      );
+    };
     const layOut = (): { sounds: string[]; story_id: string } => {
-      const lanes = split && existing().length ? [...existing()].reverse() : [source];
+      const mixed = (levels ?? []).flatMap((l) => sounds.find((s) => s.id === l.sound_id) ?? []);
+      const lanes = mixed.length ? mixed : split && existing().length ? existing() : [source];
       const now = new Date().toISOString();
       const story: Story = {
         id: nextId("story"), title: source.name, created_at: now, updated_at: now,
@@ -3685,6 +3780,9 @@ export const mockApi: MirliApi = {
           muted: false, gain_db: 0,
           created_at: now, updated_at: now,
         });
+      });
+      levels?.forEach(({ gain_db, muted, soloed }, lane) => {
+        tracks.push({ story_id: story.id, track_index: lane, name: null, gain_db, muted, soloed, devices: [] });
       });
       return { sounds: lanes.map((l) => l.id), story_id: story.id };
     };
