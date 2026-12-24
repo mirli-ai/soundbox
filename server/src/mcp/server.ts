@@ -429,6 +429,16 @@ export const MCP_TOOLS: McpToolInfo[] = [
     calls: 0,
   },
   {
+    name: "mirli.repair_sound",
+    title: "Repair clipping and clicks",
+    description:
+      "Rebuild clipped peaks and remove clicks in a library sound, without " +
+      "generating it again. Saves the repaired version as a new sound beside " +
+      "the original and runs the quality check on it. Use it when `quality` " +
+      "says a sound you want to keep is clipped or has clicks.",
+    calls: 0,
+  },
+  {
     name: "mirli.list_models",
     title: "List sound models",
     description:
@@ -881,6 +891,7 @@ export const TOOL_ANNOTATIONS: Record<string, ToolAnnotations> = {
   "mirli.enhance_prompt": READ_ONLY,
   "mirli.generate": ADDS,
   "mirli.separate": ADDS,
+  "mirli.repair_sound": ADDS,
   "mirli.list_models": READ_ONLY,
   "mirli.list_sounds": READ_ONLY,
   "mirli.get_sound": READ_ONLY,
@@ -1616,6 +1627,30 @@ export function buildMcp(
         if (sound === null) throw new Error(`No sound with id ${sound_id}`);
         rec.setSounds([sound.id]);
         return json(toResult(svc, sound, await separatorIds(svc)));
+      }),
+  );
+
+  mcp.registerTool(
+    "mirli.repair_sound",
+    {
+      title: meta["mirli.repair_sound"].title ?? undefined,
+      annotations: TOOL_ANNOTATIONS["mirli.repair_sound"],
+      description: meta["mirli.repair_sound"].description,
+      inputSchema: {
+        sound_id: z.string(),
+        op: z
+          .enum(["repair", "declip", "declick"])
+          .default("repair")
+          .describe("`declip` rebuilds clipped peaks, `declick` removes clicks, `repair` does both."),
+      },
+    },
+    async ({ sound_id, op }, extra) =>
+      await track(extra, "mirli.repair_sound", { sound_id, op }, async (rec) => {
+        const svc = getService();
+        const sound = svc.editSound(sound_id, { op });
+        if (sound === null) throw new Error(`No sound with id ${sound_id}`);
+        rec.setSounds([sound.id]);
+        return json(toResult(svc, sound));
       }),
   );
 

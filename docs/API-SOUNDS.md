@@ -39,7 +39,7 @@ The sound endpoints return this object:
 ### Quality check
 
 Mirli checks every render from generate, speak, a story line and a voice
-conversion before saving it. It does not check imports, stems, splits or
+conversion, and every repair, before saving it. It does not check imports, stems, splits or
 mixes, so their `qa` is null, as it is for sounds made before the check.
 
 | Field | Type | Description |
@@ -242,13 +242,19 @@ new sound's `parent_id` points at it.
 | Name | Type | Required | Description |
 |---|---|---|---|
 | `<SOUND_ID>` | string | Yes | The sound to edit |
-| `op` | string | Yes | `trim`, `normalize`, `reverse`, `gain`, `highpass`, `lowpass`, `pitch` or `stretch` |
+| `op` | string | Yes | `trim`, `normalize`, `reverse`, `gain`, `highpass`, `lowpass`, `pitch`, `stretch`, `declip`, `declick` or `repair` |
 | `start_s`, `end_s` | number | For `trim` | The range to keep, in seconds |
 | `target_lufs` | number | For `normalize` | −40 to 0 |
 | `gain_db` | number | For `gain` | −40 to 24 |
 | `cutoff_hz` | number | For `highpass`, `lowpass` | Above 0, up to 20,000 |
 | `semitones` | number | For `pitch` | −24 to 24 |
 | `rate` | number | For `stretch` | Above 0.25, up to 4 |
+
+`declip` rebuilds clipped peaks, `declick` removes clicks, and `repair` does
+both. They hold the true peak at or below -1 dBTP, turning the whole sound down
+if the rebuilt peaks need the room, and the new sound's `qa` is a fresh
+[quality check](#quality-check). A clipped stretch longer than 12 ms, or a click
+longer than 0.5 ms, is left alone.
 
 This request keeps 0.2 s to 2.5 s of a sound:
 
@@ -263,6 +269,7 @@ A successful response is `201 Created` with the new
 
 | Status | Cause |
 |---|---|
+| `400` | The edit cannot be made, for example a repair that finds nothing to repair |
 | `404` | No sound has this id |
 
 ## Reveal a sound's file

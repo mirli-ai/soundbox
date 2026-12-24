@@ -942,7 +942,11 @@ export type SoundEditOp =
   | "highpass"
   | "lowpass"
   | "pitch"
-  | "stretch";
+  | "stretch"
+  | "declip"
+  | "declick"
+  /** Both of the above in one pass. */
+  | "repair";
 
 /** One non-destructive edit — always produces a new derived `Sound` rather
  *  than mutating the source. Only the fields the chosen `op` needs matter. */
