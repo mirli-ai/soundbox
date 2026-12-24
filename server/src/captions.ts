@@ -128,8 +128,30 @@ export function wrapCue(text: string, width = LINE): string {
     const mid = text.lastIndexOf(" ", Math.min(width, Math.ceil(text.length / 2) + 6));
     return mid > 0 ? `${text.slice(0, mid)}\n${text.slice(mid + 1)}` : text;
   }
+  const spaced = breakAtSpace(text, width);
+  if (spaced) return spaced;
   const [head = "", ...rest] = chop(text, Math.min(width, Math.ceil(columns(text) / 2) + 6));
   return `${head.trim()}\n${rest.join("").trim()}`;
+}
+
+/**
+ * Two rows broken at a space, for Korean and for text that mixes in a few wide
+ * characters. The most even break where both rows fit. When none does, the
+ * last one that fits the first row, unless a word is so long that the text is
+ * really unspaced (Japanese with one space in it): then null.
+ */
+function breakAtSpace(text: string, width: number): string | null {
+  const breaks = [...text.matchAll(/ /g)].map(({ index }) => {
+    const head = text.slice(0, index);
+    const rest = text.slice(index + 1);
+    return { text: `${head}\n${rest}`, head: columns(head), rest: columns(rest) };
+  });
+  const fitting = breaks.filter((b) => b.head <= width && b.rest <= width);
+  if (fitting.length > 0) {
+    return fitting.reduce((a, b) => (Math.max(b.head, b.rest) < Math.max(a.head, a.rest) ? b : a)).text;
+  }
+  if (text.split(" ").some((word) => columns(word) > width / 2)) return null;
+  return breaks.filter((b) => b.head <= width).at(-1)?.text ?? null;
 }
 
 /* -------------------------------------------------------------- formats */

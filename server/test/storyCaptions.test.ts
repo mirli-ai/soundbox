@@ -163,6 +163,89 @@ describe("caption text", () => {
   });
 });
 
+describe("wrapping text with wide characters", () => {
+  const words = (rows: string) => rows.split("\n").join(" ");
+
+  it("breaks Korean between words", () => {
+    for (const text of [
+      "우리는 내일 아침 일찍 기차를 타고 부산으로 여행을 떠날 예정입니다",
+      "저는 어제 친구들과 함께 도서관에서 열심히 공부했습니다 그리고 집에 갔어요",
+    ]) {
+      const wrapped = wrapCue(text);
+      expect(wrapped.split("\n")).toHaveLength(2);
+      expect(words(wrapped)).toBe(text);
+    }
+  });
+
+  it("breaks English with one CJK word between words", () => {
+    const text = "I really think 寿司 is something we should all be eating much more";
+    const wrapped = wrapCue(text);
+    expect(wrapped.split("\n")).toHaveLength(2);
+    expect(words(wrapped)).toBe(text);
+  });
+
+  it("still cuts unspaced text that has a space near the start", () => {
+    const rows = wrapCue(`はい ${"雨が降り始めたとき彼女はまだ駅にいた".repeat(2)}`).split("\n");
+    expect(rows).toHaveLength(2);
+    expect(rows[0]!.length).toBeGreaterThan(10);
+  });
+});
+
+describe("split lines", () => {
+  const half = (start_s: number, id: string, text = "", over: Partial<CaptionClip> = {}): CaptionClip =>
+    clip(text, start_s, 5, {
+      sound_id: id,
+      sound: { duration_s: 5, prompt: "line", model: "tts", parent_id: "take" },
+      ...over,
+    });
+  const words = (cues: { text: string }[]) => cues.map((c) => c.text.replace("\n", " ")).join(" ");
+
+  it("follows a second half that was moved later", () => {
+    const cues = storyCues([half(0, "a", LONG), half(8, "b")]);
+    expect(words(cues)).toBe(LONG);
+    expect(cues.every((c) => c.end_s <= 5 || c.start_s >= 8)).toBe(true);
+    expect(cues.at(-1)!.end_s).toBe(13);
+  });
+
+  it("drops the words of a muted half and keeps the other's", () => {
+    const whole = storyCues([half(0, "a", LONG), half(5, "b")]);
+    const headOnly = storyCues([half(0, "a", LONG)], true, { silent: [half(5, "b")] });
+    const tailOnly = storyCues([half(5, "b")], true, { silent: [half(0, "a", LONG)] });
+    expect(headOnly.at(-1)!.end_s).toBeLessThanOrEqual(5);
+    expect(headOnly[0]!.text).toBe(whole[0]!.text);
+    expect(words(headOnly)).not.toBe(LONG);
+    expect(tailOnly[0]!.start_s).toBeGreaterThanOrEqual(5);
+    expect(tailOnly.at(-1)!.text).toBe(whole.at(-1)!.text);
+    expect(words(tailOnly)).not.toContain("kettle");
+  });
+
+  it("finds halves of a half, and gives each copy of a line its own", () => {
+    const parentOf = (id: string) => (id === "a" ? "take" : null);
+    const sound = (parent_id: string) => ({ duration_s: 2.5, prompt: "line", model: "tts", parent_id });
+    const again = storyCues(
+      [
+        half(0, "aa", LONG, { duration_s: 2.5, sound: sound("a") }),
+        half(2.5, "ab", "", { duration_s: 2.5, sound: sound("a") }),
+        half(9, "b"),
+      ],
+      true,
+      { parentOf },
+    );
+    expect(words(again)).toBe(LONG);
+    expect(again.at(-1)!.end_s).toBe(14);
+    const copies = storyCues([half(0, "a", LONG), half(5, "b"), half(20, "a", LONG), half(25, "b")]);
+    expect(words(copies)).toBe(`${LONG} ${LONG}`);
+  });
+
+  it("keeps a short last cue's words when a crossfade covers it", () => {
+    const text = "The kettle had been singing for a while before anyone in the house noticed it at all. No.";
+    const cues = storyCues([clip(text, 0, 6), clip("Next.", 5.6, 2)]);
+    const first = cues.filter((c) => c.start_s < 5.6);
+    expect(words(first)).toBe(text);
+    expect(first.at(-1)!.end_s).toBe(5.6);
+  });
+});
+
 describe("a story's captions over HTTP and MCP", () => {
   let app: FastifyInstance;
   let client: Client;
@@ -240,7 +323,7 @@ describe("a story's captions over HTTP and MCP", () => {
     expect((await captions()).body).not.toContain("Lane one");
   });
 
-  it("runs a split line across both halves until they are pulled apart", async () => {
+  it("runs a split line across both halves, wherever the second one goes", async () => {
     const id = await add({ text: "One line, cut in two.", speaker: "Ada", start_s: 2 });
     const url = `/api/stories/${storyId}/segments`;
     const halves = (
@@ -248,6 +331,9 @@ describe("a story's captions over HTTP and MCP", () => {
     ).json();
     expect((await captions()).body).toContain("00:00:02,000 --> 00:00:06,000");
     await app.inject({ method: "PATCH", url: `${url}/${halves[1].id}`, payload: { start_s: 20 } });
+    // Most of the one cue is heard in the longer second half.
+    expect((await captions()).body).toContain("00:00:20,000 --> 00:00:22,500");
+    await app.inject({ method: "PATCH", url: `${url}/${halves[1].id}`, payload: { muted: true } });
     expect((await captions()).body).toContain("00:00:02,000 --> 00:00:03,500");
   });
 

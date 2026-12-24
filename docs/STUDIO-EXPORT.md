@@ -34,6 +34,12 @@ get overlapping cues.
 Each cue's time is worked out from its share of the line's text, not from word timings. On a trimmed clip, that also
 decides which words are left out, so check those cues against the audio.
 
+A split clip keeps all its text on the first half. Captions follow the second half if you move it later or mute it.
+Two limits:
+
+- If you trim a line and then split it, the words you trimmed off come back into its captions.
+- If you delete the second half, the whole text is timed over the first half.
+
 ## Delete a story
 
 > [!WARNING]

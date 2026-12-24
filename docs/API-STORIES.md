@@ -323,7 +323,8 @@ A successful response is `202 Accepted` with the job's id. The finished job's
 
 Returns the story's spoken lines as a caption file, timed to its export. Clips
 and lanes the export leaves out are left out here, and so are clips with no
-text. Cue times are estimated from each line's length and text.
+text. Cue times are estimated from each line's length and text. For what a split
+clip does, see [Export captions](./STUDIO-EXPORT.md#export-captions).
 
 | Name | Type | Required | Description |
 |---|---|---|---|
