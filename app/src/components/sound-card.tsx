@@ -8,6 +8,7 @@ import {
   BotIcon,
   DownloadIcon,
   ExpandIcon,
+  FileAudioIcon,
   RepeatIcon,
   FolderIcon,
   FolderOpenIcon,
@@ -45,6 +46,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { SoundExportDialog } from "@/components/sound-export-dialog";
 import { OpenInStudioDialog, StemPickerDialog } from "@/components/stem-picker";
 import { stockPortrait } from "@/lib/stock-voices";
 import { useVoice } from "@/components/voice-avatar";
@@ -179,6 +181,7 @@ export function SoundCard({
    *  onto lanes). */
   const [stemPicker, setStemPicker] = useState(false);
   const [studioDialog, setStudioDialog] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const qc = useQueryClient();
   // First available stem-separation model, if any — sep models aren't
   // model-per-sound configurable from here, so "split into stems" always
@@ -324,6 +327,8 @@ export function SoundCard({
       }}
     />
   );
+
+  const exportDialogEl = exporting && <SoundExportDialog sounds={[sound]} onClose={() => setExporting(false)} />;
 
   /** The library split: each stem kept becomes its own sound. */
   const stemDialog = sepModel && (
@@ -548,8 +553,8 @@ export function SoundCard({
                         description: "Install ffmpeg and it'll transcode automatically next time.",
                       });
                     }
-                  } catch {
-                    toast.error("Download failed");
+                  } catch (e) {
+                    toast.error("Download failed", { description: e instanceof Error ? e.message : undefined });
                   } finally {
                     setDownloading(false);
                   }
@@ -558,6 +563,12 @@ export function SoundCard({
                 <DownloadIcon />
                 Download
               </DropdownMenuItem>
+              {!can.browser_only && (
+                <DropdownMenuItem onSelect={() => setExporting(true)}>
+                  <FileAudioIcon />
+                  Export…
+                </DropdownMenuItem>
+              )}
               {can.reveal && (
                 <DropdownMenuItem onClick={() => reveal.mutate(sound.id)}>
                   <FolderOpenIcon />
@@ -814,6 +825,7 @@ export function SoundCard({
         </div>
         {stemDialog}
         {studioDialogEl}
+        {exportDialogEl}
       </li>
     );
   }
@@ -831,6 +843,7 @@ export function SoundCard({
         {row}
         {stemDialog}
         {studioDialogEl}
+        {exportDialogEl}
       </div>
     );
   }
@@ -848,6 +861,7 @@ export function SoundCard({
       {row}
       {stemDialog}
       {studioDialogEl}
+      {exportDialogEl}
     </Card>
   );
 }
