@@ -16,17 +16,16 @@ import { TryPrompt } from "@/components/site/try-prompt";
 
 import { useMemo, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
-import { ArrowRightIcon, AudioLinesIcon, DownloadIcon, LayoutGridIcon, LibraryIcon, SearchIcon } from "@/lib/icons";
+import { ArrowRightIcon, AudioLinesIcon, DownloadIcon, LayoutGridIcon, LibraryIcon } from "@/lib/icons";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { CollectionSearch, Stage, StageImage } from "./stage";
 import { CopyButton } from "@/components/docs-primitives";
 import { MarketingLink } from "@/components/marketing-link";
 import { SeoHead, breadcrumbJsonLd } from "@/components/seo-head";
 import { TakeChips } from "@/components/sfx/sample-list";
 import { SitePanel } from "@/components/site/site-frame";
 import {
-  SiteCollectionHeader,
   SiteDock,
   SitePlayButton,
   SiteRail,
@@ -39,12 +38,13 @@ import {
   type SiteTrack,
 } from "@/components/site/site-tracks";
 import { assetUrl } from "@/lib/asset-url";
-import { COVER_SIZE, coverCard, coverThumb } from "@/content/sfx/types";
+import { coverCard, coverThumb } from "@/content/sfx/types";
 import { formatBytes, formatDuration } from "@/lib/format";
 import { creatorHref } from "@/lib/marketing-links";
 import {
   LIBRARY_TRAIL,
   LICENCE_NAME,
+  LICENCE_PATH,
   getLibrarySub,
   libraryCategoryLabel,
   libraryCount,
@@ -194,12 +194,12 @@ function LibraryListBody({ category, sub }: { category: LibraryCategory; sub: Li
   const label = libraryCategoryLabel(category.category);
   const cover = libraryCover(category.category, sub.slug);
 
-  const rows = useMemo(() => {
-    const items = list.status === "ready" ? list.items : [];
-    const all = groupRows(items);
-    return needle ? all.filter((r) => r.takes.some((t) => haystack(t).includes(needle))) : all;
-  }, [list, needle]);
-  const groupCount = useMemo(() => (list.status === "ready" ? groupRows(list.items).length : 0), [list]);
+  const all = useMemo(() => list.status === "ready" ? groupRows(list.items) : [], [list]);
+  const rows = useMemo(() => needle
+    ? all.filter((r) => r.takes.some((t) => haystack(t).includes(needle)))
+    : all, [all, needle]);
+  const groupCount = all.length;
+  const count = libraryCount(category.category, list.status === "ready" ? list.items.length : sub.count);
   const visible = rows.slice(0, pages * PAGE);
 
   const queue = useMemo<SiteTrack[]>(
@@ -224,8 +224,8 @@ function LibraryListBody({ category, sub }: { category: LibraryCategory; sub: Li
       {audio.element}
       <SiteDock audio={audio} />
       <SeoHead
-        title={`${name} ${label.toLowerCase()} sound effects: ${libraryCount(category.category, sub.count)} to download | Mirli`}
-        description={`${libraryCount(category.category, sub.count)} of ${name.toLowerCase()} ${label.toLowerCase()} made with Mirli. Play each one with the prompt that made it and download the MP3.`}
+        title={`${name} ${label.toLowerCase()} sound effects: ${count} to download | Mirli`}
+        description={`${count} of ${name.toLowerCase()} ${label.toLowerCase()} made with Mirli. Play each one with the prompt that made it and download the MP3.`}
         path={libraryPath(category.category, sub.slug)}
         image={coverCard(cover)}
         imageAlt={`Cover art for Mirli's ${name.toLowerCase()} ${label.toLowerCase()} sounds`}
@@ -237,21 +237,11 @@ function LibraryListBody({ category, sub }: { category: LibraryCategory; sub: Li
         ]}
       />
 
-      <SiteCollectionHeader
-        tile={
-          <img
-            src={assetUrl(cover)}
-            alt=""
-            width={COVER_SIZE.width}
-            height={COVER_SIZE.height}
-            fetchPriority="high"
-            decoding="async"
-            className="size-full object-cover"
-          />
-        }
+      <Stage
+        tile={<StageImage src={cover} />}
         kicker={label}
         title={name}
-        log={`${libraryCount(category.category, sub.count)} · MP3 · ${LICENCE_NAME}`}
+        log={<>{count} · MP3 · <Link to={LICENCE_PATH} className="underline underline-offset-4">{LICENCE_NAME}</Link></>}
       >
         <SitePlayButton
           size="icon-lg"
@@ -262,23 +252,19 @@ function LibraryListBody({ category, sub }: { category: LibraryCategory; sub: Li
         <Button size="sm" asChild>
           <MarketingLink href={creatorHref("sfx", rows[0]?.takes[0]?.prompt)}>Generate your own</MarketingLink>
         </Button>
-      </SiteCollectionHeader>
+      </Stage>
 
-      <div className="relative mb-4">
-        <SearchIcon
-          className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
-          aria-hidden="true"
-        />
-        <Input
-          type="search"
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
+      <div className="mb-4">
+        <CollectionSearch
+          query={query}
+          onChange={(value) => {
+            if (audio.current) audio.close();
+            setQuery(value);
             setPages(1);
           }}
           placeholder={`Filter ${name.toLowerCase()}`}
-          aria-label={`Filter ${name}`}
-          className="pl-9"
+          label={`Filter ${name}`}
+          clear="Clear filter"
         />
       </div>
 
@@ -339,11 +325,9 @@ export function SfxLibraryListPage() {
       <SiteRailLayout>
         <SiteRail groups={railGroups(category, sub)} />
         <SitePanel>
-          <main className="min-w-0 px-4 pb-28 md:pb-12 lg:px-8">
-            <div className="mx-auto w-full max-w-5xl">
-              {/* Keyed so moving to a sibling starts at page one with an empty filter. */}
-              <LibraryListBody key={`${category.category}/${sub.slug}`} category={category} sub={sub} />
-            </div>
+          <main className="sfx-page sfx-detail">
+            {/* Keyed so moving to a sibling starts at page one with an empty filter. */}
+            <LibraryListBody key={`${category.category}/${sub.slug}`} category={category} sub={sub} />
           </main>
         </SitePanel>
       </SiteRailLayout>

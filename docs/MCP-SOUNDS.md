@@ -13,6 +13,8 @@ absolute `path` to a WAV on the server's machine, a `url` under `/files/`, and i
 | [`mirli.list_sounds`](#soundboxlist_sounds) | Search the library |
 | [`mirli.get_sound`](#soundboxget_sound) | Get one sound |
 | [`mirli.delete_sound`](#soundboxdelete_sound) | Move a sound to the trash |
+| [`mirli.list_export_presets`](#soundboxlist_export_presets) | List the export presets |
+| [`mirli.export_sounds`](#soundboxexport_sounds) | Write sounds to a folder in a preset's format |
 | [`mirli.list_trash`](#soundboxlist_trash) | List what is in the trash |
 | [`mirli.restore_from_trash`](#soundboxrestore_from_trash) | Bring a sound, session or audiobook back |
 | [`mirli.search_docs`](#soundboxsearch_docs) | Search Mirli's documentation |
@@ -161,6 +163,27 @@ Moves a sound to the trash. It leaves the library and is deleted for good, file 
 `Deleted <SOUND_ID>`; the sound still goes to the trash.
 
 **Errors:** `No sound with id <SOUND_ID>`, also when it is already in the trash.
+
+### `mirli.list_export_presets`
+
+Lists the [export presets](./EXPORT-PRESETS.md), built-in and custom. Takes no arguments.
+
+**Result:** an array of presets, each with its `id`, `name`, `format`, `sample_rate`, `bit_depth`, `channels`,
+`peak_db`, `naming`, `name_case` and `problem`, which says why this machine can't write the format or is `null`.
+
+### `mirli.export_sounds`
+
+Converts library sounds with a preset and writes them to one new folder with a `manifest.json`. The library's own files
+are untouched.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `sound_ids` | string[] | Yes | 1–500 sounds, in order |
+| `preset` | string | Yes | A preset's id, such as `godot` |
+
+**Result:** `folder`, `manifest_path` and `sounds`, each with its `id`, absolute `path` and `duration_s`.
+
+**Errors:** an unknown sound or preset, or a format that needs ffmpeg when it is missing.
 
 ### `mirli.list_trash`
 

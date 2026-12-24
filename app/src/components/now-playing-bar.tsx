@@ -433,8 +433,10 @@ function PlayerMenu({ sound }: { sound: Sound }) {
         </DropdownMenuItem>
         <DropdownMenuItem
           onClick={() => {
-            downloadSound(sound.file, sound.name, settings?.output_format).catch(() =>
-              toast.error("Could not download this sound"),
+            downloadSound(sound.file, sound.name, settings?.output_format).catch((e: unknown) =>
+              toast.error("Could not download this sound", {
+                description: e instanceof Error ? e.message : undefined,
+              }),
             );
           }}
         >

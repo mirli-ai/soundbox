@@ -49,7 +49,7 @@ export const VERSION: string = (
 export const DEFAULT_HOST = "127.0.0.1";
 export const DEFAULT_PORT = 17494;
 
-export type OutputFormat = "wav" | "mp3";
+export type OutputFormat = "wav" | "mp3" | "ogg" | "opus";
 export type DeviceChoice = "auto" | "cuda" | "mps" | "cpu";
 export type OtelSource = "env" | "settings" | "none";
 export type LlmMode = "off" | "managed" | "external";
