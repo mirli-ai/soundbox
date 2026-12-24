@@ -112,7 +112,7 @@ Every export folder has a `manifest.json` for an import script to read:
 ```
 
 `duration_s` and `frames` are the length of the audio written, before any padding a lossy codec adds. `bit_depth` is
-`null` for the lossy formats. Loop points are not in the manifest: library sounds don't have any.
+`null` for the lossy formats. Loop points are not exported, in the manifest or the files. To keep them, download the sound's WAV from the library.
 
 ## What's next
 
