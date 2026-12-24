@@ -26,6 +26,23 @@ Every edit saves a new version and leaves the original in your library.
 | **EQ** | Whole clip | Cuts rumble below a frequency, or hiss above one. |
 | **Pitch & speed** | Whole clip | Shifts the pitch without changing the length, or the speed without changing the pitch. |
 
+## Set loop points
+
+Loop points mark the part of a sound that repeats: in the player bar with
+**Repeat this sound** on, in a studio clip longer than the sound, and in game
+engines that read them from the WAV file.
+
+1. On the sound's full page or in its details panel, drag across the waveform to
+   select the part to repeat.
+2. In the **Selection** group, click **Set loop**. A line under the waveform
+   shows the loop, and **Loop** in the details gives its times.
+3. To remove it, in the **Whole clip** group, click **Clear loop**.
+
+Loop points do not change the audio. Setting them by hand does not smooth the
+join either; to get a seamless one, [generate a
+loop](./GENERATING-SFX.md#make-a-seamless-loop). Edited versions start without
+loop points.
+
 ## Split a track into stems
 
 Splitting separates a track into **stems**: vocals, drums, bass and other. Each

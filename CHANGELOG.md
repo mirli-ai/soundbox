@@ -26,6 +26,8 @@ to follow [Semantic Versioning](https://semver.org/).
 
 - Restored the Star on GitHub link in the website header on desktop and mobile.
 
+- Make seamless loops: a **Loop** setting for sound effects, `loop` in the API and `mirli.generate`, and loop points you can set from a waveform selection. Loops repeat in the player and in studio clips, and their WAV files carry the points for game engines.
+
 - Mirli Web offers optional Google Analytics for repeat visits and audio creation, with controls in Privacy.
 
 - Mirli Web remembers model terms in this browser and includes review outcomes in optional usage counts.

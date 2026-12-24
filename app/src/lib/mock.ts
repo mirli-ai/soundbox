@@ -2137,6 +2137,7 @@ async function runGenerateJob(job: Job, req: GenerateRequest) {
       tags: req.tags ?? [],
       name: `${req.prompt.split(",")[0].slice(0, 34)}${variations > 1 ? ` ${v + 1}` : ""}`,
       size_bytes: Math.round(req.duration_s * 44100 * 2),
+      loop_points: req.loop ? { start_s: 0, end_s: req.duration_s } : null,
       session_id: req.session_id ?? null,
       // Never set at generation time — inherited from the session instead,
       // same as the server. Explicit filing happens afterwards, from the
@@ -2963,6 +2964,9 @@ export const mockApi: MirliApi = {
   async generate(req): Promise<JobRef> {
     await wait(80);
     if (!req.prompt.trim()) throw new Error("Prompt must not be empty.");
+    if (req.loop && req.duration_s < 2) {
+      throw new Error(`A loop needs at least 2s; ${req.duration_s}s is a one-shot.`);
+    }
     // Same contract as the server: a stale or missing session id starts a
     // fresh session titled from the prompt, and the resolved id rides on the
     // job's request so the composer learns which session it is in.

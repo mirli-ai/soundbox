@@ -89,6 +89,10 @@ export function registerSounds(app: FastifyInstance, svc: MirliService): void {
       // "explicitly undefined" into the same value, hence the raw-body probe.
       project_id: hasKey(request.body, "project_id") ? parsed.project_id ?? null : UNSET,
     };
+    // First, because it can be refused, and then nothing else should change.
+    if (hasKey(request.body, "loop_points")) {
+      svc.setLoopPoints(request.params.sound_id, parsed.loop_points ?? null);
+    }
     const sound = svc.updateSound(request.params.sound_id, patch);
     if (sound === null) throw new HttpError(404, "Sound not found");
     return sound;

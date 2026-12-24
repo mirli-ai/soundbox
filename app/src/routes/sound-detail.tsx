@@ -75,6 +75,7 @@ import {
   formatHz,
   formatRelative,
 } from "@/lib/format";
+import { formatLoop } from "@/lib/loops";
 import {
   useCan,
   useDeleteSound,
@@ -536,6 +537,7 @@ function SoundDetail() {
         </FactGroup>
         <FactGroup title="Audio">
           <Fact label="Length" value={formatDuration(sound.duration_s)} />
+          <Fact label="Loop" value={formatLoop(sound.loop_points)} />
           <Fact
             label="Format"
             value={`${formatHz(sound.sample_rate)} ${sound.channels === 2 ? "stereo" : "mono"}`}

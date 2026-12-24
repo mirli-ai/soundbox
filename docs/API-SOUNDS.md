@@ -35,6 +35,7 @@ The sound endpoints return this object:
 | `artwork` | string or null | URL of its cover art, `/artwork/<FILE>.png` |
 | `voice_id` | string or null | The saved voice that read it, when exactly one did |
 | `qa` | object or null | The automatic quality check. See [Quality check](#quality-check). Null for sounds it never ran on |
+| `loop_points` | object or null | Where it repeats: `start_s` and `end_s`, in seconds. Playback jumps from `end_s` back to `start_s`. Null when it is not a loop |
 
 ### Quality check
 
@@ -148,7 +149,7 @@ A successful response is `200 OK` with the [sound object](#sound-object).
 
 `PATCH /api/sounds/<SOUND_ID>`
 
-Changes a sound's name, favourite flag, tags or project.
+Changes a sound's name, favourite flag, tags, project or loop points.
 
 | Name | Type | Required | Description |
 |---|---|---|---|
@@ -157,6 +158,7 @@ Changes a sound's name, favourite flag, tags or project.
 | `favorite` | boolean | No | Favourite flag |
 | `tags` | string[] | No | Replaces the tags |
 | `project_id` | string or null | No | The project to file it in. `null` takes it out; leaving the field out leaves the project unchanged |
+| `loop_points` | object or null | No | `{ start_s, end_s }` in seconds, at least 0.05 apart and inside the sound. `null` clears them; leaving the field out leaves them unchanged |
 
 This request renames a sound and marks it as a favourite:
 
@@ -169,8 +171,13 @@ curl -X PATCH "http://127.0.0.1:17494/api/sounds/<SOUND_ID>" \
 A successful response is `200 OK` with the updated
 [sound object](#sound-object).
 
+Loop points are also written into the WAV file as a `smpl` chunk after the
+audio, whose loop end is the last sample played, as the format defines it. A
+sound without loop points has no `smpl` chunk.
+
 | Status | Cause |
 |---|---|
+| `400` | `loop_points` are outside the sound or too close together |
 | `404` | No sound has this id |
 
 ## Delete a sound
