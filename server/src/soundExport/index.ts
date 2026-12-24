@@ -78,17 +78,35 @@ export function applyCase(name: string, style: PresetSettings["name_case"]): str
 }
 
 /** Names Windows keeps for devices, whatever the extension. */
-const RESERVED = /^(con|prn|aux|nul|com\d|lpt\d)$/i;
+const RESERVED = /^(con|prn|aux|nul|conin\$|conout\$|com[\d¹²³]|lpt[\d¹²³])$/i;
+
+/** Linux and macOS take 255 bytes of UTF-8 in a name. This leaves room for a
+ *  number, the extension and the `.<uuid>.part` suffix of an encode. */
+const MAX_STEM_BYTES = 180;
+const MAX_STEM_CHARS = 100;
+
+/** The start of `text` that fits both limits, never splitting a character. */
+function truncate(text: string): string {
+  let out = "";
+  let bytes = 0;
+  for (const ch of Array.from(text).slice(0, MAX_STEM_CHARS)) {
+    bytes += Buffer.byteLength(ch);
+    if (bytes > MAX_STEM_BYTES) break;
+    out += ch;
+  }
+  return out;
+}
 
 function safeStem(stem: string): string {
-  const clean = stem
-    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, " ")
-    .replace(/\s+/g, " ")
-    .slice(0, 100)
+  const spaced = stem
+    // With the u flag, \p{Surrogate} is only a half with no partner.
+    .replace(/[<>:"/\\|?*\u0000-\u001f]|\p{Surrogate}/gu, " ")
+    .replace(/\s+/g, " ");
+  const clean = truncate(spaced)
     // Windows drops trailing dots and spaces; a leading dot hides the file.
     .replace(/^[. ]+|[. ]+$/g, "");
   if (!clean) return "sound";
-  return RESERVED.test(clean.split(".")[0]!) ? `_${clean}` : clean;
+  return RESERVED.test(clean.split(".")[0]!.trimEnd()) ? `_${clean}` : clean;
 }
 
 /** One file name per sound, in order, no two alike on a disk that ignores case. */

@@ -70,7 +70,7 @@ Mobile, the name styles other than Godot's, and the −1 dBTP peak ceiling.
 | Sample rate | 22.05, 44.1 or 48 kHz. Opus is always 48 kHz |
 | Bit depth | 16 or 24. WAV only |
 | Channels | Original, mono or stereo |
-| Peak ceiling | In dBTP, −24 to 0, or empty for none. Louder sounds are turned down to it before encoding; quieter ones are left alone |
+| Peak ceiling | In dBTP, −24 to 0, or empty for none. Louder sounds are turned down to it before encoding; quieter ones are left alone. Encoding to OGG, Opus or MP3 can raise peaks again, so those files can exceed the ceiling |
 | Name style | As named, `snake_case`, `kebab-case` or `PascalCase` |
 | File name | `{name}`, `{index}` (01, 02…) and `{id}`, with any text around them, such as `sfx_{name}` |
 

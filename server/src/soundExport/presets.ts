@@ -20,6 +20,7 @@ import { join } from "node:path";
 import { z } from "zod";
 
 import { ModelError } from "../errors.js";
+import { getLogger } from "../logging.js";
 
 export const EXPORT_FORMATS = ["wav", "ogg", "opus", "mp3"] as const;
 export type SoundFormat = (typeof EXPORT_FORMATS)[number];
@@ -191,8 +192,20 @@ export class PresetStore {
     this.path = join(profileRoot, "export-presets.json");
   }
 
+  /** The built-ins, and the saved presets that can be read. A damaged file
+   *  must not take the built-ins with it. */
   list(): ExportPreset[] {
-    return [...BUILT_IN.map((p) => ({ ...p })), ...this.custom()];
+    let entries: unknown[] = [];
+    try {
+      entries = this.stored();
+    } catch (exc) {
+      getLogger("export-presets").warning((exc as Error).message);
+    }
+    const custom = entries.flatMap((entry) => {
+      const parsed = storedSchema.safeParse(entry);
+      return parsed.success ? [{ ...parsed.data, built_in: false, docs: null }] : [];
+    });
+    return [...BUILT_IN.map((p) => ({ ...p })), ...custom];
   }
 
   get(id: string): ExportPreset {
@@ -202,23 +215,25 @@ export class PresetStore {
   }
 
   create(name: string, settings: PresetSettings): ExportPreset {
+    const entries = this.stored();
     this.checkName(name, null);
-    const preset: ExportPreset = { ...settings, id: randomUUID(), name, built_in: false, docs: null };
-    this.write([...this.custom(), preset]);
-    return preset;
+    const id = randomUUID();
+    this.write([...entries, { ...settings, id, name }]);
+    return { ...settings, id, name, built_in: false, docs: null };
   }
 
   replace(id: string, name: string, settings: PresetSettings): ExportPreset {
+    const entries = this.stored();
     this.mustBeCustom(id);
     this.checkName(name, id);
-    const preset: ExportPreset = { ...settings, id, name, built_in: false, docs: null };
-    this.write(this.custom().map((p) => (p.id === id ? preset : p)));
-    return preset;
+    this.write(entries.map((e) => (idOf(e) === id ? { ...settings, id, name } : e)));
+    return { ...settings, id, name, built_in: false, docs: null };
   }
 
   delete(id: string): void {
+    const entries = this.stored();
     this.mustBeCustom(id);
-    this.write(this.custom().filter((p) => p.id !== id));
+    this.write(entries.filter((e) => idOf(e) !== id));
   }
 
   private mustBeCustom(id: string): void {
@@ -230,26 +245,26 @@ export class PresetStore {
     if (taken) throw new ModelError(`There is already a preset called ${name}.`);
   }
 
-  private custom(): ExportPreset[] {
+  /** The file's entries as written, including any this version can't use, so
+   *  that a save keeps them. Throws rather than answer an unreadable file with
+   *  an empty list, which the next save would write over it. */
+  private stored(): unknown[] {
     if (!existsSync(this.path)) return [];
     let raw: unknown;
     try {
       raw = JSON.parse(readFileSync(this.path, "utf-8"));
     } catch {
-      // Not an empty list: the next save would write over the user's presets.
-      throw new ModelError(`Could not read the saved presets in ${this.path}.`);
+      raw = null;
     }
     if (!Array.isArray(raw)) throw new ModelError(`Could not read the saved presets in ${this.path}.`);
-    return raw.flatMap((entry) => {
-      const parsed = storedSchema.safeParse(entry);
-      return parsed.success ? [{ ...parsed.data, built_in: false, docs: null }] : [];
-    });
+    return raw;
   }
 
-  private write(presets: ExportPreset[]): void {
-    const stored = presets.map(({ built_in: _b, docs: _d, ...rest }) => rest);
+  private write(entries: unknown[]): void {
     const tmp = `${this.path}.tmp`;
-    writeFileSync(tmp, JSON.stringify(stored, null, 2), "utf-8");
+    writeFileSync(tmp, JSON.stringify(entries, null, 2), "utf-8");
     renameSync(tmp, this.path);
   }
 }
+
+const idOf = (entry: unknown): unknown => (entry as { id?: unknown } | null)?.id;

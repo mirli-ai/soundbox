@@ -135,6 +135,37 @@ describe("file names", () => {
   });
 });
 
+describe("file names at the limits", () => {
+  const named = (...names: string[]): string[] =>
+    fileNames(names.map((name, i) => ({ id: String(i), name })), settings({ name_case: "keep" }));
+
+  it("cuts a long CJK name by bytes, leaving room for a number and the encode suffix", () => {
+    const long = "\u9580".repeat(100);
+    const files = named(long, long);
+    expect(files[0]).toBe(`${"\u9580".repeat(60)}.wav`);
+    expect(files[1]).toBe(`${"\u9580".repeat(60)}_2.wav`);
+    for (const file of files) expect(Buffer.byteLength(`${file}.${"0".repeat(36)}.part`)).toBeLessThanOrEqual(255);
+  });
+
+  it("never splits an emoji at the cut", () => {
+    const [kept, dropped, lone] = named(`${"a".repeat(99)}\u{1F600}`, `${"b".repeat(100)}\u{1F600}`, "c\ud83d");
+    expect(kept).toBe(`${"a".repeat(99)}\u{1F600}.wav`);
+    expect(dropped).toBe(`${"b".repeat(100)}.wav`);
+    expect(lone).toBe("c.wav");
+    for (const file of [kept!, dropped!, lone!]) expect(() => encodeURIComponent(file)).not.toThrow();
+  });
+
+  it("prefixes Windows device names, spaced or with superscript digits", () => {
+    expect(named("CON .x", "com\u00b9", "LPT\u00b3.take", "conin$", "Console")).toEqual([
+      "_CON .x.wav",
+      "_com\u00b9.wav",
+      "_LPT\u00b3.take.wav",
+      "_conin$.wav",
+      "Console.wav",
+    ]);
+  });
+});
+
 describe("ffmpeg", () => {
   it("is asked for by the formats that need it, and names a missing encoder", () => {
     expect(problemFrom("wav", null)).toBeNull();
@@ -217,6 +248,37 @@ describe("presets over HTTP", () => {
     const r = await send("POST", "/api/export-presets", { name: "New", format: "wav", sample_rate: 44100 });
     expect(r.statusCode).toBe(400);
     expect(readFileSync(path, "utf-8")).toBe("{ broken");
+  });
+
+  it("still offers and exports with the built-ins when the file is damaged", async () => {
+    const path = join(dataDir, "export-presets.json");
+    for (const damaged of ["{ broken", '{"not": "a list"}']) {
+      writeFileSync(path, damaged);
+      const list = await send("GET", "/api/export-presets");
+      expect(list.statusCode).toBe(200);
+      expect((list.json() as { id: string }[]).map((p) => p.id)).toContain("godot");
+      expect((await send("POST", "/api/sound-exports", { sound_ids: [wind], preset_id: "godot" })).statusCode).toBe(201);
+      const body = { name: "New", format: "wav", sample_rate: 44100 };
+      for (const r of [
+        await send("POST", "/api/export-presets", body),
+        await send("PUT", "/api/export-presets/mine", body),
+        await send("DELETE", "/api/export-presets/mine"),
+      ]) {
+        expect(r.statusCode).toBe(400);
+        expect(r.json().detail).toMatch(/Could not read/);
+      }
+      expect(readFileSync(path, "utf-8")).toBe(damaged);
+    }
+  });
+
+  it("keeps an entry it can't use when it saves", async () => {
+    const path = join(dataDir, "export-presets.json");
+    const unknown = { id: "later", name: "From a later version", format: "flac" };
+    writeFileSync(path, JSON.stringify([unknown]));
+    const { id } = (await send("POST", "/api/export-presets", { name: "New", format: "wav", sample_rate: 44100 })).json();
+    await send("PUT", `/api/export-presets/${id}`, { name: "Newer", format: "wav", sample_rate: 48000 });
+    await send("DELETE", `/api/export-presets/${id}`);
+    expect(JSON.parse(readFileSync(path, "utf-8"))).toEqual([unknown]);
   });
 });
 
@@ -325,6 +387,16 @@ describe("exporting", () => {
       expect(r.headers["content-disposition"]).toContain(`.${format}`);
       expect(r.rawPayload.subarray(0, 4).toString()).toBe("OggS");
     }
+  });
+});
+
+describe("deleting a sound", () => {
+  it("removes the OGG, Opus and MP3 copies made for downloads", async () => {
+    const cache = app.soundbox.config.paths.cache;
+    const copies = ["ogg", "opus", "mp3"].map((format) => join(cache, `${wind}.${format}`));
+    for (const copy of copies) writeFileSync(copy, "copy");
+    expect(await app.soundbox.deleteSound(wind)).toBe(true);
+    expect(copies.filter((copy) => existsSync(copy))).toEqual([]);
   });
 });
 
