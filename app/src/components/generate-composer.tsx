@@ -47,6 +47,7 @@ import {
   TagIcon,
   Undo2Icon,
   UserRoundIcon,
+  RepeatIcon,
 } from "@/lib/icons";
 
 import { Button } from "@/components/ui/button";
@@ -74,6 +75,7 @@ import { formatDuration } from "@/lib/format";
 import type { Job, Model, Project, Voice } from "@/lib/api";
 import type { ComposerBlocker } from "@/lib/composer-blocker";
 import { NOT_READY } from "@/lib/model-ready";
+import { canLoop } from "@/lib/loops";
 import { clampDuration, type ComposerSettings } from "@/lib/session-store";
 import { cn } from "@/lib/utils";
 import { NewProjectRow } from "@/components/new-project-row";
@@ -883,6 +885,19 @@ export function GenerateComposer({
             </p>
           </PopoverContent>
         </Popover>
+
+        {/* --------------------------------------------------------- loop */}
+        {canLoop(settings, model) && (
+          <Pill
+            icon={RepeatIcon}
+            label="Loop"
+            value={settings.loop ? "Seamless loop" : "No loop"}
+            active={settings.loop}
+            aria-pressed={settings.loop}
+            ariaLabel="Seamless loop"
+            onClick={() => onChange({ loop: !settings.loop })}
+          />
+        )}
           </>
         )}
 

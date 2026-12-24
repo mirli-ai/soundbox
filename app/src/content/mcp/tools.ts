@@ -106,6 +106,7 @@ export const MCP_TOOLS: McpToolDoc[] = [
       { name: "negative_prompt", type: "string", note: "Ignored by models that lack it." },
       { name: "seed", type: "integer", note: "For reproducibility." },
       { name: "variations", type: "integer", note: "1–4 takes of the same idea, default 1." },
+      { name: "loop", type: "boolean", note: "Make a seamless loop: rain, wind, room tone. Needs duration_s of at least 2." },
       { name: "tags", type: "string[]", note: "Library tags." },
       {
         name: "lyrics",
@@ -192,12 +193,41 @@ export const MCP_TOOLS: McpToolDoc[] = [
     ],
   },
   {
+    name: "mirli.repair_sound",
+    title: "Repair clipping and clicks",
+    blurb:
+      "Rebuilds clipped peaks and removes clicks without generating the sound again. The repaired version is checked and saved as a new sound beside the original.",
+    group: "sounds",
+    args: [
+      { name: "sound_id", type: "string", required: true },
+      { name: "op", type: '"repair" | "declip" | "declick"', note: "Which repair to run. Default repair, which is both." },
+    ],
+  },
+  {
     name: "mirli.delete_sound",
     title: "Delete a sound",
     blurb: "Moves a sound to the trash. It leaves the library and is deleted for good after 30 days unless restored.",
     group: "sounds",
     destructive: true,
     args: [{ name: "sound_id", type: "string", required: true }],
+  },
+  {
+    name: "mirli.list_export_presets",
+    title: "List export presets",
+    blurb: "The file formats export_sounds can write: Godot, Unity, Unreal, web and mobile, plus your own presets.",
+    group: "sounds",
+    args: [],
+  },
+  {
+    name: "mirli.export_sounds",
+    title: "Export sounds with a preset",
+    blurb:
+      "Converts library sounds to a preset's format and writes them to one folder, with a JSON manifest of names and lengths. OGG, Opus and MP3 need ffmpeg.",
+    group: "sounds",
+    args: [
+      { name: "sound_ids", type: "string[]", required: true },
+      { name: "preset", type: "string", required: true, note: "A preset's id, such as godot." },
+    ],
   },
   {
     name: "mirli.list_trash",
@@ -385,7 +415,11 @@ export const MCP_TOOLS: McpToolDoc[] = [
       "Mixes the whole arrangement to one sound, honouring where each clip sits, its trim, its gain, and whether it is muted.",
     group: "stories",
     slow: true,
-    args: [{ name: "story_id", type: "string", required: true }],
+    args: [
+      { name: "story_id", type: "string", required: true },
+      { name: "captions", type: '"srt" | "vtt"', note: "Also returns the spoken lines as captions in this format." },
+      { name: "speaker_names", type: "boolean", note: "Speaker names in the captions. Default true." },
+    ],
   },
 
   /* -------------------------------------------------------- arrangement */

@@ -48,6 +48,7 @@ import { hostnameOf, isListedHost } from "./origins.js";
 import { registerMcp, type McpToolsProvider } from "./routes/mcp.js";
 import { registerHistory } from "./routes/history.js";
 import { registerSessions } from "./routes/sessions.js";
+import { registerStemMix } from "./routes/stem-mix.js";
 import { registerStories } from "./routes/stories.js";
 import { registerProfiles } from "./routes/profiles.js";
 import { registerSettings } from "./routes/settings.js";
@@ -62,6 +63,7 @@ import { registerAudiobookListen } from "./routes/audiobook-listen.js"; // [audi
 import { registerAudiobookBeds } from "./routes/audiobook-beds.js"; // [audiobooks:soundscape]
 import { registerAudiobookExport } from "./routes/audiobook-export.js"; // [audiobooks:export]
 import { registerAudiobookVoice } from "./routes/audiobook-voice.js"; // [audiobooks:voice]
+import { registerSoundExport } from "./routes/sound-export.js";
 import { registerCalls } from "./routes/calls.js";
 import { envVar } from "./env.js";
 import { MirliService } from "./service.js";
@@ -266,6 +268,8 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
   // /v1/audio/speech and friends, for clients with an OpenAI base URL setting.
   registerOpenAi(app, svc);
   registerSounds(app, svc);
+  registerStemMix(app, svc);
+  registerSoundExport(app, svc);
   registerVoices(app, svc);
   // Singing is pulled from releases until it is ready: the
   // trainer API and text to vocals (sing.ts) only exist with MIRLI_SING=1.

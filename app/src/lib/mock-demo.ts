@@ -690,6 +690,7 @@ export const demoMcpTools: Omit<McpToolInfo, "calls">[] = (
     ["enhance_prompt", "Rewrite a prompt for a sound model"],
     ["generate", "Generate a sound effect"],
     ["separate", "Split a sound into stems"],
+    ["repair_sound", "Repair clipping and clicks"],
     ["list_models", "List sound models"],
     ["list_sounds", "Search the sound library"],
     ["get_sound", "Get one sound"],

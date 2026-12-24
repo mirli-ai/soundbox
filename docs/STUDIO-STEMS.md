@@ -23,7 +23,8 @@
 
 If the sound is itself a stem or an edit of another sound, its menu has no **Split and open in Studio…**. Split the
 original instead. A sound that has been split already has **Open stems in Studio** on its own page, which lays out
-the existing stems without separating the sound again.
+the existing stems without separating the sound again, at the volume, mute and solo set there. See
+[Mix the stems](./LIBRARY-EDITING.md#mix-the-stems).
 
 ## Split a clip that is already on the timeline
 

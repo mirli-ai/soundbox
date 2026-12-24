@@ -11,6 +11,7 @@
  */
 
 import type { EditKind, Model } from "@/lib/api";
+import { MIN_LOOP_S } from "@/lib/loops";
 import { isNotReady, notReadyReason } from "@/lib/model-ready";
 
 export interface ComposerBlocker {
@@ -35,6 +36,7 @@ export function composerBlocker(input: {
   modelsLoading: boolean;
   edit: EditKind | null;
   duration: number;
+  loop: boolean;
   sourceDurationS: number | null;
 }): ComposerBlocker | null {
   const { prompt, modelId, model, modelsLoading, edit } = input;
@@ -111,6 +113,10 @@ export function composerBlocker(input: {
         };
       }
     }
+  }
+
+  if (input.loop && input.duration < MIN_LOOP_S) {
+    return { sentence: `A loop needs at least ${MIN_LOOP_S}s.` };
   }
 
   if (!prompt.trim()) {

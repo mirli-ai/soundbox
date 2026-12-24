@@ -751,6 +751,7 @@ export interface EnhanceResponse {
 /** Re-exported rather than redeclared: the assistant and the studio planner
  *  are handed the very same snapshot. */
 export type { StudioContext } from "./studio-command";
+import type { DownloadFormat } from "./format";
 import type { DeviceSpec } from "./devices";
 import type { StudioContext } from "./studio-command";
 
@@ -926,6 +927,8 @@ export interface Sound {
    *  normalise, reverse, gain, EQ, pitch/time-stretch), or null for an
    *  original generation. */
   parent_id?: string | null;
+  /** Shared by the stems one split wrote; absent on an older server. */
+  split_id?: string | null;
   /** Served URL of generated cover art (`/artwork/…png`), or null/absent.
    *  Only music tracks get one in the app. */
   artwork?: string | null;
@@ -938,8 +941,16 @@ export interface Sound {
    *  renders. Null/absent for sounds it never ran on (older sounds, imports,
    *  stems, splits and mixes). */
   qa?: SoundQa | null;
+  /** Where it repeats, in seconds, or null for a sound that is not a loop.
+   *  `end_s` is where playback jumps back to `start_s`. */
+  loop_points?: LoopPoints | null;
   /** When it went to the trash, or null. Lists leave trashed sounds out. */
   deleted_at?: string | null;
+}
+
+export interface LoopPoints {
+  start_s: number;
+  end_s: number;
 }
 
 /** What the automatic check found about one sound (server `audio/qa.ts`). */
@@ -972,7 +983,11 @@ export type SoundEditOp =
   | "highpass"
   | "lowpass"
   | "pitch"
-  | "stretch";
+  | "stretch"
+  | "declip"
+  | "declick"
+  /** Both of the above in one pass. */
+  | "repair";
 
 /** One non-destructive edit — always produces a new derived `Sound` rather
  *  than mutating the source. Only the fields the chosen `op` needs matter. */
@@ -1015,6 +1030,8 @@ export interface GenerateRequest {
   steps?: number | null;
   cfg?: number | null;
   variations?: number;
+  /** Make the take repeat with no audible seam. */
+  loop?: boolean;
   tags?: string[];
   /** Group this generation into an existing session. Omit and the server
    *  starts a new one titled from the prompt; the id comes back on the job's
@@ -1045,6 +1062,14 @@ export interface GenerateRequest {
 export interface StemSelection {
   keep: string[];
   rest: "discard" | "merge";
+}
+
+/** One stem in a balance: the same three controls a studio track has. */
+export interface StemLevel {
+  sound_id: string;
+  gain_db: number;
+  muted: boolean;
+  soloed: boolean;
 }
 
 /** What htdemucs and its siblings produce. A default for a picker that has to
@@ -1139,6 +1164,8 @@ export interface Project {
  * the timeline afterwards.
  */
 export type StoryBuilder = "script" | "music";
+
+export type CaptionFormat = "srt" | "vtt";
 
 /** Where a story opens, by which builder owns it. The one place that turns a
  *  story into a URL. */
@@ -1503,7 +1530,7 @@ export interface ProfileList {
 export interface Settings {
   data_dir: string;
   hf_token_set: boolean;
-  output_format: "wav" | "mp3";
+  output_format: DownloadFormat;
   normalize_lufs: number | null;
   trim_silence: boolean;
   auto_unload_minutes: number;
@@ -1582,7 +1609,7 @@ export interface UpdateStatus {
 
 /** `hf_token` is write-only — the server never echoes it back. */
 export interface SettingsPatch {
-  output_format?: "wav" | "mp3";
+  output_format?: DownloadFormat;
   normalize_lufs?: number | null;
   trim_silence?: boolean;
   auto_unload_minutes?: number;
@@ -1713,6 +1740,8 @@ export interface SoundPatch {
    *  override that beats whatever it would otherwise inherit from its
    *  session. Omit entirely to leave filing untouched. */
   project_id?: string | null;
+  /** Set where the sound repeats, or (explicit `null`) clear it. */
+  loop_points?: LoopPoints | null;
 }
 
 export interface TagCount {
@@ -1964,6 +1993,10 @@ export interface MirliApi {
     sourceSoundId: string,
     stems?: StemSelection | null,
   ): Promise<JobRef>;
+  /** Render a balance of a sound's stems to a new sound made from it. */
+  saveStemMix(soundId: string, stems: StemLevel[]): Promise<Sound>;
+  /** The named stems as one zip of WAVs. */
+  downloadStems(soundId: string, stemIds: string[]): Promise<Blob>;
   /** Regenerate one window of a sound, keeping the rest of it. Async like
    *  `generate` — it is a model render, so it returns a job. */
   repaintSound(req: RepaintRequest): Promise<JobRef>;
@@ -2035,13 +2068,20 @@ export interface MirliApi {
   deleteTrack(storyId: string, trackIndex: number): Promise<{ removed_clips: number }>;
   /** Mix the whole timeline down to one sound. Async: returns a job. */
   exportStory(storyId: string): Promise<JobRef>;
+  /** The story's spoken lines as a caption file's text, timed to its export. */
+  storyCaptions(
+    storyId: string,
+    options: { format: CaptionFormat; speakers: boolean },
+  ): Promise<string>;
   /** Open a library sound in the studio. With `separate`, it is split into
-   *  stems first and each lands on its own track. Async: the job's result
-   *  carries `story_id`. */
+   *  stems first and each lands on its own track. With `levels`, those
+   *  existing stems are laid out with their volume, mute and solo. Async: the
+   *  job's result carries `story_id`. */
   storyFromSound(
     soundId: string,
     separate?: boolean,
     stems?: StemSelection | null,
+    levels?: StemLevel[] | null,
   ): Promise<JobRef>;
   listProjects(): Promise<Project[]>;
   createProject(name: string): Promise<Project>;
@@ -2216,6 +2256,13 @@ export class ApiError extends Error {
 }
 
 export async function request<T>(path: string, init?: RequestInit): Promise<T> { // [audiobooks:core] exported
+  const res = await send(path, init);
+  if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
+}
+
+/** The request behind `request`: throws an `ApiError` unless it succeeded. */
+async function send(path: string, init?: RequestInit): Promise<Response> {
   let res: Response;
   try {
     res = await fetch(path, {
@@ -2254,8 +2301,7 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
     }
     throw new ApiError(detail, res.status, failure);
   }
-  if (res.status === 204) return undefined as T;
-  return (await res.json()) as T;
+  return res;
 }
 
 function qs(query: object | undefined): string {
@@ -2431,6 +2477,18 @@ export const httpApi: MirliApi = {
       method: "POST",
       body: JSON.stringify({ model: modelId, source_sound_id: sourceSoundId, stems }),
     }),
+
+  saveStemMix: (soundId, stems) =>
+    request<Sound>(`/api/sounds/${encodeURIComponent(soundId)}/stem-mix`, {
+      method: "POST",
+      body: JSON.stringify({ stems }),
+    }),
+
+  downloadStems: async (soundId, stemIds) => {
+    const res = await fetch(`/api/sounds/${encodeURIComponent(soundId)}/stems.zip${qs({ ids: stemIds })}`);
+    if (!res.ok) throw new ApiError(`Download failed (${res.status})`, res.status);
+    return res.blob();
+  },
 
   repaintSound: (req) =>
     request<JobRef>("/api/repaint", { method: "POST", body: JSON.stringify(req) }),
@@ -2609,10 +2667,13 @@ export const httpApi: MirliApi = {
   exportStory: (storyId) =>
     request<JobRef>(`/api/stories/${encodeURIComponent(storyId)}/export`, { method: "POST" }),
 
-  storyFromSound: (soundId, separate = false, stems = null) =>
+  storyCaptions: async (storyId, options) =>
+    (await send(`/api/stories/${encodeURIComponent(storyId)}/captions${qs(options)}`)).text(),
+
+  storyFromSound: (soundId, separate = false, stems = null, levels = null) =>
     request<JobRef>("/api/stories/from-sound", {
       method: "POST",
-      body: JSON.stringify({ sound_id: soundId, separate, stems }),
+      body: JSON.stringify({ sound_id: soundId, separate, stems, levels }),
     }),
 
   listProjects: () => request<Project[]>("/api/projects"),

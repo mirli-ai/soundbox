@@ -28,9 +28,12 @@ import {
   trackPatchSchema,
   type Story,
 } from "../schemas.js";
+import { CAPTION_FORMATS } from "../captions.js";
 import type { MirliService } from "../service.js";
+import { storyCaptions } from "../story-captions.js";
 import type { StoryEvent } from "../story-hub.js";
-import { HttpError, intQuery, streamSse } from "./helpers.js";
+import { disposition } from "./audiobook-export.js";
+import { HttpError, boolQuery, enumQuery, intQuery, streamSse } from "./helpers.js";
 
 type StoryParams = { Params: { story_id: string } };
 type SegmentParams = { Params: { story_id: string; segment_id: string } };
@@ -116,6 +119,7 @@ export function registerStories(app: FastifyInstance, svc: MirliService): void {
       separate: body.separate,
       model: body.model ?? null,
       stems: body.stems ?? null,
+      levels: body.levels ?? null,
     });
     return reply.code(202).send({ job_id: job.id });
   });
@@ -286,5 +290,19 @@ export function registerStories(app: FastifyInstance, svc: MirliService): void {
   app.post<StoryParams>("/api/stories/:story_id/export", async (request, reply) => {
     const job = svc.submitStoryExport(request.params.story_id);
     return reply.code(202).send({ job_id: job.id });
+  });
+
+  // Not a job: it formats text already in the database.
+  app.get<StoryParams>("/api/stories/:story_id/captions", async (request, reply) => {
+    const query = request.query as Record<string, string | string[] | undefined>;
+    const file = storyCaptions(svc, request.params.story_id, {
+      format: enumQuery(query.format, "format", CAPTION_FORMATS) ?? "srt",
+      speakers: boolQuery(query.speakers, "speakers") ?? true,
+    });
+    if (file === null) throw new HttpError(404, "Story not found");
+    return reply
+      .header("Content-Type", file.format === "vtt" ? "text/vtt; charset=utf-8" : "application/x-subrip; charset=utf-8")
+      .header("Content-Disposition", disposition(file.filename))
+      .send(file.content);
   });
 }
