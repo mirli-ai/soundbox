@@ -36,11 +36,12 @@ The sound endpoints return this object:
 | `artwork` | string or null | URL of its cover art, `/artwork/<FILE>.png` |
 | `voice_id` | string or null | The saved voice that read it, when exactly one did |
 | `qa` | object or null | The automatic quality check. See [Quality check](#quality-check). Null for sounds it never ran on |
+| `loop_points` | object or null | Where it repeats: `start_s` and `end_s`, in seconds. Playback jumps from `end_s` back to `start_s`. Null when it is not a loop |
 
 ### Quality check
 
 Mirli checks every render from generate, speak, a story line and a voice
-conversion before saving it. It does not check imports, stems, splits or
+conversion, and every repair, before saving it. It does not check imports, stems, splits or
 mixes, so their `qa` is null, as it is for sounds made before the check.
 
 | Field | Type | Description |
@@ -149,7 +150,7 @@ A successful response is `200 OK` with the [sound object](#sound-object).
 
 `PATCH /api/sounds/<SOUND_ID>`
 
-Changes a sound's name, favourite flag, tags or project.
+Changes a sound's name, favourite flag, tags, project or loop points.
 
 | Name | Type | Required | Description |
 |---|---|---|---|
@@ -158,6 +159,7 @@ Changes a sound's name, favourite flag, tags or project.
 | `favorite` | boolean | No | Favourite flag |
 | `tags` | string[] | No | Replaces the tags |
 | `project_id` | string or null | No | The project to file it in. `null` takes it out; leaving the field out leaves the project unchanged |
+| `loop_points` | object or null | No | `{ start_s, end_s }` in seconds, at least 0.05 apart and inside the sound. `null` clears them; leaving the field out leaves them unchanged |
 
 This request renames a sound and marks it as a favourite:
 
@@ -170,8 +172,13 @@ curl -X PATCH "http://127.0.0.1:17494/api/sounds/<SOUND_ID>" \
 A successful response is `200 OK` with the updated
 [sound object](#sound-object).
 
+Loop points are also written into the WAV file as a `smpl` chunk after the
+audio, whose loop end is the last sample played, as the format defines it. A
+sound without loop points has no `smpl` chunk.
+
 | Status | Cause |
 |---|---|
+| `400` | `loop_points` are outside the sound or too close together |
 | `404` | No sound has this id |
 
 ## Delete a sound
@@ -243,13 +250,19 @@ new sound's `parent_id` points at it.
 | Name | Type | Required | Description |
 |---|---|---|---|
 | `<SOUND_ID>` | string | Yes | The sound to edit |
-| `op` | string | Yes | `trim`, `normalize`, `reverse`, `gain`, `highpass`, `lowpass`, `pitch` or `stretch` |
+| `op` | string | Yes | `trim`, `normalize`, `reverse`, `gain`, `highpass`, `lowpass`, `pitch`, `stretch`, `declip`, `declick` or `repair` |
 | `start_s`, `end_s` | number | For `trim` | The range to keep, in seconds |
 | `target_lufs` | number | For `normalize` | −40 to 0 |
 | `gain_db` | number | For `gain` | −40 to 24 |
 | `cutoff_hz` | number | For `highpass`, `lowpass` | Above 0, up to 20,000 |
 | `semitones` | number | For `pitch` | −24 to 24 |
 | `rate` | number | For `stretch` | Above 0.25, up to 4 |
+
+`declip` rebuilds clipped peaks, `declick` removes clicks, and `repair` does
+both. They hold the true peak at or below -1 dBTP, turning the whole sound down
+if the rebuilt peaks need the room, and the new sound's `qa` is a fresh
+[quality check](#quality-check). A clipped stretch longer than 12 ms, or a click
+longer than 0.5 ms, is left alone.
 
 This request keeps 0.2 s to 2.5 s of a sound:
 
@@ -264,6 +277,7 @@ A successful response is `201 Created` with the new
 
 | Status | Cause |
 |---|---|
+| `400` | The edit cannot be made, for example a repair that finds nothing to repair |
 | `404` | No sound has this id |
 
 ## Mix a sound's stems
@@ -396,7 +410,7 @@ seek.
 | Name | Type | Required | Description |
 |---|---|---|---|
 | `<SOUND_ID>` | string | Yes | The sound's id |
-| `?format` | string | No | `mp3` transcodes the file when `ffmpeg` is installed, and caches the result |
+| `?format` | string | No | `mp3`, `ogg` (Vorbis) or `opus` transcodes the file with `ffmpeg`, and caches the result |
 
 This request saves a sound as MP3:
 
@@ -406,12 +420,82 @@ curl -o door.mp3 \
 ```
 
 A successful response is `200 OK` (or `206 Partial Content` for a range) with
-`audio/wav` or `audio/mpeg`. When `format=mp3` is asked for and `ffmpeg` is
+`audio/wav`, `audio/mpeg` or `audio/ogg`. When `format=mp3` is asked for and `ffmpeg` is
 missing, the response is the WAV with the header
-`X-Soundbox-Format-Fallback: wav`.
+`X-Soundbox-Format-Fallback: wav`. OGG and Opus are refused instead.
 
 | Status | Cause |
 |---|---|
-| `400` | The file name contains a path |
+| `400` | The file name contains a path, or `ogg` or `opus` was asked for and `ffmpeg` can't make it |
 | `404` | No such file |
 | `416` | The requested range is outside the file |
+
+## Export presets
+
+`GET /api/export-presets` · `POST /api/export-presets` ·
+`PUT /api/export-presets/<PRESET_ID>` · `DELETE /api/export-presets/<PRESET_ID>`
+
+A preset is the file format and naming an export uses.
+[Export presets](./EXPORT-PRESETS.md) describes the built-in ones, which can't
+be changed or deleted.
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | string | `godot`, `godot-music`, `unity`, `unreal`, `web`, `mobile`, or a custom preset's id. Set by the server |
+| `name` | string | 1–60 characters, unique |
+| `format` | string | `wav`, `ogg`, `opus` or `mp3` |
+| `sample_rate` | integer | `22050`, `44100` or `48000`. Opus takes only `48000` |
+| `bit_depth` | integer | `16` (default) or `24`. Used by WAV |
+| `channels` | string | `source` (default), `mono` or `stereo` |
+| `peak_db` | number or null | True-peak ceiling in dBTP, −24 to 0. Default −1; `null` for none |
+| `naming` | string | File name with `{name}`, `{index}` or `{id}`. Default `{name}` |
+| `name_case` | string | `keep` (default), `snake`, `kebab` or `pascal` |
+| `built_in` | boolean | Set by the server |
+| `docs` | string or null | The documentation a built-in follows |
+| `problem` | string or null | In the list only: why this machine can't write the format |
+
+`GET` answers with an array. `POST` takes `name` and the settings, and answers
+`201 Created` with the preset. `PUT` takes the same body and replaces the
+preset. `DELETE` answers `204 No Content`.
+
+| Status | Cause |
+|---|---|
+| `400` | The preset is built in, or the name is taken |
+| `404` | No preset has this id |
+| `422` | A setting is out of range |
+
+## Export sounds
+
+`POST /api/sound-exports`
+
+Converts sounds and writes them to one new folder with a
+[`manifest.json`](./EXPORT-PRESETS.md#the-manifest). The request answers when
+every file is written.
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `sound_ids` | string[] | Yes | 1–500 sound ids, in order |
+| `preset_id` | string | One of the two | A preset to use |
+| `settings` | object | One of the two | A preset's settings, for this export only |
+
+This request exports two sounds for Godot:
+
+```bash
+curl -X POST -H "Content-Type: application/json" \
+  -d '{"sound_ids": ["<SOUND_ID>", "<SOUND_ID>"], "preset_id": "godot"}' \
+  http://127.0.0.1:17494/api/sound-exports
+```
+
+A successful response is `201 Created` with `id`, `folder` and `manifest_path`
+(absolute paths on the server's machine) and the `manifest`.
+
+| Status | Cause |
+|---|---|
+| `400` | The format needs `ffmpeg` and it is missing or lacks the encoder. Nothing is written |
+| `404` | A sound or the preset doesn't exist |
+| `422` | Neither or both of `preset_id` and `settings`, or a setting is out of range |
+
+`GET /api/sound-exports/<EXPORT_ID>/download` returns the folder as a ZIP, or
+one file from it with `?file=<FILE>`.
+`POST /api/sound-exports/<EXPORT_ID>/reveal` opens it in the file manager on
+the server's machine, unless the server's capabilities turn `reveal` off.

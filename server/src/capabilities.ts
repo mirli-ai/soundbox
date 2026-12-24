@@ -194,6 +194,7 @@ export const GUARDED_ROUTES: Record<string, CapabilityKey> = {
   "POST /api/calls/setup": "downloads",
   "POST /api/mcp/skills/install": "skills_install",
   "POST /api/sounds/:sound_id/reveal": "reveal",
+  "POST /api/sound-exports/:id/reveal": "reveal",
   "POST /api/update/check": "updates",
   "GET /api/logs": "logs",
 };
@@ -326,6 +327,13 @@ export const UNGUARDED_ROUTES: readonly string[] = [
   "POST /api/audiobooks/:id/renders/:rid/resume",
   "POST /api/audiobooks/:id/renders/:rid/cancel",
   "GET /api/audiobooks/:id/estimate",
+  // Exports are written inside the data directory, never to a path the caller names.
+  "GET /api/export-presets",
+  "POST /api/export-presets",
+  "PUT /api/export-presets/:id",
+  "DELETE /api/export-presets/:id",
+  "POST /api/sound-exports",
+  "GET /api/sound-exports/:id/download",
   "GET /api/auth/status",
   "POST /api/auth/login",
   "POST /api/auth/logout",

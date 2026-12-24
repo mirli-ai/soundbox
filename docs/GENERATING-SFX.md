@@ -27,6 +27,7 @@ uses that setting.
 | --- | --- |
 | **Duration** | How long the sound should be, in seconds. |
 | **Variations** | How many takes to make at once, from 1 to 4. |
+| **Loop** | Makes the take repeat with no audible seam. Needs a **Duration** of at least 2 seconds. |
 | **Seed** | The random starting point. **Random** by default. |
 | **Steps** | How many passes the model makes. More is slower and usually cleaner, up to a point. |
 | **CFG scale** | How closely the model follows your words. Too high sounds harsh; too low wanders off. |
@@ -36,6 +37,25 @@ uses that setting.
 
 Each model starts with **Steps** and **CFG scale** values that suit it. Change
 them only after the prompt is right.
+
+## Make a seamless loop
+
+Loops suit sounds that carry on, such as rain, wind, room tone or a machine hum.
+
+1. In the **Create** panel, click **Duration** and set at least 2 seconds.
+2. Click **Loop**. The box reads **Seamless loop**.
+3. Click **Generate**.
+4. To hear it go round, click the take's row, and then click **Repeat this
+   sound** in the player bar.
+
+The loop can come out a little shorter or longer than the duration you set,
+because Mirli picks the point where the end best meets the start. A take that
+does not loop cleanly is flagged by the quality check.
+
+The WAV file carries its loop points, so game engines and samplers that read
+them loop it on import. In Godot 4, leave the import's **Loop Mode** on **Detect
+From WAV**. To move or clear the points, see
+[Set loop points](./LIBRARY-EDITING.md#set-loop-points).
 
 ## Refine a take with a locked seed
 

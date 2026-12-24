@@ -8,11 +8,14 @@ absolute `path` to a WAV on the server's machine, a `url` under `/files/`, and i
 |---|---|
 | [`mirli.generate`](#soundboxgenerate) | Render sounds from a text description |
 | [`mirli.separate`](#soundboxseparate) | Split a sound into stems |
+| [`mirli.repair_sound`](#soundboxrepair_sound) | Repair clipped peaks and clicks |
 | [`mirli.enhance_prompt`](#soundboxenhance_prompt) | Rewrite a prompt for a sound model |
 | [`mirli.list_models`](#soundboxlist_models) | List models with licence and capabilities |
 | [`mirli.list_sounds`](#soundboxlist_sounds) | Search the library |
 | [`mirli.get_sound`](#soundboxget_sound) | Get one sound |
 | [`mirli.delete_sound`](#soundboxdelete_sound) | Move a sound to the trash |
+| [`mirli.list_export_presets`](#soundboxlist_export_presets) | List the export presets |
+| [`mirli.export_sounds`](#soundboxexport_sounds) | Write sounds to a folder in a preset's format |
 | [`mirli.list_trash`](#soundboxlist_trash) | List what is in the trash |
 | [`mirli.restore_from_trash`](#soundboxrestore_from_trash) | Bring a sound, session or audiobook back |
 | [`mirli.search_docs`](#soundboxsearch_docs) | Search Mirli's documentation |
@@ -31,6 +34,7 @@ Renders one or more sounds from a text description, saves them to the library, a
 | `negative_prompt` | string | No | What to avoid. Ignored by models without `supports.negative_prompt` |
 | `seed` | integer | No | ≥ 0. Default random |
 | `variations` | integer | No | 1–4 takes. Default `1` |
+| `loop` | boolean | No | Make a seamless loop. `duration_s` must be at least 2. Not with `edit`. The result carries `loop_points`, and so does the WAV |
 | `tags` | string[] | No | Library tags |
 | `lyrics` | string | No | Up to 4,000 characters to sing, e.g. `[verse]\nGame over`. Ignored by models without `supports.lyrics` |
 | `track_name` | string | No | Track title, used only with `lyrics` |
@@ -59,6 +63,7 @@ Example arguments:
 **Errors:**
 
 - `duration_s` greater than the model's `max_duration_s`.
+- `loop` with a `duration_s` under 2, with an `edit`, or on a take that came back under 2 seconds.
 - A model whose `task` is not `gen`.
 - An `edit` the model does not support. In the shipped catalogue the ACE-Step models support all three edits and
   lyrics; MiniMax Music 3 supports lyrics only.
@@ -80,6 +85,20 @@ is on disk.
 **Result:** `sounds` (the stems, each with `stem_name`), `model` and `elapsed_s`.
 
 **Errors:** no separation model installed; no sound with that id; the job failed or was cancelled.
+
+### `mirli.repair_sound`
+
+Rebuilds clipped peaks and removes clicks in a library sound, without generating it again. The repaired version is a new
+sound with `parent_id` set to the original, and the quality check runs on it.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `sound_id` | string | Yes | The sound to repair |
+| `op` | `repair`, `declip`, `declick` | No | `declip` rebuilds clipped peaks, `declick` removes clicks, `repair` does both. Default `repair` |
+
+**Result:** the new sound, with its `path` and `quality`.
+
+**Errors:** `No sound with id <SOUND_ID>`; `No clipped peaks or clicks found.` when there is nothing to repair.
 
 ### `mirli.enhance_prompt`
 
@@ -161,6 +180,27 @@ Moves a sound to the trash. It leaves the library and is deleted for good, file 
 `Deleted <SOUND_ID>`; the sound still goes to the trash.
 
 **Errors:** `No sound with id <SOUND_ID>`, also when it is already in the trash.
+
+### `mirli.list_export_presets`
+
+Lists the [export presets](./EXPORT-PRESETS.md), built-in and custom. Takes no arguments.
+
+**Result:** an array of presets, each with its `id`, `name`, `format`, `sample_rate`, `bit_depth`, `channels`,
+`peak_db`, `naming`, `name_case` and `problem`, which says why this machine can't write the format or is `null`.
+
+### `mirli.export_sounds`
+
+Converts library sounds with a preset and writes them to one new folder with a `manifest.json`. The library's own files
+are untouched.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `sound_ids` | string[] | Yes | 1–500 sounds, in order |
+| `preset` | string | Yes | A preset's id, such as `godot` |
+
+**Result:** `folder`, `manifest_path` and `sounds`, each with its `id`, absolute `path` and `duration_s`.
+
+**Errors:** an unknown sound or preset, or a format that needs ffmpeg when it is missing.
 
 ### `mirli.list_trash`
 

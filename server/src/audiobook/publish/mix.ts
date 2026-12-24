@@ -22,6 +22,7 @@ import * as dsp from "../../audio/dsp.js";
 import type { StorySegment, StoryTrack } from "../../schemas.js";
 import type { MirliService } from "../../service.js";
 import { beds } from "../beds.js";
+import { clipAudio } from "../export-mix.js";
 import type { Chapter } from "../types.js";
 import { audible, clipLength } from "./manifest.js";
 
@@ -81,6 +82,7 @@ export function chapterMix(svc: MirliService, chapter: Chapter): string | null {
           s.start_s,
           s.trim_start_s,
           s.duration_s,
+          s.sound?.loop_points ?? null,
           gainDb,
           s.fade_in_s,
           s.fade_out_s,
@@ -104,13 +106,9 @@ export function chapterMix(svc: MirliService, chapter: Chapter): string | null {
     if (!existsSync(file)) continue;
     const clip = dsp.readWav(file);
     if (sampleRate === 0) sampleRate = clip.sampleRate;
-    let audio =
-      clip.sampleRate === sampleRate ? clip.audio : dsp.resampleAudio(clip.audio, clip.sampleRate, sampleRate);
     const from = segment.trim_start_s ?? 0;
-    const full = dsp.frameCount(audio) / sampleRate;
-    const to = Math.min(full, from + clipLength(segment));
-    if (to <= from) continue;
-    if (from > 0 || to < full) audio = dsp.trimRange(audio, sampleRate, from, to);
+    let audio = clipAudio(clip, sampleRate, from, clipLength(segment), segment.sound?.loop_points);
+    if (audio === null) continue;
     if (gainDb) audio = dsp.applyGainDb(audio, gainDb);
     if (segment.fade_in_s > 0 || segment.fade_out_s > 0) {
       audio = dsp.applyFades(audio, sampleRate, segment.fade_in_s, segment.fade_out_s);

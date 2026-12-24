@@ -720,6 +720,7 @@ export interface EnhanceResponse {
 /** Re-exported rather than redeclared: the assistant and the studio planner
  *  are handed the very same snapshot. */
 export type { StudioContext } from "./studio-command";
+import type { DownloadFormat } from "./format";
 import type { DeviceSpec } from "./devices";
 import type { StudioContext } from "./studio-command";
 
@@ -909,8 +910,16 @@ export interface Sound {
    *  renders. Null/absent for sounds it never ran on (older sounds, imports,
    *  stems, splits and mixes). */
   qa?: SoundQa | null;
+  /** Where it repeats, in seconds, or null for a sound that is not a loop.
+   *  `end_s` is where playback jumps back to `start_s`. */
+  loop_points?: LoopPoints | null;
   /** When it went to the trash, or null. Lists leave trashed sounds out. */
   deleted_at?: string | null;
+}
+
+export interface LoopPoints {
+  start_s: number;
+  end_s: number;
 }
 
 /** What the automatic check found about one sound (server `audio/qa.ts`). */
@@ -943,7 +952,11 @@ export type SoundEditOp =
   | "highpass"
   | "lowpass"
   | "pitch"
-  | "stretch";
+  | "stretch"
+  | "declip"
+  | "declick"
+  /** Both of the above in one pass. */
+  | "repair";
 
 /** One non-destructive edit — always produces a new derived `Sound` rather
  *  than mutating the source. Only the fields the chosen `op` needs matter. */
@@ -986,6 +999,8 @@ export interface GenerateRequest {
   steps?: number | null;
   cfg?: number | null;
   variations?: number;
+  /** Make the take repeat with no audible seam. */
+  loop?: boolean;
   tags?: string[];
   /** Group this generation into an existing session. Omit and the server
    *  starts a new one titled from the prompt; the id comes back on the job's
@@ -1482,7 +1497,7 @@ export interface ProfileList {
 export interface Settings {
   data_dir: string;
   hf_token_set: boolean;
-  output_format: "wav" | "mp3";
+  output_format: DownloadFormat;
   normalize_lufs: number | null;
   trim_silence: boolean;
   auto_unload_minutes: number;
@@ -1561,7 +1576,7 @@ export interface UpdateStatus {
 
 /** `hf_token` is write-only — the server never echoes it back. */
 export interface SettingsPatch {
-  output_format?: "wav" | "mp3";
+  output_format?: DownloadFormat;
   normalize_lufs?: number | null;
   trim_silence?: boolean;
   auto_unload_minutes?: number;
@@ -1692,6 +1707,8 @@ export interface SoundPatch {
    *  override that beats whatever it would otherwise inherit from its
    *  session. Omit entirely to leave filing untouched. */
   project_id?: string | null;
+  /** Set where the sound repeats, or (explicit `null`) clear it. */
+  loop_points?: LoopPoints | null;
 }
 
 export interface TagCount {

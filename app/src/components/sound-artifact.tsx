@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { formatBytes, formatDuration, formatHz, formatRelative } from "@/lib/format";
 import { useCan, useModels, useSounds } from "@/lib/queries";
 import { currentStems, separatorIds, type StemLevels } from "@/lib/stems";
+import { formatLoop } from "@/lib/loops";
 import type { Sound } from "@/lib/api";
 
 function Fact({ label, value }: { label: string; value: React.ReactNode }) {
@@ -105,6 +106,7 @@ export function SoundArtifact({ sound }: { sound: Sound | null }) {
         <Fact label="Steps" value={sound.steps} />
         <Fact label="CFG" value={sound.cfg} />
         <Fact label="Duration" value={formatDuration(sound.duration_s)} />
+        <Fact label="Loop" value={formatLoop(sound.loop_points)} />
         <Fact
           label="Sample rate"
           value={`${formatHz(sound.sample_rate)} ${sound.channels === 2 ? "stereo" : "mono"}`}
