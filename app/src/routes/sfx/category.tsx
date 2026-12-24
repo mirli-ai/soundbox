@@ -35,12 +35,13 @@ import { SitePanel } from "@/components/site/site-frame";
 import { CopyButton } from "@/components/docs-primitives";
 import { SampleList, modelName, sampleFact, sampleQueue, samplesModels } from "@/components/sfx/sample-list";
 import {
-  SiteCollectionHeader,
   SiteDock,
   SitePlayButton,
   SiteRail,
   SiteRailCard,
   SiteRailLayout,
+  SiteShelf,
+  SiteShelfTile,
   useSiteAudio,
 } from "@/components/site/site-tracks";
 import type { SiteRailGroup } from "@/components/site/site-tracks";
@@ -49,7 +50,8 @@ import { formatDuration } from "@/lib/format";
 import { MarketingLink } from "@/components/marketing-link";
 import { SeoHead, breadcrumbJsonLd, faqJsonLd } from "@/components/seo-head";
 import { getCategory } from "@/content/sfx/categories";
-import { COVER_SIZE, coverCard, isPublished } from "@/content/sfx/types";
+import { coverCard, coverTile, isPublished } from "@/content/sfx/types";
+import { Stage, StageImage } from "./stage";
 import type { PublishedCategory } from "@/content/sfx/types";
 import { creatorHref, REPO_URL, WELCOME_HREF } from "@/lib/marketing-links";
 import { cn } from "@/lib/utils";
@@ -123,19 +125,10 @@ function CategoryBody({ category, banner }: { category: PublishedCategory; banne
         ]}
       />
 
-      <SiteCollectionHeader
+      <Stage
         tile={
           category.coverImage ? (
-            <img
-              src={assetUrl(category.coverImage)}
-              alt=""
-              width={COVER_SIZE.width}
-              height={COVER_SIZE.height}
-              // The first thing painted, so fetch it before anything below the fold.
-              fetchPriority="high"
-              decoding="async"
-              className="size-full object-cover"
-            />
+            <StageImage src={category.coverImage} />
           ) : (
             <DuskTile name={category.name} className="size-full" />
           )
@@ -149,11 +142,10 @@ function CategoryBody({ category, banner }: { category: PublishedCategory; banne
         ]
           .filter(Boolean)
           .join(" · ")}
-        lede={category.intro}
       >
         <SitePlayButton
           size="icon-lg"
-          playing={Boolean(first && audio.current?.id === first.id && audio.playing)}
+          playing={Boolean(audio.current && audio.playing)}
           onClick={() => first && audio.toggle(audio.current?.id ?? first.id)}
           label={category.name}
         />
@@ -165,16 +157,9 @@ function CategoryBody({ category, banner }: { category: PublishedCategory; banne
             View on GitHub
           </a>
         </Button>
-      </SiteCollectionHeader>
+      </Stage>
 
-      <Section
-        id="samples"
-        // Phrased around the collection rather than the sound because half the
-        // names are now plural or compound — "10 trailer hits & braams samples"
-        // is what the obvious template produces.
-        title={`Listen: ${content.samples.length} samples from the ${category.name.toLowerCase()} collection`}
-        lede="Every clip shows the exact prompt that produced it. Try a prompt in your browser and make it your own."
-      >
+      <Section id="samples" title={`${content.samples.length} samples`} className="pt-2">
         <SampleList categorySlug={category.slug} samples={content.samples} audio={audio} />
       </Section>
 
@@ -183,9 +168,9 @@ function CategoryBody({ category, banner }: { category: PublishedCategory; banne
         title="Prompts that work"
         lede="These models respond to physical description. Name the material, the action and the space."
       >
-        <ul className="grid max-w-4xl gap-x-10 gap-y-8 sm:grid-cols-2">
+        <ul className="grid gap-4 sm:grid-cols-2">
           {content.recipes.map((r) => (
-            <li key={r.label}>
+            <li key={r.label} className="bg-card border-border rounded-2xl border p-5">
               <h3 className="text-base font-semibold tracking-tight">{r.label}</h3>
               <div className="mt-2 flex items-start justify-between gap-2">
                 <p className="text-muted-foreground min-w-0 font-mono text-xs leading-relaxed">
@@ -199,7 +184,7 @@ function CategoryBody({ category, banner }: { category: PublishedCategory; banne
         </ul>
       </Section>
 
-      <Section id="craft" title={`Making ${category.name.toLowerCase()} sounds that fit`}>
+      <Section id="craft" title={`Making ${category.name.toLowerCase()} sounds that fit`} lede={category.intro}>
         <div className="max-w-2xl space-y-7">
           {content.craft.map((c) => (
             <div key={c.heading}>
@@ -223,17 +208,21 @@ function CategoryBody({ category, banner }: { category: PublishedCategory; banne
       </Section>
 
       {related.length > 0 && (
-        <Section id="related" title="Related collections">
-          <ul className="flex flex-wrap gap-2">
+        <div className="sfx-shelf">
+          <SiteShelf id="related" title="Related collections">
             {related.map((c) => (
-              <li key={c.slug}>
-                <Button variant="outline" size="sm" asChild>
-                  <Link to={`/sfx/${c.slug}`}>{c.name}</Link>
-                </Button>
-              </li>
+              <SiteShelfTile
+                key={c.slug}
+                name={c.name}
+                to={`/sfx/${c.slug}`}
+                sub={`${c.content?.samples.length ?? 0} samples`}
+                art={c.coverImage
+                  ? <img src={assetUrl(coverTile(c.coverImage))} alt="" loading="lazy" className="size-full object-cover" />
+                  : <DuskTile name={c.name} className="size-full" />}
+              />
             ))}
-          </ul>
-        </Section>
+          </SiteShelf>
+        </div>
       )}
 
       <footer className="text-muted-foreground mt-14 flex flex-wrap items-center gap-x-4 gap-y-2 py-8 text-sm">
@@ -315,10 +304,8 @@ export function SfxCategoryPage() {
           }
         />
         <SitePanel>
-        <main className="min-w-0 px-4 pb-28 md:pb-12 lg:px-8">
-          <div className="mx-auto w-full max-w-5xl">
-            <CategoryBody category={category} banner={placement === "preview"} />
-          </div>
+        <main className="sfx-page sfx-detail">
+          <CategoryBody category={category} banner={placement === "preview"} />
         </main>
         </SitePanel>
       </SiteRailLayout>

@@ -14,8 +14,8 @@
   },
   "type": "module",
   "scripts": {
-    "dev": "vite-react-ssg dev",
-    "build": "tsc -b && vite-react-ssg build && pagefind --site dist",
+    "dev": "node --import ./router7.mjs ../node_modules/vite-react-ssg/bin/vite-react-ssg.js dev",
+    "build": "tsc -b && node --import ./router7.mjs ../node_modules/vite-react-ssg/bin/vite-react-ssg.js build && pagefind --site dist",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -32,7 +32,7 @@
     "radix-ui": "^1.8.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router-dom": "^6.30.0",
+    "react-router-dom": "^7.18.7",
     "shadcn": "^4.24.1",
     "tailwind-merge": "^3.7.3",
     "tailwindcss": "^4.3.3",

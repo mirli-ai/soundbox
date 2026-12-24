@@ -14,7 +14,8 @@ import { Link } from "react-router-dom";
 
 import { SeoHead, breadcrumbJsonLd } from "@/components/seo-head";
 import { SitePanel } from "@/components/site/site-frame";
-import { LIBRARY_TRAIL, LICENCE_NAME, LICENCE_PATH, LICENCE_VERSION } from "@/content/sfx/library";
+import { LIBRARY_TRAIL, LICENCE_NAME, LICENCE_PATH, LICENCE_VERSION, libraryCover } from "@/content/sfx/library";
+import { Stage, StageImage } from "./stage";
 
 const TRAIL = [...LIBRARY_TRAIL, { label: "Licence", to: LICENCE_PATH }];
 
@@ -40,11 +41,11 @@ const PROMISE = [
 
 function Section({ title, items }: { title: string; items: string[] }) {
   return (
-    <section className="mt-10">
-      <h2 className="label-caps text-muted-foreground">{title}</h2>
-      <ul className="mt-4 space-y-3">
+    <section className="border-border grid gap-4 border-t py-7 md:grid-cols-[12rem_1fr]">
+      <h2 className="font-display text-2xl font-extrabold uppercase">{title}</h2>
+      <ul className="space-y-3">
         {items.map((item) => (
-          <li key={item} className="border-border border-l-2 pl-4 leading-relaxed">
+          <li key={item} className="marker:text-signal ms-4 list-disc ps-2 leading-relaxed">
             {item}
           </li>
         ))}
@@ -63,14 +64,13 @@ export function SfxLibraryLicencePage() {
         jsonLd={[breadcrumbJsonLd(TRAIL.map((c) => ({ name: c.label, path: c.to })))]}
       />
       <SitePanel>
-        <main className="mx-auto max-w-2xl px-4 pb-28 md:pb-12 lg:px-8">
-          <header className="pt-8 pb-2 lg:pt-14">
-            <span className="label-caps text-muted-foreground">{LICENCE_VERSION}</span>
-            <h1 className="mt-3 text-4xl leading-none text-balance sm:text-5xl">{LICENCE_NAME}</h1>
-            <p className="text-muted-foreground mt-4 text-lg">
-              Free for commercial use. No credit needed. Never claimed.
-            </p>
-          </header>
+        <main className="sfx-page sfx-detail">
+          <Stage
+            tile={<StageImage src={libraryCover("texture")} />}
+            kicker={LICENCE_VERSION}
+            title={LICENCE_NAME}
+            log="Free for commercial use. No credit needed. Never claimed."
+          />
 
           <Section title="You can" items={CAN} />
           <Section title="You can't" items={CANT} />
