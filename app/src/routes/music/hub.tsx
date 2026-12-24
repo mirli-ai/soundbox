@@ -17,10 +17,9 @@ import { ArrowRightIcon, MusicIcon, SparklesIcon } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { MarketingLink } from "@/components/marketing-link";
 import { SeoHead, breadcrumbJsonLd, faqJsonLd } from "@/components/seo-head";
-import { MusicCover } from "@/components/music-cover";
 import { SQUIRCLE_BOX } from "@/lib/squircle";
 import { SiteShelf, SiteShelfTile, useSiteAudio } from "@/components/site/site-tracks";
-import { FEATURED_SLUG, MUSIC_TRACKS, trackBySlug } from "@/content/music/tracks";
+import { FEATURED_SLUG, MUSIC_TRACKS } from "@/content/music/tracks";
 import { getModelByCatalogId } from "@/content/models/models";
 import { creatorHref } from "@/lib/marketing-links";
 import { cn } from "@/lib/utils";
@@ -38,6 +37,7 @@ import {
   usePlayer,
 } from "./shared";
 import type { MusicItem } from "./shared";
+import { RecordControls, RecordStage } from "./record";
 
 /** The shelf: eight full-length tracks across genres. */
 const SHELF_KEYS = [
@@ -71,8 +71,8 @@ function ShelfTile({ item }: { item: MusicItem }) {
           title={item.title}
           size="sm"
           className={cn(
-            "transition-opacity group-hover/tile:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100",
-            current?.id === item.id ? "opacity-100" : "opacity-0",
+            "transition-opacity group-hover/tile:opacity-100 focus-visible:opacity-100",
+            current?.id === item.id ? "opacity-100" : "opacity-85",
           )}
         />
       }
@@ -99,9 +99,11 @@ export function MusicHubPage() {
   const items = useMusicItems();
   const byKey = new Map(items.map((i) => [i.key, i]));
   const shelf = SHELF_KEYS.flatMap((key) => byKey.get(key) ?? []);
-  const featured = trackBySlug(FEATURED_SLUG);
   const families = publishedFamilies();
-  const player = useSiteAudio(items, featured && `music-${featured.slug}`);
+  const player = useSiteAudio(items.filter(item => item.key.startsWith("track:")), `music-${FEATURED_SLUG}`);
+  const featured = MUSIC_TRACKS.find(track => `music-${track.slug}` === player.current?.id)
+    ?? MUSIC_TRACKS.find(track => track.slug === FEATURED_SLUG);
+  const current = byKey.get(`track:${featured?.slug}`);
 
   // Every model the library credits, each linked to its page where it has one.
   const models = [...new Map(items.map((i) => [i.modelId, i.modelLabel])).entries()];
@@ -126,7 +128,7 @@ export function MusicHubPage() {
   const faqs = FAQS.map((id) => ({ id, ...t.faq.items[id] }));
 
   return (
-    <MusicFrame player={player} items={items}>
+    <MusicFrame player={player} items={items} overview>
       <SeoHead
         title={t.seo.title}
         description={fmt(t.seo.description, { count: MUSIC_TRACKS.length })}
@@ -134,38 +136,39 @@ export function MusicHubPage() {
         jsonLd={[faqJsonLd(faqs), breadcrumbJsonLd([{ name: t.seo.breadcrumb, path: "/music" }])]}
       />
 
-      <section className="grid items-center gap-10 pt-8 md:grid-cols-[minmax(0,1fr)_18rem] lg:gap-16 lg:pt-14 xl:grid-cols-[minmax(0,1fr)_22rem]">
-        <div className="min-w-0">
-          <p className="label-caps text-muted-foreground">{t.hero.eyebrow}</p>
-          <h1 className="mt-3 max-w-xl text-4xl leading-none text-balance sm:text-6xl">{t.hero.title}</h1>
-          <p className="text-muted-foreground mt-5 max-w-lg text-base leading-relaxed sm:text-lg">
-            {t.hero.lede}
-          </p>
-          <div className="mt-7 flex flex-wrap items-center gap-3">
+      {featured && (
+        <RecordStage track={featured} spinning={player.playing && current?.id === `music-${featured.slug}`}>
+          <h1 className="label-caps">{t.hero.title}</h1>
+          <h2 className="record-title" aria-live="polite">
+            <Link to={`/music/${featured.slug}`}>{featured.title}</Link>
+          </h2>
+          <p>{featured.scene ?? featured.genre} · {current?.modelLabel}</p>
+          {current && player.current ? (
+            <RecordControls audio={player} peaks={current.peaks}>
+              <PlayButton id={current.id} title={current.title} />
+            </RecordControls>
+          ) : <PlayButton id={`music-${featured.slug}`} title={featured.title} />}
+          <div className="flex flex-wrap items-center gap-4">
             <Button size="lg" asChild>
               <MarketingLink href={creatorHref("music")}>{t.hero.generate}</MarketingLink>
             </Button>
-            <Button size="lg" variant="ghost" asChild>
-              <Link to="/music/library">{t.hero.browse}</Link>
-            </Button>
+            <Link className="inline-flex items-center gap-2 text-sm font-medium hover:underline" to="/music/library">
+              {t.hero.browse} <ArrowRightIcon className="size-4" aria-hidden="true" />
+            </Link>
           </div>
-        </div>
-        {featured && (
-          <div className="relative max-w-sm md:max-w-none">
-            <div className={cn("bg-muted aspect-square overflow-hidden", SQUIRCLE_BOX.hero)}>
-              <MusicCover track={featured} className="size-full object-cover" fallbackTextClassName="text-6xl" />
-            </div>
-            <PlayButton id={`music-${featured.slug}`} title={featured.title} size="lg" className="absolute right-6 bottom-6" />
-          </div>
-        )}
-      </section>
+        </RecordStage>
+      )}
 
-      <Section
-        id="listen"
-        title={t.listen.title}
-        more={<MoreLink to="/music/library">{plural(t.listen.all, items.length)}</MoreLink>}
-      >
-        <SiteShelf>
+      <nav className="record-nav" aria-label={t.rail.music}>
+        <Link to="/music/library">{t.rail.links.library}</Link>
+        <a href="#genres">{t.rail.genres}</a>
+        <a href="#how">{t.how.title}</a>
+        <Link to={MUSIC_PROMPTING_HREF}>{t.rail.links.craft}</Link>
+        <a href="#faq">{t.faq.title}</a>
+      </nav>
+      <div className="pt-8">
+        <SiteShelf id="listen" title={t.listen.title}
+          more={<MoreLink to="/music/library">{plural(t.listen.all, items.length)}</MoreLink>}>
           {shelf.map((item) => (
             <ShelfTile key={item.key} item={item} />
           ))}
@@ -175,16 +178,16 @@ export function MusicHubPage() {
           {modelList}
           {madeWithAfter}
         </p>
-      </Section>
+      </div>
 
       <Section id="genres" title={t.genres.title}>
-        <ul className="divide-border/60 border-border/60 grid grid-cols-1 divide-y border-y sm:grid-cols-2 sm:gap-x-8 sm:divide-y-0 sm:border-y-0">
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {families.map((family) => {
             const members = familyItems(family, items);
             const genres = [...new Set(members.map((m) => m.genre))];
             return (
-              <li key={family.slug} className="sm:border-border/60 min-w-0 sm:border-b">
-                <Link to={`/music/genre/${family.slug}`} className="group flex min-w-0 items-center gap-4 py-4">
+              <li key={family.slug} className="min-w-0">
+                <Link to={`/music/genre/${family.slug}`} className="group bg-muted/40 hover:bg-muted flex min-w-0 items-center gap-4 rounded-2xl p-4 transition-colors">
                   <span className="flex shrink-0 -space-x-3">
                     {members.slice(0, 3).map((m) => (
                       <span
