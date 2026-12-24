@@ -52,11 +52,22 @@ Changing a delivery does not re-read a line.
 
 ### `mirli.list_voices`
 
-Lists the saved voices a line can be cast to. Takes no arguments.
+Lists the saved voices a line can be cast to. With no arguments it lists them all; with several, a voice must match
+every one. A voice with an attribute unset never matches a filter on it.
 
-**Result:** an array of voices with `id`, `name`, `kind`, `model_id` (the model the voice was made on) and `notes`.
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `gender` | string | No | `female`, `male` or `neutral` |
+| `age` | string | No | `child`, `teen`, `young_adult`, `middle_aged` or `senior` |
+| `accent` | string | No | Such as `British`. Case is ignored |
+| `language` | string | No | A language code, such as `en` |
+| `use_case` | string | No | One of the [use cases](./API-VOICES.md#voice-attributes) |
+| `tag` | string | No | One free tag. Case is ignored |
 
-**Errors:** none.
+**Result:** an array of voices with `id`, `name`, `kind`, `model_id` (the model the voice was made on), `notes`, `tags`
+and `attributes`.
+
+**Errors:** a value that is not one of those listed.
 
 ### `mirli.speak`
 
@@ -227,14 +238,17 @@ Cuts a voiced line into two clips. The text stays with the first.
 ### `mirli.export_story`
 
 Mixes the arrangement to one sound, honouring each clip's position, trim, gain and mute, and blocks until it is on
-disk. Devices on the lanes are not applied.
+disk. Devices on the lanes are applied, except bypassed ones.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `story_id` | string | Yes | The story |
 | `mastering` | object | No | `character` and `loudness`, as in [`mirli.master`](./MCP-SOUNDS.md#soundboxmaster). Masters the mix too |
+| `captions` | string | No | `srt` or `vtt`: also return the spoken lines as captions, timed to the new sound |
+| `speaker_names` | boolean | No | Put speaker names in the captions. Default `true` |
 
-**Result:** the new sound and `open_in_studio`. With `mastering`, the sound is the master and its `parent_id` is the
-plain mix.
+**Result:** the new sound and `open_in_studio`. With `captions`, also `captions`: its `format`, a suggested
+`filename`, and the file's text in `content`. Save `content` to write the file. With `mastering`,
+the sound is the master and its `parent_id` is the plain mix.
 
-**Errors:** the export failed or produced no audio.
+**Errors:** the export failed or produced no audio; `captions` was asked for and no spoken line is heard.

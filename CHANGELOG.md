@@ -22,8 +22,15 @@ to follow [Semantic Versioning](https://semver.org/).
 ### Added
 
 - **Master a song or a studio mix.** **Master…** in a sound's menu, and **Export** in the studio, offer three characters (Warm, Balanced, Bright) at three loudness levels. The master is a new sound that lists its integrated loudness, true peak (never above -1 dBTP) and loudness range, and it plays against the original at matched loudness. Also `POST /api/sounds/<SOUND_ID>/master` and `mirli.master`.
+- Voices have tags and attributes (gender, age, accent, language and use case). Filter by them in the Voice Lab, every voice picker and `mirli.list_voices`.
+- Studio stories export captions of their spoken lines as SRT or VTT, with speaker names on or off. `mirli.export_story` takes `captions` too.
+- Mix a split track's stems on its own page: volume, mute and solo for each stem as it plays, **Save this mix**, and **Download stems** as a zip. **Open stems in Studio** carries the balance across. New stems keep the level they had in the track instead of each being evened to the same loudness.
+- Repair a clipped or clicky sound without generating it again. The Library shows **Repair** next to the quality label, and it is available as the `declip`, `declick` and `repair` edits and the `mirli.repair_sound` MCP tool.
+- Export sounds with a preset for Godot, Unity, Unreal, web or mobile, or save your own. Many sounds go to one folder with a JSON manifest. Downloads can also be OGG Vorbis or Opus. Available in the library, over HTTP and over MCP.
 
 - Restored the Star on GitHub link in the website header on desktop and mobile.
+
+- Make seamless loops: a **Loop** setting for sound effects, `loop` in the API and `mirli.generate`, and loop points you can set from a waveform selection. Loops repeat in the player and in studio clips, and their WAV files carry the points for game engines.
 
 - Mirli Web offers optional Google Analytics for repeat visits and audio creation, with controls in Privacy.
 

@@ -9,6 +9,7 @@ import type { FastifyInstance } from "fastify";
 
 import { transcodeMp3 } from "../audio/dsp.js";
 import type { Config } from "../config.js";
+import { SOUND_MIME, encodeFile, formatProblem } from "../soundExport/encode.js";
 import { FORMAT_FALLBACK_HEADER, HttpError, strQuery } from "./helpers.js";
 
 /** Generated art is PNG; shipped portraits are WebP or JPEG. */
@@ -48,6 +49,17 @@ export function registerFiles(app: FastifyInstance, config: Config): void {
       // header lets the UI say which one actually happened.
       reply.header(FORMAT_FALLBACK_HEADER, "wav");
       return send(reply, src, "audio/wav", filename);
+    }
+    if (format === "ogg" || format === "opus") {
+      const dst = join(config.paths.cache, `${filename.replace(/\.[^.]*$/, "")}.${format}`);
+      if (!isFile(dst)) {
+        // Refused rather than answered with a WAV: no client relies on a
+        // fallback here, and a refusal says what to install.
+        const problem = await formatProblem(format);
+        if (problem) throw new HttpError(400, problem);
+        await encodeFile(format, src, dst);
+      }
+      return send(reply, dst, SOUND_MIME[format], basename(dst));
     }
     return send(reply, src, "audio/wav", filename);
   });

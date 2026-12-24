@@ -48,6 +48,8 @@ import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { FailureCard } from "@/components/failure-card";
 import { VoiceAvatar } from "@/components/voice-avatar";
+import { VoiceFilterBar } from "@/components/voice-filters";
+import { matchesFacets, voiceSearchText, type AttributeFilter } from "@/lib/voice-attributes";
 import { WaveformPlayer } from "@/components/waveform-player";
 import { useJobStream } from "@/hooks/use-job-stream";
 import { useRecorder } from "@/hooks/use-recorder";
@@ -451,6 +453,7 @@ export function ConvertVocalsPage() {
   const convert = useConvertVoice();
   const prefs = useConvertPrefs();
   const [sound, setSound] = useState<Sound | null>(null);
+  const [attributes, setAttributes] = useState<AttributeFilter>({});
 
   const allModels = useMemo(() => models.data ?? [], [models.data]);
   const favorites = useMemo(() => new Set(prefs.favorites), [prefs.favorites]);
@@ -581,7 +584,16 @@ export function ConvertVocalsPage() {
               value={voice?.key ?? null}
               onChange={(key) => prefs.setVoiceKey(key)}
               keyOf={(v) => v.key}
-              textOf={(v) => `${v.label} ${v.model.name}`}
+              textOf={(v) => `${v.label} ${v.model.name} ${voiceSearchText(v.voice ?? {})}`}
+              toolbar={
+                <VoiceFilterBar
+                  voices={flat.flatMap((v) => (v.voice ? [v.voice] : []))}
+                  filter={attributes}
+                  onChange={setAttributes}
+                  className="border-border border-b p-2"
+                />
+              }
+              shows={(v) => matchesFacets(v.voice ?? {}, attributes)}
               renderItem={(v) => (
                 <span className="flex min-w-0 flex-1 items-center gap-3">
                   {v.voice ? (

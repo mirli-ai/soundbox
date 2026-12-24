@@ -15,6 +15,7 @@
 
 import { randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { join } from "node:path";
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
@@ -28,10 +29,12 @@ import type {
 import { isInitializeRequest } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 
+import { CAPTION_FORMATS } from "../captions.js";
 import { DEFAULT_HOST, DEFAULT_PORT, VERSION } from "../config.js";
 import { allowedHostEntries, isListedHost, isTrustedOrigin } from "../origins.js";
 import type {
   Job,
+  LoopPoints,
   ModelInfo,
   ModelSupports,
   McpToolInfo,
@@ -42,6 +45,7 @@ import type {
 } from "../schemas.js";
 import { masterSettingsSchema } from "../schemas.js";
 import type { MirliService } from "../service.js";
+import { storyCaptions } from "../story-captions.js";
 import { findSections } from "../llm/docs.js";
 import { STUDIO_ACTIONS_HELP, applyToStudio, liveContext, resolveStudio } from "../studio-link.js";
 import type { CallRecord, TrackOptions } from "../telemetry.js";
@@ -59,7 +63,9 @@ import * as audiobook from "./audiobook.js"; // [audiobooks:soundscape]
 import { listTrash, restoreItem, TRASH_DAYS, trashItem } from "../trash.js";
 import { CHAPTER_KINDS } from "../audiobook/store.js";
 import type { ChapterKind } from "../audiobook/types.js";
+import { MAX_EXPORT_SOUNDS, exportSounds, listPresets, presetStore } from "../soundExport/index.js";
 import { aliasLegacyToolNames } from "./names.js";
+import { matchesVoiceFilter, voiceFilterShape } from "../voices/attributes.js";
 
 export const MCP_INSTRUCTIONS = `Mirli makes audio locally from open-weight models: sound effects, music, and speech.
 
@@ -179,6 +185,8 @@ export interface SoundResult {
   /** The sound this one was made from — a stem's mix, an edit's original —
    *  or null for a sound generated from a prompt. */
   parent_id: string | null;
+  /** Where the sound repeats, for one that loops. */
+  loop_points?: LoopPoints;
   /** Which stem this is ("vocals", "drums", "rest"), when it came out of a
    *  separation. Absent for everything else, including edits, whose names
    *  carry a parenthesised suffix too. */
@@ -346,6 +354,7 @@ function toResult(
     seed: sound.seed ?? null,
     tags: sound.tags,
     parent_id: sound.parent_id ?? null,
+    loop_points: sound.loop_points ?? undefined,
     stem_name: separators?.has(sound.model) ? stemNameOf(sound) : undefined,
     quality: sound.qa
       ? {
@@ -442,6 +451,16 @@ export const MCP_TOOLS: McpToolInfo[] = [
     calls: 0,
   },
   {
+    name: "mirli.repair_sound",
+    title: "Repair clipping and clicks",
+    description:
+      "Rebuild clipped peaks and remove clicks in a library sound, without " +
+      "generating it again. Saves the repaired version as a new sound beside " +
+      "the original and runs the quality check on it. Use it when `quality` " +
+      "says a sound you want to keep is clipped or has clicks.",
+    calls: 0,
+  },
+  {
     name: "mirli.list_models",
     title: "List sound models",
     description:
@@ -484,11 +503,32 @@ export const MCP_TOOLS: McpToolInfo[] = [
     calls: 0,
   },
   {
+    name: "mirli.list_export_presets",
+    title: "List export presets",
+    description:
+      "List the presets mirli.export_sounds can use: Godot, Unity, Unreal, " +
+      "web and mobile, plus the user's own. Each says its file format, " +
+      "sample rate, bit depth, channels, peak ceiling and naming. A `problem` " +
+      "means this machine can't write that format, and says why.",
+    calls: 0,
+  },
+  {
+    name: "mirli.export_sounds",
+    title: "Export sounds with a preset",
+    description:
+      "Convert library sounds to the format a game engine, web page or app " +
+      "takes, and write them to one new folder with a manifest.json of names " +
+      "and lengths. The library's own files are untouched. Returns absolute " +
+      "paths. OGG, Opus and MP3 presets need ffmpeg; WAV presets don't.",
+    calls: 0,
+  },
+  {
     name: "mirli.list_voices",
     title: "List saved voices",
     description:
-      "List the saved voices a script can be read in. Call this before " +
-      "writing a story so lines can be cast to real voice ids.",
+      "List the saved voices a script can be read in, optionally only those " +
+      "with a given gender, age, accent, language, use case or tag. Call this " +
+      "before writing a story so lines can be cast to real voice ids.",
     calls: 0,
   },
   {
@@ -634,7 +674,8 @@ export const MCP_TOOLS: McpToolInfo[] = [
     description:
       "Mix the whole arrangement to one sound, honouring where each clip sits, " +
       "its trim, its gain, and whether it is muted, with each track run " +
-      "through its device rack. Pass `mastering` to master the mix as well.",
+      "through its device rack. Pass `mastering` to master the mix as well, " +
+      "and `captions` to also get the spoken lines as SRT or VTT, timed to that sound.",
     calls: 0,
   },
   // [audiobooks:soundscape] audiobook tools, implemented in ./audiobook.ts
@@ -875,10 +916,14 @@ export const TOOL_ANNOTATIONS: Record<string, ToolAnnotations> = {
   "mirli.generate": ADDS,
   "mirli.master": ADDS,
   "mirli.separate": ADDS,
+  "mirli.repair_sound": ADDS,
   "mirli.list_models": READ_ONLY,
   "mirli.list_sounds": READ_ONLY,
   "mirli.get_sound": READ_ONLY,
   "mirli.delete_sound": CHANGES,
+  "mirli.list_export_presets": READ_ONLY,
+  // Writes a new folder; the sounds are untouched.
+  "mirli.export_sounds": ADDS,
   "mirli.list_voices": READ_ONLY,
   "mirli.speak": ADDS,
   "mirli.create_story": ADDS,
@@ -978,6 +1023,13 @@ const GENERATE_INPUT = {
     .max(4)
     .default(1)
     .describe("How many different takes to generate."),
+  loop: z
+    .boolean()
+    .optional()
+    .describe(
+      "Make a seamless loop, for ambience and textures: rain, wind, room tone, a hum. " +
+        "`duration_s` must be at least 2. The WAV carries its loop points for game engines.",
+    ),
   tags: z.array(z.string()).optional().describe("Library tags."),
   lyrics: z
     .string()
@@ -1473,14 +1525,14 @@ export function buildMcp(
     },
     async (args, extra) => {
       const {
-        prompt, duration_s, model, negative_prompt, seed, variations, tags, lyrics, track_name,
+        prompt, duration_s, model, negative_prompt, seed, variations, loop, tags, lyrics, track_name,
         source_sound_id, edit, edit_options,
       } = args;
       return await track(
         extra,
         "mirli.generate",
         {
-          prompt, duration_s, model, negative_prompt, seed, variations, tags, lyrics, track_name,
+          prompt, duration_s, model, negative_prompt, seed, variations, loop, tags, lyrics, track_name,
           source_sound_id, edit, edit_options,
         },
         async (rec) => {
@@ -1516,6 +1568,7 @@ export function buildMcp(
             duration_s,
             seed: seed ?? null,
             variations,
+            loop: loop ?? false,
             tags: tags ?? [],
             lyrics: lyrics ?? null,
             track_name: track_name ?? null,
@@ -1620,6 +1673,30 @@ export function buildMcp(
   );
 
   mcp.registerTool(
+    "mirli.repair_sound",
+    {
+      title: meta["mirli.repair_sound"].title ?? undefined,
+      annotations: TOOL_ANNOTATIONS["mirli.repair_sound"],
+      description: meta["mirli.repair_sound"].description,
+      inputSchema: {
+        sound_id: z.string(),
+        op: z
+          .enum(["repair", "declip", "declick"])
+          .default("repair")
+          .describe("`declip` rebuilds clipped peaks, `declick` removes clicks, `repair` does both."),
+      },
+    },
+    async ({ sound_id, op }, extra) =>
+      await track(extra, "mirli.repair_sound", { sound_id, op }, async (rec) => {
+        const svc = getService();
+        const sound = svc.editSound(sound_id, { op });
+        if (sound === null) throw new Error(`No sound with id ${sound_id}`);
+        rec.setSounds([sound.id]);
+        return json(toResult(svc, sound));
+      }),
+  );
+
+  mcp.registerTool(
     "mirli.delete_sound",
     {
       title: meta["mirli.delete_sound"].title ?? undefined,
@@ -1640,6 +1717,48 @@ export function buildMcp(
       }),
   );
 
+  mcp.registerTool(
+    "mirli.list_export_presets",
+    {
+      title: meta["mirli.list_export_presets"].title ?? undefined,
+      annotations: TOOL_ANNOTATIONS["mirli.list_export_presets"],
+      description: meta["mirli.list_export_presets"].description,
+    },
+    async (extra) =>
+      await track(extra, "mirli.list_export_presets", {}, async () => json(await listPresets(getService()))),
+  );
+
+  mcp.registerTool(
+    "mirli.export_sounds",
+    {
+      title: meta["mirli.export_sounds"].title ?? undefined,
+      annotations: TOOL_ANNOTATIONS["mirli.export_sounds"],
+      description: meta["mirli.export_sounds"].description,
+      inputSchema: {
+        sound_ids: z.array(z.string()).min(1).max(MAX_EXPORT_SOUNDS).describe("Library sounds, in order."),
+        preset: z.string().describe("A preset's id from mirli.list_export_presets, e.g. godot."),
+      },
+    },
+    async ({ sound_ids, preset }, extra) =>
+      await track(extra, "mirli.export_sounds", { sound_ids, preset }, async (rec) => {
+        const svc = getService();
+        const progress = new ProgressReporter(extra);
+        const done = await exportSounds(svc, sound_ids, presetStore(svc).get(preset), (n, total) =>
+          progress.update(n / total, `${n} of ${total}`),
+        );
+        rec.setSounds(done.manifest.sounds.map((s) => s.id));
+        return json({
+          folder: done.folder,
+          manifest_path: done.manifest_path,
+          sounds: done.manifest.sounds.map((s) => ({
+            id: s.id,
+            path: join(done.folder, s.file),
+            duration_s: s.duration_s,
+          })),
+        });
+      }),
+  );
+
   /* ------------------------------------------------------------- voice */
 
   mcp.registerTool(
@@ -1648,12 +1767,14 @@ export function buildMcp(
       title: meta["mirli.list_voices"].title ?? undefined,
       annotations: TOOL_ANNOTATIONS["mirli.list_voices"],
       description: meta["mirli.list_voices"].description,
+      inputSchema: voiceFilterShape,
     },
-    async (extra) =>
-      await track(extra, "mirli.list_voices", {}, () =>
+    async (filter, extra) =>
+      await track(extra, "mirli.list_voices", filter, () =>
         json(
           getService()
             .listVoices()
+            .filter((v) => matchesVoiceFilter(v, filter))
             .map((v) => ({
               id: v.id,
               name: v.name,
@@ -1662,6 +1783,8 @@ export function buildMcp(
               // another, so the caller has to know which.
               model_id: v.model_id ?? null,
               notes: v.notes ?? null,
+              tags: v.tags ?? [],
+              attributes: v.attributes,
             })),
         ),
       ),
@@ -1910,12 +2033,21 @@ export function buildMcp(
           .object(MASTER_INPUT)
           .optional()
           .describe("Also master the mix. The unmastered mix is kept as the master's `parent_id`."),
+        captions: z
+          .enum(CAPTION_FORMATS)
+          .optional()
+          .describe("Also return the spoken lines as captions in this format."),
+        speaker_names: z.boolean().default(true).describe("Put speaker names in the captions."),
       },
     },
-    async ({ story_id, mastering }, extra) =>
-      await track(extra, "mirli.export_story", { story_id, mastering }, async (rec) => {
+    async ({ story_id, mastering, captions, speaker_names }, extra) =>
+      await track(extra, "mirli.export_story", { story_id, mastering, captions, speaker_names }, async (rec) => {
         const svc = getService();
         return claiming(svc, story_id, "mixing it down", async () => {
+        // First, so a story with nothing to caption says so before the mix.
+        const captionFile = captions
+          ? storyCaptions(svc, story_id, { format: captions, speakers: speaker_names })
+          : null;
         const progress = new ProgressReporter(extra);
         const job = await awaitJob(svc, svc.submitStoryExport(story_id, mastering ?? null).id, (j) => progress.job(j));
         if (job.status !== "done") throw new Error(job.error ?? "The export " + job.status);
@@ -1923,7 +2055,11 @@ export function buildMcp(
         rec.setSounds(ids);
         const sound = ids[0] ? svc.getSound(ids[0]) : null;
         if (sound === null) throw new Error("The export produced no audio.");
-        return json({ ...toResult(svc, sound), open_in_studio: studioUrl(svc, story_id) });
+        return json({
+          ...toResult(svc, sound),
+          ...(captionFile ? { captions: captionFile } : {}),
+          open_in_studio: studioUrl(svc, story_id),
+        });
         });
       }),
   );

@@ -9,6 +9,7 @@ import {
   BotIcon,
   DownloadIcon,
   ExpandIcon,
+  FileAudioIcon,
   RepeatIcon,
   FolderIcon,
   FolderOpenIcon,
@@ -30,7 +31,7 @@ import {
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 
-import { QualityBadge } from "@/components/quality-badge";
+import { QualityRepair } from "@/components/quality-repair";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -47,6 +48,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { MasterDialog } from "@/components/master-dialog";
+import { SoundExportDialog } from "@/components/sound-export-dialog";
 import { OpenInStudioDialog, StemPickerDialog } from "@/components/stem-picker";
 import { stockPortrait } from "@/lib/stock-voices";
 import { useVoice } from "@/components/voice-avatar";
@@ -182,6 +184,7 @@ export function SoundCard({
   const [stemPicker, setStemPicker] = useState(false);
   const [studioDialog, setStudioDialog] = useState(false);
   const [masterDialog, setMasterDialog] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const qc = useQueryClient();
   // First available stem-separation model, if any — sep models aren't
   // model-per-sound configurable from here, so "split into stems" always
@@ -327,6 +330,8 @@ export function SoundCard({
       }}
     />
   );
+
+  const exportDialogEl = exporting && <SoundExportDialog sounds={[sound]} onClose={() => setExporting(false)} />;
 
   /** The library split: each stem kept becomes its own sound. */
   const stemDialog = sepModel && (
@@ -557,8 +562,8 @@ export function SoundCard({
                         description: "Install ffmpeg and it'll transcode automatically next time.",
                       });
                     }
-                  } catch {
-                    toast.error("Download failed");
+                  } catch (e) {
+                    toast.error("Download failed", { description: e instanceof Error ? e.message : undefined });
                   } finally {
                     setDownloading(false);
                   }
@@ -567,6 +572,12 @@ export function SoundCard({
                 <DownloadIcon />
                 Download
               </DropdownMenuItem>
+              {!can.browser_only && (
+                <DropdownMenuItem onSelect={() => setExporting(true)}>
+                  <FileAudioIcon />
+                  Export…
+                </DropdownMenuItem>
+              )}
               {can.reveal && (
                 <DropdownMenuItem onClick={() => reveal.mutate(sound.id)}>
                   <FolderOpenIcon />
@@ -680,7 +691,7 @@ export function SoundCard({
             className="text-muted-foreground mt-0.5 flex min-w-0 items-center gap-1 truncate text-xs"
             title={recipeLine(sound, modelName)}
           >
-            <QualityBadge qa={sound.qa} className="mr-1" />
+            <QualityRepair sound={sound} className="mr-1" />
             <UserRoundIcon className="size-3 shrink-0" aria-hidden="true" />
             <span className="truncate">{recipeLine(sound, modelName)}</span>
             {sound.tags.length > 0 && (
@@ -801,7 +812,7 @@ export function SoundCard({
             "text-base font-medium",
           )}
           <p className="text-muted-foreground mt-0.5 truncate text-sm" title={log}>
-            <QualityBadge qa={sound.qa} className="mr-2 align-middle" />
+            <QualityRepair sound={sound} className="mr-2 align-middle" />
             {/* The model rides here until the row is wide enough for its own
                 column. */}
             <span className="@6xl:hidden">{modelName ?? sound.model} · </span>
@@ -824,6 +835,7 @@ export function SoundCard({
         </div>
         {stemDialog}
         {studioDialogEl}
+        {exportDialogEl}
       </li>
     );
   }
@@ -841,6 +853,7 @@ export function SoundCard({
         {row}
         {stemDialog}
         {studioDialogEl}
+        {exportDialogEl}
       </div>
     );
   }
@@ -858,6 +871,7 @@ export function SoundCard({
       {row}
       {stemDialog}
       {studioDialogEl}
+      {exportDialogEl}
     </Card>
   );
 }

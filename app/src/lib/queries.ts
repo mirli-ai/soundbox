@@ -73,6 +73,7 @@ import {
   type SoundQuery,
   type SoundsPage,
   type SpeakRequest,
+  type StemLevel,
   type StemSelection,
   type ConvertRequest,
   type TagCount,
@@ -824,7 +825,18 @@ export function useUpdateVoice() {
   const qc = useQueryClient();
   return useMutation<Voice, Error, { id: string; patch: VoicePatch }>({
     mutationFn: ({ id, patch }) => api.updateVoice(id, patch),
-    onError: fail("Could not update the voice"),
+    // A tag change sends the whole list, so the next one has to build on this
+    // one before the refetch lands.
+    onMutate: ({ id, patch }) => {
+      const { tags } = patch;
+      if (!tags) return;
+      void qc.cancelQueries({ queryKey: qk.voices });
+      qc.setQueryData<Voice[]>(qk.voices, (list) => list?.map((v) => (v.id === id ? { ...v, tags } : v)));
+    },
+    onError: (error) => {
+      fail("Could not update the voice")(error);
+      void qc.invalidateQueries({ queryKey: qk.voices });
+    },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: qk.voices });
     },
@@ -993,6 +1005,22 @@ export function useSeparateSound() {
       api.separateSound(modelId, sourceSoundId, stems ?? null),
     onError: fail("Could not start stem separation"),
     onSuccess: () => void qc.invalidateQueries({ queryKey: qk.jobs }),
+  });
+}
+
+export function useSaveStemMix() {
+  const qc = useQueryClient();
+  return useMutation<Sound, Error, { soundId: string; stems: StemLevel[] }>({
+    mutationFn: ({ soundId, stems }) => api.saveStemMix(soundId, stems),
+    onError: fail("Could not save the mix"),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["sounds"] }),
+  });
+}
+
+export function useDownloadStems() {
+  return useMutation<Blob, Error, { soundId: string; stemIds: string[] }>({
+    mutationFn: ({ soundId, stemIds }) => api.downloadStems(soundId, stemIds),
+    onError: fail("Could not download the stems"),
   });
 }
 
@@ -1350,10 +1378,10 @@ export function useStoryFromSound() {
   return useMutation<
     JobRef,
     Error,
-    { soundId: string; separate?: boolean; stems?: StemSelection | null }
+    { soundId: string; separate?: boolean; stems?: StemSelection | null; levels?: StemLevel[] | null }
   >({
-    mutationFn: ({ soundId, separate, stems }) =>
-      api.storyFromSound(soundId, separate, stems ?? null),
+    mutationFn: ({ soundId, separate, stems, levels }) =>
+      api.storyFromSound(soundId, separate, stems ?? null, levels ?? null),
     onError: fail("Could not open this in the studio"),
     onSuccess: () => void qc.invalidateQueries({ queryKey: qk.stories }),
   });

@@ -50,9 +50,10 @@ import {
 import { Slider } from "@/components/ui/slider";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatClock } from "@/lib/format";
+import { MIN_MARKED_LOOP_S } from "@/lib/loops";
 import { rulerTicks } from "@/lib/ruler";
 import { MOD } from "@/lib/platform";
-import { useEditSound, useModels, useRepaintSound } from "@/lib/queries";
+import { useEditSound, useModels, useRepaintSound, useUpdateSound } from "@/lib/queries";
 import { useJobStream } from "@/hooks/use-job-stream";
 import { usePlayerStore } from "@/lib/player-store";
 import { applySink, useOutputStore } from "@/lib/audio-output";
@@ -178,11 +179,13 @@ function Ruler({
   durationS,
   widthPx,
   selection,
+  loop,
   onSeek,
 }: {
   durationS: number;
   widthPx: number;
   selection: Selection;
+  loop: Sound["loop_points"];
   onSeek: (seconds: number) => void;
 }) {
   const { ticks, step } = useMemo(() => rulerTicks(durationS, widthPx), [durationS, widthPx]);
@@ -217,6 +220,16 @@ function Ruler({
           style={{
             left: `${(selection.start / durationS) * 100}%`,
             width: `${((selection.end - selection.start) / durationS) * 100}%`,
+          }}
+        />
+      )}
+      {/* The stored loop: a line along the ruler's foot, clear of the labels. */}
+      {loop && (
+        <span
+          className="bg-foreground/70 absolute bottom-0 h-0.5"
+          style={{
+            left: `${(loop.start_s / durationS) * 100}%`,
+            width: `${((loop.end_s - loop.start_s) / durationS) * 100}%`,
           }}
         />
       )}
@@ -284,6 +297,7 @@ export function SoundEditor({
   const navigate = useNavigate();
   const edit = useEditSound();
   const repaint = useRepaintSound();
+  const update = useUpdateSound();
   const { data: models } = useModels();
   const playingId = usePlayerStore((s) => s.playingId);
   const claim = usePlayerStore((s) => s.play);
@@ -588,7 +602,7 @@ export function SoundEditor({
           className={cn("sb-wave w-full cursor-text transition-opacity", failed && "opacity-40")}
           aria-hidden="true"
         />
-        <Ruler durationS={sound.duration_s} widthPx={width} selection={selection} onSeek={seek} />
+        <Ruler durationS={sound.duration_s} widthPx={width} selection={selection} loop={sound.loop_points} onSeek={seek} />
         <div
           ref={hoverRef}
           aria-hidden="true"
@@ -703,9 +717,29 @@ export function SoundEditor({
               </Button>
             </ParamTool>
           )}
+          <Tool
+            label="Set loop"
+            icon={RepeatIcon}
+            disabled={busy || update.isPending || !hasSelection || selection.end - selection.start < MIN_MARKED_LOOP_S}
+            onClick={() =>
+              selection &&
+              update.mutate({
+                id: sound.id,
+                patch: { loop_points: { start_s: selection.start, end_s: Math.min(selection.end, sound.duration_s) } },
+              })
+            }
+          />
         </ToolGroup>
 
         <ToolGroup label="Whole clip">
+          {sound.loop_points && (
+            <Tool
+              label="Clear loop"
+              icon={XIcon}
+              disabled={busy || update.isPending}
+              onClick={() => update.mutate({ id: sound.id, patch: { loop_points: null } })}
+            />
+          )}
           <Tool label="Reverse" icon={ArrowLeftRightIcon} disabled={busy} onClick={() => apply({ op: "reverse" })} />
 
           {/* Gain and loudness are the same question asked two ways (by how
@@ -774,7 +808,7 @@ export function SoundEditor({
         )}
       </div>
       <p className="text-muted-foreground mt-3 text-xs leading-relaxed">
-        Every tool saves a new version. This clip is never overwritten.
+        Edits save a new version. This clip&apos;s audio is never overwritten.
       </p>
     </div>
   );

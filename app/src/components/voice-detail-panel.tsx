@@ -25,6 +25,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { JobResult, isReady } from "@/components/voice-shared";
+import { VoiceAttributesEditor } from "@/components/voice-attributes-editor";
 import { VoiceAvatar } from "@/components/voice-avatar";
 import { VoiceClipsSection, clipsSummary } from "@/components/voice-clips";
 import { VoiceMenu } from "@/components/voice-menu";
@@ -296,6 +297,10 @@ function VoiceDetails({
 
         <Part title="Try it">
           <TryItPanel voice={voice} models={models} line={line} onLineChange={onLineChange} />
+        </Part>
+
+        <Part title="Attributes">
+          <VoiceAttributesEditor voice={voice} />
         </Part>
 
         {clone && (

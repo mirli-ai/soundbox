@@ -25,7 +25,7 @@ Mirli offers three ways to hand work to software instead of clicking through it 
 | Who drives it | An AI assistant you already use | A script or program you write | You, typing in the studio |
 | Good for | Sound for a whole project, voiced scenes, work that spans your code and Mirli | Pipelines, batch jobs, other apps | Quick edits to the timeline in front of you |
 | Needs | Mirli running, and the assistant connected once | Mirli running, and some code | The prompt assistant turned on in **Settings** |
-| Can do | 27 tools: sounds, speech, stories, mixing, the open studio | Everything the app does | Edits, new takes and lines on the open timeline |
+| Can do | 53 tools: sounds, speech, stories, mixing, the open studio | Everything the app does | Edits, new takes and lines on the open timeline |
 | Start here | [Connect an AI agent to Mirli](./CONNECT-AGENT.md) | [HTTP API](./API.md) | [The studio](./STUDIO.md) |
 
 ## Where things are

@@ -10,7 +10,7 @@
 import { LibrarySource } from "@/components/library-source";
 import { useContext, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { BotIcon, SearchIcon, StarIcon } from "@/lib/icons";
+import { BotIcon, DownloadIcon, SearchIcon, StarIcon } from "@/lib/icons";
 
 import { BrowserModelUnavailable } from "@/components/create-panel";
 import { useCan } from "@/lib/queries";
@@ -26,6 +26,7 @@ import { FailureCard } from "@/components/failure-card";
 import { PendingSoundRow } from "@/components/pending-sound-row";
 import { PLAYER_DOCK_HEIGHT_PX } from "@/components/player-dock";
 import { SoundCard } from "@/components/sound-card";
+import { SoundExportDialog } from "@/components/sound-export-dialog";
 import {
   CollectionHeader,
   LibraryKindChips,
@@ -90,6 +91,7 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
   const [modelId, setModelId] = useState<string>(ALL);
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [agentsOnly, setAgentsOnly] = useState(false);
+  const [exporting, setExporting] = useState(false);
   // In the URL so it survives opening a sound and coming back.
   const sortParam = searchParams.get("sort");
   const sort: SoundSort = SORTS.some((o) => o.value === sortParam) ? (sortParam as SoundSort) : "newest";
@@ -350,7 +352,14 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
             Clear
           </Button>
         )}
-        <div className="ml-auto">
+        <div className="ml-auto flex items-center gap-2">
+          {!browser && items.length > 0 && (
+            <Button variant="outline" size="sm" className="h-9" onClick={() => setExporting(true)}>
+              <DownloadIcon />
+              Export
+            </Button>
+          )}
+          {exporting && <SoundExportDialog sounds={items} onClose={() => setExporting(false)} />}
           <SortMenu value={sort} options={SORTS} onChange={setSort} />
         </div>
       </div>

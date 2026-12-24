@@ -44,6 +44,7 @@ import * as studioEffects from "../../../docs/STUDIO-EFFECTS.md?doc";
 import * as audiobooks from "../../../docs/AUDIOBOOKS.md?doc"; // [audiobooks:soundscape]
 import * as library from "../../../docs/LIBRARY.md?doc";
 import * as libraryEditing from "../../../docs/LIBRARY-EDITING.md?doc";
+import * as exportPresets from "../../../docs/EXPORT-PRESETS.md?doc";
 import * as artwork from "../../../docs/ARTWORK.md?doc";
 import * as api from "../../../docs/API.md?doc";
 import * as apiQuickstart from "../../../docs/API-QUICKSTART.md?doc";
@@ -468,6 +469,15 @@ export const DOC_PAGES: DocPage[] = [
     kind: "how-to",
     blurb: "Trim, reverse, change volume, EQ, pitch or speed, and split a track into stems, without losing the original.",
     ...libraryEditing,
+  },
+  {
+    slug: "export-presets",
+    label: "Export presets",
+    section: "Your library",
+    parent: "library",
+    kind: "how-to",
+    blurb: "Export sounds as WAV, OGG, Opus or MP3 files ready for Godot, Unity, Unreal, the web or mobile.",
+    ...exportPresets,
   },
   {
     slug: "install",

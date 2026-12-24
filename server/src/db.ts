@@ -23,6 +23,12 @@ import { catalogById } from "./models/audiocpp.js";
 import { HistoryStore } from "./history.js";
 import { AudiobookStore } from "./audiobook/store.js"; // [audiobooks:core]
 import { clipMidiSchema } from "./schemas.js";
+import {
+  NO_ATTRIBUTES,
+  defaultAttributes,
+  mergeAttributes,
+  type VoiceAttributes,
+} from "./voices/attributes.js";
 
 import type {
   ClipMidi,
@@ -31,6 +37,7 @@ import type {
   Project,
   SegmentPatch,
   Session,
+  LoopPoints,
   Sound,
   Source,
   Story,
@@ -334,6 +341,9 @@ interface SoundRow {
   qa: string | null;
   /** JSON of a master's presets and levels, or null: see `Sound.mastering`. */
   mastering: string | null;
+  split_id: string | null;
+  /** JSON of `Sound.loop_points`, or null. */
+  loop_points: string | null;
   /** When it went to the trash, or null. */
   deleted_at: string | null;
 }
@@ -410,6 +420,10 @@ interface VoiceRow {
   notes: string | null;
   /** `trained` voices: TrainedVoiceInfo as JSON. */
   trained?: string | null;
+  /** string[] as JSON. */
+  tags: string | null;
+  /** VoiceAttributes as JSON, or null when never edited. */
+  attributes: string | null;
   /** Bare filename of a generated avatar in `<data dir>/artwork/`, or null.
    *  Stored as a filename, not a URL, for the same reason `filename` is: the
    *  route prefix is the API's business, not the database's. */
@@ -588,10 +602,18 @@ export class Database {
       // every sound made before the check, which reads as "not checked".
       "ALTER TABLE sounds ADD COLUMN qa TEXT",
       "ALTER TABLE sounds ADD COLUMN mastering TEXT",
+      // Which split wrote this stem (stem-set.ts).
+      "ALTER TABLE sounds ADD COLUMN split_id TEXT",
+      // Where a loop repeats, as JSON. Null for everything that is not one.
+      "ALTER TABLE sounds ADD COLUMN loop_points TEXT",
       "ALTER TABLE voices ADD COLUMN artwork TEXT",
       // A trained singing voice's state, as JSON (TrainedVoiceInfo). Null for
       // every other kind.
       "ALTER TABLE voices ADD COLUMN trained TEXT",
+      // Free tags and structured attributes, as JSON (voices/attributes.ts).
+      // Null attributes mean "never edited": the documented defaults show.
+      "ALTER TABLE voices ADD COLUMN tags TEXT",
+      "ALTER TABLE voices ADD COLUMN attributes TEXT",
       "ALTER TABLE voice_samples ADD COLUMN reference_text TEXT",
       "ALTER TABLE story_segments ADD COLUMN kind TEXT NOT NULL DEFAULT 'line'",
       "ALTER TABLE story_segments ADD COLUMN trim_start_s REAL NOT NULL DEFAULT 0",
@@ -687,8 +709,8 @@ export class Database {
              lyrics, track_name, edit, edit_options,
              duration_s, seed, steps, cfg, sample_rate, channels, filename,
              peaks, favorite, name, size_bytes, session_id, project_id,
-             source, client, parent_id, voice_id, qa, mastering)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+             source, client, parent_id, voice_id, qa, mastering, split_id, loop_points)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       ).run(
         s.id,
         s.created_at,
@@ -718,6 +740,8 @@ export class Database {
         s.voice_id ?? null,
         s.qa ? JSON.stringify(s.qa) : null,
         s.mastering ? JSON.stringify(s.mastering) : null,
+        s.split_id ?? null,
+        s.loop_points ? JSON.stringify(s.loop_points) : null,
       );
       this.setTags(s.id, s.tags);
       if (s.session_id) {
@@ -1638,8 +1662,8 @@ export class Database {
 
   createVoice(voice: Voice, filename: string | null): Voice {
     this.prep(
-      `INSERT INTO voices (id, name, kind, created_at, filename, voice_id, model_id, notes, trained)
-       VALUES (?,?,?,?,?,?,?,?,?)`,
+      `INSERT INTO voices (id, name, kind, created_at, filename, voice_id, model_id, notes, trained, tags, attributes)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
     ).run(
       voice.id,
       voice.name,
@@ -1650,6 +1674,8 @@ export class Database {
       voice.model_id ?? null,
       voice.notes ?? null,
       voice.trained ? JSON.stringify(voice.trained) : null,
+      voice.tags?.length ? JSON.stringify(voice.tags) : null,
+      voice.attributes ? JSON.stringify(voice.attributes) : null,
     );
     return voice;
   }
@@ -1806,6 +1832,15 @@ export class Database {
       sets.push("model_id=?");
       args.push(patch.model_id ?? null);
     }
+    if (patch.tags !== undefined) {
+      sets.push("tags=?");
+      args.push(JSON.stringify(patch.tags));
+    }
+    const attributes = patch.attributes && this.getVoice(voiceId)?.attributes;
+    if (patch.attributes && attributes) {
+      sets.push("attributes=?");
+      args.push(JSON.stringify(mergeAttributes(attributes, patch.attributes)));
+    }
     return this.conn.transaction(() => {
       if (sets.length) {
         args.push(voiceId);
@@ -1883,6 +1918,15 @@ export class Database {
   }
 
   /* ------------------------------------------------------------ sound writes */
+
+  /** The loop lives in the file as well, so its size changes with it. */
+  setLoopPoints(soundId: string, loop: LoopPoints | null, sizeBytes: number): void {
+    this.prep("UPDATE sounds SET loop_points=?, size_bytes=? WHERE id=?").run(
+      loop ? JSON.stringify(loop) : null,
+      sizeBytes,
+      soundId,
+    );
+  }
 
   updateSound(soundId: string, patch: UpdateSoundPatch): Sound | null {
     const apply = this.conn.transaction(() => {
@@ -2444,6 +2488,10 @@ function rowToVoice(row: VoiceRow, samples: VoiceSample[] = []): Voice {
     voice_id: row.voice_id,
     model_id: row.model_id,
     notes: row.notes,
+    tags: row.tags ? (JSON.parse(row.tags) as string[]) : [],
+    attributes: row.attributes
+      ? { ...NO_ATTRIBUTES, ...(JSON.parse(row.attributes) as Partial<VoiceAttributes>) }
+      : defaultAttributes({ ...row, kind }),
     artwork: row.artwork ? `/artwork/${row.artwork}` : null,
     read_count: row.read_count ?? 0,
     samples: kind === "builtin" ? [] : samples,
@@ -2480,10 +2528,12 @@ function rowToSound(row: SoundRow, tags: string[]): Sound {
     source: (row.source || "app") as Source,
     client: row.client,
     parent_id: row.parent_id,
+    split_id: row.split_id,
     artwork: row.artwork ? `/artwork/${row.artwork}` : null,
     voice_id: row.voice_id,
     qa: row.qa ? (JSON.parse(row.qa) as AudioQa) : null,
     mastering: row.mastering ? (JSON.parse(row.mastering) as SoundMastering) : null,
+    loop_points: row.loop_points ? (JSON.parse(row.loop_points) as LoopPoints) : null,
     deleted_at: row.deleted_at ?? null,
   };
 }

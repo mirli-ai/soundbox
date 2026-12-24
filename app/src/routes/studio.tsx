@@ -81,6 +81,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { CaptionsMenu } from "@/components/captions-menu";
 import { StoryScript } from "@/components/story-script";
 import { LibraryPane } from "@/components/library-pane";
 import { PageHeader } from "@/components/header-slot";
@@ -2522,6 +2523,9 @@ export function StudioEditor({
             Export
           </Button>
           <StoryExportDialog open={exportOpen} onOpenChange={setExportOpen} onExport={runExport} />
+          {lines.some((s) => s.sound_id && s.text.trim()) && (
+            <CaptionsMenu storyId={storyId} title={story.data.title} disabled={agent.active} />
+          )}
           {/* Columns or canvas, one press away: the Panels menu has the same
               choice, but switching is something you do while looking at the
               layout, not something to go looking for. */}
