@@ -317,3 +317,40 @@ A successful response is `202 Accepted` with the job's id. The finished job's
 | Status | Cause |
 |---|---|
 | `400` | No story has this id. The body has `detail` and [`failure`](./API-ERRORS.md#failure-object) |
+
+## Export captions
+
+`GET /api/stories/<STORY_ID>/captions`
+
+Returns the story's spoken lines as a caption file, timed to its export. Clips
+and lanes the export leaves out are left out here, and so are clips with no
+text. Cue times are estimated from each line's length and text. For what a split
+clip does, see [Export captions](./STUDIO-EXPORT.md#export-captions).
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `<STORY_ID>` | string | Yes | The story's id |
+| `?format` | string | No | `srt` or `vtt`. Default `srt` |
+| `?speakers` | boolean | No | Put speaker names in the text. Default `true` |
+
+This request saves a story's captions as WebVTT:
+
+```bash
+curl -o captions.vtt \
+  "http://127.0.0.1:17494/api/stories/<STORY_ID>/captions?format=vtt"
+```
+
+A successful response is `200 OK` with the file as an attachment:
+
+```text
+WEBVTT
+
+00:00:01.000 --> 00:00:05.000
+Guard: Who goes there?
+```
+
+| Status | Cause |
+|---|---|
+| `400` | No spoken line in the story is heard |
+| `404` | No story has this id |
+| `422` | `format` or `speakers` is not one of the accepted values |

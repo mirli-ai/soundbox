@@ -408,7 +408,11 @@ export const MCP_TOOLS: McpToolDoc[] = [
       "Mixes the whole arrangement to one sound, honouring where each clip sits, its trim, its gain, and whether it is muted.",
     group: "stories",
     slow: true,
-    args: [{ name: "story_id", type: "string", required: true }],
+    args: [
+      { name: "story_id", type: "string", required: true },
+      { name: "captions", type: '"srt" | "vtt"', note: "Also returns the spoken lines as captions in this format." },
+      { name: "speaker_names", type: "boolean", note: "Speaker names in the captions. Default true." },
+    ],
   },
 
   /* -------------------------------------------------------- arrangement */

@@ -21,6 +21,7 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Studio stories export captions of their spoken lines as SRT or VTT, with speaker names on or off. `mirli.export_story` takes `captions` too.
 - Mix a split track's stems on its own page: volume, mute and solo for each stem as it plays, **Save this mix**, and **Download stems** as a zip. **Open stems in Studio** carries the balance across. New stems keep the level they had in the track instead of each being evened to the same loudness.
 - Repair a clipped or clicky sound without generating it again. The Library shows **Repair** next to the quality label, and it is available as the `declip`, `declick` and `repair` edits and the `mirli.repair_sound` MCP tool.
 - Export sounds with a preset for Godot, Unity, Unreal, web or mobile, or save your own. Many sounds go to one folder with a JSON manifest. Downloads can also be OGG Vorbis or Opus. Available in the library, over HTTP and over MCP.

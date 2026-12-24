@@ -3865,6 +3865,24 @@ export const mockApi: MirliApi = {
     });
   },
 
+  // One cue per line. The server also splits, trims and wraps them.
+  async storyCaptions(storyId, { format, speakers }): Promise<string> {
+    await wait(80);
+    const heard = segments
+      .filter((s) => s.story_id === storyId && s.sound_id && !s.muted && s.text.trim())
+      .sort((a, b) => a.start_s - b.start_s);
+    const stamp = (s: number): string => {
+      const at = new Date(Math.round(s * 1000)).toISOString().slice(11, 23);
+      return format === "srt" ? at.replace(".", ",") : at;
+    };
+    const cues = heard.map((s, i) => {
+      const text = speakers && s.speaker ? `${s.speaker}: ${s.text}` : s.text;
+      const time = `${stamp(s.start_s)} --> ${stamp(s.start_s + (s.duration_s ?? 1))}`;
+      return `${format === "srt" ? `${i + 1}\n` : ""}${time}\n${text}\n`;
+    });
+    return `${format === "vtt" ? "WEBVTT\n\n" : ""}${cues.join("\n")}`;
+  },
+
   async listProjects(): Promise<Project[]> {
     await wait(60);
     return projects.map((p) => ({ ...p }));

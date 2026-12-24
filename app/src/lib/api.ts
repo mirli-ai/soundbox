@@ -1134,6 +1134,8 @@ export interface Project {
  */
 export type StoryBuilder = "script" | "music";
 
+export type CaptionFormat = "srt" | "vtt";
+
 /** Where a story opens, by which builder owns it. The one place that turns a
  *  story into a URL. */
 export function studioPath(story: Pick<Story, "id" | "builder">): string {
@@ -2035,6 +2037,11 @@ export interface MirliApi {
   deleteTrack(storyId: string, trackIndex: number): Promise<{ removed_clips: number }>;
   /** Mix the whole timeline down to one sound. Async: returns a job. */
   exportStory(storyId: string): Promise<JobRef>;
+  /** The story's spoken lines as a caption file's text, timed to its export. */
+  storyCaptions(
+    storyId: string,
+    options: { format: CaptionFormat; speakers: boolean },
+  ): Promise<string>;
   /** Open a library sound in the studio. With `separate`, it is split into
    *  stems first and each lands on its own track. With `levels`, those
    *  existing stems are laid out with their volume, mute and solo. Async: the
@@ -2218,6 +2225,13 @@ export class ApiError extends Error {
 }
 
 export async function request<T>(path: string, init?: RequestInit): Promise<T> { // [audiobooks:core] exported
+  const res = await send(path, init);
+  if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
+}
+
+/** The request behind `request`: throws an `ApiError` unless it succeeded. */
+async function send(path: string, init?: RequestInit): Promise<Response> {
   let res: Response;
   try {
     res = await fetch(path, {
@@ -2256,8 +2270,7 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
     }
     throw new ApiError(detail, res.status, failure);
   }
-  if (res.status === 204) return undefined as T;
-  return (await res.json()) as T;
+  return res;
 }
 
 function qs(query: object | undefined): string {
@@ -2622,6 +2635,9 @@ export const httpApi: MirliApi = {
 
   exportStory: (storyId) =>
     request<JobRef>(`/api/stories/${encodeURIComponent(storyId)}/export`, { method: "POST" }),
+
+  storyCaptions: async (storyId, options) =>
+    (await send(`/api/stories/${encodeURIComponent(storyId)}/captions${qs(options)}`)).text(),
 
   storyFromSound: (soundId, separate = false, stems = null, levels = null) =>
     request<JobRef>("/api/stories/from-sound", {
