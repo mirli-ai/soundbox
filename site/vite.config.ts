@@ -119,17 +119,16 @@ export default defineConfig({
     /**
      * One copy of each of these, whichever tree they are reached through.
      *
-     * Two router majors live in this repo: `vite-react-ssg` needs react-router
-     * 6, so 6 is a root devDependency and sits at the root, while the app it
-     * borrows components from has its own 7 under `app/node_modules`. Without
-     * this the app's components would resolve their own copies while the
-     * site's files resolve the root's. Two Reacts is the
+     * The site borrows components from `app/`, a workspace that can end up
+     * with its own nested copy of a package whenever two versions are
+     * installed. Without this the app's components would resolve that copy
+     * while the site's files resolve the root's. Two Reacts is the
      * "Cannot read properties of null (reading 'useCallback')" crash: the
      * second copy's dispatcher is never installed.
      *
-     * `react-router-dom` is in the list for the same reason with the opposite
-     * winner — everything on this site has to agree on the v6 that
-     * `vite-react-ssg` renders with.
+     * `react-router-dom` is in the list for the same reason: every component
+     * has to read the router context that `vite-react-ssg` renders with. That
+     * renderer expects React Router 6 and runs on 7 through `router7.mjs`.
      */
     dedupe: ["react", "react-dom", "react-router-dom", "radix-ui"],
     alias: [
@@ -150,9 +149,8 @@ export default defineConfig({
    * Bundle every dependency into the SSR pass rather than leaving them for
    * Node to resolve.
    *
-   * The app and the site resolve some packages from different trees (the
-   * app's react-router 7 is nested under `app/node_modules`; the site renders
-   * with the root's 6, which `vite-react-ssg` needs). An externalised
+   * The app and the site can resolve a package from different trees (a copy
+   * nested under `app/node_modules`, and the root's). An externalised
    * dependency is resolved by Node, not by Vite, so `lucide-react`
    * would `require("react")` and walk up to the repo root while the renderer
    * itself used the copy of `react-dom` next door. Two Reacts, and every
