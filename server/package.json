@@ -1,6 +1,6 @@
 {
   "name": "@soundbox/server",
-  "version": "0.9.0",
+  "version": "0.11.0",
   "private": true,
   "type": "module",
   "description": "Mirli backend: HTTP API + MCP server driving audio.cpp",

@@ -14,6 +14,7 @@ import { SiteTrackList, SiteTrackRow, useSiteAudio } from "@/components/site/sit
 import { KOKORO_CLIPS, KOKORO_LANGUAGES, kokoroClipSlug, kokoroGender } from "@/content/voices/kokoro";
 import type { KokoroLanguage } from "@/content/voices/kokoro";
 import { formatDuration } from "@/lib/format";
+import { TryPrompt } from "@/components/site/try-prompt";
 import { GENERATOR_HREF } from "@/lib/marketing-links";
 import {
   LanguageTile,
@@ -89,7 +90,7 @@ function LanguageSection({
             <SiteTrackRow
               key={id}
               id={id}
-              tile={<LanguageTile code={language.code} />}
+              tile={<LanguageTile voice={id} code={language.code} />}
               title={id}
               log={[kokoroGender(id), grade && `Grade ${grade}`].filter(Boolean).join(" · ")}
               model=""
@@ -97,7 +98,10 @@ function LanguageSection({
               isCurrent={current?.id === clipId(slug)}
               playing={playing}
               onPlay={() => toggle(clipId(slug))}
-              actions={<CopyButton value={id} label={`Copy ${id}`} className="shrink-0" />}
+              actions={<>
+                {language.tag.startsWith("en-") && <TryPrompt kind="voice" prompt={language.sample} voice={id} />}
+                <CopyButton value={id} label={`Copy ${id}`} className="shrink-0" />
+              </>}
             />
           );
         })}

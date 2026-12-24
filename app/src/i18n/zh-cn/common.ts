@@ -17,6 +17,8 @@ const common: Messages["common"] = {
     docs: { label: "文档", blurb: "安装、API，以及各部分的工作原理。" },
     studio: "Studio",
     blog: "博客",
+    explore: "探索",
+    library: "作品库",
     press: "媒体",
     download: "下载",
     cloud: "Mirli Cloud",

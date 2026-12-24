@@ -1,16 +1,14 @@
 /** Strings for the homepage, `/` (app/src/routes/welcome.tsx). */
 export default {
   seo: {
-    title: "Mirli: Free, Open-Source Local Alternative to ElevenLabs & Suno",
-    description:
-      "Free, open-source alternative to ElevenLabs and Suno that runs on your own GPU: AI sound effects, music with lyrics, text-to-speech and voice cloning. No account, no credits, works offline, with an MCP server for Claude Code and Cursor.",
+    title: "Mirli | Free AI Music, Sound Effects & Text to Speech",
+    description: "Generate AI music, sound effects and speech in your browser with free, open models. Explore sample prompts or download Mirli for more models and desktop GPU support.",
   },
   hero: {
-    eyebrow: "Press play on any card",
-    title: "Mirli: Free, Open-Source Local Alternative to ElevenLabs & Suno",
-    lede: "Sound effects, music and voices.",
-    star: "Star on GitHub",
-    noGpu: "No graphics card? <cloud>Join the Mirli Cloud waitlist</cloud>",
+    title: "Create AI music, sound effects and voices",
+    lede: "Run open models in your browser. No account or credits needed.",
+    tryWeb: "Try in browser",
+    desktop: "Download desktop",
   },
   makes: {
     /** Screen-reader heading for the section; the visible text is `line`. */
@@ -75,7 +73,7 @@ export default {
       gpu: {
         question: "Do I need a GPU?",
         answer:
-          "A few GB of VRAM covers the verified models, and MiniMax Music 3 wants about 10 GB. With no dedicated GPU it still works, slowly: a clip that takes seconds on a GPU takes minutes on the CPU.",
+          "Speech runs on a CPU in your browser. Music and Stable Audio need WebGPU. The desktop app can use your GPU directly for faster rendering.",
       },
       offline: {
         question: "Does it work offline?",
@@ -95,7 +93,7 @@ export default {
       models: {
         question: "Which models does it run?",
         answer:
-          "Four are verified end to end and on by default: Stable Audio 3.0 SFX, Stable Audio 3.0 Small Music, ACE-Step 1.5 Turbo and MiniMax Music 3. Another 63 can be switched on from the Models page, and each one's licence is shown before you download it.",
+          "Mirli Web offers ACE-Step for music, Stable Audio for effects, and Kokoro and Phonon for speech. The desktop app adds models including MiniMax Music 3. Check each model’s licence before commercial use.",
       },
       renamed: {
         question: "Wasn't this called Soundbox?",
@@ -138,6 +136,7 @@ export default {
     suno: "Suno alternative",
     sfx: "Sound effects generator",
     gameAudio: "Game audio",
+    games: "Free audio for games",
     voiceovers: "Text to speech and cloning",
     languages: "Languages",
   },

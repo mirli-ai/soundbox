@@ -1,21 +1,8 @@
-/**
- * Top nav for the public site on a phone. From `md` up the app frame's icon
- * rail takes its place (see `AppFrame` in `./app-frame.tsx`); below that every
- * page renders this above it.
- *
- * The mark is the app's own (`BrandMark`, the M, and the display-face
- * `Wordmark`, as in `app/src/components/app-sidebar.tsx`) rather than a
- * second logo for the marketing site.
- *
- * Nine flat links no longer fit, so the pages are grouped by who they are
- * for: what the app makes (sound effects, music, voices), the studio on its
- * own, and the developer pages (models, MCP, docs). Groups open on hover or
- * click as a panel with a line on each page. Every link is in the prerendered
- * HTML (the panels are only hidden), so crawlers still see the whole site.
- * Below `md` the same groups live in a full-width sheet behind a menu button.
- */
-
-import { useEffect, useRef, useState } from "react";
+/** Public site navigation. The mobile sheet keeps every destination in prerendered HTML. */
+import { SitePanelSurface } from "@/components/site/site-frame";
+import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   AudioLinesIcon,
@@ -24,11 +11,12 @@ import {
   BotIcon,
   BoxesIcon,
   ChevronDownIcon,
-  CloudIcon,
+  DownloadIcon,
   MenuIcon,
   MicVocalIcon,
   MusicIcon,
   PlugIcon,
+  StarIcon,
   XIcon,
   type LucideIcon,
 } from "@/lib/icons";
@@ -38,7 +26,7 @@ import { useMessages } from "@/i18n/context";
 import type { Messages } from "@/i18n/en";
 import { LanguageLinks } from "@/i18n/language-links";
 import { splitLocale } from "@/i18n/locales";
-import { cloudWaitlistHref } from "@/lib/marketing-links";
+import { cloudWaitlistHref, REPO_URL, webAppHref } from "@/lib/marketing-links";
 import { cn } from "@/lib/utils";
 
 export interface NavItem {
@@ -56,15 +44,16 @@ interface NavGroup {
 }
 
 /** The nav, in the page's language. */
-export function navGroups(m: Messages): NavGroup[] {
+function navGroups(m: Messages): NavGroup[] {
   const nav = m.common.nav;
   return [
     {
-      id: "create",
-      label: nav.create,
+      id: "explore",
+      label: nav.explore,
       items: [
         { to: "/music", label: nav.music.label, blurb: nav.music.blurb, icon: MusicIcon },
         { to: "/sfx", label: nav.sfx.label, blurb: nav.sfx.blurb, icon: AudioLinesIcon },
+        { to: "/stem-splitter", label: "Stem splitter", blurb: "Separate a stereo track in your browser", icon: AudioLinesIcon },
         { to: "/voices", label: nav.voices.label, blurb: nav.voices.blurb, icon: MicVocalIcon },
         { to: "/audiobooks", label: nav.audiobooks.label, blurb: nav.audiobooks.blurb, icon: BookHeadphonesIcon }, // [audiobooks:site]
       ],
@@ -86,11 +75,9 @@ function navLinks(m: Messages) {
   return [
     { to: "/studio", label: m.common.nav.studio },
     { to: "/blog", label: m.common.nav.blog },
+    { to: webAppHref("/create"), label: m.common.nav.create, external: true },
   ];
 }
-
-const LINK_CLASS =
-  "label-caps text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 rounded-sm outline-none transition-colors focus-visible:ring-3";
 
 /** True when the current path is `to` or a page under it. */
 function isUnder(path: string, to: string): boolean {
@@ -120,99 +107,55 @@ function ItemLink({ item, onPick }: { item: NavItem; onPick?: () => void }) {
   );
 }
 
-/** A group in the desktop bar: a button that opens a panel on hover or click. */
-function GroupMenu({
-  group,
-  open,
-  setOpen,
-  active,
-}: {
-  group: NavGroup;
-  open: boolean;
-  setOpen: (open: boolean) => void;
-  active: boolean;
-}) {
-  const closeTimer = useRef<number | undefined>(undefined);
-  const id = `nav-${group.id}`;
-
-  const enter = () => {
-    window.clearTimeout(closeTimer.current);
-    setOpen(true);
-  };
-  // A short grace period so a diagonal move from the button to the panel
-  // does not close it on the way.
-  const leave = () => {
-    closeTimer.current = window.setTimeout(() => setOpen(false), 140);
-  };
-
+function GroupMenu({ group, active }: { group: NavGroup; active: boolean }) {
   return (
-    <div className="relative" onPointerEnter={enter} onPointerLeave={leave}>
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={id}
-        onClick={() => setOpen(!open)}
-        className={cn(
-          LINK_CLASS,
-          "flex items-center gap-1 py-2",
-          (open || active) && "text-foreground",
-        )}
-      >
-        {group.label}
-        <ChevronDownIcon
-          className={cn("size-3.5 transition-transform", open && "rotate-180")}
-          aria-hidden="true"
-        />
-      </button>
-      <div
-        id={id}
-        hidden={!open}
-        className="absolute top-full left-1/2 z-40 w-[22rem] -translate-x-1/2 pt-3"
-      >
-        <div className="border-border bg-popover text-popover-foreground animate-in fade-in-0 zoom-in-95 slide-in-from-top-1 rounded-md border p-1.5 shadow-2xl duration-150">
-          {group.items.map((item) => (
-            <ItemLink key={item.to} item={item} onPick={() => setOpen(false)} />
-          ))}
-        </div>
-      </div>
-    </div>
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" className={cn("group gap-1 px-3", !active && "text-muted-foreground")}>
+          {group.label}
+          <ChevronDownIcon className="size-3.5 transition-transform group-aria-expanded:rotate-180" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" sideOffset={10} className="w-80 rounded-xl p-1.5">
+        {group.items.map(({ to, label, blurb, icon: Icon }) => (
+          <DropdownMenuItem key={to} asChild className="rounded-lg p-2.5">
+            <Link to={to} className="flex items-center gap-3">
+              <Icon className="size-4 shrink-0" />
+              <span>
+                <span className="block font-medium">{label}</span>
+                <span className="text-muted-foreground mt-0.5 block text-xs leading-snug">{blurb}</span>
+              </span>
+            </Link>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
-export function SiteHeader() {
+export function SiteHeader({ tools }: { tools?: React.ReactNode }) {
   const { pathname: fullPath } = useLocation();
   const pathname = splitLocale(fullPath).path;
   const m = useMessages();
   const nav = m.common.nav;
   const GROUPS = navGroups(m);
   const LINKS = navLinks(m);
-  const [openGroup, setOpenGroup] = useState<string | null>(null);
   const [sheet, setSheet] = useState(false);
-  const navRef = useRef<HTMLElement>(null);
-
-  // Close everything on navigation, on Escape, and on a click elsewhere.
+  useEffect(() => setSheet(false), [fullPath]);
   useEffect(() => {
-    setOpenGroup(null);
-    setSheet(false);
-  }, [fullPath]);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setOpenGroup(null);
-        setSheet(false);
-      }
+    if (!sheet) return;
+    const close = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSheet(false);
     };
-    const onDown = (e: PointerEvent) => {
-      if (navRef.current && !navRef.current.contains(e.target as Node))
-        setOpenGroup(null);
-    };
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("pointerdown", onDown);
+    const desktop = window.matchMedia("(min-width: 80rem)");
+    const resize = () => { if (desktop.matches) setSheet(false); };
+    window.addEventListener("keydown", close);
+    desktop.addEventListener("change", resize);
     return () => {
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("keydown", close);
+      desktop.removeEventListener("change", resize);
     };
-  }, []);
+  }, [sheet]);
   // The sheet covers the page, so the page should not scroll under it.
   useEffect(() => {
     document.documentElement.style.overflow = sheet ? "hidden" : "";
@@ -223,8 +166,8 @@ export function SiteHeader() {
 
   return (
     <>
-      <header className="border-border bg-background/90 supports-[backdrop-filter]:bg-background/70 sticky top-0 z-30 border-b backdrop-blur">
-        <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between gap-4 px-4">
+      <SitePanelSurface as="header" className="border-border sticky top-0 z-50 border-b md:mx-2 md:mt-2 md:border-0">
+        <div className="mx-auto flex h-14 w-full max-w-screen-2xl items-center justify-between gap-2 px-2 sm:gap-4 sm:px-4">
           <Link
             to="/"
             className="focus-visible:ring-ring/50 flex items-center gap-2 rounded outline-none focus-visible:ring-3"
@@ -232,91 +175,56 @@ export function SiteHeader() {
             <span className="bg-foreground text-background flex size-8 items-center justify-center rounded-sm">
               <BrandMark inset={0.04} className="size-6" />
             </span>
-            <Wordmark className="text-2xl leading-none font-extrabold" />
+            <Wordmark className="text-xl leading-none font-extrabold sm:text-2xl" />
           </Link>
 
-          <nav
-            ref={navRef}
-            aria-label={nav.primary}
-            className="hidden items-center gap-6 md:flex"
-          >
-            {GROUPS.map((group) => (
-              <GroupMenu
-                key={group.id}
-                group={group}
-                open={openGroup === group.id}
-                setOpen={(open) =>
-                  setOpenGroup((current) =>
-                    open
-                      ? group.id
-                      : current === group.id
-                        ? null
-                        : current,
-                  )
-                }
-                active={group.items.some((item) => isUnder(pathname, item.to))}
-              />
-            ))}
-            {LINKS.map((link) => (
-              <Link
-                key={link.to}
-                to={link.to}
-                className={cn(
-                  LINK_CLASS,
-                  "py-2",
-                  isUnder(pathname, link.to) && "text-foreground",
-                )}
-              >
-                {link.label}
-              </Link>
-            ))}
-            <a
-              href={cloudWaitlistHref("nav")}
-              className="label-caps border-border-strong text-foreground hover:bg-accent focus-visible:ring-ring/50 inline-flex h-9 items-center gap-1.5 rounded-full border px-4 outline-none transition-colors focus-visible:ring-3"
-            >
-              <CloudIcon className="size-3.5" aria-hidden="true" />
-              {nav.cloud}
-            </a>
-            <Link
-              to="/download"
-              className="label-caps bg-foreground text-background hover:bg-foreground/85 focus-visible:ring-ring/50 inline-flex h-9 items-center rounded-full px-4 outline-none transition-colors focus-visible:ring-3"
-            >
-              {nav.download}
-            </Link>
+          <nav aria-label={nav.primary} className="me-auto hidden items-center gap-0.5 md:flex">
+            <div className="hidden items-center gap-0.5 xl:contents">
+              {GROUPS.map(group => (
+                <GroupMenu key={group.id} group={group} active={group.items.some(item => isUnder(pathname, item.to))} />
+              ))}
+              {LINKS.filter(link => !link.external).map(link => (
+                <Button key={link.to} variant="ghost" asChild className={cn("px-3", !isUnder(pathname, link.to) && "text-muted-foreground")}>
+                  <Link to={link.to}>{link.label}</Link>
+                </Button>
+              ))}
+            </div>
+            <Button asChild variant="ghost" className="text-muted-foreground px-3">
+              <a href={webAppHref("/create")}>{nav.create}</a>
+            </Button>
+            <Button asChild variant="ghost" className="text-muted-foreground px-3">
+              <a href={cloudWaitlistHref("nav")}>{nav.cloud}</a>
+            </Button>
           </nav>
-
-          <div className="flex items-center gap-2 md:hidden">
-            <Link
-              to="/download"
-              className="label-caps bg-foreground text-background inline-flex h-9 items-center rounded-full px-4"
-            >
-              {nav.download}
-            </Link>
-            <button
-              type="button"
-              aria-expanded={sheet}
-              aria-controls="nav-sheet"
-              aria-label={sheet ? nav.closeMenu : nav.openMenu}
-              onClick={() => setSheet(!sheet)}
-              className="hover:bg-accent focus-visible:ring-ring/50 flex size-9 items-center justify-center rounded-sm outline-none focus-visible:ring-3"
-            >
-              {sheet ? (
-                <XIcon className="size-5" aria-hidden="true" />
-              ) : (
-                <MenuIcon className="size-5" aria-hidden="true" />
-              )}
-            </button>
+          <div className="flex items-center gap-2">
+            <Button asChild variant="ghost" className="gap-1.5 px-1.5 sm:px-3">
+              <a href={REPO_URL} target="_blank" rel="noopener noreferrer" aria-label={m.download.star} title={m.download.star}>
+                <StarIcon className="fill-signal text-signal" aria-hidden="true" />
+                <span className="lg:hidden">GitHub</span>
+                <span className="hidden lg:inline">{m.download.star}</span>
+              </a>
+            </Button>
+            <Button asChild className="max-sm:px-2.5">
+              <Link to="/download" aria-label={nav.download}>
+                <DownloadIcon className="min-[360px]:hidden" aria-hidden="true" />
+                <span className="hidden min-[360px]:inline">{nav.download}</span>
+              </Link>
+            </Button>
+            <div className="hidden items-center xl:flex">{tools}</div>
+            <Button size="icon" variant="ghost" className="xl:hidden"
+              aria-expanded={sheet} aria-controls="nav-sheet" aria-label={sheet ? nav.closeMenu : nav.openMenu}
+              onClick={() => setSheet(!sheet)}>
+              {sheet ? <XIcon /> : <MenuIcon />}
+            </Button>
           </div>
         </div>
-      </header>
+      </SitePanelSurface>
 
-      {/* The phone menu: the same groups, stacked, over the page. Outside the
-          header, whose backdrop blur would otherwise make it the box a fixed
-          child is positioned in, squashing the sheet to the header's height. */}
+      {/* The phone menu: the same groups, stacked, over the page. Outside the header. */}
       <div
         id="nav-sheet"
         hidden={!sheet}
-        className="bg-background fixed inset-x-0 top-14 bottom-0 z-40 overflow-y-auto px-4 pt-4 pb-10 md:hidden"
+        className="bg-background fixed inset-x-0 top-14 bottom-0 z-40 md:top-16 overflow-y-auto px-4 pt-4 pb-10 xl:hidden"
       >
         <nav aria-label={nav.primary} className="flex flex-col gap-6">
           {GROUPS.map((group) => (
@@ -336,19 +244,29 @@ export function SiteHeader() {
             </div>
           ))}
           <div className="border-border flex flex-col border-t pt-4">
-            {LINKS.map((link) => (
-              <Link
-                key={link.to}
-                to={link.to}
-                onClick={() => setSheet(false)}
-                className="font-display hover:bg-accent rounded-sm px-3 py-2 text-3xl font-extrabold uppercase"
-              >
-                {link.label}
-              </Link>
-            ))}
+            {LINKS.map((link) =>
+              "external" in link ? (
+                <a
+                  key={link.to}
+                  href={link.to}
+                  className="hover:bg-accent rounded-lg px-3 py-2 text-base font-medium"
+                >
+                  {link.label}
+                </a>
+              ) : (
+                <Link
+                  key={link.to}
+                  to={link.to}
+                  onClick={() => setSheet(false)}
+                  className="hover:bg-accent rounded-lg px-3 py-2 text-base font-medium"
+                >
+                  {link.label}
+                </Link>
+              ),
+            )}
             <a
               href={cloudWaitlistHref("nav")}
-              className="font-display hover:bg-accent flex items-center gap-3 rounded-sm px-3 py-2 text-3xl font-extrabold uppercase"
+              className="hover:bg-accent flex items-center gap-3 rounded-lg px-3 py-2 text-base font-medium"
             >
               {nav.cloud}
               <span className="text-muted-foreground font-sans text-sm font-medium normal-case">

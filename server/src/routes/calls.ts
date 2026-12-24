@@ -8,6 +8,7 @@
  *   POST   /api/calls/:id/character       { character } -> { character, name, persona, voice_id }
  *   DELETE /api/calls/:id                 -> ledger row
  *   GET    /api/calls/status | voices | history
+ *   POST   /api/calls/setup               -> 202 { job_id }: download what the bundled voice worker needs
  *
  *   GET|POST /api/characters, GET|PATCH|DELETE /api/characters/:id,
  *   GET /api/characters/:id/portrait
@@ -22,10 +23,11 @@ import { extname, join } from "node:path";
 import type { FastifyInstance, FastifyReply } from "fastify";
 
 import { CharacterNotFound, CharacterStore, MIRLI_PERSONA, callPersona, type Character, type Portrait } from "../calls/characters.js";
+import { BundledWorker } from "../calls/bundledWorker.js";
 import { CallBusyError, CallNotFoundError, CallRegistry } from "../calls/registry.js";
 import { callSecret, signCallToken } from "../calls/token.js";
-import { CallWorkers, WorkerError, workerConfigFromEnv } from "../calls/workers.js";
-import type { MirliService } from "../service.js";
+import { CallWorkers, WorkerError, workerConfigFromEnv, type WorkerVoice } from "../calls/workers.js";
+import { CALLS_SETUP, type MirliService } from "../service.js";
 
 const TOKEN_TTL_S = 120;
 const MIME: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg" };
@@ -34,6 +36,7 @@ export interface CallsDeps {
   store?: CharacterStore;
   workers?: CallWorkers;
   registry?: CallRegistry;
+  bundled?: BundledWorker;
   heartbeatS?: number;
   secret?: string;
 }
@@ -54,19 +57,46 @@ export function registerCalls(app: FastifyInstance, svc: MirliService, deps: Cal
   const workers = deps.workers ?? new CallWorkers(workerConfigFromEnv(secret));
   const hb = deps.heartbeatS ?? Number(process.env.MIRLI_CALL_HEARTBEAT_S || 10);
   const registry = deps.registry ?? new CallRegistry({ heartbeatTimeoutS: hb * 3 });
+  const bundled = deps.bundled ?? new BundledWorker({
+    voiceUrl: workers.voiceUrl,
+    secret,
+    paths: () => svc.config.paths,
+    hfToken: () => svc.config.settings.effectiveHfToken(),
+  });
   const ws = (u: string) => u.replace(/^http/, "ws");
   const voiceToken = (call: string) => signCallToken({ call, aud: ["voice"], mode: "voice" }, secret, TOKEN_TTL_S);
 
-  const reaper = setInterval(() => { for (const row of registry.reap()) void workers.end(row.call); }, 5000);
+  const reaper = setInterval(() => {
+    for (const row of registry.reap()) void workers.end(row.call);
+    if (registry.active().length) bundled.touch();
+    else void bundled.maybeAutoStop(svc.config.settings.auto_unload_minutes);
+  }, 5000);
   reaper.unref();
-  app.addHook("onClose", async () => clearInterval(reaper));
+  app.addHook("onClose", async () => {
+    clearInterval(reaper);
+    await bundled.stop();
+  });
+
+  /** The worker's voices, or, while ours is stopped, the same list from the library: choosing one shouldn't need the GPU. */
+  async function voices(): Promise<WorkerVoice[]> {
+    try {
+      return await workers.voices();
+    } catch (e) {
+      const state = (await bundled.status()).state;
+      if (state === "absent" || state === "unsupported") throw e;
+      return svc.listVoices()
+        .filter((v) => v.kind === "clone" && v.reference_file)
+        .map((v) => ({ id: v.id, name: v.name, model: v.model_id }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+    }
+  }
 
   /** A character with no voice picked uses a saved voice of the same name, if there is one (a "Santa" clone). */
   async function voiceFor(c: Character | null): Promise<string | null> {
     if (!c) return null;
     if (c.voice_id) return c.voice_id;
     try {
-      return (await workers.voices()).find((v) => v.name.toLowerCase() === c.name.toLowerCase())?.id ?? null;
+      return (await voices()).find((v) => v.name.toLowerCase() === c.name.toLowerCase())?.id ?? null;
     } catch {
       return null;
     }
@@ -84,14 +114,27 @@ export function registerCalls(app: FastifyInstance, svc: MirliService, deps: Cal
   };
 
   // ---- Calls ----------------------------------------------------------------
-  app.get("/api/calls/status", handle(async () => ({ ...(await workers.status()), active_calls: registry.active().length })));
-  app.get("/api/calls/voices", handle(async () => ({ voices: await workers.voices() })));
+  app.get("/api/calls/status", handle(async () => {
+    const job = svc.jobs.findActive("download", CALLS_SETUP);
+    return {
+      ...(await workers.status()),
+      active_calls: registry.active().length,
+      worker: { ...(await bundled.status()), setup_job: job?.id ?? null },
+    };
+  }));
+  app.get("/api/calls/voices", handle(async () => ({ voices: await voices() })));
+
+  app.post("/api/calls/setup", handle(async (_req, reply) => {
+    const job = svc.submitCallsSetup((progress, installAudiocpp) => bundled.setup(progress, installAudiocpp));
+    return reply.code(202).send({ job_id: job.id });
+  }));
   app.get("/api/calls/history", async () => ({ used_seconds: registry.secondsUsed(), recent_calls: registry.ledger().slice(-20).reverse() }));
 
   app.post("/api/calls", handle(async (req, reply) => {
     const wanted: string | null = typeof req.body?.character === "string" && req.body.character.trim() ? req.body.character : null;
     const c = wanted ? await store.find(wanted) : null;
     registry.assertFree();
+    await bundled.ensureRunning();
     const call = registry.create("voice", c?.id ?? null);
     return reply.code(201).send({
       call_id: call.id, mode: "voice", character: call.character, name: c?.name ?? "Mirli",

@@ -16,6 +16,8 @@ export default {
     docs: { label: "Docs", blurb: "Install, the API, and how each part works." },
     studio: "Studio",
     blog: "Blog",
+    explore: "Explore",
+    library: "Library",
     press: "Press",
     download: "Download",
     cloud: "Mirli Cloud",
@@ -76,7 +78,7 @@ export default {
     "song-own-machine": "Own Machine",
     "inst-lofi": "Lo-fi beat",
     "inst-trailer": "Trailer build",
-    "voice-intro": "A voice, read aloud",
+    "voice-intro": "Mirli in 13 seconds",
     "voice-narrator-carol": "A Christmas Carol, narrated",
   },
   clips: {

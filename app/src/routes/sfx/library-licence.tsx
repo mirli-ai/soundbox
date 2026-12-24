@@ -63,7 +63,7 @@ export function SfxLibraryLicencePage() {
         path={LICENCE_PATH}
         jsonLd={[breadcrumbJsonLd(TRAIL.map((c) => ({ name: c.label, path: c.to })))]}
       />
-      <SitePanel trail={TRAIL}>
+      <SitePanel>
         <main className="sfx-page sfx-detail">
           <Stage
             tile={<StageImage src={libraryCover("texture")} />}

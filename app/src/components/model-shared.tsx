@@ -1,13 +1,16 @@
+import { webEvents } from "@/lib/web-events";
 /**
  * What the Models page's rows and its docked details panel share: the kind a
  * model is filed under, its mark, its download job, and the one action worth
  * having on the row.
  */
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { DownloadIcon, EjectIcon, PlusIcon, WrenchIcon, ZapIcon } from "@/lib/icons";
+import { ChevronDownIcon, DownloadIcon, EjectIcon, PlusIcon, WrenchIcon, ZapIcon } from "@/lib/icons";
 
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { LicenseChip } from "@/components/license-badge";
 import { Button } from "@/components/ui/button";
 import { useJobStream } from "@/hooks/use-job-stream";
 import type { AudioCppCatalogEntry, Capabilities, Job, Model } from "@/lib/api";
@@ -168,11 +171,23 @@ export function ModelPrimaryAction({
   const dl = useRequestDownload(model);
   const can = modelCan(model, useCan());
   if (downloading) return null;
+  if (can.repair && model.browser_bytes)
+    return (
+      <Button type="button" size={size} variant="outline" onClick={dl.request} disabled={dl.pending}
+        aria-label={`Resume loading ${model.name}`}>Resume</Button>
+    );
   if (can.repair)
     return (
       <Button size={size} variant="outline" className={className} onClick={dl.request} disabled={dl.pending} aria-label={`Repair ${model.name}: download what is missing`}>
         <WrenchIcon />
         Repair
+      </Button>
+    );
+  if (can.download && model.browser_bytes)
+    return (
+      <Button type="button" size={size} variant="outline" className={className} onClick={dl.request}
+        disabled={dl.pending} aria-label={`Load ${model.name}`} title={`First use transfers ${browserModelSize(model.browser_bytes)} to this browser`}>
+        <ZapIcon /> Load
       </Button>
     );
   if (can.download)
@@ -216,5 +231,65 @@ export function EnableAction({
       <PlusIcon />
       Add
     </Button>
+  );
+}
+
+export function browserModelSize(bytes: number) {
+  return bytes < 1e9 ? Math.round(bytes / 1e6) + " MB" : (bytes / 1e9).toFixed(1) + " GB";
+}
+
+/** Keep the active job subscribed even while the menu is closed. */
+export function BrowserModelPicker({ id, models, model, onSelect }: {
+  id: string;
+  models: Model[];
+  model: Model;
+  onSelect: (id: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const { downloading, progressPct } = useModelJob(model);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button type="button" role="combobox" id={id}
+          className="border-input bg-field hover:bg-muted focus-visible:ring-ring/50 flex h-9 w-full min-w-0 items-center gap-2 rounded-md border px-3 text-sm focus-visible:ring-3">
+          <span className="text-muted-foreground text-xs">Model</span>
+          <span className="flex-1 truncate text-left font-medium">{model.name}</span>
+          {downloading ? <span role="status" className="readout">{progressPct}%</span>
+            : model.status !== "loaded" && model.status !== "installed" && <span className="text-xs">{model.status === "incomplete" ? "Resume" : "Load"}</span>}
+          <ChevronDownIcon className="text-muted-foreground size-4 shrink-0" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" aria-label="Choose a model"
+        className="w-[max(var(--radix-popover-trigger-width),20rem)] max-w-[calc(100vw-2rem)] max-h-[var(--radix-popover-content-available-height)] overflow-y-auto space-y-1 p-1.5">
+        {models.map(option => (
+          <div key={option.id} className={cn("rounded-lg p-2", option.id === model.id && "bg-muted")}>
+            <div className="flex items-center gap-2">
+              <button type="button" className="min-w-0 flex-1 text-left text-sm hover:underline"
+                aria-pressed={option.id === model.id} onClick={() => { webEvents.select?.(option.id, option.status); onSelect(option.id); setOpen(false); }}>
+                <span className="block font-medium">{option.name}</span>
+                <span className="text-muted-foreground text-xs">
+                  {option.status === "loaded" ? "Loaded" : option.status === "installed" ? "Cached" :
+                    option.status === "downloading" ? "Loading" : option.status === "incomplete" ? "Partial" : option.status === "error" ? "Retry" : "First use"} · {browserModelSize(option.browser_bytes!)}
+                </span>
+              </button>
+              {option.id === model.id && downloading ? <span role="status">{progressPct}%</span> :
+                <div onClickCapture={() => { webEvents.select?.(option.id, option.status); if (option.status !== "loaded") onSelect(option.id); }}>
+                  <ModelPrimaryAction model={option} downloading={option.status === "downloading"} />
+                </div>}
+            </div>
+            {option.category === "sfx" && (
+              <div className="mt-2 space-y-1">
+                <LicenseChip license={option.license} />
+                <p className="text-muted-foreground text-xs">{option.description}</p>
+              </div>
+            )}
+            {option.error && <p role="alert" className="text-destructive mt-1 text-xs">{option.error}</p>}
+          </div>
+        ))}
+        <a href="https://mirli.app/models/" className="text-muted-foreground hover:text-foreground block px-2 py-2 text-xs underline underline-offset-4" target="_blank" rel="noopener noreferrer">
+          Browse all desktop models
+        </a>
+      </PopoverContent>
+    </Popover>
   );
 }

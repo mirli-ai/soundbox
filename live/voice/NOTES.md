@@ -72,7 +72,7 @@ Start-up takes 10 to 25 s and loads three engines as child processes: two
 | `LLM_GPU_LAYERS` | `99` | llama-server layers on the GPU. `0` runs the LLM on the CPU and frees about 2.5 GB of VRAM for the face model. Untested so far. |
 | `LLM_GGUF`, `LLAMA_SERVER_BIN` | Mirli's Qwen3 1.7B and llama-server | Local model and binary. |
 | `SPIKE_VOICE_REF` | unset | Path to a WAV to clone by default. Unset uses VoxCPM2's seeded default voice. The page's **Voice** menu overrides it. |
-| `VAD_ENDPOINT_MS` | `400` | Trailing silence that ends your turn. |
+| `VAD_ENDPOINT_MS` | `600` | Trailing silence that ends your turn. Was 400 when the numbers below were measured; it cut people off mid-sentence, and 600 costs about 200 ms on the first audio. |
 | `VAD_SPECULATE_MS` | `160` | Silence after which the reply is started speculatively. `0` turns that off. |
 | `VAD_BARGE_FRAMES` | `6` | 32 ms speech frames needed to interrupt (192 ms). |
 | `STT_PARTIAL_MS` | `480` | How often the live transcript is refreshed while you talk. |

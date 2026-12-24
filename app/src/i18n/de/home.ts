@@ -8,11 +8,10 @@ const home: Messages["home"] = {
       "Kostenlose Open-Source-Alternative zu ElevenLabs und Suno, die auf deiner eigenen GPU läuft: KI-Soundeffekte, Musik mit Songtext, Text-to-Speech und Stimmklonen. Kein Konto, keine Credits, funktioniert offline, mit MCP-Server für Claude Code und Cursor.",
   },
   hero: {
-    eyebrow: "Drück bei einer beliebigen Karte auf Play",
-    title: "Eine kostenlose Open-Source-Alternative zu ElevenLabs und Suno",
-    lede: "Soundeffekte, Musik und Stimmen.",
-    star: "Auf GitHub einen Stern geben",
-    noGpu: "Keine Grafikkarte? <cloud>Trag dich in die Warteliste für Mirli Cloud ein</cloud>",
+    title: "KI-Musik, Soundeffekte und Stimmen erstellen",
+    lede: "Offene Modelle direkt im Browser nutzen. Ohne Konto oder Guthaben.",
+    tryWeb: "Im Browser testen",
+    desktop: "Desktop-App laden",
   },
   makes: {
     /** Screen-reader heading for the section; the visible text is `line`. */
@@ -137,6 +136,7 @@ const home: Messages["home"] = {
     suno: "Suno-Alternative",
     sfx: "Soundeffekt-Generator",
     gameAudio: "Game-Audio",
+    games: "Kostenloses Audio für Spiele",
     voiceovers: "Text-to-Speech und Stimmklonen",
     languages: "Sprachen",
   },

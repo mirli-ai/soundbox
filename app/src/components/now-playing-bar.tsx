@@ -1,3 +1,4 @@
+import { webEvents } from "@/lib/web-events";
 /**
  * The app's bottom player, laid out like a music app's: the sound on the
  * left, transport and a timeline in the middle, close on the right. It sits
@@ -274,8 +275,8 @@ export function NowPlayingBar() {
         preload="auto"
         // Repeat: the element loops on its own, so "ended" never fires.
         loop={repeat}
-        onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
+        onPlay={() => { setPlaying(true); if (sound) webEvents.play?.(sound); }}
+        onPause={() => { setPlaying(false); if (sound.preview) release(sound.id); }}
         onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || sound.duration_s || 0)}
         onEnded={() => {
           setPlaying(false);
@@ -302,10 +303,10 @@ export function NowPlayingBar() {
           <p className="truncate text-sm font-medium">{sound.name}</p>
           <p className="readout text-muted-foreground truncate">
             {sound.seed != null ? `No. ${sound.seed} · ` : ""}
-            {formatDuration(sound.duration_s)}
+            {formatDuration(duration)}
           </p>
         </div>
-        <PlayerMenu sound={sound} />
+        {!sound.preview && <PlayerMenu sound={sound} />}
       </div>
 
       {/* Transport and timeline */}

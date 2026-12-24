@@ -39,6 +39,7 @@ export function CallEnded({ who, photo, info, onAgain, onHome }: {
         </div>
         <h2 className="font-display text-[clamp(48px,9vw,96px)] leading-[.88] font-extrabold uppercase tracking-wide">Call ended.</h2>
         {REASONS[info.reason] ? <p className="text-sm text-muted-foreground">{REASONS[info.reason]}</p> : null}
+        {info.problem ? <p className="text-sm text-danger" role="alert">{info.problem}</p> : null}
         {last ? <blockquote className="max-w-[46ch] border-l-2 border-border-strong pl-3.5 text-[17px] leading-snug text-muted-foreground">{last}</blockquote> : null}
         <div className="flex flex-wrap gap-2.5">
           <Button ref={again} size="lg" className="h-12 px-6 text-base" onClick={onAgain}>Call {who} again</Button>

@@ -11,6 +11,7 @@
 
 import { useState } from "react";
 
+import { stockPortrait } from "@/lib/stock-voices";
 import { useVoices } from "@/lib/queries";
 import type { Voice } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -37,12 +38,13 @@ export function VoiceAvatar({
   voice,
   className,
 }: {
-  voice: Pick<Voice, "name" | "artwork">;
+  voice: Pick<Voice, "name" | "artwork" | "voice_id">;
   className?: string;
 }) {
   const [failed, setFailed] = useState(false);
 
-  if (!voice.artwork || failed) {
+  const artwork = voice.artwork || stockPortrait(voice.voice_id);
+  if (!artwork || failed) {
     return (
       <span
         aria-hidden="true"
@@ -58,7 +60,7 @@ export function VoiceAvatar({
 
   return (
     <img
-      src={voice.artwork}
+      src={artwork}
       alt=""
       loading="lazy"
       onError={() => setFailed(true)}

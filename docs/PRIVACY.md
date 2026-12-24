@@ -1,6 +1,40 @@
 # Privacy: what leaves your machine
 
-Mirli runs on your computer. Your prompts, lyrics, voices, sounds and
+## Mirli Web
+
+The web creator runs on your device. Your browser stores WAV files, prompt and
+speech text, lyrics, generation settings and library details in IndexedDB.
+Anyone using that browser profile can open them. Clearing site storage removes
+them. Models and examples are fetched from their hosts when needed.
+
+On mirli.app and web.mirli.app the creator sends daily usage counts to Mirli.
+These include the model, type of action, browser GPU availability, prompt
+length ranges, generation time ranges, model terms reviews, saves, plays and
+export requests.
+The counter stores no account, device ID, recording, filename or prompt text.
+As with any web request, the hosting provider receives network information.
+Turn off counts in **Privacy** in the sidebar. Do Not Track and Global Privacy
+Control also disable counts.
+
+If you select **Allow analytics**, the creator also loads Google Analytics.
+Google receives browser and network information, a referring site origin and
+activity such as model loads, generations and export requests. Cookies help
+estimate distinct visitors, traffic sources and country. This browser stores
+your first and last visit days and whether you generated audio to measure
+return visits. The integration excludes your prompt text, lyrics, audio,
+filenames and project links. You can turn off Google Analytics in **Privacy**
+without disabling anonymous counts. Disabling counts also stops Google
+Analytics in the creator. The public website has separate analytics settings.
+
+Where available, **Share prompt with Mirli** lets you review and send one
+prompt or speech script, its model and whether you requested an export in
+that tab. This is separate from usage counts. Mirli can review submissions
+for 30 days to improve generation. Older submissions are removed on the next
+submission or report request. Do not share private information.
+
+## Mirli Desktop
+
+Mirli Desktop runs on your computer. Your prompts, lyrics, voices, sounds and
 projects stay in the data directory, and generation never uploads them. This
 page lists every request the app makes on its own, so you can check it.
 

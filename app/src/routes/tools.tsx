@@ -10,9 +10,9 @@
  * Search, with its "Nothing matches" and "Clear search", is the Desktop
  * version's; the website has none.
  *
- * Ours, not theirs: the picture is the dusk tile with the tool's glyph until a
- * tool has art of its own, and there is no Explore wall of results under the
- * grid. The list itself is lib/tools.ts.
+ * Ours, not theirs: the pictures are one set in the site's dusk style
+ * (scripts/gen-tool-covers.py), and there is no Explore wall of results under
+ * the grid. The list itself is lib/tools.ts.
  */
 
 import { useState } from "react";
@@ -20,32 +20,27 @@ import { Link } from "react-router-dom";
 
 import { EmptyState } from "@/components/empty-state";
 import { SearchInput } from "@/components/search-input";
-import { DuskTile } from "@/components/site/dusk-tile";
 import { Button } from "@/components/ui/button";
 import { searchTools, type Tool } from "@/lib/tools";
 
 function ToolCard({ tool }: { tool: Tool }) {
-  const Icon = tool.icon;
   return (
     <li className="min-w-0">
       <Link
         to={tool.to}
         state={{ fromTools: true }}
         data-testid={`tool-${tool.id}`}
-        className="group/tool bg-card ring-border hover:ring-border-strong focus-visible:ring-ring/50 flex h-full flex-col overflow-hidden rounded-md ring-1 outline-none ring-inset transition-shadow duration-(--duration-fast) focus-visible:ring-3"
+        className="bg-card ring-border hover:ring-border-strong focus-visible:ring-ring/50 flex h-full flex-col overflow-hidden rounded-md ring-1 outline-none ring-inset transition-shadow duration-(--duration-fast) focus-visible:ring-3"
       >
         <span className="relative block aspect-16/10">
-          <DuskTile name={tool.name} className="absolute inset-0" />
-          {/* The tile is dark in both themes, so what sits on it is paper. */}
+          {/* Decorative: the name is right under it. */}
+          <img src={tool.image} alt="" className="absolute inset-0 size-full object-cover" />
+          {/* The picture is dark in both themes, so what sits on it is paper. */}
           {tool.beta && (
             <span className="font-log absolute top-2 left-2 rounded-sm bg-black/50 px-1.5 py-0.5 text-2xs tracking-wide text-[#f1ece0] uppercase">
               Beta
             </span>
           )}
-          <Icon
-            className="absolute right-2.5 bottom-2.5 size-5 text-[#f1ece0] opacity-60 transition-opacity group-hover/tool:opacity-100"
-            aria-hidden="true"
-          />
         </span>
         <span className="grid gap-1 p-3">
           <span className="text-sm font-semibold">{tool.name}</span>
@@ -75,7 +70,7 @@ export function ToolsPage() {
       </div>
 
       {tools.length > 0 ? (
-        <ul aria-label="Tools" className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-3">
+        <ul aria-label="Tools" className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(13rem,1fr))]">
           {tools.map((tool) => (
             <ToolCard key={tool.id} tool={tool} />
           ))}

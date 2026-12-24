@@ -21,7 +21,7 @@ import { SQUIRCLE_BOX } from "@/lib/squircle";
 import { SiteShelf, SiteShelfTile, useSiteAudio } from "@/components/site/site-tracks";
 import { FEATURED_SLUG, MUSIC_TRACKS } from "@/content/music/tracks";
 import { getModelByCatalogId } from "@/content/models/models";
-import { GENERATOR_HREF } from "@/lib/marketing-links";
+import { creatorHref } from "@/lib/marketing-links";
 import { cn } from "@/lib/utils";
 import { useLocale, useMessages, usePlural } from "@/i18n/context";
 import { fmt } from "@/i18n/format";
@@ -150,7 +150,7 @@ export function MusicHubPage() {
           ) : <PlayButton id={`music-${featured.slug}`} title={featured.title} />}
           <div className="flex flex-wrap items-center gap-4">
             <Button size="lg" asChild>
-              <MarketingLink href={GENERATOR_HREF}>{t.hero.generate}</MarketingLink>
+              <MarketingLink href={creatorHref("music")}>{t.hero.generate}</MarketingLink>
             </Button>
             <Link className="inline-flex items-center gap-2 text-sm font-medium hover:underline" to="/music/library">
               {t.hero.browse} <ArrowRightIcon className="size-4" aria-hidden="true" />

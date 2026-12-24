@@ -9,6 +9,7 @@ import { BlogIndexPage } from "./routes/blog-index";
 import { BlogPostPage } from "./routes/blog-post";
 import { McpPage } from "./routes/mcp";
 import { PressPage } from "./routes/press";
+import { StemSplitterPage } from "./routes/stem-splitter";
 import { DownloadPage } from "./routes/download";
 import { VideoPage } from "./routes/video";
 import { DevelopersPage } from "./routes/developers";
@@ -219,6 +220,11 @@ const pages: RouteRecord[] = [
     path: "video",
     Component: VideoPage,
     entry: "src/routes/video.tsx",
+  },
+  {
+    path: "stem-splitter",
+    Component: StemSplitterPage,
+    entry: "src/routes/stem-splitter.tsx",
   },
   {
     path: "download",

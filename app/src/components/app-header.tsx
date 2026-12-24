@@ -30,6 +30,8 @@ const TITLES: Record<string, string> = {
   "/library/speech": "Text to Speech",
   "/studio": "Studio",
   "/tools": "Tools",
+  "/calls": "Calls",
+  "/calls/new": "New Character",
   "/voice/lab": "Voice Lab",
   "/voice/convert": "Convert Vocals",
   "/voice/singing": "Singing Voices",
@@ -37,6 +39,8 @@ const TITLES: Record<string, string> = {
   "/voice/new/clone": "Clone a Voice",
   "/voice/new/builtin": "Built-in Voice",
   "/projects": "Projects",
+  "/projects/mirli": "Mirli catalogue",
+  "/stem-splitter": "Stem splitter",
   "/audiobooks": "Audiobooks", // [audiobooks:core]
   "/listen": "Listen", // [audiobooks:listen]
   "/listen/explore": "Explore", // [audiobooks:listen]
@@ -66,11 +70,13 @@ function SoundCrumb({ id }: { id: string }) {
 
 /** Where you are: "Mirli / Library / Rain on tin". Shared by the page
  *  header (web) and the window title bar (desktop). */
-export function Breadcrumb({ className }: { className?: string }) {
+export function Breadcrumb({ className, home }: { className?: string; home?: string }) {
   const { pathname, state } = useLocation();
   // A tool opened from the Tools grid keeps the way back in its crumb, as
   // Comfy's open app keeps "All apps" (routes/tools.tsx sets the state).
-  const fromTools = (state as { fromTools?: boolean } | null)?.fromTools === true;
+  // Calls has no sidebar entry, so it belongs to Tools however you got there.
+  const inCalls = /^\/calls(\/|$)/.test(pathname);
+  const fromTools = inCalls || (state as { fromTools?: boolean } | null)?.fromTools === true;
   // The header sits beside <Routes>, not inside the matched Route, so
   // useParams() can't see :id here — read it off the pathname directly.
   const soundId = pathname.startsWith("/sounds/") ? pathname.slice("/sounds/".length) : null;
@@ -90,7 +96,7 @@ export function Breadcrumb({ className }: { className?: string }) {
       aria-label="Breadcrumb"
       className={cn("text-muted-foreground flex min-w-0 items-center gap-1.5 text-sm", className)}
     >
-      <span>Mirli</span>
+      {home ? <a href={home} className="hover:text-foreground hover:underline" aria-label="Mirli website">Mirli</a> : <span>Mirli</span>}
       {soundId ? (
         <SoundCrumb id={soundId} />
       ) : bookId ? ( // [audiobooks:core]
@@ -123,7 +129,9 @@ export function Breadcrumb({ className }: { className?: string }) {
               <span aria-hidden="true">/</span>
             </>
           )}
-          <span className="text-foreground font-medium">{TITLES[pathname] ?? "Mirli"}</span>
+          <span className="text-foreground font-medium">
+            {TITLES[pathname] ?? (inCalls ? "Calls" : "Mirli")}
+          </span>
         </>
       )}
     </nav>
@@ -139,7 +147,7 @@ function SingingVoiceCrumb({ id }: { id: string }) {
 
 /** The page panel's first row, in a browser. The desktop app draws
  *  `WindowTitleBar` across the window instead and leaves this out. */
-export function AppHeader() {
+export function AppHeader({ actions, showBreadcrumb = true }: { actions?: React.ReactNode; showBreadcrumb?: boolean } = {}) {
   return (
     // The first row of the page panel, not a bar across the window: the
     // sidebar keeps the logo, and each panel carries its own controls.
@@ -152,12 +160,12 @@ export function AppHeader() {
     >
       <div className="-ml-1 flex items-center">
         {/* On a tablet the rail carries this button; phones and desktops keep it here. */}
-        <span className="contents medium:max-expanded:hidden">
+        <span className={actions ? "contents" : "contents medium:max-expanded:hidden"}>
           <SidebarButton />
         </span>
         <HistoryButtons />
       </div>
-      <Breadcrumb />
+      {showBreadcrumb && <Breadcrumb />}
 
       {/* Whatever the open page wants in this bar: a title, the tools that act
           on it. Empty on most pages, which costs nothing. */}
@@ -172,7 +180,7 @@ export function AppHeader() {
       <CommunityLinks />
 
       {/* Phones: the way to Projects, Models, Agents, Activity and Settings. */}
-      <YouButton />
+      {actions ?? <YouButton />}
     </header>
   );
 }

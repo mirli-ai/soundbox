@@ -8,11 +8,10 @@ const home: Messages["home"] = {
       "بديل مجاني ومفتوح المصدر لـElevenLabs و Suno يعمل على GPU الخاص بك: مؤثرات صوتية بالذكاء الاصطناعي، وموسيقى بكلمات، وتحويل النص إلى كلام، واستنساخ الصوت. بلا حساب ولا رصيد، ويعمل دون اتصال، مع خادم MCP لـClaude Code و Cursor.",
   },
   hero: {
-    eyebrow: "شغّل أي بطاقة لتسمعها",
-    title: "بديل مجاني ومفتوح المصدر لـElevenLabs و Suno",
-    lede: "مؤثرات صوتية وموسيقى وأصوات.",
-    star: "ضع نجمة على GitHub",
-    noGpu: "لا تملك بطاقة رسوميات؟ <cloud>انضم إلى قائمة انتظار Mirli Cloud</cloud>",
+    title: "أنشئ موسيقى ومؤثرات صوتية وأصواتًا بالذكاء الاصطناعي",
+    lede: "شغّل نماذج مفتوحة في متصفحك. لا حاجة إلى حساب أو رصيد.",
+    tryWeb: "جرّب في المتصفح",
+    desktop: "نزّل تطبيق سطح المكتب",
   },
   makes: {
     /** Screen-reader heading for the section; the visible text is `line`. */
@@ -137,6 +136,7 @@ const home: Messages["home"] = {
     suno: "بديل Suno",
     sfx: "مولّد المؤثرات الصوتية",
     gameAudio: "صوتيات الألعاب",
+    games: "صوتيات مجانية للألعاب",
     voiceovers: "تحويل النص إلى كلام والاستنساخ",
     languages: "اللغات",
   },

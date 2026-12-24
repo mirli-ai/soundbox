@@ -1,3 +1,4 @@
+import { TryPrompt } from "@/components/site/try-prompt";
 /**
  * What the `/voices` pages share: the clip manifest, the player that plays the
  * clips, the rail that moves between the pages, and the rows and cards each
@@ -49,6 +50,7 @@ import {
 } from "@/content/voices/clips";
 import type { ClipSection, VoiceAgent, VoiceClip } from "@/content/voices/clips";
 import { SQUIRCLE_BOX } from "@/lib/squircle";
+import { stockPortrait } from "@/lib/stock-voices";
 import { assetUrl } from "@/lib/asset-url";
 import { formatDuration } from "@/lib/format";
 import { GENERATOR_HREF } from "@/lib/marketing-links";
@@ -114,7 +116,12 @@ export const clipModelNames = (clip: VoiceClip) => clipModels(clip).map((m) => V
 export const voiceLabel = (agent: VoiceAgent) =>
   agent.kind === "clone" ? "Cloned voice" : agent.voice === "default" ? "Built-in voice" : agent.voice;
 
-export type Playable = SiteTrack & { script: string };
+export type Playable = SiteTrack & { script: string; voiceId?: string; artwork?: string };
+
+function presetId(clip: VoiceClip) {
+  const speaker = clip.lines[0]?.voice ?? clipAgents(clip)[0];
+  return clip.lines.length === 1 && speaker?.model === "audiocpp-kokoro" ? speaker.voice : undefined;
+}
 
 /** The clips as the dock plays them, in the order given. */
 export function clipQueue(clips: VoiceClip[], manifest: Record<string, ClipMeta> | null): Playable[] {
@@ -129,6 +136,8 @@ export function clipQueue(clips: VoiceClip[], manifest: Record<string, ClipMeta>
       href: clipHref(clip),
       durationS: manifest?.[clip.slug]?.durationS,
       script: clipScript(clip),
+      voiceId: presetId(clip),
+      artwork: agents[0] ? portraitUrl(agents[0], true) : undefined,
     };
   });
 }
@@ -252,7 +261,9 @@ export function Portrait({ agent, thumb, eager }: { agent: VoiceAgent; thumb?: b
 }
 
 /** A language's short code, as a row tile. */
-export function LanguageTile({ code }: { code: string }) {
+export function LanguageTile({ code, voice }: { code: string; voice?: string }) {
+  const art = stockPortrait(voice);
+  if (art) return <img src={art} alt="" loading="lazy" className="size-full object-cover" />;
   return (
     <span aria-hidden="true" className="bg-muted text-muted-foreground flex size-full items-center justify-center font-mono text-sm">
       {code}
@@ -264,7 +275,7 @@ export function LanguageTile({ code }: { code: string }) {
  *  short code for a clip read by a voice outside the cast. */
 export function ClipTile({ clip }: { clip: VoiceClip }) {
   const agent = clipAgents(clip)[0];
-  return agent ? <Portrait agent={agent} thumb /> : <LanguageTile code={clip.language?.code ?? ""} />;
+  return agent ? <Portrait agent={agent} thumb /> : <LanguageTile voice={clip.lines[0].voice?.voice} code={clip.language?.code ?? ""} />;
 }
 
 /* ----------------------------------------------------------------- cast */
@@ -339,7 +350,7 @@ export function ClipRow({ clip, meta }: { clip: VoiceClip; meta?: ClipMeta }) {
       isCurrent={current?.id === id}
       playing={playing}
       onPlay={() => toggle(id)}
-      actions={<CopyButton value={script} label="Copy the script" className="shrink-0" />}
+      actions={<>{clip.lines.length === 1 && <TryPrompt kind="voice" prompt={script} voice={presetId(clip)} />}<CopyButton value={script} label="Copy the script" className="shrink-0" /></>}
     />
   );
 }

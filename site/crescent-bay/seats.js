@@ -1,0 +1,35 @@
+import * as T from "three";
+// Each path follows the actual foreground silhouette in its 1672 x 941 plate.
+// Keep the water boundary just inside the antialiased silhouette.
+const outlines = {
+  bear:
+    "M316 625 L332 556 Q315 449 369 398 L375 396 Q385 373 406 371 L396 391 L410 391 Q422 368 441 367 L431 395 L438 402 Q448 378 462 374 L457 416 L464 421 L466 395 Q480 403 476 432 Q485 463 472 513 Q481 493 499 492 Q509 469 530 465 L517 487 L530 485 Q540 462 553 460 L546 489 L555 490 L564 468 Q575 473 570 503 L577 503 L579 487 Q594 497 588 527 Q606 557 574 625 Z",
+  woman:
+    "M398 603 L402 551 Q389 509 397 496 L412 468 Q413 448 430 433 Q452 420 454 447 Q471 432 472 454 Q483 457 480 473 Q489 475 487 491 Q496 496 488 523 Q495 520 501 524 Q510 505 524 521 L532 540 539 579 532 603Z",
+  seat4:
+    "M395 603 L401 548 Q388 508 396 494 L411 464 Q413 445 430 432 Q450 415 456 441 Q472 428 475 451 Q488 449 483 467 Q493 469 490 485 Q499 489 488 522 Q496 515 503 526 Q504 502 521 511 Q540 524 538 550 L544 580 540 603Z",
+  seat6:
+    "M402 603 L403 547 Q392 507 399 494 L414 466 Q414 448 431 436 Q450 422 456 444 Q472 430 475 452 Q488 449 483 468 Q493 468 490 485 Q497 489 488 517 L487 531 Q494 526 500 534 Q503 516 517 523 L530 541 538 577 533 603Z",
+};
+function seatLayer(id) {
+  const matte = document.createElement("canvas");
+  matte.width = 1672;
+  matte.height = 941;
+  const c = matte.getContext("2d");
+  const mask = { value: new T.CanvasTexture(matte) };
+  c.clearRect(0, 0, 1672, 941);
+  c.fillStyle = "#fff";
+  c.fill(
+    new Path2D(
+      "M0 349 L110 340 130 325 305 319 410 314 694 305 1672 301 V620 H1557 L1560 531 Q1559 513 1547 505 L1540 475 Q1537 462 1525 462 L1233 440 Q1223 440 1217 450 L1202 473 Q1163 477 1159 509 L1147 615 V620 H0 Z M1214 471 L1227 451 1524 473 1533 500 Q1526 490 1503 489 L1260 467 Z",
+    ),
+    "evenodd",
+  );
+  c.save();
+  c.globalCompositeOperation = "destination-out";
+  c.filter = "blur(0.8px)";
+  c.fill(new Path2D(outlines[id]));
+  c.restore();
+  return mask;
+}
+export { seatLayer };

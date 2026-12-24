@@ -313,7 +313,7 @@ export function SiteDock({ audio, trailing }: { audio: SiteAudio; trailing?: Rea
     <div
       role="region"
       aria-label={t.nowPlaying}
-      className="max-md:bg-sidebar/80 max-md:supports-[backdrop-filter]:bg-sidebar/60 fixed inset-x-0 bottom-0 z-40 grid h-[72px] grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-4 max-md:backdrop-blur-xl md:right-2 md:left-14 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)] md:px-2"
+      className="max-md:bg-sidebar/80 max-md:supports-[backdrop-filter]:bg-sidebar/60 fixed inset-x-0 bottom-0 z-40 grid h-[72px] grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-4 max-md:backdrop-blur-xl md:right-2 md:left-2 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)] md:px-2"
     >
       {/* Narrow windows: the timeline runs along the dock's top edge. */}
       <SiteScrubber audio={audio} className="absolute inset-x-0 -top-2 md:hidden" />
@@ -428,7 +428,7 @@ export function SiteTrackRow({
       id={id}
       className={cn(
         "relative grid scroll-mt-24 md:scroll-mt-4 grid-cols-[5rem_minmax(0,1fr)_auto] items-center gap-x-5 rounded-lg px-2 py-2.5 transition-colors hover:bg-muted/60",
-        "@2xl:grid-cols-[5rem_minmax(0,1fr)_11rem_3.5rem_2.5rem]",
+        "@2xl:grid-cols-[5rem_minmax(0,1fr)_11rem_3.5rem_auto]",
         isCurrent && "bg-muted/60",
         active && "before:bg-signal before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full",
       )}
@@ -506,7 +506,7 @@ export function SiteRail({ groups, cta }: { groups: SiteRailGroup[]; cta?: React
   return (
     <nav
       aria-label={t.label}
-      className="site-glass sticky top-2 hidden h-[calc(100svh-1rem-var(--site-dock,0px))] flex-col gap-7 overflow-y-auto rounded-xl px-3 py-5 lg:flex"
+      className="site-glass sticky top-16 hidden h-[calc(100svh-var(--site-chrome,4.5rem)-var(--site-dock,0px))] flex-col gap-7 overflow-y-auto rounded-xl px-3 py-5 lg:flex"
     >
       {groups.map((group) => (
         <div key={group.heading}>

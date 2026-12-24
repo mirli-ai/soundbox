@@ -1,3 +1,4 @@
+import { TryPrompt } from "@/components/site/try-prompt";
 /**
  * `/sfx/library/:category/:slug`: one subcategory of the sound library as the
  * /sfx collection page's track rows, each with play, the prompt, copy and an
@@ -39,7 +40,7 @@ import {
 import { assetUrl } from "@/lib/asset-url";
 import { coverCard, coverThumb } from "@/content/sfx/types";
 import { formatBytes, formatDuration } from "@/lib/format";
-import { GENERATOR_HREF } from "@/lib/marketing-links";
+import { creatorHref } from "@/lib/marketing-links";
 import {
   LIBRARY_TRAIL,
   LICENCE_NAME,
@@ -154,7 +155,7 @@ function LibraryRow({
       onPlay={() => audio.toggle(take.id)}
       actions={
         <>
-          <CopyButton value={take.prompt} label="Copy prompt" className="shrink-0" />
+          <><TryPrompt kind="sfx" prompt={take.prompt} /><CopyButton value={take.prompt} label="Copy prompt" className="shrink-0" /></>
           <Button variant="ghost" size="icon-sm" asChild>
             <a href={libraryFileUrl(take.key)} download={libraryFileName(take)} aria-label={`Download ${take.title}`}>
               <DownloadIcon />
@@ -249,7 +250,7 @@ function LibraryListBody({ category, sub }: { category: LibraryCategory; sub: Li
           label={name}
         />
         <Button size="sm" asChild>
-          <MarketingLink href={GENERATOR_HREF}>Generate your own</MarketingLink>
+          <MarketingLink href={creatorHref("sfx", rows[0]?.takes[0]?.prompt)}>Generate your own</MarketingLink>
         </Button>
       </Stage>
 
@@ -323,9 +324,7 @@ export function SfxLibraryListPage() {
     <div className="text-foreground">
       <SiteRailLayout>
         <SiteRail groups={railGroups(category, sub)} />
-        <SitePanel
-          trail={[...LIBRARY_TRAIL, { label: librarySubName(sub), to: libraryPath(category.category, sub.slug) }]}
-        >
+        <SitePanel>
           <main className="sfx-page sfx-detail">
             {/* Keyed so moving to a sibling starts at page one with an empty filter. */}
             <LibraryListBody key={`${category.category}/${sub.slug}`} category={category} sub={sub} />

@@ -1,8 +1,15 @@
-import type { ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState, type ReactNode } from "react";
 
+import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
+import { useJobStream } from "@/hooks/use-job-stream";
+import { formatBytes } from "@/lib/format";
+import { useCan } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
-import { useCallVoices } from "../queries";
+import { calls } from "../live-client";
+import { callKeys, useCallStatus, useCallVoices } from "../queries";
 
 /** Small typed label, the Mirli field-notebook voice. */
 export function LogLabel({ children, className }: { children: ReactNode; className?: string }) {
@@ -14,8 +21,62 @@ export const STATE_WORDS: Record<string, string> = {
   speaking: "speaking", error: "error", closed: "call ended",
 };
 
+/** Running the voice worker from a checkout, where Mirli has none of its own. */
+const WORKER_GUIDE = "https://github.com/mirli-ai/soundbox/blob/main/live/README.md";
+
 /** What to do when the live voice worker isn't running. */
-export const WORKER_DOWN = "The live voice worker isn't running. Start the live voice worker: cd live/voice && npm start";
+export function WorkerDown() {
+  const worker = useCallStatus().data?.worker;
+  if (worker?.state === "needs_setup") return <CallsSetup bytes={worker.download_bytes} running={worker.setup_job} />;
+  if (worker?.state === "unsupported") return <>Calls need Windows and an NVIDIA GPU.</>;
+  return (
+    <>
+      Voice worker not running. Needs Windows, an NVIDIA GPU and a{" "}
+      <a href={WORKER_GUIDE} target="_blank" rel="noreferrer noopener" className="underline hover:text-foreground">separate setup</a>.
+    </>
+  );
+}
+
+/** The bundled worker's one-time download: a button, then its progress. */
+function CallsSetup({ bytes, running }: { bytes: number; running: string | null }) {
+  const qc = useQueryClient();
+  const can = useCan();
+  const [started, setStarted] = useState<string | null>(null);
+  const [refused, setRefused] = useState<string | null>(null);
+  const { job, error, active } = useJobStream(running ?? started);
+  const over = !!job && !active;
+  // A setup found already running (another window, a reload) keeps its outcome on screen once it ends.
+  useEffect(() => { if (running) setStarted(running); }, [running]);
+  useEffect(() => {
+    if (over) void qc.invalidateQueries({ queryKey: callKeys.status });
+  }, [over, qc]);
+
+  async function begin() {
+    setRefused(null);
+    try {
+      setStarted((await calls.setup()).job_id);
+    } catch (e) {
+      setRefused((e as Error).message);
+    }
+  }
+
+  if (active) {
+    return (
+      <span className="grid gap-2" data-testid="calls-setup-progress">
+        <span>{job?.message || "Setting up calls"}</span>
+        <Progress value={Math.round((job?.progress ?? 0) * 100)} aria-label="Calls setup" />
+      </span>
+    );
+  }
+  const failed = refused ?? error ?? (job?.status === "error" ? job.error : null);
+  return (
+    <span className="flex flex-wrap items-center gap-3">
+      <Button size="sm" disabled={!can.downloads} onClick={() => void begin()} data-testid="calls-setup">Set up calls</Button>
+      <span>{bytes ? `${formatBytes(bytes)} download` : "Download"}</span>
+      {failed ? <span className="text-danger" role="alert">{failed}</span> : null}
+    </span>
+  );
+}
 
 /** The voices a call can use: the live worker's list (Mirli's saved voices). */
 export function VoicePicker({ value, onChange, className }: { value: string; onChange: (id: string) => void; className?: string }) {

@@ -620,6 +620,7 @@ export function AddVoiceDialog({
                     <SelectContent>
                       {builtins.map((b) => (
                         <SelectItem key={b.key} value={b.key}>
+                          <VoiceAvatar voice={{ name: b.voiceId, voice_id: b.voiceId }} className="size-6 rounded-full text-xs" />
                           <span>{b.voiceId}</span>
                           <span className="text-muted-foreground ml-2 text-xs">
                             {b.model.name}

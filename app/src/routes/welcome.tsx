@@ -1,28 +1,4 @@
-/**
- * Welcome — the public site's front door, prerendered at `/`.
- *
- * This used to be an app route living beside the shell. It is now part of
- * `site/` only (see `site/src/routes.tsx`), and the app has no marketing
- * routes at all. That move is what removed the live pieces: there is no
- * backend behind this page and no `QueryClientProvider` above it, so nothing
- * here may call a query hook. The hero plays pre-rendered files instead of
- * offering a prompt box with nothing behind it — see `Hero`.
- *
- * Two rules shaped everything else.
- *
- * 1. **Nothing here can fail.** Every sound is a pre-rendered file and every
- *    section is static. The one network call, the GitHub star count, is left
- *    out when it fails rather than shown as a dash.
- *
- * 2. **Show, then hand off.** The page says what Mirli makes and lets you hear
- *    it. The detail (models and their licences, the MCP tools, the studio,
- *    the generation pipeline) lives on /models, /mcp, /studio and the docs,
- *    each linked from the section that touches it. Caveats are stated once,
- *    where they are decided: licences on /models, signing at Download, the
- *    rest in the FAQ.
- */
-
-import { useEffect, useState } from "react";
+/** Public homepage. The examples play locally and creation opens Mirli Web. */
 import { Link } from "react-router-dom";
 import {
   AudioLinesIcon,
@@ -30,22 +6,22 @@ import {
   BookOpenIcon,
   CloudIcon,
   ExternalLinkIcon,
-  StarIcon,
+  DownloadIcon,
+  SparklesIcon,
   TerminalIcon,
 } from "@/lib/icons";
 
 import { SeoHead, faqJsonLd, softwareAppJsonLd } from "@/components/seo-head";
 import { Button } from "@/components/ui/button";
 import { ProductShots } from "@/components/product-shots";
-import { DownloadButton, PlatformPicker } from "@/components/download-cta";
+import { PlatformPicker } from "@/components/download-cta";
 import { HeroClips } from "@/components/hero-clips";
 import { type ExampleId } from "@/content/examples";
 import { assetUrl } from "@/lib/asset-url";
-import { cloudWaitlistHref, MODELS_HUB_HREF, REPO_URL, repoFile } from "@/lib/marketing-links";
+import { cloudWaitlistHref, MODELS_HUB_HREF, REPO_URL, repoFile, webAppHref } from "@/lib/marketing-links";
 import { cn } from "@/lib/utils";
 import { SiteArt, type ArtSlot } from "@/components/site-art";
-import { useLocale, useMessages } from "@/i18n/context";
-import { intlLocale } from "@/i18n/locales";
+import { useMessages } from "@/i18n/context";
 import { rich } from "@/i18n/format";
 import { LanguageLinks } from "@/i18n/language-links";
 
@@ -157,171 +133,29 @@ function Code({ children, label }: { children: string; label: string }) {
 
 /* ------------------------------------------------------------------ hero */
 
-/** GitHub's public repo endpoint, from the same `REPO_URL` every link uses. */
-const REPO_API = REPO_URL.replace("https://github.com/", "https://api.github.com/repos/");
-
-/** The star count for the secondary button. Fetched after load and left out
- *  if the request fails or is rate limited: the button never shows a dash. */
-function useStars(): number | null {
-  const [stars, setStars] = useState<number | null>(null);
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch(REPO_API, { signal: controller.signal })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: { stargazers_count?: number } | null) => {
-        if (typeof d?.stargazers_count === "number") setStars(d.stargazers_count);
-      })
-      .catch(() => {});
-    return () => controller.abort();
-  }, []);
-  return stars;
-}
-
-/**
- * Say what it is, then let it be heard.
- *
- * The audio sites that do this well (Stable Audio, Suno, ElevenLabs) put real
- * output with a play button in the first screen. Here the output is the
- * first screen: one headline, one sentence and two buttons in the middle,
- * and six renders around them as cards, each playable without installing
- * anything (`HeroClips`). The layout is the one on claude.com/programs/startups,
- * with sounds where that page has films: cards at three sizes scattered
- * either side of the copy, the corner ones cut off by the section's edge.
- */
 function Hero() {
-  const stars = useStars();
-  const m = useMessages().home.hero;
-  const numbers = intlLocale(useLocale());
-
+  const { hero } = useMessages().home;
   return (
-    <>
-      <section
-        aria-labelledby="hero-heading"
-        className="relative overflow-x-clip"
-      >
-        {/* Decorative only: a soft wash behind the headline, drawn from the
-            accent token. Hidden from assistive tech. */}
-        <div
-          aria-hidden="true"
-          className="bg-primary/12 pointer-events-none absolute -top-48 left-1/2 size-[34rem] -translate-x-1/2 rounded-full blur-3xl"
-        />
-
-        {/* Capped at 1440px so the cards, which are sized as a share of this
-            box, stop growing on a very wide window and stay clear of the copy. */}
-        <div className="relative mx-auto w-full max-w-[90rem] xl:h-[780px]">
-          <div className="relative z-10 mx-auto max-w-[41rem] px-4 pt-16 pb-10 text-center xl:px-0 xl:pt-44 xl:pb-0">
-            <p className="label-caps text-muted-foreground inline-flex items-center gap-2">
-              <span aria-hidden="true" className="bg-signal size-1.5 rounded-full" />
-              {m.eyebrow}
-            </p>
-
-            <h1
-              id="hero-heading"
-              className="font-heading mt-4 text-5xl leading-[0.98] font-semibold tracking-tight text-balance xl:text-7xl"
-            >
-              {m.title}
-            </h1>
-
-            <p className="text-muted-foreground mx-auto mt-5 max-w-xl text-base leading-relaxed text-pretty sm:text-lg">
-              {m.lede}
-            </p>
-
-            <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row sm:items-start">
-              <DownloadButton pickerHref="#install" />
-              <Button size="lg" variant="outline" asChild>
-                <a href={REPO_URL} target="_blank" rel="noreferrer noopener">
-                  <StarIcon aria-hidden="true" />
-                  {m.star}
-                  {stars !== null ? (
-                    <span className="text-muted-foreground tabular-nums">
-                      {stars.toLocaleString(numbers)}
-                    </span>
-                  ) : null}
-                </a>
-              </Button>
-            </div>
-            <p className="text-muted-foreground mt-4 text-sm">
-              {rich(m.noGpu, {
-                cloud: (text) => (
-                  <a
-                    href={cloudWaitlistHref("home-hero")}
-                    className="text-foreground underline underline-offset-4"
-                  >
-                    {text}
-                  </a>
-                ),
-              })}
-            </p>
+    <section data-track="home-hero" aria-labelledby="hero-heading" className="relative overflow-x-clip">
+      <div aria-hidden="true" className="bg-primary/10 pointer-events-none absolute -top-48 left-1/2 size-[34rem] -translate-x-1/2 rounded-full blur-3xl" />
+      <div className="relative mx-auto w-full max-w-[90rem] xl:grid xl:min-h-[clamp(40rem,76svh,48rem)] xl:place-items-center">
+        <div className="relative z-10 mx-auto max-w-[41rem] px-5 pt-16 pb-10 text-center sm:py-20 xl:px-0">
+          <h1 id="hero-heading" className="font-heading text-5xl leading-[0.98] font-semibold tracking-tight text-balance sm:text-7xl xl:text-[5.25rem]">
+            {hero.title}
+          </h1>
+          <p className="text-muted-foreground mx-auto mt-5 max-w-md text-base leading-relaxed text-balance sm:text-lg">
+            {hero.lede}
+          </p>
+          <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+            <Button asChild size="lg" className="h-11 px-5 max-sm:w-full max-sm:max-w-64">
+              <a href={webAppHref("/create")}><SparklesIcon />{hero.tryWeb}</a>
+            </Button>
+            <Button asChild size="lg" variant="outline" className="h-11 px-5 max-sm:w-full max-sm:max-w-64">
+              <Link to="/download"><DownloadIcon />{hero.desktop}</Link>
+            </Button>
           </div>
-
-          <HeroClips ids={HERO_SAMPLES} />
         </div>
-      </section>
-
-    </>
-  );
-}
-
-/* ------------------------------------------------------------ what it makes */
-
-/**
- * A quiet beat between agents and the studio: one plain line and a row of
- * chips. The hero already plays one of each kind of sound, so this only says
- * what Mirli makes and hands off: the first four chips are links to the
- * pages that cover each in full, the rest are plain facts. It used to be three
- * picture cards, which made the top of the page compete with itself.
- */
-const MAKES: { key: "sfx" | "music" | "voices" | "audiobooks" | "gpu" | "offline" | "openSource"; href?: string }[] = [
-  { key: "sfx", href: "/sfx" },
-  { key: "music", href: "/music" },
-  { key: "voices", href: "/voices" },
-  { key: "audiobooks", href: "/audiobooks" },
-  { key: "gpu" },
-  { key: "offline" },
-  { key: "openSource" },
-];
-
-const CHIP = "inline-flex h-8 items-center rounded-full border px-3.5 text-sm";
-
-function WhatItMakes() {
-  const t = useMessages().home.makes;
-  return (
-    <section
-      id="what"
-      aria-labelledby="what-heading"
-      className="border-border/60 border-t px-4 py-24 sm:py-32"
-    >
-      <div className="mx-auto w-full max-w-3xl text-center">
-        {/* The site sets every h2 as a display title (site/src/site.css), and
-            this beat is meant to be quiet, so the heading is for screen
-            readers and the visible line is plain text. */}
-        <h2 id="what-heading" className="sr-only">
-          {t.title}
-        </h2>
-        <p className="text-muted-foreground text-lg leading-relaxed text-balance sm:text-xl">
-          {t.line}
-        </p>
-        <ul className="mt-8 flex flex-wrap justify-center gap-2">
-          {MAKES.map((m) => (
-            <li key={m.key}>
-              {m.href ? (
-                <Link
-                  to={m.href}
-                  className={cn(
-                    CHIP,
-                    "border-border-strong text-foreground hover:bg-accent focus-visible:ring-ring/50 outline-none transition-colors focus-visible:ring-3",
-                  )}
-                >
-                  {t.chips[m.key]}
-                </Link>
-              ) : (
-                <span className={cn(CHIP, "border-border/60 text-muted-foreground")}>
-                  {t.chips[m.key]}
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
+        <HeroClips ids={HERO_SAMPLES} />
       </div>
     </section>
   );
@@ -710,6 +544,14 @@ function Footer() {
             </li>
             <li>
               <Link
+                to="/games"
+                className="hover:text-foreground focus-visible:ring-ring rounded focus-visible:ring-2 focus-visible:outline-none"
+              >
+                {t.games}
+              </Link>
+            </li>
+            <li>
+              <Link
                 to="/make/game-audio"
                 className="hover:text-foreground focus-visible:ring-ring rounded focus-visible:ring-2 focus-visible:outline-none"
               >
@@ -760,10 +602,9 @@ export function WelcomePage() {
       <main id="main">
         <Hero />
 
-        <WhatItMakes />
-        <ForAgents />
         <Studio />
         <Audiobooks />
+        <ForAgents />
         <Compare />
         <Questions />
         <Download />

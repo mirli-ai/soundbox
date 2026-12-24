@@ -36,7 +36,7 @@ import { CollectionSearch, Stage, StageImage } from "./stage";
 import { sampleAudioUrl } from "@/lib/sfx-sample";
 import { MarketingLink } from "@/components/marketing-link";
 import { SeoHead } from "@/components/seo-head";
-import { GENERATOR_HREF } from "@/lib/marketing-links";
+import { creatorHref } from "@/lib/marketing-links";
 import {
   GROUP_ORDER,
   SFX_CATEGORIES,
@@ -253,7 +253,7 @@ export function SfxHubPage() {
           feature={<FeaturedSound />}
         >
           <Button size="lg" asChild>
-            <MarketingLink href={GENERATOR_HREF}><SparklesIcon />{t.hero.generate}</MarketingLink>
+            <MarketingLink href={creatorHref("sfx")}><SparklesIcon />{t.hero.generate}</MarketingLink>
           </Button>
           <Button size="lg" variant="ghost" asChild>
             <Link to="/sfx/library"><LibraryIcon />{t.rail.soundLibrary}</Link>
@@ -287,7 +287,7 @@ export function SfxHubPage() {
           <p className="border-border/60 text-muted-foreground border-t py-12 text-sm">
             {rich(t.search.none, {
               generate: (text) => (
-                <MarketingLink href={GENERATOR_HREF} className="text-foreground underline">
+                <MarketingLink href={creatorHref("sfx")} className="text-foreground underline">
                   {text}
                 </MarketingLink>
               ),

@@ -45,6 +45,7 @@ export function SamplePlay({
       <button
         type="button"
         onClick={toggle}
+        data-sample={id}
         aria-label={fmt(playing ? m.clips.pause : m.clips.play, { title })}
         aria-pressed={playing}
         className="border-border-strong bg-card text-foreground hover:bg-accent focus-visible:ring-ring mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full border transition-colors focus-visible:ring-2 focus-visible:outline-none"

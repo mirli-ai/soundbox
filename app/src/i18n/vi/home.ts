@@ -8,11 +8,10 @@ const home: Messages["home"] = {
       "Lựa chọn thay thế ElevenLabs và Suno miễn phí, mã nguồn mở, chạy trên GPU của chính bạn: hiệu ứng âm thanh AI, nhạc có lời, chuyển văn bản thành giọng nói và nhân bản giọng nói. Không cần tài khoản, không tín dụng, chạy offline, kèm máy chủ MCP cho Claude Code và Cursor.",
   },
   hero: {
-    eyebrow: "Bấm phát trên thẻ bất kỳ",
-    title: "Lựa chọn thay thế ElevenLabs và Suno miễn phí, mã nguồn mở",
-    lede: "Hiệu ứng âm thanh, âm nhạc và giọng nói.",
-    star: "Gắn sao trên GitHub",
-    noGpu: "Không có card đồ họa? <cloud>Đăng ký danh sách chờ Mirli Cloud</cloud>",
+    title: "Tạo nhạc, hiệu ứng âm thanh và giọng nói bằng AI",
+    lede: "Chạy mô hình mở ngay trong trình duyệt. Không cần tài khoản hay tín dụng.",
+    tryWeb: "Thử trên trình duyệt",
+    desktop: "Tải Mirli",
   },
   makes: {
     /** Screen-reader heading for the section; the visible text is `line`. */
@@ -137,6 +136,7 @@ const home: Messages["home"] = {
     suno: "Thay thế Suno",
     sfx: "Trình tạo hiệu ứng âm thanh",
     gameAudio: "Âm thanh cho game",
+    games: "Âm thanh miễn phí cho game",
     voiceovers: "Giọng nói và nhân bản giọng",
     languages: "Ngôn ngữ",
   },

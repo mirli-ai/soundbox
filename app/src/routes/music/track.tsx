@@ -1,3 +1,4 @@
+import { TryPrompt } from "@/components/site/try-prompt";
 /**
  * `/music/:slug` — one track's own page, and the only place a track plays.
  *
@@ -52,7 +53,7 @@ import {
   useMusicManifest,
 } from "@/lib/music-track";
 import { siteUrl } from "@/lib/asset-url";
-import { GENERATOR_HREF } from "@/lib/marketing-links";
+import { creatorHref } from "@/lib/marketing-links";
 import { cn } from "@/lib/utils";
 import { RecordControls, RecordStage } from "./record";
 
@@ -166,7 +167,7 @@ function TrackBody({ track }: { track: MusicTrack }) {
             </a>
           </Button>
           <Button size="sm" asChild>
-            <MarketingLink href={GENERATOR_HREF}>Generate a variation</MarketingLink>
+            <MarketingLink href={creatorHref("music", track.prompt, track.lyrics)}>Generate a variation</MarketingLink>
           </Button>
           </div>
         </RecordStage>
@@ -220,7 +221,7 @@ function TrackBody({ track }: { track: MusicTrack }) {
           <div className="bg-muted/50 ring-border mt-4 min-w-0 overflow-hidden rounded-xl ring-1 ring-inset">
             <div className="flex items-start justify-between gap-2 px-4 py-4">
               <p className="min-w-0 font-mono text-sm leading-relaxed">{track.prompt}</p>
-              <CopyButton value={track.prompt} label="Copy prompt" className="shrink-0" />
+              <><TryPrompt kind="music" prompt={track.prompt} lyrics={track.lyrics} /><CopyButton value={track.prompt} label="Copy prompt" className="shrink-0" /></>
             </div>
           </div>
           <p className="text-muted-foreground mt-4 max-w-2xl text-base leading-relaxed">{track.why}</p>

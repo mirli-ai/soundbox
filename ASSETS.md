@@ -3,7 +3,7 @@
 Mirli's **source code** is MIT-licensed (see [LICENSE](LICENSE)). **The MIT
 licence does not cover the generated media bundled with it.** The audio
 and images under `site/public/` (the marketing site's media; the app itself
-ships only `app/public/favicon.svg`) were made with third-party AI models, and each
+ships only `app/public/favicon.svg` and the pictures in `app/src/assets/tools/`) were made with third-party AI models, and each
 model's own terms govern what that output may be used for. Those terms are
 summarised below as far as they are known. Where the provenance or the terms
 are not recorded, this file says so.
@@ -42,6 +42,7 @@ library's .sfz files (CC0), used to test the parser.
 | `site/public/blog/*.jpg` | Blog header plates | Generated, abstract images. **Which model made them is not recorded** in the repo. | Unknown. |
 | `site/public/product/*.png`, `site/public/blog/*.png` | Product screenshots | Screenshots of the real Mirli app. | Covered with the project (MIT), like the code. |
 | `site/public/og/*.jpg` | Share cards (`og:image`) | Drawn by `scripts/gen-og-cards.py` from a product screenshot and the Geist font. | Covered with the project (MIT), like the code. Geist is under the SIL Open Font License. |
+| `app/src/assets/tools/*.webp` | Pictures on the cards of the app's **Tools** page | **Google's Nano Banana** (Gemini image model), via the Antigravity CLI; `console`, `chat` and `singing-voices` on local **FLUX.1 schnell**. Prompts in `scripts/gen-tool-covers.py`, which also crops and grades them to 768x480 WebP. | Nano Banana output: Google's Gemini API / generative AI terms (including Google's Generative AI Prohibited Use Policy). FLUX.1 schnell: Apache-2.0. |
 | `app/public/favicon.svg` | Icon (served by both the app and the site) | Part of the source. | MIT. |
 
 All generated artwork was prompted to be abstract, with no text, logos or

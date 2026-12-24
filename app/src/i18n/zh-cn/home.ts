@@ -7,11 +7,10 @@ const home: Messages["home"] = {
       "免费开源的 ElevenLabs 和 Suno 替代品，在你自己的 GPU 上运行：AI 音效、带歌词的音乐、文本转语音和声音克隆。无需账号，没有点数，可离线使用，并为 Claude Code 和 Cursor 提供 MCP 服务器。",
   },
   hero: {
-    eyebrow: "点任意卡片即可播放",
-    title: "免费开源的 ElevenLabs 和 Suno 替代品",
-    lede: "音效、音乐和语音。",
-    star: "在 GitHub 上加星",
-    noGpu: "没有显卡？<cloud>加入 Mirli Cloud 候补名单</cloud>",
+    title: "用 AI 创作音乐、音效和语音",
+    lede: "在浏览器中运行开放模型，无需账号或点数。",
+    tryWeb: "在浏览器中试用",
+    desktop: "下载桌面版",
   },
   makes: {
     /** Screen-reader heading for the section; the visible text is `line`. */
@@ -136,6 +135,7 @@ const home: Messages["home"] = {
     suno: "Suno 替代品",
     sfx: "音效生成器",
     gameAudio: "游戏音频",
+    games: "免费游戏音频",
     voiceovers: "文本转语音与声音克隆",
     languages: "语言",
   },

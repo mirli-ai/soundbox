@@ -72,6 +72,10 @@ export const config = {
     // 99 = all layers on the GPU. 0 = CPU only, which frees about 2.5 GB of
     // VRAM for the face model.
     gpuLayers: num("LLM_GPU_LAYERS", 99),
+    // The model's window, in tokens. The local llama-server is started with it, and a call's history is
+    // cut to fit it (lib/history.mjs). Unset for the other providers: their window isn't known, so the
+    // history is only cut when the endpoint says the prompt is too long.
+    contextTokens: num("LLM_CONTEXT", provider === "local" ? 4096 : Infinity),
     maxTokens: num("LLM_MAX_TOKENS", 160),
     system:
       env.LLM_SYSTEM ??
@@ -87,7 +91,11 @@ export const config = {
     // ...and before speech over the assistant's own audio counts as barge-in.
     bargeFrames: num("VAD_BARGE_FRAMES", 6),
     // Trailing silence that ends the user's turn. The floor of the whole loop.
-    endpointMs: num("VAD_ENDPOINT_MS", 400),
+    // 400 ms, the spike's value, cut people off mid-sentence in real calls.
+    endpointMs: num("VAD_ENDPOINT_MS", 600),
+    // The wait when the words so far stop mid-thought ("I was thinking we could"): lib/endpoint.mjs.
+    // 0 = always endpointMs.
+    endpointMaxMs: num("VAD_ENDPOINT_MAX_MS", 1400),
     // Silence after which a reply is started speculatively (0 = never; the
     // reply then starts at the endpoint). Must be below endpointMs.
     // Off for Claude: each speculative start is a real turn on your subscription, and many are thrown away.

@@ -1,4 +1,6 @@
+import { sampleKind } from "@/content/sfx/game-music";
 /// <reference path="../../sfx-sample-facts.d.ts" />
+import { TryPrompt } from "@/components/site/try-prompt";
 /**
  * `/sfx/:slug/:sample` — one sample's own indexable page.
  *
@@ -33,7 +35,7 @@ import {
   WaveTile,
   useSiteAudio,
 } from "@/components/site/site-tracks";
-import { GENERATOR_HREF } from "@/lib/marketing-links";
+import { creatorHref } from "@/lib/marketing-links";
 import { pageUrl, siteUrl } from "@/lib/asset-url";
 import sampleFacts from "virtual:sfx-sample-facts";
 
@@ -162,7 +164,7 @@ function SampleBody({
           </a>
         </Button>
         <Button size="sm" asChild>
-          <MarketingLink href={GENERATOR_HREF}>Generate a variation</MarketingLink>
+          <MarketingLink href={creatorHref(sampleKind(category.slug, sample.slug), sample.prompt)}>Generate a variation</MarketingLink>
         </Button>
         {sample.source === "placeholder" && <PlaceholderBadge note={sample.placeholderNote} />}
       </Stage>
@@ -192,7 +194,7 @@ function SampleBody({
         <div className="bg-muted/50 ring-border mt-4 min-w-0 overflow-hidden rounded-xl ring-1 ring-inset">
           <div className="flex items-start justify-between gap-2 px-4 py-4">
             <p className="min-w-0 font-mono text-sm leading-relaxed">{sample.prompt}</p>
-            <CopyButton value={sample.prompt} label="Copy prompt" className="shrink-0" />
+            <><TryPrompt kind={sampleKind(category.slug, sample.slug)} prompt={sample.prompt} /><CopyButton value={sample.prompt} label="Copy prompt" className="shrink-0" /></>
           </div>
         </div>
       </section>

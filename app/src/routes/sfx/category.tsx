@@ -1,3 +1,6 @@
+import { AdPreview, useAdPreview } from "@/components/site/ad-preview";
+import { sampleKind } from "@/content/sfx/game-music";
+import { TryPrompt } from "@/components/site/try-prompt";
 /**
  * `/sfx/:slug` — the programmatic landing-page template.
  *
@@ -50,7 +53,7 @@ import { getCategory } from "@/content/sfx/categories";
 import { coverCard, coverTile, isPublished } from "@/content/sfx/types";
 import { Stage, StageImage } from "./stage";
 import type { PublishedCategory } from "@/content/sfx/types";
-import { GENERATOR_HREF, REPO_URL, WELCOME_HREF } from "@/lib/marketing-links";
+import { creatorHref, REPO_URL, WELCOME_HREF } from "@/lib/marketing-links";
 import { cn } from "@/lib/utils";
 import { assetUrl } from "@/lib/asset-url";
 
@@ -86,7 +89,7 @@ function Section({
 
 /* ---------------------------------------------------------------- page */
 
-function CategoryBody({ category }: { category: PublishedCategory }) {
+function CategoryBody({ category, banner }: { category: PublishedCategory; banner: boolean }) {
   const { content } = category;
   const related = content.related
     .map((slug) => getCategory(slug))
@@ -147,7 +150,7 @@ function CategoryBody({ category }: { category: PublishedCategory }) {
           label={category.name}
         />
         <Button size="sm" asChild>
-          <MarketingLink href={GENERATOR_HREF}>Generate your own</MarketingLink>
+          <MarketingLink href={creatorHref(sampleKind(category.slug, category.content.samples[0]?.slug), category.content.samples[0]?.prompt)}>Generate your own</MarketingLink>
         </Button>
         <Button variant="outline" size="sm" asChild>
           <a href={REPO_URL} target="_blank" rel="noreferrer noopener">
@@ -173,7 +176,7 @@ function CategoryBody({ category }: { category: PublishedCategory }) {
                 <p className="text-muted-foreground min-w-0 font-mono text-xs leading-relaxed">
                   {r.prompt}
                 </p>
-                <CopyButton value={r.prompt} label="Copy prompt" className="-mt-1 -mr-1 shrink-0" />
+                <><TryPrompt kind={sampleKind(category.slug)} prompt={r.prompt} /><CopyButton value={r.prompt} label="Copy prompt" className="-mt-1 -mr-1 shrink-0" /></>
               </div>
               <p className="text-muted-foreground mt-2 text-sm leading-relaxed">{r.why}</p>
             </li>
@@ -192,6 +195,7 @@ function CategoryBody({ category }: { category: PublishedCategory }) {
         </div>
       </Section>
 
+      {banner && <AdPreview variant="banner" />}
       <Section id="faq" title="Frequently asked questions">
         <dl className="max-w-2xl space-y-6">
           {content.faqs.map((f) => (
@@ -271,6 +275,7 @@ function railGroups(category: PublishedCategory): SiteRailGroup[] {
 }
 
 export function SfxCategoryPage() {
+  const placement = useAdPreview();
   const { slug } = useParams();
   const category = getCategory(slug);
 
@@ -286,13 +291,13 @@ export function SfxCategoryPage() {
       <SiteRailLayout>
         <SiteRail
           groups={railGroups(category)}
-          cta={
+          cta={placement === "rail" ? <AdPreview variant="rail" /> :
             <SiteRailCard
               title="Make your own"
               body="Every prompt here is yours to copy, edit and generate again."
               action={
                 <Button size="sm" className="w-full" asChild>
-                  <MarketingLink href={GENERATOR_HREF}>Open the generator</MarketingLink>
+                  <MarketingLink href={creatorHref(sampleKind(category.slug, category.content.samples[0]?.slug), category.content.samples[0]?.prompt)}>Open the generator</MarketingLink>
                 </Button>
               }
             />
@@ -300,7 +305,7 @@ export function SfxCategoryPage() {
         />
         <SitePanel>
         <main className="sfx-page sfx-detail">
-          <CategoryBody category={category} />
+          <CategoryBody category={category} banner={placement === "preview"} />
         </main>
         </SitePanel>
       </SiteRailLayout>

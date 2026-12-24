@@ -1,6 +1,6 @@
 {
   "name": "soundbox-monorepo",
-  "version": "0.9.0",
+  "version": "0.11.0",
   "private": true,
   "description": "Open-source AI sound effects, music and text-to-speech that run on your own machine, with an MCP server for coding agents",
   "license": "MIT",
@@ -31,7 +31,8 @@
   "workspaces": [
     "app",
     "site",
-    "server"
+    "server",
+    "mini"
   ],
   "scripts": {
     "build": "node scripts/build.mjs",
@@ -45,8 +46,9 @@
     "desktop:build": "tauri build --config src-tauri/tauri.bundle.conf.json",
     "tauri": "tauri",
     "site:dev": "npm run dev --workspace site",
-    "site:build": "turbo run build --filter=site",
-    "capture:media": "node scripts/capture-media.mjs"
+    "site:build": "turbo run build --filter=site && npm run build:site --workspace mini",
+    "capture:media": "node scripts/capture-media.mjs",
+    "mini:dev": "npm run dev --workspace mini"
   },
   "engines": {
     "node": ">=22.12.0"
@@ -60,5 +62,8 @@
   "overrides": {
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
+  },
+  "dependencies": {
+    "@vercel/flags-core": "^1.12.3"
   }
 }

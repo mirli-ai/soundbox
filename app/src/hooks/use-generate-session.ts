@@ -470,6 +470,7 @@ export function useGenerateSession({ hotkey = true }: GenerateSessionOptions = {
   const setPrefill = usePrefillStore((s) => s.setPrefill);
   useEffect(() => {
     if (!prefill) return;
+    if (prefill.voice_id !== undefined) setVoiceId(prefill.voice_id);
     prevModelId.current = prefill.model; // don't re-clamp over the prefill
     setSettings({
       modelId: prefill.model,

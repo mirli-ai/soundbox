@@ -24,7 +24,7 @@ import {
 } from "@/components/site/site-tracks";
 import { assetUrl } from "@/lib/asset-url";
 import { coverCard, coverTile } from "@/content/sfx/types";
-import { GENERATOR_HREF } from "@/lib/marketing-links";
+import { creatorHref } from "@/lib/marketing-links";
 import {
   LIBRARY,
   LIBRARY_CATEGORIES,
@@ -82,7 +82,7 @@ export function SfxLibraryHubPage() {
         jsonLd={[breadcrumbJsonLd(LIBRARY_TRAIL.map((c) => ({ name: c.label, path: c.to })))]}
       />
 
-        <SitePanel trail={LIBRARY_TRAIL}>
+        <SitePanel>
           <main className="sfx-page">
             <Stage
               tile={<StageImage src={libraryCover("ambience")} />}
@@ -91,7 +91,7 @@ export function SfxLibraryHubPage() {
               log={<><Link className="underline underline-offset-4" to={LICENCE_PATH}>{LICENCE_NAME}</Link> · free for commercial use · no credit needed</>}
             >
               <Button size="lg" asChild>
-                <MarketingLink href={GENERATOR_HREF}><SparklesIcon />Open the generator</MarketingLink>
+                <MarketingLink href={creatorHref("sfx")}><SparklesIcon />Open the generator</MarketingLink>
               </Button>
               <Button size="lg" variant="ghost" asChild>
                 <Link to="/sfx"><LayoutGridIcon />All sound effects</Link>
@@ -121,7 +121,7 @@ export function SfxLibraryHubPage() {
             {LIBRARY_CATEGORIES.length > 0 && shown.length === 0 && (
               <p className="border-border/60 text-muted-foreground border-t py-12 text-sm">
                 No matches.{" "}
-                <MarketingLink href={GENERATOR_HREF} className="text-foreground underline">
+                <MarketingLink href={creatorHref("sfx")} className="text-foreground underline">
                   Generate it
                 </MarketingLink>
               </p>

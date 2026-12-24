@@ -1,3 +1,4 @@
+import { TryPrompt } from "@/components/site/try-prompt";
 /**
  * What `/music`, `/music/library` and `/music/genre/:slug` share: every piece
  * of music the site can play as one list, the player that plays it, the rail
@@ -53,7 +54,7 @@ import { MIN_FAMILY_TRACKS, MUSIC_FAMILIES, familySize } from "@/content/music/f
 import type { MusicFamily } from "@/content/music/families";
 import { artistAudioUrl, trackAudioUrl, useArtistManifest, useMusicManifest } from "@/lib/music-track";
 import { formatDuration } from "@/lib/format";
-import { GENERATOR_HREF } from "@/lib/marketing-links";
+import { creatorHref } from "@/lib/marketing-links";
 import { cn } from "@/lib/utils";
 import { useMessages } from "@/i18n/context";
 import { fmt } from "@/i18n/format";
@@ -76,6 +77,7 @@ export const MUSIC_KIND_LABELS: Record<MusicKind, string> = {
 /** One playable piece, whatever list it came from. */
 export interface MusicItem extends SiteTrack {
   peaks?: number[];
+  lyrics?: string;
   /** `track:<slug>`, `sample:<slug>` or `game:<category>/<sample>`. */
   key: string;
   kind: MusicKind;
@@ -103,6 +105,7 @@ export function useMusicItems(): MusicItem[] {
   const tracks: MusicItem[] = MUSIC_TRACKS.map((track) => ({
     key: `track:${track.slug}`,
     id: `music-${track.slug}`,
+    lyrics: track.lyrics,
     kind: track.lyrics ? "song" : "instrumental",
     title: track.title,
     genre: track.scene ?? track.genre,
@@ -263,7 +266,7 @@ export function MusicItemRow({ item }: { item: MusicItem }) {
       isCurrent={current?.id === item.id}
       playing={playing}
       onPlay={() => toggle(item.id)}
-      actions={<CopyButton value={item.prompt} label="Copy prompt" className="shrink-0" />}
+      actions={<><TryPrompt kind="music" prompt={item.prompt} lyrics={item.lyrics} /><CopyButton value={item.prompt} label="Copy prompt" className="shrink-0" /></>}
     />
   );
 }
@@ -361,7 +364,7 @@ export function MusicFrame({
                 body={t.cta.body}
                 action={
                   <Button size="sm" className="w-full" asChild>
-                    <MarketingLink href={GENERATOR_HREF}>{t.cta.action}</MarketingLink>
+                    <MarketingLink href={creatorHref("music")}>{t.cta.action}</MarketingLink>
                   </Button>
                 }
               />

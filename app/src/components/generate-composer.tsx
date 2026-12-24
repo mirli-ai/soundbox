@@ -24,6 +24,7 @@
  * it was. Nothing is greyed out and nothing is relabelled to mean two things.
  */
 
+import { BrowserModelPicker } from "@/components/model-shared";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -239,6 +240,8 @@ export function GenerateComposer({
 
   /** A read, not a generation. Drives the wording and which pills exist. */
   const isTts = model?.task === "tts";
+  const isSynth = model?.id === "mirli-synth-fx";
+  const stableAudio = isSynth ? models?.find(m => m.id === "webgpu-stable-audio-open-small") : undefined;
 
   /** Categories with at least one model, in the fixed display order. */
   const availableCategories = useMemo(() => {
@@ -337,7 +340,10 @@ export function GenerateComposer({
 
   /** Resolved once: the trigger's label, its aria-label and its avatar are
    *  three views of the same lookup. */
-  const chosenVoice = voices.find((v) => v.id === voiceId) ?? null;
+  const defaultVoice = model?.browser_bytes && isTts
+    ? voices.find(v => v.model_id === model.id && (!model.voice_ids.length || v.id === model.voice_ids[0]))
+    : undefined;
+  const chosenVoice = voices.find((v) => v.id === voiceId) ?? defaultVoice;
 
   /** The voice list, as the popover body the top-left trigger opens on a
    *  text-to-speech model. Each row names the model the voice speaks
@@ -353,7 +359,7 @@ export function GenerateComposer({
         {/* A cloning-only family (Chatterbox, Fish Audio, IndexTTS2, …) has
             no default voice behind this option — offering it just forwards a
             request audio.cpp is guaranteed to reject. */}
-        {!model?.requires_voice_reference && (
+        {!defaultVoice && !model?.requires_voice_reference && (
           <li>
             <button
               type="button"
@@ -380,14 +386,14 @@ export function GenerateComposer({
           <li key={v.id}>
             <button
               type="button"
-              aria-current={v.id === voiceId}
+              aria-current={v.id === chosenVoice?.id}
               onClick={() => {
                 onChangeVoice(v.id);
                 setVoicesOpen(false);
               }}
               className={cn(
                 "hover:bg-muted focus-visible:ring-ring/50 flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm outline-none focus-visible:ring-3",
-                v.id === voiceId && "bg-muted font-medium",
+                v.id === chosenVoice?.id && "bg-muted font-medium",
               )}
             >
               <VoiceAvatar voice={v} className="size-6 shrink-0 rounded-full" />
@@ -402,7 +408,7 @@ export function GenerateComposer({
         ))}
       </ul>
       <p className="text-muted-foreground mt-1.5 px-1.5 text-xs leading-relaxed">
-        {voices.length === 0
+        {model?.browser_bytes ? "Choosing a voice also selects its model." : voices.length === 0
           ? model?.requires_voice_reference
             ? "This model has no default voice — clone one from a reference clip in the Voice Lab first."
             : "No saved voices yet — it will read in the model's own default voice."
@@ -419,6 +425,24 @@ export function GenerateComposer({
           : "bg-card ring-foreground/10 relative rounded-2xl p-2 shadow-lg ring-1 focus-within:ring-ring/40 transition-shadow",
       )}
     >
+      {model?.browser_bytes && models && (
+        <BrowserModelPicker id="composer-model" models={models} model={model} onSelect={id => {
+          if (id === model.id) return;
+          if (isTts) onChangeVoice(null);
+          onChange({ modelId: id });
+        }} />
+      )}
+      {isSynth && (
+        <p id="synth-scope" className="text-muted-foreground px-1 text-xs leading-relaxed">
+          Matches your prompt to one of nine effects.{" "}
+          {stableAudio ? (
+            <button type="button" className="text-foreground underline underline-offset-2"
+              onClick={() => onChange({ modelId: stableAudio.id })}>
+              Switch to Stable Audio for other sounds
+            </button>
+          ) : "Other sounds need a WebGPU browser or Mirli Desktop."}
+        </p>
+      )}
       {/* One textarea for both tasks, relabelled — not two. It carries the
           autofocus, the Ctrl/Cmd+Enter hint and the id that "reuse these
           settings" focuses, and a second copy would have to keep all of that
@@ -434,11 +458,13 @@ export function GenerateComposer({
           placeholder={
             isTts
               ? "What should this voice say?"
-              : "heavy wooden door slam, dry room, close mic"
+              : isSynth
+                ? "Try a bright chime, deep boom or laser zap"
+                : "heavy wooden door slam, dry room, close mic"
           }
           rows={2}
           autoFocus
-          aria-describedby="composer-hint"
+          aria-describedby={isSynth ? "synth-scope composer-hint" : "composer-hint"}
           className={cn(
             "max-h-44 min-h-[3.25rem] resize-none overflow-y-auto border-transparent bg-transparent px-2.5 pt-10 pb-2 text-base leading-relaxed shadow-none placeholder:text-muted-foreground/70 focus-visible:border-transparent focus-visible:ring-0 dark:bg-transparent",
             enhance.enabled && !isTts && "pr-16",
@@ -481,7 +507,7 @@ export function GenerateComposer({
             </PopoverTrigger>
             {voicePicker}
           </Popover>
-        ) : modelsLoading && !model ? (
+        ) : model?.browser_bytes ? null : modelsLoading && !model ? (
           <Skeleton className="h-7 w-40 shrink-0 rounded-full" />
         ) : (
           <Popover open={modelsOpen} onOpenChange={setModelsOpen}>
@@ -545,7 +571,7 @@ export function GenerateComposer({
                       >
                         <span className="flex min-w-0 items-center gap-2">
                           <span className="truncate text-sm font-medium">{e.name}</span>
-                          <ModelStatusPill status={e.status} runtimeOutdated={e.runtime_outdated} className="ml-auto shrink-0" />
+                          <ModelStatusPill browser={Boolean(e.browser_bytes)} status={e.status} runtimeOutdated={e.runtime_outdated} className="ml-auto shrink-0" />
                         </span>
                         <span className="mt-1 flex flex-wrap items-center gap-1.5">
                           <LicenseChip license={e.license} />
@@ -664,12 +690,13 @@ export function GenerateComposer({
         )}
       </div>
 
+
       {/* ----------------------------------------------------------- blocker */}
       {/* One reason, one sentence, one link — above the controls so it reads
           before the button it explains. Never a bare disabled button: that
           says something is wrong and nothing about what. Hidden while a job
           runs, when the stage label already has the floor. */}
-      {blocker && !running && (
+      {blocker && !running && !(model?.browser_bytes && ["not_installed", "downloading"].includes(model.status)) && (
         <p
           role="status"
           className="text-muted-foreground mx-1 mt-0.5 mb-1 flex flex-wrap items-center gap-x-1.5 text-xs leading-relaxed"
