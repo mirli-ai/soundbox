@@ -720,6 +720,7 @@ export interface EnhanceResponse {
 /** Re-exported rather than redeclared: the assistant and the studio planner
  *  are handed the very same snapshot. */
 export type { StudioContext } from "./studio-command";
+import type { DownloadFormat } from "./format";
 import type { DeviceSpec } from "./devices";
 import type { StudioContext } from "./studio-command";
 
@@ -949,7 +950,11 @@ export type SoundEditOp =
   | "highpass"
   | "lowpass"
   | "pitch"
-  | "stretch";
+  | "stretch"
+  | "declip"
+  | "declick"
+  /** Both of the above in one pass. */
+  | "repair";
 
 /** One non-destructive edit — always produces a new derived `Sound` rather
  *  than mutating the source. Only the fields the chosen `op` needs matter. */
@@ -1482,7 +1487,7 @@ export interface ProfileList {
 export interface Settings {
   data_dir: string;
   hf_token_set: boolean;
-  output_format: "wav" | "mp3";
+  output_format: DownloadFormat;
   normalize_lufs: number | null;
   trim_silence: boolean;
   auto_unload_minutes: number;
@@ -1561,7 +1566,7 @@ export interface UpdateStatus {
 
 /** `hf_token` is write-only — the server never echoes it back. */
 export interface SettingsPatch {
-  output_format?: "wav" | "mp3";
+  output_format?: DownloadFormat;
   normalize_lufs?: number | null;
   trim_silence?: boolean;
   auto_unload_minutes?: number;

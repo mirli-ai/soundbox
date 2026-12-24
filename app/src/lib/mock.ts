@@ -395,6 +395,9 @@ const EDIT_LABELS: Record<SoundEditRequest["op"], string> = {
   lowpass: "low-pass",
   pitch: "pitch shift",
   stretch: "time-stretch",
+  declip: "de-clipped",
+  declick: "de-clicked",
+  repair: "repaired",
 };
 
 /* ----------------------------------------------------------------- state */
@@ -922,6 +925,19 @@ const plainSeedSounds: SeedSound[] = [
     favorite: false,
     source: "mcp",
     client: "cursor 1.4.2",
+    // Passable but clicky: the row offers Repair without a failure label.
+    qa: {
+      verdict: "warn",
+      reasons: ["12 clicks"],
+      lufs: -16,
+      true_peak_db: -1.2,
+      overs: 0,
+      flat_tops: 0,
+      silence: 0.05,
+      dc_offset: 0,
+      clicks: 12,
+      version: 1,
+    },
   },
   {
     name: "Distant explosion",
@@ -3198,6 +3214,12 @@ export const mockApi: MirliApi = {
         if (req.rate === undefined) throw new Error("Time-stretch needs a rate value.");
         out = resample(samples, req.rate);
         break;
+      case "declip":
+      case "declick":
+      case "repair":
+        // The mock's audio is synthesised clean, so only the level moves.
+        out = peakNormalizeSamples(samples, -1);
+        break;
       default:
         throw new Error(`Unknown edit op ${String(req.op)}`);
     }
@@ -3218,6 +3240,10 @@ export const mockApi: MirliApi = {
       name: `${source.name} (${EDIT_LABELS[req.op]})`,
       size_bytes: out.length * 2 + 44,
       parent_id: source.id,
+      qa:
+        source.qa && (req.op === "declip" || req.op === "declick" || req.op === "repair")
+          ? { ...source.qa, verdict: "pass", reasons: [], true_peak_db: -1, overs: 0, flat_tops: 0, clicks: 0, retried: undefined }
+          : null,
     };
     sounds.unshift(edited);
     return { ...edited };

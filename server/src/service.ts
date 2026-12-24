@@ -15,6 +15,7 @@ import * as dsp from "./audio/dsp.js";
 import { MIN_LOOP_S, loopRenderSeconds, makeLoop, repeatLoop, seamWarnings } from "./audio/loop.js";
 import * as qa from "./audio/qa.js";
 import { setWavLoop, wavFrames } from "./audio/smpl.js";
+import { repairAudio } from "./audio/repair.js";
 import type { GenerationModel } from "./models/types.js";
 import { partGapS, type SpokenPart } from "./audiobook/dialogue-parts.js"; // [audiobooks:voice]
 import { extendWindowed as extendInPasses } from "./audio/extendWindowed.js";
@@ -214,6 +215,26 @@ function reporter(
   return Object.assign(fn, { handle });
 }
 
+/**
+ * The quality check on a repaired sound. What the first check found by
+ * listening to the words, or in one line of a dialogue, still holds: a repair
+ * does not touch it and the signal check cannot see it, so it is carried over.
+ *
+ * The check looks for clipping in the model's own output, which is hotter than
+ * the levelled file. At full scale the file stands in for it, so a peak that
+ * could not be rebuilt is still reported.
+ */
+function recheck(audio: dsp.Audio, sampleRate: number, before: qa.AudioQa | null | undefined): qa.AudioQa {
+  const kept = (before?.reasons ?? []).filter((r) => /garbled|unclear speech|^line \d+: (silent|empty render)/.test(r));
+  const soft = (r: string): boolean => r.includes("unclear speech");
+  const report = qa.withFindings(
+    qa.analyseRender(dsp.peakNormalize(audio, 0), audio, sampleRate),
+    kept.filter((r) => !soft(r)),
+    kept.filter(soft),
+  );
+  return before?.speech ? { ...report, speech: before.speech } : report;
+}
+
 const EDIT_LABELS: Record<SoundEditRequest["op"], string> = {
   trim: "trimmed",
   normalize: "normalised",
@@ -223,6 +244,9 @@ const EDIT_LABELS: Record<SoundEditRequest["op"], string> = {
   lowpass: "low-pass",
   pitch: "pitch shift",
   stretch: "time-stretch",
+  declip: "de-clipped",
+  declick: "de-clicked",
+  repair: "repaired",
 };
 
 /** How a derived take is named after its source: "Night drive (extended)". */
@@ -1099,7 +1123,7 @@ export class MirliService {
     for (const filename of this.db.deleteSession(sessionId)) {
       // Removing the row does not reclaim the disk, and the audio is the part
       // that actually takes space.
-      await unlinkQuiet(join(this.config.paths.sounds, filename));
+      await this.unlinkSoundFiles(filename);
     }
     return true;
   }
@@ -1194,8 +1218,7 @@ export class MirliService {
   async deleteStory(storyId: string, deleteSounds = false): Promise<boolean> {
     if (this.db.getStory(storyId) === null) return false;
     for (const filename of this.db.deleteStory(storyId, deleteSounds)) {
-      await unlinkQuiet(join(this.config.paths.sounds, filename));
-      await unlinkQuiet(join(this.config.paths.cache, `${filename.replace(/\.[^.]*$/, "")}.mp3`));
+      await this.unlinkSoundFiles(filename);
     }
     return true;
   }
@@ -2082,10 +2105,17 @@ export class MirliService {
   async deleteSound(soundId: string): Promise<boolean> {
     const filename = this.db.deleteSound(soundId);
     if (filename === null) return false;
-    const stem = filename.replace(/\.[^.]*$/, "");
-    await unlinkQuiet(join(this.config.paths.sounds, filename));
-    await unlinkQuiet(join(this.config.paths.cache, `${stem}.mp3`));
+    await this.unlinkSoundFiles(filename);
     return true;
+  }
+
+  /** A sound's audio, and the copies `/files/?format=` left in the cache. */
+  private async unlinkSoundFiles(filename: string): Promise<void> {
+    await unlinkQuiet(join(this.config.paths.sounds, filename));
+    const stem = filename.replace(/\.[^.]*$/, "");
+    for (const format of ["mp3", "ogg", "opus"]) {
+      await unlinkQuiet(join(this.config.paths.cache, `${stem}.${format}`));
+    }
   }
 
   /**
@@ -2114,6 +2144,7 @@ export class MirliService {
     const filename = this.db.getFilename(soundId)!; // getSound just succeeded
     const { audio, sampleRate } = dsp.readWav(join(this.config.paths.sounds, filename));
     let a = audio;
+    let report: qa.AudioQa | null = null;
 
     try {
       switch (req.op) {
@@ -2163,6 +2194,19 @@ export class MirliService {
           }
           a = dsp.timeStretch(a, req.rate);
           break;
+        case "declip":
+        case "declick":
+        case "repair": {
+          const done = repairAudio(a, sampleRate, req.op);
+          if (!done.peaks && !done.clicks) {
+            throw new ModelError(
+              { declip: "No clipped peaks found.", declick: "No clicks found.", repair: "No clipped peaks or clicks found." }[req.op],
+            );
+          }
+          a = done.audio;
+          report = recheck(a, sampleRate, source.qa);
+          break;
+        }
         default:
           // The schema already restricts this.
           throw new ModelError(`Unknown edit op '${String(req.op)}'`);
@@ -2203,6 +2247,9 @@ export class MirliService {
       source: source.source,
       client: source.client,
       parent_id: source.id,
+      // A repair is the same take in better shape, so it stays where the take
+      // is filed and keeps its voice.
+      ...(report ? { project_id: source.project_id, voice_id: source.voice_id, qa: report } : {}),
     };
     this.db.insertSound(sound, `${newId}.wav`);
     return sound;

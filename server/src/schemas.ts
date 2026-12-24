@@ -77,7 +77,10 @@ export type SoundEditOp =
   | "highpass"
   | "lowpass"
   | "pitch"
-  | "stretch";
+  | "stretch"
+  | "declip"
+  | "declick"
+  | "repair";
 
 export interface LicenseInfo {
   name: string;
@@ -1421,6 +1424,10 @@ export const soundEditRequestSchema = z.object({
     "lowpass",
     "pitch",
     "stretch",
+    "declip",
+    "declick",
+    // Both of the above in one pass.
+    "repair",
   ]),
   start_s: z.number().min(0).nullish(),
   end_s: z.number().gt(0).nullish(),
@@ -1434,7 +1441,7 @@ export const soundEditRequestSchema = z.object({
 export type SoundEditRequest = z.infer<typeof soundEditRequestSchema>;
 
 export const settingsPatchSchema = z.object({
-  output_format: z.enum(["wav", "mp3"]).nullish(),
+  output_format: z.enum(["wav", "mp3", "ogg", "opus"]).nullish(),
   normalize_lufs: z.number().nullish(),
   trim_silence: z.boolean().nullish(),
   auto_unload_minutes: z.number().int().min(0).max(600).nullish(),
