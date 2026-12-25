@@ -480,6 +480,7 @@ export interface Job {
     | "convert"
     | "segment"
     | "export"
+    | "master"
     | "selftest"
     | "transcribe"
     | "train_voice"
@@ -499,6 +500,35 @@ export interface Job {
   finished_at?: string | null;
   queue_position?: number | null;
   eta_s?: number | null;
+}
+
+/* ------------------------------------------------------------- mastering */
+
+export const MASTER_CHARACTERS = ["warm", "balanced", "bright"] as const;
+export type MasterCharacter = (typeof MASTER_CHARACTERS)[number];
+export const MASTER_LOUDNESS = ["low", "medium", "high"] as const;
+export type MasterLoudness = (typeof MASTER_LOUDNESS)[number];
+
+export const masterSettingsSchema = z.object({
+  character: z.enum(MASTER_CHARACTERS).default("balanced"),
+  loudness: z.enum(MASTER_LOUDNESS).default("medium"),
+});
+export type MasterSettings = z.infer<typeof masterSettingsSchema>;
+
+/** `POST /api/stories/:id/export`: `mastering` also masters the mix. */
+export const storyExportSchema = z.object({ mastering: masterSettingsSchema.nullish() });
+
+/** What a master was made with, and what it measures. */
+export interface SoundMastering extends MasterSettings {
+  target_lufs: number;
+  /** Integrated loudness, LUFS. */
+  lufs: number;
+  /** True peak, dBTP. */
+  true_peak_db: number;
+  /** Loudness range, LU. Null under 3 seconds. */
+  loudness_range: number | null;
+  /** Integrated loudness of the original, for a level-matched comparison. */
+  source_lufs: number;
 }
 
 export interface Sound {
@@ -546,6 +576,9 @@ export interface Sound {
    *  blown-out or off-level renders. Null for sounds made before the check
    *  existed, and for imports, stems, splits and mixes, which are not checked. */
   qa?: AudioQa | null;
+  /** Set on a master: its presets and measured levels. `parent_id` is the
+   *  original. */
+  mastering?: SoundMastering | null;
   /** Where it repeats, in seconds from its start: `end_s` is where playback
    *  jumps back to `start_s`. Null for a sound that is not a loop. The WAV
    *  carries the same points (audio/smpl.ts). */

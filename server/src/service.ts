@@ -18,6 +18,7 @@ import { setWavLoop, wavFrames } from "./audio/smpl.js";
 import { repairAudio } from "./audio/repair.js";
 import type { GenerationModel } from "./models/types.js";
 import { partGapS, type SpokenPart } from "./audiobook/dialogue-parts.js"; // [audiobooks:voice]
+import { runMusicMaster } from "./audio/music-master-worker.js";
 import { extendWindowed as extendInPasses } from "./audio/extendWindowed.js";
 import * as reference from "./audio/reference.js";
 import {
@@ -129,6 +130,7 @@ import type {
   SegmentGenerate,
   SegmentPatch,
   RepaintRequest,
+  MasterSettings,
   SeparateRequest,
   Session,
   Sound,
@@ -1498,14 +1500,95 @@ export class MirliService {
     });
   }
 
-  submitStoryExport(storyId: string): Job {
+  /**
+   * Mix a story down to the library. With `mastering`, the mix is mastered
+   * too and both are kept: the master first, with the mix as its `parent_id`
+   * so the two can be compared.
+   */
+  submitStoryExport(storyId: string, mastering: MasterSettings | null = null): Job {
     if (this.db.getStory(storyId) === null) {
       throw new ModelError("Story not found.");
     }
-    return this.jobs.submit("export", { story_id: storyId }, async (handle) => {
+    const request = { story_id: storyId, ...(mastering ? { mastering } : {}) };
+    return this.jobs.submit("export", request, async (handle) => {
       const sound = this.exportStory(storyId, handle);
-      return { sounds: sound ? [sound.id] : [], story_id: storyId };
+      if (sound === null || mastering === null) {
+        return { sounds: sound ? [sound.id] : [], story_id: storyId };
+      }
+      try {
+        const master = await this.masterSound(sound, mastering, handle);
+        return { sounds: [master.id, sound.id], story_id: storyId };
+      } catch (exc) {
+        // A mastered export is both sounds or neither: a failed or cancelled
+        // one must not leave a mix behind that nothing reports.
+        await this.discardSound(sound.id).catch((e) => log.info(`kept the mix ${sound.id}: ${String(e)}`));
+        throw exc;
+      }
     });
+  }
+
+  /** Master a library sound into a new one. The original is not changed. */
+  submitMaster(soundId: string, settings: MasterSettings): Job {
+    const source = this.db.getSound(soundId);
+    if (source === null) throw new ModelError(`Sound '${soundId}' not found.`);
+    return this.jobs.submit("master", { sound_id: soundId, ...settings }, async (handle) => {
+      const sound = await this.masterSound(source, settings, handle);
+      return { sounds: [sound.id] };
+    });
+  }
+
+  private async masterSound(source: Sound, settings: MasterSettings, handle: JobHandle): Promise<Sound> {
+    handle.progress(0.6, "Mastering", "encoding");
+    const sourcePath = this.absolutePath(source.id);
+    if (sourcePath === null) throw new ModelError(`Sound '${source.id}' has no file on disk.`);
+    const id = randomUUID();
+    const path = join(this.config.paths.sounds, `${id}.wav`);
+    // The source can be deleted for good while the worker runs: a master may
+    // not point at it, and nothing may be left on disk.
+    const current = () => {
+      const found = this.db.getSound(source.id);
+      if (found === null) throw new ModelError("The original was deleted while it was being mastered.");
+      return found;
+    };
+    let result: Awaited<ReturnType<typeof runMusicMaster>>;
+    let original: Sound;
+    try {
+      result = await runMusicMaster({ source: sourcePath, target: path, settings }, handle.signal);
+      handle.checkCancelled();
+      original = current();
+    } catch (exc) {
+      await rm(path, { force: true });
+      if (!(exc instanceof CancelledJob)) current();
+      throw exc;
+    }
+    const sound: Sound = {
+      id,
+      created_at: now(),
+      model: original.model,
+      prompt: original.prompt,
+      negative_prompt: original.negative_prompt,
+      lyrics: original.lyrics,
+      duration_s: round3(result.durationS),
+      seed: original.seed,
+      steps: original.steps,
+      cfg: original.cfg,
+      sample_rate: result.sampleRate,
+      channels: result.channels,
+      file: `/files/${id}.wav`,
+      peaks: result.peaks,
+      favorite: false,
+      tags: original.tags,
+      name: `${original.name} (${settings.character} master)`,
+      size_bytes: result.sizeBytes,
+      session_id: original.session_id,
+      project_id: original.project_id,
+      source: original.source,
+      client: original.client,
+      parent_id: original.id,
+      mastering: result.mastering,
+    };
+    this.db.insertSound(sound, `${id}.wav`);
+    return sound;
   }
 
   /**
@@ -2535,7 +2618,7 @@ export class MirliService {
     );
     if (separators.size === 0) return [];
     const [children] = this.db.listSounds({ parent_id: soundId, limit: 64 });
-    const stems = children.filter((c) => separators.has(c.model));
+    const stems = children.filter((c) => separators.has(c.model) && !c.mastering);
 
     // One set, not every set ever made: the one the sound's page shows.
     return currentStems(stems)

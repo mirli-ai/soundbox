@@ -880,6 +880,24 @@ export interface TrashList {
   items: TrashItem[];
 }
 
+export type MasterCharacter = "warm" | "balanced" | "bright";
+export type MasterLoudness = "low" | "medium" | "high";
+export interface MasterSettings {
+  character: MasterCharacter;
+  loudness: MasterLoudness;
+}
+
+/** What a master was made with, and what it measures. */
+export interface SoundMastering extends MasterSettings {
+  target_lufs: number;
+  lufs: number;
+  true_peak_db: number;
+  /** LU, or null under 3 seconds. */
+  loudness_range: number | null;
+  /** Integrated loudness of the original (`parent_id`). */
+  source_lufs: number;
+}
+
 export interface Sound {
   id: string;
   created_at: string;
@@ -941,6 +959,8 @@ export interface Sound {
    *  renders. Null/absent for sounds it never ran on (older sounds, imports,
    *  stems, splits and mixes). */
   qa?: SoundQa | null;
+  /** Set on a master: its presets and measured levels. */
+  mastering?: SoundMastering | null;
   /** Where it repeats, in seconds, or null for a sound that is not a loop.
    *  `end_s` is where playback jumps back to `start_s`. */
   loop_points?: LoopPoints | null;
@@ -1409,6 +1429,7 @@ export type JobKind =
   | "convert"
   | "segment"
   | "export"
+  | "master"
   /** A model self-test: one short render, timed, nothing saved. */
   | "selftest"
   /** Speech to text for a voice clip's transcript. */
@@ -1982,6 +2003,8 @@ export interface MirliApi {
   /** Non-destructive: always returns a new derived sound rather than
    *  modifying `id`'s audio in place. */
   editSound(id: string, req: SoundEditRequest): Promise<Sound>;
+  /** Master a sound into a new one. Async: returns a job. */
+  masterSound(id: string, settings: MasterSettings): Promise<JobRef>;
   /** Reveal the sound's WAV on disk in the OS file manager. Local-only, like
    *  everything else here. */
   revealSound(id: string): Promise<void>;
@@ -2067,7 +2090,7 @@ export interface MirliApi {
   insertTrack(storyId: string, trackIndex: number, patch: TrackPatch): Promise<StoryTrack>;
   deleteTrack(storyId: string, trackIndex: number): Promise<{ removed_clips: number }>;
   /** Mix the whole timeline down to one sound. Async: returns a job. */
-  exportStory(storyId: string): Promise<JobRef>;
+  exportStory(storyId: string, mastering?: MasterSettings | null): Promise<JobRef>;
   /** The story's spoken lines as a caption file's text, timed to its export. */
   storyCaptions(
     storyId: string,
@@ -2466,6 +2489,12 @@ export const httpApi: MirliApi = {
       body: JSON.stringify(req),
     }),
 
+  masterSound: (id, settings) =>
+    request<JobRef>(`/api/sounds/${encodeURIComponent(id)}/master`, {
+      method: "POST",
+      body: JSON.stringify(settings),
+    }),
+
   /** Reveal the sound's WAV on disk — Explorer, Finder, or the Linux
    *  desktop's default file manager. Only makes sense locally, which is the
    *  only way Mirli runs. */
@@ -2664,8 +2693,11 @@ export const httpApi: MirliApi = {
       { method: "DELETE" },
     ),
 
-  exportStory: (storyId) =>
-    request<JobRef>(`/api/stories/${encodeURIComponent(storyId)}/export`, { method: "POST" }),
+  exportStory: (storyId, mastering = null) =>
+    request<JobRef>(`/api/stories/${encodeURIComponent(storyId)}/export`, {
+      method: "POST",
+      body: JSON.stringify({ mastering }),
+    }),
 
   storyCaptions: async (storyId, options) =>
     (await send(`/api/stories/${encodeURIComponent(storyId)}/captions${qs(options)}`)).text(),

@@ -36,6 +36,7 @@ The sound endpoints return this object:
 | `artwork` | string or null | URL of its cover art, `/artwork/<FILE>.png` |
 | `voice_id` | string or null | The saved voice that read it, when exactly one did |
 | `qa` | object or null | The automatic quality check. See [Quality check](#quality-check). Null for sounds it never ran on |
+| `mastering` | object or null | Set on a master. See [Master a sound](#master-a-sound) |
 | `loop_points` | object or null | Where it repeats: `start_s` and `end_s`, in seconds. Playback jumps from `end_s` back to `start_s`. Null when it is not a loop |
 
 ### Quality check
@@ -348,6 +349,49 @@ A successful response is `200 OK` with `application/zip`.
 |---|---|
 | `400` | `ids` is missing, a sound is not a stem of this one, or a stem's file is missing |
 | `404` | No sound has this id |
+
+## Master a sound
+
+`POST /api/sounds/<SOUND_ID>/master`
+
+Starts a `master` job that writes a mastered copy as a new sound. The original
+is not changed, and the new sound's `parent_id` points at it.
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `<SOUND_ID>` | string | Yes | The sound to master |
+| `character` | string | No | `warm`, `balanced` (the default) or `bright` |
+| `loudness` | string | No | `low` (-16 LUFS), `medium` (-14, the default) or `high` (-11) |
+
+This request makes a warm, loud master:
+
+```bash
+curl -X POST "http://127.0.0.1:17494/api/sounds/<SOUND_ID>/master" \
+  -H 'Content-Type: application/json' \
+  -d '{"character": "warm", "loudness": "high"}'
+```
+
+A successful response is `202 Accepted` with a `job_id`. The finished job's
+`result.sounds` holds the master's id. Its `mastering` field has:
+
+| Field | Type | Description |
+|---|---|---|
+| `character`, `loudness` | string | The presets |
+| `target_lufs` | number | The level the loudness preset aims for |
+| `lufs` | number | Integrated loudness, in LUFS |
+| `true_peak_db` | number | True peak, in dBTP. Never above -1 |
+| `loudness_range` | number or null | Loudness range, in LU. Null under 3 seconds |
+| `source_lufs` | number | Integrated loudness of the original |
+
+The job fails when the sound is silent or shorter than 0.4 seconds.
+
+`GET /api/master/presets` lists the presets: `characters`, `loudness` (each
+with its `target_lufs`) and `ceiling_dbtp`.
+
+| Status | Cause |
+|---|---|
+| `404` | No sound has this id |
+| `422` | `character` or `loudness` is not one of the allowed values |
 
 ## Reveal a sound's file
 

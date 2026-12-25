@@ -138,6 +138,7 @@ import {
   useUpdateSegment,
   useVoices,
 } from "@/lib/queries";
+import { StoryExportDialog } from "@/components/master-dialog";
 import { api } from "@/lib/api";
 import { toWav } from "@/lib/audio-file";
 import { laneIsFree, lanesFor, nextFreeTrack } from "@/lib/lanes";
@@ -163,6 +164,7 @@ import type {
   StoryBuilder,
   StorySegment,
   Unsubscribe,
+  MasterSettings,
 } from "@/lib/api";
 import { StemPickerDialog } from "@/components/stem-picker";
 import { restorable, timelineEdits } from "@/lib/timeline-edits";
@@ -717,6 +719,7 @@ export function StudioEditor({
   const onResizeUp = (event: React.PointerEvent<HTMLDivElement>): void => {
     if (resizeRef.current?.pointerId === event.pointerId) resizeRef.current = null;
   };
+  const [exportOpen, setExportOpen] = useState(false);
   const [exportJobId, setExportJobId] = useState<string | null>(null);
   const exportJob = useJobStream(exportJobId);
 
@@ -1910,8 +1913,8 @@ export function StudioEditor({
     );
   };
 
-  const runExport = (): void => {
-    exportStory.mutate(undefined, { onSuccess: (ref) => setExportJobId(ref.job_id) });
+  const runExport = (mastering: MasterSettings | null): void => {
+    exportStory.mutate(mastering, { onSuccess: (ref) => setExportJobId(ref.job_id) });
   };
 
   const qc = useQueryClient();
@@ -2514,11 +2517,12 @@ export function StudioEditor({
             disabled={
               agent.active || generated === 0 || exportStory.isPending || exportJob.active
             }
-            onClick={runExport}
+            onClick={() => setExportOpen(true)}
           >
             <DownloadIcon />
             Export
           </Button>
+          <StoryExportDialog open={exportOpen} onOpenChange={setExportOpen} onExport={runExport} />
           {lines.some((s) => s.sound_id && s.text.trim()) && (
             <CaptionsMenu storyId={storyId} title={story.data.title} disabled={agent.active} />
           )}

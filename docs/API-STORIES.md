@@ -297,6 +297,10 @@ bypassed devices are skipped. The job fails when no heard clip has audio.
 | Name | Type | Required | Description |
 |---|---|---|---|
 | `<STORY_ID>` | string | Yes | The story's id |
+| `mastering` | object | No | `character` and `loudness`, as in [Master a sound](./API-SOUNDS.md#master-a-sound). Masters the mix as well |
+
+With `mastering`, the job makes two sounds: the master, then the plain mix it
+was made from.
 
 This request exports a story:
 
@@ -306,7 +310,7 @@ curl -X POST -H 'X-Soundbox: 1' \
 ```
 
 A successful response is `202 Accepted` with the job's id. The finished job's
-`result` holds `sounds`, the new sound's id, and `story_id`:
+`result` holds `sounds`, the new sounds' ids, and `story_id`:
 
 ```json
 {

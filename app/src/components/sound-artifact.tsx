@@ -18,6 +18,7 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ExternalLinkIcon } from "@/lib/icons";
 
+import { MasterCompare } from "@/components/master-compare";
 import { SoundEditor } from "@/components/sound-editor";
 import { StemMixer } from "@/components/stem-mixer";
 import { Badge } from "@/components/ui/badge";
@@ -45,7 +46,7 @@ function Stems({ sound }: { sound: Sound }) {
   const [levels, setLevels] = useState<StemLevels>({});
   const stems = useMemo(() => {
     const separators = separatorIds(models);
-    return currentStems((children?.items ?? []).filter((s) => separators.has(s.model)));
+    return currentStems((children?.items ?? []).filter((s) => separators.has(s.model) && !s.mastering));
   }, [children, models]);
   if (stems.length === 0) return null;
   return (
@@ -81,6 +82,8 @@ export function SoundArtifact({ sound }: { sound: Sound | null }) {
           selection, and both belong to the sound that was on screen when they
           were made. */}
       <SoundEditor key={sound.id} sound={sound} />
+
+      <MasterCompare sound={sound} className="mt-3" />
 
       <Stems key={`stems-${sound.id}`} sound={sound} />
 

@@ -243,10 +243,12 @@ disk. Devices on the lanes are applied, except bypassed ones.
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `story_id` | string | Yes | The story |
+| `mastering` | object | No | `character` and `loudness`, as in [`mirli.master`](./MCP-SOUNDS.md#soundboxmaster). Masters the mix too |
 | `captions` | string | No | `srt` or `vtt`: also return the spoken lines as captions, timed to the new sound |
 | `speaker_names` | boolean | No | Put speaker names in the captions. Default `true` |
 
 **Result:** the new sound and `open_in_studio`. With `captions`, also `captions`: its `format`, a suggested
-`filename`, and the file's text in `content`. Save `content` to write the file.
+`filename`, and the file's text in `content`. Save `content` to write the file. With `mastering`,
+the sound is the master and its `parent_id` is the plain mix.
 
 **Errors:** the export failed or produced no audio; `captions` was asked for and no spoken line is heard.

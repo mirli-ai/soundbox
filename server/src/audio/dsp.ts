@@ -429,14 +429,7 @@ export function integratedLoudness(audio: Audio, sampleRate: number): number {
     throw new Error("Audio must have length greater than the block size");
   }
 
-  // Stage 1: high-shelf modelling the acoustic effect of the head.
-  // Stage 2: RLB high-pass. Both are biquads applied causally, in order.
-  const shelf = highShelfCoeffs(sampleRate, 1681.9744509555319, 1 / Math.SQRT2, 3.99984385397);
-  const rlb = rlbHighPassCoeffs(sampleRate, 38.13547087602444, 0.5003270373238773);
-  const filtered = audio.map((ch) => {
-    const a = biquad(shelf, Float64Array.from(ch));
-    return biquad(rlb, a);
-  });
+  const filtered = kWeight(audio, sampleRate);
 
   // Channel weights: L/R/C unweighted, surrounds +1.5 dB. Anything beyond five
   // channels is weighted 1.0, matching pyloudnorm's default table.
@@ -494,6 +487,21 @@ export function integratedLoudness(audio: Audio, sampleRate: number): number {
   if (kept.length === 0) return -Infinity;
 
   return -0.691 + 10.0 * Math.log10(gatedMean(kept));
+}
+
+/** BS.1770's K-weighting, which every loudness reading is taken through. */
+export function kWeight(audio: Audio, sampleRate: number): Float64Array[] {
+  // Stage 1: high-shelf modelling the acoustic effect of the head.
+  // Stage 2: RLB high-pass. Both are biquads applied causally, in order.
+  const shelf = highShelfCoeffs(sampleRate, 1681.9744509555319, 1 / Math.SQRT2, 3.99984385397);
+  const rlb = rlbHighPassCoeffs(sampleRate, 38.13547087602444, 0.5003270373238773);
+  return audio.map((ch) => biquad(rlb, biquad(shelf, Float64Array.from(ch))));
+}
+
+/** Raise or lower everything above `hz` by `gainDb`, with a gentle slope. */
+export function highShelf(audio: Audio, sampleRate: number, hz: number, gainDb: number): Audio {
+  const c = highShelfCoeffs(sampleRate, Math.min(hz, sampleRate * 0.45), 1 / Math.SQRT2, gainDb);
+  return audio.map((ch) => Float32Array.from(biquad(c, Float64Array.from(ch))));
 }
 
 interface Biquad {

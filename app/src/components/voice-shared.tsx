@@ -57,6 +57,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { FailureCard } from "@/components/failure-card";
 import { LoadingVerb } from "@/components/loading-verb";
 import { TidySwitch, clipsSummary } from "@/components/voice-clips";
+import { MasterCompare } from "@/components/master-compare";
 import { SoundCard } from "@/components/sound-card";
 // Re-exported: the avatar moved to its own leaf module so the composer and
 // the script can import it without this file's dialog/recorder chain, and
@@ -131,7 +132,12 @@ export function JobResult({ job }: { job: Job | null }) {
 
   if (sound.isLoading) return <Skeleton className="h-28 w-full rounded-xl" />;
   if (!sound.data) return null;
-  return <SoundCard sound={sound.data} />;
+  return (
+    <>
+      <SoundCard sound={sound.data} />
+      <MasterCompare sound={sound.data} className="mt-3 px-3" />
+    </>
+  );
 }
 
 /**

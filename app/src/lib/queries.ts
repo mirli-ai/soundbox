@@ -12,6 +12,7 @@ import { toast } from "sonner";
 
 import { forgetStoryDevices } from "@/hooks/use-track-devices";
 import { followPlacement } from "@/lib/reading-order";
+import { followMasterJob } from "@/lib/master-jobs";
 import { useDock } from "@/lib/dock";
 import { reversible, undoable, useHiddenFilter, useHiddenStore, type HiddenKind } from "@/lib/undo";
 import {
@@ -43,6 +44,7 @@ import {
   type UpdateStatus,
   type Job,
   type JobRef,
+  type MasterSettings,
   type ImageStatus,
   type InstrumentInfo,
   type LlmStatus,
@@ -759,6 +761,17 @@ export function useEditSound() {
   });
 }
 
+/** Master a sound. The job is followed in `lib/master-jobs`. */
+export function useMasterSound() {
+  const qc = useQueryClient();
+  return useMutation<JobRef, Error, { id: string; settings: MasterSettings }>({
+    mutationFn: ({ id, settings }) => api.masterSound(id, settings),
+    // Here, not on `mutate`: this still runs after the dialog has closed.
+    onSuccess: ({ job_id }, { id, settings }) => followMasterJob(id, job_id, settings, qc),
+    onError: fail("Could not start mastering"),
+  });
+}
+
 /**
  * Split a sound into stems. Async, unlike editSound — separation runs the
  * same audio.cpp subprocess path as generation, so it returns a job to poll
@@ -1447,8 +1460,8 @@ export function useInsertTrack(storyId: string) {
 }
 
 export function useExportStory(storyId: string) {
-  return useMutation<JobRef, Error, void>({
-    mutationFn: () => api.exportStory(storyId),
+  return useMutation<JobRef, Error, MasterSettings | null>({
+    mutationFn: (mastering) => api.exportStory(storyId, mastering),
     onError: fail("Could not start the export"),
   });
 }

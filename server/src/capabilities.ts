@@ -376,6 +376,8 @@ export const UNGUARDED_ROUTES: readonly string[] = [
   "PATCH /api/sounds/:sound_id",
   "DELETE /api/sounds/:sound_id",
   "POST /api/sounds/:sound_id/edit",
+  "POST /api/sounds/:sound_id/master",
+  "GET /api/master/presets",
   "POST /api/sounds/:sound_id/stem-mix",
   "GET /api/sounds/:sound_id/stems.zip",
   "POST /api/sounds/:sound_id/artwork",
