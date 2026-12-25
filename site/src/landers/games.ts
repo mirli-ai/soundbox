@@ -58,11 +58,13 @@ function fromGenre(slug: string, label: string): ListenLink {
 
 const MCP_COMMAND = "claude mcp add --transport http mirli http://127.0.0.1:17494/mcp";
 
-const LIBRARY_TERMS =
+export const LIBRARY_TERMS =
   "Yes. Every sound in the library is free for commercial use, with no credit needed, and we never register them with Content ID. You can't resell the sounds on their own or use them to train an audio model.";
 
-const STABILITY_TERMS =
-  "Stable Audio 3.0, which makes the sound effects, is free for commercial use while you make under US$1 million a year.";
+/** The Community License, section III: free under the threshold, and
+ *  commercial users "must register with Stability AI". */
+export const STABILITY_TERMS =
+  "Stable Audio 3.0, which makes the sound effects, is free for commercial use while you make under US$1 million a year, and Stability AI asks commercial users to register with it.";
 
 const GENERATED: Faq = {
   question: "Are these recordings?",
@@ -162,7 +164,7 @@ export const GAME_LANDERS: Lander[] = [
     slug: "games-sound-effects",
     path: "games/sound-effects",
     seoTitle: "Free Game Sound Effects, No Credit Needed | Mirli",
-    seoDescription: `Download ${TOTAL} free sound effects for your game: footsteps, guns, doors, UI, magic and ambience. Commercial use, no credit, no Content ID claims from us.`,
+    seoDescription: `Download ${TOTAL} free sound effects for your game: footsteps, guns, doors, UI, magic and ambience. Commercial use, no credit. Works in Godot, Unity and Roblox.`,
     eyebrow: "Games · Sound effects",
     headline: "Free sound effects for your game",
     lede: `${TOTAL} sounds to download. Free for commercial use, no credit needed, no account.`,
@@ -192,6 +194,54 @@ export const GAME_LANDERS: Lander[] = [
         fromLibrary("ambience", "forest", "Forest ambience"),
       ],
     },
+    sections: [
+      {
+        id: "starter",
+        label: "New game?",
+        title: "Start with ten sounds",
+        intro: "These ten cover the basics of most small games.",
+        ordered: true,
+        items: [
+          { name: "Menu:", body: "a click and a back sound, from User interface." },
+          { name: "Movement:", body: "three or four footstep takes, so steps don't repeat." },
+          { name: "Jump and land:", body: "one of each, from Game sounds." },
+          { name: "Pickup:", body: "a short, bright chime." },
+          { name: "Attack:", body: "a swing or a shot, from Fighting, Guns or Lasers." },
+          { name: "Hit:", body: "one for the player and one for enemies." },
+          { name: "Door or chest:", body: "something the player opens." },
+          { name: "Win:", body: "a short rising sound." },
+          { name: "Lose:", body: "a short falling one." },
+          { name: "Background:", body: "one ambience loop per area, such as Forest or Underground." },
+        ],
+      },
+      {
+        id: "engines",
+        label: "Godot, Unity, Roblox",
+        title: "Add them to your engine",
+        items: [
+          {
+            name: "Godot:",
+            body: "drag the MP3 into your project's FileSystem panel, then play it with an AudioStreamPlayer.",
+          },
+          { name: "Unity:", body: "drop the MP3 into your Assets folder and add it to an Audio Source." },
+          {
+            name: "Roblox:",
+            body: "import the MP3 as an audio asset. Files must be under 20 MB and 7 minutes, and Roblox reviews each one.",
+          },
+        ],
+        after:
+          "MP3 files can have a tiny gap at the start and end. For a loop, listen to the join in your engine and trim it if you hear a click.",
+      },
+      {
+        id: "variety",
+        label: "Less repetition",
+        title: "Make the same sound feel different",
+        items: [
+          { name: "Swap takes:", body: "use a few takes of the same footstep or hit and pick one at random each time." },
+          { name: "Shift the pitch:", body: "move it up or down slightly on each play." },
+        ],
+      },
+    ],
     tricksLabel: "Make your own",
     tricksTitle: "Can't find it? Make it",
     tricks: [
@@ -220,6 +270,14 @@ export const GAME_LANDERS: Lander[] = [
         answer: "No. A mention is welcome, never required.",
       },
       {
+        question: "Do these work in Godot, Unity and Roblox?",
+        answer: "Yes. The downloads are MP3, and all three accept MP3 files.",
+      },
+      {
+        question: "Do I need an account to download?",
+        answer: "No. Open a sound and download it.",
+      },
+      {
         question: "Can I sell a game that uses the sounds I make myself?",
         answer: `That depends on the model. ${STABILITY_TERMS} Above that you need a licence from Stability AI. Other models have their own terms, shown before you download one. This is not legal advice.`,
       },
@@ -237,7 +295,7 @@ export const GAME_LANDERS: Lander[] = [
       },
       GPU,
     ],
-    related: ["games", "games/retro-sounds", "games/music", "games/vibe-coding", "make/sound-effects"],
+    related: ["games", "games/retro-sounds", "games/music", "games/vibe-coding", "make/sound-effects", "alternatives/elevenlabs-sound-effects"],
   },
   {
     slug: "games-music",
@@ -412,7 +470,7 @@ export const GAME_LANDERS: Lander[] = [
     imageAlt: "Free 8-bit and retro game sounds, from Mirli",
     licence: {
       title: "Can I use them in a game I sell?",
-      body: "Sounds from the library: yes, free, with no credit needed. The sample collections go by the model that made each one. The effects are free for commercial use while you make under US$1 million a year. The chiptune music was made with ACE-Step 1.5, which is MIT licensed with no revenue limit.",
+      body: "Sounds from the library: yes, free, with no credit needed. The sample collections go by the model that made each one. The effects are free for commercial use while you make under US$1 million a year and register with Stability AI. The chiptune music was made with ACE-Step 1.5, which is MIT licensed with no revenue limit.",
       link: { to: LICENCE_PATH, label: "Read the sound licence" },
     },
     listen: {

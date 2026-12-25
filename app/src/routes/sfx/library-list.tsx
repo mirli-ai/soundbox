@@ -51,6 +51,7 @@ import {
   libraryCover,
   libraryFileName,
   libraryFileUrl,
+  libraryListTitle,
   libraryPath,
   librarySoundPath,
   librarySoundTitle,
@@ -224,7 +225,7 @@ function LibraryListBody({ category, sub }: { category: LibraryCategory; sub: Li
       {audio.element}
       <SiteDock audio={audio} />
       <SeoHead
-        title={`${name} ${label.toLowerCase()} sound effects: ${count} to download | Mirli`}
+        title={libraryListTitle(category.category, sub)}
         description={`${count} of ${name.toLowerCase()} ${label.toLowerCase()} made with Mirli. Play each one with the prompt that made it and download the MP3.`}
         path={libraryPath(category.category, sub.slug)}
         image={coverCard(cover)}

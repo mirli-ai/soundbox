@@ -33,10 +33,19 @@ import {
   SeoHead,
   softwareAppJsonLd,
 } from "@/components/seo-head";
+import { MarketingLink } from "@/components/marketing-link";
 import { COMPARISON, COMPARISON_HEAD } from "@/content/comparison";
 import { assetUrl } from "@/lib/asset-url";
 import { REPO_URL } from "@/lib/marketing-links";
-import { getLander, LANDERS, landerTrail, type Lander, type ListenLink } from "../landers/content";
+import {
+  getLander,
+  LANDERS,
+  landerTrail,
+  type Lander,
+  type LanderTable,
+  type ListenLink,
+  type Section,
+} from "../landers/content";
 
 function Block({
   id,
@@ -115,6 +124,59 @@ function Listen({ listen }: { listen: NonNullable<Lander["listen"]> }) {
   );
 }
 
+/** Row names down the side, two columns to compare. */
+function CompareTable({ head, rows }: Pick<LanderTable, "head" | "rows">) {
+  return (
+    <div className="border-border overflow-x-auto rounded-md border">
+      <table className="w-full text-left text-sm sm:min-w-[32rem]">
+        <thead>
+          <tr className="border-border border-b">
+            <th scope="col" className="p-3" />
+            <th scope="col" className="label-caps text-muted-foreground p-3 font-normal">
+              {head[0]}
+            </th>
+            <th scope="col" className="label-caps p-3 font-normal">
+              {head[1]}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([row, left, right]) => (
+            <tr key={row} className="border-border border-b last:border-b-0">
+              <th scope="row" className="text-muted-foreground p-3 font-normal">
+                {row}
+              </th>
+              <td className="text-muted-foreground p-3">{left}</td>
+              <td className="p-3">{right}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Named points, or numbered steps. */
+function Points({ section }: { section: Section }) {
+  const List = section.ordered ? "ol" : "ul";
+  return (
+    <Block id={section.id} label={section.label} title={section.title}>
+      {section.intro ? <p className="mb-5 max-w-3xl leading-relaxed">{section.intro}</p> : null}
+      <List className={`max-w-3xl space-y-3 leading-relaxed ${section.ordered ? "list-decimal pl-6" : ""}`}>
+        {section.items.map((item) => (
+          <li key={item.name ?? item.body}>
+            {item.name ? <strong className="font-semibold">{item.name} </strong> : null}
+            <span className="text-muted-foreground">{item.body}</span>
+          </li>
+        ))}
+      </List>
+      {section.after ? (
+        <p className="text-muted-foreground mt-5 max-w-3xl text-sm leading-relaxed">{section.after}</p>
+      ) : null}
+    </Block>
+  );
+}
+
 /** The hero's buttons: the download, and the page's own second button. */
 function HeroButtons({ lander }: { lander: Lander }) {
   const { button } = lander;
@@ -123,10 +185,14 @@ function HeroButtons({ lander }: { lander: Lander }) {
     return (
       <div className="mt-8 flex flex-wrap justify-center gap-3">
         <Button size="lg" asChild>
-          <Link to={button.to}>{button.label}</Link>
+          <MarketingLink href={button.to}>{button.label}</MarketingLink>
         </Button>
         <Button size="lg" variant="outline" asChild>
-          <a href="#download">Download Mirli</a>
+          {button.second ? (
+            <MarketingLink href={button.second.to}>{button.second.label}</MarketingLink>
+          ) : (
+            <a href="#download">Download Mirli</a>
+          )}
         </Button>
       </div>
     );
@@ -293,6 +359,16 @@ function LanderPage({ lander }: { lander: Lander }) {
         </Block>
       ) : null}
 
+      {/* ----------------------------------------------------------- table */}
+      {lander.table ? (
+        <Block id={lander.table.id} label={lander.table.label} title={lander.table.title}>
+          <CompareTable head={lander.table.head} rows={lander.table.rows} />
+          {lander.table.note ? (
+            <p className="text-muted-foreground mt-3 text-xs leading-relaxed">{lander.table.note}</p>
+          ) : null}
+        </Block>
+      ) : null}
+
       {/* --------------------------------------------------------- licence */}
       {lander.licence ? (
         <Block id="licence" label="Licence" title={lander.licence.title}>
@@ -309,6 +385,9 @@ function LanderPage({ lander }: { lander: Lander }) {
       {lander.listen && !lander.listen.last ? (
         <Listen listen={lander.listen} />
       ) : null}
+
+      {/* -------------------------------------------------------- sections */}
+      {lander.sections?.map((s) => <Points key={s.id} section={s} />)}
 
       {/* ---------------------------------------------------------- tricks */}
       {lander.readAlong ? (
@@ -360,41 +439,7 @@ function LanderPage({ lander }: { lander: Lander }) {
       {/* --------------------------------------------------------- compare */}
       {lander.compare ? (
         <Block id="compare" label="Is it for you?" title={lander.compare}>
-          <div className="border-border overflow-x-auto rounded-md border">
-            <table className="w-full min-w-[32rem] text-left text-sm">
-              <thead>
-                <tr className="border-border border-b">
-                  <th scope="col" className="p-3" />
-                  <th
-                    scope="col"
-                    className="label-caps text-muted-foreground p-3 font-normal"
-                  >
-                    {COMPARISON_HEAD[0]}
-                  </th>
-                  <th scope="col" className="label-caps p-3 font-normal">
-                    {COMPARISON_HEAD[1]}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {COMPARISON.map(([row, hosted, ours]) => (
-                  <tr
-                    key={row}
-                    className="border-border border-b last:border-b-0"
-                  >
-                    <th
-                      scope="row"
-                      className="text-muted-foreground p-3 font-normal"
-                    >
-                      {row}
-                    </th>
-                    <td className="text-muted-foreground p-3">{hosted}</td>
-                    <td className="p-3">{ours}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <CompareTable head={COMPARISON_HEAD} rows={COMPARISON} />
           <p className="text-muted-foreground mt-3 text-xs leading-relaxed">
             Hosted services differ from one another and change their terms; this
             describes them in general, not any one product&apos;s current plan.

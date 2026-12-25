@@ -3,7 +3,8 @@
  * page and the search landing pages so the two can never disagree.
  *
  * It describes hosted services in general. Nothing here states what a named
- * competitor charges or allows; nobody has checked that.
+ * competitor charges or allows; the dated ElevenLabs facts live in
+ * site/src/landers/content.ts.
  */
 
 export const COMPARISON_HEAD = ["Hosted (ElevenLabs, Suno and similar)", "Mirli"] as const;
