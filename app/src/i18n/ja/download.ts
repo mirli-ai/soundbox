@@ -39,8 +39,8 @@ const download: Messages["download"] = {
     video:
       "30 秒でわかる Mirli: プロンプトを入力し、効果音、音楽、音声を聴き、モデルを切り替える",
     stars: "GitHub スター",
-    downloads: "インストーラーのダウンロード数",
-    latestDownloads: "最新リリース: {count}",
+    downloads: "インストーラーの総ダウンロード数",
+    latestDownloads: "{version}: {count}",
     forks: "フォーク",
     inside: {
       app: "<title>デスクトップアプリ</title> <rest>とローカルサーバー。データはマシンの外に出ません。</rest>",
