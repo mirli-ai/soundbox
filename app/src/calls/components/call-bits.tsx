@@ -1,11 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
+import { VoiceCombobox } from "@/components/voice-filters";
 import { useJobStream } from "@/hooks/use-job-stream";
 import { formatBytes } from "@/lib/format";
-import { useCan } from "@/lib/queries";
+import { useCan, useVoices } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
 import { calls } from "../live-client";
@@ -81,17 +82,28 @@ function CallsSetup({ bytes, running }: { bytes: number; running: string | null 
 /** The voices a call can use: the live worker's list (Mirli's saved voices). */
 export function VoicePicker({ value, onChange, className }: { value: string; onChange: (id: string) => void; className?: string }) {
   const { data: voices } = useCallVoices();
+  // The worker's list is ids and names; the library has the rest.
+  const { data: library } = useVoices();
+  const { known, options } = useMemo(() => {
+    const ids = new Set((voices ?? []).map((v) => v.id));
+    return {
+      known: (library ?? []).filter((v) => ids.has(v.id)),
+      options: [
+        { value: "", label: "Default voice" },
+        ...(voices ?? []).map((v) => ({ value: v.id, label: v.name })),
+        // A voice picked but not in the list (just made, or the worker is down) still shows.
+        ...(value && !ids.has(value) ? [{ value, label: "Saved voice" }] : []),
+      ],
+    };
+  }, [voices, library, value]);
   return (
-    <select
+    <VoiceCombobox
       aria-label="Voice"
+      voices={known}
+      options={options}
       value={value}
-      onChange={(e) => onChange(e.target.value)}
-      className={cn("h-8 rounded-full border border-input bg-card px-3 text-sm", className)}
-    >
-      <option value="">Default voice</option>
-      {(voices ?? []).map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
-      {/* A voice picked but not in the list (just made, or the worker is down) still shows. */}
-      {value && !(voices ?? []).some((v) => v.id === value) ? <option value={value}>Saved voice</option> : null}
-    </select>
+      onChange={onChange}
+      className={cn("w-48 rounded-full bg-card", className)}
+    />
   );
 }

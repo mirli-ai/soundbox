@@ -42,6 +42,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { VoiceCombobox } from "@/components/voice-filters";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
@@ -746,19 +747,13 @@ function VoiceStep({
         </div>
         <div className="space-y-1.5">
           <Label>Narrator voice</Label>
-          <Select value={voiceId ?? NONE} onValueChange={(v) => onVoice(v === NONE ? null : v)}>
-            <SelectTrigger className="w-full" aria-label="Narrator voice">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NONE}>Choose later</SelectItem>
-              {voices.map((v) => (
-                <SelectItem key={v.id} value={v.id}>
-                  {v.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <VoiceCombobox
+            aria-label="Narrator voice"
+            voices={voices}
+            options={[{ value: NONE, label: "Choose later" }, ...voices.map((v) => ({ value: v.id, label: v.name }))]}
+            value={voiceId ?? NONE}
+            onChange={(v) => onVoice(v === NONE ? null : v)}
+          />
         </div>
       </div>
       {tts.models.length === 0 && (

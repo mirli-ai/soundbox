@@ -32,7 +32,7 @@ import { NO_VOICE, useTts, voiceOptions } from "@/components/audiobook/editor/us
 import { useClipPlayer } from "@/components/audiobook/render/use-clip";
 import { voiceApi } from "@/components/audiobook/render/voice-api";
 import { Button } from "@/components/ui/button";
-import { Combobox } from "@/components/ui/combobox";
+import { VoiceCombobox } from "@/components/voice-filters";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   DropdownMenu,
@@ -136,7 +136,8 @@ export function CastPanel({ bookId }: { bookId: string }) {
   const single = data.settings.cast_mode === "single";
 
   const voicePicker = (value: string | null, onChange: (id: string | null) => void, label: string, none: string) => (
-    <Combobox
+    <VoiceCombobox
+      voices={voices}
       aria-label={label}
       className="min-w-0 flex-1"
       value={value ?? NO_VOICE}
@@ -302,7 +303,8 @@ export function CastPanel({ bookId }: { bookId: string }) {
           </DialogHeader>
           <div className="space-y-4">
             <PanelField label="Replace">
-              <Combobox
+              <VoiceCombobox
+                voices={allVoices.filter((v) => usedVoices.includes(v.id))}
                 aria-label="Voice to replace"
                 value={replaceFrom}
                 onChange={setReplaceFrom}
@@ -312,7 +314,8 @@ export function CastPanel({ bookId }: { bookId: string }) {
               />
             </PanelField>
             <PanelField label="With">
-              <Combobox
+              <VoiceCombobox
+                voices={voices}
                 aria-label="Replacement voice"
                 value={replaceTo}
                 onChange={setReplaceTo}

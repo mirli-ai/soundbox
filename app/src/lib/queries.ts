@@ -812,7 +812,18 @@ export function useUpdateVoice() {
   const qc = useQueryClient();
   return useMutation<Voice, Error, { id: string; patch: VoicePatch }>({
     mutationFn: ({ id, patch }) => api.updateVoice(id, patch),
-    onError: fail("Could not update the voice"),
+    // A tag change sends the whole list, so the next one has to build on this
+    // one before the refetch lands.
+    onMutate: ({ id, patch }) => {
+      const { tags } = patch;
+      if (!tags) return;
+      void qc.cancelQueries({ queryKey: qk.voices });
+      qc.setQueryData<Voice[]>(qk.voices, (list) => list?.map((v) => (v.id === id ? { ...v, tags } : v)));
+    },
+    onError: (error) => {
+      fail("Could not update the voice")(error);
+      void qc.invalidateQueries({ queryKey: qk.voices });
+    },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: qk.voices });
     },

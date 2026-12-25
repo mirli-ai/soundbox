@@ -15,6 +15,13 @@ import { z } from "zod";
 
 import { DEVICE_KINDS, MAX_DEVICES_PER_TRACK, type DeviceSpec } from "./devices.js";
 import type { ModelParam } from "./models/params.js";
+import {
+  importedAttributesSchema,
+  importedTagsSchema,
+  voiceAttributesSchema,
+  voiceTagsSchema,
+  type VoiceAttributes,
+} from "./voices/attributes.js";
 
 export type { ModelParam, ParamGroup, ParamType } from "./models/params.js";
 
@@ -214,6 +221,8 @@ export interface ModelInfo {
   /** Built-in voice names this model ships (audio.cpp's `--voice-id`), or
    *  empty when the only way to pick a voice is a reference clip. */
   voice_ids: string[];
+  /** What is documented about those voices, by voice id (voices/attributes.ts). */
+  voice_attributes?: Record<string, VoiceAttributes>;
   /** True for a cloning/conversion-only family with no default voice at all
    *  (e.g. Chatterbox) — the UI must not offer a "Model default" choice for
    *  one of these, since there is nothing behind it. */
@@ -334,6 +343,10 @@ export interface Voice {
   /** Free-text note — accent, age, character, wherever the clip came from.
    *  Also the description a generated avatar is drawn from. */
   notes?: string | null;
+  /** Free tags, in the order they were added. */
+  tags?: string[];
+  /** Structured fields the voice pickers filter by; null where unset. */
+  attributes?: VoiceAttributes;
   /** Served URL of a generated avatar (`/artwork/<file>.png`), or null. */
   artwork?: string | null;
   /** How many library sounds were read in this voice — single-voice reads and
@@ -965,6 +978,8 @@ export const voiceCreateSchema = z.object({
    *  nullish here so a clone saved before the tie still validates. */
   model_id: z.string().nullish(),
   notes: z.string().max(2000).nullish(),
+  tags: voiceTagsSchema.optional(),
+  attributes: voiceAttributesSchema.optional(),
   /** clone only: id of a library sound to use as the reference clip, as an
    *  alternative to uploading one. Lets a generated read become a voice. */
   source_sound_id: z.string().nullish(),
@@ -1038,6 +1053,9 @@ export const voiceExportSchema = z.object({
     voice_id: z.string().max(120).nullish(),
     model_id: z.string().nullish(),
     notes: z.string().max(2000).nullish(),
+    // Absent from files saved before voices carried them.
+    tags: importedTagsSchema.catch(null),
+    attributes: importedAttributesSchema.catch(null),
   }),
   samples: z
     .array(z.object({
@@ -1054,6 +1072,10 @@ export type VoiceExport = z.infer<typeof voiceExportSchema>;
 export const voicePatchSchema = z.object({
   name: z.string().min(1).max(120).optional(),
   notes: z.string().max(2000).nullish(),
+  /** Replaces the whole list. */
+  tags: voiceTagsSchema.optional(),
+  /** Only the fields given change; null clears one. */
+  attributes: voiceAttributesSchema.optional(),
   /** The model a clone reads on; null unpins it (the first ready model then
    *  reads it, as for a clone saved before voices carried one). A built-in
    *  voice belongs to its model and can't be moved. */

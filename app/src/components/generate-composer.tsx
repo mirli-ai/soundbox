@@ -68,6 +68,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { ModelStatusPill } from "@/components/model-status";
 import { LicenseChip } from "@/components/license-badge";
 import { VoiceAvatar } from "@/components/voice-avatar";
+import { VoiceFilterBar } from "@/components/voice-filters";
+import { matchesFacets, type AttributeFilter } from "@/lib/voice-attributes";
 import { PHASE_LABEL } from "@/components/pending-sound-row";
 import { formatDuration } from "@/lib/format";
 import type { Job, Model, Project, Voice } from "@/lib/api";
@@ -346,6 +348,7 @@ export function GenerateComposer({
     ? voices.find(v => v.model_id === model.id && (!model.voice_ids.length || v.id === model.voice_ids[0]))
     : undefined;
   const chosenVoice = voices.find((v) => v.id === voiceId) ?? defaultVoice;
+  const [voiceFilter, setVoiceFilter] = useState<AttributeFilter>({});
 
   /** The voice list, as the popover body the top-left trigger opens on a
    *  text-to-speech model. Each row names the model the voice speaks
@@ -357,6 +360,7 @@ export function GenerateComposer({
       <PopHeading>
         <span className="px-1.5">Voice</span>
       </PopHeading>
+      <VoiceFilterBar voices={voices} filter={voiceFilter} onChange={setVoiceFilter} className="mb-1.5 px-1.5" />
       <ul className="max-h-72 space-y-0.5 overflow-y-auto">
         {/* A cloning-only family (Chatterbox, Fish Audio, IndexTTS2, …) has
             no default voice behind this option — offering it just forwards a
@@ -384,7 +388,7 @@ export function GenerateComposer({
             </button>
           </li>
         )}
-        {voices.map((v) => (
+        {voices.filter((v) => matchesFacets(v, voiceFilter)).map((v) => (
           <li key={v.id}>
             <button
               type="button"

@@ -21,6 +21,8 @@ The voice endpoints return this object:
 | `voice_id` | string or null | `builtin`: the model's own voice id |
 | `model_id` | string or null | The model it speaks through. Null on old clones |
 | `notes` | string or null | Free text; its avatar's prompt |
+| `tags` | string[] | Free tags |
+| `attributes` | object | The voice's [attributes](#voice-attributes) |
 | `artwork` | string or null | Avatar URL, `/artwork/<FILE>.png` |
 | `read_count` | integer | Its single-voice reads and conversions |
 | `samples` | object[] | `clone`: its clips, oldest first, each with `id`, `file` (`/files/<FILE>.wav`), `duration_s`, `created_at` and `reference_text`. `trained`: its training clips |
@@ -45,6 +47,27 @@ voice and clips. The transcripts, joined in clip order, become
 near-silence from both ends, leaving some padding, and pulls a peak over full
 scale back under. It never boosts a clip or changes its tone, and the result
 is rechecked.
+
+## Voice attributes
+
+`attributes` always holds all five fields. An unset one is `null`.
+
+| Field | Values |
+|---|---|
+| `gender` | `female`, `male`, `neutral` |
+| `age` | `child`, `teen`, `young_adult`, `middle_aged`, `senior` |
+| `accent` | Free text, 1 to 60 characters |
+| `language` | A two- or three-letter ISO 639 code, such as `en` |
+| `use_case` | `narration`, `conversational`, `characters`, `assistant`, `support`, `broadcast`, `education`, `meditation`, `advertising` |
+
+Built-in and starter voices arrive with the attributes their model or source
+recording documents, for example the language and gender in a Kokoro voice name.
+Anything not documented is `null`. Your edits replace these values. A model
+lists the same facts about its own voices in `voice_attributes`, keyed by voice
+id, in [`GET /api/models`](./API-MODELS.md).
+
+A voice has up to 20 `tags` of 1 to 40 characters. Repeats that differ only in
+case are dropped.
 
 ## List voices
 
@@ -73,6 +96,14 @@ A successful response is `200 OK` with the voices:
     "voice_id": null,
     "model_id": "audiocpp-chatterbox",
     "notes": "Warm, low, unhurried",
+    "tags": ["Trailer"],
+    "attributes": {
+      "gender": "female",
+      "age": null,
+      "accent": "Scottish",
+      "language": "en",
+      "use_case": "narration"
+    },
     "artwork": null,
     "read_count": 3,
     "samples": [
@@ -125,6 +156,7 @@ Saves a `builtin`, or a `clone` from a copy of a library sound.
 | `voice_id` | string | For `builtin` | The model's voice id, up to 120 characters |
 | `model_id` | string | No | For a clone, a `tts` model that clones |
 | `notes` | string | No | Up to 2,000 characters |
+| `tags`, `attributes` | string[], object | No | As on [Update a voice](#update-a-voice) |
 | `source_sound_id` | string | For `clone` | The library sound to copy |
 | `reference_text` | string | No | The clip's transcript, up to 20,000 characters |
 | `tidy` | boolean | No | Tidies the clip. Default `false` |
@@ -184,14 +216,16 @@ A successful response is `201 Created` with the new
 
 `PATCH /api/voices/<VOICE_ID>`
 
-Changes a voice's name, notes, clip transcripts or the model that reads it,
-not its audio.
+Changes a voice's name, notes, tags, attributes, clip transcripts or the model
+that reads it, not its audio.
 
 | Name | Type | Required | Description |
 |---|---|---|---|
 | `<VOICE_ID>` | string | Yes | The voice's id |
 | `name` | string | No | 1 to 120 characters |
 | `notes` | string or null | No | Up to 2,000 characters; `null` clears |
+| `tags` | string[] | No | Replaces the voice's tags |
+| `attributes` | object | No | The [attributes](#voice-attributes) to change. A field left out keeps its value; `null` clears it |
 | `model_id` | string or null | No | Clones only. The model that reads this voice (in Voice Lab, **Model** in the voice's details). It must be a text-to-speech model with `supports.voice_reference`. `null` unpins it, and an unpinned clone reads on the first ready model |
 | `samples` | object[] | No | Up to 5 `{ "id", "reference_text" }` transcript changes |
 
@@ -323,7 +357,15 @@ base64:
     "kind": "clone",
     "voice_id": null,
     "model_id": "audiocpp-chatterbox",
-    "notes": "Warm, low, unhurried"
+    "notes": "Warm, low, unhurried",
+    "tags": ["Trailer"],
+    "attributes": {
+      "gender": "female",
+      "age": null,
+      "accent": "Scottish",
+      "language": "en",
+      "use_case": "narration"
+    }
   },
   "samples": [
     {
@@ -345,7 +387,9 @@ base64:
 
 Copies an exported voice under a new id. A taken name gets " (2)", " (3)"
 and so on, and a clone's unknown `model_id` is dropped. Clips are checked
-against the clip rules, untidied; one bad clip undoes the import.
+against the clip rules, untidied; one bad clip undoes the import. `tags` and
+`attributes` are optional, and an attribute value this version doesn't know is
+dropped.
 
 | Name | Type | Required | Description |
 |---|---|---|---|

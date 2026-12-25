@@ -171,6 +171,7 @@ import { McpTelemetry } from "./telemetry.js";
 import { UpdateChecker } from "./updateCheck.js";
 import { envVar } from "./env.js";
 import { InstrumentLibrary, instrumentManifest } from "./instruments/index.js";
+import { newVoiceLabels } from "./voices/attributes.js";
 import { seedStarterVoices } from "./voices/starters.js";
 
 const log = getLogger("mirli.service");
@@ -2861,7 +2862,7 @@ export class MirliService {
           );
         }
       }
-      return this.db.createVoice(
+      this.db.createVoice(
         {
           id,
           name: req.name,
@@ -2870,9 +2871,11 @@ export class MirliService {
           voice_id: req.voice_id,
           model_id: req.model_id ?? null,
           notes: req.notes ?? null,
+          ...newVoiceLabels({ id, kind: "builtin", model_id: req.model_id ?? null, voice_id: req.voice_id }, req),
         },
         null,
       );
+      return this.db.getVoice(id)!;
     }
 
     // A clone is tied to a model too. The clip itself is portable — any
@@ -2914,6 +2917,7 @@ export class MirliService {
         reference_file: `/files/${filename}`,
         model_id: req.model_id ?? null,
         notes: req.notes ?? null,
+        ...newVoiceLabels({ id, kind: "clone", model_id: req.model_id ?? null, voice_id: null }, req),
       },
       filename,
     );
@@ -3110,6 +3114,8 @@ export class MirliService {
         voice_id: voice.voice_id ?? null,
         model_id: voice.model_id ?? null,
         notes: voice.notes ?? null,
+        tags: voice.tags ?? [],
+        attributes: voice.attributes,
       },
       samples,
     };
@@ -3131,6 +3137,10 @@ export class MirliService {
     let name = file.voice.name;
     for (let n = 2; names.has(name); n++) name = `${file.voice.name} (${n})`;
 
+    const labels = {
+      tags: file.voice.tags ?? undefined,
+      attributes: file.voice.attributes ?? undefined,
+    };
     let modelId = file.voice.model_id ?? null;
     if (modelId !== null) {
       try {
@@ -3153,6 +3163,7 @@ export class MirliService {
         voice_id: file.voice.voice_id ?? null,
         model_id: modelId,
         notes: file.voice.notes ?? null,
+        ...labels,
       });
     }
 
@@ -3167,7 +3178,7 @@ export class MirliService {
       }
     });
     const voice = this.createVoice(
-      { name, kind: "clone", model_id: modelId, notes: file.voice.notes ?? null,
+      { name, kind: "clone", model_id: modelId, notes: file.voice.notes ?? null, ...labels,
         reference_text: file.samples[0]?.reference_text },
       clips[0],
     );
