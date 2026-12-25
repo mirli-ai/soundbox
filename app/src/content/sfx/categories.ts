@@ -118,7 +118,7 @@ const EIGHT_BIT: SfxCategory = {
     "Solo/indie game devs building a retro-styled game who need coins, jumps, " +
     "lasers and death jingles, and would rather generate a set that matches " +
     "than dig through a pack where every clip came from a different game.",
-  metaTitle: "8-Bit Sound Effects, Generated Locally | Mirli",
+  metaTitle: "Free 8-Bit Sound Effects Generator | Mirli",
   metaDescription:
     "Make 8-bit and chiptune sound effects on your own machine: coins, jumps, lasers, power-ups. Real prompts, open-weight models, no cloud and no per-sound billing.",
   h1: "8-bit sound effects you generate yourself",
@@ -254,7 +254,7 @@ const CHIPTUNE_MUSIC: SfxCategory = {
     "Game devs and musicians who want authentic chip-music — SID, FM synth, tracker — " +
     "named by the actual hardware it imitates, not a vague \"retro\" preset, and who need " +
     "a full loop rather than a one-shot blip.",
-  metaTitle: "Chiptune Music Generator: SID, FM Synth & Tracker Loops | Mirli",
+  metaTitle: "Free Chiptune Music Generator: SID, FM & Tracker | Mirli",
   metaDescription:
     "Generate chiptune music locally: SID chip, Sega Genesis FM synth, NES 2A03, OPL2 AdLib and Amiga tracker loops. Real prompts, open-weight models, no cloud.",
   h1: "Chiptune music, named by the chip it imitates",
@@ -430,7 +430,7 @@ const EIGHT_BIT_MUSIC: SfxCategory = {
     "Indie devs who need drop-in background music for a retro-styled game — a title screen, " +
     "an overworld, a shop, a final boss — built from the specific NES/Game Boy voices " +
     "(square, pulse, triangle, noise-channel) rather than a generic chiptune preset.",
-  metaTitle: "8-Bit Music Generator for Game Loops | Mirli",
+  metaTitle: "Free 8-Bit Music Generator for Game Loops | Mirli",
   metaDescription:
     "Generate 8-bit background music locally: Game Boy and NES-style title, overworld, shop and boss loops. The prompts name each synth voice. No cloud, no per-track fees.",
   h1: "8-bit background music for your game",
@@ -577,7 +577,7 @@ const WHOOSH: SfxCategory = {
     "Video editors and motion designers who need a swipe, swing or transition sound that " +
     "matches the exact speed and size of the object moving on screen, rather than a whoosh " +
     "that was clearly recorded for someone else's cut.",
-  metaTitle: "Whoosh Sound Effects, Generated Locally | Mirli",
+  metaTitle: "Free Whoosh Sound Effects Generator | Mirli",
   metaDescription:
     "Make whoosh, swipe and transition sounds on your own machine: fast or slow, small or huge, dry or roomy. Real prompts, open-weight models, no cloud.",
   h1: "Whoosh sound effects you generate yourself",
@@ -675,7 +675,7 @@ const FOOTSTEPS: SfxCategory = {
     "Game devs and sound designers who need a set of footstep variations per surface — " +
     "gravel, wood, concrete, snow — that all sound like the same pair of boots, rather than " +
     "eight clips pulled from eight different recording sessions.",
-  metaTitle: "Footstep Sound Effects, Generated Locally | Mirli",
+  metaTitle: "Free Footstep Sound Effects Generator | Mirli",
   metaDescription:
     "Make footstep sound effects on your own machine: gravel, wood, concrete, snow, water, grass. Real prompts, open-weight models, no cloud, no billing.",
   h1: "Footstep sound effects you generate yourself",
@@ -775,7 +775,7 @@ const RETRO_GAME: SfxCategory = {
   targetQuery: "retro game sound effects",
   intent:
     "Broader than 8-bit: 16-bit, arcade and early-CD-era game audio.",
-  metaTitle: "Retro Game Sound Effects, Generated Locally | Mirli",
+  metaTitle: "Free Retro Game Sound Effects Generator | Mirli",
   metaDescription:
     "Generate retro and arcade game sound effects on your own machine. Mirli saves the prompt, seed and settings for every sound.",
   h1: "Retro game sound effects, made on your machine",
@@ -857,7 +857,7 @@ const VIDEO_GAME: SfxCategory = {
   targetQuery: "video game sound effects",
   intent:
     "Highest-volume head term; searcher wants a starting point and a tool.",
-  metaTitle: "Video Game Sound Effects Generator | Mirli",
+  metaTitle: "Free Video Game Sound Effects Generator | Mirli",
   metaDescription:
     "Generate video game sound effects locally from a text prompt. Open-weight models, your GPU, no per-sound billing.",
   h1: "Video game sound effects from a text prompt",
@@ -939,7 +939,7 @@ const COIN_PICKUP: SfxCategory = {
   targetQuery: "coin pickup sound effect",
   intent:
     "Very specific single-asset search; wants one good clip immediately.",
-  metaTitle: "Coin Pickup Sound Effect Generator | Mirli",
+  metaTitle: "Free Coin Pickup Sound Effect Generator | Mirli",
   metaDescription:
     "Make a coin pickup sound that matches your game's key and length. Mirli saves the prompt and seed so you can regenerate it, all locally.",
   h1: "Coin pickup sound effects",
@@ -1021,7 +1021,7 @@ const POWER_UP: SfxCategory = {
   targetQuery: "power up sound effect",
   intent:
     "Single-asset search, usually alongside coin and jump.",
-  metaTitle: "Power-Up Sound Effect Generator | Mirli",
+  metaTitle: "Free Power-Up Sound Effect Generator | Mirli",
   metaDescription:
     "Generate power-up jingles locally: ascending arpeggios, sweeps and risers, with the prompt and seed saved for each one.",
   h1: "Power-up sound effects",
@@ -1119,7 +1119,7 @@ const GAME_OVER: SfxCategory = {
   targetQuery: "game over sound effect",
   intent:
     "Single-asset search; often needs a matching win jingle too.",
-  metaTitle: "Game Over Sound Effect Generator | Mirli",
+  metaTitle: "Free Game Over Sound Effect Generator | Mirli",
   metaDescription:
     "Generate game over jingles and failure stingers locally, and regenerate any of them from the saved prompt and seed.",
   h1: "Game over sound effects",
@@ -1229,7 +1229,7 @@ const LASER: SfxCategory = {
   targetQuery: "laser sound effect",
   intent:
     "Spans retro arcade zaps and modern sci-fi weapon fire; two sub-intents.",
-  metaTitle: "Laser Sound Effects Generator | Mirli",
+  metaTitle: "Free Laser Sound Effects Generator | Mirli",
   metaDescription:
     "Generate laser zaps and beam weapons locally, from thin arcade shots to wide cinematic beams.",
   h1: "Laser sound effects",
@@ -1311,7 +1311,7 @@ const MAGIC: SfxCategory = {
   targetQuery: "magic sound effect",
   intent:
     "RPG and fantasy game devs; spells, casts, shimmer.",
-  metaTitle: "Magic Sound Effects Generator | Mirli",
+  metaTitle: "Free Magic Sound Effects Generator | Mirli",
   metaDescription:
     "Generate spell casts, shimmers and magical impacts locally from text prompts, with every setting saved.",
   h1: "Magic sound effects",
@@ -1408,7 +1408,7 @@ const WEAPON: SfxCategory = {
   targetQuery: "weapon sound effects",
   intent:
     "Game audio; melee and ranged, needs impact plus tail.",
-  metaTitle: "Weapon Sound Effects Generator | Mirli",
+  metaTitle: "Free Weapon Sound Effects Generator | Mirli",
   metaDescription:
     "Generate melee and ranged weapon sounds locally: swings, impacts, reloads. Edit the prompt and regenerate until it fits.",
   h1: "Weapon sound effects",
@@ -1490,7 +1490,7 @@ const EXPLOSION: SfxCategory = {
   targetQuery: "explosion sound effect",
   intent:
     "Film, trailer and game use; wants weight and a long tail.",
-  metaTitle: "Explosion Sound Effects Generator | Mirli",
+  metaTitle: "Free Explosion Sound Effects Generator | Mirli",
   metaDescription:
     "Generate explosions locally, from small pops to long cinematic booms. Prompts and seeds are saved in a searchable library.",
   h1: "Explosion sound effects",
@@ -1572,7 +1572,7 @@ const IMPACT: SfxCategory = {
   targetQuery: "impact sound effect",
   intent:
     "Editors and game devs; the generic hit/thud family.",
-  metaTitle: "Impact Sound Effects Generator | Mirli",
+  metaTitle: "Free Impact Sound Effects Generator | Mirli",
   metaDescription:
     "Generate impacts, thuds and hits locally by naming the material, the action and the room.",
   h1: "Impact sound effects",
@@ -1654,7 +1654,7 @@ const HORROR: SfxCategory = {
   targetQuery: "horror sound effects",
   intent:
     "Film, game and short-form video; wants dread, not jump scares alone.",
-  metaTitle: "Horror Sound Effects Generator | Mirli",
+  metaTitle: "Free Horror Sound Effects Generator | Mirli",
   metaDescription:
     "Generate horror atmospheres, stingers and drones locally, and revise the prompt until the scene works.",
   h1: "Horror sound effects",
@@ -1752,7 +1752,7 @@ const SCI_FI: SfxCategory = {
   targetQuery: "sci fi sound effects",
   intent:
     "Film and game; UI bleeps, engines, energy.",
-  metaTitle: "Sci-Fi Sound Effects Generator | Mirli",
+  metaTitle: "Free Sci-Fi Sound Effects Generator | Mirli",
   metaDescription:
     "Generate sci-fi interface, engine and energy sounds locally from text, with every prompt and seed saved.",
   h1: "Sci-fi sound effects",
@@ -1858,7 +1858,7 @@ const CINEMATIC: SfxCategory = {
   targetQuery: "cinematic sound effects",
   intent:
     "Trailer editors; risers, braams, whooshes, hits.",
-  metaTitle: "Cinematic Sound Effects Generator | Mirli",
+  metaTitle: "Free Cinematic Sound Effects Generator | Mirli",
   metaDescription:
     "Generate risers, hits and trailer transitions locally, with saved settings and no per-render cost.",
   h1: "Cinematic sound effects",
@@ -1962,7 +1962,7 @@ const GLITCH: SfxCategory = {
   targetQuery: "glitch sound effect",
   intent:
     "Motion designers and editors; digital artefacts and stutters.",
-  metaTitle: "Glitch Sound Effects Generator | Mirli",
+  metaTitle: "Free Glitch Sound Effects Generator | Mirli",
   metaDescription:
     "Generate digital glitches, stutters and data artefacts locally from prompts you can edit and rerun.",
   h1: "Glitch sound effects",
@@ -2044,7 +2044,7 @@ const CROWD: SfxCategory = {
   targetQuery: "crowd sound effects",
   intent:
     "Film and game ambience; reaction beds and walla.",
-  metaTitle: "Crowd Sound Effects Generator | Mirli",
+  metaTitle: "Free Crowd Sound Effects Generator | Mirli",
   metaDescription:
     "Generate crowd beds, applause and reaction walla locally, with the room and the size of the crowd under your control.",
   h1: "Crowd sound effects",
@@ -2126,7 +2126,7 @@ const RAIN: SfxCategory = {
   targetQuery: "rain sound effect",
   intent:
     "Ambience for film, games and video; also sleep/focus audio.",
-  metaTitle: "Rain Sound Effects Generator | Mirli",
+  metaTitle: "Free Rain Sound Effects Generator | Mirli",
   metaDescription:
     "Generate rain on glass, tin or leaves locally, at the length and intensity you need.",
   h1: "Rain sound effects",
@@ -2208,7 +2208,7 @@ const THUNDER: SfxCategory = {
   targetQuery: "thunder sound effect",
   intent:
     "Storm ambience and single-strike stingers; two intents.",
-  metaTitle: "Thunder Sound Effects Generator | Mirli",
+  metaTitle: "Free Thunder Sound Effects Generator | Mirli",
   metaDescription:
     "Generate thunder cracks and distant rolls locally, and control the distance with the prompt.",
   h1: "Thunder sound effects",
@@ -2290,7 +2290,7 @@ const WIND: SfxCategory = {
   targetQuery: "wind sound effect",
   intent:
     "Ambience; also motion/whoosh adjacency.",
-  metaTitle: "Wind Sound Effects Generator | Mirli",
+  metaTitle: "Free Wind Sound Effects Generator | Mirli",
   metaDescription:
     "Generate wind beds and gusts locally: through trees, around structures, across open ground.",
   h1: "Wind sound effects",
@@ -2372,7 +2372,7 @@ const WATER: SfxCategory = {
   targetQuery: "water sound effects",
   intent:
     "Broad ambience and foley; streams, splashes, pours.",
-  metaTitle: "Water Sound Effects Generator | Mirli",
+  metaTitle: "Free Water Sound Effects Generator | Mirli",
   metaDescription:
     "Generate splashes, streams, drips and pours locally from prompts that name the vessel and the volume.",
   h1: "Water sound effects",
@@ -2454,7 +2454,7 @@ const FIRE: SfxCategory = {
   targetQuery: "fire sound effect",
   intent:
     "Ambience and game loops; campfires through infernos.",
-  metaTitle: "Fire Sound Effects Generator | Mirli",
+  metaTitle: "Free Fire Sound Effects Generator | Mirli",
   metaDescription:
     "Generate crackle, roar and ignition locally, from a campfire bed to a full blaze.",
   h1: "Fire sound effects",
@@ -2536,7 +2536,7 @@ const ANIMAL: SfxCategory = {
   targetQuery: "animal sound effects",
   intent:
     "Games and video; specific creatures and generic beasts.",
-  metaTitle: "Animal Sound Effects Generator | Mirli",
+  metaTitle: "Free Animal Sound Effects Generator | Mirli",
   metaDescription:
     "Generate animal calls and creature sounds locally, including things that do not exist.",
   h1: "Animal sound effects",
@@ -2618,7 +2618,7 @@ const AMBIENCE: SfxCategory = {
   targetQuery: "ambience sound effects",
   intent:
     "Long background beds for games and film; the loop question dominates.",
-  metaTitle: "Ambience Sound Effects Generator | Mirli",
+  metaTitle: "Free Ambience Sound Effects Generator | Mirli",
   metaDescription:
     "Generate room tone and background beds locally, at the length your game engine or edit loops.",
   h1: "Ambience and background sound effects",
@@ -2717,7 +2717,7 @@ const DOOR: SfxCategory = {
   targetQuery: "door sound effect",
   intent:
     "Foley staple; open, close, slam, creak, in a named space.",
-  metaTitle: "Door Sound Effects Generator | Mirli",
+  metaTitle: "Free Door Sound Effects Generator | Mirli",
   metaDescription:
     "Generate door opens, closes, slams and creaks locally by naming the material, the action and the room.",
   h1: "Door sound effects",
@@ -2799,7 +2799,7 @@ const UI: SfxCategory = {
   targetQuery: "ui sound effects",
   intent:
     "App and game UI designers; clicks, toggles, confirms.",
-  metaTitle: "UI Sound Effects Generator | Mirli",
+  metaTitle: "Free UI Sound Effects Generator | Mirli",
   metaDescription:
     "Generate clicks, toggles and confirmations locally: dry, short and consistent across a whole interface.",
   h1: "UI sound effects",
@@ -2881,7 +2881,7 @@ const NOTIFICATION: SfxCategory = {
   targetQuery: "notification sound effect",
   intent:
     "Product and app designers; a short branded alert.",
-  metaTitle: "Notification Sound Effects Generator | Mirli",
+  metaTitle: "Free Notification Sound Effects Generator | Mirli",
   metaDescription:
     "Generate notification tones and alerts locally, and regenerate until one fits your product.",
   h1: "Notification sound effects",
@@ -2963,7 +2963,7 @@ const TRANSITION: SfxCategory = {
   targetQuery: "transition sound effects",
   intent:
     "Video editors; short-form content and cuts.",
-  metaTitle: "Transition Sound Effects Generator | Mirli",
+  metaTitle: "Free Transition Sound Effects Generator | Mirli",
   metaDescription:
     "Generate transitions, swells and cut accents locally, at the length of your edit.",
   h1: "Transition sound effects",
@@ -3045,7 +3045,7 @@ const MACHINERY: SfxCategory = {
   targetQuery: "machinery sound effects",
   intent:
     "Industrial ambience and mechanical foley for games and film.",
-  metaTitle: "Machinery Sound Effects Generator | Mirli",
+  metaTitle: "Free Machinery Sound Effects Generator | Mirli",
   metaDescription:
     "Generate motors, servos, lifts and industrial beds locally by describing load, metal and space.",
   h1: "Machinery sound effects",

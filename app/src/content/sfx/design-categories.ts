@@ -56,7 +56,7 @@ const APPLAUSE: SfxCategory = {
   intent:
     "Editors who need clapping at a specific size and warmth — two people, a conference room, a " +
     "stadium — and keep getting a canned laugh-track crowd that dates the whole piece.",
-  metaTitle: "Applause sound effects: clapping and cheers | Mirli",
+  metaTitle: "Free applause sound effects: clapping and cheers | Mirli",
   metaDescription:
     "Generate applause, clapping and ovations locally at any crowd size. Prompts for small rooms, theatres, stadiums and single claps.",
   h1: "Applause sound effects you generate yourself",
@@ -130,7 +130,7 @@ const SCREAM: SfxCategory = {
   intent:
     "Game developers and horror editors needing human vocal reactions — screams, grunts, gasps, " +
     "pain and effort — which are the hardest thing to source cleanly and the most obvious when wrong.",
-  metaTitle: "Scream sound effects: horror, pain, effort | Mirli",
+  metaTitle: "Free scream sound effects: horror, pain, effort | Mirli",
   metaDescription:
     "Generate screams, gasps, grunts and vocal effort sounds locally. Prompts for horror reactions, combat effort and pain, with the room built in.",
   h1: "Scream and vocal effort sound effects you generate yourself",
@@ -204,7 +204,7 @@ const HEARTBEAT: SfxCategory = {
   intent:
     "Editors building subjective tension — heartbeat beds, breathing, tinnitus, the inside-the-head " +
     "perspective that puts an audience inside a character rather than beside them.",
-  metaTitle: "Heartbeat sound effects: pulse, breath, tension | Mirli",
+  metaTitle: "Free heartbeat sound effects: pulse, breath, tension | Mirli",
   metaDescription:
     "Generate heartbeats, breathing, tinnitus tones and body sounds locally. Loopable tension beds and one-shot beats for subjective sequences.",
   h1: "Heartbeat and body sound effects you generate yourself",
@@ -280,7 +280,7 @@ const RISER: SfxCategory = {
   intent:
     "Video editors and trailer cutters who need tension builds of an exact length that land " +
     "precisely on a cut — the single most common request in the whole transition family.",
-  metaTitle: "Riser sound effects: tension builds and uplifters | Mirli",
+  metaTitle: "Free riser sound effects: tension builds and uplifters | Mirli",
   metaDescription:
     "Generate risers, uplifters and tension builds locally at exactly the length your cut needs. Prompts for tonal, noise, metallic and orchestral builds.",
   h1: "Riser sound effects you generate yourself",
@@ -355,7 +355,7 @@ const BRAAM: SfxCategory = {
   intent:
     "Trailer editors after the specific brass-and-sub blast the form is built on, plus the impacts, " +
     "stingers and boom hits that punctuate a cut.",
-  metaTitle: "Braam and trailer hit sound effects | Mirli",
+  metaTitle: "Free braam and trailer hit sound effects | Mirli",
   metaDescription:
     "Generate braams, trailer hits, boom impacts and stingers locally. Prompts for the brass blast, the sub drop and the tail that follows.",
   h1: "Braam and trailer hit sound effects you generate yourself",
@@ -429,7 +429,7 @@ const DRONE: SfxCategory = {
   intent:
     "Editors and game developers who need a sustained tonal bed to sit under a scene — dread, awe, " +
     "unease, machinery — for minutes rather than seconds, and seamlessly.",
-  metaTitle: "Drone sound effects: dark ambient beds | Mirli",
+  metaTitle: "Free drone sound effects: dark ambient beds | Mirli",
   metaDescription:
     "Generate dark drones, tension beds and evolving soundscapes locally. Loopable atmospheres for horror, sci-fi and cinematic scenes.",
   h1: "Drone and soundscape sound effects you generate yourself",
@@ -503,7 +503,7 @@ const GUNSHOT: SfxCategory = {
   intent:
     "Game developers and film editors who need firearms specifically — the report, the mechanism, " +
     "the distance and the environment — rather than the generic weapon category.",
-  metaTitle: "Gunshot sound effects: pistol, rifle, shotgun | Mirli",
+  metaTitle: "Free gunshot sound effects: pistol, rifle, shotgun | Mirli",
   metaDescription:
     "Generate gunshots, reloads, ricochets and distant gunfire locally. Prompts that control calibre, mechanism, distance and the environment's tail.",
   h1: "Gunshot sound effects you generate yourself",
@@ -578,7 +578,7 @@ const ALARM: SfxCategory = {
   intent:
     "Editors and game developers needing warnings — sirens, klaxons, fire alarms, reversing beepers " +
     "— which have to be recognisable in half a second and loopable for as long as the scene lasts.",
-  metaTitle: "Alarm sound effects: siren, klaxon, warning | Mirli",
+  metaTitle: "Free alarm sound effects: siren, klaxon, warning | Mirli",
   metaDescription:
     "Generate alarms, sirens, klaxons and warning beeps locally. Loopable emergency beds and one-shot alerts for games, film and interfaces.",
   h1: "Alarm and siren sound effects you generate yourself",
@@ -652,7 +652,7 @@ const ELECTRICITY: SfxCategory = {
   intent:
     "Sound designers who need arcs, sparks, buzzes and surges — for sci-fi weapons, faulty " +
     "lighting, storms and anything that should feel dangerous to touch.",
-  metaTitle: "Electricity sound effects: sparks, arcs, buzz | Mirli",
+  metaTitle: "Free electricity sound effects: sparks, arcs, buzz | Mirli",
   metaDescription:
     "Generate electrical arcs, sparks, mains buzz, surges and tesla discharges locally. Prompts that separate clean hum from violent discharge.",
   h1: "Electricity sound effects you generate yourself",
@@ -728,7 +728,7 @@ const CARTOON: SfxCategory = {
   intent:
     "Animators, meme editors and casual game developers after the comedy vocabulary — boings, pops, " +
     "slide whistles, splats — a top-tier tag on every free library and almost absent from serious ones.",
-  metaTitle: "Cartoon sound effects: boing, pop, splat | Mirli",
+  metaTitle: "Free cartoon sound effects: boing, pop, splat | Mirli",
   metaDescription:
     "Generate cartoon boings, pops, slide whistles, splats and comedy stings locally. Prompts for classic animation and modern meme editing.",
   h1: "Cartoon sound effects you generate yourself",
@@ -802,7 +802,7 @@ const ROBOT: SfxCategory = {
   intent:
     "Game developers and sci-fi editors building machines with bodies — servos, actuators, mech " +
     "footsteps, transformations and synthetic voices without words.",
-  metaTitle: "Robot sound effects: servos, mechs, machines | Mirli",
+  metaTitle: "Free robot sound effects: servos, mechs, machines | Mirli",
   metaDescription:
     "Generate robot servos, mech movement, transformations and synthetic vocalisations locally. Prompts for small drones through to walking machines.",
   h1: "Robot and mech sound effects you generate yourself",
@@ -876,7 +876,7 @@ const CREATURE: SfxCategory = {
   intent:
     "Game developers and horror editors who need creatures — growls, roars, shrieks, chittering — " +
     "that are not simply pitched-down animals, and that can be varied per enemy type.",
-  metaTitle: "Monster sound effects: growls, roars, creatures | Mirli",
+  metaTitle: "Free monster sound effects: growls, roars, creatures | Mirli",
   metaDescription:
     "Generate monster growls, roars, shrieks and creature vocalisations locally. Prompts for size, anatomy and wetness rather than vague menace.",
   h1: "Creature and monster sound effects you generate yourself",

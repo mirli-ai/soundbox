@@ -83,6 +83,30 @@ export function librarySubName(sub: LibrarySubcategory): string {
   return sub.name.charAt(0).toUpperCase() + sub.name.slice(1);
 }
 
+/** Groups whose name isn't its search term with the plural `s` taken off. */
+const SEARCH_NAMES: Record<string, string> = {
+  fireworks: "fireworks",
+  sports: "sports",
+  religious: "religious",
+  swooshes: "swoosh",
+  scifi: "sci-fi",
+  hitech: "high-tech",
+  misc: "everyday",
+  "restaurant-bar": "restaurant and bar",
+};
+
+/**
+ * The page title of one group, in the words people search with: "door sound
+ * effects", not "doors one-shots". The three categories read differently, so
+ * rain the one-shot, rain the texture and a rainy ambience don't share a title.
+ */
+export function libraryListTitle(category: string, sub: LibrarySubcategory): string {
+  const name = SEARCH_NAMES[sub.slug] ?? sub.name.replace(/([^s])s$/, "$1");
+  const kind =
+    category === "ambience" ? "ambience loops" : category === "texture" ? "background loops" : "sound effects";
+  return `Free ${name} ${kind}: ${sub.count.toLocaleString("en-US")} MP3 downloads | Mirli`;
+}
+
 /** Categories in page order, each with its subcategories sorted by name. */
 export const LIBRARY_CATEGORIES: LibraryCategory[] = [...LIBRARY.categories].sort((a, b) => {
   const ia = CATEGORY_ORDER.indexOf(a.category);

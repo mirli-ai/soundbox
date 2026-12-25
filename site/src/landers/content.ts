@@ -7,16 +7,27 @@
  * Every factual line here is lifted from the README (the model table, the
  * hardware table, "Compared with a hosted service") or from copy already on
  * the site. The comparison table is the README's, verbatim, and says
- * "hosted services" in general: nothing here states what a named competitor
- * charges or allows, because nobody has checked that. Where the product falls
- * short (quality varies by model, no Mac confirmation yet) the page says so.
+ * "hosted services" in general. Where the product falls short (quality varies
+ * by model, no Mac confirmation yet) the page says so.
+ *
+ * What ElevenLabs charges and allows is stated only in `ELEVENLABS_CHECKED`,
+ * the FREE_PLAN question and the `elevenlabs-sound-effects` page. It was read
+ * on ElevenLabs' own pages on the date there. Reread them before changing the
+ * date, and every few months:
+ *
+ * - https://elevenlabs.io/pricing (credits, price, commercial licence)
+ * - https://elevenlabs.io/docs/overview/capabilities/sound-effects (length, loops)
+ * - https://elevenlabs.io/docs/help-center/legal/can-i-publish-the-content-i-generate-on-the-platform
+ *   (commercial use and credit on the free plan)
  */
 
 import type { ExampleId } from "@/content/examples";
 import { MCP_TOOLS } from "@/content/mcp/tools";
 import { COMMERCIAL, FREE, GPU, MAC, OFFLINE, type Faq } from "@/content/faq";
+import { LIBRARY, LICENCE_PATH } from "@/content/sfx/library";
+import { creatorHref } from "@/lib/marketing-links";
 
-import { GAME_LANDERS } from "./games";
+import { GAME_LANDERS, LIBRARY_TERMS, STABILITY_TERMS } from "./games";
 
 export interface Trick {
   title: string;
@@ -32,6 +43,29 @@ export interface ListenLink {
   to: string;
   label: string;
   count: string;
+}
+
+/** A block of short named points, or numbered steps. */
+export interface Section {
+  id: string;
+  /** The small label over the title. */
+  label: string;
+  title: string;
+  intro?: string;
+  /** Number the items, for steps and counted lists. */
+  ordered?: boolean;
+  items: { name?: string; body: string }[];
+  after?: string;
+}
+
+/** A page's own two-column table. The first header cell is the row names'. */
+export interface LanderTable {
+  id: string;
+  label: string;
+  title: string;
+  head: readonly [string, string];
+  rows: readonly (readonly [row: string, left: string, right: string])[];
+  note?: string;
 }
 
 export interface Lander {
@@ -56,9 +90,10 @@ export interface Lander {
   shot?: { src: string; alt: string };
   /**
    * A second hero button. With `lead` it goes first and is the filled one,
-   * for a page whose main offer is not the app.
+   * for a page whose main offer is not the app. `to` may be the browser
+   * creator (`creatorHref`). `second` replaces the download beside a lead.
    */
-  button?: { to: string; label: string; lead?: boolean };
+  button?: { to: string; label: string; lead?: boolean; second?: { to: string; label: string } };
   /** The share card, 1200x630 (scripts/gen-og-cards.py). */
   image?: string;
   imageAlt?: string;
@@ -93,11 +128,28 @@ export interface Lander {
   heroWide?: boolean;
   /** In the wide hero, the read-along scene in place of the sample. */
   readAlong?: boolean;
+  /** This page's own table, right under the hero. */
+  table?: LanderTable;
+  /** Blocks of points or steps, above the numbered list. */
+  sections?: Section[];
   /** Show the README's comparison table, headed by this sentence. */
   compare?: string;
   faq: Faq[];
   related: string[];
 }
+
+const TOTAL = LIBRARY.count.toLocaleString("en-US");
+
+/** When the ElevenLabs facts were last read at their source. */
+const ELEVENLABS_CHECKED = "December 25, 2026";
+
+const FREE_PLAN: Faq = {
+  question: "Can I use ElevenLabs' free plan for commercial work?",
+  answer: `No. ElevenLabs says its free plan has no commercial licence, and that you must credit it when you publish. Paid plans start at $6 a month and include a commercial licence. Checked ${ELEVENLABS_CHECKED}.`,
+};
+
+/** The browser creator's sound effects model, from mirli.js/audio. */
+const BROWSER_SFX = { seconds: "About 12 seconds", download: "About 2.1 GB, once" };
 
 export const LANDERS: Lander[] = [
   {
@@ -154,12 +206,115 @@ export const LANDERS: Lander[] = [
         answer:
           "It varies by model and voice. Choose Voices in the Six Knocks player to hear the three Kokoro performances without the score or effects. Try your own script before committing to a long recording.",
       },
+      FREE_PLAN,
+      {
+        question: "Which alternative is best for game sound effects?",
+        answer: `Mirli makes sound effects as well as voices, and has ${TOTAL} free ones to download. Kokoro, Chatterbox, Qwen3-TTS and Piper are for speech.`,
+      },
       GPU,
       OFFLINE,
       COMMERCIAL,
       MAC,
     ],
-    related: ["alternatives/suno", "make/voiceovers", "make/sound-effects", "games"],
+    related: ["alternatives/elevenlabs-sound-effects", "alternatives/suno", "make/voiceovers", "make/sound-effects", "games"],
+  },
+  {
+    slug: "elevenlabs-sound-effects",
+    path: "alternatives/elevenlabs-sound-effects",
+    seoTitle: "Free ElevenLabs Sound Effects Alternative | Mirli",
+    seoDescription: `${TOTAL} sound effects free for commercial use, no credit needed. Or describe a sound and make it yourself. See how it compares with ElevenLabs' free plan.`,
+    eyebrow: "Alternatives · ElevenLabs sound effects",
+    headline: "A free alternative to ElevenLabs sound effects",
+    lede: `Download from ${TOTAL} sounds you can use in work you sell, with no credit and no account. If the one you need isn't there, describe it and Mirli makes it on your own computer.`,
+    hero: "door-heavy-vault",
+    button: {
+      to: "/sfx/library",
+      label: `Browse ${TOTAL} free sounds`,
+      lead: true,
+      second: { to: creatorHref("sfx"), label: "Make one in your browser" },
+    },
+    table: {
+      id: "compare",
+      label: "Side by side",
+      title: "ElevenLabs' free plan and Mirli",
+      head: ["ElevenLabs free plan", "Mirli"],
+      rows: [
+        ["Price", "$0 for 10,000 credits a month", "$0, with no credits"],
+        [
+          "Use in work you sell",
+          "No. Paid plans start at $6 a month",
+          "Library sounds: yes. Sounds you make: the model's licence decides",
+        ],
+        ["Credit", "Required when you publish", "Not needed for library sounds"],
+        ["Longest clip", "30 seconds", "2 minutes in the app, about 12 seconds in the browser"],
+        ["Where it runs", "ElevenLabs' servers", "Your computer"],
+        ["Setup", "None", "None for the library. Making sounds needs a model download"],
+      ],
+      note: `ElevenLabs details are from its pricing, sound effects and publishing pages, read ${ELEVENLABS_CHECKED}. Plans change, so check before you buy.`,
+    },
+    licence: {
+      title: "Can I use Mirli's library sounds in work I sell?",
+      body: LIBRARY_TERMS,
+      link: { to: LICENCE_PATH, label: "Read the sound licence" },
+    },
+    sections: [
+      {
+        id: "pick",
+        label: "Which one",
+        title: "Pick the one that fits",
+        items: [
+          {
+            name: "Use the Mirli library",
+            body: "if you need common sounds today: footsteps, doors, weapons, interface clicks, rain or crowds. Play them on the page and download the MP3.",
+          },
+          {
+            name: "Make your own in Mirli",
+            body: "if you need many versions of a sound or something unusual. Each take keeps its prompt, model and seed, so you can make it again.",
+          },
+          {
+            name: "Stay with ElevenLabs",
+            body: "if you don't want to download a model, have an older computer or already pay for a plan.",
+          },
+        ],
+      },
+    ],
+    tricksLabel: "How to ask",
+    tricksTitle: "Name the material, the action and the space",
+    tricks: [
+      {
+        title: "Not “explosion”",
+        body: "Try “distant explosion rolling across an open valley, low rumble tail”.",
+      },
+      {
+        title: "Not “UI sound”",
+        body: "Try “short soft click of a plastic button, dry, close mic”.",
+      },
+      {
+        title: "Not “scary sound”",
+        body: "Try “heavy wooden door slamming shut in a cold stone corridor”.",
+      },
+    ],
+    faq: [
+      {
+        question: "Can I use ElevenLabs' free sound effects in a game I sell?",
+        answer:
+          "ElevenLabs says its free plan can't be used for any commercial purpose, and that paid plans include a commercial licence. It also has collections of ready-made sounds that it calls royalty-free, so check the terms on the page you download from.",
+      },
+      {
+        question: "What about sounds I make myself?",
+        answer: `The licence of the model decides. ${STABILITY_TERMS} This is not legal advice.`,
+      },
+      {
+        question: "Are the library sounds recordings?",
+        answer: `No. They were all generated with Stable Audio 3 Small SFX, and each sound's page shows its prompt. The ${TOTAL} count includes several takes of the same sound.`,
+      },
+      {
+        question: "Do I need a graphics card?",
+        answer:
+          "Not for the library. To make sounds in the app, an NVIDIA card with 4 GB of video memory is enough for the default model. It also runs on the processor, but a clip can take minutes.",
+      },
+    ],
+    related: ["make/sound-effects", "games/sound-effects", "alternatives/elevenlabs", "games"],
   },
   {
     slug: "suno",
@@ -221,13 +376,60 @@ export const LANDERS: Lander[] = [
   {
     slug: "sound-effects",
     path: "make/sound-effects",
-    seoTitle: "Free AI sound effects generator, offline | Mirli",
+    seoTitle: "Free AI Sound Effect Generator, No Sign-Up | Mirli",
     seoDescription:
-      "Describe a sound and get a WAV, generated on your own machine. Hundreds of real examples with the exact prompts. No account, no credits. MIT licensed.",
+      "Type a sound and make it in your browser. Free, no account and no credits. Sounds of about 12 seconds, or up to 2 minutes in the free desktop app.",
     eyebrow: "Make · Sound effects",
-    headline: "Generate sound effects on your own machine",
-    lede: "Describe the sound and get a WAV file. No account, no credits, no upload. Every example on this site shows the exact prompt that made it, so you can learn what works before you install.",
+    headline: "Free AI sound effect generator, no sign-up",
+    lede: "Type a sound and make it in your browser. There's no account and no credits, and the sound is made on your own device.",
     hero: "chip-impact",
+    button: {
+      to: creatorHref("sfx"),
+      label: "Make a sound in your browser",
+      lead: true,
+    },
+    table: {
+      id: "compare",
+      label: "Two ways to make one",
+      title: "Browser or app?",
+      head: ["In your browser", "Desktop app"],
+      rows: [
+        ["Install", "Nothing", "Windows, macOS or Linux"],
+        ["First download", BROWSER_SFX.download, "About 1.6 GB for the default model"],
+        ["Longest sound", BROWSER_SFX.seconds, "2 minutes"],
+        [
+          "Needs",
+          "A browser with WebGPU",
+          "Fastest with a 4 GB NVIDIA card or an Apple silicon Mac. Slower on anything else",
+        ],
+        ["Status", "Experimental", "The full version"],
+      ],
+    },
+    sections: [
+      {
+        id: "steps",
+        label: "In your browser",
+        title: "Make your first sound",
+        ordered: true,
+        items: [
+          { body: "Open the generator. It starts on sound effects." },
+          { body: "Type what you'd hear, such as “wooden crate smashing on concrete, warehouse echo”." },
+          { body: "Press Generate and read the model's terms. The one-time download starts when you agree." },
+          { body: "Play it and save the file." },
+        ],
+      },
+      {
+        id: "fixes",
+        label: "Not right?",
+        title: "Change one thing",
+        items: [
+          { name: "Too vague:", body: "name the material. “Glass bottle” works better than “crash”." },
+          { name: "Too busy:", body: "ask for one sound at a time. Make the door and the footsteps separately." },
+          { name: "Too far away:", body: "add “close mic, dry”." },
+          { name: "Ends too soon:", body: "describe the ending, such as “long rumbling tail”." },
+        ],
+      },
+    ],
     shot: {
       src: "/product/app-sfx.webp",
       alt: 'The SFX page: a prompt box with duration, variations, seed, steps and CFG beside a list of ten generated sounds, each with its licence badge, model and duration.',
@@ -257,25 +459,50 @@ export const LANDERS: Lander[] = [
       {
         title: "Browse hundreds more",
         body: "The sound effects section has hundreds of real renders across dozens of categories, each with its prompt and model.",
+        link: { to: "/sfx", label: "Hear the examples" },
       },
     ],
     faq: [
       {
+        question: "Is it really free, with no sign-up?",
+        answer:
+          "Yes. The sound is made on your device, so there's no account and no credit count. You download the model once.",
+      },
+      {
+        question: "Why is the first download so big?",
+        answer: `It's the whole AI model. After that it stays in your browser until you clear it. If you'd rather not wait, ${TOTAL} ready-made sounds are free to download from the sound library.`,
+      },
+      {
+        question: "Can I use the sounds commercially?",
+        answer:
+          "The model in the browser, Stable Audio Open Small, uses Stability AI's Community License. Commercial use is free while you make under US$1 million a year, and you need to register with Stability AI. Other models in the app have their own terms, shown before you download one. This is not legal advice.",
+      },
+      {
+        question: "It says the model needs WebGPU. What now?",
+        answer:
+          "WebGPU lets a web page use your graphics card. Try an up-to-date Chrome or Edge on a computer, or use the desktop app.",
+      },
+      {
         question: "How long can a sound effect be?",
         answer:
-          "Each model lists its maximum clip length on its page. You choose a duration when you generate, up to that limit.",
+          "About 12 seconds in the browser, and up to 2 minutes with the app's default model. You choose the length when you generate.",
       },
       {
         question: "What file do I get?",
         answer:
           "A WAV file on your disk, with the prompt, model and seed kept alongside it in the library so you can reproduce it.",
       },
-      FREE,
       GPU,
       OFFLINE,
-      COMMERCIAL,
     ],
-    related: ["games/sound-effects", "games", "make/game-audio", "alternatives/elevenlabs", "make/voiceovers"],
+    related: [
+      "games/sound-effects",
+      "alternatives/elevenlabs-sound-effects",
+      "games",
+      "make/game-audio",
+      "alternatives/elevenlabs",
+      "make/voiceovers",
+    ],
   },
   {
     slug: "game-audio",

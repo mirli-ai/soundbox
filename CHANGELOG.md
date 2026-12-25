@@ -12,6 +12,8 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- The website's sound effect collections and library groups say "free" in their page titles.
+- The sound effects maker page opens Mirli Web, with no sign-up, and compares it with the desktop app. The game sound effects page adds a ten-sound starter list and steps for Godot, Unity and Roblox. The game pages say that Stability AI asks commercial users to register.
 - Added flag-controlled Google AdSense placements to sound effect collections, featured effects and the empty stereo splitter.
 - Mirli Web's stereo splitter now supports drag and drop and explains the center and side tracks before splitting.
 
@@ -21,6 +23,7 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- A website page that compares Mirli's sound effects with ElevenLabs' free plan, at `/alternatives/elevenlabs-sound-effects/`.
 - **Master a song or a studio mix.** **Master…** in a sound's menu, and **Export** in the studio, offer three characters (Warm, Balanced, Bright) at three loudness levels. The master is a new sound that lists its integrated loudness, true peak (never above -1 dBTP) and loudness range, and it plays against the original at matched loudness. Also `POST /api/sounds/<SOUND_ID>/master` and `mirli.master`.
 - Voices have tags and attributes (gender, age, accent, language and use case). Filter by them in the Voice Lab, every voice picker and `mirli.list_voices`.
 - Studio stories export captions of their spoken lines as SRT or VTT, with speaker names on or off. `mirli.export_story` takes `captions` too.
