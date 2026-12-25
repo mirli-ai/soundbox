@@ -57,11 +57,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { FailureCard } from "@/components/failure-card";
 import { LoadingVerb } from "@/components/loading-verb";
 import { TidySwitch, clipsSummary } from "@/components/voice-clips";
+import { MasterCompare } from "@/components/master-compare";
 import { SoundCard } from "@/components/sound-card";
 // Re-exported: the avatar moved to its own leaf module so the composer and
 // the script can import it without this file's dialog/recorder chain, and
 // `VoiceCard` below is still one of its callers.
 import { VoiceAvatar } from "@/components/voice-avatar";
+import { VoiceCombobox } from "@/components/voice-filters";
 import { useRecorder } from "@/hooks/use-recorder";
 import { AUDIO_ACCEPT, stemOf, toWav } from "@/lib/audio-file";
 import { isBusyPhase } from "@/lib/loading-verbs";
@@ -130,7 +132,12 @@ export function JobResult({ job }: { job: Job | null }) {
 
   if (sound.isLoading) return <Skeleton className="h-28 w-full rounded-xl" />;
   if (!sound.data) return null;
-  return <SoundCard sound={sound.data} />;
+  return (
+    <>
+      <SoundCard sound={sound.data} />
+      <MasterCompare sound={sound.data} className="mt-3 px-3" />
+    </>
+  );
 }
 
 /**
@@ -612,23 +619,20 @@ export function AddVoiceDialog({
             ) : (
               <>
                 <div className="space-y-1.5">
-                  <Label htmlFor="voice-builtin-voice">Voice</Label>
-                  <Select value={builtinKey} onValueChange={setBuiltinKey}>
-                    <SelectTrigger id="voice-builtin-voice" className="w-full">
-                      <SelectValue placeholder="Pick a voice" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {builtins.map((b) => (
-                        <SelectItem key={b.key} value={b.key}>
-                          <VoiceAvatar voice={{ name: b.voiceId, voice_id: b.voiceId }} className="size-6 rounded-full text-xs" />
-                          <span>{b.voiceId}</span>
-                          <span className="text-muted-foreground ml-2 text-xs">
-                            {b.model.name}
-                          </span>
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <Label>Voice</Label>
+                  <VoiceCombobox
+                    aria-label="Voice"
+                    voices={builtins.map((b) => ({ id: b.key, attributes: b.model.voice_attributes?.[b.voiceId] }))}
+                    options={builtins.map((b) => ({
+                      value: b.key,
+                      label: b.voiceId,
+                      hint: b.model.name,
+                      icon: <VoiceAvatar voice={{ name: b.voiceId, voice_id: b.voiceId }} className="size-5 shrink-0 rounded-full" />,
+                    }))}
+                    value={builtinKey || null}
+                    onChange={setBuiltinKey}
+                    placeholder="Pick a voice"
+                  />
                 </div>
 
                 <p className="text-muted-foreground text-xs">

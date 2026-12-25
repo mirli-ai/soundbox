@@ -18,6 +18,7 @@ import { setWavLoop, wavFrames } from "./audio/smpl.js";
 import { repairAudio } from "./audio/repair.js";
 import type { GenerationModel } from "./models/types.js";
 import { partGapS, type SpokenPart } from "./audiobook/dialogue-parts.js"; // [audiobooks:voice]
+import { runMusicMaster } from "./audio/music-master-worker.js";
 import { extendWindowed as extendInPasses } from "./audio/extendWindowed.js";
 import * as reference from "./audio/reference.js";
 import {
@@ -129,6 +130,7 @@ import type {
   SegmentGenerate,
   SegmentPatch,
   RepaintRequest,
+  MasterSettings,
   SeparateRequest,
   Session,
   Sound,
@@ -136,6 +138,7 @@ import type {
   SoundPage,
   SpeakRequest,
   SpeakStreamRequest,
+  StemLevel,
   Story,
   StoryBuilder,
   StorySegment,
@@ -163,11 +166,14 @@ import {
   stemKey,
   type StemSelection,
 } from "./stems.js";
+import { audibleLevels, mixStems } from "./stem-mix.js";
+import { currentStems, PARTIAL_SPLIT } from "./stem-set.js";
 import { StoryHub } from "./story-hub.js";
 import { McpTelemetry } from "./telemetry.js";
 import { UpdateChecker } from "./updateCheck.js";
 import { envVar } from "./env.js";
 import { InstrumentLibrary, instrumentManifest } from "./instruments/index.js";
+import { newVoiceLabels } from "./voices/attributes.js";
 import { seedStarterVoices } from "./voices/starters.js";
 
 const log = getLogger("mirli.service");
@@ -1494,14 +1500,95 @@ export class MirliService {
     });
   }
 
-  submitStoryExport(storyId: string): Job {
+  /**
+   * Mix a story down to the library. With `mastering`, the mix is mastered
+   * too and both are kept: the master first, with the mix as its `parent_id`
+   * so the two can be compared.
+   */
+  submitStoryExport(storyId: string, mastering: MasterSettings | null = null): Job {
     if (this.db.getStory(storyId) === null) {
       throw new ModelError("Story not found.");
     }
-    return this.jobs.submit("export", { story_id: storyId }, async (handle) => {
+    const request = { story_id: storyId, ...(mastering ? { mastering } : {}) };
+    return this.jobs.submit("export", request, async (handle) => {
       const sound = this.exportStory(storyId, handle);
-      return { sounds: sound ? [sound.id] : [], story_id: storyId };
+      if (sound === null || mastering === null) {
+        return { sounds: sound ? [sound.id] : [], story_id: storyId };
+      }
+      try {
+        const master = await this.masterSound(sound, mastering, handle);
+        return { sounds: [master.id, sound.id], story_id: storyId };
+      } catch (exc) {
+        // A mastered export is both sounds or neither: a failed or cancelled
+        // one must not leave a mix behind that nothing reports.
+        await this.discardSound(sound.id).catch((e) => log.info(`kept the mix ${sound.id}: ${String(e)}`));
+        throw exc;
+      }
     });
+  }
+
+  /** Master a library sound into a new one. The original is not changed. */
+  submitMaster(soundId: string, settings: MasterSettings): Job {
+    const source = this.db.getSound(soundId);
+    if (source === null) throw new ModelError(`Sound '${soundId}' not found.`);
+    return this.jobs.submit("master", { sound_id: soundId, ...settings }, async (handle) => {
+      const sound = await this.masterSound(source, settings, handle);
+      return { sounds: [sound.id] };
+    });
+  }
+
+  private async masterSound(source: Sound, settings: MasterSettings, handle: JobHandle): Promise<Sound> {
+    handle.progress(0.6, "Mastering", "encoding");
+    const sourcePath = this.absolutePath(source.id);
+    if (sourcePath === null) throw new ModelError(`Sound '${source.id}' has no file on disk.`);
+    const id = randomUUID();
+    const path = join(this.config.paths.sounds, `${id}.wav`);
+    // The source can be deleted for good while the worker runs: a master may
+    // not point at it, and nothing may be left on disk.
+    const current = () => {
+      const found = this.db.getSound(source.id);
+      if (found === null) throw new ModelError("The original was deleted while it was being mastered.");
+      return found;
+    };
+    let result: Awaited<ReturnType<typeof runMusicMaster>>;
+    let original: Sound;
+    try {
+      result = await runMusicMaster({ source: sourcePath, target: path, settings }, handle.signal);
+      handle.checkCancelled();
+      original = current();
+    } catch (exc) {
+      await rm(path, { force: true });
+      if (!(exc instanceof CancelledJob)) current();
+      throw exc;
+    }
+    const sound: Sound = {
+      id,
+      created_at: now(),
+      model: original.model,
+      prompt: original.prompt,
+      negative_prompt: original.negative_prompt,
+      lyrics: original.lyrics,
+      duration_s: round3(result.durationS),
+      seed: original.seed,
+      steps: original.steps,
+      cfg: original.cfg,
+      sample_rate: result.sampleRate,
+      channels: result.channels,
+      file: `/files/${id}.wav`,
+      peaks: result.peaks,
+      favorite: false,
+      tags: original.tags,
+      name: `${original.name} (${settings.character} master)`,
+      size_bytes: result.sizeBytes,
+      session_id: original.session_id,
+      project_id: original.project_id,
+      source: original.source,
+      client: original.client,
+      parent_id: original.id,
+      mastering: result.mastering,
+    };
+    this.db.insertSound(sound, `${id}.wav`);
+    return sound;
   }
 
   /**
@@ -2464,19 +2551,22 @@ export class MirliService {
 
     handle.progress(0.95, "Writing stems", "encoding");
 
+    // One id for the whole split, marked when stems were thrown away.
+    const splitId = randomUUID() + (rest.length && wanted?.rest !== "merge" ? PARTIAL_SPLIT : "");
     const soundIds: string[] = [];
     for (const { stemName, audio } of write) {
       const soundId = randomUUID();
       const path = join(this.config.paths.sounds, `${soundId}.wav`);
-      const settings = this.config.settings;
       const { sizeBytes, durationS, peaks, channels } = dsp.processAndWrite(
         audio.audio,
         audio.sampleRate,
         path,
         // Stems are already normalized/trimmed as part of the source — don't
         // re-trim silence out of a stem that's legitimately silent for long
-        // stretches (e.g. "vocals" on an instrumental section).
-        { trim: false, normalizeLufs: settings.normalize_lufs },
+        // stretches (e.g. "vocals" on an instrumental section), and don't
+        // level each one on its own: that lifts a quiet part to the loudness
+        // of a loud one, and the stems no longer add up to the track.
+        { trim: false, normalizeLufs: null },
       );
 
       const sound: Sound = {
@@ -2501,6 +2591,7 @@ export class MirliService {
         source: source.source,
         client: source.client,
         parent_id: source.id,
+        split_id: splitId,
       };
       this.db.insertSound(sound, `${soundId}.wav`);
       soundIds.push(soundId);
@@ -2527,23 +2618,56 @@ export class MirliService {
     );
     if (separators.size === 0) return [];
     const [children] = this.db.listSounds({ parent_id: soundId, limit: 64 });
-    const stems = children.filter((c) => separators.has(c.model));
+    const stems = children.filter((c) => separators.has(c.model) && !c.mastering);
 
-    // One set, not every set ever made. A sound separated twice — before this
-    // reuse existed, or with two different separators — has two full sets of
-    // children, and laying both out would give eight tracks of four stems.
-    // Keyed by name because that is what distinguishes "vocals" from "drums",
-    // keeping the newest of each.
-    const newest = new Map<string, (typeof stems)[number]>();
-    for (const stem of stems) {
-      const seen = newest.get(stem.name);
-      if (!seen || stem.created_at > seen.created_at) newest.set(stem.name, stem);
-    }
-    return [...newest.values()]
+    // One set, not every set ever made: the one the sound's page shows.
+    return currentStems(stems)
       .sort((a, b) => a.name.localeCompare(b.name))
       // The stem's own name is the parenthesised suffix the separation gave
       // it ("Take 3 (vocals)"), which is what a selection is matched against.
       .map((c) => ({ id: c.id, stemName: /\(([^()]*)\)\s*$/.exec(c.name)?.[1] ?? c.name }));
+  }
+
+  /**
+   * The files behind a sound's stems, in the order asked for. Throws when one
+   * is not a stem of this sound, so a request cannot mix or pack anything else.
+   */
+  stemFiles(soundId: string, stemIds: readonly string[]): { id: string; name: string; path: string }[] {
+    return stemIds.map((id) => {
+      const stem = this.db.getSound(id);
+      if (stem === null || stem.parent_id !== soundId) {
+        throw new ModelError(`Sound '${id}' is not a stem of this sound.`);
+      }
+      const path = this.absolutePath(id);
+      if (path === null || !existsSync(path)) throw new ModelError(`${stem.name} has no file on disk.`);
+      return { id, name: stem.name, path };
+    });
+  }
+
+  /** Render a balance of a sound's stems to a new sound made from it. Null
+   *  when the source does not exist. See ./stem-mix.ts. */
+  saveStemMix(soundId: string, levels: StemLevel[]): Sound | null {
+    const source = this.db.getSound(soundId);
+    if (source === null) return null;
+    const files = new Map(this.stemFiles(soundId, levels.map((l) => l.sound_id)).map((f) => [f.id, f.path]));
+    const audible = audibleLevels(levels);
+    if (audible.length === 0) throw new ModelError("Every stem is muted.");
+    const { audio, sampleRate } = mixStems(
+      audible.map((l) => ({ path: files.get(l.sound_id)!, gain_db: l.gain_db })),
+    );
+    return this.writeSound(audio, sampleRate, {
+      model: "mix",
+      prompt: source.prompt,
+      name: `${source.name} (mix)`,
+      seed: null,
+      steps: null,
+      cfg: null,
+      projectId: source.effective_project_id ?? null,
+      parentId: source.id,
+      trim: false,
+      // The level is part of the balance someone set.
+      normalize: false,
+    });
   }
 
   /* ----------------------------------------------------------- transcribe */
@@ -2685,17 +2809,25 @@ export class MirliService {
    */
   submitStoryFromSound(
     soundId: string,
-    options: { separate?: boolean; model?: string | null; stems?: StemSelection | null } = {},
+    options: {
+      separate?: boolean;
+      model?: string | null;
+      stems?: StemSelection | null;
+      /** Stems that already exist, laid out with this balance. */
+      levels?: StemLevel[] | null;
+    } = {},
   ): Job {
     const source = this.db.getSound(soundId);
     if (source === null) throw new ModelError(`Sound '${soundId}' not found.`);
+    const levels = options.levels?.length ? options.levels : null;
+    if (levels) this.stemFiles(soundId, levels.map((l) => l.sound_id));
 
     // A sound derived from another — a stem, a split half, an edit — has
     // already been taken apart as far as it goes. Asking a separator to split
     // a vocal stem out of a vocal stem produces four near-identical files and
     // no information, so this quietly opens it whole instead of refusing: the
     // user asked to work with it, and that part still makes sense.
-    const separate = (options.separate ?? false) && source.parent_id == null;
+    const separate = levels === null && (options.separate ?? false) && source.parent_id == null;
 
     // An explicitly named model is checked now, so a wrong id fails on the
     // click. Choosing one automatically needs the async catalogue, so it
@@ -2711,7 +2843,7 @@ export class MirliService {
       "separate",
       { source_sound_id: soundId, model: options.model ?? undefined, open_in_studio: true },
       async (handle) => {
-        let ids = [soundId];
+        let ids = levels?.map((l) => l.sound_id) ?? [soundId];
         if (separate) {
           // Splitting the same sound twice would double its stems in the
           // library for no gain — separation is deterministic enough that the
@@ -2759,6 +2891,9 @@ export class MirliService {
             sound_id: id,
             durationS: sound?.duration_s ?? null,
           });
+        });
+        levels?.forEach(({ gain_db, muted, soloed }, lane) => {
+          this.updateTrack(story.id, lane, { gain_db, muted, soloed });
         });
         return { story_id: story.id, sounds: ids };
       },
@@ -2810,7 +2945,7 @@ export class MirliService {
           );
         }
       }
-      return this.db.createVoice(
+      this.db.createVoice(
         {
           id,
           name: req.name,
@@ -2819,9 +2954,11 @@ export class MirliService {
           voice_id: req.voice_id,
           model_id: req.model_id ?? null,
           notes: req.notes ?? null,
+          ...newVoiceLabels({ id, kind: "builtin", model_id: req.model_id ?? null, voice_id: req.voice_id }, req),
         },
         null,
       );
+      return this.db.getVoice(id)!;
     }
 
     // A clone is tied to a model too. The clip itself is portable — any
@@ -2863,6 +3000,7 @@ export class MirliService {
         reference_file: `/files/${filename}`,
         model_id: req.model_id ?? null,
         notes: req.notes ?? null,
+        ...newVoiceLabels({ id, kind: "clone", model_id: req.model_id ?? null, voice_id: null }, req),
       },
       filename,
     );
@@ -3059,6 +3197,8 @@ export class MirliService {
         voice_id: voice.voice_id ?? null,
         model_id: voice.model_id ?? null,
         notes: voice.notes ?? null,
+        tags: voice.tags ?? [],
+        attributes: voice.attributes,
       },
       samples,
     };
@@ -3080,6 +3220,10 @@ export class MirliService {
     let name = file.voice.name;
     for (let n = 2; names.has(name); n++) name = `${file.voice.name} (${n})`;
 
+    const labels = {
+      tags: file.voice.tags ?? undefined,
+      attributes: file.voice.attributes ?? undefined,
+    };
     let modelId = file.voice.model_id ?? null;
     if (modelId !== null) {
       try {
@@ -3102,6 +3246,7 @@ export class MirliService {
         voice_id: file.voice.voice_id ?? null,
         model_id: modelId,
         notes: file.voice.notes ?? null,
+        ...labels,
       });
     }
 
@@ -3116,7 +3261,7 @@ export class MirliService {
       }
     });
     const voice = this.createVoice(
-      { name, kind: "clone", model_id: modelId, notes: file.voice.notes ?? null,
+      { name, kind: "clone", model_id: modelId, notes: file.voice.notes ?? null, ...labels,
         reference_text: file.samples[0]?.reference_text },
       clips[0],
     );

@@ -22,7 +22,7 @@ import { ExportDialog } from "@/components/audiobook/export";
 import { RenderBar } from "@/components/audiobook/render";
 import { BookCover } from "@/components/audiobook/shelf/book-cover";
 import { Button } from "@/components/ui/button";
-import { Combobox } from "@/components/ui/combobox";
+import { VoiceCombobox } from "@/components/voice-filters";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -246,7 +246,8 @@ function BookHeaderView({
             <div className="space-y-1.5">
               <p className="text-muted-foreground text-xs">Narrator</p>
               {/* The model comes with the voice: a voice reads on the model it was made on. */}
-              <Combobox
+              <VoiceCombobox
+                voices={tts.allVoices}
                 aria-label="Narrator voice"
                 value={settings.narrator_voice_id ?? NO_VOICE}
                 onChange={(v) => setSettings({ narrator_voice_id: v === NO_VOICE ? null : v })}

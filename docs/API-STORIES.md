@@ -184,6 +184,7 @@ reused when they cover the request.
 | `separate` | boolean | No | Split it into stems first. Default `false` |
 | `model` | string or null | No | A separation model, such as `audiocpp-htdemucs-sep`. Default: a ready one |
 | `stems` | object or null | No | Which stems get a lane: `keep`, up to 16 stem names, and `rest`, `discard` (the default) or `merge` to put the other stems on one lane. Default: all of them |
+| `levels` | object[] or null | No | Existing stems of the sound, one lane each in this order, as in [Mix a sound's stems](./API-SOUNDS.md#mix-a-sounds-stems). Each lane gets the stem's `gain_db`, `muted` and `soloed`. Nothing is separated, and `separate`, `model` and `stems` are ignored |
 
 This request opens a sound as vocals and drums, with the rest merged:
 
@@ -211,7 +212,7 @@ A successful response is `202 Accepted` with the id of the job, which
 
 | Status | Cause |
 |---|---|
-| `400` | No sound has this id, or with `separate`, `model` is unknown or cannot separate stems. The body has `detail` and [`failure`](./API-ERRORS.md#failure-object) |
+| `400` | No sound has this id, with `separate`, `model` is unknown or cannot separate stems, or `levels` names a sound that is not a stem of this one. The body has `detail` and [`failure`](./API-ERRORS.md#failure-object) |
 
 ## Stream story events
 
@@ -296,6 +297,10 @@ bypassed devices are skipped. The job fails when no heard clip has audio.
 | Name | Type | Required | Description |
 |---|---|---|---|
 | `<STORY_ID>` | string | Yes | The story's id |
+| `mastering` | object | No | `character` and `loudness`, as in [Master a sound](./API-SOUNDS.md#master-a-sound). Masters the mix as well |
+
+With `mastering`, the job makes two sounds: the master, then the plain mix it
+was made from.
 
 This request exports a story:
 
@@ -305,7 +310,7 @@ curl -X POST -H 'X-Soundbox: 1' \
 ```
 
 A successful response is `202 Accepted` with the job's id. The finished job's
-`result` holds `sounds`, the new sound's id, and `story_id`:
+`result` holds `sounds`, the new sounds' ids, and `story_id`:
 
 ```json
 {
@@ -316,3 +321,40 @@ A successful response is `202 Accepted` with the job's id. The finished job's
 | Status | Cause |
 |---|---|
 | `400` | No story has this id. The body has `detail` and [`failure`](./API-ERRORS.md#failure-object) |
+
+## Export captions
+
+`GET /api/stories/<STORY_ID>/captions`
+
+Returns the story's spoken lines as a caption file, timed to its export. Clips
+and lanes the export leaves out are left out here, and so are clips with no
+text. Cue times are estimated from each line's length and text. For what a split
+clip does, see [Export captions](./STUDIO-EXPORT.md#export-captions).
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `<STORY_ID>` | string | Yes | The story's id |
+| `?format` | string | No | `srt` or `vtt`. Default `srt` |
+| `?speakers` | boolean | No | Put speaker names in the text. Default `true` |
+
+This request saves a story's captions as WebVTT:
+
+```bash
+curl -o captions.vtt \
+  "http://127.0.0.1:17494/api/stories/<STORY_ID>/captions?format=vtt"
+```
+
+A successful response is `200 OK` with the file as an attachment:
+
+```text
+WEBVTT
+
+00:00:01.000 --> 00:00:05.000
+Guard: Who goes there?
+```
+
+| Status | Cause |
+|---|---|
+| `400` | No spoken line in the story is heard |
+| `404` | No story has this id |
+| `422` | `format` or `speakers` is not one of the accepted values |

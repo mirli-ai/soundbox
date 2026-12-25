@@ -15,6 +15,13 @@ import { z } from "zod";
 
 import { DEVICE_KINDS, MAX_DEVICES_PER_TRACK, type DeviceSpec } from "./devices.js";
 import type { ModelParam } from "./models/params.js";
+import {
+  importedAttributesSchema,
+  importedTagsSchema,
+  voiceAttributesSchema,
+  voiceTagsSchema,
+  type VoiceAttributes,
+} from "./voices/attributes.js";
 
 export type { ModelParam, ParamGroup, ParamType } from "./models/params.js";
 
@@ -214,6 +221,8 @@ export interface ModelInfo {
   /** Built-in voice names this model ships (audio.cpp's `--voice-id`), or
    *  empty when the only way to pick a voice is a reference clip. */
   voice_ids: string[];
+  /** What is documented about those voices, by voice id (voices/attributes.ts). */
+  voice_attributes?: Record<string, VoiceAttributes>;
   /** True for a cloning/conversion-only family with no default voice at all
    *  (e.g. Chatterbox) — the UI must not offer a "Model default" choice for
    *  one of these, since there is nothing behind it. */
@@ -334,6 +343,10 @@ export interface Voice {
   /** Free-text note — accent, age, character, wherever the clip came from.
    *  Also the description a generated avatar is drawn from. */
   notes?: string | null;
+  /** Free tags, in the order they were added. */
+  tags?: string[];
+  /** Structured fields the voice pickers filter by; null where unset. */
+  attributes?: VoiceAttributes;
   /** Served URL of a generated avatar (`/artwork/<file>.png`), or null. */
   artwork?: string | null;
   /** How many library sounds were read in this voice — single-voice reads and
@@ -467,6 +480,7 @@ export interface Job {
     | "convert"
     | "segment"
     | "export"
+    | "master"
     | "selftest"
     | "transcribe"
     | "train_voice"
@@ -486,6 +500,35 @@ export interface Job {
   finished_at?: string | null;
   queue_position?: number | null;
   eta_s?: number | null;
+}
+
+/* ------------------------------------------------------------- mastering */
+
+export const MASTER_CHARACTERS = ["warm", "balanced", "bright"] as const;
+export type MasterCharacter = (typeof MASTER_CHARACTERS)[number];
+export const MASTER_LOUDNESS = ["low", "medium", "high"] as const;
+export type MasterLoudness = (typeof MASTER_LOUDNESS)[number];
+
+export const masterSettingsSchema = z.object({
+  character: z.enum(MASTER_CHARACTERS).default("balanced"),
+  loudness: z.enum(MASTER_LOUDNESS).default("medium"),
+});
+export type MasterSettings = z.infer<typeof masterSettingsSchema>;
+
+/** `POST /api/stories/:id/export`: `mastering` also masters the mix. */
+export const storyExportSchema = z.object({ mastering: masterSettingsSchema.nullish() });
+
+/** What a master was made with, and what it measures. */
+export interface SoundMastering extends MasterSettings {
+  target_lufs: number;
+  /** Integrated loudness, LUFS. */
+  lufs: number;
+  /** True peak, dBTP. */
+  true_peak_db: number;
+  /** Loudness range, LU. Null under 3 seconds. */
+  loudness_range: number | null;
+  /** Integrated loudness of the original, for a level-matched comparison. */
+  source_lufs: number;
 }
 
 export interface Sound {
@@ -518,6 +561,8 @@ export interface Sound {
   source: Source;
   client?: string | null;
   parent_id?: string | null;
+  /** Shared by the stems one split wrote; null for anything else. */
+  split_id?: string | null;
   /** Served URL of generated cover art (`/artwork/<file>.png`), or null when
    *  none has been made. Only music sounds get one in the app, but nothing
    *  here restricts it — the restriction is a product decision, not a shape. */
@@ -531,6 +576,9 @@ export interface Sound {
    *  blown-out or off-level renders. Null for sounds made before the check
    *  existed, and for imports, stems, splits and mixes, which are not checked. */
   qa?: AudioQa | null;
+  /** Set on a master: its presets and measured levels. `parent_id` is the
+   *  original. */
+  mastering?: SoundMastering | null;
   /** Where it repeats, in seconds from its start: `end_s` is where playback
    *  jumps back to `start_s`. Null for a sound that is not a loop. The WAV
    *  carries the same points (audio/smpl.ts). */
@@ -696,6 +744,25 @@ export const stemSelectionSchema = z.object({
 });
 
 export type StemSelectionRequest = z.infer<typeof stemSelectionSchema>;
+
+/** One stem in a balance: its fader, mute and solo, on the same scale as a
+ *  studio track's. See `stem-mix.ts`. */
+export const stemLevelSchema = z.object({
+  sound_id: z.string().min(1),
+  gain_db: z.number().min(-40).max(24).default(0),
+  muted: z.boolean().default(false),
+  soloed: z.boolean().default(false),
+});
+
+export type StemLevel = z.infer<typeof stemLevelSchema>;
+
+const stemLevels = z
+  .array(stemLevelSchema)
+  .min(1)
+  .max(32)
+  .refine((levels) => new Set(levels.map((l) => l.sound_id)).size === levels.length, "A stem is listed twice");
+
+export const stemMixSchema = z.object({ stems: stemLevels });
 
 export const generateRequestSchema = z.object({
   model: z.string(),
@@ -944,6 +1011,8 @@ export const voiceCreateSchema = z.object({
    *  nullish here so a clone saved before the tie still validates. */
   model_id: z.string().nullish(),
   notes: z.string().max(2000).nullish(),
+  tags: voiceTagsSchema.optional(),
+  attributes: voiceAttributesSchema.optional(),
   /** clone only: id of a library sound to use as the reference clip, as an
    *  alternative to uploading one. Lets a generated read become a voice. */
   source_sound_id: z.string().nullish(),
@@ -1017,6 +1086,9 @@ export const voiceExportSchema = z.object({
     voice_id: z.string().max(120).nullish(),
     model_id: z.string().nullish(),
     notes: z.string().max(2000).nullish(),
+    // Absent from files saved before voices carried them.
+    tags: importedTagsSchema.catch(null),
+    attributes: importedAttributesSchema.catch(null),
   }),
   samples: z
     .array(z.object({
@@ -1033,6 +1105,10 @@ export type VoiceExport = z.infer<typeof voiceExportSchema>;
 export const voicePatchSchema = z.object({
   name: z.string().min(1).max(120).optional(),
   notes: z.string().max(2000).nullish(),
+  /** Replaces the whole list. */
+  tags: voiceTagsSchema.optional(),
+  /** Only the fields given change; null clears one. */
+  attributes: voiceAttributesSchema.optional(),
   /** The model a clone reads on; null unpins it (the first ready model then
    *  reads it, as for a clone saved before voices carried one). A built-in
    *  voice belongs to its model and can't be moved. */
@@ -1304,6 +1380,9 @@ export const storyFromSoundSchema = z.object({
   model: z.string().nullish(),
   /** Which stems get a lane. Omit for all of them. */
   stems: stemSelectionSchema.nullish(),
+  /** Stems that already exist, one lane each with this fader, mute and solo.
+   *  Nothing is separated, and `stems` and `model` are ignored. */
+  levels: stemLevels.nullish(),
 });
 
 export const segmentSplitSchema = z.object({

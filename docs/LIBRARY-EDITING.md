@@ -26,6 +26,35 @@ Every edit saves a new version and leaves the original in your library.
 | **EQ** | Whole clip | Cuts rumble below a frequency, or hiss above one. |
 | **Pitch & speed** | Whole clip | Shifts the pitch without changing the length, or the speed without changing the pitch. |
 
+## Master a song
+
+Mastering sets the tone, dynamics, stereo width and loudness of a finished mix. The master is a new sound; the
+original is not changed.
+
+1. Click **⋯** on the sound and select **Master…**.
+2. Select a character and a loudness level.
+3. Click **Master**. When it is done, the dialog shows the master beside the original.
+4. Click the play icon, and then switch between **Original** and **Master**. Both play at the same loudness.
+
+| Character | What it does |
+| --- | --- |
+| **Warm** | Fuller lows, softer highs, firmer compression. |
+| **Balanced** | Light compression and a little width, with the tone left close to the mix. |
+| **Bright** | More top end, a wider image and slightly leaner lows. |
+
+| Loudness | Target |
+| --- | --- |
+| **Low** | -16 LUFS |
+| **Medium** | -14 LUFS |
+| **High** | -11 LUFS |
+
+Every master keeps its true peak at or below -1 dBTP. A very peaky sound, such as a few isolated clicks, can land
+under its target, because the limiter stops at that ceiling. The master's page shows the measured integrated
+loudness, true peak and loudness range, and the same comparison. Silence and clips under 0.4 seconds can't be
+mastered.
+
+To master a studio project, see [Export the mix](./STUDIO-EXPORT.md).
+
 ## Set loop points
 
 Loop points mark the part of a sound that repeats: in the player bar with
@@ -61,7 +90,37 @@ original can be split, not a stem or an edited version.
 
 ![The Split into stems dialog with Vocals cleared and the choice between Scrap them and Keep as one](../site/public/docs/making/docs-making-stems.webp)
 
-The stems appear on the track's full page, with **Open stems in Studio**.
+The stems appear on the track's full page, under **Stems**.
+
+## Mix the stems
+
+1. On the track's full page, under **Stems**, click the play button. All the
+   stems play together.
+2. Set the balance while it plays. Each stem has a volume slider, **M** (mute)
+   and **S** (solo). While any stem is soloed, only soloed stems are heard.
+   Double-click a slider to put it back to 0 dB.
+3. Click **Save this mix**. The mix is a new sound, listed under **Versions**
+   on the track's page.
+
+A saved mix keeps the level you set. If it would clip, the whole mix is turned
+down by the same amount.
+
+To keep the stems themselves, click **Download stems** for a zip with one WAV
+per stem. Volume, mute and solo do not change these files.
+
+To carry on in the studio, click **Open stems in Studio**. Each stem gets its
+own track, with the volume, mute and solo you set.
+
+If you split a track more than once, **Stems** shows the latest split that
+covers the whole track: one that kept every stem, or merged the rest into one.
+Other stems are listed under **Versions**, including those from a later split
+that threw some away. Stems split before Mirli kept
+their original levels were each evened to the same loudness, so quiet parts
+play too loud. Split the track again to fix that.
+
+Long tracks are heavy. Playing loads every stem into memory, about 110 MB per
+stem for each 5 minutes of stereo. **Save this mix** can take a minute or more
+for a track of a few minutes, and Mirli answers nothing else until it is done.
 
 ## What's next
 

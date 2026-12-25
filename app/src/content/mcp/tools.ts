@@ -193,6 +193,19 @@ export const MCP_TOOLS: McpToolDoc[] = [
     ],
   },
   {
+    name: "mirli.master",
+    title: "Master a song",
+    blurb:
+      "Masters a song or mix from a character and a loudness level, saved as a new sound with its integrated loudness, true peak and loudness range. The true peak never goes above -1 dBTP.",
+    group: "sounds",
+    slow: true,
+    args: [
+      { name: "sound_id", type: "string", required: true },
+      { name: "character", type: '"warm" | "balanced" | "bright"', note: "Default balanced." },
+      { name: "loudness", type: '"low" | "medium" | "high"', note: "−16, −14 or −11 LUFS. Default medium." },
+    ],
+  },
+  {
     name: "mirli.repair_sound",
     title: "Repair clipping and clicks",
     blurb:
@@ -256,7 +269,14 @@ export const MCP_TOOLS: McpToolDoc[] = [
     blurb:
       "The voices a script can be read in. Call it before writing one, so lines can be cast to real voice ids.",
     group: "voices",
-    args: [],
+    args: [
+      { name: "gender", type: "string", note: "female, male or neutral." },
+      { name: "age", type: "string", note: "child, teen, young_adult, middle_aged or senior." },
+      { name: "accent", type: "string", note: "Such as British. Case is ignored." },
+      { name: "language", type: "string", note: "A language code, such as en." },
+      { name: "use_case", type: "string", note: "Such as narration, characters or assistant." },
+      { name: "tag", type: "string", note: "One free tag." },
+    ],
   },
   {
     name: "mirli.speak",
@@ -408,7 +428,12 @@ export const MCP_TOOLS: McpToolDoc[] = [
       "Mixes the whole arrangement to one sound, honouring where each clip sits, its trim, its gain, and whether it is muted.",
     group: "stories",
     slow: true,
-    args: [{ name: "story_id", type: "string", required: true }],
+    args: [
+      { name: "story_id", type: "string", required: true },
+      { name: "mastering", type: "object", note: "`character` and `loudness`, as in master. Masters the mix too." },
+      { name: "captions", type: '"srt" | "vtt"', note: "Also returns the spoken lines as captions in this format." },
+      { name: "speaker_names", type: "boolean", note: "Speaker names in the captions. Default true." },
+    ],
   },
 
   /* -------------------------------------------------------- arrangement */

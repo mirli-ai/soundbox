@@ -48,6 +48,7 @@ import { hostnameOf, isListedHost } from "./origins.js";
 import { registerMcp, type McpToolsProvider } from "./routes/mcp.js";
 import { registerHistory } from "./routes/history.js";
 import { registerSessions } from "./routes/sessions.js";
+import { registerStemMix } from "./routes/stem-mix.js";
 import { registerStories } from "./routes/stories.js";
 import { registerProfiles } from "./routes/profiles.js";
 import { registerSettings } from "./routes/settings.js";
@@ -267,6 +268,7 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
   // /v1/audio/speech and friends, for clients with an OpenAI base URL setting.
   registerOpenAi(app, svc);
   registerSounds(app, svc);
+  registerStemMix(app, svc);
   registerSoundExport(app, svc);
   registerVoices(app, svc);
   // Singing is pulled from releases until it is ready: the

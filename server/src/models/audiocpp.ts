@@ -61,6 +61,7 @@ import { explainEspeakFailure, withEspeakEnv } from "./espeak.js";
 import { paramsFor } from "./params.js";
 import type { SpeakOptions, StreamChunk } from "./types.js";
 import { envVar } from "../env.js";
+import { presetAttributesFor } from "../voices/attributes.js";
 
 const log = getLogger("mirli.audiocpp");
 
@@ -1117,6 +1118,7 @@ export class AudioCppModel {
       params: paramsFor(s.family),
       task: s.task,
       voice_ids: [...s.voice_ids],
+      voice_attributes: presetAttributesFor(s.id, s.voice_ids),
       requires_voice_reference: s.requires_voice_reference,
       vc_controls: s.vc_controls ? { ...s.vc_controls } : null,
       category: s.category,

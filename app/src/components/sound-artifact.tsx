@@ -14,16 +14,19 @@
  * does not.
  */
 
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ExternalLinkIcon } from "@/lib/icons";
 
+import { MasterCompare } from "@/components/master-compare";
 import { SoundEditor } from "@/components/sound-editor";
-import { StemGroup } from "@/components/stem-group";
+import { StemMixer } from "@/components/stem-mixer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatBytes, formatDuration, formatHz, formatRelative } from "@/lib/format";
+import { useCan, useModels, useSounds } from "@/lib/queries";
+import { currentStems, separatorIds, type StemLevels } from "@/lib/stems";
 import { formatLoop } from "@/lib/loops";
-import { useModels } from "@/lib/queries";
 import type { Sound } from "@/lib/api";
 
 function Fact({ label, value }: { label: string; value: React.ReactNode }) {
@@ -33,6 +36,29 @@ function Fact({ label, value }: { label: string; value: React.ReactNode }) {
       <dt className="text-muted-foreground shrink-0">{label}</dt>
       <dd className="min-w-0 truncate text-right font-medium tabular-nums">{value}</dd>
     </div>
+  );
+}
+
+function Stems({ sound }: { sound: Sound }) {
+  const { data: models } = useModels();
+  const { data: children } = useSounds({ parent_id: sound.id, limit: 64 });
+  const can = useCan();
+  const [levels, setLevels] = useState<StemLevels>({});
+  const stems = useMemo(() => {
+    const separators = separatorIds(models);
+    return currentStems((children?.items ?? []).filter((s) => separators.has(s.model) && !s.mastering));
+  }, [children, models]);
+  if (stems.length === 0) return null;
+  return (
+    <StemMixer
+      key={stems.map((s) => s.id).join()}
+      source={sound}
+      stems={stems}
+      levels={levels}
+      onLevelsChange={setLevels}
+      canSave={!can.browser_only}
+      className="mt-3"
+    />
   );
 }
 
@@ -57,7 +83,9 @@ export function SoundArtifact({ sound }: { sound: Sound | null }) {
           were made. */}
       <SoundEditor key={sound.id} sound={sound} />
 
-      <StemGroup sourceId={sound.id} className="mt-3" />
+      <MasterCompare sound={sound} className="mt-3" />
+
+      <Stems key={`stems-${sound.id}`} sound={sound} />
 
       <div className="mt-4 flex items-center gap-2">
         <h3 className="text-sm font-medium">Generation details</h3>
