@@ -39,8 +39,8 @@ const download: Messages["download"] = {
     video:
       "30 秒看懂 Mirli：输入提示词，听到音效、音乐和语音，切换模型",
     stars: "GitHub 星标",
-    downloads: "安装包下载量",
-    latestDownloads: "最新版本 {count} 次",
+    downloads: "安装包总下载量",
+    latestDownloads: "{version}：{count} 次",
     forks: "Fork",
     inside: {
       app: "<title>桌面应用</title> <rest>及其本地服务器。任何数据都不会离开你的电脑。</rest>",

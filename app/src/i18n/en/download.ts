@@ -54,8 +54,8 @@ export default {
     video:
       "Mirli in thirty seconds: type a prompt, hear sound effects, music and voices, switch models",
     stars: "GitHub stars",
-    downloads: "Installer downloads",
-    latestDownloads: "{count} of the latest release",
+    downloads: "Total installer downloads",
+    latestDownloads: "{count} for {version}",
     forks: "Forks",
     /** What is in the installer, by id: `<title>` is set in bold, `<rest>` muted. */
     inside: {

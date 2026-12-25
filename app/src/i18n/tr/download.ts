@@ -39,8 +39,8 @@ const download: Messages["download"] = {
     video:
       "Otuz saniyede Mirli: bir istem yazın, ses efektlerini, müziği ve sesleri dinleyin, model değiştirin",
     stars: "GitHub yıldızı",
-    downloads: "Yükleyici indirmeleri",
-    latestDownloads: "En son sürümden: {count}",
+    downloads: "Toplam yükleyici indirmesi",
+    latestDownloads: "{version} için {count}",
     forks: "Fork",
     inside: {
       app: "<title>Masaüstü uygulaması</title> <rest>ve yerel sunucusu. Bilgisayarınızdan hiçbir şey dışarı çıkmaz.</rest>",

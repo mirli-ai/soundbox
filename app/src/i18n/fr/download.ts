@@ -39,8 +39,8 @@ const download: Messages["download"] = {
     video:
       "Mirli en trente secondes : tapez un prompt, écoutez des effets sonores, de la musique et des voix, changez de modèle",
     stars: "Étoiles GitHub",
-    downloads: "Téléchargements de l'installeur",
-    latestDownloads: "dont {count} pour la dernière version",
+    downloads: "Total des téléchargements de l'installeur",
+    latestDownloads: "{count} pour {version}",
     forks: "Forks",
     inside: {
       app: "<title>L'application de bureau</title> <rest>et son serveur local. Rien ne quitte votre machine.</rest>",

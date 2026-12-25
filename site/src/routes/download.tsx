@@ -728,8 +728,11 @@ export function DownloadPage() {
                 value={downloads}
                 label={t.proof.downloads}
                 note={
-                  thisRelease > 0
-                    ? fmt(t.proof.latestDownloads, { count: thisRelease.toLocaleString(tag) })
+                  release && thisRelease > 0
+                    ? fmt(t.proof.latestDownloads, {
+                        count: thisRelease.toLocaleString(tag),
+                        version: release.tag_name,
+                      })
                     : undefined
                 }
               />
