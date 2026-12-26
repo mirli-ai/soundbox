@@ -15,7 +15,8 @@ const { WaveFile } = wavefile;
  * decodeWav and writeWav read and write the common formats directly instead
  * of through wavefile, which took seconds per 30 s take. The direct paths
  * must give the same samples and the same bytes wavefile did, so every case
- * here is checked against wavefile itself.
+ * here is checked against wavefile itself. The one exception is 32-bit float
+ * under WAVE_FORMAT_EXTENSIBLE, which wavefile misreads.
  */
 
 const dir = mkdtempSync(join(tmpdir(), "soundbox-wav-io-"));
@@ -190,13 +191,15 @@ describe("decodeWav", () => {
     }
   }
 
+  // The wrapper changes the header only, so the samples have to be the plain
+  // file's. wavefile itself gets 32-bit float wrong: it reads it as integers.
   for (const depth of ["16", "24", "32", "32f", "64"]) {
-    it(`reads ${depth}-bit wrapped in WAVE_FORMAT_EXTENSIBLE`, () => {
-      const audio = noise(2, 777, 7);
-      const plain = wavefileAt(audio, 48000, depth);
-      const wrapped = asExtensible(plain);
-      expectSame(decodeWav(wrapped), decodeWithWavefile(wrapped));
-    });
+    for (const channels of [1, 2, 6]) {
+      it(`reads ${depth}-bit, ${channels} ch wrapped in WAVE_FORMAT_EXTENSIBLE`, () => {
+        const plain = wavefileAt(noise(channels, 777, 7), 96000, depth);
+        expectSame(decodeWav(asExtensible(plain)), decodeWithWavefile(plain));
+      });
+    }
   }
 
   it("skips unknown chunks and their pad bytes", () => {
