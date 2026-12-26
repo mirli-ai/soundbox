@@ -57,6 +57,7 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- 32-bit float WAV files above 48 kHz or with more than two channels, as ffmpeg writes them, no longer load as noise.
 - Opening web.mirli.app takes you to the same browser library as the website’s Create link. Breadcrumbs now sit inside the page panel below the navigation.
 
 ## [0.11.0] - 2026-12-17
