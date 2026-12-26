@@ -684,6 +684,93 @@ export function computePeaks(audio: Audio, buckets = PEAK_BUCKETS): number[] {
 
 // -------------------------------------------------------------- file I/O
 
+// wavefile converts through per-sample generic code (parseInt, boxed arrays)
+// and takes about 10 s to read and 10 s to write a minute of 48 kHz stereo.
+// Below, it still parses the headers, and the samples are converted here with
+// the same arithmetic, so the audio and the bytes are the ones it gives.
+
+/** Bytes per sample of the depths read directly, by wavefile's name for them. */
+const DIRECT_WIDTHS: Record<string, number> = { "8": 1, "16": 2, "24": 3, "32": 4, "32f": 4, "64": 8 };
+
+/**
+ * wavefile's float32 for a value that rounds to a power of two. It takes the
+ * exponent from a logarithm, and where that lands one short (2^-29, or a
+ * 64-bit value just under 1) the result comes out one step high. Inaudible,
+ * and kept so a file still decodes to exactly the samples it always has.
+ * 8, 16 and 24-bit samples never hit it.
+ */
+function wavefilePower(v: number): number {
+  const a = Math.abs(v);
+  if (a === 0 || a === Infinity) return v;
+  if (a < 2 ** -126) return v < 0 ? -0 : 0;
+  const exp = Math.floor(Math.log(a) / Math.LN2);
+  if ((a / 2 ** exp) * 2 ** 23 < 2 ** 24 - 0.5) return v;
+  return Math.sign(v) * 2 ** (exp + 1) * (1 + 2 ** -23);
+}
+
+/**
+ * Convert the samples of a WAV whose headers wavefile has already parsed.
+ * Integers scale as wavefile does it: positive samples over 2^(n-1)-1, the
+ * rest over 2^(n-1). Null for anything it should convert itself: compressed
+ * and unusual depths, big-endian files, headers it will reject.
+ */
+function decodeSamples(wav: InstanceType<typeof WaveFile>): Audio | null {
+  const { numChannels: channels, sampleRate } = wav.fmt as { numChannels: number; sampleRate: number };
+  const width = DIRECT_WIDTHS[wav.bitDepth];
+  if (!width || wav.container === "RIFX" || !float32HeaderOk(channels, sampleRate)) return null;
+  // What the file holds of the data chunk, still as bytes.
+  const { samples: bytes } = wav.data as { samples: Uint8Array };
+  const step = width * channels;
+  const frames = Math.floor(bytes.length / step);
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+
+  return Array.from({ length: channels }, (_, c) => {
+    const out = new Float32Array(frames);
+    const bits = new Uint32Array(out.buffer);
+    const store = (i: number, v: number) => {
+      out[i] = v;
+      if ((bits[i] & 0x7fffff) === 0) out[i] = wavefilePower(v);
+    };
+    let p = c * width;
+    switch (wav.bitDepth) {
+      case "8": // unsigned around 128
+        for (let i = 0; i < frames; i++, p += step) {
+          const s = bytes[p] - 128;
+          out[i] = s > 0 ? s / 127 : s / 128;
+        }
+        break;
+      case "16":
+        for (let i = 0; i < frames; i++, p += step) {
+          const s = view.getInt16(p, true);
+          out[i] = s > 0 ? s / 32767 : s / 32768;
+        }
+        break;
+      case "24":
+        for (let i = 0; i < frames; i++, p += step) {
+          const s = ((bytes[p] << 8) | (bytes[p + 1] << 16) | (bytes[p + 2] << 24)) >> 8;
+          out[i] = s > 0 ? s / 8388607 : s / 8388608;
+        }
+        break;
+      case "32":
+        for (let i = 0; i < frames; i++, p += step) {
+          const s = view.getInt32(p, true);
+          store(i, s > 0 ? s / 2147483647 : s / 2147483648);
+        }
+        break;
+      case "32f":
+        for (let i = 0; i < frames; i++, p += step) store(i, view.getFloat32(p, true));
+        break;
+      default:
+        for (let i = 0; i < frames; i++, p += step) store(i, view.getFloat64(p, true));
+    }
+    return out;
+  });
+}
+
+/** The limits wavefile puts on a 32-bit float file, the form it converts through. */
+const float32HeaderOk = (channels: number, sampleRate: number): boolean =>
+  channels >= 1 && channels * 4 <= 0xffff && sampleRate >= 1 && channels * 4 * sampleRate <= 0xffffffff;
+
 /**
  * Decode WAV bytes to channels-first float32 in [-1, 1].
  *
@@ -694,6 +781,9 @@ export function computePeaks(audio: Audio, buckets = PEAK_BUCKETS): number[] {
 export function decodeWav(bytes: Buffer | Uint8Array): { audio: Audio; sampleRate: number } {
   const wav = new WaveFile();
   wav.fromBuffer(bytes instanceof Buffer ? bytes : Buffer.from(bytes));
+  const direct = decodeSamples(wav);
+  if (direct) return { audio: direct, sampleRate: (wav.fmt as { sampleRate: number }).sampleRate };
+
   // Ask wavefile for float samples so we get [-1, 1] regardless of the source
   // bit depth, the same guarantee soundfile's dtype="float32" gave us.
   wav.toBitDepth("32f");
@@ -712,9 +802,76 @@ export function readWav(path: string): { audio: Audio; sampleRate: number } {
   return decodeWav(readFileSync(path));
 }
 
-/** Write 24-bit PCM WAV. Returns the file size in bytes. */
-export function writeWav(path: string, audio: Audio, sampleRate: number): number {
-  mkdirSync(dirname(path), { recursive: true });
+/** dwChannelMask wavefile writes for WAVE_FORMAT_EXTENSIBLE. */
+const channelMask = (n: number): number =>
+  n === 1 ? 0x4 : n === 2 ? 0x3 : n === 4 ? 0x33 : n === 6 ? 0x3f : n === 8 ? 0x63f : 0;
+
+/**
+ * Float sample to a 24-bit integer exactly as wavefile's float-to-int path
+ * does it: scale by 2^23-1 above zero and 2^23 below, truncate with
+ * parseInt, clamp, and write NaN as 0. parseInt goes through the number's
+ * string form, which only differs from Math.trunc outside [1e-6, 1e21)
+ * (exponent notation, so 1e-7 becomes 1), and that rare case keeps parseInt
+ * to stay byte-identical.
+ */
+function to24(s: number): number {
+  if (s === 0) return 0;
+  const v = s > 0 ? s * 8388607 : s * 8388608;
+  const a = v < 0 ? -v : v;
+  let n = a >= 1e-6 && a < 1e21 ? Math.trunc(v) : parseInt(String(v), 10);
+  if (n !== n) return 0;
+  if (n > 8388607) n = 8388607;
+  else if (n < -8388608) n = -8388608;
+  return n;
+}
+
+/** The same bytes wavefile writes for 24-bit PCM, built directly. */
+function encodeWav24(audio: Audio, sampleRate: number): Buffer {
+  const channels = audio.length;
+  const frames = audio[0].length;
+  const blockAlign = channels * 3;
+  const dataSize = frames * blockAlign;
+  const extensible = channels > 2;
+  const fmtSize = extensible ? 40 : 16;
+  const header = 12 + 8 + fmtSize + 8;
+  const out = Buffer.alloc(header + dataSize);
+  out.write("RIFF", 0, "latin1");
+  out.writeUInt32LE(header - 8 + dataSize, 4);
+  out.write("WAVE", 8, "latin1");
+  out.write("fmt ", 12, "latin1");
+  out.writeUInt32LE(fmtSize, 16);
+  // wavefile writes the 40-byte extensible fmt above two channels but keeps
+  // format tag 1; readers take it as PCM, and the bytes stay what they were.
+  out.writeUInt16LE(1, 20);
+  out.writeUInt16LE(channels, 22);
+  out.writeUInt32LE(sampleRate, 24);
+  out.writeUInt32LE(sampleRate * blockAlign, 28);
+  out.writeUInt16LE(blockAlign, 32);
+  out.writeUInt16LE(24, 34);
+  if (extensible) {
+    out.writeUInt16LE(22, 36);
+    out.writeUInt16LE(24, 38);
+    out.writeUInt32LE(channelMask(channels), 40);
+    out.writeUInt16LE(1, 44);
+    // The rest of the KSDATAFORMAT_SUBTYPE_PCM GUID.
+    out.write("000000001000800000aa00389b71", 46, "hex");
+  }
+  out.write("data", header - 8, "latin1");
+  out.writeUInt32LE(dataSize, header - 4);
+  let p = header;
+  for (let i = 0; i < frames; i++) {
+    for (let c = 0; c < channels; c++, p += 3) {
+      const n = to24(audio[c][i]);
+      out[p] = n & 0xff;
+      out[p + 1] = (n >> 8) & 0xff;
+      out[p + 2] = (n >> 16) & 0xff;
+    }
+  }
+  return out;
+}
+
+/** The original wavefile writer, kept for shapes the direct path skips. */
+function encodeWav24Wavefile(audio: Audio, sampleRate: number): Uint8Array {
   const wav = new WaveFile();
   // Build at 32-bit float and convert: wavefile expects integer sample values
   // for integer bit depths, so letting it do the scaling is both simpler and
@@ -722,7 +879,17 @@ export function writeWav(path: string, audio: Audio, sampleRate: number): number
   const channels = audio.map((ch) => Array.from(ch));
   wav.fromScratch(audio.length, sampleRate, "32f", channels.length === 1 ? channels[0] : channels);
   wav.toBitDepth("24");
-  writeFileSync(path, wav.toBuffer());
+  return wav.toBuffer();
+}
+
+/** Write 24-bit PCM WAV. Returns the file size in bytes. */
+export function writeWav(path: string, audio: Audio, sampleRate: number): number {
+  mkdirSync(dirname(path), { recursive: true });
+  const direct =
+    float32HeaderOk(audio.length, sampleRate) &&
+    Number.isInteger(sampleRate) &&
+    audio.every((ch) => ch.length === audio[0].length);
+  writeFileSync(path, direct ? encodeWav24(audio, sampleRate) : encodeWav24Wavefile(audio, sampleRate));
   return statSync(path).size;
 }
 
