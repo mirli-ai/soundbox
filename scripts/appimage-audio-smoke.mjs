@@ -24,7 +24,7 @@ if (!appImage) {
 }
 const mp3 = process.argv[3] ? readFileSync(process.argv[3]) : null;
 const PORT = 17494;
-const TIMEOUT_MS = 120_000;
+const TIMEOUT_MS = 60_000;
 
 /** One second of a 440 Hz tone, 16-bit mono WAV. */
 function tone() {
