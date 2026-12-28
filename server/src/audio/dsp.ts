@@ -772,6 +772,20 @@ const float32HeaderOk = (channels: number, sampleRate: number): boolean =>
   channels >= 1 && channels * 4 <= 0xffff && sampleRate >= 1 && channels * 4 * sampleRate <= 0xffffffff;
 
 /**
+ * wavefile only knows 32-bit float by format tag 3. A WAVE_FORMAT_EXTENSIBLE
+ * file (tag 0xFFFE) names its encoding in the subformat GUID instead, and
+ * wavefile takes it for 32-bit integers, which decodes to noise. ffmpeg writes
+ * float this way above 48 kHz or two channels. Little-endian files only:
+ * big-endian ones are converted by wavefile, which keeps its own type for them.
+ */
+function markExtensibleFloat(wav: InstanceType<typeof WaveFile>): void {
+  const { audioFormat, subformat } = wav.fmt as { audioFormat: number; subformat: number[] };
+  if (audioFormat === 0xfffe && subformat[0] === 3 && wav.bitDepth === "32" && wav.container === "RIFF") {
+    wav.bitDepth = "32f";
+  }
+}
+
+/**
  * Decode WAV bytes to channels-first float32 in [-1, 1].
  *
  * Split out from `readWav` because audio no longer only arrives as a file:
@@ -781,6 +795,7 @@ const float32HeaderOk = (channels: number, sampleRate: number): boolean =>
 export function decodeWav(bytes: Buffer | Uint8Array): { audio: Audio; sampleRate: number } {
   const wav = new WaveFile();
   wav.fromBuffer(bytes instanceof Buffer ? bytes : Buffer.from(bytes));
+  markExtensibleFloat(wav);
   const direct = decodeSamples(wav);
   if (direct) return { audio: direct, sampleRate: (wav.fmt as { sampleRate: number }).sampleRate };
 
