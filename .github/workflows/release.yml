@@ -94,6 +94,25 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev build-essential file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils
 
+      # WebKit plays every sound through GStreamer, and an AppImage sees only the
+      # plugins inside it: without them the window freezes on the first play
+      # (#369). bundleMediaFramework in tauri.conf.json copies in this folder.
+      # It is a chosen set because the default is every plugin on the runner.
+      # From the "bad" package WebKit needs only fakevideosink (debugutilsbad).
+      - name: Collect GStreamer plugins for the AppImage
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-pulseaudio gstreamer1.0-alsa
+          plugins="$RUNNER_TEMP/gst-plugins"
+          mkdir -p "$plugins"
+          dpkg -L libgstreamer1.0-0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-pulseaudio gstreamer1.0-alsa \
+            | grep -E '/gstreamer-1\.0/libgst[^/]*\.so$' | xargs cp -t "$plugins"
+          cp /usr/lib/x86_64-linux-gnu/gstreamer-1.0/libgstdebugutilsbad.so "$plugins"
+          for name in coreelements playback autodetect pulseaudio wavparse; do
+            test -f "$plugins/libgst$name.so"
+          done
+          echo "GSTREAMER_PLUGINS_DIR=$plugins" >> "$GITHUB_ENV"
+
       - run: npm ci
 
       # macOS signing and notarization, exported only when the secrets exist
@@ -265,6 +284,18 @@ jobs:
             src-tauri/target/${{ matrix.target }}/release/bundle/appimage/*.AppImage
             src-tauri/target/${{ matrix.target }}/release/bundle/deb/*.deb
           if-no-files-found: error
+
+      # Last, so a failing build is still there to download and look at.
+      - name: Check that the AppImage plays sound
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y xvfb pulseaudio pulseaudio-utils
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=smoke
+          pactl set-default-sink smoke
+          SMOKE_MONITOR=smoke.monitor xvfb-run -a node scripts/appimage-audio-smoke.mjs \
+            src-tauri/target/${{ matrix.target }}/release/bundle/appimage/*.AppImage \
+            site/public/sfx/heartbeat/heartbeat-breath-held-release.mp3
 
   # SHA256SUMS.txt for the installers, attached to the same draft once every
   # target has uploaded. It lists the files people download and run (.exe,
