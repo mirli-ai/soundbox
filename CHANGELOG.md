@@ -12,6 +12,10 @@ to follow [Semantic Versioning](https://semver.org/).
 
 - The Linux AppImage no longer freezes when you play a sound. The GStreamer plugins that play audio are now packed inside it. ([#369](https://github.com/mirli-ai/soundbox/issues/369))
 
+### Changed
+
+- **Includes everything in 0.11.0.** Calls from the Windows installer, Calls under **Tools**, and a picture for every tool are listed under [0.11.0](https://github.com/mirli-ai/soundbox/blob/v0.11.1/CHANGELOG.md#0110---2026-12-17).
+
 ## [0.11.0] - 2026-12-17
 
 ### Screens
