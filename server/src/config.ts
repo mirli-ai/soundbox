@@ -150,6 +150,11 @@ export interface SettingsData {
    */
   update_check: boolean;
   /**
+   * Let the desktop app install a newer version by itself at launch. Off by
+   * default: it otherwise only says one is out. Needs `update_check`.
+   */
+  auto_update: boolean;
+  /**
    * How this profile makes sounds. "full": models on this machine, plus any
    * from elsewhere the user added. "simple": only models that run elsewhere;
    * nothing to download, and the settings for running models here are hidden.
@@ -189,6 +194,7 @@ const DEFAULT_SETTINGS: SettingsData = {
   audio_endpoints: [],
   onboarded_at: null,
   update_check: true,
+  auto_update: false,
   setup: "full",
   setup_include_local: false,
 };
@@ -237,6 +243,7 @@ export interface PublicSettings {
   image_auto_artwork: boolean;
   onboarded_at: string | null;
   update_check: boolean;
+  auto_update: boolean;
   setup: SetupMode;
   setup_include_local: boolean;
 }
@@ -268,6 +275,7 @@ export class Settings {
   audio_endpoints: AudioEndpoint[] = [];
   onboarded_at: string | null = DEFAULT_SETTINGS.onboarded_at;
   update_check: boolean = DEFAULT_SETTINGS.update_check;
+  auto_update: boolean = DEFAULT_SETTINGS.auto_update;
   setup: SetupMode = DEFAULT_SETTINGS.setup;
   setup_include_local: boolean = DEFAULT_SETTINGS.setup_include_local;
 
@@ -323,6 +331,7 @@ export class Settings {
       image_auto_artwork: this.image_auto_artwork,
       onboarded_at: this.onboarded_at,
       update_check: this.update_check,
+      auto_update: this.auto_update,
       setup: this.setup,
       setup_include_local: this.setup_include_local,
     };
@@ -390,6 +399,7 @@ export class Settings {
       audio_endpoints: this.audio_endpoints,
       onboarded_at: this.onboarded_at,
       update_check: this.update_check,
+      auto_update: this.auto_update,
       setup: this.setup,
       setup_include_local: this.setup_include_local,
     };

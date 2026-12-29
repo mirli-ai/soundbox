@@ -32,6 +32,7 @@ The settings endpoints return this object, one per profile:
 | `image_auto_artwork` | boolean | Draw cover art after each music generation |
 | `otel_endpoint` | string | OpenTelemetry endpoint. `OTEL_EXPORTER_OTLP_ENDPOINT` takes precedence |
 | `update_check` | boolean | The daily update check. Default `true` |
+| `auto_update` | boolean | Let the desktop app install a newer version by itself at launch. Needs `update_check`. Default `false` |
 | `setup` | string | `full` or `simple` (only models that run elsewhere). Default `full` |
 | `setup_include_local` | boolean | On the simple setup, also offer models installed here |
 | `onboarded_at` | string or null | ISO 8601 time first-run setup was finished or skipped |
@@ -80,7 +81,7 @@ ignored; the rest are saved.
 
 | Name | Type | Required | Description |
 |---|---|---|---|
-| `output_format`, `trim_silence`, `auto_unload_minutes`, `device`, `audiocpp_mode`, `llm_mode`, `llm_model`, `llm_external_base_url`, `llm_external_model`, `image_mode`, `image_model`, `image_external_kind`, `image_external_base_url`, `image_external_model`, `image_auto_artwork`, `otel_endpoint`, `update_check`, `setup`, `setup_include_local` | As listed | No | See the [settings object](#settings-object) |
+| `output_format`, `trim_silence`, `auto_unload_minutes`, `device`, `audiocpp_mode`, `llm_mode`, `llm_model`, `llm_external_base_url`, `llm_external_model`, `image_mode`, `image_model`, `image_external_kind`, `image_external_base_url`, `image_external_model`, `image_auto_artwork`, `otel_endpoint`, `update_check`, `auto_update`, `setup`, `setup_include_local` | As listed | No | See the [settings object](#settings-object) |
 | `normalize_lufs` | number or null | No | `null` switches normalisation off |
 | `hf_token`, `llm_external_api_key`, `image_external_api_key` | string | No | Write-only: the response has `hf_token_set`, `llm_external_api_key_set` and `image_external_api_key_set` instead. `""` clears one |
 | `enabled_audiocpp_models` | string[] | No | Replaces the whole list: send every id that stays on |
