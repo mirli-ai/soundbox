@@ -6,6 +6,16 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-28
+
+### Fixed
+
+- The Linux AppImage no longer freezes when you play a sound. The GStreamer plugins that play audio are now packed inside it. ([#369](https://github.com/mirli-ai/soundbox/issues/369))
+
+### Changed
+
+- **Includes everything in 0.11.0.** Calls from the Windows installer, Calls under **Tools**, and a picture for every tool are listed under [0.11.0](https://github.com/mirli-ai/soundbox/blob/v0.11.1/CHANGELOG.md#0110---2026-12-17).
+
 ## [0.11.0] - 2026-12-17
 
 ### Screens
@@ -587,7 +597,8 @@ Initial public release, MIT-licensed. Everything below is new.
   `SOUNDBOX_ALLOWED_HOSTS`), and requires JSON or an `X-Soundbox` header on
   mutating API requests.
 
-[Unreleased]: https://github.com/mirli-ai/soundbox/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/mirli-ai/soundbox/compare/v0.11.1...HEAD
+[0.11.1]: https://github.com/mirli-ai/soundbox/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/mirli-ai/soundbox/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/mirli-ai/soundbox/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/mirli-ai/soundbox/compare/v0.8.0...v0.9.0
