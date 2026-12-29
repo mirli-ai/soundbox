@@ -18,22 +18,22 @@
     "build:site": "tsc -b && vite build --mode site --outDir ../site/dist/mini --emptyOutDir"
   },
   "dependencies": {
-    "@huggingface/tokenizers": "0.2.0",
-    "@tanstack/react-query": "^5.108.9",
+    "@huggingface/tokenizers": "0.3.0",
+    "@tanstack/react-query": "^5.108.10",
     "next-themes": "^0.4.6",
     "onnxruntime-web": "1.31.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7",
     "sonner": "^2.0.8",
-    "zustand": "^5.1.0",
+    "zustand": "^5.1.1",
     "mirli.js": "file:vendor/mirli.js-0.1.0-local.4.tgz"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.1",
+    "@vitejs/plugin-react": "^6.4.0",
     "sirv": "^3.0.2",
     "tailwindcss": "^4.3.3",
     "typescript": "^6.0.3",
