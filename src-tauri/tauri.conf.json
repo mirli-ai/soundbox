@@ -49,6 +49,11 @@
         "sidebarImage": "installer/sidebar.bmp"
       }
     },
+    "linux": {
+      "appimage": {
+        "bundleMediaFramework": true
+      }
+    },
     "longDescription": "Generate sound effects, music and voice locally from open-weight models. Includes an HTTP API and an MCP server so coding agents can generate audio directly."
   },
   "plugins": {
