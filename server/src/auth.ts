@@ -7,13 +7,15 @@
  * not enough, because anyone who can reach the port is a legitimate client as
  * far as they can tell. `MIRLI_API_TOKEN` closes that gap.
  *
- * With a token set, every request to `/api/`, `/v1/`, `/mcp`, `/files/` and
- * `/artwork/` must prove it knows the token, one of two ways:
+ * With a token set, every request to `/api/`, `/v1/`, `/elevenlabs/`, `/mcp`,
+ * `/files/` and `/artwork/` must prove it knows the token, one of these ways:
  *
  *   - `Authorization: Bearer <token>`, for scripts, MCP clients, the stdio
  *     bridge and another Mirli using this one as a custom endpoint. It is
  *     also where an OpenAI client puts its API key, so on the `/v1/` routes
  *     the token is the key.
+ *   - `xi-api-key: <token>`, on the `/elevenlabs/` routes only: it is where an
+ *     ElevenLabs client puts its key.
  *   - A session cookie, for the browser UI. The sign-in screen posts the token
  *     once to `/api/auth/login`, which sets an HttpOnly, SameSite=Strict
  *     cookie. A cookie is the only thing EventSource, `<audio src>` and plain
@@ -36,6 +38,8 @@ import { envVar } from "./env.js";
 
 export const TOKEN_ENV = "MIRLI_API_TOKEN";
 export const SESSION_COOKIE = "soundbox_session";
+/** Where the ElevenLabs-compatible routes live (routes/elevenlabs.ts). */
+export const ELEVENLABS_PREFIX = "/elevenlabs";
 /** Long enough that guessing it over the network is hopeless. */
 export const MIN_TOKEN_LENGTH = 16;
 const SESSION_MAX_AGE_S = 30 * 24 * 60 * 60;
@@ -64,7 +68,7 @@ export type FailureLimiter = (
 ) => Promise<{ isAllowed: true } | { isAllowed: false; remaining: number; ttlInSeconds: number }>;
 
 /** What a request offered as proof. */
-type Credential = "none" | "valid" | "wrong-bearer" | "wrong-cookie";
+type Credential = "none" | "valid" | "wrong-token" | "wrong-cookie";
 
 export class TokenError extends Error {}
 
@@ -100,6 +104,12 @@ function routedPath(url: string): string {
   }
 }
 
+/** Whether the router would send this URL to the ElevenLabs-compatible routes. */
+export function isElevenLabsPath(url: string): boolean {
+  const path = routedPath(url);
+  return path === ELEVENLABS_PREFIX || path.startsWith(`${ELEVENLABS_PREFIX}/`);
+}
+
 /** Paths that need the token when one is set. */
 export function isProtectedPath(url: string): boolean {
   const path = routedPath(url);
@@ -107,6 +117,7 @@ export function isProtectedPath(url: string): boolean {
     path.startsWith("/api/") ||
     path === "/v1" ||
     path.startsWith("/v1/") ||
+    isElevenLabsPath(url) ||
     path === "/mcp" ||
     path.startsWith("/mcp/") ||
     path.startsWith("/files/") ||
@@ -154,7 +165,11 @@ export class AccessGuard {
   private credential(request: FastifyRequest): Credential {
     const auth = request.headers.authorization;
     if (auth?.toLowerCase().startsWith("bearer ")) {
-      return sameSecret(auth.slice(7).trim(), this.token) ? "valid" : "wrong-bearer";
+      return sameSecret(auth.slice(7).trim(), this.token) ? "valid" : "wrong-token";
+    }
+    const key = request.headers["xi-api-key"];
+    if (typeof key === "string" && key.trim() && isElevenLabsPath(request.url)) {
+      return sameSecret(key.trim(), this.token) ? "valid" : "wrong-token";
     }
     const cookie = readCookie(request.headers.cookie, SESSION_COOKIE);
     if (cookie === null) return "none";
@@ -214,7 +229,7 @@ export class AccessGuard {
     const locked = await this.lockedOut(request, reply);
     if (locked) return locked;
     const credential = this.credential(request);
-    if (credential === "wrong-bearer" || credential === "wrong-cookie") await this.recordFailure(request);
+    if (credential === "wrong-token" || credential === "wrong-cookie") await this.recordFailure(request);
     return reply.send({ required: true, signed_in: credential === "valid" });
   }
 
