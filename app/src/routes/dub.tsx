@@ -136,13 +136,23 @@ function LineText({
   value,
   disabled,
   onSave,
+  onDrop,
 }: {
   label: string;
   value: string;
   disabled: boolean;
   onSave: (text: string) => void;
+  /** The box is gone, and an edit that was never stored went with it. */
+  onDrop: () => void;
 }) {
   const [text, setText] = useState(value);
+  // Not `value`: after a failed save, going back to the old text is a change too.
+  const sent = useRef(value);
+  const drop = useRef(onDrop);
+  useEffect(() => {
+    drop.current = onDrop;
+  });
+  useEffect(() => () => drop.current(), []);
   return (
     <Textarea
       aria-label={label}
@@ -153,7 +163,9 @@ function LineText({
       onChange={(e) => setText(e.target.value)}
       onBlur={() => {
         const next = text.trim();
-        if (next !== value) onSave(next);
+        if (next === sent.current) return;
+        sent.current = next;
+        onSave(next);
       }}
     />
   );
@@ -164,6 +176,7 @@ function LineRow({
   busy,
   onPlay,
   onSave,
+  onDrop,
   onTranslate,
   onSpeak,
   canSpeak,
@@ -171,7 +184,8 @@ function LineRow({
   line: DubLine;
   busy: boolean;
   onPlay: () => void;
-  onSave: (patch: { source?: string; target?: string }) => void;
+  onSave: (field: "source" | "target", text: string) => void;
+  onDrop: (field: "source" | "target") => void;
   onTranslate: () => void;
   onSpeak: () => void;
   canSpeak: boolean;
@@ -222,9 +236,17 @@ function LineRow({
           label={`English at ${at}`}
           value={line.source}
           disabled={busy}
-          onSave={(source) => source && onSave({ source })}
+          onSave={(text) => text && onSave("source", text)}
+          onDrop={() => onDrop("source")}
         />
-        <LineText key={`es ${line.target}`} label={`Spanish at ${at}`} value={line.target} disabled={busy} onSave={(target) => onSave({ target })} />
+        <LineText
+          key={`es ${line.target}`}
+          label={`Spanish at ${at}`}
+          value={line.target}
+          disabled={busy}
+          onSave={(text) => onSave("target", text)}
+          onDrop={() => onDrop("target")}
+        />
       </div>
     </li>
   );
@@ -270,20 +292,26 @@ export function DubPage() {
     void query.refetch();
   };
   // Shown before the save counts as done, so what waits for it sees the result.
-  const keep = (change: () => Promise<Dub>) => saves.add(async () => void put(await change()));
+  const keep = (change: () => Promise<Dub>, key?: string) => saves.add(async () => void put(await change()), key);
+  const saved = async () => {
+    if (!(await saves.settled())) throw new Error("Your last change isn't saved. Try again.");
+  };
   const update = useMutation({
     mutationFn: (patch: { voice_id?: string | null; consent?: boolean }) =>
       keep(() => dubApi.update(id, patch)),
     onError: fail,
   });
   const saveLine = useMutation({
-    mutationFn: (v: { line: string; patch: { source?: string; target?: string } }) =>
-      keep(() => dubApi.updateLine(id, v.line, v.patch)),
+    mutationFn: (v: { line: string; field: "source" | "target"; text: string }) =>
+      keep(() => dubApi.updateLine(id, v.line, { [v.field]: v.text }), `${v.line} ${v.field}`),
     onError: fail,
   });
   const run = useMutation({
     // The click that starts a job also leaves the text box, which saves it.
-    mutationFn: async (start: () => Promise<JobRef | null>) => ((await saves.settled()) ? await start() : null),
+    mutationFn: async (start: () => Promise<JobRef | null>) => {
+      await saved();
+      return await start();
+    },
     onSuccess: (ref) => {
       if (!ref) return;
       setStarted(ref.job_id);
@@ -293,7 +321,7 @@ export function DubPage() {
   });
   const save = useMutation({
     mutationFn: async (kind: "mp4" | "srt") => {
-      if (!(await saves.settled())) return;
+      await saved();
       const current = qc.getQueryData<Dub>(key) ?? dub!;
       const stem = `${current.name.replace(/[\\/:*?"<>|]+/g, "").trim() || "dub"} (Spanish)`;
       if (kind === "srt") {
@@ -322,8 +350,11 @@ export function DubPage() {
   const untranslated = dub.lines.filter((l) => l.translation_stale);
   const locked = busy || run.isPending;
   // An English line saved by this very click needs translating first.
-  const speakAll = async () =>
-    qc.getQueryData<Dub>(key)?.lines.some((l) => l.translation_stale) ? null : await dubApi.speak(id);
+  const speakAll = async () => {
+    if (!qc.getQueryData<Dub>(key)?.lines.some((l) => l.translation_stale)) return await dubApi.speak(id);
+    toast("Translate the changed lines first.");
+    return null;
+  };
 
   return (
     <div className="grid w-full items-start gap-x-8 gap-y-6 lg:grid-cols-2">
@@ -435,7 +466,8 @@ export function DubPage() {
                 const place = side === "dub" ? line.place : null;
                 player.current?.play(place?.start_s ?? line.start_s, place?.end_s ?? line.end_s);
               }}
-              onSave={(patch) => saveLine.mutate({ line: line.id, patch })}
+              onSave={(field, text) => saveLine.mutate({ line: line.id, field, text })}
+              onDrop={(field) => saves.discard(`${line.id} ${field}`)}
               onTranslate={() => run.mutate(() => dubApi.translate(id, [line.id]))}
               onSpeak={() => run.mutate(() => dubApi.speak(id, [line.id]))}
             />

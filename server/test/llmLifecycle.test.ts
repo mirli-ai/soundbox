@@ -132,4 +132,28 @@ describe("stopping a model that is still starting", () => {
     expect(started).toHaveLength(1);
     expect(started[0]!.exitCode !== null || started[0]!.signalCode !== null).toBe(true);
   });
+
+  it("starts nothing when a shutdown comes while one model makes way for another", async () => {
+    const started: ChildProcess[] = [];
+    // Healthy at once, on the port it was given.
+    const healthy = `require("http").createServer((q, r) => r.end("ok")).listen(+process.argv[process.argv.indexOf("--port") + 1], "127.0.0.1")`;
+    const fake = ((_bin: string, args: string[], opts: object) => {
+      const proc = spawn(process.execPath, ["-e", healthy, "--", ...args], opts);
+      started.push(proc);
+      return proc;
+    }) as unknown as typeof spawn;
+    const runtime = new LlmRuntime(fake);
+    await runtime.ensureRunning("llama-server", "assistant.gguf");
+    const swap = expect(runtime.ensureRunning("llama-server", "translator.gguf")).rejects.toThrow(/stopped while/);
+    await runtime.stop();
+    await swap;
+    expect(started).toHaveLength(1);
+    expect(runtime.isRunning).toBe(false);
+
+    // An ordinary swap still works.
+    await runtime.ensureRunning("llama-server", "assistant.gguf");
+    await runtime.ensureRunning("llama-server", "translator.gguf");
+    expect(started).toHaveLength(3);
+    await runtime.stop();
+  });
 });

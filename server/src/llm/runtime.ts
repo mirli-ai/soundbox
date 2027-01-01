@@ -58,7 +58,10 @@ export class LlmRuntime {
       return { baseUrl: this.running.baseUrl };
     }
     if (this.running && this.running.modelPath !== modelPath) {
+      const stops = this.stops;
       await this.stop();
+      // Somebody else stopped it too, such as a shutdown: start nothing new.
+      if (this.stops !== stops + 1) throw new ModelError(INTERRUPTED);
     }
     if (this.starting) {
       const r = await this.starting;

@@ -337,8 +337,41 @@ describe("reading and writing the video", () => {
     void queue.add(slow("second", 1));
     expect(await queue.settled()).toBe(true);
     expect(log).toEqual(["first", "second"]);
-    await expect(queue.add(() => Promise.reject(new Error("offline")))).rejects.toThrow("offline");
+  });
+
+  it("tries an edit that is still on screen again, and refuses while it can't be stored", async () => {
+    const queue = createSaveQueue();
+    let online = false;
+    const stored: string[] = [];
+    const save = (text: string) => async () => {
+      if (!online) throw new Error("offline");
+      stored.push(text);
+    };
+    await expect(queue.add(save("one"), "line 1")).rejects.toThrow("offline");
     expect(await queue.settled()).toBe(false);
+    expect(await queue.settled()).toBe(false);
+    online = true;
+    // Another line saving does not hide that this one is missing.
+    await queue.add(save("two"), "line 2");
+    expect(await queue.settled()).toBe(true);
+    expect(stored).toEqual(["two", "one"]);
+
+    // A newer edit replaces the failed one, and a dropped one is forgotten.
+    online = false;
+    await queue.add(save("old"), "line 1").catch(() => {});
+    await queue.add(save("gone"), "line 2").catch(() => {});
+    online = true;
+    queue.discard("line 2");
+    await queue.add(save("new"), "line 1");
+    expect(await queue.settled()).toBe(true);
+    expect(stored).toEqual(["two", "one", "new"]);
+  });
+
+  it("refuses only the click that was waiting on a setting that failed", async () => {
+    const queue = createSaveQueue();
+    queue.add(() => Promise.reject(new Error("offline"))).catch(() => {});
+    expect(await queue.settled()).toBe(false);
+    // The switch shows the stored value again, so there is nothing to retry.
     expect(await queue.settled()).toBe(true);
   });
 });
