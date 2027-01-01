@@ -5,7 +5,7 @@
  * MCP tools call the same methods, which is why the two surfaces can't drift.
  */
 
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import { constants as fsConstants, existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { copyFile, mkdtemp, rename, rm, unlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -151,10 +151,13 @@ import type {
   TrainVoiceRequest,
   Voice,
   VoiceCreate,
+  VoiceDesignRequest,
+  VoiceDesignSave,
+  VoiceDesignTake,
   VoiceExport,
   VoicePatch,
 } from "./schemas.js";
-import { originLabel, trainVoiceRequestSchema } from "./schemas.js";
+import { originLabel, trainVoiceRequestSchema, voiceDesignRequestSchema } from "./schemas.js";
 import { emptyTrainedInfo } from "./db.js";
 import { detectPitch } from "./audio/pitch.js";
 import * as trainer from "./training/rvcTrainer.js";
@@ -174,6 +177,7 @@ import { UpdateChecker } from "./updateCheck.js";
 import { envVar } from "./env.js";
 import { InstrumentLibrary, instrumentManifest } from "./instruments/index.js";
 import { newVoiceLabels } from "./voices/attributes.js";
+import { DesignTakes, designRequest } from "./voices/design.js";
 import { seedStarterVoices } from "./voices/starters.js";
 
 const log = getLogger("mirli.service");
@@ -493,6 +497,9 @@ export class MirliService {
    *  Reads the models directory at call time, like everything under `paths`. */
   readonly instruments = new InstrumentLibrary(() => this.config.paths.models);
 
+  /** Takes of designed voices nobody has saved yet — see voices/design.ts. */
+  readonly designTakes = new DesignTakes(() => join(this.config.paths.cache, "voice-design"));
+
   /** The daily "is there a newer version?" question — see updateCheck.ts. */
   readonly updates: UpdateChecker;
 
@@ -531,6 +538,7 @@ export class MirliService {
   /** Start the background machinery. The Python took the event loop to bind
    *  its worker thread to; here the job worker is a plain async loop. */
   start(): void {
+    this.designTakes.clear(); // what a server that was killed left behind
     this.jobs.start();
     // Tests count voices from an empty library; test/starterVoices.test.ts
     // covers the seed itself.
@@ -555,6 +563,7 @@ export class MirliService {
 
   async close(): Promise<void> {
     this.jobs.stop();
+    this.designTakes.clear();
     this.updates.stop();
     this.telemetry.close();
     await this.models.unload();
@@ -3327,6 +3336,135 @@ export class MirliService {
     return filename === null ? null : resolve(this.config.paths.sounds, filename);
   }
 
+  /* ---------------------------------------------------------- voice design */
+
+  /** Queue takes of a voice that exists only as a description. */
+  async submitVoiceDesign(raw: VoiceDesignRequest): Promise<Job> {
+    const req = voiceDesignRequestSchema.parse(raw);
+    const modelId = req.model || (await this.pickDesigner());
+    const model = this.models.get(modelId);
+    const info = model.describe();
+    const design = info.voice_design;
+    if (!design) throw new ModelError(`${info.name} cannot make a voice from a description.`);
+    const text = req.text || design.sample_text;
+    const asked = designRequest(design.option, req.description, text);
+
+    const runner = async (handle: JobHandle): Promise<Record<string, unknown>> => {
+      if (!model.loaded) {
+        handle.phase("loading", `Loading ${info.name}`);
+        await this.models.load(modelId, (f, m) => handle.progress(f * 0.2, m, "loading"));
+      }
+      const listener = await this.qaListener();
+      const budget = { seconds: SPEECH_CHECK_BUDGET_S };
+      const takes: VoiceDesignTake[] = [];
+      let fault = "";
+      try {
+        for (let i = 0; i < req.count; i++) {
+          handle.checkCancelled();
+          this.models.touch();
+          const label = `Take ${i + 1} of ${req.count}`;
+          handle.phase("generating", label);
+          const pinned = req.seed !== null && req.seed !== undefined;
+          let seed = 0;
+          const spoken = await speakChecked(
+            () => {
+              seed = pinned ? req.seed! + i : randomInt(2 ** 31 - 1);
+              return model.speak(asked.text, {
+                seed,
+                requestOptions: asked.requestOptions,
+                progress: reporter(handle, 0.2 + (i / req.count) * 0.75, 0.75 / req.count, label),
+              });
+            },
+            pinned,
+            (f) => log.info(`${label} of a designed voice failed its check (${f.join("; ")}); making it again`),
+            listener ? (c) => this.listenTo(c, text, listener, budget) : undefined,
+          );
+          // A take with a fault would make a voice with that fault, and one
+          // that says other words would be saved with the wrong transcript.
+          let clip;
+          try {
+            if (spoken.faults.length) throw new ModelError(spoken.faults[0]!);
+            clip = this.prepareReferenceClip(spoken.clip, true);
+            // VoxCPM2's takes of one line came out 25 dB apart, so they are
+            // levelled like any render: the voice is judged, not the volume.
+            clip.audio = dsp.processAudio(clip.audio, clip.sampleRate, { trim: false });
+          } catch (exc) {
+            fault = exc instanceof Error ? exc.message : String(exc);
+            log.info(`${label} of a designed voice was dropped: ${fault}`);
+            continue;
+          }
+          const id = randomUUID();
+          const take: VoiceDesignTake = {
+            id,
+            file: `/api/voices/design/takes/${id}`,
+            model: modelId,
+            description: req.description,
+            text,
+            seed,
+            duration_s: round3(dsp.frameCount(clip.audio) / clip.sampleRate),
+          };
+          this.designTakes.add(take, clip);
+          takes.push(take);
+        }
+        handle.checkCancelled();
+      } catch (exc) {
+        for (const t of takes) this.designTakes.delete(t.id);
+        throw exc;
+      }
+      if (!takes.length) throw new ModelError(`No usable take: ${fault}`);
+      return { sounds: [], takes };
+    };
+    return this.jobs.submit("design", { ...req, model: modelId, text }, runner);
+  }
+
+  /** A ready model that designs voices, preferring the loaded one. */
+  private async pickDesigner(): Promise<string> {
+    const ready = (await this.readyTts()).filter((m) => m.voice_design);
+    const pick = ready.find((m) => m.status === "loaded") ?? ready[0];
+    if (!pick) {
+      throw new ModelError(
+        "No model that designs voices is installed. Download one, such as VoxCPM2, from the Models tab.",
+      );
+    }
+    return pick.id;
+  }
+
+  /** Installed text-to-speech models that don't bill per read. */
+  private async readyTts(): Promise<ModelInfo[]> {
+    return (await this.listModels()).filter(
+      (m) => m.task === "tts" && !m.metered && (m.status === "loaded" || m.status === "installed"),
+    );
+  }
+
+  /** Save a take as a clone voice. Null when the take is gone. */
+  async saveDesignedVoice(takeId: string, req: VoiceDesignSave): Promise<Voice | null> {
+    const found = this.designTakes.get(takeId);
+    if (found === null) return null;
+    const designer = this.models.get(found.model).describe();
+    let modelId = req.model_id ?? null;
+    if (!modelId && designer.supports.voice_reference) modelId = designer.id;
+    if (!modelId) {
+      // Qwen3 TTS VoiceDesign cannot clone; its own guide hands the clip to
+      // the Base model, so the same family comes first.
+      const cloners = (await this.readyTts()).filter((m) => m.supports.voice_reference);
+      modelId = (cloners.find((m) => m.family === designer.family) ?? cloners[0])?.id ?? null;
+      if (!modelId) {
+        throw new ModelError(
+          `${designer.name} cannot read from a clip, so the voice needs a cloning model too. Download one from the Models tab.`,
+        );
+      }
+    }
+    // Picking a model waits, and the take may have gone meanwhile.
+    const take = this.designTakes.get(takeId);
+    if (take === null) return null;
+    const voice = this.createVoice(
+      { name: req.name, kind: "clone", model_id: modelId, notes: take.description, reference_text: take.text },
+      dsp.readWav(take.path),
+    );
+    this.designTakes.delete(takeId);
+    return voice;
+  }
+
   /* ---------------------------------------------------------- trained voices */
 
   /** Swapped by the tests for a scripted fake; null runs real processes. */
@@ -4540,6 +4678,7 @@ export class MirliService {
     }
 
     const previous = this.config.profile;
+    this.designTakes.clear();
     this.db.close();
     this.config.useProfile(id);
     this.db = openDatabase(this.config.paths.db, false);

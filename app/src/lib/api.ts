@@ -196,6 +196,9 @@ export interface Model {
    *  (e.g. Chatterbox) — pickers must not offer a "Model default" choice for
    *  one of these. */
   requires_voice_reference?: boolean;
+  /** Set when this model makes a voice from a written description, with the
+   *  line its takes say by default. Absent from an older server. */
+  voice_design?: { sample_text: string } | null;
   /** "vc" models: what a conversion can be steered with. Null or absent for
    *  every other task, and on an older server. */
   vc_controls?: VcControls | null;
@@ -1438,7 +1441,28 @@ export type JobKind =
   | "train_voice"
   /** Setting up the voice trainer's Python environment. */
   | "install_trainer"
-  | "sing";
+  | "sing"
+  /** Takes of a voice from a written description. */
+  | "design";
+/** One unsaved take of a described voice, in a "design" job's `result.takes`. */
+export interface VoiceDesignTake {
+  id: string;
+  file: string;
+  model: string;
+  description: string;
+  text: string;
+  seed: number;
+  duration_s: number;
+}
+
+export interface VoiceDesignRequest {
+  model: string;
+  description: string;
+  /** What the takes say; null for the model's own sample line. */
+  text?: string | null;
+  count?: number;
+}
+
 /** What `POST /api/transcribe` answers. */
 export interface Transcription {
   text: string;
@@ -2128,6 +2152,12 @@ export interface MirliApi {
     tidy?: boolean,
     referenceText?: string | null,
   ): Promise<Voice>;
+  /** Takes of a voice from a written description, as a job. */
+  designVoice(req: VoiceDesignRequest): Promise<JobRef>;
+  /** Keep a take as a clone voice. `modelId` only matters when the model that
+   *  designed it cannot read from a clip. */
+  saveDesignTake(takeId: string, name: string, modelId?: string | null): Promise<Voice>;
+  deleteDesignTake(takeId: string): Promise<void>;
   /** Add a clip to a clone voice: a WAV from disk or the mic, or a library
    *  sound by id. Returns the voice with its new clip list. */
   addVoiceSample(
@@ -2746,6 +2776,18 @@ export const httpApi: MirliApi = {
         headers: { "Content-Type": "audio/wav" },
       },
     ),
+
+  designVoice: (req) =>
+    request<JobRef>("/api/voices/design", { method: "POST", body: JSON.stringify(req) }),
+
+  saveDesignTake: (takeId, name, modelId) =>
+    request<Voice>(`/api/voices/design/takes/${encodeURIComponent(takeId)}/save`, {
+      method: "POST",
+      body: JSON.stringify({ name, model_id: modelId ?? null }),
+    }),
+
+  deleteDesignTake: (takeId) =>
+    request<void>(`/api/voices/design/takes/${encodeURIComponent(takeId)}`, { method: "DELETE" }),
 
   transcribe: (source, language) =>
     "file" in source
