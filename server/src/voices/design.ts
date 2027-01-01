@@ -109,6 +109,11 @@ export class DesignTakes {
   sweep(): void {
     const t = this.now();
     for (const take of [...this.takes.values()]) if (take.expires_at <= t) this.delete(take.id);
+  }
+
+  /** Drop the oldest over the limit. Once a run is done, so one that fails or
+   *  is cancelled has not cost the takes already on the page. */
+  trim(): void {
     for (const id of [...this.takes.keys()].slice(0, Math.max(0, this.takes.size - MAX_TAKES))) this.delete(id);
   }
 

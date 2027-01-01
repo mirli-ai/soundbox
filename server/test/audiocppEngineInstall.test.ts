@@ -194,6 +194,24 @@ describe("downloading an audio.cpp model with no runtime", () => {
     expect(after.install_job_id).toBeNull();
   });
 
+  it("ends a stalled transfer when the job is cancelled, and doesn't call it a failure", async () => {
+    installed = true;
+    await open();
+    // No bytes and so no progress callback: only the signal can end it.
+    const weights = stubWeights().mockImplementation(
+      (_progress, signal) =>
+        new Promise<void>((_resolve, reject) => {
+          signal!.addEventListener("abort", () => reject(new DOMException("This operation was aborted", "AbortError")));
+        }),
+    );
+    const id = await post(`/api/models/${MODEL}/download`);
+    await vi.waitFor(() => expect(weights).toHaveBeenCalledTimes(1));
+    app!.soundbox.jobs.cancel(id);
+    const job = await settled(id);
+    expect(job.status).toBe("cancelled");
+    expect(JSON.stringify(await model())).not.toMatch(/aborted/);
+  });
+
   it("is refused with the download when downloads are switched off", async () => {
     vi.stubEnv("MIRLI_DISABLE", "downloads");
     await open();
