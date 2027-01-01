@@ -38,6 +38,7 @@ const KIND_LABEL: Record<string, string> = {
   convert: "Voice conversion",
   separate: "Stem separation",
   selftest: "Model self-test",
+  design: "Voice design",
 };
 
 function isActive(job: Job): boolean {
@@ -55,7 +56,7 @@ function isActive(job: Job): boolean {
  */
 function describe(job: Job): string {
   const req = job.request as Record<string, unknown>;
-  const direct = req.prompt ?? req.name;
+  const direct = req.prompt ?? req.name ?? (job.kind === "design" ? req.description : undefined);
   if (typeof direct === "string" && direct.trim()) return direct.trim();
 
   const lines = req.lines;
