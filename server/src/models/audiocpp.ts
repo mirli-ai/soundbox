@@ -53,6 +53,7 @@ import {
   type ModelSupports,
   type LicenseInfo,
   type VcControls,
+  type VoiceDesignSupport,
 } from "../schemas.js";
 import { BIN_ENV, binaryOverride, detectBackend, findBinary, isManagedPath, runtimeVersion } from "./audiocppBinary.js";
 import { describeVersion, meetsMinimum, normalizeVersion, type RuntimeVersion } from "./audiocppVersion.js";
@@ -62,6 +63,7 @@ import { paramsFor } from "./params.js";
 import type { SpeakOptions, StreamChunk } from "./types.js";
 import { envVar } from "../env.js";
 import { presetAttributesFor } from "../voices/attributes.js";
+import { DEFAULT_SAMPLE_TEXT } from "../voices/design.js";
 
 const log = getLogger("mirli.audiocpp");
 
@@ -263,6 +265,9 @@ export interface ModelSpec {
    * VoiceConversion" rather than falling back to any default, so this is data
    * worth catching before the subprocess runs, not just a nicety. */
   requires_voice_reference: boolean;
+  /** For a family that makes a voice from a written description, how it takes
+   *  one. Null for every other. See voices/design.ts for the sources. */
+  voice_design: VoiceDesignSupport | null;
   /** For a "vc" family: which request options steer a conversion (voice,
    *  pitch, strength). Null when nobody has mapped them; convert() then sends
    *  only the clip and the reference. See VcControls. */
@@ -358,6 +363,7 @@ interface RawEntry {
   cli_task?: string;
   voice_ids?: string[];
   requires_voice_reference?: boolean;
+  voice_design?: { option: string | null; sample_text?: string };
   vc_controls?: Partial<VcControls>;
   lyrics_required?: boolean;
   duration_option?: string;
@@ -460,6 +466,9 @@ function specReader(raw: RawCatalog, source: "builtin" | "custom") {
     cli_task: entry.cli_task ?? entry.task ?? "gen",
     voice_ids: [...(entry.voice_ids ?? [])],
     requires_voice_reference: entry.requires_voice_reference ?? false,
+    voice_design: entry.voice_design
+      ? { option: entry.voice_design.option ?? null, sample_text: entry.voice_design.sample_text ?? DEFAULT_SAMPLE_TEXT }
+      : null,
     vc_controls: entry.vc_controls ? vcControls(entry.vc_controls) : null,
     lyrics_required: entry.lyrics_required ?? false,
     duration_option: entry.duration_option ?? null,
@@ -1120,6 +1129,7 @@ export class AudioCppModel {
       voice_ids: [...s.voice_ids],
       voice_attributes: presetAttributesFor(s.id, s.voice_ids),
       requires_voice_reference: s.requires_voice_reference,
+      voice_design: s.voice_design ? { ...s.voice_design } : null,
       vc_controls: s.vc_controls ? { ...s.vc_controls } : null,
       category: s.category,
       max_duration_s: s.max_duration_s,
