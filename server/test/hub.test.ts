@@ -304,6 +304,22 @@ describe("downloading from a mirror", () => {
     expect(mirror.seen.some((s) => s.path.startsWith("/api/"))).toBe(false);
   });
 
+  it("stops an audio package's transfer, and its listing, when cancelled", async () => {
+    const pinned = new AudioCppModel(audioSpec(), dir, null, dir);
+    const custom = new AudioCppModel(audioSpec({ source: "custom" }), dir, null, dir);
+    for (const [model, host] of [[pinned, mirror], [custom, hf]] as const) {
+      model.hubEndpoint = env();
+      const stop = new AbortController();
+      // Never answers: only the signal can end the request.
+      host.handler = () => {
+        setTimeout(() => stop.abort(), 20);
+        return true;
+      };
+      await expect(model.download(undefined, stop.signal)).rejects.toThrow(/abort/i);
+      expect(host.seen).toHaveLength(1);
+    }
+  });
+
   it("takes an unpinned model's digests from huggingface.co, not the mirror", async () => {
     const model = new AudioCppModel(audioSpec({ source: "custom" }), dir, TOKEN, dir);
     model.hubEndpoint = env();

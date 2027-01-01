@@ -2,7 +2,7 @@
  * The website's Kokoro list (/voices/languages) against the catalog.
  */
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { CATALOG_EXTRA, MODELS } from "../src/models/audiocpp.js";
 import { KOKORO_LANGUAGES } from "../../app/src/content/voices/kokoro.js";
@@ -25,6 +25,22 @@ describe("searching the website's Kokoro voices", () => {
     expect(ids("french")).toEqual(["ff_siwis"]);
     expect(ids("mandarin")).toEqual(ids("chinese"));
     expect(ids("brazilian")).toEqual(["pf_dora", "pm_alex", "pm_santa"]);
+  });
+
+  it("finds English language names whatever the browser's language", async () => {
+    const Real = Intl.DisplayNames;
+    vi.stubGlobal("Intl", Object.assign(Object.create(Intl), {
+      DisplayNames: class extends Real {
+        constructor(locale: string[] | undefined, options: Intl.DisplayNamesOptions) {
+          super(locale ?? ["de"], options);
+        }
+      },
+    }));
+    vi.resetModules();
+    const german = await import("../../app/src/content/voices/kokoro-search.js");
+    vi.unstubAllGlobals();
+    expect([...german.searchKokoro("chinese", {}).ids].sort()).toEqual(ids("mandarin"));
+    expect([...german.searchKokoro("chinesisch", {}).ids].sort()).toEqual(ids("mandarin"));
   });
 
   it("does not find male in female, and takes words in any order", () => {

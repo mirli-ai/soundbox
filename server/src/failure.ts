@@ -138,8 +138,8 @@ const RULES: Rule[] = [
     title: "The download mirror refused the file",
     hint:
       "Mirli sends your Hugging Face token to huggingface.co only, so a gated model " +
-      "can't come from a mirror. Clear Download mirror in Settings to download it " +
-      "from Hugging Face. Nothing was written.",
+      "can't come from a mirror. To download it from Hugging Face, set Download " +
+      "mirror in Settings to https://huggingface.co. Nothing was written.",
     fixes: [FIX.mirror, FIX.models],
     terminal: true,
   },

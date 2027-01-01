@@ -1445,8 +1445,9 @@ export class AudioCppModel {
 
     progress?.(0.02, `Fetching ${this.spec.weights_glob.join(", ")} from ${this.spec.hf_repo}`);
     try {
-      await this.fetchWeights(hub, progress);
+      await this.fetchWeights(hub, progress, signal);
     } catch (exc) {
+      if (signal?.aborted) throw exc;
       if (exc instanceof ModelError || exc instanceof CancelledJob) throw exc;
       // A failure this side of the HTTP status (a stall, a cut-off transfer, no
       // room on the disk) already says what happened. `explainHfError` reads
@@ -1483,13 +1484,13 @@ export class AudioCppModel {
    * The GGUF repos are shared across every family audio.cpp supports; without
    * the pattern filter we'd pull tens of GB to run one model.
    */
-  private async fetchWeights(hub: Hub, progress?: ProgressFn): Promise<void> {
+  private async fetchWeights(hub: Hub, progress?: ProgressFn, signal?: AbortSignal): Promise<void> {
     const match = rglobMatcher(this.spec.weights_glob);
 
     const root = this.weightsDir();
     const listing = hub.mirror
-      ? await hub.verifiedFiles(this.spec.hf_repo, this.spec.source === "builtin")
-      : { revision: "main", files: await listHubFiles(this.spec.hf_repo, this.hfToken) };
+      ? await hub.verifiedFiles(this.spec.hf_repo, this.spec.source === "builtin", signal)
+      : { revision: "main", files: await listHubFiles(this.spec.hf_repo, this.hfToken, signal) };
     const listed: { file: HubFile; dest: string; size: number }[] = [];
     for (const file of listing.files) {
       if (match(file.path)) {
@@ -1543,6 +1544,7 @@ export class AudioCppModel {
       // attempt is continued rather than fetched again (see download.ts).
       await downloadToFile(url, dest, {
         ...hub.request(file),
+        signal,
         expectedBytes: size,
         checkResponse: (resp) => {
           hub.checkMirrorResponse(resp, file.path);

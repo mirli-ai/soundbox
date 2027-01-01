@@ -24,6 +24,8 @@ import { cn } from "@/lib/utils";
 import { BackLink } from "@/routes/voice-create";
 
 const TAKES = 3;
+/** The server keeps this many unsaved takes (server/src/voices/design.ts). */
+const MAX_TAKES = 30;
 
 function ModelPicker({
   label,
@@ -72,7 +74,7 @@ export function VoiceDesignPage() {
   const [line, setLine] = useState<string | null>(null);
   const [modelId, setModelId] = useState("");
   const [jobId, setJobId] = useState<string | null>(null);
-  const [takes, setTakes] = useState<(VoiceDesignTake & { label: string })[]>([]);
+  const [takes, setTakes] = useState<(VoiceDesignTake & { n: number })[]>([]);
   const [chosenId, setChosenId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [speakerId, setSpeakerId] = useState("");
@@ -90,8 +92,9 @@ export function VoiceDesignPage() {
     if (job?.status !== "done" || added.current === job.id) return;
     added.current = job.id;
     const made = (job.result?.takes ?? []) as VoiceDesignTake[];
-    const labelled = made.map((t) => ({ ...t, label: `Take ${++counted.current}` }));
-    setTakes((all) => [...labelled, ...all]);
+    const labelled = made.map((t) => ({ ...t, n: ++counted.current }));
+    const oldest = counted.current - MAX_TAKES;
+    setTakes((all) => [...labelled, ...all].filter((t) => t.n > oldest));
   }, [job]);
 
   // Leaving the page drops what was not saved.
@@ -119,15 +122,16 @@ export function VoiceDesignPage() {
 
   const generate = () =>
     model &&
-    design.mutate(
-      { model: model.id, description: description.trim(), text: text.trim() || null, count: TAKES },
-      {
-        onSuccess: ({ job_id }) => {
+    // A callback passed to mutate() is skipped once the page is left; this isn't.
+    void design
+      .mutateAsync({ model: model.id, description: description.trim(), text: text.trim() || null, count: TAKES })
+      .then(
+        ({ job_id }) => {
           if (left.current) void api.cancelJob(job_id).catch(() => {});
           else setJobId(job_id);
         },
-      },
-    );
+        () => {}, // the hook shows the error
+      );
 
   const keep = () =>
     chosen &&
@@ -214,7 +218,7 @@ export function VoiceDesignPage() {
                     checked={t.id === chosenId}
                     onChange={() => setChosenId(t.id)}
                   />
-                  <span className="shrink-0 text-sm font-medium">{t.label}</span>
+                  <span className="shrink-0 text-sm font-medium">{`Take ${t.n}`}</span>
                   <span
                     className="text-muted-foreground min-w-0 flex-1 truncate text-sm"
                     title={mixed ? t.description : undefined}
@@ -227,7 +231,7 @@ export function VoiceDesignPage() {
                   src={t.file}
                   controls
                   preload="metadata"
-                  aria-label={t.label}
+                  aria-label={`Take ${t.n}`}
                   className="h-8 w-full"
                   onPlay={(e) => {
                     for (const other of document.querySelectorAll("audio"))
