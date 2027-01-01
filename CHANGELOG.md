@@ -25,6 +25,7 @@ to follow [Semantic Versioning](https://semver.org/).
 - **Describe a voice.** Write what a voice sounds like, hear three takes and save one as a voice you can use anywhere. Works with VoxCPM2, Qwen3 TTS VoiceDesign and the Irodori VoiceDesign models. Also `POST /api/voices/design` and `mirli.design_voice`.
 - **Master a song or a studio mix.** **Master…** in a sound's menu, and **Export** in the studio, offer three characters (Warm, Balanced, Bright) at three loudness levels. The master is a new sound that lists its integrated loudness, true peak (never above -1 dBTP) and loudness range, and it plays against the original at matched loudness. Also `POST /api/sounds/<SOUND_ID>/master` and `mirli.master`.
 - Voices have tags and attributes (gender, age, accent, language and use case). Filter by them in the Voice Lab, every voice picker and `mirli.list_voices`.
+- Search the Kokoro voices on the website by name, language, accent or gender, and filter the list. A filtered list has its own link.
 - Studio stories export captions of their spoken lines as SRT or VTT, with speaker names on or off. `mirli.export_story` takes `captions` too.
 - Mix a split track's stems on its own page: volume, mute and solo for each stem as it plays, **Save this mix**, and **Download stems** as a zip. **Open stems in Studio** carries the balance across. New stems keep the level they had in the track instead of each being evened to the same loudness.
 - Repair a clipped or clicky sound without generating it again. The Library shows **Repair** next to the quality label, and it is available as the `declip`, `declick` and `repair` edits and the `mirli.repair_sound` MCP tool.
@@ -38,6 +39,7 @@ to follow [Semantic Versioning](https://semver.org/).
 
 - Mirli Web remembers model terms in this browser and includes review outcomes in optional usage counts.
 - Split saved sounds from the list or detail page. Stereo recordings can be separated into center and sides without a model.
+- The website's home page shows Mirli's GitHub stars and the systems it runs on.
 - Draw a cover on demand in WebGPU browsers with Chitra Tiny. The first use loads about 833 MB.
 
 - Browse all 135 sound effect collections in Mirli Web. Use a library prompt with Stable Audio on WebGPU.

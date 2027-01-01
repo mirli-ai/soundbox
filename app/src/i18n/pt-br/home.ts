@@ -12,6 +12,8 @@ const home: Messages["home"] = {
     lede: "Use modelos abertos no navegador. Sem conta nem créditos.",
     tryWeb: "Testar no navegador",
     desktop: "Baixar Mirli",
+    stars: { one: "{count} estrela no GitHub", other: "{count} estrelas no GitHub" },
+    platforms: "Windows, macOS, Linux",
   },
   makes: {
     /** Screen-reader heading for the section; the visible text is `line`. */

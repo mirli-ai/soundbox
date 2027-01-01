@@ -20,6 +20,13 @@ const tracks: Messages["tracks"] = {
     backNamed: "Przewiń wstecz: {title}",
     forwardNamed: "Przewiń dalej: {title}",
   },
+  voices: {
+    search: "Szukaj głosów",
+    filters: "Filtry",
+    count: "{shown} z {total} głosów",
+    none: "Brak pasujących głosów",
+    clear: "Wyczyść filtry",
+  },
   samples: {
     placeholder: "Zastępczy",
     placeholderLog: "zastępczy",

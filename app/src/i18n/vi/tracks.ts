@@ -20,6 +20,13 @@ const tracks: Messages["tracks"] = {
     backNamed: "Cuộn lùi {title}",
     forwardNamed: "Cuộn tới {title}",
   },
+  voices: {
+    search: "Tìm giọng đọc",
+    filters: "Bộ lọc",
+    count: "{shown} trên {total} giọng",
+    none: "Không có giọng nào khớp",
+    clear: "Xóa bộ lọc",
+  },
   samples: {
     placeholder: "Bản tạm",
     placeholderLog: "bản tạm",

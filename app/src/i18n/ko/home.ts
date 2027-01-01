@@ -11,6 +11,8 @@ const home: Messages["home"] = {
     lede: "브라우저에서 공개 모델을 실행하세요. 계정이나 크레딧 없이 사용할 수 있어요.",
     tryWeb: "브라우저에서 체험",
     desktop: "데스크톱 앱 다운로드",
+    stars: { other: "GitHub Star {count}개" },
+    platforms: "Windows, macOS, Linux",
   },
   makes: {
     /** Screen-reader heading for the section; the visible text is `line`. */

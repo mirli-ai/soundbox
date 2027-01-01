@@ -20,6 +20,13 @@ const tracks: Messages["tracks"] = {
     backNamed: "Gulir {title} mundur",
     forwardNamed: "Gulir {title} maju",
   },
+  voices: {
+    search: "Cari suara",
+    filters: "Filter",
+    count: "{shown} dari {total} suara",
+    none: "Tidak ada suara yang cocok",
+    clear: "Hapus filter",
+  },
   samples: {
     placeholder: "Placeholder",
     placeholderLog: "placeholder",

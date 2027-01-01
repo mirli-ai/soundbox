@@ -12,6 +12,8 @@ const home: Messages["home"] = {
     lede: "Chạy mô hình mở ngay trong trình duyệt. Không cần tài khoản hay tín dụng.",
     tryWeb: "Thử trên trình duyệt",
     desktop: "Tải Mirli",
+    stars: { other: "{count} sao trên GitHub" },
+    platforms: "Windows, macOS, Linux",
   },
   makes: {
     /** Screen-reader heading for the section; the visible text is `line`. */
