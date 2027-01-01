@@ -62,6 +62,7 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The Linux `.deb` installs alongside the `nodejs` package. Both contained `/usr/bin/node`, so whichever came second failed to install. Mirli's own copy of Node is now `mirli-node`, and updating removes the old one. If you used Mirli's `node` command yourself, or forced the old package over `nodejs`, run `sudo apt install --reinstall nodejs` after updating.
 - VoxCPM2 no longer reserves about 10 GB of memory it never uses. On Windows that could run the PC out of memory and fail the read.
 - 32-bit float WAV files above 48 kHz or with more than two channels, as ffmpeg writes them, no longer load as noise.
 - Opening web.mirli.app takes you to the same browser library as the website’s Create link. Breadcrumbs now sit inside the page panel below the navigation.
