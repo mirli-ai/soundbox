@@ -225,7 +225,12 @@ export function pinnedFiles(repo: string): HubFiles | null {
 }
 
 /** Every file of `repo` with its size and digest, always from huggingface.co. */
-export async function listHubFiles(repo: string, hfToken: string | null): Promise<HubFile[]> {
+export async function listHubFiles(
+  repo: string,
+  hfToken: string | null,
+  signal?: AbortSignal,
+): Promise<HubFile[]> {
+  const get = hubFetch(null);
   const { listFiles } = await import("@huggingface/hub");
   const out: HubFile[] = [];
   for await (const file of listFiles({
@@ -233,7 +238,7 @@ export async function listHubFiles(repo: string, hfToken: string | null): Promis
     recursive: true,
     credentials: hfToken ? { accessToken: hfToken } : undefined,
     hubUrl: HUB_ORIGIN,
-    fetch: hubFetch(null),
+    fetch: signal ? (input, init) => get(input, { ...init, signal }) : get,
   })) {
     if (file.type !== "file") continue;
     // An LFS object id is the SHA-256 of the file's contents. Without one the
@@ -299,11 +304,11 @@ export class Hub {
    * `usePins` is false for a model added in custom.json, whose files the pins
    * may cover only in part.
    */
-  async verifiedFiles(repo: string, usePins: boolean): Promise<HubFiles> {
+  async verifiedFiles(repo: string, usePins: boolean, signal?: AbortSignal): Promise<HubFiles> {
     const pinned = usePins ? pinnedFiles(repo) : null;
     if (pinned) return pinned;
     try {
-      return { revision: "main", files: await listHubFiles(repo, this.hfToken) };
+      return { revision: "main", files: await listHubFiles(repo, this.hfToken, signal) };
     } catch (exc) {
       if (!(exc instanceof HubUnreachableError)) throw exc;
       throw new ModelError(

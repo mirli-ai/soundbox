@@ -693,8 +693,10 @@ export class MirliService {
         { handle },
       );
       try {
-        await this.models.download(modelId, cancellable);
-      } catch (exc) {
+        await this.models.download(modelId, cancellable, handle.signal);
+      } catch (raw) {
+        // Ending a request by its signal throws whatever fetch or audio.cpp says.
+        const exc = handle.cancelled ? new CancelledJob() : raw;
         // Remembered so the Models page can still say why after a restart. A
         // cancel is the user's own doing and is not a failure to report.
         if (!(exc instanceof CancelledJob)) {
@@ -3415,6 +3417,7 @@ export class MirliService {
           takes.push(take);
         }
         handle.checkCancelled();
+        this.designTakes.trim();
       } catch (exc) {
         for (const t of takes) this.designTakes.delete(t.id);
         throw exc;
@@ -5276,7 +5279,10 @@ export class MirliService {
       version ?? audiocppBinary.DEFAULT_VERSION,
       backend ?? null,
       (fraction, message) => handle.progress(fraction, message, "installing"),
-    );
+      handle.signal,
+    ).catch((exc: unknown) => {
+      throw handle.cancelled ? new CancelledJob() : exc;
+    });
     const entry = { done, jobId: handle.job.id };
     this.audiocppInstall = entry;
     try {

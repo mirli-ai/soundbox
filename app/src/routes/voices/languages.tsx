@@ -7,7 +7,7 @@
  * so a filtered list can be linked. Only the full list is prerendered.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
@@ -125,8 +125,8 @@ type VoiceQuery = { q?: string } & AttributeFilter;
 const QUERY_KEYS = ["q", ...KOKORO_FILTER_KEYS] as const;
 
 /**
- * The search box and filters. They start from the query string and are copied
- * back to it a moment after the last change: the router is too slow to hold
+ * The search box and filters. They follow the query string and are copied back
+ * to it a moment after the last change: the router is too slow to hold
  * the box's text itself, and drops letters typed quickly.
  */
 function useVoiceQuery() {
@@ -134,7 +134,11 @@ function useVoiceQuery() {
   const [values, setValues] = useState<VoiceQuery>({});
   // The prerendered page has the full list, so the first render has to as well.
   const [ready, setReady] = useState(false);
+  // The query string as this page last read or wrote it.
+  const synced = useRef<string | null>(null);
   useEffect(() => {
+    if (params.toString() === synced.current) return;
+    synced.current = params.toString();
     const start: VoiceQuery = {};
     for (const key of QUERY_KEYS) {
       const value = params.get(key);
@@ -142,9 +146,7 @@ function useVoiceQuery() {
     }
     setValues(start);
     setReady(true);
-    // Only on arrival; from then on the page writes the query string.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [params]);
 
   useEffect(() => {
     if (!ready) return;
@@ -154,7 +156,10 @@ function useVoiceQuery() {
       else next.delete(key);
     }
     if (next.toString() === params.toString()) return;
-    const timer = setTimeout(() => setParams(next, { replace: true, preventScrollReset: true }), 200);
+    const timer = setTimeout(() => {
+      synced.current = next.toString();
+      setParams(next, { replace: true, preventScrollReset: true });
+    }, 200);
     return () => clearTimeout(timer);
   }, [ready, values, params, setParams]);
 

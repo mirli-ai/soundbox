@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { EndpointModel } from "../src/endpoints/model.js";
 import { EndpointSource } from "../src/endpoints/source.js";
 import type { AudioEndpoint } from "../src/endpoints/types.js";
-import { ModelError } from "../src/errors.js";
+import { CancelledJob, ModelError } from "../src/errors.js";
 import { ModelManager } from "../src/models/manager.js";
 import type { ModelSource } from "../src/models/source.js";
 import type { GenerationModel } from "../src/models/types.js";
@@ -78,6 +78,22 @@ describe("ModelManager sources", () => {
     expect(m.get("dup")).toBe(m.get("dup"));
     expect(a.created).toBe(1);
     expect(b.created).toBe(0);
+  });
+
+  it("passes a cancel during loading through, and doesn't mark the model as broken", async () => {
+    const source = new FakeSource("a", ["a:1"]);
+    const m = new ModelManager(dir, null, [], undefined, [source]);
+    const model = Object.assign(m.get("a:1"), {
+      loaded: false,
+      error: null,
+      requireDeps: async () => {},
+      describe: () => ({ name: "One" }),
+      load: async () => {
+        throw new CancelledJob();
+      },
+    });
+    await expect(m.load("a:1")).rejects.toBeInstanceOf(CancelledJob);
+    expect(model.error).toBeNull();
   });
 
   it("caches instances, and refreshSource rebuilds only that source's", async () => {

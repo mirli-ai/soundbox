@@ -29,7 +29,7 @@ import type { Job } from "@/lib/api";
 /** Kinds that run on the generation worker — the ones that queue behind each
  *  other. A model download is not one: it does not compete for the worker, and
  *  listing it here would put "downloading Chatterbox" in a render queue. */
-const GENERATION_KINDS = new Set(["generate", "speak", "convert", "separate", "dub"]);
+const GENERATION_KINDS = new Set(["generate", "speak", "convert", "separate", "design", "dub"]);
 
 /** Readable names for a job with nothing quotable in its request. */
 const KIND_LABEL: Record<string, string> = {

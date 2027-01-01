@@ -9,7 +9,7 @@
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 
-import { ModelError } from "../errors.js";
+import { CancelledJob, ModelError } from "../errors.js";
 import { buildFailure } from "../failure.js";
 import type { ModelInfo } from "../schemas.js";
 import {
@@ -368,7 +368,7 @@ export class ModelManager {
       try {
         await model.load(progress);
       } catch (exc) {
-        if (exc instanceof ModelError) throw exc;
+        if (exc instanceof ModelError || exc instanceof CancelledJob) throw exc;
         model.error = String(exc);
         throw new ModelError(`Failed to load ${modelId}: ${exc}`);
       }

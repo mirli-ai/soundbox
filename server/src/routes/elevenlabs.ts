@@ -409,10 +409,21 @@ async function chooseSpeech(svc: MirliService, voiceId: string, modelId: string 
   }
   const { model } = choice;
   const saved = svc.listVoices().find((v) => v.id === choice.voiceId);
+  if (!choice.voiceId && model.requires_voice_reference) {
+    throw new ElevenLabsHttpError(
+      400,
+      `${model.name} only speaks in a cloned voice. Name one from GET ${ELEVENLABS_PREFIX}/v1/voices.`,
+      "invalid_voice_id",
+      "voice_id",
+    );
+  }
+  // A clone needs a model that takes a clip, even the one it was made on: a
+  // custom endpoint's template can change afterwards.
   const spoken =
     !saved ||
-    saved.model_id === model.id ||
-    (saved.kind === "builtin" ? model.voice_ids.includes(saved.voice_id ?? "") : model.supports.voice_reference);
+    (saved.kind === "builtin"
+      ? saved.model_id === model.id || model.voice_ids.includes(saved.voice_id ?? "")
+      : model.supports.voice_reference);
   if (!spoken) {
     throw new ElevenLabsHttpError(
       400,
@@ -861,7 +872,7 @@ export function registerElevenLabs(app: FastifyInstance, svc: MirliService): voi
         if (detail === undefined || (typeof detail === "object" && !Array.isArray(detail))) return payload;
         const id = requestIdOf(reply);
         if (reply.statusCode === 401) {
-          const code = request.headers["xi-api-key"] ? "invalid_api_key" : "missing_api_key";
+          const code = request.headers["xi-api-key"] || request.headers.authorization ? "invalid_api_key" : "missing_api_key";
           return elevenLabsError(401, "This Mirli needs its access token. Send it as xi-api-key.", id, code);
         }
         return elevenLabsError(reply.statusCode, detailText(detail), id);
