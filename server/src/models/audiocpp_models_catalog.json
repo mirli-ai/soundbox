@@ -2138,6 +2138,17 @@
         "cfg": 1.0
       },
       "request_options": {},
+      "session_options": {
+        "voxcpm2.weight_context_mb": "8",
+        "voxcpm2.text_embedding_graph_context_mb": "32",
+        "voxcpm2.lm_step_graph_context_mb": "32",
+        "voxcpm2.projection_graph_context_mb": "32",
+        "voxcpm2.local_encoder_graph_context_mb": "32",
+        "voxcpm2.dit_graph_context_mb": "32",
+        "voxcpm2.audiovae_weight_context_mb": "8",
+        "voxcpm2.audiovae_graph_context_mb": "32",
+        "voxcpm2.audiovae_encoder_graph_context_mb": "32"
+      },
       "supports": {
         "negative_prompt": false,
         "seed": true,

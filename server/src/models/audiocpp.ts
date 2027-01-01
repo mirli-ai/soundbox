@@ -210,6 +210,10 @@ export interface ModelSpec {
    *  do have real flags (see `command()`), so this is normally empty — it is
    *  the escape hatch, not the mechanism. */
   request_options: Record<string, string>;
+  /** Options audio.cpp takes when it creates the model's session: `--session-option`
+   *  on the CLI, `session_options` when the model server loads it. Every audio.cpp
+   *  release Mirli supports must know the key, since an unknown one is an error. */
+  session_options: Record<string, string>;
   /**
    * How to write a good prompt *for this model specifically*, in the second
    * person, appended to the prompt-assistant's system message when someone
@@ -355,6 +359,7 @@ interface RawEntry {
   channels: number;
   vram_estimate_mb: number;
   request_options?: Record<string, string>;
+  session_options?: Record<string, string>;
   defaults?: Record<string, number>;
   supports?: Partial<ModelSupports>;
   max_cfg?: number | null;
@@ -458,6 +463,7 @@ function specReader(raw: RawCatalog, source: "builtin" | "custom") {
     channels: entry.channels,
     vram_estimate_mb: entry.vram_estimate_mb,
     request_options: { ...(entry.request_options ?? {}) },
+    session_options: { ...(entry.session_options ?? {}) },
     defaults: { ...(entry.defaults ?? {}) },
     supports: { ...DEFAULT_SUPPORTS, ...(entry.supports ?? {}) },
     max_cfg: entry.max_cfg ?? null,
@@ -989,6 +995,7 @@ export interface PackageInstaller {
       task: string;
       mode?: string;
       loadOptions?: Record<string, string>;
+      sessionOptions?: Record<string, string>;
     },
     modelsRoot: string,
     backend: string | null,
@@ -1575,6 +1582,12 @@ export class AudioCppModel {
     progress?.(1.0, "Ready");
   }
 
+  /** The catalog's session options, or undefined when it has none to send. */
+  private get sessionOptions(): Record<string, string> | undefined {
+    const options = this.spec.session_options;
+    return Object.keys(options).length ? options : undefined;
+  }
+
   /** Load `weights` into the runtime; leaves `residentId` null if it can't. */
   private async makeResident(weights: string): Promise<void> {
     this.residentId = null;
@@ -1586,6 +1599,7 @@ export class AudioCppModel {
           path: weights,
           family: this.spec.family,
           task: this.cliTask,
+          sessionOptions: this.sessionOptions,
         },
         this.audiocppRoot,
         backend(),
@@ -1988,7 +2002,7 @@ export class AudioCppModel {
         options.requestOptions ?? {},
       );
       progress?.(0.05, "Starting audio.cpp");
-      const tail = await runChild(binary, programArgs(binary, cmd), progress);
+      const tail = await runChild(binary, programArgs(binary, cmd, this.spec.session_options), progress);
 
       if (!(await isFile(out))) {
         throw new ModelError(`audio.cpp finished but wrote no audio.\n\n${tail}`);
@@ -2087,7 +2101,14 @@ export class AudioCppModel {
     if (this.streamResidentId === null || (installer.isResident && !installer.isResident(streamId))) {
       try {
         const ok = await installer.loadModel(
-          { id: streamId, path: weights, family: this.spec.family, task: this.cliTask, mode: "streaming" },
+          {
+            id: streamId,
+            path: weights,
+            family: this.spec.family,
+            task: this.cliTask,
+            mode: "streaming",
+            sessionOptions: this.sessionOptions,
+          },
           this.audiocppRoot,
           backend(),
         );
@@ -2269,7 +2290,7 @@ export class AudioCppModel {
       }
 
       progress?.(0.05, "Starting audio.cpp");
-      const tail = await runChild(binary, programArgs(binary, cmd), progress);
+      const tail = await runChild(binary, programArgs(binary, cmd, this.spec.session_options), progress);
       if (!(await isFile(out))) {
         throw new ModelError(`audio.cpp finished but wrote no audio.\n\n${tail}`);
       }
@@ -2369,7 +2390,7 @@ export class AudioCppModel {
       });
 
       progress?.(0.05, "Starting audio.cpp");
-      const tail = await runChild(binary, programArgs(binary, cmd), progress);
+      const tail = await runChild(binary, programArgs(binary, cmd, this.spec.session_options), progress);
       if (!(await isFile(out))) {
         throw new ModelError(`audio.cpp finished but wrote no audio.\n\n${tail}`);
       }
@@ -2446,7 +2467,7 @@ export class AudioCppModel {
         "--metrics",
       ];
       progress?.(0.05, "Starting audio.cpp");
-      const tail = await runChild(binary, programArgs(binary, cmd), progress);
+      const tail = await runChild(binary, programArgs(binary, cmd, this.spec.session_options), progress);
 
       const files = (await readdir(outDir)).filter((f) => f.toLowerCase().endsWith(".wav")).sort();
       if (!files.length) {
@@ -2484,8 +2505,12 @@ export class AudioCppModel {
       // line, and taking it would mean unloading that model and loading it back.
       await runChild(
         binary,
-        ["--task", "asr", "--family", this.spec.family, "--model", weights,
-          "--backend", "cpu", "--audio", wavPath, "--text-out", textOut],
+        programArgs(
+          binary,
+          [binary, "--task", "asr", "--family", this.spec.family, "--model", weights,
+            "--backend", "cpu", "--audio", wavPath, "--text-out", textOut],
+          this.spec.session_options,
+        ),
         undefined,
         timeoutS,
       );
@@ -2538,7 +2563,7 @@ export class AudioCppModel {
       ];
       if (language) cmd.push("--language", language);
       progress?.(0.05, "Starting audio.cpp");
-      const tail = await runChild(binary, programArgs(binary, cmd), progress);
+      const tail = await runChild(binary, programArgs(binary, cmd, this.spec.session_options), progress);
       let text: string;
       try {
         text = await readFile(textOut, "utf8");
@@ -2587,11 +2612,18 @@ ${tail}`);
  *
  * Exported for tests.
  */
-export function programArgs(binary: string, cmd: readonly string[]): string[] {
+export function programArgs(
+  binary: string,
+  cmd: readonly string[],
+  sessionOptions: Record<string, string> = {},
+): string[] {
   if (cmd[0] !== binary) {
     throw new ModelError("Internal error: an audio.cpp command line does not start with the binary.");
   }
-  return cmd.slice(1);
+  return [
+    ...cmd.slice(1),
+    ...Object.entries(sessionOptions).flatMap(([key, value]) => ["--session-option", `${key}=${value}`]),
+  ];
 }
 
 /** How often the CLI watchdog checks for cancellation and the deadline. */
