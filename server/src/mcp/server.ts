@@ -35,6 +35,7 @@ import { allowedHostEntries, isListedHost, isTrustedOrigin } from "../origins.js
 import type {
   Job,
   LoopPoints,
+  VoiceDesignTake,
   ModelInfo,
   ModelSupports,
   McpToolInfo,
@@ -102,7 +103,10 @@ in pieces, build a story — mirli.create_story, mirli.add_lines,
 mirli.speak_story, mirli.export_story — because a story persists, each
 line can be re-read on its own, and the lines carry a place in time. Cast lines
 to real voices with mirli.list_voices first; a line with no voice_id falls
-back to the model's default, and some families have none.
+back to the model's default, and some families have none. When no saved voice
+fits, mirli.design_voice makes one from a description: call it with
+\`description\` for a few takes, then with the \`take_id\` of the chosen one and
+a \`name\` to save it.
 
 Leave \`model\` off mirli.speak and mirli.speak_story unless you mean to
 override the cast: each line is then read on its own voice's \`model_id\` (a
@@ -272,6 +276,8 @@ export interface ModelSummary {
    * the model does not declare is refused, so this is what to read first.
    */
   supports: SupportsSummary;
+  /** Present on a model mirli.design_voice can use. */
+  voice_design?: true;
   /**
    * For a text-to-speech model, the knobs it will actually listen to — pass
    * them as `delivery` to mirli.speak, add_lines or update_line.
@@ -384,6 +390,7 @@ function summarise(info: ModelInfo): ModelSummary {
     sample_rate: info.sample_rate,
     gated: info.gated,
     supports: summariseSupports(info.supports),
+    voice_design: info.voice_design ? true : undefined,
     delivery:
       info.task === "tts" && info.params.length > 0
         ? info.params.map((p) => ({
@@ -529,6 +536,18 @@ export const MCP_TOOLS: McpToolInfo[] = [
       "List the saved voices a script can be read in, optionally only those " +
       "with a given gender, age, accent, language, use case or tag. Call this " +
       "before writing a story so lines can be cast to real voice ids.",
+    calls: 0,
+  },
+  {
+    name: "mirli.design_voice",
+    title: "Design a voice from a description",
+    description:
+      "Make a new voice from words. Call it with `description` to get a few " +
+      "takes of one sample line, each in a different voice that fits, as WAV " +
+      "paths; then call it again with the `take_id` of the one to keep and a " +
+      "`name` to save it as a voice any line can be cast to. Unsaved takes " +
+      "are deleted after an hour. Needs a model with `voice_design` in " +
+      "list_models.",
     calls: 0,
   },
   {
@@ -925,6 +944,7 @@ export const TOOL_ANNOTATIONS: Record<string, ToolAnnotations> = {
   // Writes a new folder; the sounds are untouched.
   "mirli.export_sounds": ADDS,
   "mirli.list_voices": READ_ONLY,
+  "mirli.design_voice": ADDS,
   "mirli.speak": ADDS,
   "mirli.create_story": ADDS,
   "mirli.list_stories": READ_ONLY,
@@ -1268,6 +1288,32 @@ const DELIVERY_INPUT = z
       "list from mirli.list_models (e.g. {\"exaggeration\": \"1.4\"}). " +
       "Unknown names are ignored silently, so take them from there.",
   );
+
+const DESIGN_VOICE_INPUT = {
+  description: z
+    .string()
+    .trim()
+    .min(1)
+    .max(500)
+    .optional()
+    .describe("The voice in words: age, gender, pitch, pace, tone. 'An old man, low and gravelly, unhurried'."),
+  text: z
+    .string()
+    .trim()
+    .min(1)
+    .max(600)
+    .optional()
+    .describe("What the takes say, in a language the model speaks. Omit for the model's own sample line."),
+  model: z.string().optional().describe("A model with `voice_design` in list_models. Omit for a ready one."),
+  count: z.number().int().min(1).max(5).optional().describe("How many takes. Default 3."),
+  seed: z.number().int().min(0).max(2 ** 31 - 10).optional().describe("The first take's seed; the others count up."),
+  take_id: z.string().optional().describe("Save this take, from an earlier call. Needs `name`."),
+  name: z.string().trim().min(1).max(120).optional().describe("The saved voice's name."),
+  model_id: z
+    .string()
+    .optional()
+    .describe("With `take_id`: the model the voice speaks through. Omit for the one that designed it, or a ready cloning model when that one cannot clone."),
+};
 
 const SPEAK_INPUT = {
   lines: z
@@ -1788,6 +1834,48 @@ export function buildMcp(
             })),
         ),
       ),
+  );
+
+  mcp.registerTool(
+    "mirli.design_voice",
+    {
+      title: meta["mirli.design_voice"].title ?? undefined,
+      annotations: TOOL_ANNOTATIONS["mirli.design_voice"],
+      description: meta["mirli.design_voice"].description,
+      inputSchema: DESIGN_VOICE_INPUT,
+    },
+    async (args, extra) =>
+      await track(extra, "mirli.design_voice", args, async (rec) => {
+        const svc = getService();
+        const { description, text, model, count, seed, take_id, name, model_id } = args;
+        if (take_id) {
+          if (!name) throw new Error("Saving a take needs a `name` for the voice.");
+          const voice = await svc.saveDesignedVoice(take_id, { name, model_id });
+          if (!voice) throw new Error(`No take with id ${take_id}. Unsaved takes are deleted after an hour.`);
+          if (voice.model_id) rec.setModel(voice.model_id);
+          return json({ voice_id: voice.id, name: voice.name, model_id: voice.model_id, notes: voice.notes });
+        }
+        if (!description) throw new Error("Pass a `description` to hear takes, or a `take_id` and `name` to save one.");
+        const progress = new ProgressReporter(extra);
+        const submitted = await svc.submitVoiceDesign({ model, description, text, count, seed });
+        const job = await awaitJob(svc, submitted.id, (j) => progress.job(j));
+        if (job.status !== "done") throw new Error(job.error ?? "The design " + job.status);
+        const takes = (job.result as unknown as { takes: VoiceDesignTake[] }).takes;
+        const used = svc.models.get(takes[0]!.model).describe();
+        rec.setModel(used.id);
+        return json({
+          model: used.id,
+          license: used.license.name,
+          commercial_use: used.license.commercial,
+          text: takes[0]!.text,
+          takes: takes.map((t) => ({
+            take_id: t.id,
+            path: svc.designTakes.get(t.id)?.path,
+            seed: t.seed,
+            duration_s: t.duration_s,
+          })),
+        });
+      }),
   );
 
   mcp.registerTool(

@@ -9,11 +9,14 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { buildApp } from "../src/app.js";
 import { Config } from "../src/config.js";
+import { buildMcp } from "../src/mcp/server.js";
 import type { ModelInfo } from "../src/models/types.js";
 import type { Job, Voice, VoiceDesignTake } from "../src/schemas.js";
 import { DEFAULT_SAMPLE_TEXT, DesignTakes, MAX_TAKES, TAKE_TTL_MS, designRequest } from "../src/voices/design.js";
@@ -241,5 +244,32 @@ describe("over HTTP", () => {
     installed = new Set();
     expect((await post({ description: "A child" })).json().detail).toMatch(/VoxCPM2/);
     expect((await post({ description: "  " })).statusCode).toBeGreaterThanOrEqual(400);
+  });
+
+  it("does the same over MCP, and carries the model's licence", async () => {
+    const server = buildMcp(() => app.soundbox);
+    const client = new Client({ name: "test", version: "0" });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(b), client.connect(a)]);
+    const call = async (args: Record<string, unknown>) => {
+      const res = (await client.callTool({ name: "mirli.design_voice", arguments: args })) as {
+        content: { text: string }[];
+        isError?: boolean;
+      };
+      return { error: !!res.isError, text: res.content[0]!.text };
+    };
+    const heard = JSON.parse((await call({ description: "A tired detective", count: 2 })).text);
+    const licence = app.soundbox.models.get(VOXCPM2).describe().license;
+    expect(heard).toMatchObject({ model: VOXCPM2, license: licence.name, commercial_use: licence.commercial });
+    expect(heard.takes).toHaveLength(2);
+    expect(existsSync(heard.takes[0].path)).toBe(true);
+
+    const take_id = heard.takes[0].take_id;
+    expect((await call({ take_id })).text).toMatch(/needs a `name`/);
+    const saved = JSON.parse((await call({ take_id, name: "Marlowe" })).text);
+    expect(app.soundbox.getVoice(saved.voice_id)).toMatchObject({ name: "Marlowe", notes: "A tired detective" });
+    expect(await call({ take_id, name: "Again" })).toMatchObject({ error: true });
+    expect(await call({})).toMatchObject({ error: true });
+    await client.close();
   });
 });

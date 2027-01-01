@@ -27,13 +27,13 @@ This reference covers the transports and every tool. To connect a particular ass
 
 ## The tools
 
-There are fifty-three tools in ten groups. Every name is prefixed `soundbox.`, which this table leaves off.
+There are fifty-four tools in ten groups. Every name is prefixed `soundbox.`, which this table leaves off.
 
 | Group | Tools | Page |
 |---|---|---|
 | Sounds | `generate`, `separate`, `master`, `repair_sound`, `enhance_prompt`, `list_models`, `list_sounds`, `get_sound`, `delete_sound`, `list_export_presets`, `export_sounds` | [Sound tools](./MCP-SOUNDS.md) |
 | Trash | `list_trash`, `restore_from_trash` | [Sound tools](./MCP-SOUNDS.md#soundboxlist_trash) |
-| Voices | `list_voices`, `speak` | [Voice and story tools](./MCP-STORIES.md#voices) |
+| Voices | `list_voices`, `design_voice`, `speak` | [Voice and story tools](./MCP-STORIES.md#voices) |
 | Stories | `create_story`, `list_stories`, `get_story`, `add_lines`, `update_line`, `speak_story`, `delete_line`, `split_line`, `export_story` | [Voice and story tools](./MCP-STORIES.md#stories) |
 | Arrangement | `open_in_studio`, `mix_track`, `remove_track`, `add_device`, `set_device`, `remove_device` | [Studio tools](./MCP-STUDIO.md#arrangement) |
 | The open studio | `studio_context`, `studio_apply` | [Studio tools](./MCP-STUDIO.md#the-open-studio) |
@@ -42,7 +42,7 @@ There are fifty-three tools in ten groups. Every name is prefixed `soundbox.`, w
 | Voicing and export | `render_audiobook`, `add_bed`, `master_and_export_audiobook` | [Audiobook tools](./MCP-AUDIOBOOKS.md#voicing-and-export) |
 | Documentation | `search_docs` | [Sound tools](./MCP-SOUNDS.md#soundboxsearch_docs) |
 
-Eleven of them wait on a render, a split or an export before they answer: `generate`, `separate`, `master`, `speak`,
+Twelve of them wait on a render, a split or an export before they answer: `generate`, `separate`, `master`, `design_voice`, `speak`,
 `speak_story`, `export_story`, `export_sounds`, `open_in_studio`, `render_audiobook`,
 `master_and_export_audiobook`, and `add_bed` with a prompt. They send [progress notifications](./MCP-CONNECT.md#progress-and-timeouts) while they wait.
 `delete_sound` and `delete_audiobook` move things to the trash, where `restore_from_trash` brings them back. Four
@@ -50,7 +50,7 @@ remove something for good: `delete_line`, `remove_track`, `delete_chapter`, and 
 `delete_clip` with `allow_delete`.
 
 Every tool carries MCP annotations that clients use to decide when to ask before a call. Thirteen only read
-(`readOnlyHint`). Nineteen add something new and change nothing already there (`destructiveHint: false`), such as
+(`readOnlyHint`). Twenty add something new and change nothing already there (`destructiveHint: false`), such as
 `generate`, `repair_sound` and `export_sounds`. The other twenty-one change or delete something that exists
 (`destructiveHint: true`). The table is `TOOL_ANNOTATIONS` in `server/src/mcp/server.ts`.
 
