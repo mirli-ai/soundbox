@@ -22,6 +22,7 @@ import {
   type ProgressFn,
 } from "./audiocpp.js";
 import { AudioCppRuntime } from "./audiocppRuntime.js";
+import type { HubEndpoint } from "./hub.js";
 import type { ModelSource } from "./source.js";
 import type { GenerationModel } from "./types.js";
 
@@ -66,6 +67,8 @@ function localSpec(entry: Entry | undefined): ModelSpec | null {
 export class ModelManager {
   readonly modelsDir: string;
   hfToken: string | null;
+  /** The Hugging Face mirror in force, or null. See `hub.ts`. */
+  private hubEndpoint: HubEndpoint | null = null;
   /** Where audio.cpp packages are installed. Mutable because switching between
    *  managed and external is a settings change, not a restart. */
   audiocppRoot: string;
@@ -188,7 +191,9 @@ export class ModelManager {
   /** The one place that knows which class runs which kind of entry. */
   private instantiate(entry: Entry, hfToken = this.hfToken): GenerationModel {
     if (entry.kind === "source") return entry.source.create(entry.id);
-    return new AudioCppModel(entry.spec, this.modelsDir, hfToken, this.audiocppRoot, this.runtime);
+    const model = new AudioCppModel(entry.spec, this.modelsDir, hfToken, this.audiocppRoot, this.runtime);
+    model.hubEndpoint = this.hubEndpoint;
+    return model;
   }
 
   /**
@@ -278,6 +283,13 @@ export class ModelManager {
     this.hfToken = token;
     for (const model of this.instances.values()) {
       if (model instanceof AudioCppModel) model.hfToken = token;
+    }
+  }
+
+  setHubEndpoint(endpoint: HubEndpoint | null): void {
+    this.hubEndpoint = endpoint;
+    for (const model of this.instances.values()) {
+      if (model instanceof AudioCppModel) model.hubEndpoint = endpoint;
     }
   }
 

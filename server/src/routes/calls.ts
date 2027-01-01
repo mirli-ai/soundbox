@@ -62,6 +62,7 @@ export function registerCalls(app: FastifyInstance, svc: MirliService, deps: Cal
     secret,
     paths: () => svc.config.paths,
     hfToken: () => svc.config.settings.effectiveHfToken(),
+    hubEndpoint: () => svc.config.settings.effectiveHubEndpoint(),
   });
   const ws = (u: string) => u.replace(/^http/, "ws");
   const voiceToken = (call: string) => signCallToken({ call, aud: ["voice"], mode: "voice" }, secret, TOKEN_TTL_S);

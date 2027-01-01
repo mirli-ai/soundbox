@@ -46,6 +46,14 @@ import {
 import { checkArgs, checkExecutable } from "../childProcess.js";
 import { CancelledJob, ModelError, StreamUnsupported } from "../errors.js";
 import {
+  envProxyInForce,
+  explainInstallerError,
+  Hub,
+  type HubEndpoint,
+  type HubFile,
+  listHubFiles,
+} from "./hub.js";
+import {
   DEFAULT_SUPPORTS,
   type EditKind,
   type EditOptions,
@@ -827,7 +835,7 @@ function rglobRegex(pattern: string): RegExp {
 }
 
 /** A predicate matching any of `patterns`, for specs that list several. */
-function rglobMatcher(patterns: string[]): (rel: string) => boolean {
+export function rglobMatcher(patterns: string[]): (rel: string) => boolean {
   const res = patterns.map(rglobRegex);
   return (rel) => res.some((re) => re.test(rel));
 }
@@ -1038,6 +1046,9 @@ export class AudioCppModel {
    */
   readonly installer: PackageInstaller | null;
   hfToken: string | null;
+  /** The mirror to download from, or null for huggingface.co. Set by whoever
+   *  builds the model from settings, like `hfToken`. */
+  hubEndpoint: HubEndpoint | null = null;
 
   /** Weights on this machine, driven by a local binary — see `ModelProvider`. */
   readonly provider = "local" as const;
@@ -1389,16 +1400,26 @@ export class AudioCppModel {
     // shared models root stays consistent between the two installs. Returns
     // false when this build has no package manager, which is not an error —
     // just a cue to fetch the files ourselves, below.
+    //
+    // Not with a mirror: audio.cpp would ask the mirror itself what each file
+    // should hash to, and send it the token. Nor behind a proxy, which its
+    // downloader does not use.
+    const hub = new Hub(this.hubEndpoint, this.hfToken);
     const pkg = this.spec.audiocpp_package_id;
-    if (this.installer && pkg) {
+    if (this.installer && pkg && !hub.mirror && !envProxyInForce()) {
       progress?.(0.02, `Asking audio.cpp for ${pkg}`);
-      const handled = await this.installer.installPackage(
-        pkg,
-        this.audiocppRoot,
-        backend(),
-        progress,
-        signal,
-      );
+      let handled: boolean;
+      try {
+        handled = await this.installer.installPackage(
+          pkg,
+          this.audiocppRoot,
+          backend(),
+          progress,
+          signal,
+        );
+      } catch (exc) {
+        throw explainInstallerError(exc);
+      }
       if (handled) {
         progress?.(1.0, "Download complete");
         return;
@@ -1407,7 +1428,7 @@ export class AudioCppModel {
 
     progress?.(0.02, `Fetching ${this.spec.weights_glob.join(", ")} from ${this.spec.hf_repo}`);
     try {
-      await this.fetchWeights(progress);
+      await this.fetchWeights(hub, progress);
     } catch (exc) {
       if (exc instanceof ModelError || exc instanceof CancelledJob) throw exc;
       // A failure this side of the HTTP status (a stall, a cut-off transfer, no
@@ -1445,28 +1466,24 @@ export class AudioCppModel {
    * The GGUF repos are shared across every family audio.cpp supports; without
    * the pattern filter we'd pull tens of GB to run one model.
    */
-  private async fetchWeights(progress?: ProgressFn): Promise<void> {
-    const { listFiles } = await import("@huggingface/hub");
-    const credentials = this.hfToken ? { accessToken: this.hfToken } : undefined;
+  private async fetchWeights(hub: Hub, progress?: ProgressFn): Promise<void> {
     const match = rglobMatcher(this.spec.weights_glob);
 
     const root = this.weightsDir();
-    const listed: { path: string; dest: string; size: number; sha256: string | null }[] = [];
-    for await (const file of listFiles({
-      repo: { type: "model", name: this.spec.hf_repo },
-      recursive: true,
-      credentials,
-    })) {
-      if (file.type === "file" && match(file.path)) {
+    const listing = hub.mirror
+      ? await hub.verifiedFiles(this.spec.hf_repo, this.spec.source === "builtin")
+      : { revision: "main", files: await listHubFiles(this.spec.hf_repo, this.hfToken) };
+    const listed: { file: HubFile; dest: string; size: number }[] = [];
+    for (const file of listing.files) {
+      if (match(file.path)) {
+        if (hub.mirror) hub.requireDigest(this.spec.hf_repo, file.path, file);
         listed.push({
-          path: file.path,
+          file,
           // Strip the package prefix on the way in, exactly as audio.cpp's own
           // installer does, so a package fetched by this fallback path is
           // indistinguishable on disk from one the runtime installed.
           dest: join(root, ...this.onDisk(file.path).split("/")),
-          size: file.lfs?.size ?? file.size ?? 0,
-          // An LFS object id is the SHA-256 of the file's contents.
-          sha256: file.lfs?.oid && /^[0-9a-f]{64}$/i.test(file.lfs.oid) ? file.lfs.oid : null,
+          size: file.size,
         });
       }
     }
@@ -1497,20 +1514,23 @@ export class AudioCppModel {
 
     const rate = new TransferRate();
     let before = 0;
-    for (const [index, { path, dest, size, sha256 }] of wanted.entries()) {
-      const url = `https://huggingface.co/${this.spec.hf_repo}/resolve/main/${path}`;
+    for (const [index, { file, dest, size }] of wanted.entries()) {
+      const url = hub.url(this.spec.hf_repo, listing.revision, file.path);
       // Held inside 5%-95% so the bar never claims completion before the
       // file is finalised on disk.
       let fraction = 0.05 + (0.9 * index) / wanted.length;
       // Streamed to `<dest>.part` and renamed into place — a multi-gigabyte
       // GGUF never sits in memory, and `weightsFile()` never finds half of
       // one. The size the repo listing gave is the size it has to be, and the
-      // LFS digest is what it has to hash to. A `.part` from an interrupted
+      // digest is what it has to hash to. A `.part` from an interrupted
       // attempt is continued rather than fetched again (see download.ts).
       await downloadToFile(url, dest, {
-        headers: this.hfToken ? { Authorization: `Bearer ${this.hfToken}` } : {},
+        ...hub.request(file),
         expectedBytes: size,
-        expectedSha256: sha256,
+        checkResponse: (resp) => {
+          hub.checkMirrorResponse(resp, file.path);
+          if (!resp.ok) throw new DownloadError(`HTTP ${resp.status} fetching ${url}`, resp.status);
+        },
         // Zero here: the package as a whole was checked with headroom above,
         // and a per-file margin would refuse the last small file of a package
         // that fits.
