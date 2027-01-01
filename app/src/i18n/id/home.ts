@@ -12,6 +12,8 @@ const home: Messages["home"] = {
     lede: "Jalankan model terbuka di browser. Tanpa akun atau kredit.",
     tryWeb: "Coba di browser",
     desktop: "Unduh Mirli",
+    stars: { other: "{count} bintang GitHub" },
+    platforms: "Windows, macOS, Linux",
   },
   makes: {
     /** Screen-reader heading for the section; the visible text is `line`. */

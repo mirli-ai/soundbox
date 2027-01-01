@@ -37,6 +37,7 @@ to follow [Semantic Versioning](https://semver.org/).
 
 - Mirli Web remembers model terms in this browser and includes review outcomes in optional usage counts.
 - Split saved sounds from the list or detail page. Stereo recordings can be separated into center and sides without a model.
+- The website's home page shows Mirli's GitHub stars and the systems it runs on.
 - Draw a cover on demand in WebGPU browsers with Chitra Tiny. The first use loads about 833 MB.
 
 - Browse all 135 sound effect collections in Mirli Web. Use a library prompt with Stable Audio on WebGPU.
