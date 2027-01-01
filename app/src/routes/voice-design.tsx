@@ -108,6 +108,8 @@ export function VoiceDesignPage() {
   }, []);
 
   const chosen = takes.find((t) => t.id === chosenId);
+  // Worth showing only when it tells the takes apart.
+  const mixed = new Set(takes.map((t) => t.description)).size > 1;
   // A designer that cannot read from a clip needs another model to speak for
   // it; its own family sounds closest to the take.
   const designer = ready.find((m) => m.id === chosen?.model);
@@ -213,8 +215,11 @@ export function VoiceDesignPage() {
                     onChange={() => setChosenId(t.id)}
                   />
                   <span className="shrink-0 text-sm font-medium">{t.label}</span>
-                  <span className="text-muted-foreground min-w-0 flex-1 truncate text-sm" title={t.description}>
-                    {t.description}
+                  <span
+                    className="text-muted-foreground min-w-0 flex-1 truncate text-sm"
+                    title={mixed ? t.description : undefined}
+                  >
+                    {mixed ? t.description : null}
                   </span>
                   <span className="readout text-muted-foreground text-xs">{t.duration_s.toFixed(1)}s</span>
                 </label>
