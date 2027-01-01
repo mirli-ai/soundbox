@@ -651,7 +651,7 @@ describe("ElevenLabs-compatible routes", () => {
 /* ------------------------------------------------------------ access token */
 
 describe("ElevenLabs-compatible routes on a server with an access token", () => {
-  const TOKEN = "correct-horse-battery-staple-42";
+  const TOKEN = "test-token-for-the-tests";
   let app: FastifyInstance;
   let dataDir: string;
 
