@@ -38,6 +38,7 @@ const TITLES: Record<string, string> = {
   "/voice/singing": "Singing Voices",
   "/voice/new": "Voice Creation",
   "/voice/new/clone": "Clone a Voice",
+  "/voice/new/describe": "Describe a Voice",
   "/voice/new/builtin": "Built-in Voice",
   "/projects": "Projects",
   "/projects/mirli": "Mirli catalogue",

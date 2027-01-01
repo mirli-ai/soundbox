@@ -20,6 +20,7 @@ The settings endpoints return this object, one per profile:
 | `auto_unload_minutes` | integer | Idle minutes before the loaded model and engines stop, 0 to 600 (0: never). Default 10 |
 | `device` | string | `auto`, `cuda`, `mps` or `cpu`. Default `auto` |
 | `hf_token_set` | boolean | A Hugging Face token is stored, or `HF_TOKEN` is set |
+| `hf_endpoint` | string | The Hugging Face mirror models download from. Default `""`: huggingface.co, or `HF_ENDPOINT` if set |
 | `enabled_audiocpp_models` | string[] | The audio.cpp model ids that are on |
 | `audiocpp_mode` | string | `managed` (Mirli's own audio.cpp, the default) or `external` (one already installed) |
 | `audiocpp_models_dir` | string | Where audio.cpp weights are read, always resolved: the custom folder in `external` mode, else `<INSTALL_ROOT>/models/audiocpp` |
@@ -83,6 +84,7 @@ ignored; the rest are saved.
 | `output_format`, `trim_silence`, `auto_unload_minutes`, `device`, `audiocpp_mode`, `llm_mode`, `llm_model`, `llm_external_base_url`, `llm_external_model`, `image_mode`, `image_model`, `image_external_kind`, `image_external_base_url`, `image_external_model`, `image_auto_artwork`, `otel_endpoint`, `update_check`, `setup`, `setup_include_local` | As listed | No | See the [settings object](#settings-object) |
 | `normalize_lufs` | number or null | No | `null` switches normalisation off |
 | `hf_token`, `llm_external_api_key`, `image_external_api_key` | string | No | Write-only: the response has `hf_token_set`, `llm_external_api_key_set` and `image_external_api_key_set` instead. `""` clears one |
+| `hf_endpoint` | string | No | An `http` or `https` origin with no path. `""` clears it |
 | `enabled_audiocpp_models` | string[] | No | Replaces the whole list: send every id that stays on |
 | `audiocpp_models_dir` | string | No | The external weights folder. `""` restores the default |
 | `sounds_dir` | string | No | `""` resets to `<DATA_DIR>/sounds`. Changing it moves the existing library to the new folder |
@@ -101,6 +103,7 @@ A successful response is `200 OK` with the updated
 
 | Status | Cause |
 |---|---|
+| `400` | `hf_endpoint` is not an `http` or `https` origin, or names a private host that `MIRLI_IMPORT_PRIVATE_HOSTS` does not list |
 | `400` | `sounds_dir` is sent while anything is queued or generating, names a network share, is inside the current folder or contains it, or cannot be created. The body has `detail` and [`failure`](./API-ERRORS.md#failure-object) |
 
 ## List folders

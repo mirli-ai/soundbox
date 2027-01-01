@@ -72,6 +72,7 @@ import * as apiAgents from "../../../docs/API-AGENTS.md?doc";
 import * as apiAssistant from "../../../docs/API-ASSISTANT.md?doc";
 import * as apiConversations from "../../../docs/API-CONVERSATIONS.md?doc";
 import * as apiOpenai from "../../../docs/API-OPENAI.md?doc";
+import * as apiElevenlabs from "../../../docs/API-ELEVENLABS.md?doc";
 import * as mcp from "../../../docs/MCP.md?doc";
 import * as install from "../../../docs/INSTALL.md?doc";
 import * as installModels from "../../../docs/INSTALL-MODELS.md?doc";
@@ -908,6 +909,15 @@ export const DOC_PAGES: DocPage[] = [
     kind: "reference",
     blurb: "Speech and transcription in OpenAI's request shapes, with a supported-fields table.",
     ...apiOpenai,
+  },
+  {
+    slug: "api-elevenlabs",
+    label: "ElevenLabs-compatible",
+    section: "HTTP API",
+    parent: "api",
+    kind: "reference",
+    blurb: "Speech, sound effects, transcription and voices in ElevenLabs' request shapes, with a supported-fields table.",
+    ...apiElevenlabs,
   },
   {
     slug: "agents",

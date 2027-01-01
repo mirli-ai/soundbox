@@ -22,10 +22,14 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Describe a voice.** Write what a voice sounds like, hear three takes and save one as a voice you can use anywhere. Works with VoxCPM2, Qwen3 TTS VoiceDesign and the Irodori VoiceDesign models. Also `POST /api/voices/design` and `mirli.design_voice`.
+- Apps written for ElevenLabs can use Mirli by changing their base URL to `http://127.0.0.1:17494/elevenlabs`. Text to speech (whole or streamed), sound effects, speech to text, voices and models are covered, with the access token as `xi-api-key`. See [ElevenLabs-compatible endpoints](docs/API-ELEVENLABS.md).
 - **Dub a short video into Spanish** (beta, under **Tools**). Drop an English MP4 or MOV up to 2 minutes long with one speaker, correct the transcript and the translation, and export an MP4 in the speaker's own voice or one you cloned, with the original sound as a second track, and SRT subtitles. Any line can be redone alone. Runs on your machine and needs no ffmpeg. Also `/api/dubs`.
 - **Master a song or a studio mix.** **Master…** in a sound's menu, and **Export** in the studio, offer three characters (Warm, Balanced, Bright) at three loudness levels. The master is a new sound that lists its integrated loudness, true peak (never above -1 dBTP) and loudness range, and it plays against the original at matched loudness. Also `POST /api/sounds/<SOUND_ID>/master` and `mirli.master`.
 - Voices have tags and attributes (gender, age, accent, language and use case). Filter by them in the Voice Lab, every voice picker and `mirli.list_voices`.
+- Search the Kokoro voices on the website by name, language, accent or gender, and filter the list. A filtered list has its own link.
 - Studio stories export captions of their spoken lines as SRT or VTT, with speaker names on or off. `mirli.export_story` takes `captions` too.
+- Download models where huggingface.co is blocked: set **Download mirror** in Settings, or `HF_ENDPOINT`. Files from a mirror are checked against checksums that ship with Mirli, and your Hugging Face token is never sent to one.
 - Mix a split track's stems on its own page: volume, mute and solo for each stem as it plays, **Save this mix**, and **Download stems** as a zip. **Open stems in Studio** carries the balance across. New stems keep the level they had in the track instead of each being evened to the same loudness.
 - Repair a clipped or clicky sound without generating it again. The Library shows **Repair** next to the quality label, and it is available as the `declip`, `declick` and `repair` edits and the `mirli.repair_sound` MCP tool.
 - Export sounds with a preset for Godot, Unity, Unreal, web or mobile, or save your own. Many sounds go to one folder with a JSON manifest. Downloads can also be OGG Vorbis or Opus. Available in the library, over HTTP and over MCP.
@@ -38,6 +42,7 @@ to follow [Semantic Versioning](https://semver.org/).
 
 - Mirli Web remembers model terms in this browser and includes review outcomes in optional usage counts.
 - Split saved sounds from the list or detail page. Stereo recordings can be separated into center and sides without a model.
+- The website's home page shows Mirli's GitHub stars and the systems it runs on.
 - Draw a cover on demand in WebGPU browsers with Chitra Tiny. The first use loads about 833 MB.
 
 - Browse all 135 sound effect collections in Mirli Web. Use a library prompt with Stable Audio on WebGPU.
@@ -58,6 +63,7 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- VoxCPM2 no longer reserves about 10 GB of memory it never uses. On Windows that could run the PC out of memory and fail the read.
 - 32-bit float WAV files above 48 kHz or with more than two channels, as ffmpeg writes them, no longer load as noise.
 - Opening web.mirli.app takes you to the same browser library as the website’s Create link. Breadcrumbs now sit inside the page panel below the navigation.
 

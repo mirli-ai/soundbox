@@ -51,6 +51,7 @@ const StudioIndexPage = lazy(() => import("@/routes/studio-index").then((m) => (
 const StudioPage = lazy(() => import("@/routes/studio").then((m) => ({ default: m.StudioPage })));
 const VoiceCreatePage = lazy(() => import("@/routes/voice-create").then((m) => ({ default: m.VoiceCreatePage })));
 const VoiceCloneCreatePage = lazy(() => import("@/routes/voice-create").then((m) => ({ default: m.VoiceCloneCreatePage })));
+const VoiceDesignPage = lazy(() => import("@/routes/voice-design").then((m) => ({ default: m.VoiceDesignPage })));
 const VoiceBuiltinCreatePage = lazy(() => import("@/routes/voice-create").then((m) => ({ default: m.VoiceBuiltinCreatePage })));
 const VoiceLabPage = lazy(() => import("@/routes/voice-lab").then((m) => ({ default: m.VoiceLabPage })));
 const SingingVoicesPage = lazy(() => import("@/routes/singing-voices").then((m) => ({ default: m.SingingVoicesPage })));
@@ -264,6 +265,7 @@ function AppShellReady() {
             )}
             <Route path="/voice/new" element={<VoiceCreatePage />} />
             <Route path="/voice/new/clone" element={<VoiceCloneCreatePage />} />
+            <Route path="/voice/new/describe" element={<VoiceDesignPage />} />
             <Route path="/voice/new/builtin" element={<VoiceBuiltinCreatePage />} />
             {/* Calls: real-time voice calls with characters. Pulled from
                 releases until they are ready (lib/features.ts); without the

@@ -28,6 +28,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ASSETS = [
   "models/audiocpp_models_catalog.json",
   "models/audiocpp_model_params.json",
+  "models/weight_pins.json",
   "audiobook/classics/classics.json",
   "calls/builtin/santa.jpg",
   ...["juno", "atlas", "wren", "otis", "sol", "pip", "dex", "marisol"].map((s) => `voices/starters/${s}.webp`),

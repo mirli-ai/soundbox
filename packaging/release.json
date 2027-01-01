@@ -1,0 +1,22 @@
+{
+  "version": "0.11.1",
+  "date": "2026-12-29",
+  "assets": {
+    "windows": {
+      "url": "https://github.com/mirli-ai/soundbox/releases/download/v0.11.1/Mirli_0.11.1_x64-setup.exe",
+      "sha256": "bb6bf8a30b2a8335bf3496c20840f9a7d6694e0dc06f92706dcde60075d01620"
+    },
+    "macArm": {
+      "url": "https://github.com/mirli-ai/soundbox/releases/download/v0.11.1/Mirli_0.11.1_aarch64.dmg",
+      "sha256": "fbf44a130da52c1fb01ee2e21596faba7f307489f1c5e5ea69f5e57a72383b49"
+    },
+    "macIntel": {
+      "url": "https://github.com/mirli-ai/soundbox/releases/download/v0.11.1/Mirli_0.11.1_x64.dmg",
+      "sha256": "d8123985a7c1d8b94e8c096b22d70769eff234114f9e13d22e24aab751b9ec45"
+    },
+    "deb": {
+      "url": "https://github.com/mirli-ai/soundbox/releases/download/v0.11.1/Mirli_0.11.1_amd64.deb",
+      "sha256": "7e0cf8e6247042daf18444a3b11d737c7f5e94b44c61985c8654f524e9af8f7e"
+    }
+  }
+}

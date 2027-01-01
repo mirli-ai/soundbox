@@ -80,6 +80,7 @@ import {
   type TrainerStatus,
   type Voice,
   type VoiceCreate,
+  type VoiceDesignRequest,
   type VoicePatch,
 } from "./api";
 
@@ -789,6 +790,27 @@ export function useCreateVoice() {
   const qc = useQueryClient();
   return useMutation<Voice, Error, VoiceCreate>({
     mutationFn: (req) => api.createVoice(req),
+    onError: fail("Could not save the voice"),
+    onSuccess: (voice) => {
+      toast.success(`Saved “${voice.name}”`);
+      void qc.invalidateQueries({ queryKey: qk.voices });
+    },
+  });
+}
+
+export function useDesignVoice() {
+  const qc = useQueryClient();
+  return useMutation<JobRef, Error, VoiceDesignRequest>({
+    mutationFn: (req) => api.designVoice(req),
+    onError: fail("Could not start the takes"),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: qk.jobs }),
+  });
+}
+
+export function useSaveDesignedVoice() {
+  const qc = useQueryClient();
+  return useMutation<Voice, Error, { takeId: string; name: string; modelId?: string | null }>({
+    mutationFn: ({ takeId, name, modelId }) => api.saveDesignTake(takeId, name, modelId),
     onError: fail("Could not save the voice"),
     onSuccess: (voice) => {
       toast.success(`Saved “${voice.name}”`);

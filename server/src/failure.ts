@@ -30,6 +30,7 @@ const FIX = {
   updateRuntime: { label: "Update the runtime in Models", to: "/models" },
   storage: { label: "Check storage in Settings", to: "/settings" },
   hfToken: { label: "Add a Hugging Face token in Settings", to: "/settings" },
+  mirror: { label: "Set a download mirror in Settings", to: "/settings" },
   activity: { label: "See the server log", to: "/activity" },
 } satisfies Record<string, FailureFix>;
 
@@ -133,6 +134,17 @@ const RULES: Rule[] = [
   },
   {
     topic: "hf_gated",
+    all: [/download mirror at \S+ answered HTTP 40[13]\b/i],
+    title: "The download mirror refused the file",
+    hint:
+      "Mirli sends your Hugging Face token to huggingface.co only, so a gated model " +
+      "can't come from a mirror. Clear Download mirror in Settings to download it " +
+      "from Hugging Face. Nothing was written.",
+    fixes: [FIX.mirror, FIX.models],
+    terminal: true,
+  },
+  {
+    topic: "hf_gated",
     all: [/gated|awaiting a review|\b40[13]\b/i, /hugging ?face|hf_repo|huggingface\.co|licence|license|token/i],
     title: "Hugging Face refused the download",
     hint:
@@ -166,12 +178,21 @@ const RULES: Rule[] = [
   },
   {
     topic: "hf_unreachable",
+    all: [/Could not reach .*used by the download mirror/i],
+    title: "The server could not reach the download mirror",
+    hint: "Check the address of the download mirror, then try again. Models already on disk keep working offline.",
+    fixes: [FIX.mirror, FIX.models],
+    terminal: false,
+  },
+  {
+    topic: "hf_unreachable",
     all: [/Could not reach|fetch failed|ENOTFOUND|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|certificate|TLS|SSL/i],
     title: "The server could not reach huggingface.co",
     hint:
       "No bytes were downloaded. Check the network, a VPN or a proxy, then try " +
-      "again. Models already on disk keep working offline.",
-    fixes: [FIX.models],
+      "again. If this network blocks Hugging Face, set a download mirror in " +
+      "Settings. Models already on disk keep working offline.",
+    fixes: [FIX.mirror, FIX.models],
     terminal: false,
   },
   {

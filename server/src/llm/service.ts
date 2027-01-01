@@ -531,7 +531,7 @@ export class LlmService {
   async downloadModel(modelId: string, progress?: LlmProgressFn): Promise<void> {
     const spec = downloadableSpec(modelId);
     if (!spec) throw new ModelError(`Unknown prompt-assistant model '${modelId}'.`);
-    await downloadWeights(this.config.paths.models, spec, this.settings.effectiveHfToken(), progress);
+    await downloadWeights(this.config.paths.models, spec, this.settings.effectiveHfToken(), progress, this.settings.effectiveHubEndpoint());
   }
 
   async deleteModel(modelId: string): Promise<void> {

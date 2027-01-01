@@ -200,3 +200,30 @@ error shape for every error, including the common errors:
 | `gpu_busy` | `429` | A generation holds the GPU |
 | `rate_limit_exceeded` | `429` | The address sent 30 wrong access tokens in ten minutes |
 | a failure topic, or `generation_failed` | `500` | The read failed while it ran. `code` is the [failure topic](#failure-object) when there is one |
+
+## ElevenLabs error shape
+
+The [ElevenLabs-compatible endpoints](./API-ELEVENLABS.md) under `/elevenlabs/`
+use ElevenLabs' error shape for every error, including the common errors:
+
+```json
+{
+  "detail": {
+    "type": "not_found",
+    "code": "voice_not_found",
+    "message": "No voice has the id 'shimmer'.",
+    "status": "voice_not_found",
+    "request_id": "3c807fc4c3a1705f9638ecc764a91c01",
+    "param": "voice_id"
+  }
+}
+```
+
+| Field | Description |
+|---|---|
+| `type` | `validation_error`, `invalid_request`, `authentication_error`, `authorization_error`, `not_found`, `conflict`, `rate_limit_error` or `internal_error` |
+| `code` | What went wrong, in ElevenLabs' own names. [Each endpoint](./API-ELEVENLABS.md) lists its codes |
+| `message` | The same, in words |
+| `status` | A copy of `code`, for older clients |
+| `request_id` | The id in the response's `request-id` header |
+| `param` | The request field at fault, or `null` |

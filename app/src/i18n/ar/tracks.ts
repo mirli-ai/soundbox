@@ -20,6 +20,13 @@ const tracks: Messages["tracks"] = {
     backNamed: "مرّر {title} للخلف",
     forwardNamed: "مرّر {title} للأمام",
   },
+  voices: {
+    search: "ابحث في الأصوات",
+    filters: "عوامل التصفية",
+    count: "{shown} من {total} صوتًا",
+    none: "لا توجد أصوات مطابقة",
+    clear: "مسح عوامل التصفية",
+  },
   samples: {
     placeholder: "عنصر مؤقت",
     placeholderLog: "عنصر مؤقت",

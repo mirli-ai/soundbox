@@ -18,6 +18,7 @@ import {
   TransferRate,
 } from "../download.js";
 import { ModelError } from "../errors.js";
+import { Hub, type HubEndpoint } from "./hub.js";
 
 export interface LlmModelSpec {
   id: string;
@@ -122,26 +123,30 @@ export async function isDownloaded(modelsDir: string, spec: LlmModelSpec): Promi
 /**
  * Pull `spec.filename` from `spec.hf_repo`. Same direct-fetch approach as
  * `AudioCppModel.fetchWeights` — no glob to resolve, just one file. Streamed
- * to disk and checked against the catalog's `size_bytes`, so a cut-off
- * transfer fails here instead of at load time.
+ * to disk and checked against the catalog's `size_bytes` and the pinned
+ * SHA-256, so a cut-off or altered file fails here instead of at load time.
  */
 export async function downloadWeights(
   modelsDir: string,
   spec: LlmModelSpec,
   hfToken: string | null,
   progress?: LlmProgressFn,
+  endpoint: HubEndpoint | null = null,
 ): Promise<void> {
-  const url = `https://huggingface.co/${spec.hf_repo}/resolve/main/${spec.filename}`;
+  const hub = new Hub(endpoint, hfToken);
+  const { revision, file } = await hub.file(spec.hf_repo, spec.filename, true);
+  const url = hub.url(spec.hf_repo, revision, spec.filename);
   const rate = new TransferRate();
   let fraction = 0;
   try {
     await downloadToFile(url, weightsPath(modelsDir, spec), {
-      headers: hfToken ? { Authorization: `Bearer ${hfToken}` } : {},
+      ...hub.request(file),
       expectedBytes: spec.size_bytes,
       headroomBytes: MODEL_HEADROOM_BYTES,
       onRetry: (notice) => progress?.(fraction, retryLine(notice)),
       checkResponse: (resp) => {
         if (resp.ok) return;
+        hub.checkMirrorResponse(resp, spec.filename);
         if (resp.status === 401 || resp.status === 403) {
           throw new ModelError(
             `${spec.hf_repo} refused the download (HTTP ${resp.status}). If it's a gated ` +

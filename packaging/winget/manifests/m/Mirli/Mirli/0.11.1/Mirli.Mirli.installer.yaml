@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
+
+PackageIdentifier: Mirli.Mirli
+PackageVersion: 0.11.1
+Platform:
+- Windows.Desktop
+MinimumOSVersion: 10.0.0.0
+InstallerType: nullsoft
+Scope: user
+InstallModes:
+- interactive
+- silent
+- silentWithProgress
+UpgradeBehavior: install
+# The installer registers itself under its original name, Soundbox.
+ProductCode: Soundbox
+AppsAndFeaturesEntries:
+- DisplayName: Soundbox
+  Publisher: soundbox
+  ProductCode: Soundbox
+ReleaseDate: 2026-12-29
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/mirli-ai/soundbox/releases/download/v0.11.1/Mirli_0.11.1_x64-setup.exe
+  InstallerSha256: BB6BF8A30B2A8335BF3496C20840F9A7D6694E0DC06F92706DCDE60075D01620
+ManifestType: installer
+ManifestVersion: 1.28.0

@@ -46,6 +46,14 @@ import {
 import { checkArgs, checkExecutable } from "../childProcess.js";
 import { CancelledJob, ModelError, StreamUnsupported } from "../errors.js";
 import {
+  envProxyInForce,
+  explainInstallerError,
+  Hub,
+  type HubEndpoint,
+  type HubFile,
+  listHubFiles,
+} from "./hub.js";
+import {
   DEFAULT_SUPPORTS,
   type EditKind,
   type EditOptions,
@@ -53,6 +61,7 @@ import {
   type ModelSupports,
   type LicenseInfo,
   type VcControls,
+  type VoiceDesignSupport,
 } from "../schemas.js";
 import { BIN_ENV, binaryOverride, detectBackend, findBinary, isManagedPath, runtimeVersion } from "./audiocppBinary.js";
 import { describeVersion, meetsMinimum, normalizeVersion, type RuntimeVersion } from "./audiocppVersion.js";
@@ -62,6 +71,7 @@ import { paramsFor } from "./params.js";
 import type { SpeakOptions, StreamChunk } from "./types.js";
 import { envVar } from "../env.js";
 import { presetAttributesFor } from "../voices/attributes.js";
+import { DEFAULT_SAMPLE_TEXT } from "../voices/design.js";
 
 const log = getLogger("mirli.audiocpp");
 
@@ -208,6 +218,10 @@ export interface ModelSpec {
    *  do have real flags (see `command()`), so this is normally empty — it is
    *  the escape hatch, not the mechanism. */
   request_options: Record<string, string>;
+  /** Options audio.cpp takes when it creates the model's session: `--session-option`
+   *  on the CLI, `session_options` when the model server loads it. Every audio.cpp
+   *  release Mirli supports must know the key, since an unknown one is an error. */
+  session_options: Record<string, string>;
   /**
    * How to write a good prompt *for this model specifically*, in the second
    * person, appended to the prompt-assistant's system message when someone
@@ -265,6 +279,9 @@ export interface ModelSpec {
    * VoiceConversion" rather than falling back to any default, so this is data
    * worth catching before the subprocess runs, not just a nicety. */
   requires_voice_reference: boolean;
+  /** For a family that makes a voice from a written description, how it takes
+   *  one. Null for every other. See voices/design.ts for the sources. */
+  voice_design: VoiceDesignSupport | null;
   /** For a "vc" family: which request options steer a conversion (voice,
    *  pitch, strength). Null when nobody has mapped them; convert() then sends
    *  only the clip and the reference. See VcControls. */
@@ -352,6 +369,7 @@ interface RawEntry {
   channels: number;
   vram_estimate_mb: number;
   request_options?: Record<string, string>;
+  session_options?: Record<string, string>;
   defaults?: Record<string, number>;
   supports?: Partial<ModelSupports>;
   max_cfg?: number | null;
@@ -360,6 +378,7 @@ interface RawEntry {
   cli_task?: string;
   voice_ids?: string[];
   requires_voice_reference?: boolean;
+  voice_design?: { option: string | null; sample_text?: string };
   vc_controls?: Partial<VcControls>;
   lyrics_required?: boolean;
   duration_option?: string;
@@ -454,6 +473,7 @@ function specReader(raw: RawCatalog, source: "builtin" | "custom") {
     channels: entry.channels,
     vram_estimate_mb: entry.vram_estimate_mb,
     request_options: { ...(entry.request_options ?? {}) },
+    session_options: { ...(entry.session_options ?? {}) },
     defaults: { ...(entry.defaults ?? {}) },
     supports: { ...DEFAULT_SUPPORTS, ...(entry.supports ?? {}) },
     max_cfg: entry.max_cfg ?? null,
@@ -462,6 +482,9 @@ function specReader(raw: RawCatalog, source: "builtin" | "custom") {
     cli_task: entry.cli_task ?? entry.task ?? "gen",
     voice_ids: [...(entry.voice_ids ?? [])],
     requires_voice_reference: entry.requires_voice_reference ?? false,
+    voice_design: entry.voice_design
+      ? { option: entry.voice_design.option ?? null, sample_text: entry.voice_design.sample_text ?? DEFAULT_SAMPLE_TEXT }
+      : null,
     vc_controls: entry.vc_controls ? vcControls(entry.vc_controls) : null,
     lyrics_required: entry.lyrics_required ?? false,
     duration_option: entry.duration_option ?? null,
@@ -829,7 +852,7 @@ function rglobRegex(pattern: string): RegExp {
 }
 
 /** A predicate matching any of `patterns`, for specs that list several. */
-function rglobMatcher(patterns: string[]): (rel: string) => boolean {
+export function rglobMatcher(patterns: string[]): (rel: string) => boolean {
   const res = patterns.map(rglobRegex);
   return (rel) => res.some((re) => re.test(rel));
 }
@@ -982,6 +1005,7 @@ export interface PackageInstaller {
       task: string;
       mode?: string;
       loadOptions?: Record<string, string>;
+      sessionOptions?: Record<string, string>;
     },
     modelsRoot: string,
     backend: string | null,
@@ -1040,6 +1064,9 @@ export class AudioCppModel {
    */
   readonly installer: PackageInstaller | null;
   hfToken: string | null;
+  /** The mirror to download from, or null for huggingface.co. Set by whoever
+   *  builds the model from settings, like `hfToken`. */
+  hubEndpoint: HubEndpoint | null = null;
 
   /** Weights on this machine, driven by a local binary — see `ModelProvider`. */
   readonly provider = "local" as const;
@@ -1122,6 +1149,7 @@ export class AudioCppModel {
       voice_ids: [...s.voice_ids],
       voice_attributes: presetAttributesFor(s.id, s.voice_ids),
       requires_voice_reference: s.requires_voice_reference,
+      voice_design: s.voice_design ? { ...s.voice_design } : null,
       vc_controls: s.vc_controls ? { ...s.vc_controls } : null,
       category: s.category,
       max_duration_s: s.max_duration_s,
@@ -1391,16 +1419,26 @@ export class AudioCppModel {
     // shared models root stays consistent between the two installs. Returns
     // false when this build has no package manager, which is not an error —
     // just a cue to fetch the files ourselves, below.
+    //
+    // Not with a mirror: audio.cpp would ask the mirror itself what each file
+    // should hash to, and send it the token. Nor behind a proxy, which its
+    // downloader does not use.
+    const hub = new Hub(this.hubEndpoint, this.hfToken);
     const pkg = this.spec.audiocpp_package_id;
-    if (this.installer && pkg) {
+    if (this.installer && pkg && !hub.mirror && !envProxyInForce()) {
       progress?.(0.02, `Asking audio.cpp for ${pkg}`);
-      const handled = await this.installer.installPackage(
-        pkg,
-        this.audiocppRoot,
-        backend(),
-        progress,
-        signal,
-      );
+      let handled: boolean;
+      try {
+        handled = await this.installer.installPackage(
+          pkg,
+          this.audiocppRoot,
+          backend(),
+          progress,
+          signal,
+        );
+      } catch (exc) {
+        throw explainInstallerError(exc);
+      }
       if (handled) {
         progress?.(1.0, "Download complete");
         return;
@@ -1409,7 +1447,7 @@ export class AudioCppModel {
 
     progress?.(0.02, `Fetching ${this.spec.weights_glob.join(", ")} from ${this.spec.hf_repo}`);
     try {
-      await this.fetchWeights(progress);
+      await this.fetchWeights(hub, progress);
     } catch (exc) {
       if (exc instanceof ModelError || exc instanceof CancelledJob) throw exc;
       // A failure this side of the HTTP status (a stall, a cut-off transfer, no
@@ -1447,28 +1485,24 @@ export class AudioCppModel {
    * The GGUF repos are shared across every family audio.cpp supports; without
    * the pattern filter we'd pull tens of GB to run one model.
    */
-  private async fetchWeights(progress?: ProgressFn): Promise<void> {
-    const { listFiles } = await import("@huggingface/hub");
-    const credentials = this.hfToken ? { accessToken: this.hfToken } : undefined;
+  private async fetchWeights(hub: Hub, progress?: ProgressFn): Promise<void> {
     const match = rglobMatcher(this.spec.weights_glob);
 
     const root = this.weightsDir();
-    const listed: { path: string; dest: string; size: number; sha256: string | null }[] = [];
-    for await (const file of listFiles({
-      repo: { type: "model", name: this.spec.hf_repo },
-      recursive: true,
-      credentials,
-    })) {
-      if (file.type === "file" && match(file.path)) {
+    const listing = hub.mirror
+      ? await hub.verifiedFiles(this.spec.hf_repo, this.spec.source === "builtin")
+      : { revision: "main", files: await listHubFiles(this.spec.hf_repo, this.hfToken) };
+    const listed: { file: HubFile; dest: string; size: number }[] = [];
+    for (const file of listing.files) {
+      if (match(file.path)) {
+        if (hub.mirror) hub.requireDigest(this.spec.hf_repo, file.path, file);
         listed.push({
-          path: file.path,
+          file,
           // Strip the package prefix on the way in, exactly as audio.cpp's own
           // installer does, so a package fetched by this fallback path is
           // indistinguishable on disk from one the runtime installed.
           dest: join(root, ...this.onDisk(file.path).split("/")),
-          size: file.lfs?.size ?? file.size ?? 0,
-          // An LFS object id is the SHA-256 of the file's contents.
-          sha256: file.lfs?.oid && /^[0-9a-f]{64}$/i.test(file.lfs.oid) ? file.lfs.oid : null,
+          size: file.size,
         });
       }
     }
@@ -1499,20 +1533,23 @@ export class AudioCppModel {
 
     const rate = new TransferRate();
     let before = 0;
-    for (const [index, { path, dest, size, sha256 }] of wanted.entries()) {
-      const url = `https://huggingface.co/${this.spec.hf_repo}/resolve/main/${path}`;
+    for (const [index, { file, dest, size }] of wanted.entries()) {
+      const url = hub.url(this.spec.hf_repo, listing.revision, file.path);
       // Held inside 5%-95% so the bar never claims completion before the
       // file is finalised on disk.
       let fraction = 0.05 + (0.9 * index) / wanted.length;
       // Streamed to `<dest>.part` and renamed into place — a multi-gigabyte
       // GGUF never sits in memory, and `weightsFile()` never finds half of
       // one. The size the repo listing gave is the size it has to be, and the
-      // LFS digest is what it has to hash to. A `.part` from an interrupted
+      // digest is what it has to hash to. A `.part` from an interrupted
       // attempt is continued rather than fetched again (see download.ts).
       await downloadToFile(url, dest, {
-        headers: this.hfToken ? { Authorization: `Bearer ${this.hfToken}` } : {},
+        ...hub.request(file),
         expectedBytes: size,
-        expectedSha256: sha256,
+        checkResponse: (resp) => {
+          hub.checkMirrorResponse(resp, file.path);
+          if (!resp.ok) throw new DownloadError(`HTTP ${resp.status} fetching ${url}`, resp.status);
+        },
         // Zero here: the package as a whole was checked with headroom above,
         // and a per-file margin would refuse the last small file of a package
         // that fits.
@@ -1567,6 +1604,12 @@ export class AudioCppModel {
     progress?.(1.0, "Ready");
   }
 
+  /** The catalog's session options, or undefined when it has none to send. */
+  private get sessionOptions(): Record<string, string> | undefined {
+    const options = this.spec.session_options;
+    return Object.keys(options).length ? options : undefined;
+  }
+
   /** Load `weights` into the runtime; leaves `residentId` null if it can't. */
   private async makeResident(weights: string): Promise<void> {
     this.residentId = null;
@@ -1578,6 +1621,7 @@ export class AudioCppModel {
           path: weights,
           family: this.spec.family,
           task: this.cliTask,
+          sessionOptions: this.sessionOptions,
         },
         this.audiocppRoot,
         backend(),
@@ -1980,7 +2024,7 @@ export class AudioCppModel {
         options.requestOptions ?? {},
       );
       progress?.(0.05, "Starting audio.cpp");
-      const tail = await runChild(binary, programArgs(binary, cmd), progress);
+      const tail = await runChild(binary, programArgs(binary, cmd, this.spec.session_options), progress);
 
       if (!(await isFile(out))) {
         throw new ModelError(`audio.cpp finished but wrote no audio.\n\n${tail}`);
@@ -2079,7 +2123,14 @@ export class AudioCppModel {
     if (this.streamResidentId === null || (installer.isResident && !installer.isResident(streamId))) {
       try {
         const ok = await installer.loadModel(
-          { id: streamId, path: weights, family: this.spec.family, task: this.cliTask, mode: "streaming" },
+          {
+            id: streamId,
+            path: weights,
+            family: this.spec.family,
+            task: this.cliTask,
+            mode: "streaming",
+            sessionOptions: this.sessionOptions,
+          },
           this.audiocppRoot,
           backend(),
         );
@@ -2261,7 +2312,7 @@ export class AudioCppModel {
       }
 
       progress?.(0.05, "Starting audio.cpp");
-      const tail = await runChild(binary, programArgs(binary, cmd), progress);
+      const tail = await runChild(binary, programArgs(binary, cmd, this.spec.session_options), progress);
       if (!(await isFile(out))) {
         throw new ModelError(`audio.cpp finished but wrote no audio.\n\n${tail}`);
       }
@@ -2361,7 +2412,7 @@ export class AudioCppModel {
       });
 
       progress?.(0.05, "Starting audio.cpp");
-      const tail = await runChild(binary, programArgs(binary, cmd), progress);
+      const tail = await runChild(binary, programArgs(binary, cmd, this.spec.session_options), progress);
       if (!(await isFile(out))) {
         throw new ModelError(`audio.cpp finished but wrote no audio.\n\n${tail}`);
       }
@@ -2438,7 +2489,7 @@ export class AudioCppModel {
         "--metrics",
       ];
       progress?.(0.05, "Starting audio.cpp");
-      const tail = await runChild(binary, programArgs(binary, cmd), progress);
+      const tail = await runChild(binary, programArgs(binary, cmd, this.spec.session_options), progress);
 
       const files = (await readdir(outDir)).filter((f) => f.toLowerCase().endsWith(".wav")).sort();
       if (!files.length) {
@@ -2476,8 +2527,12 @@ export class AudioCppModel {
       // line, and taking it would mean unloading that model and loading it back.
       await runChild(
         binary,
-        ["--task", "asr", "--family", this.spec.family, "--model", weights,
-          "--backend", "cpu", "--audio", wavPath, "--text-out", textOut],
+        programArgs(
+          binary,
+          [binary, "--task", "asr", "--family", this.spec.family, "--model", weights,
+            "--backend", "cpu", "--audio", wavPath, "--text-out", textOut],
+          this.spec.session_options,
+        ),
         undefined,
         timeoutS,
       );
@@ -2530,7 +2585,7 @@ export class AudioCppModel {
       ];
       if (language) cmd.push("--language", language);
       progress?.(0.05, "Starting audio.cpp");
-      const tail = await runChild(binary, programArgs(binary, cmd), progress);
+      const tail = await runChild(binary, programArgs(binary, cmd, this.spec.session_options), progress);
       let text: string;
       try {
         text = await readFile(textOut, "utf8");
@@ -2622,11 +2677,18 @@ ${tail}`);
  *
  * Exported for tests.
  */
-export function programArgs(binary: string, cmd: readonly string[]): string[] {
+export function programArgs(
+  binary: string,
+  cmd: readonly string[],
+  sessionOptions: Record<string, string> = {},
+): string[] {
   if (cmd[0] !== binary) {
     throw new ModelError("Internal error: an audio.cpp command line does not start with the binary.");
   }
-  return cmd.slice(1);
+  return [
+    ...cmd.slice(1),
+    ...Object.entries(sessionOptions).flatMap(([key, value]) => ["--session-option", `${key}=${value}`]),
+  ];
 }
 
 /** How often the CLI watchdog checks for cancellation and the deadline. */
