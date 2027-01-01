@@ -16,13 +16,16 @@ interface SearchableVoice extends Tagged {
   words: string[];
 }
 
+/** Besides the reader's own word for it, so a shared search link works in any browser. */
+const english = new Intl.DisplayNames(["en"], { type: "language" });
+
 const VOICES: SearchableVoice[] = KOKORO_LANGUAGES.flatMap((language) =>
   language.voices.map(({ id }) => {
     const attributes = kokoroAttributes(id);
     return {
       id,
       attributes,
-      words: [id, ...`${id.replace("_", " ")} ${language.name} ${voiceSearchText({ attributes })}`.toLowerCase().split(" ")],
+      words: [id, ...`${id.replace("_", " ")} ${language.name} ${attributes?.language ? english.of(attributes.language) : ""} ${voiceSearchText({ attributes })}`.toLowerCase().split(" ")],
     };
   }),
 );

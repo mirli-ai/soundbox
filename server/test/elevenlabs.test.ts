@@ -253,6 +253,26 @@ describe("ElevenLabs-compatible routes", () => {
     await rm(dataDir, { recursive: true, force: true });
   });
 
+  it("refuses a clone its own model no longer takes a clip for, and a clone-only model with no voice", async () => {
+    const svc = (app as unknown as { soundbox: MirliService }).soundbox;
+    const voices = svc.listVoices();
+    const clone = { ...voices.find((v) => v.id === narratorId)!, id: "clone-1", name: "Cloned", kind: "clone", voice_id: null };
+    vi.spyOn(svc, "listVoices").mockReturnValue([...voices, clone as (typeof voices)[number]]);
+    const speak = (voice: string, model_id: string) =>
+      app.inject({ method: "POST", url: `/elevenlabs/v1/text-to-speech/${voice}?output_format=wav_44100`, payload: { text: "Hi.", model_id } });
+    const dropped = await speak("clone-1", TALK);
+    expect(dropped.statusCode, dropped.body).toBe(400);
+    expect(dropped.json().detail).toMatchObject({ code: "invalid_voice_id" });
+
+    const real = svc.listModels.bind(svc);
+    vi.spyOn(svc, "listModels").mockImplementation(async () =>
+      (await real()).map((m) => (m.id === TALK ? { ...m, requires_voice_reference: true } : m)),
+    );
+    const silent = await speak("default", TALK);
+    expect(silent.statusCode, silent.body).toBe(400);
+    expect(silent.json().detail.message).toMatch(/only speaks in a cloned voice/);
+  });
+
   /* ------------------------------------------------------------- listings */
 
   it("lists voices once each, with the fields the schema requires", async () => {
@@ -728,7 +748,7 @@ describe("ElevenLabs-compatible routes on a server with an access token", () => 
 
   it("counts wrong keys as guesses, then locks the address out", async () => {
     for (let i = 0; i < MAX_FAILURES; i++) {
-      const resp = await get("/elevenlabs/v1/voices", { "xi-api-key": `${TOKEN}${i}` });
+      const resp = await get("/elevenlabs/v1/voices", i % 2 ? { authorization: `Bearer ${TOKEN}${i}` } : { "xi-api-key": `${TOKEN}${i}` });
       expect(resp.statusCode).toBe(401);
       expect(resp.json().detail.code).toBe("invalid_api_key");
     }

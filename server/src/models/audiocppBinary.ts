@@ -725,9 +725,11 @@ async function download(
   url: string,
   dest: string,
   progress?: InstallProgressFn,
+  signal?: AbortSignal,
 ): Promise<string> {
   try {
     const { sha256 } = await downloadToFile(url, dest, {
+      signal,
       headers: { "User-Agent": "soundbox" },
       onProgress: (done, total) => {
         if (progress && total) {
@@ -861,6 +863,7 @@ export async function install(
   version: string = DEFAULT_VERSION,
   backend: string | null = null,
   progress?: InstallProgressFn,
+  signal?: AbortSignal,
 ): Promise<string> {
   const release = await getRelease(version);
   // checkRelease() has already vetted this as a directory name.
@@ -913,8 +916,11 @@ export async function install(
 
       for (const part of parts) {
         const archive = join(tmp, part.asset.name);
-        const sha256 = await download(part.asset.browser_download_url, archive, (f, m) =>
-          progress?.(part.from + f * (part.to - part.from), m),
+        const sha256 = await download(
+          part.asset.browser_download_url,
+          archive,
+          (f, m) => progress?.(part.from + f * (part.to - part.from), m),
+          signal,
         );
         // Before extraction: nothing unverified gets unpacked into the install
         // directory, let alone run.

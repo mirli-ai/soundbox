@@ -86,6 +86,8 @@ describe("unsaved takes", () => {
   it("drop the oldest past the cap", () => {
     const takes = new DesignTakes(() => dir);
     for (let i = 0; i <= MAX_TAKES; i++) takes.add(take(`t${i}`), clip);
+    expect(takes.get("t0")).not.toBeNull();
+    takes.trim();
     expect(takes.get("t0")).toBeNull();
     expect(readdirSync(dir)).toHaveLength(MAX_TAKES);
     takes.clear();
@@ -154,6 +156,20 @@ describe("over HTTP", () => {
     // Japanese only, so English would be the wrong thing to have it say.
     expect(byId.get(IRODORI)!.voice_design!.sample_text).toMatch(/[ぁ-ん]/);
     expect(byId.get(CHATTERBOX)!.voice_design).toBeNull();
+  });
+
+  it("keeps the older takes when a run past the limit fails", async () => {
+    const [first] = takesOf(await design({ description: "An old man", count: 1 }));
+    const clip = { audio: [tone(1)], sampleRate: SR };
+    for (let i = 1; i < MAX_TAKES; i++) app.soundbox.designTakes.add({ ...first!, id: `old${i}` }, clip);
+    const before = files().sort();
+    expect(before).toHaveLength(MAX_TAKES);
+    speak.mockImplementationOnce(async () => ({ audio: [tone(3)], sampleRate: SR }));
+    speak.mockImplementation(async () => {
+      throw new Error("out of memory");
+    });
+    expect((await design({ description: "An old man" })).status).toBe("error");
+    expect(files().sort()).toEqual(before);
   });
 
   it("makes three takes with different seeds, and nothing in the library", async () => {
