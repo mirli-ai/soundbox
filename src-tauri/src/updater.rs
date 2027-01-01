@@ -110,7 +110,7 @@ async fn run(app: &AppHandle, notify: &dyn Fn(&str, &str)) -> Result<(), String>
         backend::log_line(&format!("update: could not write the relaunch marker: {e}"));
     }
     // Stop the server before installing: on Windows the installer replaces
-    // the bundled node.exe, which can't be overwritten while it runs.
+    // the bundled mirli-node.exe, which can't be overwritten while it runs.
     let taken = app.state::<AppState>().backend.lock().unwrap().take();
     if let Some(mut b) = taken {
         b.shutdown();
