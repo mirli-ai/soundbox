@@ -186,7 +186,7 @@ export interface Model {
    *    "vc"  — existing audio re-voiced; the Voice studio's convert action.
    *
    *  Only "gen" appears in the Generate composer's model picker. */
-  task: "gen" | "sep" | "tts" | "vc" | "asr";
+  task: "gen" | "sep" | "tts" | "vc" | "asr" | "align";
   /** Built-in voice names this model ships (for a "tts" model that has them),
    *  or empty when a reference clip is the only way to pick a voice. */
   voice_ids: string[];
@@ -1438,7 +1438,9 @@ export type JobKind =
   | "train_voice"
   /** Setting up the voice trainer's Python environment. */
   | "install_trainer"
-  | "sing";
+  | "sing"
+  /** A step of a video dub: transcribe, translate or speak. */
+  | "dub";
 /** What `POST /api/transcribe` answers. */
 export interface Transcription {
   text: string;

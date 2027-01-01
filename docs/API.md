@@ -65,6 +65,7 @@ The endpoints are grouped as `server/src/routes/` registers them:
 | [Story segments](./API-SEGMENTS.md) | Lines, pauses, clips, MIDI takes |
 | [Story tracks](./API-TRACKS.md) | Lanes and device chains |
 | [Audiobooks](./API-AUDIOBOOKS.md) | Books, chapters, paragraphs, import, cast, rendering, beds, export and listening |
+| [Dubbing](./API-DUBBING.md) | Videos to dub, their lines, translating and speaking them |
 | [Models](./API-MODELS.md) | Model status, downloads and loading |
 | [audio.cpp runtime](./API-AUDIOCPP.md) | The model catalogue and the inference engine |
 | [Artwork](./API-ARTWORK.md) | Cover art, voice avatars and image models |

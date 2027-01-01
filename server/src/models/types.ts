@@ -118,6 +118,13 @@ export interface GenerationModel {
     wavPath: string,
     options?: { language?: string | null; progress?: ProgressFn },
   ): Promise<{ text: string; language: string | null }>;
+  /** When each word of a known transcript is said. Only on "align"-task models. */
+  align?(
+    wavPath: string,
+    text: string,
+    language: string,
+    progress?: ProgressFn,
+  ): Promise<{ word: string; start_s: number; end_s: number }[]>;
   /**
    * Speech to text on the CPU, outside the model manager: nothing is loaded
    * or unloaded, so whatever model holds the GPU keeps it. Used by the

@@ -65,6 +65,7 @@ import { registerAudiobookExport } from "./routes/audiobook-export.js"; // [audi
 import { registerAudiobookVoice } from "./routes/audiobook-voice.js"; // [audiobooks:voice]
 import { registerSoundExport } from "./routes/sound-export.js";
 import { registerCalls } from "./routes/calls.js";
+import { registerDubs } from "./routes/dubs.js";
 import { envVar } from "./env.js";
 import { MirliService } from "./service.js";
 
@@ -279,6 +280,7 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
   }
   // Live voice calls. MIRLI_CALLS=0 turns off the Call API (and the call secret it writes).
   if (envVar("MIRLI_CALLS") !== "0") registerCalls(app, svc);
+  registerDubs(app, svc);
   registerSessions(app, svc);
   registerHistory(app, svc);
   registerStories(app, svc);

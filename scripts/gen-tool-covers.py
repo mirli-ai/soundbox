@@ -37,6 +37,7 @@ SUBJECTS = {
     "music-builder": ("A reel-to-reel tape machine standing upright with two large metal reels threaded with tape.", "a tiny indicator lamp below the reels"),
     "clone-voice": ("Two identical vintage studio condenser microphones standing side by side on short desk stands.", "a tiny indicator lamp on one of them, the other one unlit"),
     "audiobooks": ("A thick old cloth-bound book standing open and upright, its pages fanned, seen from the page edges so that no print is visible.", "a soft glow from between the pages"),
+    "dubbing": ("A vintage 16mm film projector with two reels, seen from its side.", "the warm lamp glowing through its vents"),
     "convert-vocals": ("A plain matte theatre mask with a neutral expression resting upright against a chrome stage microphone.", "a small out-of-focus lamp behind them"),
     "singing-voices": ("A classic 1950s chrome ribbed stage microphone on a stand, close up.", "a small out-of-focus stage lamp behind it"),
     "calls": ("A matte black vintage telephone with its handset resting on the cradle and a plain blank dial.", "a tiny glowing call lamp on its front"),

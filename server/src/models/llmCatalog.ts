@@ -78,6 +78,28 @@ export function llmModelSpec(id: string): LlmModelSpec | null {
   return LLM_MODELS.find((m) => m.id === id) ?? null;
 }
 
+/**
+ * The translation model video dubbing uses. Not in LLM_MODELS: it only
+ * translates, so the prompt assistant must not offer it. Licence and size from
+ * the model page (huggingface.co/tencent/Hy-MT3-1.8B-GGUF).
+ */
+export const TRANSLATION_MODEL: LlmModelSpec = {
+  id: "hy-mt3-1.8b",
+  name: "Hy-MT3 1.8B",
+  vendor: "Tencent",
+  license: "Apache-2.0",
+  hf_repo: "tencent/Hy-MT3-1.8B-GGUF",
+  filename: "Hy-MT3-1.8B-Q4_K_M.gguf",
+  size_bytes: 1_348_432_160,
+  description: "Translation between 102 languages. Used by video dubbing.",
+  recommended: false,
+};
+
+/** Any model the llama.cpp engine can download, translation included. */
+export function downloadableSpec(id: string): LlmModelSpec | null {
+  return id === TRANSLATION_MODEL.id ? TRANSLATION_MODEL : llmModelSpec(id);
+}
+
 /* -------------------------------------------------------------- weights */
 
 export type LlmProgressFn = (fraction: number, message: string) => void;

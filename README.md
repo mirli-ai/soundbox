@@ -285,6 +285,7 @@ Anything with an OpenAI base URL setting can use Mirli for speech: point it at
 | Write prompts these models answer | [Generating](docs/GENERATING.md) |
 | Arrange, mix and export | [Studio](docs/STUDIO.md) · [Library](docs/LIBRARY.md) |
 | Make an audiobook | [Audiobooks](docs/AUDIOBOOKS.md) |
+| Dub a short video into Spanish | [Dubbing](docs/DUBBING.md) |
 | Drive it from an agent or a script | [MCP](docs/MCP.md) · [HTTP API](docs/API.md) |
 | Add or verify a model | [audio.cpp](docs/AUDIOCPP.md) · [Contributing](CONTRIBUTING.md) |
 | Understand how the pieces fit | [Architecture](docs/ARCHITECTURE.md) |
@@ -321,7 +322,8 @@ licence, and what you can do with generated audio is governed by the licence of
 the model that made it. Clone only voices you have permission to use. Mirli
 downloads weights at your direction and does not redistribute them. Example
 media under `site/public/` was generated with third-party models; its
-provenance is in [ASSETS.md](ASSETS.md).
+provenance is in [ASSETS.md](ASSETS.md). Code with its own licence terms is in
+[THIRD-PARTY.md](THIRD-PARTY.md).
 
 The Mirli name and logo are trademarks and aren't covered by the MIT licence.
 [TRADEMARK.md](TRADEMARK.md) says how to use them; in short, talk about Mirli

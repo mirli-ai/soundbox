@@ -60,7 +60,7 @@ import { compareVersions, normalizeVersion, parseVersion } from "./models/audioc
 import { migrateLayout } from "./models/audiocppMigrate.js";
 import { cloneTranscriptOptions } from "./models/cloneTranscript.js";
 import { withRequirements } from "./models/params.js";
-import { llmModelSpec } from "./models/llmCatalog.js";
+import { downloadableSpec } from "./models/llmCatalog.js";
 import { CancelledJob, ModelError, StreamUnsupported } from "./errors.js";
 import { buildFailure } from "./failure.js";
 import { JobHandle, JobManager } from "./jobs.js";
@@ -3320,6 +3320,14 @@ export class MirliService {
     return true;
   }
 
+  /** A library voice's clip, for a model that clones from audio alone.
+   *  Throws for a voice that has none (built in, or trained to sing). */
+  voiceClipPath(voiceId: string): string {
+    const { refPath } = this.resolveVoice(voiceId, "voxcpm2");
+    if (refPath === null) throw new ModelError("This voice has no clip to copy. Pick one made from a recording.");
+    return refPath;
+  }
+
   /** Absolute path to a clone voice's reference clip, for `--voice-ref`. */
   private voiceRefPath(voiceId: string): string | null {
     const filename = this.db.voiceFilename(voiceId);
@@ -4740,7 +4748,7 @@ export class MirliService {
   }
 
   submitLlmModelDownload(modelId: string): Job {
-    if (!llmModelSpec(modelId)) {
+    if (!downloadableSpec(modelId)) {
       throw new ModelError(`Unknown prompt-assistant model '${modelId}'.`);
     }
     const jobModel = `llm:${modelId}`;

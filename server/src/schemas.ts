@@ -215,9 +215,10 @@ export interface ModelInfo {
    *    "tts" — script → speech; the Voice studio.
    *    "vc"  — existing audio re-voiced; the Voice studio's convert action.
    *    "asr" — speech → text; fills in a voice clip's transcript.
+   *    "align" — speech + its words → word times; video dubbing.
    *
    *  Only "gen" appears in the Generate composer's model picker. */
-  task: "gen" | "sep" | "tts" | "vc" | "asr";
+  task: "gen" | "sep" | "tts" | "vc" | "asr" | "align";
   /** Built-in voice names this model ships (audio.cpp's `--voice-id`), or
    *  empty when the only way to pick a voice is a reference clip. */
   voice_ids: string[];
@@ -485,7 +486,8 @@ export interface Job {
     | "transcribe"
     | "train_voice"
     | "install_trainer"
-    | "sing";
+    | "sing"
+    | "dub";
   status: JobStatus;
   phase: JobPhase;
   progress: number;

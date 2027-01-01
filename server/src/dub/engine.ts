@@ -1,0 +1,217 @@
+/**
+ * The models a dub runs on, behind one interface so the tests can swap in
+ * fakes. Only one is in memory at a time: `svc.models.load` unloads whatever
+ * was there, and translation starts its own process and stops it again.
+ */
+
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import * as dsp from "../audio/dsp.js";
+import { ModelError } from "../errors.js";
+import { CATALOG_EXTRA, findBinary as findAudiocpp, MODELS } from "../models/audiocpp.js";
+import { isDownloaded, TRANSLATION_MODEL } from "../models/llmCatalog.js";
+import { findBinary as findLlama } from "../models/llamaServerBinary.js";
+import type { GenerationModel } from "../models/types.js";
+import type { MirliService } from "../service.js";
+import type { TimedWord } from "./lines.js";
+import { LANGUAGE_NAMES, translateLocally } from "./translate.js";
+
+export interface Clip {
+  audio: dsp.Audio;
+  sampleRate: number;
+}
+
+export type Report = (fraction: number) => void;
+type Language = keyof typeof LANGUAGE_NAMES;
+
+/** One thing a dub needs on this machine, and which installer fetches it. */
+export interface DubRequirement {
+  key: "audiocpp" | "separator" | "transcriber" | "aligner" | "voice" | "llama" | "translator";
+  name: string;
+  /** The model behind it, its licence and its download size; null for an engine. */
+  model: { name: string; license: string; size_bytes: number | null } | null;
+  /** What to install: an engine, or a model by its id. */
+  install: { kind: "audiocpp_engine" | "llm_engine" } | { kind: "model" | "llm_model"; id: string };
+  ready: boolean;
+}
+
+export interface DubEngine {
+  requirements(): Promise<DubRequirement[]>;
+  /** The speech, and everything else. */
+  separate(clip: Clip, report: Report): Promise<{ vocals: Clip; background: Clip }>;
+  transcribe(clip: Clip, language: Language, report: Report): Promise<string>;
+  align(clip: Clip, text: string, language: Language, report: Report): Promise<TimedWord[]>;
+  translate(texts: readonly string[], target: Language, onLine: (i: number, text: string) => void): Promise<void>;
+  speak(text: string, voiceRefPath: string, seed: number, report: Report): Promise<Clip>;
+}
+
+/** Best first. Mel-Band RoFormer's licence allows more than HTDemucs's does. */
+const SEPARATORS = [
+  "audiocpp-mel-band-roformer-sep",
+  "audiocpp-bs-roformer-sep",
+  "audiocpp-htdemucs-sep",
+  "audiocpp-htdemucs-6s-sep",
+];
+const TRANSCRIBER = "audiocpp-qwen3-asr-0-6b";
+const ALIGNER = "audiocpp-qwen3-forced-aligner-0-6b";
+export const VOICE_MODEL = "audiocpp-voxcpm2";
+
+/** Download sizes of the files the catalogue installs, as Hugging Face lists them. */
+const SIZES: Record<string, number> = {
+  "audiocpp-mel-band-roformer-sep": 251_748_928,
+  [TRANSCRIBER]: 1_151_279_968,
+  [ALIGNER]: 1_142_622_368,
+  [VOICE_MODEL]: 2_955_007_488,
+};
+
+const VOCAL_STEM = /^(vocals?|speech|voice)$/i;
+
+/** The vocal stem, and the rest added together. Exported for tests. */
+export function splitStems(stems: { stemName: string; audio: Clip }[], original: Clip): { vocals: Clip; background: Clip } {
+  const vocals = stems.find((s) => VOCAL_STEM.test(s.stemName))?.audio;
+  if (!vocals) throw new ModelError("The separation model returned no speech track.");
+  const rest = stems.filter((s) => !VOCAL_STEM.test(s.stemName)).map((s) => s.audio);
+  const rate = vocals.sampleRate;
+  const frames = dsp.frameCount(vocals.audio);
+  const sum = (parts: { audio: dsp.Audio; gain: number }[]): dsp.Audio => {
+    const channels = Math.max(...parts.map((p) => p.audio.length));
+    return Array.from({ length: channels }, (_, c) => {
+      const out = new Float32Array(frames);
+      for (const { audio, gain } of parts) {
+        const ch = audio[Math.min(c, audio.length - 1)]!;
+        for (let i = 0, n = Math.min(frames, ch.length); i < n; i++) out[i]! += ch[i]! * gain;
+      }
+      return out;
+    });
+  };
+  const background = rest.length
+    ? sum(rest.map((r) => ({ audio: r.audio, gain: 1 })))
+    : // A model that returns only the voice: what is left is the original without it.
+      sum([
+        { audio: dsp.resampleAudio(original.audio, original.sampleRate, rate), gain: 1 },
+        { audio: vocals.audio, gain: -1 },
+      ]);
+  return { vocals, background: { audio: background, sampleRate: rate } };
+}
+
+export class LocalDubEngine implements DubEngine {
+  constructor(private readonly svc: MirliService) {}
+
+  async requirements(): Promise<DubRequirement[]> {
+    const models = await this.svc.listModels();
+    const installed = new Set(
+      models.filter((m) => m.status === "installed" || m.status === "loaded").map((m) => m.id),
+    );
+    const catalogue = new Map([...MODELS, ...CATALOG_EXTRA].map((m) => [m.id, m]));
+    const separator = SEPARATORS.find((id) => installed.has(id)) ?? SEPARATORS[0]!;
+    const transcriber =
+      models.find((m) => m.task === "asr" && installed.has(m.id))?.id ?? TRANSCRIBER;
+    const model = (key: DubRequirement["key"], name: string, id: string): DubRequirement => ({
+      key,
+      name,
+      model: {
+        name: catalogue.get(id)?.name.replace(" (audio.cpp)", "") ?? id,
+        license: catalogue.get(id)?.license.name ?? "",
+        size_bytes: SIZES[id] ?? null,
+      },
+      install: { kind: "model", id },
+      ready: installed.has(id),
+    });
+    return [
+      {
+        key: "audiocpp",
+        name: "Audio engine",
+        model: null,
+        install: { kind: "audiocpp_engine" },
+        ready: (await findAudiocpp()) !== null,
+      },
+      model("separator", "Voice and music splitter", separator),
+      model("transcriber", "Transcription", transcriber),
+      model("aligner", "Word timing", ALIGNER),
+      model("voice", "Spanish voice", VOICE_MODEL),
+      {
+        key: "llama",
+        name: "Text engine",
+        model: null,
+        install: { kind: "llm_engine" },
+        ready: (await findLlama()) !== null,
+      },
+      {
+        key: "translator",
+        name: "Translation",
+        model: {
+          name: TRANSLATION_MODEL.name,
+          license: TRANSLATION_MODEL.license,
+          size_bytes: TRANSLATION_MODEL.size_bytes,
+        },
+        install: { kind: "llm_model", id: TRANSLATION_MODEL.id },
+        ready: await isDownloaded(this.svc.config.paths.models, TRANSLATION_MODEL),
+      },
+    ];
+  }
+
+  private async modelFor(key: DubRequirement["key"]): Promise<{ id: string; model: GenerationModel }> {
+    const need = (await this.requirements()).find((r) => r.key === key)!;
+    if (!need.ready) throw new ModelError(`${need.name} isn't installed yet.`);
+    const id = (need.install as { id: string }).id;
+    return { id, model: this.svc.models.get(id) };
+  }
+
+  private async load(id: string, report: Report): Promise<void> {
+    if (!this.svc.models.get(id).loaded) await this.svc.models.load(id, (f) => report(f * 0.3));
+    this.svc.models.touch();
+  }
+
+  /** Hand a clip to a model as a file at the rate it wants. */
+  private async asFile<T>(clip: Clip, rate: number, mono: boolean, run: (path: string) => Promise<T>): Promise<T> {
+    const tmp = await mkdtemp(join(tmpdir(), "mirli-dub-"));
+    try {
+      const path = join(tmp, "clip.wav");
+      const audio = mono ? [dsp.mixToMono(clip.audio)] : clip.audio;
+      dsp.writeWav(path, dsp.resampleAudio(audio, clip.sampleRate, rate), rate);
+      return await run(path);
+    } finally {
+      await rm(tmp, { recursive: true, force: true }).catch(() => {});
+    }
+  }
+
+  async separate(clip: Clip, report: Report) {
+    const { id, model } = await this.modelFor("separator");
+    await this.load(id, report);
+    const stems = await this.asFile(clip, model.describe().sample_rate, false, (path) =>
+      model.separate(path, { progress: (f) => report(0.3 + f * 0.7) }),
+    );
+    return splitStems(stems, clip);
+  }
+
+  async transcribe(clip: Clip, language: Language, report: Report): Promise<string> {
+    const { id, model } = await this.modelFor("transcriber");
+    await this.load(id, report);
+    const out = await this.asFile(clip, 16_000, true, (path) =>
+      model.transcribe!(path, { language, progress: (f) => report(0.3 + f * 0.7) }),
+    );
+    return out.text.trim();
+  }
+
+  async align(clip: Clip, text: string, language: Language, report: Report): Promise<TimedWord[]> {
+    const { model } = await this.modelFor("aligner");
+    // It runs as its own process, so free the GPU for it first.
+    await this.svc.models.unload();
+    return await this.asFile(clip, 16_000, true, (path) =>
+      model.align!(path, text, LANGUAGE_NAMES[language], (f) => report(f)),
+    );
+  }
+
+  async translate(texts: readonly string[], target: Language, onLine: (i: number, text: string) => void) {
+    await this.svc.models.unload();
+    await translateLocally(this.svc.config.paths.models, texts, LANGUAGE_NAMES[target], onLine);
+  }
+
+  async speak(text: string, voiceRefPath: string, seed: number, report: Report): Promise<Clip> {
+    const { id, model } = await this.modelFor("voice");
+    await this.load(id, report);
+    return await model.speak(text, { voiceRefPath, seed, progress: (f) => report(0.3 + f * 0.7) });
+  }
+}

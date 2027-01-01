@@ -22,6 +22,7 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Dub a short video into Spanish** (beta, under **Tools**). Drop an English MP4 or MOV up to 2 minutes long with one speaker, correct the transcript and the translation, and export an MP4 in the speaker's own voice or one you cloned, with the original sound as a second track, and SRT subtitles. Any line can be redone alone. Runs on your machine and needs no ffmpeg. Also `/api/dubs`.
 - **Master a song or a studio mix.** **Master…** in a sound's menu, and **Export** in the studio, offer three characters (Warm, Balanced, Bright) at three loudness levels. The master is a new sound that lists its integrated loudness, true peak (never above -1 dBTP) and loudness range, and it plays against the original at matched loudness. Also `POST /api/sounds/<SOUND_ID>/master` and `mirli.master`.
 - Voices have tags and attributes (gender, age, accent, language and use case). Filter by them in the Voice Lab, every voice picker and `mirli.list_voices`.
 - Studio stories export captions of their spoken lines as SRT or VTT, with speaker names on or off. `mirli.export_story` takes `captions` too.

@@ -12,6 +12,7 @@ import { ModelError } from "../errors.js";
 import {
   LLM_MODELS,
   deleteWeights,
+  downloadableSpec,
   downloadWeights,
   isDownloaded,
   llmModelSpec,
@@ -528,13 +529,13 @@ export class LlmService {
   }
 
   async downloadModel(modelId: string, progress?: LlmProgressFn): Promise<void> {
-    const spec = llmModelSpec(modelId);
+    const spec = downloadableSpec(modelId);
     if (!spec) throw new ModelError(`Unknown prompt-assistant model '${modelId}'.`);
     await downloadWeights(this.config.paths.models, spec, this.settings.effectiveHfToken(), progress);
   }
 
   async deleteModel(modelId: string): Promise<void> {
-    const spec = llmModelSpec(modelId);
+    const spec = downloadableSpec(modelId);
     if (!spec) throw new ModelError(`Unknown prompt-assistant model '${modelId}'.`);
     await deleteWeights(this.config.paths.models, spec);
   }

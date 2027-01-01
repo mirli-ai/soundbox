@@ -381,6 +381,42 @@
       "verified": true
     },
     {
+      "id": "audiocpp-qwen3-forced-aligner-0-6b",
+      "name": "Qwen3 Forced Aligner 0.6B (audio.cpp)",
+      "vendor": "Qwen (Alibaba)",
+      "description": "Finds when each word of a known transcript is spoken, via audio.cpp's --task align and the qwen3_forced_aligner loader. 11 languages, clips up to 5 minutes. Not a generator - Mirli uses it to time the lines of a video dub.",
+      "family": "qwen3_forced_aligner",
+      "audiocpp_package_id": "qwen3_forced_aligner_0_6b_q8_0",
+      "audiocpp_target_dir": "Qwen3-ForcedAligner-0.6B-GGUF",
+      "audiocpp_strip_prefix": "Qwen3-ForcedAligner-0.6B-GGUF",
+      "category": "utility",
+      "hf_repo": "audio-cpp/audio.cpp-gguf",
+      "weights_glob": "Qwen3-ForcedAligner-0.6B-GGUF/qwen3-forced-aligner-0.6b-q8_0.gguf",
+      "license": {
+        "name": "Apache License 2.0",
+        "commercial": "yes",
+        "url": "https://huggingface.co/Qwen/Qwen3-ForcedAligner-0.6B",
+        "note": "The model card declares license: apache-2.0. Commercial use permitted; keep the licence and NOTICE when redistributing the weights."
+      },
+      "max_duration_s": 300.0,
+      "sample_rate": 16000,
+      "channels": 1,
+      "vram_estimate_mb": 2000,
+      "defaults": {},
+      "request_options": {},
+      "supports": {
+        "negative_prompt": false,
+        "seed": false,
+        "steps": false,
+        "cfg": false,
+        "lyrics": false
+      },
+      "max_cfg": null,
+      "task": "align",
+      "gated": false,
+      "verified": true
+    },
+    {
       "id": "audiocpp-bs-roformer-sep",
       "name": "BS-RoFormer stem separation (audio.cpp)",
       "vendor": "Unverified",
@@ -450,7 +486,7 @@
       "max_cfg": null,
       "task": "sep",
       "gated": false,
-      "verified": false
+      "verified": true
     },
     {
       "id": "audiocpp-vevo2",
@@ -2103,7 +2139,7 @@
       "id": "audiocpp-voxcpm2",
       "name": "VoxCPM2 (audio.cpp)",
       "vendor": "OpenBMB",
-      "description": "Text-to-speech via the voxcpm2 loader family. Untested end-to-end; licence needs confirming against the model card before real use.",
+      "description": "Text-to-speech and voice cloning in 30 languages via the voxcpm2 loader family. Mirli uses it to speak video dubs in the original voice.",
       "family": "voxcpm2",
       "audiocpp_package_id": "voxcpm2_q8_0",
       "audiocpp_target_dir": "VoxCPM2-GGUF",
@@ -2138,7 +2174,7 @@
       "max_cfg": 3.0,
       "task": "tts",
       "gated": false,
-      "verified": false
+      "verified": true
     },
     {
       "id": "audiocpp-miocodec-vc",

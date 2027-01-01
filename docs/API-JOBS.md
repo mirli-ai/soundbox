@@ -5,7 +5,7 @@ a download, a stem split, a speech read, an export. The endpoints that start
 one answer `202 Accepted` with a `job_id`, and these endpoints list, read,
 cancel and stream jobs. Jobs are held in memory: the server keeps the 200 most
 recent and forgets them on restart. At most 10 generation jobs (`generate`,
-`speak`, `convert`, `separate` and `transcribe`) wait at once.
+`speak`, `convert`, `separate`, `transcribe` and `dub`) wait at once.
 
 Each endpoint lists the errors it returns itself. Any endpoint can also return
 the [common errors](./API-ERRORS.md#common-errors).
@@ -17,7 +17,7 @@ The job endpoints return this object:
 | Field | Type | Description |
 |---|---|---|
 | `id` | string | The job's id |
-| `kind` | string | `generate`, `download`, `separate`, `speak`, `convert`, `segment`, `export`, `master`, `selftest` or `transcribe` |
+| `kind` | string | `generate`, `download`, `separate`, `speak`, `convert`, `segment`, `export`, `master`, `selftest`, `transcribe` or `dub` |
 | `status` | string | `queued`, `running`, `done`, `error` or `cancelled`. The last three are terminal |
 | `phase` | string | `queued`, `installing`, `loading`, `downloading`, `generating`, `encoding` or `done` |
 | `progress` | number | 0 to 1 |

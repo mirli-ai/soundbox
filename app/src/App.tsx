@@ -61,6 +61,8 @@ const SingingVoicesIndexPage = lazy(() =>
 const ConvertVocalsPage = lazy(() =>
   import("@/routes/convert-vocals").then((m) => ({ default: m.ConvertVocalsPage })),
 );
+const DubsPage = lazy(() => import("@/routes/dubs").then((m) => ({ default: m.DubsPage })));
+const DubPage = lazy(() => import("@/routes/dub").then((m) => ({ default: m.DubPage })));
 const ToolsPage = lazy(() => import("@/routes/tools").then((m) => ({ default: m.ToolsPage })));
 const AgentsPage = lazy(() => import("@/routes/agents").then((m) => ({ default: m.AgentsPage })));
 const SettingsPage = lazy(() => import("@/routes/settings").then((m) => ({ default: m.SettingsPage })));
@@ -283,6 +285,8 @@ function AppShellReady() {
                 just one. */}
             {/* Every tool on one page: see routes/tools.tsx and lib/tools.ts. */}
             <Route path="/tools" element={<ToolsPage />} />
+            <Route path="/dubs" element={<DubsPage />} />
+            <Route path="/dubs/:id" element={<DubPage />} />
             {libraryRoutes}
             <Route path="/models" element={<ModelsPage />} />
             <Route path="/audiobooks" element={<AudiobooksPage />} /> {/* [audiobooks:core] */}
