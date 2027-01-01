@@ -1551,6 +1551,9 @@ export interface ProfileList {
 export interface Settings {
   data_dir: string;
   hf_token_set: boolean;
+  /** Hugging Face mirror models download from. "" is huggingface.co. Absent
+   *  from a server older than this field. */
+  hf_endpoint?: string;
   output_format: DownloadFormat;
   normalize_lufs: number | null;
   trim_silence: boolean;
@@ -1635,6 +1638,8 @@ export interface SettingsPatch {
   trim_silence?: boolean;
   auto_unload_minutes?: number;
   hf_token?: string;
+  /** "" goes back to huggingface.co. */
+  hf_endpoint?: string;
   device?: "auto" | "cuda" | "mps" | "cpu";
   otel_endpoint?: string;
   /** Replaces the whole list — send every id that should stay enabled, not

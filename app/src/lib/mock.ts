@@ -1296,6 +1296,7 @@ function mockListing(path: string): DirectoryListing {
 let settings: Settings = {
   data_dir: "C:\\Users\\you\\.soundbox",
   hf_token_set: false,
+  hf_endpoint: "",
   output_format: "wav",
   normalize_lufs: -16,
   trim_silence: true,
