@@ -25,10 +25,16 @@ export function createSaveQueue(): SaveQueue {
   const add: SaveQueue["add"] = (save, key) => {
     if (key !== undefined) unsaved.delete(key);
     const mine = tail.then(save);
-    tail = mine.catch(() => {
-      if (key === undefined) lost += 1;
-      else unsaved.set(key, save);
-    });
+    tail = mine.then(
+      () => {
+        // An earlier edit may have failed while this one was already waiting.
+        if (key !== undefined) unsaved.delete(key);
+      },
+      () => {
+        if (key === undefined) lost += 1;
+        else unsaved.set(key, save);
+      },
+    );
     return mine;
   };
   const drained = async () => {

@@ -367,6 +367,20 @@ describe("reading and writing the video", () => {
     expect(stored).toEqual(["two", "one", "new"]);
   });
 
+  it("never puts an older edit back over a newer one that was already waiting", async () => {
+    const queue = createSaveQueue();
+    const stored: string[] = [];
+    let tries = 0;
+    const old = async () => {
+      if (++tries === 1) throw new Error("offline");
+      stored.push("old");
+    };
+    queue.add(old, "line 1").catch(() => {});
+    queue.add(async () => stored.push("new"), "line 1").catch(() => {});
+    expect(await queue.settled()).toBe(true);
+    expect(stored).toEqual(["new"]);
+  });
+
   it("refuses only the click that was waiting on a setting that failed", async () => {
     const queue = createSaveQueue();
     queue.add(() => Promise.reject(new Error("offline"))).catch(() => {});
