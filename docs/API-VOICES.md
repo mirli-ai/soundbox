@@ -212,6 +212,73 @@ A successful response is `201 Created` with the new
 | `413` | The body is over 64 MB |
 | `422` | `name` is missing |
 
+## Design a voice
+
+`POST /api/voices/design`
+
+Starts a [job](./API-JOBS.md) that reads one line in a few voices that fit a
+written description.
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `description` | string | Yes | The voice in words, up to 500 characters |
+| `text` | string | No | What the takes say, up to 600 characters. Default: the model's `voice_design.sample_text` |
+| `model` | string | No | A model with [`voice_design`](./API-MODELS.md). Default: a ready one |
+| `count` | integer | No | 1 to 5 takes. Default `3` |
+| `seed` | integer | No | The first take's seed; the others count up. Default: random |
+
+This request asks for three takes:
+
+```bash
+curl -X POST "http://127.0.0.1:17494/api/voices/design" \
+  -H 'Content-Type: application/json' \
+  -d '{"description": "An old man, low and gravelly, unhurried"}'
+```
+
+A successful response is `202 Accepted` with a `job_id`. The finished job's
+`result.takes` lists the takes, each with `id`, `file` (where to play it),
+`model`, `description`, `text`, `seed` and `duration_s`. A silent, clipped or
+garbled take is left out, and the job fails when none is left.
+
+Takes are not in the library. One is deleted an hour after it was made or last
+played, and all of them when the server restarts.
+
+| Status | Cause |
+|---|---|
+| `400` | The model cannot design a voice, or none that can is ready |
+
+To delete a take sooner, send `DELETE /api/voices/design/takes/<TAKE_ID>`. It
+returns `204 No Content`.
+
+## Save a designed voice
+
+`POST /api/voices/design/takes/<TAKE_ID>/save`
+
+Saves a take as a `clone`: the take is its clip, the line its `reference_text`
+and the description its `notes`.
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `<TAKE_ID>` | string | Yes | The take's id |
+| `name` | string | Yes | 1 to 120 characters |
+| `model_id` | string | No | The model the voice speaks through. Default: the one that designed it, or a ready cloning model when that one cannot clone |
+
+This request saves one take:
+
+```bash
+curl -X POST "http://127.0.0.1:17494/api/voices/design/takes/<TAKE_ID>/save" \
+  -H 'Content-Type: application/json' \
+  -d '{"name": "Old Tom"}'
+```
+
+A successful response is `201 Created` with the new
+[voice object](#voice-object).
+
+| Status | Cause |
+|---|---|
+| `400` | `model_id` is unfit, or no cloning model is ready |
+| `404` | No take has this id |
+
 ## Update a voice
 
 `PATCH /api/voices/<VOICE_ID>`
