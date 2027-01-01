@@ -85,10 +85,11 @@ const HOST_CAPABILITIES: readonly CapabilityKey[] = [
  */
 const SETTINGS_NEEDING: Partial<Record<CapabilityKey, readonly string[]>> = {
   filesystem: ["sounds_dir", "audiocpp_models_dir"],
-  downloads: ["hf_token"],
+  downloads: ["hf_token", "hf_endpoint"],
   local_models: ["audiocpp_mode", "enabled_audiocpp_models", "device", "llm_mode", "llm_model", "image_mode", "image_model"],
   custom_endpoints: [
     "audio_endpoints",
+    "hf_endpoint",
     "otel_endpoint",
     "llm_external_base_url",
     "llm_external_model",

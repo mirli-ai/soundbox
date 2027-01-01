@@ -1577,6 +1577,8 @@ export const settingsPatchSchema = z.object({
   trim_silence: z.boolean().nullish(),
   auto_unload_minutes: z.number().int().min(0).max(600).nullish(),
   hf_token: z.string().nullish(),
+  // "" goes back to huggingface.co (or HF_ENDPOINT).
+  hf_endpoint: z.string().max(300).nullish(),
   device: z.enum(["auto", "cuda", "mps", "cpu"]).nullish(),
   otel_endpoint: z.string().nullish(),
   enabled_audiocpp_models: z.array(z.string()).nullish(),

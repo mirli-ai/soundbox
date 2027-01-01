@@ -518,6 +518,7 @@ export class MirliService {
       [endpointSource],
       this.serverCapabilities.local_models,
     );
+    this.models.setHubEndpoint(config.settings.effectiveHubEndpoint());
     this.endpoints = new EndpointService(
       config,
       this.models,
@@ -4425,6 +4426,7 @@ export class MirliService {
       await this.unloadResidentLocal();
     }
     if ("hf_token" in patch) this.models.setHfToken(this.config.settings.effectiveHfToken());
+    if ("hf_endpoint" in patch) this.models.setHubEndpoint(this.config.settings.effectiveHubEndpoint());
     if ("otel_endpoint" in patch) this.telemetry.otel.reconfigure();
     if ("enabled_audiocpp_models" in patch) {
       await this.models.setAudiocppEnabled(this.config.settings.enabled_audiocpp_models);
@@ -4686,6 +4688,7 @@ export class MirliService {
     // pool have to be re-applied: which audio.cpp models are on and the token
     // used to fetch gated weights.
     this.models.setHfToken(this.config.settings.effectiveHfToken());
+    this.models.setHubEndpoint(this.config.settings.effectiveHubEndpoint());
     await this.models.setAudiocppEnabled(this.config.settings.enabled_audiocpp_models);
     this.models.setAudiocppRoot(
       this.config.settings.effectiveAudiocppModelsDir(this.config.paths),

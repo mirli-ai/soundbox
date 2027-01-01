@@ -90,9 +90,10 @@ when the check above is turned off.
 
 ## Things you ask for
 
-- **Model downloads** come from Hugging Face or GitHub when you press Download.
-  Mirli asks them for the files and sends your Hugging Face token only if you
-  saved one for gated models.
+- **Model downloads** come from Hugging Face or GitHub when you press Download,
+  or from a Hugging Face mirror if you set one. Mirli asks them for the files.
+  It sends your Hugging Face token only if you saved one for gated models, and
+  only to Hugging Face.
 - **Custom endpoints and hosted providers** receive the prompt and text you
   send through them. You add these yourself in Settings, and they are off until
   you do.

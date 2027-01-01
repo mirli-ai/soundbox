@@ -31,6 +31,7 @@ import {
   TransferRate,
 } from "../download.js";
 import { ModelError } from "../errors.js";
+import { Hub, type HubEndpoint } from "../models/hub.js";
 import type { LicenseInfo } from "../schemas.js";
 
 /**
@@ -382,6 +383,7 @@ export async function downloadWeights(
   spec: ImageModelSpec,
   hfToken: string | null,
   progress?: ImageProgressFn,
+  endpoint: HubEndpoint | null = null,
 ): Promise<void> {
   const wanted = missingFiles(modelsDir, spec).filter((f) => !isAbsolute(f.path));
   const local = missingFiles(modelsDir, spec).filter((f) => isAbsolute(f.path));
@@ -398,6 +400,8 @@ export async function downloadWeights(
   }
   if (!spec.hf_repo) throw new ModelError(`${spec.name} has no repo to download from.`);
 
+  const hub = new Hub(endpoint, hfToken);
+
   // Weighted by size so a 4.9 GB encoder doesn't advance the bar the same
   // amount as a 246 MB one.
   const total = wanted.reduce((sum, f) => sum + f.size_bytes, 0) || 1;
@@ -406,20 +410,22 @@ export async function downloadWeights(
   let fraction = 0;
 
   for (const file of wanted) {
-    const url = `https://huggingface.co/${spec.hf_repo}/resolve/main/${file.path}`;
     const label = file.path.split("/").pop() ?? file.path;
     try {
+      const known = await hub.file(spec.hf_repo, file.path, spec.source === "builtin");
+      const url = hub.url(spec.hf_repo, known.revision, file.path);
       // Streamed to `<dest>.part` and renamed into place, so `isDownloaded()`
       // never sees a half-written checkpoint. Only a built-in entry's size is
       // enforced: those were measured, where a size in your own custom.json
       // is a number typed by hand and may be approximate.
       await downloadToFile(url, filePath(modelsDir, spec, file), {
-        headers: hfToken ? { Authorization: `Bearer ${hfToken}` } : {},
+        ...hub.request(known.file),
         expectedBytes: spec.source === "builtin" ? file.size_bytes : 0,
         headroomBytes: MODEL_HEADROOM_BYTES,
         onRetry: (notice) => progress?.(fraction, retryLine(notice)),
         checkResponse: (resp) => {
           if (resp.ok) return;
+          hub.checkMirrorResponse(resp, file.path);
           if (resp.status === 401 || resp.status === 403) {
             throw new ModelError(
               `${spec.hf_repo} refused the download (HTTP ${resp.status}). If it's a gated ` +
