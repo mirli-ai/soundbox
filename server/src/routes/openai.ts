@@ -67,9 +67,9 @@ type TranscriptFormat = (typeof TRANSCRIPT_FORMATS)[number];
 export const DEFAULT_VOICE = "default";
 
 /** Longest text the streaming path takes (`speakStreamRequestSchema`). */
-const STREAM_MAX_CHARS = 5000;
+export const STREAM_MAX_CHARS = 5000;
 
-const READY = new Set(["loaded", "installed"]);
+export const READY = new Set(["loaded", "installed"]);
 
 /* ------------------------------------------------------------------ errors */
 
@@ -92,6 +92,8 @@ export class OpenAiHttpError extends Error {
     message: string,
     readonly code: string | null = null,
     readonly param: string | null = null,
+    /** The raw text of a failed job; see `OpenAiError.error.detail`. */
+    readonly detail: string | null = null,
   ) {
     super(message);
     this.name = "OpenAiHttpError";
@@ -128,7 +130,9 @@ export function failureMessage(failure: Failure): string {
 /** The envelope for anything thrown inside these routes. */
 export function errorResponse(exc: unknown): { status: number; body: OpenAiError } {
   if (exc instanceof OpenAiHttpError) {
-    return { status: exc.status, body: openAiError(exc.status, exc.message, exc.code, exc.param) };
+    const body = openAiError(exc.status, exc.message, exc.code, exc.param);
+    if (exc.detail) body.error.detail = exc.detail;
+    return { status: exc.status, body };
   }
   if (exc instanceof ZodError) {
     const issue = exc.issues[0];
@@ -158,16 +162,46 @@ export function errorResponse(exc: unknown): { status: number; body: OpenAiError
   return { status, body: openAiError(status, err.message ?? "Request failed") };
 }
 
-/** A job that ended in `error`, as an envelope. */
-function jobFailure(job: Job, fallback: string): OpenAiError {
-  const failure = job.failure ?? (job.error ? buildFailure(job.error) : null);
-  const body = openAiError(500, failure ? failureMessage(failure) : fallback, failure?.topic ?? "generation_failed");
-  if (failure?.detail && failure.detail !== body.error.message) body.error.detail = failure.detail;
-  return body;
+/**
+ * Wait for a job a request started, and return it once it is done. Anything
+ * else is thrown: 499 when the caller hung up (the job is cancelled with it),
+ * 409 when it was cancelled from the app, 500 when it failed. `what` is the
+ * noun for the message.
+ */
+export async function finishJob(svc: MirliService, reply: FastifyReply, job: Job, what: string): Promise<Job> {
+  const finished = await waitFor(svc, job.id, reply);
+  if (finished === null) throw new OpenAiHttpError(499, `The caller disconnected; the ${what} was cancelled.`);
+  if (finished.status === "cancelled") {
+    throw new OpenAiHttpError(409, `The ${what} was cancelled on the server before it finished.`, "cancelled");
+  }
+  if (finished.status === "error") {
+    const failure = finished.failure ?? (finished.error ? buildFailure(finished.error) : null);
+    const message = failure ? failureMessage(failure) : `The ${what} failed.`;
+    const detail = failure?.detail && failure.detail !== message ? failure.detail : null;
+    throw new OpenAiHttpError(500, message, failure?.topic ?? "generation_failed", null, detail);
+  }
+  return finished;
+}
+
+/** `finishJob` for a job that makes one sound: its id and its WAV on disk. */
+export async function finishSound(
+  svc: MirliService,
+  reply: FastifyReply,
+  job: Job,
+  what: string,
+): Promise<{ soundId: string; path: string }> {
+  const finished = await finishJob(svc, reply, job, what);
+  const sounds = (finished.result as { sounds?: unknown } | null)?.sounds;
+  const soundId = Array.isArray(sounds) && typeof sounds[0] === "string" ? sounds[0] : null;
+  const path = soundId ? svc.absolutePath(soundId) : null;
+  if (!soundId || !path) {
+    throw new OpenAiHttpError(500, `The ${what} finished without a sound.`, "generation_failed");
+  }
+  return { soundId, path };
 }
 
 /** The server's usual `{ detail }` body as text, for the envelope. */
-function detailText(detail: unknown): string {
+export function detailText(detail: unknown): string {
   if (typeof detail === "string") return detail;
   if (Array.isArray(detail)) {
     return detail
@@ -182,6 +216,11 @@ function detailText(detail: unknown): string {
 /** Whether a URL is one of these routes, by the path the router will match
  *  (it percent-decodes first, so `/%761/models` is `/v1/models`). */
 export function isOpenAiPath(url: string): boolean {
+  return isUnder(url, "/v1");
+}
+
+/** Whether a URL's decoded path is `prefix` or below it. */
+export function isUnder(url: string, prefix: string): boolean {
   const raw = url.split("?")[0]!.split("#")[0]!;
   let path: string;
   try {
@@ -189,7 +228,7 @@ export function isOpenAiPath(url: string): boolean {
   } catch {
     return false;
   }
-  return path === "/v1" || path.startsWith("/v1/");
+  return path === prefix || path.startsWith(`${prefix}/`);
 }
 
 const SIMPLE_CONTENT_TYPES = new Set(["application/x-www-form-urlencoded", "multipart/form-data", "text/plain"]);
@@ -469,7 +508,7 @@ function sameName(a: string, b: string): boolean {
 }
 
 /** A model named by id or by display name, case-insensitively. */
-function findModel(models: ModelInfo[], name: string): ModelInfo | null {
+export function findModel(models: ModelInfo[], name: string): ModelInfo | null {
   return (
     models.find((m) => m.id === name) ??
     models.find((m) => sameName(m.id, name)) ??
@@ -717,6 +756,88 @@ export function registerOpenAi(app: FastifyInstance, svc: MirliService): void {
 
 /* ------------------------------------------------------------------ speech */
 
+/** One read, whichever wire format it was asked for in. */
+export interface SpeechRead {
+  choice: SpeechChoice;
+  text: string;
+  requestOptions: Record<string, string>;
+  seed?: number | null;
+  /** Save a streamed read to the library. */
+  keep: boolean;
+  /** Who asked, for the sound's origin. */
+  client: string;
+}
+
+export interface SpeechStream {
+  events: AsyncGenerator<SpeakStreamEvent>;
+  state: { finished: boolean };
+  signal: AbortSignal;
+  sampleRate: number;
+  channels: number;
+}
+
+/**
+ * Start a read that is sent as it is generated. Null when the model can't
+ * stream after all or the GPU is busy: the caller then uses `queueSpeech`.
+ */
+export async function openSpeechStream(
+  svc: MirliService,
+  reply: FastifyReply,
+  read: SpeechRead,
+): Promise<SpeechStream | null> {
+  const abort = new AbortController();
+  const state = { finished: false };
+  reply.raw.on("close", () => {
+    if (!state.finished) abort.abort();
+  });
+  const events = svc.speakStream(
+    speakStreamRequestSchema.parse({
+      model: read.choice.model.id,
+      text: read.text,
+      voice_id: read.choice.voiceId,
+      format: "pcm",
+      seed: read.seed ?? null,
+      request_options: read.requestOptions,
+      save: read.keep,
+    }),
+    abort.signal,
+  );
+  let first: IteratorResult<SpeakStreamEvent>;
+  try {
+    first = await events.next();
+  } catch (exc) {
+    state.finished = true;
+    if (exc instanceof CancelledJob) throw new OpenAiHttpError(499, "The caller disconnected.");
+    if (exc instanceof StreamUnsupported || exc instanceof GpuBusy) return null;
+    throw exc;
+  }
+  if (first.done || first.value.kind !== "start") {
+    state.finished = true;
+    throw new Error("speak stream produced no start event");
+  }
+  const { sampleRate, channels } = first.value;
+  return { events, state, signal: abort.signal, sampleRate, channels };
+}
+
+/** The same read through the queue: the job `/api/speak` runs, waited for.
+ *  The sound is in the library until the caller discards it. */
+export function queueSpeech(
+  svc: MirliService,
+  reply: FastifyReply,
+  read: SpeechRead,
+): Promise<{ soundId: string; path: string }> {
+  const job = svc.submitSpeak(
+    speakRequestSchema.parse({
+      model: read.choice.model.id,
+      lines: [{ text: read.text, voice_id: read.choice.voiceId }],
+      seed: read.seed ?? null,
+      request_options: read.requestOptions,
+      origin: { source: "api", client_name: read.client },
+    }),
+  );
+  return finishSound(svc, reply, job, "read");
+}
+
 function registerSpeech(app: FastifyInstance, svc: MirliService): void {
   app.post("/v1/audio/speech", async (request, reply) => {
     const body = speechSchema.parse(request.body ?? {});
@@ -740,80 +861,18 @@ function registerSpeech(app: FastifyInstance, svc: MirliService): void {
     // that is busy, is not an error here: the read goes through the queue
     // instead and arrives whole.
     const streamable =
-      (sse || asked === "pcm" || asked === "wav") &&
+      (asked === "pcm" || asked === "wav") &&
       choice.model.supports.streaming &&
       body.input.length <= STREAM_MAX_CHARS;
+    const read: SpeechRead = { choice, text: body.input, requestOptions, keep: body.keep, client: "OpenAI-compatible API" };
     if (streamable) {
-      const abort = new AbortController();
-      const state = { finished: false };
-      reply.raw.on("close", () => {
-        if (!state.finished) abort.abort();
-      });
-      const events = svc.speakStream(
-        speakStreamRequestSchema.parse({
-          model: choice.model.id,
-          text: body.input,
-          voice_id: choice.voiceId,
-          format: "pcm",
-          request_options: requestOptions,
-          save: body.keep,
-        }),
-        abort.signal,
-      );
-      let first: IteratorResult<SpeakStreamEvent> | null = null;
-      try {
-        first = await events.next();
-      } catch (exc) {
-        if (exc instanceof CancelledJob) {
-          state.finished = true;
-          return reply.code(499).send(openAiError(499, "The caller disconnected."));
-        }
-        if (!(exc instanceof StreamUnsupported) && !(exc instanceof GpuBusy)) {
-          state.finished = true;
-          throw exc;
-        }
+      const stream = await openSpeechStream(svc, reply, read);
+      if (stream) {
+        return sendStream(request, reply, stream, { sse, wav: asked === "wav", rate: PCM_RATE, contentType: CONTENT_TYPES[asked] });
       }
-      if (first !== null) {
-        if (first.done || first.value.kind !== "start") {
-          state.finished = true;
-          throw new Error("speak stream produced no start event");
-        }
-        const { sampleRate, channels } = first.value;
-        return sendStream(request, reply, events, state, abort.signal, {
-          sse,
-          format: asked === "wav" ? "wav" : "pcm",
-          sampleRate,
-          channels,
-          model: choice.model.id,
-          voice: choice.voiceName,
-        });
-      }
-      state.finished = true;
     }
 
-    // The queue: the same job `/api/speak` runs, waited for.
-    const job = svc.submitSpeak(
-      speakRequestSchema.parse({
-        model: choice.model.id,
-        lines: [{ text: body.input, voice_id: choice.voiceId }],
-        request_options: requestOptions,
-        origin: { source: "api", client_name: "OpenAI-compatible API" },
-      }),
-    );
-    const finished = await waitFor(svc, job.id, reply);
-    if (finished === null) return reply.code(499).send(openAiError(499, "The caller disconnected; the read was cancelled."));
-    if (finished.status === "cancelled") {
-      throw new OpenAiHttpError(409, "The read was cancelled on the server before it finished.", "cancelled");
-    }
-    if (finished.status === "error") {
-      return reply.code(500).send(jobFailure(finished, "The read failed."));
-    }
-    const sounds = (finished.result as { sounds?: unknown } | null)?.sounds;
-    const soundId = Array.isArray(sounds) && typeof sounds[0] === "string" ? sounds[0] : null;
-    const path = soundId ? svc.absolutePath(soundId) : null;
-    if (!soundId || !path) {
-      return reply.code(500).send(openAiError(500, "The read finished without a sound.", "generation_failed"));
-    }
+    const { soundId, path } = await queueSpeech(svc, reply, read);
 
     // Everything is read into memory and the sound discarded before the
     // answer goes out, so a caller that asks again at once finds the library
@@ -869,15 +928,18 @@ function registerSpeech(app: FastifyInstance, svc: MirliService): void {
 }
 
 /** Header values are Latin-1; a voice can be named anything. */
-function headerSafe(value: string): string {
+export function headerSafe(value: string): string {
   return value.replace(/[^\x20-\x7e]/g, "?");
 }
 
-/** The `X-Soundbox-*` headers set so far, for a response written by hand. */
+const CARRIED_HEADERS = /^(x-soundbox-.*|request-id|x-request-id)$/i;
+
+/** The `X-Soundbox-*` and request id headers set so far, for a response
+ *  written by hand. */
 function soundboxHeaders(reply: FastifyReply): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [name, value] of Object.entries(reply.getHeaders())) {
-    if (name.toLowerCase().startsWith("x-soundbox-") && value !== undefined) out[name] = String(value);
+    if (CARRIED_HEADERS.test(name) && value !== undefined) out[name] = String(value);
   }
   return out;
 }
@@ -913,41 +975,40 @@ async function encodeMp3(svc: MirliService, wavPath: string, soundId: string): P
   return readFile(dst);
 }
 
-/** Send a streamed read: raw PCM, a WAV with an open-ended header, or events. */
-async function sendStream(
+/** Send a streamed read: raw PCM at `rate`, a WAV with an open-ended header,
+ *  or events. `encode` turns the 16-bit PCM into another headerless format. */
+export async function sendStream(
   request: FastifyRequest,
   reply: FastifyReply,
-  events: AsyncGenerator<SpeakStreamEvent>,
-  state: { finished: boolean },
-  signal: AbortSignal,
-  opts: { sse: boolean; format: "wav" | "pcm"; sampleRate: number; channels: number; model: string; voice: string },
+  stream: SpeechStream,
+  opts: { sse: boolean; wav: boolean; rate: number; contentType: string; encode?: (pcm: Buffer) => Buffer },
 ): Promise<FastifyReply> {
-  const wav = opts.format === "wav";
+  const { events, state, signal, sampleRate, channels } = stream;
   const headers: Record<string, string> = opts.sse
     ? sseHeaders(request)
-    : { ...baseHeaders(request), "Content-Type": CONTENT_TYPES[opts.format] };
+    : { ...baseHeaders(request), "Content-Type": opts.contentType };
   Object.assign(headers, soundboxHeaders(reply));
-  headers["X-Soundbox-Sample-Rate"] = String(wav ? opts.sampleRate : PCM_RATE);
+  headers["X-Soundbox-Sample-Rate"] = String(opts.wav ? sampleRate : opts.rate);
   reply.hijack();
   const res = reply.raw;
   res.writeHead(200, headers);
   res.flushHeaders();
 
-  // WAV goes out as the model made it. PCM is brought to 24 kHz mono.
-  const passthrough = wav || (opts.sampleRate === PCM_RATE && opts.channels === 1);
-  const resampler = passthrough ? null : new StreamResampler(opts.sampleRate, PCM_RATE);
+  // WAV goes out as the model made it. PCM is brought to `rate`, mono.
+  const passthrough = opts.wav || (sampleRate === opts.rate && channels === 1);
+  const resampler = passthrough ? null : new StreamResampler(sampleRate, opts.rate);
   const write = (pcm: Buffer): void => {
     if (pcm.length === 0) return;
     if (opts.sse) writeEvent(res, { type: "speech.audio.delta", audio: pcm.toString("base64") });
-    else res.write(pcm);
+    else res.write(opts.encode ? opts.encode(pcm) : pcm);
   };
 
-  if (wav) res.write(streamingWavHeader(opts.sampleRate, opts.channels));
+  if (opts.wav) res.write(streamingWavHeader(sampleRate, channels));
   try {
     for await (const event of events) {
       if (signal.aborted) break;
       if (event.kind !== "audio") continue;
-      write(resampler ? toPcm16([resampler.push(monoFromPcm16(event.pcm, opts.channels))]) : event.pcm);
+      write(resampler ? toPcm16([resampler.push(monoFromPcm16(event.pcm, channels))]) : event.pcm);
     }
     if (!signal.aborted) {
       if (resampler) write(toPcm16([resampler.flush()]));
@@ -956,7 +1017,7 @@ async function sendStream(
   } catch (exc) {
     if (!(exc instanceof CancelledJob) && !signal.aborted) {
       const failure = buildFailure(exc);
-      log.warning(`OpenAI speech stream ${request.id} failed mid-read: ${failure.detail}`);
+      log.warning(`speech stream ${request.id} failed mid-read: ${failure.detail}`);
       // Events have a channel for it; raw audio can only stop.
       if (opts.sse) writeEvent(res, openAiError(500, failureMessage(failure), classify(exc) ?? "generation_failed"));
     }
@@ -968,6 +1029,36 @@ async function sendStream(
 }
 
 /* ----------------------------------------------------------- transcription */
+
+/**
+ * Transcribe a clip and wait for it. `wanted` is used when it names a
+ * transcription model here; otherwise a ready one is, because clients send
+ * `whisper-1` unasked.
+ */
+export async function transcribeClip(
+  svc: MirliService,
+  reply: FastifyReply,
+  clip: { audio: dsp.Audio; sampleRate: number },
+  wanted: string | null,
+  language: string | null,
+): Promise<{ modelId: string; result: Record<string, unknown> }> {
+  const named = wanted ? findModel(await svc.listModels(), wanted) : null;
+  if (named && named.task !== "asr") {
+    throw new OpenAiHttpError(400, `${named.name} does not transcribe speech.`, "model_not_found", "model");
+  }
+  let modelId: string;
+  if (named && READY.has(named.status)) {
+    modelId = named.id;
+  } else {
+    try {
+      modelId = await svc.pickTranscriber();
+    } catch (exc) {
+      throw new OpenAiHttpError(404, exc instanceof Error ? exc.message : String(exc), "model_not_installed", "model");
+    }
+  }
+  const job = await finishJob(svc, reply, svc.submitTranscribe(clip, modelId, language), "transcription");
+  return { modelId, result: (job.result ?? {}) as Record<string, unknown> };
+}
 
 function registerTranscriptions(app: FastifyInstance, svc: MirliService): void {
   app.post("/v1/audio/transcriptions", async (request, reply) => {
@@ -1009,36 +1100,8 @@ function registerTranscriptions(app: FastifyInstance, svc: MirliService): void {
       );
     }
 
-    // `model` when it names a transcription model here, else a ready one:
-    // clients send `whisper-1` unasked.
-    const models = await svc.listModels();
-    const wanted = form.fields.get("model")?.trim() || null;
-    const named = wanted ? findModel(models, wanted) : null;
-    if (named && named.task !== "asr") {
-      throw new OpenAiHttpError(400, `${named.name} does not transcribe speech.`, "model_not_found", "model");
-    }
-    let modelId: string;
-    if (named && READY.has(named.status)) {
-      modelId = named.id;
-    } else {
-      try {
-        modelId = await svc.pickTranscriber();
-      } catch (exc) {
-        throw new OpenAiHttpError(404, exc instanceof Error ? exc.message : String(exc), "model_not_installed", "model");
-      }
-    }
-
     const language = form.fields.get("language")?.trim() || null;
-    const job = svc.submitTranscribe(clip, modelId, language);
-    const finished = await waitFor(svc, job.id, reply);
-    if (finished === null) return reply.code(499).send(openAiError(499, "The caller disconnected."));
-    if (finished.status === "cancelled") {
-      throw new OpenAiHttpError(409, "The transcription was cancelled.", "cancelled");
-    }
-    if (finished.status === "error") {
-      return reply.code(500).send(jobFailure(finished, "The transcription failed."));
-    }
-    const result = finished.result ?? {};
+    const { modelId, result } = await transcribeClip(svc, reply, clip, form.fields.get("model")?.trim() || null, language);
     const text = String(result["text"] ?? "");
     reply.header("X-Soundbox-Model", modelId);
     if (format === "text") {
