@@ -194,6 +194,23 @@ describe("downloading an audio.cpp model with no runtime", () => {
     expect(after.install_job_id).toBeNull();
   });
 
+  it("ends a stalled runtime download when the job is cancelled", async () => {
+    install.mockImplementation(
+      (_version, _backend, _progress, signal) =>
+        new Promise<string>((_resolve, reject) => {
+          signal!.addEventListener("abort", () => reject(new Error("socket hangup")));
+        }),
+    );
+    await open();
+    const weights = stubWeights();
+    const id = await post(`/api/models/${MODEL}/download`);
+    await vi.waitFor(() => expect(install).toHaveBeenCalledTimes(1));
+    app!.soundbox.jobs.cancel(id);
+    expect((await settled(id)).status).toBe("cancelled");
+    expect(weights).not.toHaveBeenCalled();
+    expect(JSON.stringify(await model())).not.toMatch(/hangup/);
+  });
+
   it("ends a stalled transfer when the job is cancelled, and doesn't call it a failure", async () => {
     installed = true;
     await open();

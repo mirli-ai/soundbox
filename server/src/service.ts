@@ -5271,7 +5271,10 @@ export class MirliService {
       version ?? audiocppBinary.DEFAULT_VERSION,
       backend ?? null,
       (fraction, message) => handle.progress(fraction, message, "installing"),
-    );
+      handle.signal,
+    ).catch((exc: unknown) => {
+      throw handle.cancelled ? new CancelledJob() : exc;
+    });
     const entry = { done, jobId: handle.job.id };
     this.audiocppInstall = entry;
     try {

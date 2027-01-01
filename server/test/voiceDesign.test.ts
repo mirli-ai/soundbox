@@ -159,7 +159,9 @@ describe("over HTTP", () => {
   });
 
   it("keeps the older takes when a run past the limit fails", async () => {
-    for (let i = 0; i < MAX_TAKES / 3; i++) await design({ description: "An old man" });
+    const [first] = takesOf(await design({ description: "An old man", count: 1 }));
+    const clip = { audio: [tone(1)], sampleRate: SR };
+    for (let i = 1; i < MAX_TAKES; i++) app.soundbox.designTakes.add({ ...first!, id: `old${i}` }, clip);
     const before = files().sort();
     expect(before).toHaveLength(MAX_TAKES);
     speak.mockImplementationOnce(async () => ({ audio: [tone(3)], sampleRate: SR }));
