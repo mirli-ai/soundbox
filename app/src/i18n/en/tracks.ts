@@ -25,6 +25,14 @@ export default {
     backNamed: "Scroll {title} back",
     forwardNamed: "Scroll {title} forward",
   },
+  /** The search and filters on /voices/languages. */
+  voices: {
+    search: "Search voices",
+    filters: "Filters",
+    count: "{shown} of {total} voices",
+    none: "No matching voices",
+    clear: "Clear filters",
+  },
   samples: {
     /** Shown in place of a model name on a sample that is not a model render yet. */
     placeholder: "Placeholder",

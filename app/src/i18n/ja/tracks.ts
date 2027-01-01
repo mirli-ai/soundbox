@@ -20,6 +20,13 @@ const tracks: Messages["tracks"] = {
     backNamed: "{title} を前にスクロール",
     forwardNamed: "{title} を次にスクロール",
   },
+  voices: {
+    search: "声を検索",
+    filters: "絞り込み",
+    count: "{total} 件中 {shown} 件の声",
+    none: "一致する声がありません",
+    clear: "絞り込みを解除",
+  },
   samples: {
     placeholder: "仮の音源",
     placeholderLog: "仮の音源",
