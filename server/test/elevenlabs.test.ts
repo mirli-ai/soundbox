@@ -31,8 +31,9 @@ import {
   toMulaw,
   transcriptLanguage,
 } from "../src/routes/elevenlabs.js";
+import { resolveSpeech } from "../src/routes/openai.js";
 import type { ModelInfo } from "../src/schemas.js";
-import { toPcm16, type SpeakStreamEvent } from "../src/service.js";
+import { toPcm16, type MirliService, type SpeakStreamEvent } from "../src/service.js";
 
 const ASR_ID = "audiocpp-qwen3-asr-0-6b";
 const TALK = "endpoint:talk";
@@ -124,6 +125,21 @@ describe("transcriptLanguage", () => {
     expect(transcriptLanguage("DEU")).toBe("de");
     expect(transcriptLanguage(undefined)).toBeNull();
     expect(() => transcriptLanguage("klingon")).toThrow(/language_code 'klingon'/);
+  });
+});
+
+describe("resolveSpeech with no voice named", () => {
+  const tts = (id: string, clones: boolean, status = "installed") =>
+    ({ id, name: id, task: "tts", status, metered: false, voice_ids: [], requires_voice_reference: clones }) as unknown as ModelInfo;
+  const pick = async (...models: ModelInfo[]) =>
+    (await resolveSpeech({ listModels: async () => models } as unknown as MirliService, "eleven_multilingual_v2", "default")).model.id;
+
+  it("skips a model that only clones, even one in memory", async () => {
+    expect(await pick(tts("clone", true, "loaded"), tts("talk", false))).toBe("talk");
+  });
+
+  it("still names the clone-only model when it is all there is", async () => {
+    expect(await pick(tts("clone", true))).toBe("clone");
   });
 });
 

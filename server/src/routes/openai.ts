@@ -560,10 +560,14 @@ export async function resolveSpeech(
     }
   }
 
+  const noVoice = !voiceName || sameName(voiceName, DEFAULT_VOICE);
   const fallback = (): ModelInfo => {
     // A metered model can charge per read, so it is used only when named.
     const free = ready.filter((m) => !m.metered);
-    const chosen = free.find((m) => m.status === "loaded") ?? free[0];
+    // With no voice named, a model that only clones has nothing to speak with.
+    const speaks = noVoice ? free.filter((m) => !m.requires_voice_reference) : free;
+    const pool = speaks.length ? speaks : free;
+    const chosen = pool.find((m) => m.status === "loaded") ?? pool[0];
     if (!chosen) {
       throw new OpenAiHttpError(
         404,
