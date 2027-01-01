@@ -253,6 +253,10 @@ arahkan ke `http://127.0.0.1:17494/v1` untuk `/v1/audio/speech` dan
 `/v1/audio/transcriptions`. Lihat
 [Route yang kompatibel dengan OpenAI](../../docs/API-OPENAI.md).
 
+Aplikasi yang ditulis untuk ElevenLabs bisa memakai
+`http://127.0.0.1:17494/elevenlabs` sebagai base URL. Lihat
+[Route yang kompatibel dengan ElevenLabs](../../docs/API-ELEVENLABS.md).
+
 </details>
 
 ## Dokumentasi

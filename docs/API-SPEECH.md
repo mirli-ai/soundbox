@@ -3,8 +3,9 @@
 These endpoints read text aloud in saved voices, as a job or as a live stream,
 re-voice recordings and transcribe speech. Saved voices are on
 [Voices endpoints](./API-VOICES.md), and the
-[OpenAI-compatible endpoints](./API-OPENAI.md) reach the same models in
-OpenAI's request shapes.
+[OpenAI-compatible](./API-OPENAI.md) and
+[ElevenLabs-compatible](./API-ELEVENLABS.md) endpoints reach the same models in
+those services' request shapes.
 
 Each endpoint lists the errors it returns itself. Any endpoint can also return
 the [common errors](./API-ERRORS.md#common-errors). A `400` from a model error

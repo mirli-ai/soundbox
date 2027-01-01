@@ -275,6 +275,10 @@ Anything with an OpenAI base URL setting can use Mirli for speech: point it at
 `/v1/audio/transcriptions`. See
 [OpenAI-compatible routes](docs/API-OPENAI.md).
 
+An app written for ElevenLabs can point its base URL at
+`http://127.0.0.1:17494/elevenlabs`. See
+[ElevenLabs-compatible routes](docs/API-ELEVENLABS.md).
+
 </details>
 
 ## Docs

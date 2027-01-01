@@ -256,6 +256,10 @@ Mirli para la voz: apúntala a `http://127.0.0.1:17494/v1` para
 `/v1/audio/speech` y `/v1/audio/transcriptions`. Consulta
 [Rutas compatibles con OpenAI](../../docs/API-OPENAI.md).
 
+Una aplicación escrita para ElevenLabs puede usar
+`http://127.0.0.1:17494/elevenlabs` como URL base. Consulta
+[Rutas compatibles con ElevenLabs](../../docs/API-ELEVENLABS.md).
+
 </details>
 
 ## Documentación
