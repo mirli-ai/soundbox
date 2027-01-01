@@ -1,7 +1,8 @@
 /**
  * The models a dub runs on, behind one interface so the tests can swap in
  * fakes. Only one is in memory at a time: `svc.models.load` unloads whatever
- * was there, and translation starts its own process and stops it again.
+ * was there, and translation borrows the prompt assistant's process
+ * (`LlmService.withModel`), which stops again afterwards.
  */
 
 import { mkdtemp, rm } from "node:fs/promises";
@@ -14,16 +15,24 @@ import { CATALOG_EXTRA, findBinary as findAudiocpp, MODELS } from "../models/aud
 import { isDownloaded, TRANSLATION_MODEL } from "../models/llmCatalog.js";
 import { findBinary as findLlama } from "../models/llamaServerBinary.js";
 import type { GenerationModel } from "../models/types.js";
+import type { JobHandle } from "../models/audiocpp.js";
 import type { MirliService } from "../service.js";
 import type { TimedWord } from "./lines.js";
-import { LANGUAGE_NAMES, translateLocally } from "./translate.js";
+import { LANGUAGE_NAMES, translateWith } from "./translate.js";
 
 export interface Clip {
   audio: dsp.Audio;
   sampleRate: number;
 }
 
-export type Report = (fraction: number) => void;
+/** `handle` is the job it reports for: audio.cpp watches it to stop a cancelled run. */
+export type Report = ((fraction: number) => void) & { handle?: JobHandle };
+
+/** `report`, for a step that covers `size` of it from `from`. Still the same job's. */
+export function within(report: Report, from: number, size: number): Report {
+  return Object.assign((fraction: number) => report(from + fraction * size), { handle: report.handle });
+}
+
 type Language = keyof typeof LANGUAGE_NAMES;
 
 /** One thing a dub needs on this machine, and which installer fetches it. */
@@ -160,7 +169,7 @@ export class LocalDubEngine implements DubEngine {
   }
 
   private async load(id: string, report: Report): Promise<void> {
-    if (!this.svc.models.get(id).loaded) await this.svc.models.load(id, (f) => report(f * 0.3));
+    if (!this.svc.models.get(id).loaded) await this.svc.models.load(id, within(report, 0, 0.3));
     this.svc.models.touch();
   }
 
@@ -181,7 +190,7 @@ export class LocalDubEngine implements DubEngine {
     const { id, model } = await this.modelFor("separator");
     await this.load(id, report);
     const stems = await this.asFile(clip, model.describe().sample_rate, false, (path) =>
-      model.separate(path, { progress: (f) => report(0.3 + f * 0.7) }),
+      model.separate(path, { progress: within(report, 0.3, 0.7) }),
     );
     return splitStems(stems, clip);
   }
@@ -190,7 +199,7 @@ export class LocalDubEngine implements DubEngine {
     const { id, model } = await this.modelFor("transcriber");
     await this.load(id, report);
     const out = await this.asFile(clip, 16_000, true, (path) =>
-      model.transcribe!(path, { language, progress: (f) => report(0.3 + f * 0.7) }),
+      model.transcribe!(path, { language, progress: within(report, 0.3, 0.7) }),
     );
     return out.text.trim();
   }
@@ -200,18 +209,20 @@ export class LocalDubEngine implements DubEngine {
     // It runs as its own process, so free the GPU for it first.
     await this.svc.models.unload();
     return await this.asFile(clip, 16_000, true, (path) =>
-      model.align!(path, text, LANGUAGE_NAMES[language], (f) => report(f)),
+      model.align!(path, text, LANGUAGE_NAMES[language], report),
     );
   }
 
   async translate(texts: readonly string[], target: Language, onLine: (i: number, text: string) => void) {
     await this.svc.models.unload();
-    await translateLocally(this.svc.config.paths.models, texts, LANGUAGE_NAMES[target], onLine);
+    await this.svc.llm.withModel(TRANSLATION_MODEL, (baseUrl) =>
+      translateWith(baseUrl, texts, LANGUAGE_NAMES[target], onLine),
+    );
   }
 
   async speak(text: string, voiceRefPath: string, seed: number, report: Report): Promise<Clip> {
     const { id, model } = await this.modelFor("voice");
     await this.load(id, report);
-    return await model.speak(text, { voiceRefPath, seed, progress: (f) => report(0.3 + f * 0.7) });
+    return await model.speak(text, { voiceRefPath, seed, progress: within(report, 0.3, 0.7) });
   }
 }

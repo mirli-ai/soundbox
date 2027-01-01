@@ -17,7 +17,7 @@ Any endpoint can also return the
 | `PATCH /api/dubs/<DUB_ID>` | Changes `name`, `voice_id` or `consent` |
 | `DELETE /api/dubs/<DUB_ID>` | Deletes the dub and its files for good. Returns `204` |
 | `PUT /api/dubs/<DUB_ID>/video` | Stores the video, up to 2 GB. The `Content-Type` must be the dub's `mime` |
-| `PUT /api/dubs/<DUB_ID>/audio` | Stores the video's sound as a WAV, starting when the picture does |
+| `PUT /api/dubs/<DUB_ID>/audio` | Stores the video's sound as a WAV, starting when the picture does. A `409` once `prepare` has started: start a new dub for other sound |
 | `POST /api/dubs/<DUB_ID>/prepare` | Separates, transcribes, times and translates. Replaces every line |
 | `POST /api/dubs/<DUB_ID>/translate` | Translates lines whose `source` changed, or those in `line_ids` |
 | `POST /api/dubs/<DUB_ID>/speak` | Speaks lines with no up-to-date take, or those in `line_ids` |

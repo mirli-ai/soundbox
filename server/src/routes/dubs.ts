@@ -154,6 +154,7 @@ function routes(app: FastifyInstance, svc: MirliService): void {
   app.put<DubParams>("/api/dubs/:id/audio", async (request) => {
     const dub = requireDub(request.params.id);
     if (!Buffer.isBuffer(request.body) || !request.body.length) throw new HttpError(400, "Send the sound as a WAV");
+    if (!s.canSetAudio(dub)) throw new HttpError(409, "This dub is already made from its sound. Start a new one.");
     let clip;
     try {
       clip = dsp.decodeWav(request.body);

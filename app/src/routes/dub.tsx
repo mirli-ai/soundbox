@@ -26,7 +26,8 @@ import { errorMessage, type JobRef } from "@/lib/api";
 import { dubApi, dubMedia, linesToSpeak, type Dub, type DubLine } from "@/lib/dub-api";
 import { formatClock, saveBlob } from "@/lib/format";
 import { CaptionsIcon, DownloadIcon, LanguagesIcon, Loader2Icon, PlayIcon, RefreshCwIcon } from "@/lib/icons";
-import { useCancelJob, useVoices } from "@/lib/queries";
+import { qk, useCancelJob, useVoices } from "@/lib/queries";
+import { createSaveQueue } from "@/lib/save-queue";
 import { cn } from "@/lib/utils";
 
 /** Value of "the speaker's own voice" in the voice picker. */
@@ -245,6 +246,7 @@ export function DubPage() {
   const [side, setSide] = useState<Side>("dub");
   const [started, setStarted] = useState<string | null>(null);
   const player = useRef<PlayerHandle>(null);
+  const [saves] = useState(createSaveQueue);
   const dub = query.data;
 
   const running = dub?.job_id ?? null;
@@ -257,25 +259,33 @@ export function DubPage() {
     if (finished) void qc.invalidateQueries({ queryKey: ["dubs"] });
   }, [finished, qc]);
 
+  // The queue button only polls once it knows something is running.
+  useEffect(() => {
+    if (jobId) void qc.invalidateQueries({ queryKey: qk.jobs });
+  }, [jobId, qc]);
+
   const put = (next: Dub) => qc.setQueryData(key, next);
   const fail = (error: unknown) => {
     toast.error(errorMessage(error));
     void query.refetch();
   };
+  // Shown before the save counts as done, so what waits for it sees the result.
+  const keep = (change: () => Promise<Dub>) => saves.add(async () => void put(await change()));
   const update = useMutation({
-    mutationFn: (patch: { voice_id?: string | null; consent?: boolean }) => dubApi.update(id, patch),
-    onSuccess: put,
+    mutationFn: (patch: { voice_id?: string | null; consent?: boolean }) =>
+      keep(() => dubApi.update(id, patch)),
     onError: fail,
   });
   const saveLine = useMutation({
     mutationFn: (v: { line: string; patch: { source?: string; target?: string } }) =>
-      dubApi.updateLine(id, v.line, v.patch),
-    onSuccess: put,
+      keep(() => dubApi.updateLine(id, v.line, v.patch)),
     onError: fail,
   });
   const run = useMutation({
-    mutationFn: (start: () => Promise<JobRef>) => start(),
+    // The click that starts a job also leaves the text box, which saves it.
+    mutationFn: async (start: () => Promise<JobRef | null>) => ((await saves.settled()) ? await start() : null),
     onSuccess: (ref) => {
+      if (!ref) return;
       setStarted(ref.job_id);
       void query.refetch();
     },
@@ -283,13 +293,15 @@ export function DubPage() {
   });
   const save = useMutation({
     mutationFn: async (kind: "mp4" | "srt") => {
-      const stem = `${dub!.name.replace(/[\\/:*?"<>|]+/g, "").trim() || "dub"} (Spanish)`;
+      if (!(await saves.settled())) return;
+      const current = qc.getQueryData<Dub>(key) ?? dub!;
+      const stem = `${current.name.replace(/[\\/:*?"<>|]+/g, "").trim() || "dub"} (Spanish)`;
       if (kind === "srt") {
         saveBlob(new Blob([await dubApi.subtitles(id)], { type: "text/plain;charset=utf-8" }), `${stem}.srt`);
         return;
       }
       const { exportDub } = await import("@/lib/dub-video");
-      saveBlob(await exportDub(dubMedia.video(id), dubMedia.mix(dub!), dubMedia.original(id)), `${stem}.mp4`);
+      saveBlob(await exportDub(dubMedia.video(id), dubMedia.mix(current), dubMedia.original(id)), `${stem}.mp4`);
     },
     onError: (error) => toast.error(errorMessage(error)),
   });
@@ -309,6 +321,9 @@ export function DubPage() {
   const pending = linesToSpeak(dub);
   const untranslated = dub.lines.filter((l) => l.translation_stale);
   const locked = busy || run.isPending;
+  // An English line saved by this very click needs translating first.
+  const speakAll = async () =>
+    qc.getQueryData<Dub>(key)?.lines.some((l) => l.translation_stale) ? null : await dubApi.speak(id);
 
   return (
     <div className="grid w-full items-start gap-x-8 gap-y-6 lg:grid-cols-2">
@@ -383,7 +398,7 @@ export function DubPage() {
           </Button>
         ) : (
           pending.length > 0 && (
-            <Button size="lg" className="w-full" disabled={locked || !allowed} onClick={() => run.mutate(() => dubApi.speak(id))}>
+            <Button size="lg" className="w-full" disabled={locked || !allowed} onClick={() => run.mutate(speakAll)}>
               {`Speak ${pending.length} ${pending.length === 1 ? "line" : "lines"}`}
             </Button>
           )

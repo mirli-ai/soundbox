@@ -25,12 +25,45 @@ import { encodeWav } from "@/lib/audio-file";
 
 const open = (source: BlobSource | UrlSource) => new Input({ source, formats: ALL_FORMATS });
 
+/** How much of each channel goes left and right, in the order decoders give
+ *  them. From the Web Audio API's speaker down-mixing for 4 and 5.1, which
+ *  drops the low-frequency channel; the rest follow the same rule. */
+const SIDE = Math.SQRT1_2;
+const TO_STEREO: Record<number, [left: number, right: number][]> = {
+  // L R C
+  3: [[1, 0], [0, 1], [SIDE, SIDE]],
+  // L R SL SR
+  4: [[0.5, 0], [0, 0.5], [0.5, 0], [0, 0.5]],
+  // L R C SL SR
+  5: [[1, 0], [0, 1], [SIDE, SIDE], [SIDE, 0], [0, SIDE]],
+  // L R C LFE SL SR
+  6: [[1, 0], [0, 1], [SIDE, SIDE], [0, 0], [SIDE, 0], [0, SIDE]],
+  // L R C LFE BL BR SL SR
+  8: [[1, 0], [0, 1], [SIDE, SIDE], [0, 0], [SIDE, 0], [0, SIDE], [SIDE, 0], [0, SIDE]],
+};
+
+/** One or two channels as they are; more mixed to two, so none is lost. */
+export function toStereo(channels: Float32Array[]): Float32Array[] {
+  if (channels.length <= 2) return channels;
+  // A layout nobody named: every channel in the middle, evenly.
+  const gains = TO_STEREO[channels.length] ?? channels.map(() => [1 / channels.length, 1 / channels.length]);
+  return [0, 1].map((side) => {
+    const out = new Float32Array(channels[0]!.length);
+    channels.forEach((ch, c) => {
+      const gain = gains[c]![side]!;
+      if (gain) for (let i = 0; i < out.length; i++) out[i]! += ch[i]! * gain;
+    });
+    return out;
+  });
+}
+
 /** The sound of a file as one buffer, in step with the picture from 0:00. */
 async function decodeAudio(input: Input, durationS: number): Promise<AudioBuffer> {
   const track = await input.getPrimaryAudioTrack();
   if (!track) throw new Error("This video has no sound.");
   if (!(await track.canDecode())) throw new Error("This video's sound can't be read here.");
   let out: AudioBuffer | null = null;
+  let peak = 0;
   for await (const { buffer, timestamp } of new AudioBufferSink(track).buffers()) {
     out ??= new AudioBuffer({
       length: Math.ceil(durationS * buffer.sampleRate),
@@ -39,13 +72,23 @@ async function decodeAudio(input: Input, durationS: number): Promise<AudioBuffer
     });
     // A track may start before or after the picture does.
     const at = Math.round(timestamp * out.sampleRate);
+    const channels = toStereo(Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c)));
+    if (buffer.numberOfChannels > 2) for (const ch of channels) for (const x of ch) peak = Math.max(peak, Math.abs(x));
     for (let c = 0; c < out.numberOfChannels; c++) {
-      const part = at < 0 ? buffer.getChannelData(c).subarray(-at) : buffer.getChannelData(c);
+      const whole = channels[Math.min(c, channels.length - 1)]!;
+      const part = at < 0 ? whole.subarray(-at) : whole;
       const from = Math.max(0, at);
       if (from < out.length) out.getChannelData(c).set(part.subarray(0, out.length - from), from);
     }
   }
   if (!out) throw new Error("This video has no sound.");
+  // Channels added together can go over full scale: turn it down, don't clip it.
+  if (peak > 1) {
+    for (let c = 0; c < out.numberOfChannels; c++) {
+      const ch = out.getChannelData(c);
+      for (let i = 0; i < ch.length; i++) ch[i]! /= peak;
+    }
+  }
   return out;
 }
 
@@ -78,6 +121,27 @@ async function wavBuffer(url: string): Promise<AudioBuffer> {
   return await new OfflineAudioContext(1, 1, rate).decodeAudioData(bytes);
 }
 
+/**
+ * Copy the picture, untouched, into `output`. It keeps its own times: by
+ * default Mediabunny moves the first frame to 0:00, which would shift a
+ * picture that starts late against the sound.
+ */
+export async function copyPicture(input: Input, output: Output): Promise<Conversion> {
+  const copy = await Conversion.init({
+    input,
+    output,
+    trim: { start: 0 },
+    audio: { discard: true },
+    copy: { mode: "forced" },
+    composable: true,
+    showWarnings: false,
+  });
+  if (copy.discardedTracks.some((d) => d.track.type === "video")) {
+    throw new Error("This video's picture can't be copied into an MP4.");
+  }
+  return copy;
+}
+
 /** AAC rate for speech over music, bits per second. */
 const AAC_BITRATE = 256_000;
 
@@ -92,17 +156,7 @@ export async function exportDub(videoUrl: string, dubUrl: string, originalUrl: s
   try {
     const [dub, original] = await Promise.all([wavBuffer(dubUrl), wavBuffer(originalUrl)]);
     const output = new Output({ format: new Mp4OutputFormat({ fastStart: "in-memory" }), target: new BufferTarget() });
-    const copy = await Conversion.init({
-      input,
-      output,
-      audio: { discard: true },
-      copy: { mode: "forced" },
-      composable: true,
-      showWarnings: false,
-    });
-    if (copy.discardedTracks.some((d) => d.track.type === "video")) {
-      throw new Error("This video's picture can't be copied into an MP4.");
-    }
+    const copy = await copyPicture(input, output);
     const spanish = new AudioBufferSource({ codec: "aac", bitrate: AAC_BITRATE });
     const english = new AudioBufferSource({ codec: "aac", bitrate: AAC_BITRATE });
     output.addAudioTrack(spanish, { languageCode: "spa", name: "Spanish", disposition: { default: true, original: false } });

@@ -93,16 +93,63 @@ export interface LlmStatus {
   detected: DetectedEndpoint[];
 }
 
+interface Endpoint {
+  baseUrl: string;
+  apiKey: string | null;
+  model: string;
+  /** Managed only: the base URL again, starting the model if it was swapped out. */
+  serve?: () => Promise<string>;
+}
+
 export class LlmService {
   private readonly config: Config;
-  private readonly runtime = new LlmRuntime();
+  private readonly runtime: LlmRuntime;
+  private closed = false;
+  /** Settles when the last turn taken so far is over. See `turn`. */
+  private lastTurn: Promise<unknown> = Promise.resolve();
 
-  constructor(config: Config) {
+  constructor(config: Config, runtime = new LlmRuntime()) {
     this.config = config;
+    this.runtime = runtime;
   }
 
   private get settings() {
     return this.config.settings;
+  }
+
+  /**
+   * One user of the managed process at a time. It holds one model and answers
+   * one request at once, so a caller that needs another model has to wait for
+   * the answer in progress, and the next caller for that model to be done.
+   */
+  private async turn<T>(run: () => Promise<T>): Promise<T> {
+    const mine = this.lastTurn.then(run);
+    this.lastTurn = mine.catch(() => {});
+    return await mine;
+  }
+
+  private async serve(binaryPath: string, modelPath: string): Promise<string> {
+    if (this.closed) throw new ModelError("Mirli is shutting down.");
+    return (await this.runtime.ensureRunning(binaryPath, modelPath)).baseUrl;
+  }
+
+  /**
+   * Run `use` against another model than the assistant's, in the same process
+   * slot, so the two are never on the GPU together. Stopped afterwards; the
+   * assistant starts again when it is next asked something.
+   */
+  async withModel<T>(spec: LlmModelSpec, use: (baseUrl: string) => Promise<T>): Promise<T> {
+    const binaryPath = await llamaBinary.findBinary();
+    if (!binaryPath) throw new ModelError("The llama.cpp engine isn't installed.");
+    const modelsDir = this.config.paths.models;
+    if (!(await isDownloaded(modelsDir, spec))) throw new ModelError(`${spec.name} isn't downloaded yet.`);
+    return await this.turn(async () => {
+      try {
+        return await use(await this.serve(binaryPath, weightsPath(modelsDir, spec)));
+      } finally {
+        await this.runtime.stop();
+      }
+    });
   }
 
   /* ------------------------------------------------------------- status */
@@ -325,7 +372,7 @@ export class LlmService {
   }
 
   private async complete(
-    endpoint: { baseUrl: string; apiKey: string | null; model: string },
+    endpoint: Endpoint,
     messages: ChatMessage[],
     opts: {
       temperature: number;
@@ -333,8 +380,9 @@ export class LlmService {
       responseFormat?: Record<string, unknown>;
     },
   ): Promise<string> {
-    return await chatCompletion({
-      baseUrl: endpoint.baseUrl,
+    const { serve } = endpoint;
+    const ask = async (baseUrl: string) => await chatCompletion({
+      baseUrl,
       apiKey: endpoint.apiKey,
       model: endpoint.model,
       messages,
@@ -343,6 +391,7 @@ export class LlmService {
       responseFormat: opts.responseFormat,
       chatTemplateKwargs: { enable_thinking: false },
     });
+    return serve ? await this.turn(async () => await ask(await serve())) : await ask(endpoint.baseUrl);
   }
 
   /**
@@ -381,7 +430,7 @@ export class LlmService {
    * a better path to the same feature, not a new feature that can break it.
    */
   private async enhanceMusic(
-    endpoint: { baseUrl: string; apiKey: string | null; model: string },
+    endpoint: Endpoint,
     input: EnhanceInput,
   ): Promise<EnhanceResult | null> {
     try {
@@ -421,7 +470,7 @@ export class LlmService {
    *  partial fix counts and a "fix" that trades one comma list for another
    *  does not. */
   private async repair(
-    endpoint: { baseUrl: string; apiKey: string | null; model: string },
+    endpoint: Endpoint,
     input: EnhanceInput,
     variations: string[],
   ): Promise<string[]> {
@@ -454,16 +503,9 @@ export class LlmService {
    *  a theme or rough draft — a genuinely different skill from `enhance()`'s
    *  one-line caption rewrite, not the same prompt with `lyrics: true`. */
   async enhanceLyrics(input: LyricsInput): Promise<string> {
-    const { baseUrl, apiKey, model } = await this.resolveEndpoint();
-    const messages = buildLyricsMessages(input);
-    const text = await chatCompletion({
-      baseUrl,
-      apiKey,
-      model,
-      messages,
+    const text = await this.complete(await this.resolveEndpoint(), buildLyricsMessages(input), {
       temperature: 0.8,
       maxTokens: lyricsMaxTokens(),
-      chatTemplateKwargs: { enable_thinking: false },
     });
     const lyrics = parseLyrics(text);
     if (!lyrics) {
@@ -473,11 +515,7 @@ export class LlmService {
     return lyrics;
   }
 
-  private async resolveEndpoint(): Promise<{
-    baseUrl: string;
-    apiKey: string | null;
-    model: string;
-  }> {
+  private async resolveEndpoint(): Promise<Endpoint> {
     const mode = this.settings.llm_mode;
     if (mode === "off") {
       throw new ModelError(
@@ -518,8 +556,8 @@ export class LlmService {
       );
     }
     const modelPath = weightsPath(modelsDir, spec);
-    const { baseUrl } = await this.runtime.ensureRunning(binaryPath, modelPath);
-    return { baseUrl, apiKey: null, model: spec.filename };
+    const serve = () => this.serve(binaryPath, modelPath);
+    return { baseUrl: await this.turn(serve), apiKey: null, model: spec.filename, serve };
   }
 
   /* --------------------------------------------------------- install/dl */
@@ -546,14 +584,16 @@ export class LlmService {
    *  managed process so the next enhance call picks up the new choice rather
    *  than keep talking to a stale model. */
   reconfigure(): void {
-    void this.runtime.stop();
+    void this.turn(() => this.runtime.stop());
   }
 
   async maybeAutoStop(idleMinutes: number): Promise<boolean> {
-    return await this.runtime.maybeAutoStop(idleMinutes);
+    return await this.turn(() => this.runtime.maybeAutoStop(idleMinutes));
   }
 
+  /** Does not wait its turn: whatever is running is stopped. */
   async close(): Promise<void> {
+    this.closed = true;
     await this.runtime.stop();
   }
 }

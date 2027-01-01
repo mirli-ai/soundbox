@@ -19,7 +19,7 @@ import { CancelledJob, ModelError } from "../errors.js";
 import type { JobHandle } from "../jobs.js";
 import type { Job } from "../schemas.js";
 import type { MirliService } from "../service.js";
-import { LocalDubEngine, type Clip, type DubEngine } from "./engine.js";
+import { LocalDubEngine, type Clip, type DubEngine, type Report } from "./engine.js";
 import { mixDub, placeTakes, referenceSpan, slice, splitLines, timeText, type Placement } from "./lines.js";
 import { DubStore, type Dub, type DubLine, type DubTake } from "./store.js";
 
@@ -181,6 +181,12 @@ export class DubService {
     });
   }
 
+  /** The lines, the background and the takes all come from the sound, so it is
+   *  fixed once a job has started on it. */
+  canSetAudio(dub: Dub): boolean {
+    return !this.activeJob(dub.id) && !dub.lines.length && !existsSync(this.store.path(dub.id, BACKGROUND));
+  }
+
   /** Keep the video's own sound, as the page decoded it. */
   setAudio(dub: Dub, clip: Clip): Dub | null {
     const seconds = dsp.frameCount(clip.audio) / clip.sampleRate;
@@ -218,12 +224,13 @@ export class DubService {
       const found = splitLines(timeText(text, words));
       if (!found.length) throw new ModelError("No speech was found in this video.");
 
+      // Writing a file makes its folder, so a deleted dub has to be noticed first.
+      const before = this.alive(dub.id).lines;
       const span = referenceSpan(found);
       if (span) {
         const clip = slice(vocals.audio, vocals.sampleRate, span.start_s, span.end_s - span.start_s);
         dsp.writeWav(this.store.path(dub.id, REFERENCE), [dsp.mixToMono(clip)], vocals.sampleRate);
       }
-      const before = this.alive(dub.id).lines;
       const lines: DubLine[] = found.map((l) => ({
         id: randomUUID(),
         start_s: l.start_s,
@@ -257,10 +264,11 @@ export class DubService {
     const report = part(handle, from, size, "Translating");
     report(0);
     await this.engine.translate(lines.map((l) => l.source), dub.target_language, (i, text) => {
-      const { id, source } = lines[i]!;
+      const { id, source, target } = lines[i]!;
       this.store.update(dub.id, (d) => {
         const line = d.lines.find((l) => l.id === id);
-        if (!line) return;
+        // Edited since this was asked for: the edit wins.
+        if (!line || line.source !== source || line.target !== target) return;
         line.target = text;
         line.translated_from = source;
       });
@@ -291,17 +299,21 @@ export class DubService {
         const report = part(handle, round / ROUNDS, 1 / ROUNDS, round ? "Reading unclear lines again" : "Speaking");
         const fresh: { line: DubLine; clip: Clip; seed: number }[] = [];
         for (const [i, line] of todo.entries()) {
-          const at = (f: number) => report(((i + f) / todo.length) * 0.7, `Line ${i + 1} of ${todo.length}`);
+          const at: Report = Object.assign(
+            (f: number) => report(((i + f) / todo.length) * 0.7, `Line ${i + 1} of ${todo.length}`),
+            { handle },
+          );
           at(0);
           const seed = randomInt(1, 2 ** 31 - 1);
-          const raw = await this.engine.speak(line.target, ref, seed, (f) => at(f));
+          const raw = await this.engine.speak(line.target, ref, seed, at);
           fresh.push({ line, seed, clip: this.finish(raw, dub.speech_lufs) });
         }
         const again: DubLine[] = [];
         for (const [i, { line, clip, seed }] of fresh.entries()) {
           report(0.7 + (i / fresh.length) * 0.3, `Checking line ${i + 1} of ${fresh.length}`);
           const silent = dsp.frameCount(clip.audio) === 0;
-          const heard = silent ? "" : await this.engine.transcribe(clip, dub.target_language, () => handle.checkCancelled());
+          const listening: Report = Object.assign(() => handle.checkCancelled(), { handle });
+          const heard = silent ? "" : await this.engine.transcribe(clip, dub.target_language, listening);
           const { score, problem } = silent ? { score: Infinity, problem: "silent" } : judgeTake(line.target, heard);
           const kept = best.get(line.id);
           if (!kept || score < kept.score) {
@@ -357,11 +369,12 @@ export class DubService {
   }
 }
 
-/** Report one step's 0..1 as its share of the whole job. */
+/** Report one step's 0..1 as its share of the whole job, and say whose job it is. */
 function part(handle: JobHandle, from: number, size: number, label: string) {
   handle.phase("generating", label);
-  return (fraction: number, message = "") =>
+  const report = (fraction: number, message = "") =>
     handle.progress(from + Math.min(1, Math.max(0, fraction)) * size, message ? `${label}: ${message}` : label);
+  return Object.assign(report, { handle });
 }
 
 const services = new WeakMap<MirliService, DubService>();

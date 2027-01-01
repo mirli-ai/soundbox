@@ -9,9 +9,7 @@
 
 import { ModelError } from "../errors.js";
 import { chatCompletion, type FetchFn } from "../llm/client.js";
-import { LlmRuntime } from "../llm/runtime.js";
-import { isDownloaded, TRANSLATION_MODEL, weightsPath } from "../models/llmCatalog.js";
-import * as llamaBinary from "../models/llamaServerBinary.js";
+import { TRANSLATION_MODEL } from "../models/llmCatalog.js";
 
 export const LANGUAGE_NAMES = { en: "English", es: "Spanish" } as const;
 
@@ -51,26 +49,5 @@ export async function translateWith(
     const text = cleanTranslation(source, raw);
     if (!text) throw new ModelError("The translation model returned nothing. Try again.");
     onLine(i, text);
-  }
-}
-
-/** Start the translation model, translate, and stop it: the GPU is needed for the voice next. */
-export async function translateLocally(
-  modelsDir: string,
-  texts: readonly string[],
-  target: string,
-  onLine: (index: number, text: string) => void,
-): Promise<void> {
-  const binary = await llamaBinary.findBinary();
-  if (!binary) throw new ModelError("The llama.cpp engine isn't installed.");
-  if (!(await isDownloaded(modelsDir, TRANSLATION_MODEL))) {
-    throw new ModelError(`${TRANSLATION_MODEL.name} isn't downloaded yet.`);
-  }
-  const runtime = new LlmRuntime();
-  try {
-    const { baseUrl } = await runtime.ensureRunning(binary, weightsPath(modelsDir, TRANSLATION_MODEL));
-    await translateWith(baseUrl, texts, target, onLine);
-  } finally {
-    await runtime.stop();
   }
 }

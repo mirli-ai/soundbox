@@ -9,13 +9,25 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { FastifyInstance } from "fastify";
+import {
+  ALL_FORMATS,
+  BufferSource,
+  BufferTarget,
+  EncodedPacket,
+  EncodedVideoPacketSource,
+  Input,
+  Mp4OutputFormat,
+  Output,
+} from "mediabunny";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { linesToSpeak, videoType } from "../../app/src/lib/dub-api.js";
+import { copyPicture, toStereo } from "../../app/src/lib/dub-video.js";
+import { createSaveQueue } from "../../app/src/lib/save-queue.js";
 import { buildApp } from "../src/app.js";
 import * as dsp from "../src/audio/dsp.js";
 import { Config } from "../src/config.js";
-import { splitStems, type DubEngine } from "../src/dub/engine.js";
+import { LocalDubEngine, splitStems, type DubEngine, type Report } from "../src/dub/engine.js";
 import { MAX_SPEED, mixDub, placeTakes, referenceSpan, splitLines, timeText, type TimedWord } from "../src/dub/lines.js";
 import { dubs, judgeTake, type DubView } from "../src/dub/service.js";
 import { cleanTranslation, translateWith, translationPrompt } from "../src/dub/translate.js";
@@ -30,6 +42,44 @@ const timed = (words: string, from = 0): TimedWord[] =>
   words.split(" ").map((word, i) => ({ word, start_s: from + i * 0.5, end_s: from + i * 0.5 + 0.35 }));
 
 describe("cutting a transcript into lines", () => {
+  const times = (text: string, list: TimedWord[]) => timeText(text, list).map((w) => [w.word, w.start_s, w.end_s]);
+
+  it("keeps every other word's time when the aligner leaves one out", () => {
+    const aligned = timed("one two three four").filter((w) => w.word !== "two");
+    expect(times("one two three four", aligned)).toEqual([
+      ["one", 0, 0.35],
+      // In the gap between its neighbours.
+      ["two", 0.35, 0.85],
+      ["three", 1, 1.35],
+      ["four", 1.5, 1.85],
+    ]);
+    expect(times("zero one two", timed("one two", 1)).map((t) => t[1])).toEqual([1, 1, 1.5]);
+    expect(times("one two three", timed("one two")).at(-1)).toEqual(["three", 0.85, 0.85]);
+  });
+
+  it("puts a missing first word by its sentence, not before the pause", () => {
+    const words = times("Stop. So go on.", [
+      { word: "stop", start_s: 0, end_s: 0.5 },
+      { word: "go", start_s: 4, end_s: 4.2 },
+      { word: "on", start_s: 4.3, end_s: 4.5 },
+    ]);
+    expect(words[1]).toEqual(["So", 3.5, 4]);
+  });
+
+  it("copes with extra, joined and differently written words", () => {
+    expect(times("one two", timed("one um two")).map((t) => t[1])).toEqual([0, 1]);
+    const joined = timeText("a kind of blue", [
+      { word: "a", start_s: 0, end_s: 0.1 },
+      { word: "kindof", start_s: 0.2, end_s: 0.8 },
+      { word: "blue", start_s: 1, end_s: 1.3 },
+    ]);
+    expect(joined[1]!.end_s).toBeCloseTo(0.6);
+    expect(joined[2]!.start_s).toBeCloseTo(0.6);
+    expect(joined[3]!.start_s).toBe(1);
+    expect(times("take 42 now", timed("take fortytwo now")).map((t) => t[1])).toEqual([0, 0.5, 1]);
+    expect(timeText("one two", [])).toHaveLength(2);
+  });
+
   it("puts the written words back on the aligner's times", () => {
     const words = timeText("Well, it's forty-two — okay?", [
       { word: "Well", start_s: 0, end_s: 0.3 },
@@ -84,6 +134,20 @@ describe("placing takes", () => {
     expect(b!.end_s).toBeCloseTo(10);
   });
 
+  it("never places a take past the end of the video", () => {
+    const placed = placeTakes(
+      [
+        { id: "a", start_s: 8, take_s: 6 },
+        { id: "b", start_s: 9, take_s: 1 },
+      ],
+      10,
+    );
+    expect(placed.map((p) => [p.start_s, p.end_s, p.long])).toEqual([
+      [8, 10, true],
+      [10, 10, true],
+    ]);
+  });
+
   it("marks a take that can't fit, and never lets two overlap", () => {
     const placed = placeTakes(
       [
@@ -114,7 +178,8 @@ describe("placing takes", () => {
     const mixed = mixDub([tone(2, 0.8), tone(2, 0.8)], RATE, [{ audio: [tone(1, 0.9)], sampleRate: RATE, at }]);
     expect(mixed).toHaveLength(2);
     expect(mixed[0]).toHaveLength(2 * RATE);
-    expect(dsp.truePeak(mixed)).toBeLessThanOrEqual(10 ** (-1 / 20) + 0.01);
+    // Under the -1 dBTP target, with room for what encoding adds.
+    expect(dsp.truePeak(mixed)).toBeLessThanOrEqual(10 ** (-1.5 / 20) + 0.001);
   });
 });
 
@@ -184,6 +249,11 @@ describe("the page's client", () => {
 /** Every model a dub uses, pretending. Keeps what it was asked. */
 class FakeEngine implements DubEngine {
   spoken: { text: string; ref: string; seed: number }[] = [];
+  /** The job each call was made for. */
+  handles: unknown[] = [];
+  /** Run while the words are being timed, and before the first translated line. */
+  whileAligning: (() => void) | null = null;
+  whileTranslating: (() => void) | null = null;
   /** How many more takes of a text come out garbled. */
   garble = new Map<string, number>();
   private last: string[] = [];
@@ -191,20 +261,26 @@ class FakeEngine implements DubEngine {
   async requirements() {
     return [];
   }
-  async separate(clip: { audio: dsp.Audio; sampleRate: number }) {
+  async separate(clip: { audio: dsp.Audio; sampleRate: number }, report: Report) {
+    this.handles.push(report.handle);
     return { vocals: clip, background: { audio: clip.audio.map((c) => c.map((x) => x * 0.1)), sampleRate: clip.sampleRate } };
   }
-  async transcribe(_clip: unknown, language: string) {
+  async transcribe(_clip: unknown, language: string, report: Report) {
+    this.handles.push(report.handle);
     if (language === "en") return "Write a little song. Pick a voice.";
     return this.last.shift()!;
   }
-  async align() {
+  async align(_clip: unknown, _text: string, _language: string, report: Report) {
+    this.handles.push(report.handle);
+    this.whileAligning?.();
     return timed("Write a little song Pick a voice", 0.5);
   }
   async translate(texts: readonly string[], _target: string, onLine: (i: number, t: string) => void) {
+    this.whileTranslating?.();
     texts.forEach((t, i) => onLine(i, `es: ${t}`));
   }
-  async speak(text: string, ref: string, seed: number) {
+  async speak(text: string, ref: string, seed: number, report: Report) {
+    this.handles.push(report.handle);
     this.spoken.push({ text, ref, seed });
     const left = this.garble.get(text) ?? 0;
     if (left > 0) this.garble.set(text, left - 1);
@@ -212,6 +288,106 @@ class FakeEngine implements DubEngine {
     return { audio: [tone(1)], sampleRate: RATE };
   }
 }
+
+describe("reading and writing the video", () => {
+  it("mixes every channel of surround sound into two", () => {
+    const only = (n: number, at: number) => Array.from({ length: n }, (_, c) => Float32Array.of(c === at ? 1 : 0));
+    const mixed = (n: number, at: number) => toStereo(only(n, at)).map((ch) => Math.round(ch[0]! * 100) / 100);
+    expect(mixed(6, 0)).toEqual([1, 0]);
+    // Where the dialogue is.
+    expect(mixed(6, 2)).toEqual([0.71, 0.71]);
+    expect(mixed(6, 5)).toEqual([0, 0.71]);
+    expect(mixed(7, 6)).toEqual([0.14, 0.14]);
+    const stereo = only(2, 0);
+    expect(toStereo(stereo)).toBe(stereo);
+  });
+
+  it("leaves a picture that starts late where it was", async () => {
+    const write = async (fill: (o: Output<Mp4OutputFormat, BufferTarget>) => Promise<void>) => {
+      const output = new Output({ format: new Mp4OutputFormat(), target: new BufferTarget() });
+      await fill(output);
+      await output.finalize();
+      return new Input({ source: new BufferSource(output.target.buffer!), formats: ALL_FORMATS });
+    };
+    // VP9 needs no codec setup data, so a made-up frame will do.
+    const late = await write(async (output) => {
+      const source = new EncodedVideoPacketSource("vp9");
+      output.addVideoTrack(source);
+      await output.start();
+      for (let i = 0; i < 3; i++) {
+        const packet = new EncodedPacket(Uint8Array.of(0x82, 0x49, 0x83, 0x42, 0), i ? "delta" : "key", 1 + i * 0.1, 0.1);
+        await source.add(packet, { decoderConfig: { codec: "vp09.00.10.08", codedWidth: 64, codedHeight: 64 } });
+      }
+    });
+    expect(await late.getFirstTimestamp()).toBeCloseTo(1);
+    const copied = await write(async (output) => {
+      const copy = await copyPicture(late, output);
+      await output.start();
+      await copy.execute();
+    });
+    expect(await copied.getFirstTimestamp()).toBeCloseTo(1);
+  });
+
+  it("waits for edits, in order, and says when one failed", async () => {
+    const queue = createSaveQueue();
+    const log: string[] = [];
+    const slow = (name: string, ms: number) => () =>
+      new Promise<void>((done) => setTimeout(() => (log.push(name), done()), ms));
+    void queue.add(slow("first", 20));
+    void queue.add(slow("second", 1));
+    expect(await queue.settled()).toBe(true);
+    expect(log).toEqual(["first", "second"]);
+    await expect(queue.add(() => Promise.reject(new Error("offline")))).rejects.toThrow("offline");
+    expect(await queue.settled()).toBe(false);
+    expect(await queue.settled()).toBe(true);
+  });
+});
+
+describe("the local engine", () => {
+  it("tells every model which job it works for, so cancelling stops it", async () => {
+    const seen: Record<string, unknown> = {};
+    const clip = { audio: [tone(0.1)], sampleRate: RATE };
+    const model = {
+      loaded: false,
+      describe: () => ({ sample_rate: RATE }),
+      separate: async (_p: string, o: { progress: Report }) => {
+        seen["separate"] = o.progress.handle;
+        return [{ stemName: "vocals", audio: clip }];
+      },
+      transcribe: async (_p: string, o: { progress: Report }) => ((seen["transcribe"] = o.progress.handle), { text: "a" }),
+      align: async (_p: string, _t: string, _l: string, progress: Report) => ((seen["align"] = progress.handle), []),
+      speak: async (_t: string, o: { progress: Report }) => ((seen["speak"] = o.progress.handle), clip),
+    };
+    const loads: unknown[] = [];
+    const models = {
+      get: () => model,
+      load: async (_id: string, progress: Report) => void loads.push(progress.handle),
+      unload: async () => null,
+      touch: () => {},
+    };
+    class Engine extends LocalDubEngine {
+      override async requirements() {
+        return (["separator", "transcriber", "aligner", "voice"] as const).map((key) => ({
+          key,
+          name: key,
+          model: null,
+          install: { kind: "model" as const, id: key },
+          ready: true,
+        }));
+      }
+    }
+    const engine = new Engine({ models } as never);
+    const handle = { cancelled: false };
+    const fractions: number[] = [];
+    const report: Report = Object.assign((f: number) => void fractions.push(f), { handle });
+    await engine.separate(clip, report);
+    await engine.transcribe(clip, "en", report);
+    await engine.align(clip, "a", "en", report);
+    await engine.speak("a", "ref.wav", 1, report);
+    expect(seen).toEqual({ separate: handle, transcribe: handle, align: handle, speak: handle });
+    expect(loads).toEqual([handle, handle, handle]);
+  });
+});
 
 describe("the dub routes", () => {
   let app: FastifyInstance;
@@ -346,6 +522,62 @@ describe("the dub routes", () => {
     expect((await settle(await call("POST", `/api/dubs/${id}/speak`))).result).toMatchObject({ unclear: 1 });
     expect(engine.spoken).toHaveLength(4);
     expect((await view(id)).lines[0]!.take!.problem).toMatch(/garbled/);
+  });
+
+  const prepared = async () => {
+    const { id } = await create();
+    await call("PUT", `/api/dubs/${id}/audio`, await wav(6), "audio/wav");
+    await settle(await call("POST", `/api/dubs/${id}/prepare`));
+    return id;
+  };
+
+  it("gives every model call its job", async () => {
+    engine.handles = [];
+    engine.garble.clear();
+    const id = await prepared();
+    await call("PATCH", `/api/dubs/${id}`, { consent: true });
+    await settle(await call("POST", `/api/dubs/${id}/speak`));
+    expect(engine.handles).toHaveLength(7);
+    expect(engine.handles.every((h) => typeof (h as { cancelled?: unknown })?.cancelled === "boolean")).toBe(true);
+  });
+
+  it("keeps the sound a dub was made from", async () => {
+    const { id } = await create();
+    expect((await call("PUT", `/api/dubs/${id}/audio`, await wav(6), "audio/wav")).statusCode).toBe(200);
+    expect((await call("PUT", `/api/dubs/${id}/audio`, await wav(6), "audio/wav")).statusCode).toBe(200);
+    const started = await call("POST", `/api/dubs/${id}/prepare`);
+    expect((await call("PUT", `/api/dubs/${id}/audio`, await wav(5), "audio/wav")).statusCode).toBe(409);
+    await settle(started);
+    expect((await call("PUT", `/api/dubs/${id}/audio`, await wav(5), "audio/wav")).statusCode).toBe(409);
+    expect((await view(id)).duration_s).toBeCloseTo(6);
+  });
+
+  it("writes nothing back after a dub is deleted", async () => {
+    const { id } = await create();
+    await call("PUT", `/api/dubs/${id}/audio`, await wav(6), "audio/wav");
+    const store = dubs(app.soundbox).store;
+    engine.whileAligning = () => store.remove(id);
+    const job = await settle(await call("POST", `/api/dubs/${id}/prepare`));
+    engine.whileAligning = null;
+    expect(job.status).toBe("cancelled");
+    expect(existsSync(store.dir(id))).toBe(false);
+  });
+
+  it("keeps an edit made while the line was being translated", async () => {
+    const id = await prepared();
+    const store = dubs(app.soundbox).store;
+    const [a, b] = (await view(id)).lines;
+    for (const l of [a!, b!]) await call("PATCH", `/api/dubs/${id}/lines/${l.id}`, { source: `New ${l.source}` });
+    engine.whileTranslating = () =>
+      void store.update(id, (d) => {
+        d.lines[0]!.target = "La mía.";
+        d.lines[1]!.source = "Newer.";
+      });
+    await settle(await call("POST", `/api/dubs/${id}/translate`));
+    engine.whileTranslating = null;
+    const lines = (await view(id)).lines;
+    expect(lines[0]!.target).toBe("La mía.");
+    expect(lines[1]).toMatchObject({ source: "Newer.", target: "es: Pick a voice.", translation_stale: true });
   });
 
   it("refuses a library voice that isn't there", async () => {

@@ -27,40 +27,107 @@ const ABBREVIATIONS = new Set(["mr.", "mrs.", "ms.", "dr.", "st.", "vs.", "etc."
 
 const letters = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}]/gu, "");
 
+/** Costs of leaving a word unmatched, and of pairing two that are spelled differently. */
+const SKIP = 0.9;
+const MISMATCH = 1;
+/** Most words on one side that can make up one on the other. */
+const JOIN_MAX = 4;
+/** Longest a word the aligner left out is taken to last, seconds. */
+const MISSING_WORD_S = 0.5;
+
 /**
- * Give every written word of `text` a time. The aligner drops punctuation and
- * may split a written word ("forty-two") in two, so its words are matched to
- * the text by their letters, not by position in the list.
+ * Give every written word of `text` a time. The aligner drops punctuation, may
+ * split a written word ("forty-two") in two or join two, and can leave one
+ * out, so the two lists are matched as a whole by their letters. A word with
+ * no match is put in the gap between its neighbours, and moves no other word.
  */
 export function timeText(text: string, timed: readonly TimedWord[]): TimedWord[] {
-  const out: TimedWord[] = [];
-  let at = 0;
-  for (const token of text.split(/\s+/).filter(Boolean)) {
-    const want = letters(token);
-    const previous = out[out.length - 1];
-    if (!want) {
-      // A dash on its own belongs to the word before it.
-      if (previous) previous.word += ` ${token}`;
-      continue;
-    }
-    if (at >= timed.length) {
-      const end = previous?.end_s ?? 0;
-      out.push({ word: token, start_s: end, end_s: end });
-      continue;
-    }
-    const first = timed[at]!;
-    let got = letters(first.word);
-    let last = first;
-    at += 1;
-    while (got.length < want.length && at < timed.length && want.startsWith(got + letters(timed[at]!.word))) {
-      last = timed[at]!;
-      got += letters(last.word);
-      at += 1;
-    }
-    out.push({ word: token, start_s: first.start_s, end_s: Math.max(first.start_s, last.end_s) });
+  const tokens: { word: string; want: string }[] = [];
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    const want = letters(word);
+    const previous = tokens[tokens.length - 1];
+    if (want) tokens.push({ word, want });
+    // A dash on its own belongs to the word before it.
+    else if (previous) previous.word += ` ${word}`;
   }
-  return out;
+  const heard = timed.map((t) => letters(t.word));
+  const n = tokens.length;
+  const m = timed.length;
+
+  // cost[i][j]: the cheapest way to pair the words from i on with the times from j on.
+  const cost = Array.from({ length: n + 1 }, () => new Float64Array(m + 1));
+  const step: [number, number][][] = Array.from({ length: n + 1 }, () => []);
+  for (let i = n; i >= 0; i--) {
+    for (let j = m; j >= 0; j--) {
+      if (i === n && j === m) continue;
+      let best = Infinity;
+      const take = (di: number, dj: number, price: number) => {
+        const total = price + cost[i + di]![j + dj]!;
+        if (total < best - 1e-9) {
+          best = total;
+          step[i]![j] = [di, dj];
+        }
+      };
+      if (i < n && j < m) {
+        take(1, 1, tokens[i]!.want === heard[j] ? 0 : MISMATCH);
+        let joined = heard[j]!;
+        for (let k = 2; k <= JOIN_MAX && j + k <= m && joined.length < tokens[i]!.want.length; k++) {
+          joined += heard[j + k - 1]!;
+          if (joined === tokens[i]!.want) take(1, k, 0);
+        }
+        joined = tokens[i]!.want;
+        for (let k = 2; k <= JOIN_MAX && i + k <= n && joined.length < heard[j]!.length; k++) {
+          joined += tokens[i + k - 1]!.want;
+          if (joined === heard[j]) take(k, 1, 0);
+        }
+      }
+      if (i < n) take(1, 0, SKIP);
+      if (j < m) take(0, 1, SKIP);
+      cost[i]![j] = best;
+    }
+  }
+
+  const spans: ({ start_s: number; end_s: number } | null)[] = [];
+  for (let i = 0, j = 0; i < n || j < m; ) {
+    const [di, dj] = step[i]![j]!;
+    if (di && !dj) spans.push(null);
+    else if (di) {
+      const start = timed[j]!.start_s;
+      const end = Math.max(start, timed[j + dj - 1]!.end_s);
+      // Words the aligner joined share its time by their length.
+      const total = tokens.slice(i, i + di).reduce((sum, t) => sum + t.want.length, 0);
+      let at = start;
+      for (let k = i; k < i + di; k++) {
+        const to = k === i + di - 1 ? end : at + ((end - start) * tokens[k]!.want.length) / total;
+        spans.push({ start_s: at, end_s: to });
+        at = to;
+      }
+    }
+    i += di;
+    j += dj;
+  }
+
+  for (let i = 0; i < n; i++) {
+    if (spans[i]) continue;
+    let to = i;
+    while (to < n && !spans[to]) to++;
+    const before = spans[i - 1]?.end_s;
+    const after = spans[to]?.start_s;
+    const from = before ?? after ?? 0;
+    const gap = Math.max(0, (after ?? from) - from);
+    const each = Math.min(MISSING_WORD_S, gap / (to - i));
+    // The first words of a sentence belong by what follows them, not before the pause.
+    const late = i > 0 && after !== undefined && endsSentence(tokens[i - 1]!.word);
+    let at = late ? after - each * (to - i) : from;
+    for (; i < to; i++) {
+      spans[i] = { start_s: at, end_s: at + each };
+      at += each;
+    }
+  }
+  return tokens.map((t, i) => ({ word: t.word, ...spans[i]! }));
 }
+
+const endsSentence = (word: string) => /[.!?…]["'”’)]*$/.test(word) && !ABBREVIATIONS.has(word.toLowerCase());
 
 /** Cut timed words into lines: at sentence ends, long pauses, and a comma in a long sentence. */
 export function splitLines(words: readonly TimedWord[]): SourceLine[] {
@@ -69,8 +136,7 @@ export function splitLines(words: readonly TimedWord[]): SourceLine[] {
   words.forEach((w, i) => {
     current.push(w);
     const next = words[i + 1];
-    const ends = /[.!?…]["'”’)]*$/.test(w.word) && !ABBREVIATIONS.has(w.word.toLowerCase());
-    if (!next || ends || next.start_s - w.end_s >= PAUSE_S) {
+    if (!next || endsSentence(w.word) || next.start_s - w.end_s >= PAUSE_S) {
       groups.push(current);
       current = [];
     }
@@ -149,7 +215,7 @@ export function placeTakes(
   let free = 0;
   lines.forEach((line, i) => {
     if (line.take_s === null || line.take_s <= 0) return;
-    const start = Math.max(line.start_s, free);
+    const start = Math.min(durationS, Math.max(line.start_s, free));
     const next = lines[i + 1];
     const slot = (next ? Math.max(next.start_s - BREATH_S, start) : durationS) - start;
     const needed = slot > 0 ? line.take_s / slot : Infinity;
@@ -173,6 +239,8 @@ export function slice(audio: dsp.Audio, sampleRate: number, startS: number, seco
 }
 
 const FADE_S = 0.008;
+/** Half a decibel under the -1 dBTP target: encoding to AAC raises peaks a little. */
+const MIX_PEAK_DB = dsp.TRUE_PEAK_CEILING_DB - 0.5;
 
 /** The background with every take laid over it, exactly as long as the background. */
 export function mixDub(
@@ -196,5 +264,5 @@ export function mixDub(
     return { audio: cut, startS: at.start_s };
   });
   const mixed = dsp.mixTimeline([{ audio: background, startS: 0 }, ...clips], sampleRate, { clipOutput: false });
-  return dsp.limitTruePeak(mixed.map((ch) => ch.slice(0, frames)));
+  return dsp.limitTruePeak(mixed.map((ch) => ch.slice(0, frames)), MIX_PEAK_DB);
 }
