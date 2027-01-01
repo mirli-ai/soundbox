@@ -15,6 +15,7 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { buildApp } from "../src/app.js";
+import { integratedLoudness, readWav } from "../src/audio/dsp.js";
 import { Config } from "../src/config.js";
 import { buildMcp } from "../src/mcp/server.js";
 import type { ModelInfo } from "../src/models/types.js";
@@ -212,6 +213,18 @@ describe("over HTTP", () => {
 
     installed = new Set([QWEN_DESIGN, CHATTERBOX, QWEN_BASE]);
     expect((await save()).json().model_id).toBe(QWEN_BASE);
+  });
+
+  it("levels the takes with each other", async () => {
+    let n = 0;
+    speak = vi.fn(async () => ({ audio: [tone(3, n++ === 0 ? 0.02 : 0.8)], sampleRate: SR }));
+    await design({ description: "A whisper", count: 2 });
+    const levels = files().map((f) => {
+      const { audio, sampleRate } = readWav(join(takesDir(), f));
+      return integratedLoudness(audio, sampleRate);
+    });
+    expect(levels).toHaveLength(2);
+    for (const l of levels) expect(l).toBeCloseTo(-16, 0);
   });
 
   it("drops a take that came out silent, and fails when none is left", async () => {

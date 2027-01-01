@@ -3384,6 +3384,9 @@ export class MirliService {
           try {
             if (spoken.faults.length) throw new ModelError(spoken.faults[0]!);
             clip = this.prepareReferenceClip(spoken.clip, true);
+            // VoxCPM2's takes of one line came out 25 dB apart, so they are
+            // levelled like any render: the voice is judged, not the volume.
+            clip.audio = dsp.processAudio(clip.audio, clip.sampleRate, { trim: false });
           } catch (exc) {
             fault = exc instanceof Error ? exc.message : String(exc);
             log.info(`${label} of a designed voice was dropped: ${fault}`);
