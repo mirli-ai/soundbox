@@ -15,6 +15,8 @@
  * rest — the same two endpoints the old dialog and the clips dialog used.
  * `?from=<soundId>` puts a library sound in as the first clip.
  *
+ * `/voice/new/describe` makes one from words (routes/voice-design.tsx).
+ *
  * `/voice/new/builtin` saves a voice a model already ships.
  */
 
@@ -182,7 +184,7 @@ function MethodCard({
   );
 }
 
-function BackLink() {
+export function BackLink() {
   return (
     <Link
       to="/voice/new"
@@ -216,7 +218,7 @@ export function VoiceCreatePage() {
         </p>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <MethodCard
           title="Clone"
           description="Copy a speaker from clips you upload or record — up to five of the same person."
@@ -233,6 +235,21 @@ export function VoiceCreatePage() {
           action={
             <Button asChild>
               <Link to="/voice/new/clone">Create</Link>
+            </Button>
+          }
+        />
+        <MethodCard
+          title="Describe"
+          description="Write what it sounds like, hear three takes and keep one."
+          gauge={
+            <RingGauge value={0} max={1}>
+              <WandSparklesIcon className={iconCls} />
+            </RingGauge>
+          }
+          marks="No audio needed"
+          action={
+            <Button asChild>
+              <Link to="/voice/new/describe">Create</Link>
             </Button>
           }
         />

@@ -7,6 +7,7 @@ time and, once read, a sound. For the order an agent calls them in, see
 | Tool | Description |
 |---|---|
 | [`mirli.list_voices`](#soundboxlist_voices) | List saved voices |
+| [`mirli.design_voice`](#soundboxdesign_voice) | Make a voice from a description |
 | [`mirli.speak`](#soundboxspeak) | Read a line or a dialogue into one sound |
 | [`mirli.create_story`](#soundboxcreate_story) | Start a story |
 | [`mirli.list_stories`](#soundboxlist_stories) | List stories |
@@ -68,6 +69,32 @@ every one. A voice with an attribute unset never matches a filter on it.
 and `attributes`.
 
 **Errors:** a value that is not one of those listed.
+
+### `mirli.design_voice`
+
+Makes a voice from a written description, in two calls. The first takes a `description`, blocks while the takes are
+read, and returns them. The second takes the `take_id` to keep and a `name`, and saves it as a clone whose clip is the
+take. Needs a model with `voice_design` in `list_models`.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `description` | string | To make takes | The voice in words, up to 500 characters |
+| `text` | string | No | What the takes say, up to 600 characters, in a language the model speaks. Default: the model's sample line |
+| `model` | string | No | The model that designs the voice. Default: a ready one |
+| `count` | integer | No | 1–5 takes. Default `3` |
+| `seed` | integer | No | The first take's seed; the others count up. Default: random |
+| `take_id` | string | To save | A take from an earlier call |
+| `name` | string | With `take_id` | The voice's name, up to 120 characters |
+| `model_id` | string | No | With `take_id`, the model the voice speaks through. Default: the one that designed it, or a ready cloning model when that one cannot clone |
+
+**Result:** for takes, `model`, `license`, `commercial_use`, `text` and `takes`, each with `take_id`, `path`, `seed` and
+`duration_s`. For a save, `voice_id`, `name`, `model_id` and `notes`, which holds the description.
+
+Takes are not in the library. One is deleted an hour after it was made or last read, and all of them when Mirli
+restarts.
+
+**Errors:** no model that designs voices ready; the model cannot design one; no usable take; the take is gone; no
+cloning model ready for a designer that cannot clone.
 
 ### `mirli.speak`
 

@@ -21,14 +21,18 @@ import * as dsp from "../audio/dsp.js";
 import {
   voiceCreateSchema,
   voiceExportSchema,
+  voiceDesignRequestSchema,
+  voiceDesignSaveSchema,
   voicePatchSchema,
   voiceSampleCreateSchema,
 } from "../schemas.js";
 import type { MirliService } from "../service.js";
+import { send } from "./files.js";
 import { HttpError, MAX_UPLOAD_BYTES, boolQuery, strQuery, type RawQuery } from "./helpers.js";
 import { waitFor } from "./render.js";
 
 type IdParams = { Params: { voice_id: string } };
+type TakeParams = { Params: { take_id: string } };
 type SampleParams = { Params: { voice_id: string; sample_id: string } };
 
 /** Decode an uploaded WAV body, or fail as a 400 at the boundary — a corrupt
@@ -157,6 +161,36 @@ export function registerVoices(app: FastifyInstance, svc: MirliService): void {
       decoded,
     );
     return reply.code(201).send(voice);
+  });
+
+  /**
+   * Takes of a voice from a written description, through the job queue. The
+   * finished job's `result.takes` lists them; none is in the library until it
+   * is saved.
+   */
+  app.post("/api/voices/design", async (request, reply) => {
+    const job = await svc.submitVoiceDesign(voiceDesignRequestSchema.parse(request.body));
+    return reply.code(202).send({ job_id: job.id });
+  });
+
+  app.get<TakeParams>("/api/voices/design/takes/:take_id", async (request, reply) => {
+    const take = svc.designTakes.get(request.params.take_id);
+    if (take === null) throw new HttpError(404, "Take not found");
+    return send(reply, take.path, "audio/wav", `${take.id}.wav`);
+  });
+
+  /** Keep a take as a clone voice: it is the reference clip, its line the
+   *  transcript, and the description the notes. */
+  app.post<TakeParams>("/api/voices/design/takes/:take_id/save", async (request, reply) => {
+    const req = voiceDesignSaveSchema.parse(request.body);
+    const voice = await svc.saveDesignedVoice(request.params.take_id, req);
+    if (voice === null) throw new HttpError(404, "Take not found");
+    return reply.code(201).send(voice);
+  });
+
+  app.delete<TakeParams>("/api/voices/design/takes/:take_id", async (request, reply) => {
+    if (!svc.designTakes.delete(request.params.take_id)) throw new HttpError(404, "Take not found");
+    return reply.code(204).send();
   });
 
   /**

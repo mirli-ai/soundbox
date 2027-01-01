@@ -191,6 +191,15 @@ export interface VcControls {
   singing: boolean;
 }
 
+/** How a model takes a voice description, and what its takes say by default. */
+export interface VoiceDesignSupport {
+  /** The request option that carries the description, or null for a family
+   *  that reads it in parentheses at the start of the text. */
+  option: string | null;
+  /** In a language the model speaks. */
+  sample_text: string;
+}
+
 export interface ModelInfo {
   id: string;
   name: string;
@@ -227,6 +236,9 @@ export interface ModelInfo {
    *  (e.g. Chatterbox) — the UI must not offer a "Model default" choice for
    *  one of these, since there is nothing behind it. */
   requires_voice_reference: boolean;
+  /** Set on a model that makes a voice from a written description: how it
+   *  takes one, and the line its takes say by default. See voices/design.ts. */
+  voice_design?: VoiceDesignSupport | null;
   /** For a "vc" model: how a conversion is steered. Null for every other
    *  task, and for a vc model nobody has mapped the knobs of. */
   vc_controls?: VcControls | null;
@@ -485,7 +497,9 @@ export interface Job {
     | "transcribe"
     | "train_voice"
     | "install_trainer"
-    | "sing";
+    | "sing"
+    /** Takes of a voice from a written description. */
+    | "design";
   status: JobStatus;
   phase: JobPhase;
   progress: number;
@@ -1024,6 +1038,44 @@ export const voiceCreateSchema = z.object({
 });
 
 export type VoiceCreate = z.input<typeof voiceCreateSchema>;
+
+/** Ask for takes of a voice that exists only as a description. */
+export const voiceDesignRequestSchema = z.object({
+  /** A model with `voice_design`. Omitted, a ready one is picked. */
+  model: z.string().max(200).nullish(),
+  description: z.string().trim().min(1).max(500),
+  /** What the takes say, and so the saved voice's transcript. Omitted, the
+   *  model's `sample_text`. */
+  text: z.string().trim().max(600).nullish(),
+  count: z.number().int().min(1).max(5).default(3),
+  /** The first take's seed; the others count up from it. Omitted, each take
+   *  gets a random one. */
+  seed: z.number().int().min(0).max(2 ** 31 - 10).nullish(),
+});
+
+export type VoiceDesignRequest = z.input<typeof voiceDesignRequestSchema>;
+
+/** One unsaved take, as the design job's `result.takes` lists it. */
+export interface VoiceDesignTake {
+  id: string;
+  /** Where to play it until it is saved, dismissed or an hour unused. */
+  file: string;
+  model: string;
+  description: string;
+  /** What it says. */
+  text: string;
+  seed: number;
+  duration_s: number;
+}
+
+export const voiceDesignSaveSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  /** The model the voice speaks through. Omitted, the one that designed it,
+   *  or a ready cloning model when that one cannot read from a clip. */
+  model_id: z.string().max(200).nullish(),
+});
+
+export type VoiceDesignSave = z.infer<typeof voiceDesignSaveSchema>;
 
 /** Start a trained singing voice: a name and an explicit yes to consent.
  *  Its clips are added afterwards, then it is trained. */
