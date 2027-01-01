@@ -69,6 +69,35 @@ Mirli needs your Hugging Face token. Mirli cannot accept the terms for you.
 The server stores the token in its `settings.json` and never returns it over
 the API.
 
+## Download where Hugging Face is blocked
+
+Some networks can't reach huggingface.co. If yours can't, name a mirror of it.
+Mirli never picks one for you.
+
+1. In the app, go to **Settings > Models & engines > Download mirror** and
+   enter the mirror's address, such as `https://<MIRROR_HOST>`. Alternatively,
+   set `HF_ENDPOINT`, the variable Hugging Face's own tools read, in the
+   server's environment. The setting wins if both are set.
+2. Download the model again.
+
+| Topic | What happens |
+|---|---|
+| Address | `http://` or `https://` and a host, with no path. A private or local host works in `HF_ENDPOINT`, or in the setting if `MIRLI_IMPORT_PRIVATE_HOSTS` lists it. |
+| Checks | Every file must match a checksum that ships with Mirli, or for a model from your `custom.json`, one read from huggingface.co. Without either, the download is refused. |
+| Token | Your Hugging Face token goes to huggingface.co only, so gated models don't download from a mirror. |
+| Engines | Mirrors serve models. Engines still come from GitHub. |
+
+To use a proxy instead, start the server with Node's proxy support on:
+
+```bash
+NODE_USE_ENV_PROXY=1 HTTPS_PROXY=http://<PROXY_HOST>:<PORT> NO_PROXY=localhost,127.0.0.1 mirli
+```
+
+Without `NODE_USE_ENV_PROXY=1`, `HTTPS_PROXY` is ignored. It needs Node 22.21
+or later, or 24.5 or later. `NO_PROXY` keeps Mirli's requests to its own
+engines off the proxy. A mirror entered in Settings is always reached
+directly; one in `HF_ENDPOINT` goes through the proxy.
+
 ## Resume an interrupted download
 
 If a download stops partway, the partial file is kept.

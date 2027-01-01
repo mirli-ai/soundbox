@@ -249,6 +249,9 @@ OpenAI 기본 URL 설정이 있는 도구라면 무엇이든 Mirli를 음성용�
 `http://127.0.0.1:17494/v1`을 가리키게 하세요.
 [OpenAI 호환 경로](../../docs/API-OPENAI.md)를 참고하세요.
 
+ElevenLabs용으로 만든 앱은 기본 URL을 `http://127.0.0.1:17494/elevenlabs`로
+바꾸면 됩니다. [ElevenLabs 호환 경로](../../docs/API-ELEVENLABS.md)를 참고하세요.
+
 </details>
 
 ## 문서

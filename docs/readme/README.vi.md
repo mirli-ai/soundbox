@@ -251,6 +251,10 @@ trỏ nó tới `http://127.0.0.1:17494/v1` để dùng `/v1/audio/speech` và
 `/v1/audio/transcriptions`. Xem
 [Các route tương thích OpenAI](../../docs/API-OPENAI.md).
 
+Ứng dụng viết cho ElevenLabs có thể dùng
+`http://127.0.0.1:17494/elevenlabs` làm base URL. Xem
+[Các route tương thích ElevenLabs](../../docs/API-ELEVENLABS.md).
+
 </details>
 
 ## Tài liệu

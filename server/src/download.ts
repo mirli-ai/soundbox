@@ -110,6 +110,11 @@ export interface DownloadOptions {
   /** The hex SHA-256 the file should have, when the catalog knows it. Checked
    *  before the file is renamed into place. */
   expectedSha256?: string | null;
+  /** The git blob id the file should have, for a small file whose SHA-256 the
+   *  repo does not publish. Checked at the same point. */
+  expectedGitOid?: string | null;
+  /** Used in place of the global `fetch`. */
+  fetch?: typeof fetch;
   /** Called per chunk. `done` counts the whole file, so it starts at the size
    *  of the kept part on a resume. `total` is the size the server declared
    *  (falling back to `expectedBytes`), or 0 when neither is known. */
@@ -529,6 +534,19 @@ async function attemptDownload(
           `expected ${want}. It was removed; download it again.`,
       );
     }
+    const wantOid = opts.expectedGitOid?.trim().toLowerCase();
+    if (wantOid) {
+      const blob = createHash("sha1").update(`blob ${bytes}\0`);
+      await hashFile(part, blob);
+      const oid = blob.digest("hex");
+      if (oid !== wantOid) {
+        await discard();
+        throw new DownloadError(
+          `The model file downloaded from ${url} is corrupt: its git blob id is ${oid}, ` +
+            `expected ${wantOid}. It was removed; download it again.`,
+        );
+      }
+    }
     await rename(part, dest);
     await rm(metaPath, { force: true }).catch(() => {});
     return { bytes, sha256, resumedFrom };
@@ -577,7 +595,7 @@ async function attemptDownload(
 
     let resp: Response;
     try {
-      resp = await fetch(url, { headers, redirect: "follow", signal: controller.signal });
+      resp = await (opts.fetch ?? fetch)(url, { headers, redirect: "follow", signal: controller.signal });
     } catch (exc) {
       if (opts.signal?.aborted) throw new Cancelled(exc);
       if (stalled) throw new Transient(stalledError(), "the server stopped answering");

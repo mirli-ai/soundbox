@@ -17,6 +17,17 @@ add one, see [Add your own model](./AUDIOCPP-MODELS.md).
 `GET /api/models/audiocpp/catalog` returns the whole catalogue, every tier.
 Every entry declares its licence, and the UI shows it before download.
 
+## Checksums
+
+`server/src/models/weight_pins.json` holds the commit, size and digest of
+every file the shipped catalogues download. Files from a mirror are checked
+against it. After you add or change an entry, rewrite it; the script reads
+file listings, not weights:
+
+```bash
+npx tsx server/scripts/pin-weights.ts
+```
+
 ## Weights fields
 
 | Field | Description |
@@ -56,6 +67,25 @@ three.
 
 A family's accepted options are in `model_specs/<FAMILY>.json` beside the
 binary, or embedded in it.
+
+## Session options
+
+`session_options` holds options audio.cpp takes when it creates a model's
+session. Mirli passes them as `--session-option` to the CLI and as
+`session_options` when it loads the model into the server, for offline and
+streaming alike. audio.cpp refuses a key it doesn't know, so use only keys that
+every release Mirli installs (0.6.1 onwards) accepts.
+
+VoxCPM2 uses them to cap its metadata arenas. Each `*_context_mb` is the size of
+a ggml context that holds tensor and graph descriptions, not tensor data, so
+what it needs depends on the number of operations and not on the length of the
+text or clip. audio.cpp before 0.9.6 reserves up to 10.8 GB for them, which on
+Windows counts against the commit limit. The catalog's 8 and 32 MB are the
+defaults audio.cpp itself moved to in 0.9.6; a graph needs between 3 and 4 MB.
+
+Don't add `voxcpm2.mem_saver`. Before 0.7.1 it cuts a second read of the same
+length in one session down to a fraction of a second. Later releases turn it on
+themselves, with that fixed.
 
 ## Component filenames
 

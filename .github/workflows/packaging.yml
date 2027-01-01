@@ -1,0 +1,44 @@
+name: Package manifests
+
+# When a release is published, refill the winget, Homebrew and AUR files for
+# it and keep them as a workflow artifact. Nothing is committed, submitted or
+# published, and no secret is needed: packaging/README.md says how a person
+# sends each one.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag, such as v0.11.1. Empty means the latest.
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  manifests:
+    if: ${{ !github.event.release.prerelease }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Refill the manifests
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: node packaging/generate.mjs "$TAG"
+      - run: node --test packaging/generate.test.mjs
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-manifests
+          path: |
+            packaging/release.json
+            packaging/winget/
+            packaging/homebrew/
+            packaging/aur/
+          include-hidden-files: true
+          if-no-files-found: error

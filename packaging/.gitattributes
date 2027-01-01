@@ -1,0 +1,2 @@
+# makepkg and the AUR reject CRLF, so these stay LF in a Windows checkout too.
+* text eol=lf

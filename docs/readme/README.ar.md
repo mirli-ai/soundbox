@@ -248,6 +248,9 @@ curl -X POST http://127.0.0.1:17494/api/generate \
 `/v1/audio/transcriptions`. انظر
 [المسارات المتوافقة مع OpenAI](../../docs/API-OPENAI.md).
 
+يمكن لأي تطبيق مكتوب لـ ElevenLabs أن يستخدم `http://127.0.0.1:17494/elevenlabs` عنوانًا أساسيًا. انظر
+[المسارات المتوافقة مع ElevenLabs](../../docs/API-ELEVENLABS.md).
+
 </details>
 
 ## الوثائق

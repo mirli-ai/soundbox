@@ -255,6 +255,9 @@ nutzen: Richte es für `/v1/audio/speech` und `/v1/audio/transcriptions` auf
 `http://127.0.0.1:17494/v1` aus. Siehe
 [OpenAI-kompatible Routen](../../docs/API-OPENAI.md).
 
+Eine für ElevenLabs geschriebene App kann `http://127.0.0.1:17494/elevenlabs`
+als Basis-URL verwenden. Siehe [ElevenLabs-kompatible Routen](../../docs/API-ELEVENLABS.md).
+
 </details>
 
 ## Doku

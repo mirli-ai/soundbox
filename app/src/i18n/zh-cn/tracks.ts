@@ -20,6 +20,13 @@ const tracks: Messages["tracks"] = {
     backNamed: "向左滚动 {title}",
     forwardNamed: "向右滚动 {title}",
   },
+  voices: {
+    search: "搜索声音",
+    filters: "筛选",
+    count: "{shown} / {total} 个声音",
+    none: "没有匹配的声音",
+    clear: "清除筛选",
+  },
   samples: {
     placeholder: "占位",
     placeholderLog: "占位",

@@ -11,6 +11,8 @@ const home: Messages["home"] = {
     lede: "在浏览器中运行开放模型，无需账号或点数。",
     tryWeb: "在浏览器中试用",
     desktop: "下载桌面版",
+    stars: { other: "{count} 个 GitHub 星标" },
+    platforms: "Windows, macOS, Linux",
   },
   makes: {
     /** Screen-reader heading for the section; the visible text is `line`. */

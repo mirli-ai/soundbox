@@ -12,6 +12,8 @@ const home: Messages["home"] = {
     lede: "ブラウザでオープンモデルを実行。アカウントもクレジットも不要です。",
     tryWeb: "ブラウザで試す",
     desktop: "デスクトップ版を入手",
+    stars: { other: "GitHub スター {count}" },
+    platforms: "Windows, macOS, Linux",
   },
   makes: {
     /** Screen-reader heading for the section; the visible text is `line`. */

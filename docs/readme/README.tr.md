@@ -254,6 +254,10 @@ OpenAI temel URL ayarı olan her şey Mirli'yi konuşma için kullanabilir:
 `http://127.0.0.1:17494/v1` adresine yönlendirin. Bkz.
 [OpenAI uyumlu rotalar](../../docs/API-OPENAI.md).
 
+ElevenLabs için yazılmış bir uygulama, temel URL olarak
+`http://127.0.0.1:17494/elevenlabs` adresini kullanabilir. Bkz.
+[ElevenLabs uyumlu rotalar](../../docs/API-ELEVENLABS.md).
+
 </details>
 
 ## Belgeler

@@ -205,7 +205,13 @@ async function llmModelMain(
   }
   try {
     console.log();
-    await downloadWeights(config.paths.models, spec, config.settings.effectiveHfToken(), printProgress);
+    await downloadWeights(
+      config.paths.models,
+      spec,
+      config.settings.effectiveHfToken(),
+      printProgress,
+      config.settings.effectiveHubEndpoint(),
+    );
     console.log(`\nDownloaded ${spec.id}.`);
   } catch (exc) {
     return fail(`\nerror: ${message(exc)}`);
@@ -231,12 +237,14 @@ function modelModel(modelId: string): audiocpp.AudioCppModel {
     throw new ExitCode(1);
   }
   const config = audiocppConfig();
-  return new audiocpp.AudioCppModel(
+  const model = new audiocpp.AudioCppModel(
     spec,
     config.paths.models,
     config.settings.effectiveHfToken(),
     config.settings.effectiveAudiocppModelsDir(config.paths),
   );
+  model.hubEndpoint = config.settings.effectiveHubEndpoint();
+  return model;
 }
 
 async function listMain(): Promise<number> {

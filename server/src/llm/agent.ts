@@ -97,6 +97,7 @@ export interface AgentPlan {
 const COSTLY = new Set([
   "mirli.generate",
   "mirli.speak",
+  "mirli.design_voice",
   "mirli.speak_story",
   "mirli.separate",
   "mirli.master",
