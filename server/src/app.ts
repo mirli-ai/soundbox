@@ -33,6 +33,7 @@ import {
 import { registerJobs } from "./routes/jobs.js";
 import { registerSpeakStream } from "./routes/speakStream.js";
 import { registerRender } from "./routes/render.js";
+import { elevenLabsNotFound, registerElevenLabs } from "./routes/elevenlabs.js";
 import { crossSiteRefusal, isOpenAiPath, openAiError, registerOpenAi } from "./routes/openai.js";
 import { registerAgent } from "./routes/agent.js";
 import { registerTrash } from "./routes/trash.js";
@@ -40,7 +41,7 @@ import { startTrashPurge } from "./trash.js";
 import { registerLlm } from "./routes/llm.js";
 import { registerImage } from "./routes/image.js";
 import { registerEndpoints } from "./routes/endpoints.js";
-import { AccessGuard, FAILURE_WINDOW_MS, MAX_FAILURES, registerAuth } from "./auth.js";
+import { AccessGuard, FAILURE_WINDOW_MS, MAX_FAILURES, isElevenLabsPath, registerAuth } from "./auth.js";
 import { registerCapabilityGuards } from "./capabilities.js";
 import { registerIdleExit } from "./idle.js";
 import { mountMcp, toolInfos } from "./mcp/server.js";
@@ -204,12 +205,16 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
         });
       }
     }
-    // The OpenAI-compatible routes can't use that rule: their clients send no
+    // The OpenAI- and ElevenLabs-compatible routes can't use that rule: their clients send no
     // custom header and upload as multipart. They refuse what a browser marks
     // as coming from another site instead (see crossSiteRefusal).
     if (MUTATING.has(request.method) && isOpenAiPath(request.url)) {
       const refused = crossSiteRefusal(request);
       if (refused) return reply.code(403).send(openAiError(403, refused, "cross_site_request"));
+    }
+    if (MUTATING.has(request.method) && isElevenLabsPath(request.url)) {
+      const refused = crossSiteRefusal(request);
+      if (refused) return reply.code(403).send({ detail: refused });
     }
   });
 
@@ -267,6 +272,8 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
   });
   // /v1/audio/speech and friends, for clients with an OpenAI base URL setting.
   registerOpenAi(app, svc);
+  // The same for clients with an ElevenLabs base URL setting.
+  registerElevenLabs(app, svc);
   registerSounds(app, svc);
   registerStemMix(app, svc);
   registerSoundExport(app, svc);
@@ -350,7 +357,8 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
     return reply.code(status).send({ detail: err.message });
   });
 
-  app.setNotFoundHandler((_request, reply) => {
+  app.setNotFoundHandler((request, reply) => {
+    if (isElevenLabsPath(request.url)) return elevenLabsNotFound(request, reply);
     reply.code(404).send({ detail: "Not Found" });
   });
 

@@ -14,9 +14,9 @@ them up, see [Reach Mirli from another machine](./INSTALL-REMOTE.md).
 |---|---|
 | Length | At least 16 characters. A shorter token stops the server at startup. |
 | Startup banner | Shows `Access token -> required` when a token is in force. |
-| Protected paths | `/api/*`, `/v1/*`, `/mcp`, `/files/*` and `/artwork/*`. Without the token, they answer **401**. |
+| Protected paths | `/api/*`, `/v1/*`, `/elevenlabs/*`, `/mcp`, `/files/*` and `/artwork/*`. Without the token, they answer **401**. |
 | Open paths | `GET /api/health` (used by the Docker health check and the desktop app's startup probe; it says nothing about the library), the sign-in routes, and the web UI's static files. |
-| Rate limit | 30 wrong tokens from one address in ten minutes, by bearer header, cookie or sign-in form, earn that address **429** until the ten minutes are up, even with the right token. Requests with no token or the right one don't count. Behind a reverse proxy every client shares the proxy's address. |
+| Rate limit | 30 wrong tokens from one address in ten minutes, by bearer header, `xi-api-key`, cookie or sign-in form, earn that address **429** until the ten minutes are up, even with the right token. Requests with no token or the right one don't count. Behind a reverse proxy every client shares the proxy's address. |
 | Changing the token | Signs every browser out. |
 
 How each client sends the token:
@@ -25,6 +25,7 @@ How each client sends the token:
 |---|---|
 | Web UI | A sign-in screen. The browser then holds an HttpOnly cookie for 30 days. The cookie holds a value derived from the token, not the token itself. |
 | Scripts, MCP clients, another Mirli | `Authorization: Bearer <TOKEN>` |
+| ElevenLabs clients, on `/elevenlabs/*` only | `xi-api-key: <TOKEN>` |
 | Stdio MCP bridge, `mirli ps`, `mirli enhance` | Sent automatically when `MIRLI_API_TOKEN` is set in their own environment. |
 
 Over plain `http://`, the token and the cookie cross the network unencrypted.

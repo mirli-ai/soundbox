@@ -248,6 +248,10 @@ Wszystko, co ma ustawienie bazowego URL-a OpenAI, może używać Mirli do mowy: 
 `http://127.0.0.1:17494/v1` dla `/v1/audio/speech` i `/v1/audio/transcriptions`.
 Zobacz [trasy zgodne z OpenAI](../../docs/API-OPENAI.md).
 
+Aplikacja napisana dla ElevenLabs może używać
+`http://127.0.0.1:17494/elevenlabs` jako bazowego URL-a. Zobacz
+[trasy zgodne z ElevenLabs](../../docs/API-ELEVENLABS.md).
+
 </details>
 
 ## Dokumentacja

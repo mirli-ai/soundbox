@@ -91,3 +91,5 @@ If a step returns an error instead, its `detail` says why.
   voice.
 - [OpenAI-compatible endpoints](./API-OPENAI.md) describe using an OpenAI
   client library with Mirli.
+- [ElevenLabs-compatible endpoints](./API-ELEVENLABS.md) describe using an
+  ElevenLabs client library with Mirli.
