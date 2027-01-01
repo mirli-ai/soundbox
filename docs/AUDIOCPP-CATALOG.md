@@ -17,6 +17,17 @@ add one, see [Add your own model](./AUDIOCPP-MODELS.md).
 `GET /api/models/audiocpp/catalog` returns the whole catalogue, every tier.
 Every entry declares its licence, and the UI shows it before download.
 
+## Checksums
+
+`server/src/models/weight_pins.json` holds the commit, size and digest of
+every file the shipped catalogues download. Files from a mirror are checked
+against it. After you add or change an entry, rewrite it; the script reads
+file listings, not weights:
+
+```bash
+npx tsx server/scripts/pin-weights.ts
+```
+
 ## Weights fields
 
 | Field | Description |
