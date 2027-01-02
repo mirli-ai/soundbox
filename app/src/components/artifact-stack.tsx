@@ -28,6 +28,7 @@ import type { ReactNode } from "react";
 import { ChevronDownIcon, ExternalLinkIcon, XIcon } from "@/lib/icons";
 import type { LucideIcon } from "@/lib/icons";
 
+import { TITLE_IS_CONTROLS } from "@/components/panel-tabs";
 import { Button } from "@/components/ui/button";
 import { useDragOut } from "@/hooks/use-drag-out";
 import { NOT_A_GRIP, type PopOutAt } from "@/lib/popout";
@@ -107,11 +108,15 @@ export function ArtifactStack({
   className,
   panelClassName,
   onPickUp,
+  only,
 }: {
   artifacts: Artifact[];
   className?: string;
   /** The panels' surface, in place of the solid card (the singing booth's glass). */
   panelClassName?: string;
+  /** Show just this panel, filling the stack, under tabs of its own (see
+   *  `PanelTabs`). The rest stay mounted. */
+  only?: string | null;
   /**
    * A press on a panel's header that is not on one of its controls: the
    * layout around the stack picks the panel up to move it somewhere else
@@ -232,7 +237,9 @@ export function ArtifactStack({
   return (
     <div className={cn("flex min-h-0 flex-col gap-2", className)}>
       {artifacts.map((artifact, i) => {
-        const open = artifact.pinned === true || isOpen(artifact.id);
+        const alone = only != null;
+        const open = alone || artifact.pinned === true || isOpen(artifact.id);
+        const bare = alone && artifact.trailing == null && !TITLE_IS_CONTROLS.has(artifact.id);
         // The nearest open panel above, which is the one this panel would
         // trade height with. Collapsed panels in between are headers with no
         // height to give.
@@ -251,18 +258,18 @@ export function ArtifactStack({
               if (node) panels.current.set(artifact.id, node);
               else panels.current.delete(artifact.id);
             }}
-            className={cn("flex min-h-0 flex-col gap-2", !open && "shrink-0")}
+            className={cn("flex min-h-0 flex-col gap-2", !open && "shrink-0", alone && only !== artifact.id && "hidden")}
             style={
               open
                 ? {
                     flexGrow: weights[artifact.id] ?? 1,
                     flexBasis: 0,
-                    minHeight: artifact.minOpenPx,
+                    minHeight: alone ? undefined : artifact.minOpenPx,
                   }
                 : undefined
             }
           >
-            {open && above && (
+            {open && above && !alone && (
               <div
                 role="separator"
                 aria-orientation="horizontal"
@@ -281,15 +288,16 @@ export function ArtifactStack({
               aria-label={artifact.label}
               className={cn(
                 "flex min-h-0 flex-col overflow-hidden",
-                panelClassName ?? "border-border bg-card rounded-xl border",
+                alone ? null : (panelClassName ?? "border-border bg-card rounded-xl border"),
                 open && "flex-1",
               )}
             >
               <StackHeader
-                onPopOut={artifact.onPopOut}
+                className={bare ? "hidden" : undefined}
+                onPopOut={alone ? undefined : artifact.onPopOut}
                 onPickUp={onPickUp ? (e) => onPickUp(artifact.id, e) : undefined}
               >
-                {artifact.pinned ? (
+                {alone ? null : artifact.pinned ? (
                   // No control at all rather than a disabled one: a greyed-out
                   // chevron invites a click that will never do anything.
                   <span className="w-1.5" aria-hidden="true" />
@@ -306,7 +314,7 @@ export function ArtifactStack({
                     />
                   </Button>
                 )}
-                {artifact.icon && (
+                {artifact.icon && !alone && (
                   <artifact.icon
                     className="text-muted-foreground size-3.5 shrink-0"
                     aria-hidden="true"
@@ -315,13 +323,19 @@ export function ArtifactStack({
                 {/* Tools in `trailing` need the leftover width; without them
                     the title still fills the row so Prompt/Script/Library
                     headers do not collapse to their text. */}
-                <div className={cn("min-w-0", artifact.trailing ? "shrink-0" : "flex-1")}>
+                <div
+                  className={cn(
+                    "min-w-0",
+                    artifact.trailing ? "shrink-0" : "flex-1",
+                    alone && !TITLE_IS_CONTROLS.has(artifact.id) && "hidden",
+                  )}
+                >
                   {artifact.title}
                 </div>
                 {artifact.trailing != null && (
                   <div className="flex min-w-0 flex-1 overflow-x-auto">{artifact.trailing}</div>
                 )}
-                {artifact.onPopOut && (
+                {artifact.onPopOut && !alone && (
                   <Button
                     variant="ghost"
                     size="icon-sm"
@@ -340,7 +354,7 @@ export function ArtifactStack({
                     <ExternalLinkIcon />
                   </Button>
                 )}
-                {artifact.onClose && (
+                {artifact.onClose && !alone && (
                   <Button
                     variant="ghost"
                     size="icon-sm"
@@ -376,8 +390,10 @@ export function ArtifactStack({
 function StackHeader({
   onPopOut,
   onPickUp,
+  className,
   children,
 }: {
+  className?: string;
   onPopOut?: (at: PopOutAt) => void;
   onPickUp?: (event: React.PointerEvent<HTMLElement>) => void;
   children: ReactNode;
@@ -390,6 +406,7 @@ function StackHeader({
         (onPopOut || onPickUp) && "touch-none select-none",
         onPickUp && "cursor-grab active:cursor-grabbing",
         outside && "bg-primary/10 ring-primary ring-2 ring-inset",
+        className,
       )}
       {...(onPickUp
         ? {

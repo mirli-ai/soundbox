@@ -85,6 +85,8 @@ to follow [Semantic Versioning](https://semver.org/).
 - Speech to text from ElevenLabs' Python SDK no longer fails with `entity_detection is not supported`.
 - When the prompt assistant can't be reached, takes too long, refuses the request or returns an error, the message says so instead of blaming Hugging Face.
 - Access checks are applied consistently to every route.
+- The studio works on a phone: one panel at a time at full width, with a tab for each, and **Export** no longer sits under the profile button.
+- **Generate & insert** no longer runs out of the studio's **Prompt** panel in a small window.
 - When Windows Smart App Control blocks the audio.cpp runtime, Mirli says so instead of showing "spawn UNKNOWN" or "The download stopped receiving data". The runtime still needs a signed build to run on those PCs.
 - Screen readers say what each slider is and its value in the units on screen, in the create panel, the sound editor, speech settings and the audiobook player.
 - An engine or model that isn't installed is no longer reported as a download that stopped.

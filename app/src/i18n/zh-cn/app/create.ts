@@ -270,6 +270,7 @@ const create: TranslationOf<typeof createText> = {
     popOut: "在新窗口中打开“{panel}”",
     popOutTitle: "在新窗口中打开",
     close: "关闭“{panel}”",
+    panels: "面板",
   },
 };
 
