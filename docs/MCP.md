@@ -27,11 +27,11 @@ This reference covers the transports and every tool. To connect a particular ass
 
 ## The tools
 
-There are sixty tools in eleven groups. Every name is prefixed `soundbox.`, which this table leaves off.
+There are sixty-three tools in eleven groups. Every name is prefixed `soundbox.`, which this table leaves off.
 
 | Group | Tools | Page |
 |---|---|---|
-| Sounds | `generate`, `separate`, `master`, `repair_sound`, `enhance_prompt`, `list_models`, `list_sounds`, `get_sound`, `find_similar_sounds`, `delete_sound`, `list_export_presets`, `export_sounds` | [Sound tools](./MCP-SOUNDS.md) |
+| Sounds | `generate`, `separate`, `master`, `repair_sound`, `make_variants`, `list_variation_sets`, `save_variation_set`, `enhance_prompt`, `list_models`, `list_sounds`, `get_sound`, `find_similar_sounds`, `delete_sound`, `list_export_presets`, `export_sounds` | [Sound tools](./MCP-SOUNDS.md) |
 | Trash | `list_trash`, `restore_from_trash` | [Sound tools](./MCP-SOUNDS.md#soundboxlist_trash) |
 | Voices | `list_voices`, `design_voice`, `speak` | [Voice and story tools](./MCP-STORIES.md#voices) |
 | Stories | `create_story`, `list_stories`, `get_story`, `add_lines`, `update_line`, `speak_story`, `delete_line`, `split_line`, `export_story` | [Voice and story tools](./MCP-STORIES.md#stories) |
@@ -50,9 +50,9 @@ Thirteen of them wait on a render, a split or an export before they answer: `gen
 remove something for good: `delete_line`, `remove_track`, `remove_marker`, `delete_chapter`, and `studio_apply` when it carries
 `delete_clip` with `allow_delete`.
 
-Every tool carries MCP annotations that clients use to decide when to ask before a call. Fifteen only read
-(`readOnlyHint`). Twenty-two add something new and change nothing already there (`destructiveHint: false`), such as
-`generate`, `repair_sound` and `export_sounds`. The other twenty-three change or delete something that exists
+Every tool carries MCP annotations that clients use to decide when to ask before a call. Sixteen only read
+(`readOnlyHint`). Twenty-three add something new and change nothing already there (`destructiveHint: false`), such as
+`generate`, `repair_sound` and `export_sounds`. The other twenty-four change or delete something that exists
 (`destructiveHint: true`). The table is `TOOL_ANNOTATIONS` in `server/src/mcp/server.ts`.
 
 The authority is `server/src/mcp/server.ts`: the `MCP_TOOLS` table for names and descriptions, and the zod

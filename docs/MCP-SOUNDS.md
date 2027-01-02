@@ -10,6 +10,9 @@ absolute `path` to a WAV on the server's machine, a `url` under `/files/`, and i
 | [`mirli.separate`](#soundboxseparate) | Split a sound into stems |
 | [`mirli.master`](#soundboxmaster) | Master a song or mix |
 | [`mirli.repair_sound`](#soundboxrepair_sound) | Repair clipped peaks and clicks |
+| [`mirli.make_variants`](#mirlimake_variants) | Make variants of a sound without a model |
+| [`mirli.list_variation_sets`](#mirlilist_variation_sets) | List the sets a game plays at random |
+| [`mirli.save_variation_set`](#mirlisave_variation_set) | Make or change a set |
 | [`mirli.enhance_prompt`](#soundboxenhance_prompt) | Rewrite a prompt for a sound model |
 | [`mirli.list_models`](#soundboxlist_models) | List models with licence and capabilities |
 | [`mirli.list_sounds`](#soundboxlist_sounds) | Search the library |
@@ -116,6 +119,46 @@ sound with `parent_id` set to the original, and the quality check runs on it.
 **Result:** the new sound, with its `path` and `quality`.
 
 **Errors:** `No sound with id <SOUND_ID>`; `No clipped peaks or clicks found.` when there is nothing to repair.
+
+### `mirli.make_variants`
+
+Makes variants of a library sound with small random changes of pitch, level and tone. No model is used. Each is a new
+sound with `parent_id` set to the original, and they go into a [variation set](./VARIATION-SETS.md) with it.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `sound_id` | string | Yes | A sound up to 60 seconds long |
+| `count` | integer | No | 1–16. Default 4 |
+| `pitch_semitones` | number | No | The most each may move, 0–12. Default 1 |
+| `volume_db` | number | No | The most each may move, 0–12. Default 2 |
+| `tone_db` | number | No | Brighter or darker above 3 kHz by up to this much, 0–12. Default 3 |
+| `seed` | integer | No | The same seed makes the same variants |
+| `set_id` | string | No | Add them to this set rather than a new one |
+
+**Result:** the `set`, the `seed`, and `variants`, each a sound with its `change`.
+
+**Errors:** an unknown sound or set; a silent sound or one over 60 seconds; a set that would pass 200 sounds.
+
+### `mirli.list_variation_sets`
+
+Lists the variation sets, last changed first. Takes no arguments.
+
+**Result:** an array of sets, each with its `id`, `name`, `mode`, `pitch_semitones`, `volume_db` and `sound_ids`.
+
+### `mirli.save_variation_set`
+
+Makes a set, or with `set_id` changes one. Only what you send changes.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `set_id` | string | No | The set to change |
+| `name` | string | For a new set | Up to 120 characters |
+| `sound_ids` | string[] | No | Every sound in the set, in order. Replaces the list |
+| `mode` | `shuffle`, `random`, `sequence` | No | `shuffle`, the default, never plays one twice in a row |
+| `pitch_semitones` | number | No | Random pitch on each play, 0–12. Default 0 |
+| `volume_db` | number | No | Random volume on each play, 0–12. Default 0 |
+
+**Result:** the set.
 
 ### `mirli.enhance_prompt`
 
@@ -228,10 +271,13 @@ are untouched.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
-| `sound_ids` | string[] | Yes | 1–500 sounds, in order |
+| `sound_ids` | string[] | Without `set_id` | 1–500 sounds, in order |
 | `preset` | string | Yes | A preset's id, such as `godot` |
+| `set_id` | string | No | Export this [variation set](./VARIATION-SETS.md#export-a-set) |
+| `engine` | `godot`, `unity`, `unreal` | No | With `set_id`: the engine to write a random-playback file for. Default: the preset's own |
 
-**Result:** `folder`, `manifest_path` and `sounds`, each with its `id`, absolute `path` and `duration_s`.
+**Result:** `folder`, `manifest_path` and `sounds`, each with its `id`, absolute `path` and `duration_s`. With a set, also
+`helper_paths`, and `notes` on what is left to set up in the engine.
 
 **Errors:** an unknown sound or preset, or a format that needs ffmpeg when it is missing.
 

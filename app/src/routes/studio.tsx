@@ -140,6 +140,10 @@ import {
   useVoices,
 } from "@/lib/queries";
 import { StoryExportDialog } from "@/components/master-dialog";
+import { StoryFileRow } from "@/components/story-export";
+import type { ExportFormat, SoundExport } from "@/lib/sound-export";
+import { useText } from "@/i18n/app";
+import { exportText } from "@/i18n/en/app/export";
 import { api } from "@/lib/api";
 import { toWav } from "@/lib/audio-file";
 import { laneIsFree, lanesFor, nextFreeTrack } from "@/lib/lanes";
@@ -741,6 +745,7 @@ export function StudioEditor({
   const [exportOpen, setExportOpen] = useState(false);
   const [exportJobId, setExportJobId] = useState<string | null>(null);
   const exportJob = useJobStream(exportJobId);
+  const exportFile = (exportJob.job?.result?.file ?? null) as SoundExport | null;
 
   const ttsModels = useMemo(
     () => (models.data ?? []).filter((m) => m.task === "tts" && isReady(m)),
@@ -871,7 +876,7 @@ export function StudioEditor({
     storyId,
     startS:
       target?.startS ??
-      (playing ? useTransportStore.getState().at : (selected?.start_s ?? 0)),
+      (playing ? useTransportStore.getState().at : (selected?.start_s ?? useTransportStore.getState().at)),
     trackIndex: target?.trackIndex ?? rackLane,
     durationS: target?.durationS,
     ...(target?.midi ? { midi: target.midi } : {}),
@@ -1948,7 +1953,7 @@ export function StudioEditor({
     );
   };
 
-  const runExport = (mastering: MasterSettings | null, what: "audio" | "video" | "region"): void => {
+  const runExport = (mastering: MasterSettings | null, what: "audio" | "video" | "region", file: ExportFormat): void => {
     // One result under the bar at a time.
     setExportJobId(null);
     videoExport.dismiss();
@@ -1956,15 +1961,19 @@ export function StudioEditor({
       videoExport.start(mastering, what === "region" ? region : null);
       return;
     }
-    exportStory.mutate(mastering, { onSuccess: (ref) => setExportJobId(ref.job_id) });
+    exportStory.mutate({ mastering, file }, { onSuccess: (ref) => setExportJobId(ref.job_id) });
   };
 
+  const exportWords = useText(exportText).master;
   const qc = useQueryClient();
   const exportStatus = exportJob.job?.status;
   useEffect(() => {
     if (exportStatus !== "done") return;
-    toast.success("Story exported to the library");
+    const failed = exportJob.job?.result?.file_error;
+    if (typeof failed === "string") toast.error(exportWords.fileFailed, { description: failed });
+    else toast.success("Exported");
     void qc.invalidateQueries({ queryKey: ["sounds"] });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per export
   }, [exportStatus, qc]);
 
   if (story.isLoading) {
@@ -2162,6 +2171,7 @@ export function StudioEditor({
             }}
             onRegionChange={setRegion}
             onOpenPanel={openPanelFocused}
+            canPrompt
             onSelectionChange={setSelectedIds}
             recordRequest={recordRequest}
             onMove={move}
@@ -2729,7 +2739,8 @@ export function StudioEditor({
       )}
 
       {exportJobId && (
-        <div className="shrink-0 pb-3">
+        <div className="shrink-0 space-y-2 pb-3">
+          {exportFile && <StoryFileRow made={exportFile} onDismiss={() => setExportJobId(null)} />}
           <JobResult job={exportJob.job} />
         </div>
       )}

@@ -50,15 +50,20 @@ to follow [Semantic Versioning](https://semver.org/).
 
 - Make seamless loops: a **Loop** setting for sound effects, `loop` in the API and `mirli.generate`, and loop points you can set from a waveform selection. Loops repeat in the player and in studio clips, and their WAV files carry the points for game engines.
 
+- **Variation sets for games.** **Make variants…** in a sound's menu makes up to 16 copies with small random changes of pitch, volume and tone, without a model. Group them or your own takes in **Library > Sets**, hear them as a game would play them, and export the set with a random-playback file for Godot, Unity or Unreal. Also over HTTP, and as `mirli.make_variants`, `mirli.list_variation_sets` and `mirli.save_variation_set`. See [Vary a sound for a game](docs/VARIATION-SETS.md).
+- **Select** in the library ticks several sounds to export or group at once.
+
 - Mirli Web offers optional Google Analytics for repeat visits and audio creation, with controls in Privacy.
 
 - Mirli Web remembers model terms in this browser and includes review outcomes in optional usage counts.
 - Split saved sounds from the list or detail page. Stereo recordings can be separated into center and sides without a model.
+- **+** on the studio timeline opens your library: search for a sound and it goes in at the playhead, from the keyboard too. Import, generate and voice line are below the list.
 - The website's home page shows Mirli's GitHub stars and the systems it runs on.
 
 - **Find similar.** In a sound's menu, **Find similar** lists the sounds in your library that sound most like it. It compares the audio itself, needs no model or download, and measures your library in the background. Also over HTTP, and as `mirli.find_similar_sounds`. See [Find similar sounds](docs/LIBRARY.md#find-similar-sounds).
 
 - Draw a cover on demand in WebGPU browsers with Chitra Tiny. The first use loads about 833 MB.
+- The studio's **Export** asks for WAV, MP3 or OGG, and then shows the file and its folder, with **Show file** and **Download**.
 
 - Browse all 135 sound effect collections in Mirli Web. Use a library prompt with Stable Audio on WebGPU.
 
