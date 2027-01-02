@@ -167,7 +167,7 @@ changes become `stale`.
 | `kind` | `alias`, `ipa`, `cmu` | No | Default `alias`. IPA and CMU work only where the model supports phonemes |
 | `case_sensitive` | boolean | No | Default `false` |
 | `whole_word` | boolean | No | Default `true` |
-| `book_id` | string | No | The book the rule belongs to. Omit for a rule every book uses |
+| `book_id` | string | No | The book the rule belongs to. Omit for a rule all speech except calls uses: reads, stories and every book |
 
 **Result:** the `rule`, and `scope`: `book` or `global`.
 

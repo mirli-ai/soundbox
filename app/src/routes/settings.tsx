@@ -12,6 +12,7 @@ import { AlertTriangleIcon, CheckCircle2Icon, CheckIcon, CopyIcon, EyeOffIcon, F
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { PronunciationPanel } from "@/components/audiobook/pronounce";
 import { Combobox } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -265,6 +266,12 @@ function SoundGroup({ settings }: { settings: Settings }) {
           </Select>
         }
       />
+
+      <SettingRow id="pronunciation" stack>
+        <Embedded>
+          <PronunciationPanel bookId={null} />
+        </Embedded>
+      </SettingRow>
     </SettingsGroup>
   );
 }

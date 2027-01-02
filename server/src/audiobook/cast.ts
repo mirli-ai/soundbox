@@ -237,6 +237,7 @@ export class CastService {
       model: choice.model,
       lines: [{ voice_id: voice ?? null, text: spoken }],
       name: `Preview: ${book.title}`,
+      use_dictionary: false, // applied above, with the book's own rules
     });
     return { job: this.svc.submitSpeak(req), text: line.text };
   }
