@@ -59,8 +59,26 @@ describe("Chinese scripts", () => {
     ]);
   });
 
-  it("joins wrapped lines without a space", () => {
-    expect(splitIntoLines("他看了看\n窗外。", "paragraph")).toEqual(["他看了看窗外。"]);
+  it("joins wrapped lines without a space, and keeps titles and lists apart", () => {
+    const wrapped = "街上没有人，只有路灯还亮着，他看了看\n窗外，雨下了一整夜，还没有停下来的意\n思。";
+    expect(splitIntoLines(wrapped, "paragraph")).toEqual([wrapped.replace(/\n/g, "")]);
+    expect(splitIntoLines("苹果\n香蕉\n西瓜", "paragraph")).toEqual(["苹果 香蕉 西瓜"]);
+    expect(splitIntoLines("雨夜\n街上没有人，只有路灯还亮着。", "sentence")).toEqual(["雨夜 街上没有人，只有路灯还亮着。"]);
+    expect(splitIntoLines("苹果 香蕉", "paragraph")).toEqual(["苹果 香蕉"]);
+  });
+
+  it("cuts near the middle, and never inside a time or a number", () => {
+    const early = `我用 ${"雨".repeat(60)}`;
+    expect(splitIntoLines(early, "paragraph", 40)[0]!.length).toBeGreaterThan(20);
+    expect(splitIntoLines(`${"雨".repeat(20)}10：30${"雨".repeat(20)}`, "paragraph", 30).some((l) => l.includes("10：30"))).toBe(true);
+  });
+
+  it("keeps an ellipsis a line opens with", () => {
+    expect(splitIntoLines("……你走吧。我不送了。", "sentence")).toEqual(["……你走吧。", "我不送了。"]);
+  });
+
+  it("parts two speakers' quotes", () => {
+    expect(splitIntoLines("他问：“你去吗？”我说：“去。”", "sentence")).toEqual(["他问：“你去吗？”", "我说：“去。”"]);
   });
 
   it("holds every line to the limit, and loses nothing", () => {
@@ -90,6 +108,42 @@ describe("Chinese scripts", () => {
       [null, "他说：“再见。”"],
       [null, "她站在门口想了很久才开口：算了。"],
     ]);
+  });
+
+  it("keeps a whole line as narration when what is before the colon is not clearly a name", () => {
+    for (const line of [
+      "他接着说：“快。”",
+      "他对我说：“快。”",
+      "他笑了笑说：“快。”",
+      "然后他说：“快。”",
+      "小明对小红说：“快。”",
+      "小明又说：“快。”",
+      "原因很简单：太贵了。",
+      "答案只有一个：钱。",
+      "他想了想：算了。",
+      "门上写着：请勿入内。",
+      "注意：小心。",
+      "彼は言った：行こう。",
+      "【第一章】",
+      "【第一章】雨夜",
+    ]) {
+      expect(cast(line)).toEqual([[null, line]]);
+    }
+  });
+
+  it("leaves the verb out of the name", () => {
+    expect(cast("小红轻声道：“快。”\n妈妈叫道：“快。”\n老王低声道：“快。”\n小明道：“快。”")).toEqual([
+      ["小红", "快。"],
+      ["妈妈", "快。"],
+      ["老王", "快。"],
+      ["小明", "快。"],
+    ]);
+  });
+
+  it("knows names that look like words", () => {
+    for (const name of ["李想", "李有才", "向阳", "圆圆", "欧阳修", "服务员", "出租车司机", "さくら", "田中"]) {
+      expect(cast(`${name}：好。`)).toEqual([[name, "好。"]]);
+    }
   });
 
   it("splits at chapter headings", () => {

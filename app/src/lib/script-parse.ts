@@ -43,36 +43,56 @@ const CJK_HEADING = /^\s*第[\d零〇一二三四五六七八九十百千两]+[�
  * parses exactly as it would without them.
  */
 const CJK = "\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}ー々";
-/** Marks only these scripts use. */
-const CJK_MARK = "。！？，、；：「」『』（）【】《》";
-/** Marks English uses too, where a space beside them may be meant. */
-const SHARED_MARK = "…“”‘’";
-/** The space a line break leaves between two characters, at least one of them
- *  Chinese or Japanese. */
-const CJK_GAP = new RegExp(
-  `(?<=[${CJK}${CJK_MARK}])\\s+(?=[${CJK}${CJK_MARK}${SHARED_MARK}])|(?<=[${SHARED_MARK}])\\s+(?=[${CJK}${CJK_MARK}])`,
-  "gu",
-);
+const CJK_ANY = new RegExp(`[${CJK}]`, "u");
+const CJK_END = new RegExp(`[${CJK}]$`, "u");
+const CJK_START = new RegExp(`^[${CJK}，、；]`, "u");
+/** A mark before or after a line break says where the words part. */
+const MARK_END = /[。！？，、；：」』）】》]$/;
+const MARK_START = /^[。！？，、；：」』）》]/;
 
-/** White space down to single spaces, and none where the script has none. */
+/**
+ * Rows back into running text where a line was only wrapped. A space is right
+ * between English words; between Chinese ones it is not. A short row with no
+ * mark at its end is a title or an item of a list, and stays apart.
+ */
+function joinWraps(text: string): string {
+  if (!CJK_ANY.test(text)) return text;
+  const rows = text.split("\n").map((r) => r.trim());
+  const longest = Math.max(...rows.map((r) => r.length));
+  let out = rows[0]!;
+  for (let i = 1; i < rows.length; i++) {
+    const before = rows[i - 1]!;
+    const row = rows[i]!;
+    const full = before.length >= 12 && before.length >= longest * 0.7;
+    const wrapped =
+      (MARK_END.test(before) && row !== "") ||
+      (before !== "" && MARK_START.test(row)) ||
+      (full && CJK_END.test(before) && CJK_START.test(row));
+    out += wrapped ? row : `\n${row}`;
+  }
+  return out;
+}
+
+/** White space down to single spaces, and none where a Chinese line wrapped. */
 function tidy(text: string): string {
-  return text.replace(CJK_GAP, "").replace(/\s+/g, " ").trim();
+  return joinWraps(text).replace(/\s+/g, " ").trim();
 }
 
 /** What goes on with the sentence before it: 小明问。 after “你听到了吗？”, and
  *  whatever follows a …… in the middle of a sentence. */
-const CJK_SAID = new RegExp(`^[${CJK}]{1,10}?(?:说|說|问|問|道|喊|叫|答)(?:[，。！？：]|$)`, "u");
-const CJK_ANY = new RegExp(`[${CJK}]`, "u");
-const CJK_START = new RegExp(`^[${CJK}，、；]`, "u");
+const CJK_SAID = new RegExp(`^[${CJK}]{1,10}?(?:说|說|问|問|道|喊|叫|答)(?:[，。！？]|$)`, "u");
 
 /** Prose into sentences. Abbreviations and decimals are left alone; a
  *  sentence ends at . ! ? or … followed by whitespace and a capital, a
  *  quote, or the end, and at 。！？ wherever they are. */
 export function splitSentences(text: string): string[] {
   const out: string[] = [];
-  const re = /[^.!?…。！？]+(?:[.!?…。！？]+["'”’)\]」』）】》]*|$)/g;
   const normalised = tidy(text);
   const cjk = CJK_ANY.test(normalised);
+  // ……你走吧。 opens with its pause, which is kept.
+  const re = cjk
+    ? /[.!?…。！？]*[^.!?…。！？]+(?:[.!?…。！？]+["'”’)\]」』）】》]*|$)/g
+    : /[^.!?…。！？]+(?:[.!?…。！？]+["'”’)\]」』）】》]*|$)/g;
   if (!normalised) return out;
   let m: RegExpExecArray | null;
   while ((m = re.exec(normalised)) !== null) {
@@ -122,12 +142,16 @@ export function limitLength(line: string, maxChars: number): string[] {
   while ((m = cut.exec(line)) !== null) {
     const at = m.index + (/\s$/.test(m[0]) ? 1 : m[0].length);
     if (at >= line.length) continue;
+    // 10：30 and 1，000 are one thing.
+    if (!/\s$/.test(m[0]) && /\d/.test(line[m.index - 1] ?? "") && /\d/.test(line[at] ?? "")) continue;
     if (best === -1 || Math.abs(at - target) < Math.abs(best - target)) best = at;
   }
   if (best <= 0) {
-    // No clause boundary: fall back to the space nearest the middle.
+    // No clause boundary: fall back to the space nearest the middle, or to a
+    // place between two Chinese characters when that is nearer.
     const space = line.lastIndexOf(" ", Math.floor(target));
-    best = space > 0 ? space : cjkBreak(line, target);
+    const between = cjkBreak(line, target);
+    best = space > 0 && (between <= 0 || target - space <= Math.abs(between - target)) ? space : between;
     if (best <= 0) return [line];
   }
   const head = line.slice(0, best).trim();
@@ -161,14 +185,14 @@ export function splitIntoLines(
       const line = raw.trim();
       if (!line) continue;
       if (CHAPTER_HEADING.test(line) || CJK_HEADING.test(line)) {
-        if (current.length) units.push(current.join(" ").replace(CJK_GAP, ""));
+        if (current.length) units.push(joinWraps(current.join("\n")).replace(/\n/g, " "));
         current = [];
         units.push(line);
       } else {
         current.push(line);
       }
     }
-    if (current.length) units.push(current.join(" ").replace(CJK_GAP, ""));
+    if (current.length) units.push(joinWraps(current.join("\n")).replace(/\n/g, " "));
   }
   return units.flatMap((u) => limitLength(u, maxChars));
 }
@@ -182,16 +206,43 @@ const CUE_INLINE = /^\s*(?:\[([^\]]{1,40})\]|([A-Z][A-Za-z.' -]{0,39}?)(?:\s*\([
  *  punctuation. The dialogue follows on the next lines. */
 const CUE_ALONE = /^\s*([A-Z][A-Z0-9.' -]{1,30})(?:\s*\([^)]*\))?\s*$/;
 /** Stage directions and parentheticals are not spoken. */
-const DIRECTION = /^\s*(?:[([].*[)\]]|（[^）]*）|【[^】]*】)\s*$/;
+const DIRECTION = /^\s*(?:[([].*[)\]]|（[^）]*）)\s*$/;
+/** 【第一章】 on its own may be a heading, so it is read rather than dropped. */
+const BRACKETED = /^\s*【[^】]*】\s*$/;
 /** 小红：… / 小红（低声）：… / 服务员A: … / 【小红】… and, before the full-width
  *  colon only, MARA：… Up to eight characters, so a clause is not a name. */
 const CUE_CJK = new RegExp(
-  `^\\s*(?:【([^】]{1,20})】|([${CJK}][${CJK}A-Za-z0-9·]{0,7}|[A-Za-z][A-Za-z.' -]{0,39}(?=\\s*(?:[（(][^）)]*[）)])?\\s*：))\\s*(?:[（(][^）)]*[）)])?\\s*[：:])\\s*(.+)$`,
+  `^\\s*(?:【([^】]{1,20})】(?:\\s*[：:])?|([${CJK}][${CJK}A-Za-z0-9·]{0,7}|[A-Za-z][A-Za-z.' -]{0,39}(?=\\s*(?:[（(][^）)]*[）)])?\\s*：))\\s*(?:[（(][^）)]*[）)])?\\s*[：:])\\s*(.+)$`,
   "u",
 );
-/** 小红说：“…” names 小红; 他说：“…” names nobody. */
-const CJK_VERB = /(?:低声|低聲|小声|小聲|大声|大聲|轻声|輕聲|笑着|笑著)?(?:说道|說道|问道|問道|喊道|笑道|答道|回答|说|說|问|問|喊)$/;
-const CJK_PRONOUN = /^(?:我|你|您|他|她|它|谁|誰|大家|有人)们?們?$/;
+/** 小红说：“…” names 小红. The manner (轻声) goes with the verb. */
+const CJK_VERB =
+  /(?:低声|低聲|小声|小聲|大声|大聲|轻声|輕聲|高声|高聲|笑着|笑著|哭着|哭著)?(?:回答道|解释道|解釋道|补充道|補充道|[说說问問喊笑答叫写寫]?道|回答|心想|[说說问問喊叫答])$/;
+/** Words that make it a clause (他对我说, 原因很简单), wherever they stand. */
+const CLAUSE_WORD =
+  /[他她它我你您咱谁誰的是了着著很这這那哪只们們]|大家|有人|然后|然後|接着|于是|於是|突然|忽然|连忙|連忙|急忙|立刻|马上|馬上|继续|繼續|终于|終於|后来|後來|最后|最後/;
+/** These are in names too (李有才, 向阳), so only a longer one is a clause. */
+const CLAUSE_WORD_LONG = /[有在对對向把被给給让讓跟不没沒就都也还還又再过過得地个個想]/;
+/** 小明又说: one of these before the verb is no part of a name. */
+const ADVERB_END = /(?:[又也都就还還再才便]|(.)\1)$/;
+/** Labels that are not people. */
+const LABEL =
+  /^(?:注|注意|提示|备注|備註|说明|說明|例如|比如|譬如|原因|结果|結果|答案|结论|結論|总之|總之|问题|問題|时间|時間|地点|地點|人物|场景|場景|标题|標題|第.+[章节節幕场場部回卷].*)$/;
+/** 彼は: a Japanese particle after a noun. */
+const PARTICLE = /[\p{Script=Han}\p{Script=Katakana}ー][はがをにで]/u;
+
+/** Whether `name` can only be a name. A line wrongly left as narration is
+ *  still read whole; one wrongly cast loses the words before the colon. */
+function isCjkName(name: string): boolean {
+  return (
+    name !== "" &&
+    !LABEL.test(name) &&
+    !CLAUSE_WORD.test(name) &&
+    !(name.length > 3 && CLAUSE_WORD_LONG.test(name)) &&
+    !(name.length > 2 && /想$/.test(name)) &&
+    !PARTICLE.test(name)
+  );
+}
 
 /** The speaker and words of a Chinese or Japanese cue, or null if `row` has none. */
 function cjkCue(row: string): { speaker: string; text: string } | null {
@@ -201,10 +252,14 @@ function cjkCue(row: string): { speaker: string; text: string } | null {
   const written = (m[1] ?? m[2] ?? "").trim();
   // 下午3:30 is a time.
   if (/\d$/.test(written) && /^\d/.test(text)) return null;
+  // A name in Latin letters, or one the writer put in brackets.
+  if (/^[A-Za-z]/.test(written)) return { speaker: titleCase(written), text };
+  if (m[1]) return LABEL.test(written) ? null : { speaker: written, text };
   const speaker = written.replace(CJK_VERB, "");
-  if (!speaker || CJK_PRONOUN.test(speaker)) return null;
-  if (speaker === written) return { speaker: /^[A-Za-z]/.test(written) ? titleCase(written) : written, text };
+  if (!isCjkName(speaker)) return null;
+  if (speaker === written) return { speaker, text };
   // With a verb it is a sentence: only the quoted words are spoken.
+  if (speaker.length > 5 || (speaker.length > 2 && ADVERB_END.test(speaker))) return null;
   const quoted = /^[“「『"]([^”」』"]+)[”」』"]\s*$/.exec(text);
   return quoted ? { speaker, text: quoted[1]! } : null;
 }
@@ -255,6 +310,11 @@ export function autoCast(text: string, maxChars = DEFAULT_MAX_CHARS): AutoCastRe
       continue;
     }
     if (DIRECTION.test(row)) continue;
+    if (BRACKETED.test(row)) {
+      push(null, row);
+      pendingCue = null;
+      continue;
+    }
     const inline = CUE_INLINE.exec(row);
     if (inline) {
       push(titleCase(inline[1] ?? inline[2] ?? ""), inline[3] ?? "");
