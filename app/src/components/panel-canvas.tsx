@@ -25,6 +25,10 @@ import { ExternalLinkIcon, GripVerticalIcon, XIcon } from "@/lib/icons";
 import type { Artifact } from "@/components/artifact-stack";
 import { TITLE_IS_CONTROLS } from "@/components/panel-tabs";
 import { Button } from "@/components/ui/button";
+import { useText } from "@/i18n/app";
+import { createText } from "@/i18n/en/app/create";
+import { studioText } from "@/i18n/en/app/studio";
+import { fmt } from "@/i18n/format";
 import { NOT_A_GRIP, isOutsideWindow, type PopOutAt } from "@/lib/popout";
 import { cn } from "@/lib/utils";
 
@@ -139,6 +143,8 @@ export function PanelCanvas({
   only?: string | null;
   className?: string;
 }) {
+  const t = useText(studioText).frame;
+  const stack = useText(createText).stack;
   const [layout, setLayout] = useState<Layout>(() => loadLayout(layoutKey));
   const viewport = useRef<HTMLDivElement>(null);
   /** How many cards have been placed without a home, so each new one lands a
@@ -375,6 +381,7 @@ export function PanelCanvas({
             onPointerDownCapture={() => raise(artifact.id)}
           >
           <section
+            data-panel={artifact.id}
             aria-label={artifact.label}
             className={cn(
               "flex h-full flex-col overflow-hidden",
@@ -387,10 +394,8 @@ export function PanelCanvas({
               // The header is the grip. Focusable so the arrow keys can move
               // the card; its own buttons are excluded by `NOT_A_GRIP`.
               tabIndex={alone ? undefined : 0}
-              aria-roledescription={alone ? undefined : "movable panel header"}
-              aria-label={
-                alone ? undefined : `${artifact.label}. Arrow keys move it, Shift and arrow keys resize it.`
-              }
+              aria-roledescription={alone ? undefined : t.movable}
+              aria-label={alone ? undefined : fmt(t.keys, { panel: artifact.label })}
               className={cn(
                 "focus-visible:ring-ring/60 flex shrink-0 items-center gap-2 px-2 py-1.5 outline-none select-none focus-visible:ring-2 focus-visible:ring-inset",
                 !alone && "cursor-grab touch-none active:cursor-grabbing",
@@ -422,7 +427,7 @@ export function PanelCanvas({
                 )}
               >
                 {outside === artifact.id ? (
-                  <span className="text-primary text-xs font-medium">Release to open in a new window</span>
+                  <span className="text-primary text-xs font-medium">{t.release}</span>
                 ) : (
                   artifact.title
                 )}
@@ -436,8 +441,8 @@ export function PanelCanvas({
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  aria-label={`Open ${artifact.label} in a new window`}
-                  title="Open in a new window"
+                  aria-label={fmt(stack.popOut, { panel: artifact.label })}
+                  title={stack.popOutTitle}
                   onClick={(e) => {
                     const card = e.currentTarget.closest("section")?.getBoundingClientRect();
                     onPopOut(artifact.id, {
@@ -455,7 +460,7 @@ export function PanelCanvas({
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  aria-label={`Close ${artifact.label}`}
+                  aria-label={fmt(stack.close, { panel: artifact.label })}
                   onClick={artifact.onClose}
                 >
                   <XIcon />

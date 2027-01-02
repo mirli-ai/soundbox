@@ -2,6 +2,21 @@ import type { studioText } from "../../en/app/studio";
 import type { TranslationOf } from "../../messages";
 
 const studio: TranslationOf<typeof studioText> = {
+  panels: {
+    chat: "Chat",
+    script: "Roteiro",
+    insert: "Prompt",
+    video: "Vídeo",
+    library: "Biblioteca",
+    history: "Histórico",
+    sample: "Sample",
+    devices: "Dispositivos",
+    midi: "MIDI",
+    roll: "Piano roll",
+    logs: "Logs",
+    timeline: "Linha do tempo",
+  },
+
   index: {
     title: "Studio",
     intro:
@@ -25,6 +40,153 @@ const studio: TranslationOf<typeof studioText> = {
     clips: { one: "{count} clipe", many: "{count} de clipes", other: "{count} clipes" },
     tracks: { one: "{count} faixa", many: "{count} de faixas", other: "{count} faixas" },
     edited: "Editado {when}",
+  },
+
+  header: {
+    storyTitle: "Título da história",
+    export: "Exportar",
+    useColumns: "Usar o layout em colunas",
+    useCanvas: "Usar o layout em canvas",
+    columnsTip: "Colunas",
+    canvasTip: "Canvas: ponha os painéis onde quiser",
+    panels: "Painéis",
+    ownWindow: "Em janela própria",
+    layout: "Layout",
+    columns: "Colunas",
+    canvas: "Canvas",
+    tidyCanvas: "Organizar o canvas",
+    windowsBack: "Trazer todas as janelas de volta",
+    storyOptions: "Opções da história",
+    deleteKeepAudio: "Excluir a história, manter o áudio",
+    deleteWithAudio: "Excluir a história e o áudio dela",
+  },
+
+  agent: {
+    working: "Um agente está trabalhando nesta história. A edição fica pausada até ele terminar.",
+    workingMany:
+      "Um agente está trabalhando nesta história ({count} tarefas em andamento). A edição fica pausada até ele terminar.",
+    doing: "Um agente está trabalhando: {doing}. A edição fica pausada até ele terminar.",
+    doingMany:
+      "Um agente está trabalhando: {doing} ({count} tarefas em andamento). A edição fica pausada até ele terminar.",
+  },
+
+  page: {
+    gone: "Essa história não existe mais.",
+    popupBlocked: "O navegador bloqueou a nova janela. Permita pop-ups para o Mirli e tente de novo.",
+    jobLost: "Não foi possível continuar acompanhando a tarefa",
+    generateInsert: "Gerar e inserir",
+    lines: { one: "{count} fala", many: "{count} de falas", other: "{count} falas" },
+    linesVoiced: {
+      one: "{count} fala, {voiced} com áudio",
+      many: "{count} de falas, {voiced} com áudio",
+      other: "{count} falas, {voiced} com áudio",
+    },
+    recorded: "Registros: {count}",
+    nothingRecorded: "Nada ainda",
+    oneJob: "uma tarefa · {id}",
+    serverLog: "do servidor",
+    applied: {
+      one: "{count} edição aplicada",
+      many: "{count} de edições aplicadas",
+      other: "{count} edições aplicadas",
+    },
+    addedSome: "Falas adicionadas: {added} de {total}. As demais ficaram de fora; cole-as de novo para continuar.",
+    generationFailed: "A geração falhou.",
+    chatAndPrompt: "Chat e prompt",
+    resizeLeft: "Redimensionar os painéis da esquerda",
+    resizeRight: "Redimensionar os painéis",
+    allInWindows:
+      "Todos os painéis abertos estão em janelas próprias. Feche uma janela para trazer o painel de volta para cá.",
+    allClosed: "Todos os painéis estão fechados. {shortcut} traz a linha do tempo de volta.",
+    openTimeline: "Abrir a linha do tempo",
+  },
+
+  take: {
+    placed: "Inserido em uma nova faixa. Clique nele com o botão direito para editar as notas.",
+    notSaved: "Não foi possível salvar esse take",
+    gone: "Esse take não está mais na linha do tempo. Pressione de novo para inseri-lo como novo.",
+    dryOnly:
+      "Take seco gerado de novo. O cover dele ainda toca as notas antigas: use “Gerar instrumento de novo” para atualizá-lo.",
+    dry: "Take seco gerado de novo.",
+    instrument: "Instrumento gerado de novo com as notas editadas.",
+    thisTake: "este take",
+    editing: {
+      one: "Editando {count} nota no piano roll",
+      many: "Editando {count} de notas no piano roll",
+      other: "Editando {count} notas no piano roll",
+    },
+    putAway: "O take que você não tinha inserido foi guardado.",
+    bringBack: "Trazer de volta",
+  },
+
+  edits: {
+    placeTake: "inserir take",
+    rerenderTake: "gerar take de novo",
+    rerenderInstrument: "gerar instrumento de novo",
+    add: "adicionar",
+    addMany: {
+      one: "adicionar {count} clipe",
+      many: "adicionar {count} de clipes",
+      other: "adicionar {count} clipes",
+    },
+    addClip: "adicionar clipe",
+    editClip: "editar clipe",
+    repaint: "repintar",
+    splitStems: "separar em stems",
+    import: "importar",
+    mute: "silenciar",
+    unmute: "reativar o som",
+    insertSound: "inserir som",
+    paste: "colar",
+    trim: "aparar",
+    record: "gravar",
+    fadeIn: "fade in",
+    fadeOut: "fade out",
+  },
+
+  read: {
+    noModel: "Nenhum modelo de texto para fala está instalado.",
+    otherModel: "A voz {voice} foi criada no {model}, que não está instalado. Lendo com {other}.",
+    failed: "A leitura falhou",
+  },
+
+  repaint: {
+    running: "Repintando {span}",
+    queued: "Na fila",
+    queuedAt: "{place} na fila",
+    nothing: "A repintura não produziu nada",
+    done: "Trecho repintado: {span}",
+    failed: "A repintura falhou",
+    about: "O trecho {span} de “{name}” é gerado de novo. O resto e a posição do clipe não mudam.",
+    thisClip: "este clipe",
+  },
+
+  stems: {
+    nothing: "A separação não produziu nada",
+    done: {
+      one: "Separado em {count} faixa",
+      many: "Separado em {count} de faixas",
+      other: "Separado em {count} faixas",
+    },
+    failed: "A separação de stems falhou",
+    confirm: "Separar em faixas",
+    about: "“{name}” dá lugar a uma faixa para cada stem que você mantiver, todas começando onde o clipe começa.",
+    thisClip: "Este clipe",
+  },
+
+  import: {
+    done: "Importado: {name}",
+    failed: "Não foi possível importar esse arquivo",
+  },
+
+  nowPlaying: {
+    wholeStory: "A história inteira",
+    playAll: "Tocar o arranjo inteiro",
+    download: "Baixar {name}",
+    open: "Abrir {name}",
+    stop: "Parar",
+    playLine: "Tocar esta fala",
+    playStory: "Tocar a história",
   },
 
   script: {
@@ -89,6 +251,14 @@ const studio: TranslationOf<typeof studioText> = {
     reading: "Lendo o histórico…",
     empty:
       "Nada ainda. Peça algo ao assistente ou gere pelo painel de prompt: tudo o que acontece no Studio fica registrado aqui, em ordem, e continua depois de recarregar a página.",
+  },
+
+  frame: {
+    movable: "cabeçalho de painel móvel",
+    keys: "{panel}. As setas movem o painel; Shift e as setas o redimensionam.",
+    release: "Solte para abrir em uma nova janela",
+    putBack: "Trazer {panel} de volta ao Studio",
+    putBackTip: "Trazer de volta ao Studio",
   },
 
   actions: {

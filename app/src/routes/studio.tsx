@@ -143,10 +143,13 @@ import {
 import { StoryExportDialog } from "@/components/master-dialog";
 import { StoryFileRow } from "@/components/story-export";
 import type { ExportFormat, SoundExport } from "@/lib/sound-export";
-import { count, useText } from "@/i18n/app";
+import { count, getText, useText } from "@/i18n/app";
 import { createText } from "@/i18n/en/app/create";
 import { exportText } from "@/i18n/en/app/export";
 import { shellText } from "@/i18n/en/app/shell";
+import { sharedText } from "@/i18n/en/app/shared";
+import { studioText } from "@/i18n/en/app/studio";
+import { fmt } from "@/i18n/format";
 import { api } from "@/lib/api";
 import { toWav } from "@/lib/audio-file";
 import { estimateDuration, lanesFor, nextFreeTrack, openLane } from "@/lib/lanes";
@@ -226,8 +229,11 @@ function newTakeId(): string {
 
 /* ------------------------------------------------------------------- editor */
 
+type PanelId = keyof typeof studioText.en.panels;
+
 /**
- * The panels, their names and their keys, in one table.
+ * The panels, their icons and their keys, in one table. Their names are
+ * `studioText.panels`, by id.
  *
  * The Panels menu, the keyboard shortcuts and the command palette are three
  * ways of saying the same eight things, and they were three hand-written
@@ -241,8 +247,7 @@ function newTakeId(): string {
  * column and the shortcut a no-op.
  */
 const PANELS: {
-  id: string;
-  label: string;
+  id: PanelId;
   key: string;
   /** The panel's glyph, everywhere the panel is named. See `Artifact.icon`:
    *  the header, the Panels menu and the left column's tabs all read it from
@@ -255,35 +260,35 @@ const PANELS: {
   // the studio for. Arranging *is* the conversation now: you ask for a
   // sound, it lands on a lane, you say what to change, and the thread is
   // still there beside the thing it changed.
-  { id: "chat", label: "Chat", key: "t", icon: MessageSquareIcon },
-  { id: "script", label: "Script", key: "r", icon: ScrollTextIcon, builders: ["script"] },
-  { id: "insert", label: "Prompt", key: "p", icon: SparklesIcon },
-  { id: "video", label: "Video", key: "u", icon: FilmIcon },
-  { id: "library", label: "Library", key: "b", icon: LibraryBigIcon },
-  { id: "history", label: "History", key: "i", icon: HistoryIcon },
-  { id: "sample", label: "Sample", key: "e", icon: AudioWaveformIcon },
-  { id: "devices", label: "Devices", key: "f", icon: SlidersHorizontalIcon },
+  { id: "chat", key: "t", icon: MessageSquareIcon },
+  { id: "script", key: "r", icon: ScrollTextIcon, builders: ["script"] },
+  { id: "insert", key: "p", icon: SparklesIcon },
+  { id: "video", key: "u", icon: FilmIcon },
+  { id: "library", key: "b", icon: LibraryBigIcon },
+  { id: "history", key: "i", icon: HistoryIcon },
+  { id: "sample", key: "e", icon: AudioWaveformIcon },
+  { id: "devices", key: "f", icon: SlidersHorizontalIcon },
   // Notes, under the timeline beside the rack: it is a performance surface
   // that produces clips, so it belongs on the side of the studio where the
   // tracks are, not in the column of things that describe them.
-  { id: "midi", label: "MIDI", key: "n", icon: PianoIcon },
+  { id: "midi", key: "n", icon: PianoIcon },
   // The same take, as something you edit rather than perform. Two panels
   // rather than one because they are two postures — playing a phrase in and
   // fixing the note you fluffed — and a panel that tried to be both would be
   // a keyboard you cannot reach past a grid.
-  { id: "roll", label: "Piano roll", key: "o", icon: Grid3x3Icon },
+  { id: "roll", key: "o", icon: Grid3x3Icon },
   // What the server was doing while this was made. The History panel beside
   // it says *what* happened — "generated a bassline, 40 seconds" — and this
   // says how it went: the job's own log lines, and the traceback when one of
   // them fails. Sending you to /activity for that meant leaving the studio,
   // which is the one place the answer is worth having.
-  { id: "logs", label: "Logs", key: "g", icon: TerminalIcon },
+  { id: "logs", key: "g", icon: TerminalIcon },
   // The timeline used to be the one panel with no X, on the reasoning that
   // everything else is a view *of* an arrangement and there is nothing to
   // view without it. True, but not a reason to refuse: with the chat in the
   // studio, "hide the timeline and let me write" is a real way to work, and
   // a panel you can reopen from three places is not a panel you can lose.
-  { id: "timeline", label: "Timeline", key: "l", icon: ChartNoAxesGanttIcon },
+  { id: "timeline", key: "l", icon: ChartNoAxesGanttIcon },
 ];
 
 /** The glyph for a panel id. One table, so the header, the menu and the tab
@@ -371,6 +376,8 @@ export function StudioEditor({
   storyId: string;
   builder: StoryBuilder;
 }) {
+  const t = useText(studioText);
+  const stack = useText(createText).stack;
   const navigate = useNavigate();
   /** The panels this builder has at all — the menu, the shortcuts and the
    *  palette all read this rather than `PANELS`, so a tool cannot offer a
@@ -392,8 +399,8 @@ export function StudioEditor({
         (p) =>
           (p.builders === undefined || p.builders.includes(builder)) &&
           (p.id !== "chat" || assistantEnabled),
-      ),
-    [builder, assistantEnabled],
+      ).map((p) => ({ ...p, label: t.panels[p.id] })),
+    [builder, assistantEnabled, t],
   );
   /** Where this builder's shelf is, for the crumb and for "the story is
    *  gone, go back". */
@@ -469,7 +476,7 @@ export function StudioEditor({
           if (settled) return;
           settled = true;
           close();
-          on.failed(err.message || "Lost track of the job", null);
+          on.failed(err.message || getText(studioText).page.jobLost, null);
         },
       );
       // A subscription that settled synchronously has already closed itself
@@ -584,7 +591,7 @@ export function StudioEditor({
   const popOut = (id: string, at: PopOutAt): void => {
     const win = openPopoutWindow(id, at);
     if (win === null) {
-      toast.error("The browser blocked the new window. Allow pop-ups for Mirli and try again.");
+      toast.error(t.page.popupBlocked);
       return;
     }
     win.focus();
@@ -629,8 +636,10 @@ export function StudioEditor({
   /** The panel being worked in is the one a page turning narrow keeps. */
   const followPanel = (event: React.SyntheticEvent): void => {
     if (!(event.target instanceof Element)) return;
-    for (let el = event.target.closest("section"); el; el = el.parentElement?.closest("section") ?? null) {
-      const panel = allArtifacts.find((a) => a.label === el!.ariaLabel && inPage(a.id));
+    const panelAt = (el: Element | null | undefined): HTMLElement | null =>
+      el?.closest<HTMLElement>("section[data-panel]") ?? null;
+    for (let el = panelAt(event.target); el; el = panelAt(el.parentElement)) {
+      const panel = allArtifacts.find((a) => a.id === el!.dataset.panel && inPage(a.id));
       if (panel) return setFront(panel.id);
     }
   };
@@ -990,7 +999,7 @@ export function StudioEditor({
         role,
         take_id: takeId,
       });
-      addClip("place take", {
+      addClip(t.edits.placeTake, {
         sound_id: sound.id,
         speaker: sound.name,
         start_s: startS,
@@ -1000,7 +1009,7 @@ export function StudioEditor({
       void qc.invalidateQueries({ queryKey: ["sounds"] });
 
       if (covered === null || coverModel === null) {
-        toast.success("Placed on a new track — right-click it to edit its notes.");
+        toast.success(t.take.placed);
         return;
       }
       // The composer's own cover, submitted without it: same request, same
@@ -1019,7 +1028,7 @@ export function StudioEditor({
         { startS, trackIndex: lane + 1, durationS: sound.duration_s, midi: midi("cover") },
       );
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "That take could not be saved");
+      toast.error(error instanceof Error ? error.message : t.take.notSaved);
     }
   };
 
@@ -1051,7 +1060,7 @@ export function StudioEditor({
       // Both clips were deleted since "Edit notes". The notes are still
       // here, so the next press places them as a new take.
       useMidiStore.getState().detach();
-      toast.error("That take is no longer on the timeline — press again to place it as new.");
+      toast.error(t.take.gone);
       return;
     }
     try {
@@ -1065,7 +1074,7 @@ export function StudioEditor({
         take_id: source.take_id,
       });
       if (dry) {
-        editClip("re-render take", dry.id, {
+        editClip(t.edits.rerenderTake, dry.id, {
           sound_id: sound.id,
           duration_s: sound.duration_s,
           trim_start_s: 0,
@@ -1074,7 +1083,7 @@ export function StudioEditor({
       } else {
         // Only the cover is left; the dry render comes back on a lane of its
         // own, lined up with it.
-        addClip("re-render take", {
+        addClip(t.edits.rerenderTake, {
           sound_id: sound.id,
           speaker: sound.name,
           start_s: anchor.start_s,
@@ -1084,9 +1093,7 @@ export function StudioEditor({
       }
       if (covered === null || coverModel === null) {
         toast.success(
-          coverClip
-            ? "Dry take re-rendered. Its cover still plays the old notes — Re-render instrument to update it."
-            : "Dry take re-rendered.",
+          coverClip ? t.take.dryOnly : t.take.dry,
         );
         return;
       }
@@ -1109,7 +1116,7 @@ export function StudioEditor({
         },
       );
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "That take could not be saved");
+      toast.error(error instanceof Error ? error.message : t.take.notSaved);
     }
   };
 
@@ -1136,15 +1143,14 @@ export function StudioEditor({
     store.loadTake(midi, {
       take_id: midi.take_id,
       segmentId: segment.id,
-      name: segment.speaker?.trim() || "this take",
+      name: segment.speaker?.trim() || t.take.thisTake,
     });
     showPanel("roll", true);
-    const count = `${midi.notes.length} ${midi.notes.length === 1 ? "note" : "notes"}`;
-    toast.success(`Editing ${count} in the piano roll`, {
-      description: unplaced ? "The take you had not placed was put away." : undefined,
+    toast.success(count(t.take.editing, midi.notes.length), {
+      description: unplaced ? t.take.putAway : undefined,
       action: unplaced
         ? {
-            label: "Bring it back",
+            label: t.take.bringBack,
             onClick: () => {
               useMidiStore.getState().setNotes(unplaced.notes);
               useMidiStore.setState({
@@ -1185,7 +1191,7 @@ export function StudioEditor({
           { role: "user", content: turn.request.prompt },
           {
             role: "assistant",
-            content: turn.status === "error" ? (turn.error ?? "Generation failed.") : "",
+            content: turn.status === "error" ? (turn.error ?? getText(studioText).page.generationFailed) : "",
             sound_ids: turn.sounds.map((s) => s.id),
             job_id: turn.jobId,
           },
@@ -1235,8 +1241,9 @@ export function StudioEditor({
         const write = (patch: SegmentPatch) => () =>
           updateSegment.mutate({ id: history.resolve(replacing.id), patch });
         write(after)();
-        history.push({ label: "re-render instrument", undo: write(before), redo: write(after) });
-        toast.success("Instrument re-rendered from the edited notes.");
+        const words = getText(studioText);
+        history.push({ label: words.edits.rerenderInstrument, undo: write(before), redo: write(after) });
+        toast.success(words.take.instrument);
         continue;
       }
 
@@ -1377,13 +1384,13 @@ export function StudioEditor({
     .filter((id) => (id === "chat" ? chatOpen : insertOpen))
     .map((id) => ({
       id,
-      label: id === "chat" ? "Chat" : "Prompt",
+      label: t.panels[id],
       icon: panelIcon(id),
     }));
   const activeLeftTab: "chat" | "insert" =
     frontId === "chat" || frontId === "insert"
       ? frontId
-      : leftTabs.some((t) => t.id === leftTab)
+      : leftTabs.some((tab) => tab.id === leftTab)
         ? leftTab
         : insertOpen
           ? "insert"
@@ -1424,7 +1431,7 @@ export function StudioEditor({
    */
   const studioContext = (): StudioContext => ({
     tracks: lanes.map((lane) => {
-      const track = tracks.data?.find((t) => t.track_index === lane);
+      const track = tracks.data?.find((row) => row.track_index === lane);
       return {
         track_index: lane,
         name: track?.name ?? null,
@@ -1500,7 +1507,7 @@ export function StudioEditor({
           // places each one after the last exactly as it does for a line
           // typed into the script.
           void addClips(
-            "add",
+            t.edits.add,
             action.lines.map((line) => ({
               text: line.text,
               kind: line.kind ?? "line",
@@ -1509,6 +1516,7 @@ export function StudioEditor({
               ...(line.duration_s !== undefined ? { duration_s: line.duration_s } : {}),
               ...(line.track_index !== undefined ? { track_index: line.track_index } : {}),
             })),
+            t.edits.addMany,
           );
           break;
         }
@@ -1533,7 +1541,7 @@ export function StudioEditor({
           // export mixdown already honours — clip gain is summed with the
           // track's, both fades are applied. Asking for them is the only
           // part that was missing.
-          editClip("edit clip", action.clip_id, {
+          editClip(t.edits.editClip, action.clip_id, {
             ...(action.muted !== undefined ? { muted: action.muted } : {}),
             ...(action.text !== undefined ? { text: action.text } : {}),
             ...(action.speaker !== undefined ? { speaker: action.speaker } : {}),
@@ -1549,7 +1557,7 @@ export function StudioEditor({
           removeLine(action.clip_id);
           break;
         case "add_clip":
-          addClip("add clip", {
+          addClip(t.edits.addClip, {
             start_s: action.start_s,
             track_index: action.track_index,
             text: action.text,
@@ -1630,7 +1638,7 @@ export function StudioEditor({
         actions: actions.map((a) => describeAction(a, ctx)),
       },
     ]);
-    toast.success(summary || `Applied ${actions.length} edits`);
+    toast.success(summary || count(t.page.applied, actions.length));
   };
 
   /**
@@ -1702,24 +1710,23 @@ export function StudioEditor({
   /**
    * A panel to open and put the cursor in, once React has drawn it.
    *
-   * Held as the panel's label rather than a ref because the field being
+   * Held as the panel's id rather than a ref because the field being
    * focused belongs to a shared component — the prompt form and the library
    * pane are both used on other pages — and threading an `autoFocus` prop
    * through either would make every other caller think about a concern only
-   * this one has. `ArtifactStack` already labels each panel's `<section>`,
-   * so that label is a stable handle to the panel from out here.
+   * this one has. Every panel's `<section>` carries its id in `data-panel`,
+   * which is a stable handle to the panel from out here.
    */
   const [focusPanel, setFocusPanel] = useState<string | null>(null);
   useEffect(() => {
     if (focusPanel === null) return;
     // One frame, so the panel that was just un-hidden exists to be found.
     // In whichever window the panel is in.
-    const id = panels.find((p) => p.label === focusPanel)?.id;
-    const doc = (id !== undefined ? popped.get(id)?.document : undefined) ?? document;
+    const doc = popped.get(focusPanel)?.document ?? document;
     const frame = requestAnimationFrame(() => {
       doc
         .querySelector<HTMLElement>(
-          `section[aria-label="${focusPanel}"] textarea, section[aria-label="${focusPanel}"] input`,
+          `section[data-panel="${focusPanel}"] textarea, section[data-panel="${focusPanel}"] input`,
         )
         ?.focus();
       setFocusPanel(null);
@@ -1731,12 +1738,13 @@ export function StudioEditor({
   /** Open a panel and land the cursor in whatever it is you type into. */
   const openPanelFocused = (id: string): void => {
     showPanel(id, true);
-    setFocusPanel(panels.find((p) => p.id === id)?.label ?? null);
+    setFocusPanel(panels.some((p) => p.id === id) ? id : null);
   };
 
   const panelCommands: Command[] = panels.map((panel) => ({
     id: panel.id,
     label: panel.label,
+    keywords: studioText.en.panels[panel.id],
     hint: ["mod", panel.key.toUpperCase()],
     // An unavailable panel is not "on", whatever `closedPanels` happens to
     // say about it — a tick beside a row you cannot choose is just confusing.
@@ -1799,7 +1807,7 @@ export function StudioEditor({
     const voiceId = lines.find((l) => l.id === id)?.voice_id;
     const model = modelForVoice(voiceId);
     if (!model) {
-      toast.error("No text-to-speech model is installed.");
+      toast.error(t.read.noModel);
       return;
     }
     // A voice is read on the model it was made on; when that model is gone the
@@ -1813,8 +1821,11 @@ export function StudioEditor({
     }
     if (cast?.model_id && cast.model_id !== model) {
       toast.warning(
-        `${cast.name} was made on ${modelLabel(cast.model_id)}, which is not installed — ` +
-          `reading on ${modelLabel(model)} instead.`,
+        fmt(t.read.otherModel, {
+          voice: cast.name,
+          model: modelLabel(cast.model_id),
+          other: modelLabel(model),
+        }),
       );
     }
     setGeneratingIds((prev) => new Set(prev).add(id));
@@ -1841,7 +1852,7 @@ export function StudioEditor({
           },
           failed: (message, job) => {
             done();
-            if (job?.status !== "cancelled") toast.error(message || "The read failed");
+            if (job?.status !== "cancelled") toast.error(message || t.read.failed);
           },
         }),
       done,
@@ -1921,7 +1932,7 @@ export function StudioEditor({
         next.delete(segment.id);
         return next;
       });
-    toast.loading(`Repainting ${span}`, { id: notice, description: "Queued" });
+    toast.loading(fmt(t.repaint.running, { span }), { id: notice, description: t.repaint.queued });
 
     repaintSound
       .mutateAsync({
@@ -1943,24 +1954,24 @@ export function StudioEditor({
               const painted = (job.result?.sounds as string[] | undefined)?.[0];
               toast.dismiss(notice);
               if (!painted) {
-                toast.error("The repaint produced nothing");
+                toast.error(t.repaint.nothing);
                 return;
               }
               const swap = (soundId: string) => () =>
                 updateSegment.mutate({ id: history.resolve(segment.id), patch: { sound_id: soundId } });
               swap(painted)();
               history.push({
-                label: "repaint",
+                label: t.edits.repaint,
                 undo: swap(previousSoundId),
                 redo: swap(painted),
               });
-              toast.success(`Repainted ${span}`);
+              toast.success(fmt(t.repaint.done, { span }));
             },
             failed: (message, job) => {
               done();
               // A cancel is not news — the person who cancelled it knows.
               toast.dismiss(notice);
-              if (job?.status !== "cancelled") toast.error(message || "Repaint failed");
+              if (job?.status !== "cancelled") toast.error(message || t.repaint.failed);
             },
             progress: (job) => {
               // Still going: say which of the slow parts it is in, and offer
@@ -1968,13 +1979,15 @@ export function StudioEditor({
               // feels stuck.
               const phase = PHASE_LABEL[job.phase] ?? job.phase;
               const percent = Math.round((job.progress ?? 0) * 100);
-              toast.loading(`Repainting ${span}`, {
+              toast.loading(fmt(t.repaint.running, { span }), {
                 id: notice,
                 description:
                   job.status === "queued"
-                    ? `Queued${job.queue_position ? ` — ${ordinal(job.queue_position)} in line` : ""}`
+                    ? job.queue_position
+                      ? fmt(t.repaint.queuedAt, { place: ordinal(job.queue_position) })
+                      : t.repaint.queued
                     : `${phase}${percent > 0 ? ` · ${percent}%` : ""}`,
-                action: { label: "Cancel", onClick: () => void api.cancelJob(job.id) },
+                action: { label: getText(sharedText).cancel, onClick: () => void api.cancelJob(job.id) },
               });
             },
           }),
@@ -2000,7 +2013,7 @@ export function StudioEditor({
             void qc.invalidateQueries({ queryKey: ["sounds"] });
             const ids = (job.result?.sounds as string[] | undefined) ?? [];
             if (ids.length === 0) {
-              toast.error("The split produced nothing");
+              toast.error(t.stems.nothing);
               return;
             }
 
@@ -2043,15 +2056,15 @@ export function StudioEditor({
 
             void layOut();
             history.push({
-              label: "split into stems",
+              label: t.edits.splitStems,
               undo: () => void putBack(),
               redo: () => void layOut(),
             });
-            toast.success(`Split into ${ids.length} track${ids.length === 1 ? "" : "s"}`);
+            toast.success(count(t.stems.done, ids.length));
           },
           failed: (message, job) => {
             setSeparating(false);
-            if (job?.status !== "cancelled") toast.error(message || "Stem separation failed");
+            if (job?.status !== "cancelled") toast.error(message || t.stems.failed);
           },
         }),
       () => setSeparating(false),
@@ -2096,7 +2109,7 @@ export function StudioEditor({
   if (story.data === undefined) {
     return (
       <div className="text-muted-foreground flex flex-1 items-center justify-center text-sm">
-        That story no longer exists.
+        {t.page.gone}
       </div>
     );
   }
@@ -2134,7 +2147,7 @@ export function StudioEditor({
           cancelCurrent={musicSession.cancelCurrent}
           estimateS={musicSession.estimateS}
           estimateNote={musicSession.estimateNote}
-          submitLabel="Generate & insert"
+          submitLabel={t.page.generateInsert}
           fit={fit}
           canSeparate={Boolean(models.data?.some((m) => m.task === "sep"))}
         />
@@ -2153,7 +2166,7 @@ export function StudioEditor({
           job={musicSession.job}
           blocker={promptKind.blocker}
           onSubmit={insertSubmit}
-          submitLabel="Generate & insert"
+          submitLabel={t.page.generateInsert}
           fit={fit}
           onCancel={musicSession.cancelCurrent}
           estimateS={musicSession.estimateS}
@@ -2182,6 +2195,11 @@ export function StudioEditor({
     </Tabs>
   );
 
+  const linesSummary =
+    generated < lines.length
+      ? count(t.page.linesVoiced, lines.length, { voiced: generated })
+      : count(t.page.lines, lines.length);
+
   /**
    * Every panel, as data, in the three groups the column layout draws them
    * in. The canvas and the pop-out windows read the same definitions, so a
@@ -2203,14 +2221,13 @@ export function StudioEditor({
               {
                 id: "script",
                 icon: panelIcon("script"),
-                label: "Script",
+                label: t.panels.script,
                 defaultWeight: 2,
                 title: (
                   <div className="flex min-w-0 items-baseline gap-2">
-                    <span className="text-xs font-medium">Script</span>
+                    <span className="text-xs font-medium">{t.panels.script}</span>
                     <span className="text-muted-foreground truncate text-xs">
-                      {lines.length} line{lines.length === 1 ? "" : "s"}
-                      {generated < lines.length ? `, ${generated} voiced` : ""}
+                      {linesSummary}
                     </span>
                   </div>
                 ),
@@ -2256,7 +2273,7 @@ export function StudioEditor({
                             }
                           } catch {
                             toast.error(
-                              `Added ${added} of ${values.length} lines. The rest were not added; paste them again to continue.`,
+                              fmt(t.page.addedSome, { added, total: values.length }),
                             );
                           }
                         }}
@@ -2279,11 +2296,11 @@ export function StudioEditor({
               {
                 id: "timeline",
                 icon: panelIcon("timeline"),
-                label: "Timeline",
+                label: t.panels.timeline,
                 onClose: () => showPanel("timeline", false),
                 title: (
                   <div className="flex min-w-0 items-baseline gap-2">
-                    <span className="text-xs font-medium">Timeline</span>
+                    <span className="text-xs font-medium">{t.panels.timeline}</span>
                     <span className="text-muted-foreground truncate text-xs">
                       {count(clipWords.count, lines.length)}
                     </span>
@@ -2316,17 +2333,17 @@ export function StudioEditor({
             onImported={async (wav, name, at) => {
               try {
                 const sound = await api.uploadSound(name || "Imported sound", wav, "import");
-                addClip("import", {
+                addClip(t.edits.import, {
                   sound_id: sound.id,
                   speaker: sound.name,
                   start_s: at.start_s,
                   track_index: at.track_index,
                 });
                 void qc.invalidateQueries({ queryKey: ["sounds"] });
-                toast.success(`Imported ${sound.name}`);
+                toast.success(fmt(t.import.done, { name: sound.name }));
               } catch (error) {
                 toast.error(
-                  error instanceof Error ? error.message : "That file could not be imported",
+                  error instanceof Error ? error.message : t.import.failed,
                 );
               }
             }}
@@ -2352,18 +2369,18 @@ export function StudioEditor({
             onSelectionChange={setSelectedIds}
             recordRequest={recordRequest}
             onMove={move}
-            onToggleMute={(s) => editClip(s.muted ? "unmute" : "mute", s.id, { muted: !s.muted })}
+            onToggleMute={(s) => editClip(s.muted ? t.edits.unmute : t.edits.mute, s.id, { muted: !s.muted })}
             onDelete={removeLines}
             onDuplicate={duplicate}
             onSplit={split}
             onAddAt={({ start_s, track_index, text }) =>
-              addClip("add clip", { start_s, track_index, text })
+              addClip(t.edits.addClip, { start_s, track_index, text })
             }
             // `speaker` is the clip's label on the timeline, and a dropped
             // sound has one: its name. Without it the clip reads "Empty line",
             // which looks like a drop that failed rather than one that worked.
             onInsertSound={(soundId, { start_s, track_index, name }) =>
-              addClip("insert sound", {
+              addClip(t.edits.insertSound, {
                 sound_id: soundId,
                 start_s,
                 track_index,
@@ -2372,7 +2389,7 @@ export function StudioEditor({
             }
             onRegenerate={speakLine}
             onPaste={(segment, at) =>
-              addClip("paste", {
+              addClip(t.edits.paste, {
                 text: segment.text,
                 speaker: segment.speaker,
                 voice_id: segment.voice_id,
@@ -2415,7 +2432,7 @@ export function StudioEditor({
             }}
             canRepaint={canRepaintSound}
             onEditNotes={editNotes}
-            onResize={(id, patch) => editClip("trim", id, patch)}
+            onResize={(id, patch) => editClip(t.edits.trim, id, patch)}
             // A take from the microphone: converted to the WAV the server can
             // read, stored as a library sound so the export can find it on
             // disk, then placed as a clip. A recording that lived only in the
@@ -2423,12 +2440,12 @@ export function StudioEditor({
             onRecorded={async (blob, at) => {
               try {
                 const wav = await toWav(blob);
-                const stamp = new Date().toLocaleTimeString([], {
+                const stamp = new Date().toLocaleTimeString("en", {
                   hour: "2-digit",
                   minute: "2-digit",
                 });
                 const sound = await api.uploadSound(`Take ${stamp}`, wav, "recording");
-                addClip("record", {
+                addClip(t.edits.record, {
                   sound_id: sound.id,
                   speaker: sound.name,
                   start_s: at.start_s,
@@ -2437,12 +2454,12 @@ export function StudioEditor({
                 void qc.invalidateQueries({ queryKey: ["sounds"] });
               } catch (error) {
                 toast.error(
-                  error instanceof Error ? error.message : "That take could not be saved",
+                  error instanceof Error ? error.message : t.take.notSaved,
                 );
               }
             }}
             onFade={(id, patch) =>
-              editClip(patch.fade_in_s !== undefined ? "fade in" : "fade out", id, patch)
+              editClip(patch.fade_in_s !== undefined ? t.edits.fadeIn : t.edits.fadeOut, id, patch)
             }
             onTransport={setTransport}
             onPlayingChange={setPlaying}
@@ -2458,7 +2475,7 @@ export function StudioEditor({
               {
                 id: "devices",
                 icon: panelIcon("devices"),
-                label: "Devices",
+                label: t.panels.devices,
                 // A row of dials and a mix slider is a fixed height; a share
                 // of a short column would crop it mid-knob.
                 minOpenPx: 244,
@@ -2500,11 +2517,11 @@ export function StudioEditor({
               {
                 id: "midi",
                 icon: panelIcon("midi"),
-                label: "MIDI",
+                label: t.panels.midi,
                 // A keyboard, a roll and a row of controls do not usefully
                 // compress: below this the keys are too thin to hit.
                 minOpenPx: 300,
-                title: <span className="text-sm font-semibold">MIDI</span>,
+                title: <span className="text-sm font-semibold">{t.panels.midi}</span>,
                 body: (
                   <WithPlayhead
                     render={(at) => (
@@ -2524,7 +2541,7 @@ export function StudioEditor({
               {
                 id: "roll",
                 icon: panelIcon("roll"),
-                label: "Piano roll",
+                label: t.panels.roll,
                 // Five octaves of keyboard beside a grid: shorter than this and
                 // you are scrolling to find the note you just played.
                 minOpenPx: 320,
@@ -2549,9 +2566,9 @@ export function StudioEditor({
               {
                 id: "video",
                 icon: panelIcon("video"),
-                label: "Video",
+                label: t.panels.video,
                 minOpenPx: 200,
-                title: <span className="text-xs font-medium">Video</span>,
+                title: <span className="text-xs font-medium">{t.panels.video}</span>,
                 trailing: picture.video && (
                   <VideoPanelTools
                     video={picture.video}
@@ -2581,9 +2598,9 @@ export function StudioEditor({
               {
                 id: "library",
                 icon: panelIcon("library"),
-                label: "Library",
+                label: t.panels.library,
                 defaultWeight: 1.5,
-                title: <span className="text-xs font-medium">Library</span>,
+                title: <span className="text-xs font-medium">{t.panels.library}</span>,
                 body: <LibraryPane className="min-h-0 flex-1 p-2" />,
                 onClose: () => showPanel("library", false),
               },
@@ -2596,7 +2613,7 @@ export function StudioEditor({
               {
                 id: "sample",
                 icon: panelIcon("sample"),
-                label: "Sample",
+                label: t.panels.sample,
                 title: (
                   <NowPlaying
                     // While the story is playing it *is* what's playing,
@@ -2606,14 +2623,14 @@ export function StudioEditor({
                     label={
                       playing
                         ? story.data.title
-                        : selected?.speaker || selected?.text || "The whole story"
+                        : selected?.speaker || selected?.text || t.nowPlaying.wholeStory
                     }
                     subtitle={
                       playing
                         ? <TransportClock />
                         : selected?.sound
                           ? readOn(selected.sound)
-                          : "Play the whole arrangement"
+                          : t.nowPlaying.playAll
                     }
                     playing={playing || (selected !== null && auditionId === selected.id)}
                     // Play means "play what this header is showing". With a
@@ -2654,13 +2671,13 @@ export function StudioEditor({
               {
                 id: "history",
                 icon: panelIcon("history"),
-                label: "History",
+                label: t.panels.history,
                 defaultWeight: 1.5,
                 title: (
                   <div className="flex min-w-0 items-baseline gap-2">
-                    <span className="text-xs font-medium">History</span>
+                    <span className="text-xs font-medium">{t.panels.history}</span>
                     <span className="text-muted-foreground truncate text-xs">
-                      {historyCount ? `${historyCount} recorded` : "Nothing yet"}
+                      {historyCount ? fmt(t.page.recorded, { count: historyCount }) : t.page.nothingRecorded}
                     </span>
                   </div>
                 ),
@@ -2690,14 +2707,14 @@ export function StudioEditor({
               {
                 id: "logs",
                 icon: panelIcon("logs"),
-                label: "Logs",
+                label: t.panels.logs,
                 defaultWeight: 1.5,
                 minOpenPx: 180,
                 title: (
                   <div className="flex min-w-0 items-baseline gap-2">
-                    <span className="text-xs font-medium">Logs</span>
+                    <span className="text-xs font-medium">{t.panels.logs}</span>
                     <span className="text-muted-foreground truncate text-xs">
-                      {logsJob ? `one job · ${logsJob.slice(0, 8)}` : "the server’s own"}
+                      {logsJob ? fmt(t.page.oneJob, { id: logsJob.slice(0, 8) }) : t.page.serverLog}
                     </span>
                   </div>
                 ),
@@ -2717,8 +2734,8 @@ export function StudioEditor({
           {
             id: "chat",
             icon: panelIcon("chat"),
-            label: "Chat",
-            title: <span className="text-xs font-medium">Chat</span>,
+            label: t.panels.chat,
+            title: <span className="text-xs font-medium">{t.panels.chat}</span>,
             body: (
               <AssistantChat threadKey={studioThread(storyId)} className="min-h-0 flex-1" inset />
             ),
@@ -2729,8 +2746,8 @@ export function StudioEditor({
     {
       id: "insert",
       icon: panelIcon("insert"),
-      label: "Prompt",
-      title: <span className="text-xs font-medium">Prompt</span>,
+      label: t.panels.insert,
+      title: <span className="text-xs font-medium">{t.panels.insert}</span>,
       body: <div className="min-h-0 flex-1 overflow-y-auto p-3">{insertForm}</div>,
       onClose: () => showPanel("insert", false),
     },
@@ -2771,7 +2788,7 @@ export function StudioEditor({
           key={story.data.title}
           className="focus-visible:border-input focus-visible:bg-background @3xl:w-72 @5xl:w-96 h-7 w-40 min-w-0 border-transparent max-medium:flex-1 bg-transparent px-1.5 text-sm font-medium shadow-none"
           defaultValue={story.data.title}
-          aria-label="Story title"
+          aria-label={t.header.storyTitle}
           onBlur={(e) => {
             const title = e.target.value.trim();
             if (title && title !== story.data!.title) {
@@ -2790,6 +2807,7 @@ export function StudioEditor({
               script, and the model comes with it. */}
           <Button
             size="sm"
+            aria-label={t.header.export}
             data-tour="studio-export"
             disabled={
               agent.active ||
@@ -2801,7 +2819,7 @@ export function StudioEditor({
             onClick={() => setExportOpen(true)}
           >
             <DownloadIcon />
-            Export
+            <span className="max-medium:hidden">{t.header.export}</span>
           </Button>
           <StoryExportDialog
             open={exportOpen}
@@ -2823,8 +2841,8 @@ export function StudioEditor({
             variant="ghost"
             size="icon-sm"
             className={cn(narrow && "hidden")}
-            aria-label={layoutMode === "canvas" ? "Use the column layout" : "Use the canvas layout"}
-            title={layoutMode === "canvas" ? "Columns" : "Canvas: place panels anywhere"}
+            aria-label={layoutMode === "canvas" ? t.header.useColumns : t.header.useCanvas}
+            title={layoutMode === "canvas" ? t.header.columnsTip : t.header.canvasTip}
             onClick={() =>
               setUiPrefs({ studioLayout: layoutMode === "canvas" ? "columns" : "canvas" })
             }
@@ -2837,9 +2855,9 @@ export function StudioEditor({
               panel that has one already gives it the whole page. */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" aria-label="Panels">
+              <Button variant="outline" size="sm" aria-label={t.header.panels}>
                 <PanelRightOpenIcon />
-                <span className="max-medium:hidden">Panels</span>
+                <span className="max-medium:hidden">{t.header.panels}</span>
               </Button>
             </DropdownMenuTrigger>
             {/* Drawn from `panels`, the same list the shortcuts and the
@@ -2860,7 +2878,7 @@ export function StudioEditor({
                   {popped.has(panel.id) && !closedPanels.has(panel.id) && (
                     <ExternalLinkIcon
                       className="text-muted-foreground size-3"
-                      aria-label="In its own window"
+                      aria-label={t.header.ownWindow}
                     />
                   )}
                   <kbd className="text-muted-foreground ml-2 font-mono text-[10px]">
@@ -2872,7 +2890,7 @@ export function StudioEditor({
               {!narrow && <>
               <DropdownMenuSeparator />
               <DropdownMenuLabel className="text-muted-foreground text-xs font-normal">
-                Layout
+                {t.header.layout}
               </DropdownMenuLabel>
               <DropdownMenuRadioGroup
                 value={layoutMode}
@@ -2880,22 +2898,22 @@ export function StudioEditor({
               >
                 <DropdownMenuRadioItem value="columns">
                   <Columns3Icon className="text-muted-foreground" aria-hidden="true" />
-                  Columns
+                  {t.header.columns}
                 </DropdownMenuRadioItem>
                 <DropdownMenuRadioItem value="canvas">
                   <LayoutDashboardIcon className="text-muted-foreground" aria-hidden="true" />
-                  Canvas
+                  {t.header.canvas}
                 </DropdownMenuRadioItem>
               </DropdownMenuRadioGroup>
               {layoutMode === "canvas" && (
                 <DropdownMenuItem onSelect={() => setTidyRequest((n) => n + 1)}>
-                  Tidy the canvas
+                  {t.header.tidyCanvas}
                 </DropdownMenuItem>
               )}
               </>}
               {popped.size > 0 && (
                 <DropdownMenuItem onSelect={() => setPopped(new Map())}>
-                  Put every window back
+                  {t.header.windowsBack}
                 </DropdownMenuItem>
               )}
             </DropdownMenuContent>
@@ -2919,9 +2937,12 @@ export function StudioEditor({
         <div className="border-primary/30 bg-primary/5 mb-3 flex shrink-0 items-center gap-2 rounded-lg border px-3 py-2">
           <Loader2Icon className="text-primary size-4 shrink-0 animate-spin" />
           <p className="text-sm">
-            An agent is {agent.label ?? "working on this story"}
-            {agent.count > 1 ? ` (${agent.count} in flight)` : ""}. Editing is paused until
-            it finishes.
+            {agent.label
+              ? fmt(agent.count > 1 ? t.agent.doingMany : t.agent.doing, {
+                  doing: agent.label,
+                  count: agent.count,
+                })
+              : fmt(agent.count > 1 ? t.agent.workingMany : t.agent.working, { count: agent.count })}
           </p>
         </div>
       )}
@@ -3028,7 +3049,7 @@ export function StudioEditor({
           timeline, so it lives in the middle with it. */}
       {leftOpen && (
         <div
-          className={cn("min-h-0 min-w-0 flex-col", columnClass(leftTabs.some((t) => t.id === frontId), "flex-none"))}
+          className={cn("min-h-0 min-w-0 flex-col", columnClass(leftTabs.some((tab) => tab.id === frontId), "flex-none"))}
           // `flexBasis` alone loses to the panels' own content width — the
           // column cannot shrink past what its header needs — so the cap is
           // what actually makes a fifth a fifth.
@@ -3049,7 +3070,7 @@ export function StudioEditor({
                 sometimes is a layout that jumps. */}
             <div
               role="tablist"
-              aria-label="Chat and prompt"
+              aria-label={t.page.chatAndPrompt}
               className={cn(
                 "border-border/60 shrink-0 items-center gap-0.5 border-b px-1.5 py-1",
                 narrow ? "hidden" : "flex",
@@ -3078,8 +3099,8 @@ export function StudioEditor({
               <Button
                 variant="ghost"
                 size="icon-sm"
-                aria-label={`Open ${activeLeftTab === "chat" ? "Chat" : "Prompt"} in a new window`}
-                title="Open in a new window"
+                aria-label={fmt(stack.popOut, { panel: t.panels[activeLeftTab] })}
+                title={stack.popOutTitle}
                 className="text-muted-foreground"
                 onClick={(e) => {
                   const rect = e.currentTarget.closest("[data-left-column]")?.getBoundingClientRect();
@@ -3099,7 +3120,7 @@ export function StudioEditor({
               <Button
                 variant="ghost"
                 size="icon-sm"
-                aria-label={`Close ${activeLeftTab === "chat" ? "Chat" : "Prompt"}`}
+                aria-label={fmt(stack.close, { panel: t.panels[activeLeftTab] })}
                 className="text-muted-foreground"
                 onClick={() => showPanel(activeLeftTab, false)}
               >
@@ -3114,7 +3135,8 @@ export function StudioEditor({
                 must not empty the field. */}
             {chatOpen && (
               <section
-                aria-label="Chat"
+                data-panel="chat"
+                aria-label={t.panels.chat}
                 className={cn(
                   "min-h-0 flex-1 flex-col",
                   activeLeftTab === "chat" ? "flex" : "hidden",
@@ -3134,7 +3156,8 @@ export function StudioEditor({
             )}
             {insertOpen && (
               <section
-                aria-label="Prompt"
+                data-panel="insert"
+                aria-label={t.panels.insert}
                 className={cn(
                   "min-h-0 flex-1 overflow-y-auto p-3",
                   activeLeftTab === "insert" ? "block" : "hidden",
@@ -3153,7 +3176,7 @@ export function StudioEditor({
           aria-orientation="vertical"
           // Not "the script" any more: this edge is the left column's, and
           // that column is the chat and the prompt.
-          aria-label="Resize the left panels"
+          aria-label={t.page.resizeLeft}
           className="hover:bg-primary/40 active:bg-primary/60 hidden w-1 shrink-0 cursor-col-resize touch-none rounded-full transition-colors @3xl:block"
           onPointerDown={(e) => onResizeDown(e, "left")}
           onPointerMove={onResizeMove}
@@ -3192,7 +3215,7 @@ export function StudioEditor({
         <div
           role="separator"
           aria-orientation="vertical"
-          aria-label="Resize the panels"
+          aria-label={t.page.resizeRight}
           className="hover:bg-primary/40 active:bg-primary/60 hidden w-1 shrink-0 cursor-col-resize touch-none rounded-full transition-colors @3xl:block"
           onPointerDown={(e) => onResizeDown(e, "right")}
           onPointerMove={onResizeMove}
@@ -3232,6 +3255,7 @@ export function StudioEditor({
             onClosed={() => dock(id)}
           >
             <PopoutPanelFrame
+              id={id}
               icon={artifact.icon}
               label={artifact.label}
               title={artifact.title}
@@ -3254,11 +3278,12 @@ export function StudioEditor({
         open={stemTarget !== null}
         onOpenChange={(open) => !open && setStemTarget(null)}
         busy={separating}
-        confirmLabel="Split into tracks"
+        confirmLabel={t.stems.confirm}
         description={
           stemTarget
-            ? `“${stemTarget.sound?.name ?? stemTarget.speaker ?? "This clip"}” is replaced by ` +
-              "one lane per stem you keep, all starting where it starts."
+            ? fmt(t.stems.about, {
+                name: stemTarget.sound?.name ?? stemTarget.speaker ?? t.stems.thisClip,
+              })
             : ""
         }
         onConfirm={(stems) => stemTarget && separateClip(stemTarget, stems)}
@@ -3269,9 +3294,10 @@ export function StudioEditor({
         onOpenChange={(open) => !open && setRepaintTarget(null)}
         description={
           repaintTarget
-            ? `${formatDuration(repaintTarget.window.start_s)}–${formatDuration(repaintTarget.window.end_s)} of ` +
-              `“${repaintTarget.segment.sound?.name ?? "this clip"}” is rendered again. ` +
-              "The rest of it, and where the clip sits, are untouched."
+            ? fmt(t.repaint.about, {
+                span: `${formatDuration(repaintTarget.window.start_s)}–${formatDuration(repaintTarget.window.end_s)}`,
+                name: repaintTarget.segment.sound?.name ?? t.repaint.thisClip,
+              })
             : ""
         }
         placeholder={repaintTarget?.segment.sound?.prompt}
@@ -3291,16 +3317,17 @@ export function StudioEditor({
 /** What the studio shows when nothing is left on the page: every panel
  *  closed, or every open one out in a window of its own. */
 function AllPanelsAway({ popped, onOpenTimeline }: { popped: number; onOpenTimeline: () => void }) {
+  const t = useText(studioText).page;
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 text-center">
       <p className="text-muted-foreground text-sm">
         {popped > 0
-          ? `Every open panel is in a window of its own. Close a window to bring its panel back here.`
-          : `Every panel is closed. ${MOD_LABEL}L brings the timeline back.`}
+          ? t.allInWindows
+          : fmt(t.allClosed, { shortcut: `${MOD_LABEL}L` })}
       </p>
       {popped === 0 && (
         <Button variant="outline" size="sm" onClick={onOpenTimeline}>
-          <PanelRightOpenIcon /> Open the timeline
+          <PanelRightOpenIcon /> {t.openTimeline}
         </Button>
       )}
     </div>
@@ -3369,6 +3396,7 @@ function NowPlaying({
   /** Whether pressing play plays the docked clip rather than the story. */
   playsClip: boolean;
 }) {
+  const t = useText(studioText).nowPlaying;
   // A spoken clip is a clip *someone* read, so the header shows them. Off the
   // sound rather than the segment because this header also captions a dropped
   // library sound, which has no line behind it — and null for anything that
@@ -3396,12 +3424,12 @@ function NowPlaying({
             <ClipPeaks peaks={sound.peaks} />
           </div>
           <Button variant="ghost" size="icon-sm" asChild>
-            <a href={sound.file} download aria-label={`Download ${sound.name}`}>
+            <a href={sound.file} download aria-label={fmt(t.download, { name: sound.name })}>
               <DownloadIcon />
             </a>
           </Button>
           <Button variant="ghost" size="icon-sm" asChild>
-            <Link to={`/sounds/${sound.id}`} aria-label={`Open ${sound.name}`}>
+            <Link to={`/sounds/${sound.id}`} aria-label={fmt(t.open, { name: sound.name })}>
               <ExternalLinkIcon />
             </Link>
           </Button>
@@ -3411,7 +3439,7 @@ function NowPlaying({
       <Button
         size="icon"
         className="size-9 shrink-0 rounded-full"
-        aria-label={playing ? "Stop" : playsClip ? "Play this line" : "Play the story"}
+        aria-label={playing ? t.stop : playsClip ? t.playLine : t.playStory}
         disabled={!canPlay}
         onClick={onToggle}
       >
@@ -3422,10 +3450,11 @@ function NowPlaying({
 }
 
 function StoryMenu({ onDelete }: { onDelete: (deleteSounds: boolean) => void }) {
+  const t = useText(studioText).header;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon-sm" aria-label="Story options">
+        <Button variant="ghost" size="icon-sm" aria-label={t.storyOptions}>
           <MoreHorizontalIcon />
         </Button>
       </DropdownMenuTrigger>
@@ -3434,11 +3463,11 @@ function StoryMenu({ onDelete }: { onDelete: (deleteSounds: boolean) => void }) 
             on whether the takes are worth keeping, and that is a decision, not
             a modifier. */}
         <DropdownMenuItem onSelect={() => onDelete(false)}>
-          Delete story, keep audio
+          {t.deleteKeepAudio}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onSelect={() => onDelete(true)}>
-          Delete story and its audio
+          {t.deleteWithAudio}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

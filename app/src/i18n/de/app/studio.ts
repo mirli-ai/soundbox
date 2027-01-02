@@ -2,6 +2,21 @@ import type { studioText } from "../../en/app/studio";
 import type { TranslationOf } from "../../messages";
 
 const studio: TranslationOf<typeof studioText> = {
+  panels: {
+    chat: "Chat",
+    script: "Skript",
+    insert: "Prompt",
+    video: "Video",
+    library: "Bibliothek",
+    history: "Verlauf",
+    sample: "Sample",
+    devices: "Effekte",
+    midi: "MIDI",
+    roll: "Pianorolle",
+    logs: "Logs",
+    timeline: "Timeline",
+  },
+
   index: {
     title: "Studio",
     intro:
@@ -25,6 +40,142 @@ const studio: TranslationOf<typeof studioText> = {
     clips: { one: "{count} Clip", other: "{count} Clips" },
     tracks: { one: "{count} Spur", other: "{count} Spuren" },
     edited: "Bearbeitet {when}",
+  },
+
+  header: {
+    storyTitle: "Titel der Story",
+    export: "Exportieren",
+    useColumns: "Spaltenlayout verwenden",
+    useCanvas: "Canvas-Layout verwenden",
+    columnsTip: "Spalten",
+    canvasTip: "Canvas: Panels frei platzieren",
+    panels: "Panels",
+    ownWindow: "In eigenem Fenster",
+    layout: "Layout",
+    columns: "Spalten",
+    canvas: "Canvas",
+    tidyCanvas: "Canvas aufräumen",
+    windowsBack: "Alle Fenster zurückholen",
+    storyOptions: "Story-Optionen",
+    deleteKeepAudio: "Story löschen, Audio behalten",
+    deleteWithAudio: "Story und ihr Audio löschen",
+  },
+
+  agent: {
+    working: "Ein Agent arbeitet an dieser Story. Die Bearbeitung ist pausiert, bis er fertig ist.",
+    workingMany:
+      "Ein Agent arbeitet an dieser Story ({count} Aufgaben gleichzeitig). Die Bearbeitung ist pausiert, bis er fertig ist.",
+    doing: "Ein Agent arbeitet: {doing}. Die Bearbeitung ist pausiert, bis er fertig ist.",
+    doingMany:
+      "Ein Agent arbeitet: {doing} ({count} Aufgaben gleichzeitig). Die Bearbeitung ist pausiert, bis er fertig ist.",
+  },
+
+  page: {
+    gone: "Diese Story gibt es nicht mehr.",
+    popupBlocked: "Der Browser hat das neue Fenster blockiert. Erlaube Pop-ups für Mirli und versuch es noch einmal.",
+    jobLost: "Verbindung zum Job verloren",
+    generateInsert: "Generieren & einfügen",
+    lines: { one: "{count} Zeile", other: "{count} Zeilen" },
+    linesVoiced: {
+      one: "{count} Zeile, {voiced} vertont",
+      other: "{count} Zeilen, {voiced} vertont",
+    },
+    recorded: "Einträge: {count}",
+    nothingRecorded: "Noch nichts",
+    oneJob: "ein Job · {id}",
+    serverLog: "Log des Servers",
+    applied: { one: "{count} Änderung angewendet", other: "{count} Änderungen angewendet" },
+    addedSome:
+      "{added} von {total} Zeilen hinzugefügt. Der Rest fehlt noch. Füg ihn erneut ein, um weiterzumachen.",
+    generationFailed: "Generierung fehlgeschlagen.",
+    chatAndPrompt: "Chat und Prompt",
+    resizeLeft: "Größe der linken Panels ändern",
+    resizeRight: "Größe der Panels ändern",
+    allInWindows:
+      "Jedes offene Panel hat ein eigenes Fenster. Schließ ein Fenster, um sein Panel hierher zurückzuholen.",
+    allClosed: "Alle Panels sind geschlossen. {shortcut} holt die Timeline zurück.",
+    openTimeline: "Timeline öffnen",
+  },
+
+  take: {
+    placed: "Auf einer neuen Spur eingefügt. Rechtsklick darauf, um die Noten zu bearbeiten.",
+    notSaved: "Dieser Take konnte nicht gespeichert werden",
+    gone: "Dieser Take ist nicht mehr auf der Timeline. Drück noch einmal, um ihn als neuen einzufügen.",
+    dryOnly:
+      "Trockener Take neu gerendert. Sein Cover spielt noch die alten Noten. „Instrument neu rendern“ bringt es auf den neuen Stand.",
+    dry: "Trockener Take neu gerendert.",
+    instrument: "Instrument aus den bearbeiteten Noten neu gerendert.",
+    thisTake: "Dieser Take",
+    editing: {
+      one: "{count} Note in der Pianorolle geöffnet",
+      other: "{count} Noten in der Pianorolle geöffnet",
+    },
+    putAway: "Der noch nicht eingefügte Take wurde beiseitegelegt.",
+    bringBack: "Zurückholen",
+  },
+
+  edits: {
+    placeTake: "Take einfügen",
+    rerenderTake: "Take neu rendern",
+    rerenderInstrument: "Instrument neu rendern",
+    add: "Hinzufügen",
+    addMany: { one: "{count} Clip hinzufügen", other: "{count} Clips hinzufügen" },
+    addClip: "Clip hinzufügen",
+    editClip: "Clip bearbeiten",
+    repaint: "Neu generieren",
+    splitStems: "In Stems zerlegen",
+    import: "Importieren",
+    mute: "Stummschalten",
+    unmute: "Stummschaltung aufheben",
+    insertSound: "Sound einfügen",
+    paste: "Einfügen",
+    trim: "Zuschneiden",
+    record: "Aufnehmen",
+    fadeIn: "Einblenden",
+    fadeOut: "Ausblenden",
+  },
+
+  read: {
+    noModel: "Es ist kein Text-to-Speech-Modell installiert.",
+    otherModel: "{voice} wurde mit {model} gemacht, das nicht installiert ist. Stattdessen liest {other}.",
+    failed: "Vorlesen fehlgeschlagen",
+  },
+
+  repaint: {
+    running: "{span} wird neu generiert",
+    queued: "Wartet",
+    queuedAt: "An {place} Stelle in der Warteschlange",
+    nothing: "Beim Neugenerieren kam nichts heraus",
+    done: "{span} neu generiert",
+    failed: "Neugenerierung fehlgeschlagen",
+    about:
+      "{span} von „{name}“ wird neu generiert. Der Rest und die Position des Clips bleiben unverändert.",
+    thisClip: "diesem Clip",
+  },
+
+  stems: {
+    nothing: "Beim Zerlegen kam nichts heraus",
+    done: { one: "In {count} Spur zerlegt", other: "In {count} Spuren zerlegt" },
+    failed: "Stem-Trennung fehlgeschlagen",
+    confirm: "In Spuren zerlegen",
+    about:
+      "„{name}“ wird durch eine Spur pro behaltenem Stem ersetzt. Alle beginnen an derselben Stelle wie das Original.",
+    thisClip: "Dieser Clip",
+  },
+
+  import: {
+    done: "{name} importiert",
+    failed: "Diese Datei konnte nicht importiert werden",
+  },
+
+  nowPlaying: {
+    wholeStory: "Die ganze Story",
+    playAll: "Das ganze Arrangement abspielen",
+    download: "{name} herunterladen",
+    open: "{name} öffnen",
+    stop: "Stopp",
+    playLine: "Diese Zeile abspielen",
+    playStory: "Story abspielen",
   },
 
   script: {
@@ -89,6 +240,14 @@ const studio: TranslationOf<typeof studioText> = {
     reading: "Verlauf wird gelesen…",
     empty:
       "Noch nichts. Bitte den Assistenten um etwas oder generiere im Prompt-Panel. Alles, was in diesem Studio passiert, wird hier der Reihe nach festgehalten und bleibt auch nach dem Neuladen.",
+  },
+
+  frame: {
+    movable: "verschiebbare Panel-Kopfzeile",
+    keys: "{panel}. Pfeiltasten verschieben es, Shift und Pfeiltasten ändern die Größe.",
+    release: "Loslassen, um es in einem neuen Fenster zu öffnen",
+    putBack: "{panel} zurück ins Studio holen",
+    putBackTip: "Zurück ins Studio holen",
   },
 
   actions: {

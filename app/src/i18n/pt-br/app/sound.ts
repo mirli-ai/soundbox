@@ -179,7 +179,7 @@ const sound: TranslationOf<typeof soundText> = {
     selection: "Seleção",
     selectFirst: "selecione um trecho primeiro",
     wholeClip: "Clipe inteiro",
-    trim: "Cortar",
+    trim: "Aparar",
     setLoop: "Definir loop",
     clearLoop: "Limpar loop",
     reverse: "Inverter",

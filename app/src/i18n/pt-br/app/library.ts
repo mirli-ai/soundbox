@@ -196,7 +196,7 @@ const library: TranslationOf<typeof libraryText> = {
     folder: "Pasta",
     browse: "Procurar…",
     repair: "Reparar estalos e estouros",
-    trim: "Cortar silêncio",
+    trim: "Aparar silêncio",
     loudness: "Loudness",
     targetLoudness: "Loudness alvo em LUFS",
     loudnessRange: "Loudness de {min} a {max} LUFS",

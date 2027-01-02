@@ -68,7 +68,7 @@ const settings: TranslationOf<typeof settingsText> = {
       description: "Deixa todos os sons com um loudness integrado consistente, em LUFS.",
     },
     "trim-silence": {
-      label: "Cortar silêncio",
+      label: "Aparar silêncio",
       description: "Remove o silêncio do início e do fim do áudio gerado.",
     },
     "read-numbers": {

@@ -400,7 +400,7 @@ const singing: TranslationOf<typeof singingText> = {
     sources: { trained: "Treinadas", clone: "Clonadas", model: "Integradas" },
     unreadable: "Não foi possível ler esse áudio.",
     change: "Trocar",
-    tooLong: "Este áudio tem {length}; os modelos de canto aceitam até {max}. Corte-o primeiro.",
+    tooLong: "Este áudio tem {length}; os modelos de canto aceitam até {max}. Apare-o primeiro.",
     inputLevel: "Nível de entrada",
     stop: "Parar",
     reading: "Lendo o áudio…",

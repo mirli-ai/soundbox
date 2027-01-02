@@ -13,6 +13,9 @@
  * 16-bit on its way in.
  */
 
+import { getText } from "@/i18n/app";
+import { timelineText } from "@/i18n/en/app/timeline";
+
 /** What the file picker offers. `audio/*` is the real filter — the extension
  *  list is for platforms that match on suffix and would otherwise grey out
  *  perfectly valid files. */
@@ -51,9 +54,7 @@ export async function toWav(blob: Blob, filename?: string): Promise<Blob> {
   try {
     decoded = await ctx.decodeAudioData(bytes);
   } catch {
-    throw new Error(
-      "That file couldn't be decoded as audio. Try a WAV, MP3 or M4A.",
-    );
+    throw new Error(getText(timelineText).notAudio);
   } finally {
     void ctx.close();
   }

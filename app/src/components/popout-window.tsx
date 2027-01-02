@@ -19,6 +19,10 @@ import { PanelLeftCloseIcon, XIcon } from "@/lib/icons";
 import type { LucideIcon } from "@/lib/icons";
 
 import { Button } from "@/components/ui/button";
+import { useText } from "@/i18n/app";
+import { createText } from "@/i18n/en/app/create";
+import { studioText } from "@/i18n/en/app/studio";
+import { fmt } from "@/i18n/format";
 import { closePopoutWindow } from "@/lib/popout";
 import { PortalContainerContext } from "@/lib/portal-container";
 
@@ -198,6 +202,7 @@ export function PopoutWindow({
  * with "put it back" where the pop-out button was.
  */
 export function PopoutPanelFrame({
+  id,
   icon: Icon,
   label,
   title,
@@ -206,6 +211,7 @@ export function PopoutPanelFrame({
   onDock,
   onClose,
 }: {
+  id: string;
   icon?: LucideIcon;
   label: string;
   title: ReactNode;
@@ -214,8 +220,10 @@ export function PopoutPanelFrame({
   onDock: () => void;
   onClose?: () => void;
 }) {
+  const t = useText(studioText).frame;
+  const stack = useText(createText).stack;
   return (
-    <section aria-label={label} className="flex min-h-0 flex-1 flex-col">
+    <section data-panel={id} aria-label={label} className="flex min-h-0 flex-1 flex-col">
       <div className="border-border/60 flex shrink-0 items-center gap-2 border-b px-2 py-1.5">
         {Icon && <Icon className="text-muted-foreground ml-1 size-3.5 shrink-0" aria-hidden="true" />}
         <div className={trailing ? "min-w-0 shrink-0" : "min-w-0 flex-1"}>{title}</div>
@@ -223,14 +231,19 @@ export function PopoutPanelFrame({
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label={`Put ${label} back in the studio`}
-          title="Put back in the studio"
+          aria-label={fmt(t.putBack, { panel: label })}
+          title={t.putBackTip}
           onClick={onDock}
         >
           <PanelLeftCloseIcon />
         </Button>
         {onClose && (
-          <Button variant="ghost" size="icon-sm" aria-label={`Close ${label}`} onClick={onClose}>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={fmt(stack.close, { panel: label })}
+            onClick={onClose}
+          >
             <XIcon />
           </Button>
         )}

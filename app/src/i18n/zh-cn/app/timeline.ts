@@ -18,7 +18,7 @@ const timeline: TranslationOf<typeof timelineText> = {
     unmute: "取消选中片段的静音",
     delete: "删除选中的片段",
     stopLooping: "停止循环",
-    loopRegion: "循环播放标记的范围",
+    loopRegion: "循环播放标记区域",
     loopClip: "循环播放选中的片段。按住 Shift 拖动标尺可选择其他范围。",
     loopUnavailable: "选择一个片段来循环播放，或按住 Shift 拖动标尺标出范围",
     undo: "撤销：{edit}",

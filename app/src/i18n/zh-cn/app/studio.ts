@@ -2,6 +2,21 @@ import type { studioText } from "../../en/app/studio";
 import type { TranslationOf } from "../../messages";
 
 const studio: TranslationOf<typeof studioText> = {
+  panels: {
+    chat: "聊天",
+    script: "剧本",
+    insert: "提示词",
+    video: "视频",
+    library: "作品库",
+    history: "历史记录",
+    sample: "采样",
+    devices: "效果器",
+    midi: "MIDI",
+    roll: "钢琴卷帘",
+    logs: "日志",
+    timeline: "时间线",
+  },
+
   index: {
     title: "Studio",
     intro: "两个编辑器共用一条时间线。在剧本编辑器中写剧本并分配声音，或在音乐编辑器中描述曲目并编排生成的结果。",
@@ -24,6 +39,129 @@ const studio: TranslationOf<typeof studioText> = {
     clips: { other: "{count} 个片段" },
     tracks: { other: "{count} 条轨道" },
     edited: "{when}编辑",
+  },
+
+  header: {
+    storyTitle: "故事标题",
+    export: "导出",
+    useColumns: "使用分栏布局",
+    useCanvas: "使用画布布局",
+    columnsTip: "分栏",
+    canvasTip: "画布：面板可放在任意位置",
+    panels: "面板",
+    ownWindow: "在独立窗口中",
+    layout: "布局",
+    columns: "分栏",
+    canvas: "画布",
+    tidyCanvas: "整理画布",
+    windowsBack: "收回所有窗口",
+    storyOptions: "故事选项",
+    deleteKeepAudio: "删除故事，保留音频",
+    deleteWithAudio: "删除故事及其音频",
+  },
+
+  agent: {
+    working: "智能体正在处理这个故事。完成之前暂停编辑。",
+    workingMany: "智能体正在处理这个故事（{count} 项进行中）。完成之前暂停编辑。",
+    doing: "智能体正在工作（{doing}）。完成之前暂停编辑。",
+    doingMany: "智能体正在工作（{doing}，{count} 项进行中）。完成之前暂停编辑。",
+  },
+
+  page: {
+    gone: "该故事已不存在。",
+    popupBlocked: "浏览器阻止了新窗口。请允许 Mirli 弹出窗口，然后重试。",
+    jobLost: "无法继续跟踪该任务",
+    generateInsert: "生成并插入",
+    lines: { other: "{count} 句台词" },
+    linesVoiced: { other: "{count} 句台词，{voiced} 句已朗读" },
+    recorded: "{count} 条记录",
+    nothingRecorded: "还没有内容",
+    oneJob: "单个任务 · {id}",
+    serverLog: "服务器日志",
+    applied: { other: "已应用 {count} 处编辑" },
+    addedSome: "已添加 {total} 句台词中的 {added} 句，其余未添加。再次粘贴其余部分即可继续。",
+    generationFailed: "生成失败。",
+    chatAndPrompt: "聊天和提示词",
+    resizeLeft: "调整左侧面板大小",
+    resizeRight: "调整面板大小",
+    allInWindows: "所有打开的面板都在独立窗口中。关闭窗口即可把面板收回这里。",
+    allClosed: "所有面板都已关闭。按 {shortcut} 可恢复时间线。",
+    openTimeline: "打开时间线",
+  },
+
+  take: {
+    placed: "已放到新轨道上。右键点击即可编辑音符。",
+    notSaved: "无法保存这段演奏",
+    gone: "这段演奏已不在时间线上。再按一次可作为新片段放置。",
+    dryOnly: "干音已重新渲染。它的翻奏仍是旧音符，点击“重新渲染乐器演奏”即可更新。",
+    dry: "干音已重新渲染。",
+    instrument: "已根据编辑后的音符重新渲染乐器演奏。",
+    thisTake: "这段演奏",
+    editing: { other: "正在钢琴卷帘中编辑 {count} 个音符" },
+    putAway: "尚未放置的演奏已收起。",
+    bringBack: "恢复",
+  },
+
+  edits: {
+    placeTake: "放置演奏",
+    rerenderTake: "重新渲染演奏",
+    rerenderInstrument: "重新渲染乐器演奏",
+    add: "添加",
+    addMany: { other: "添加 {count} 个片段" },
+    addClip: "添加片段",
+    editClip: "编辑片段",
+    repaint: "局部重绘",
+    splitStems: "拆分为分轨",
+    import: "导入",
+    mute: "静音",
+    unmute: "取消静音",
+    insertSound: "插入音频",
+    paste: "粘贴",
+    trim: "裁剪",
+    record: "录音",
+    fadeIn: "淡入",
+    fadeOut: "淡出",
+  },
+
+  read: {
+    noModel: "未安装文本转语音模型。",
+    otherModel: "{voice} 是用 {model} 制作的，但该模型未安装，现改用 {other} 朗读。",
+    failed: "朗读失败",
+  },
+
+  repaint: {
+    running: "正在局部重绘 {span}",
+    queued: "排队中",
+    queuedAt: "排队中，{place}",
+    nothing: "重绘没有产生任何结果",
+    done: "已局部重绘 {span}",
+    failed: "局部重绘失败",
+    about: "将重新渲染“{name}”的 {span}。其余部分和片段的位置保持不变。",
+    thisClip: "这个片段",
+  },
+
+  stems: {
+    nothing: "拆分没有产生任何结果",
+    done: { other: "已拆分为 {count} 条轨道" },
+    failed: "分轨拆分失败",
+    confirm: "拆分为轨道",
+    about: "“{name}”会被你保留的各个分轨取代，每个分轨占一条轨道，起点与原片段相同。",
+    thisClip: "这个片段",
+  },
+
+  import: {
+    done: "已导入 {name}",
+    failed: "无法导入该文件",
+  },
+
+  nowPlaying: {
+    wholeStory: "整个故事",
+    playAll: "播放整个编排",
+    download: "下载 {name}",
+    open: "打开 {name}",
+    stop: "停止",
+    playLine: "播放这句台词",
+    playStory: "播放故事",
   },
 
   script: {
@@ -86,6 +224,14 @@ const studio: TranslationOf<typeof studioText> = {
     logs: "日志",
     reading: "正在读取历史记录…",
     empty: "还没有内容。让助手做点什么，或在提示词面板中生成。在这个 Studio 中发生的一切都会按顺序记录在这里，重新加载后仍会保留。",
+  },
+
+  frame: {
+    movable: "可移动的面板标题栏",
+    keys: "{panel}。方向键移动面板，Shift 加方向键调整大小。",
+    release: "松开即可在新窗口中打开",
+    putBack: "将“{panel}”收回 Studio",
+    putBackTip: "收回 Studio",
   },
 
   actions: {

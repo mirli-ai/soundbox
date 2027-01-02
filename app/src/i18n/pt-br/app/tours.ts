@@ -117,7 +117,7 @@ const tours: TranslationOf<typeof toursText> = {
       },
       batch: {
         title: "Lote",
-        body: "Repare, corte, nivele, converta ou separe até 500 sons, ou uma pasta de arquivos. Os originais ficam como estão.",
+        body: "Repare, apare, nivele, converta ou separe até 500 sons, ou uma pasta de arquivos. Os originais ficam como estão.",
       },
       sets: {
         title: "Conjuntos",

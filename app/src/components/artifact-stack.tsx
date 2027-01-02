@@ -285,6 +285,7 @@ export function ArtifactStack({
             )}
 
             <section
+              data-panel={artifact.id}
               aria-label={artifact.label}
               className={cn(
                 "flex min-h-0 flex-col overflow-hidden",
