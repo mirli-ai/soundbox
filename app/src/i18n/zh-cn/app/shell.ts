@@ -151,6 +151,7 @@ const shell: TranslationOf<typeof shellText> = {
       separate: "分轨拆分",
       selftest: "模型自检",
       design: "声音设计",
+      clean: "语音清理",
     },
   },
 

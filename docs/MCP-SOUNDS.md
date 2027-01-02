@@ -9,6 +9,7 @@ absolute `path` to a WAV on the server's machine, a `url` under `/files/`, and i
 | [`mirli.generate`](#soundboxgenerate) | Render sounds from a text description |
 | [`mirli.separate`](#soundboxseparate) | Split a sound into stems |
 | [`mirli.master`](#soundboxmaster) | Master a song or mix |
+| [`mirli.clean_speech`](#soundboxclean_speech) | Take noise, hum and echo out of a recording |
 | [`mirli.repair_sound`](#soundboxrepair_sound) | Repair clipped peaks and clicks |
 | [`mirli.make_variants`](#mirlimake_variants) | Make variants of a sound without a model |
 | [`mirli.list_variation_sets`](#mirlilist_variation_sets) | List the sets a game plays at random |
@@ -105,6 +106,22 @@ Masters a song or mix in the library, saves it as a new sound, and blocks until 
 `source_lufs`.
 
 **Errors:** no sound with that id; the sound is silent or shorter than 0.4 seconds.
+
+### `mirli.clean_speech`
+
+Takes background noise, mains hum and room echo out of a recording of speech, saves it as a new sound, and blocks until
+the audio is on disk. Made for speech, not music.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `sound_id` | string | Yes | The recording, up to 30 minutes long, or less above 48 kHz |
+| `noise` | boolean | No | Background noise. Default `true` |
+| `hum` | boolean | No | 50 or 60 Hz mains hum. Default `true` |
+| `echo` | boolean | No | The echo of the room. Default `false` |
+
+**Result:** the new sound, with `hum_hz`: the hum that was removed, or null.
+
+**Errors:** no sound with that id; audio.cpp is missing or older than 0.8.0; `No hum found.` when only `hum` is on.
 
 ### `mirli.repair_sound`
 

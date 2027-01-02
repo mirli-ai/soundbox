@@ -217,6 +217,20 @@ export const MCP_TOOLS: McpToolDoc[] = [
     ],
   },
   {
+    name: "mirli.clean_speech",
+    title: "Clean up a speech recording",
+    blurb:
+      "Takes background noise, mains hum and room echo out of a recording of speech, saved as a new sound. The first time noise is removed, an 11 MB model is downloaded.",
+    group: "sounds",
+    slow: true,
+    args: [
+      { name: "sound_id", type: "string", required: true },
+      { name: "noise", type: "boolean", note: "Background noise. Default true." },
+      { name: "hum", type: "boolean", note: "50 or 60 Hz mains hum. Default true." },
+      { name: "echo", type: "boolean", note: "The echo of the room. Default false." },
+    ],
+  },
+  {
     name: "mirli.repair_sound",
     title: "Repair clipping and clicks",
     blurb:
