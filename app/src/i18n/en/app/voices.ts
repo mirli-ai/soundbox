@@ -102,6 +102,31 @@ export const voicesText = area("voices", {
     search: "Search voices",
   },
 
+  /** Marks written inside a line for how it is performed, such as [laugh]. */
+  tags: {
+    insert: "Insert a pause or tag",
+    notSupported: "Not supported",
+    /** Headings in the menu. */
+    pause: "Pause",
+    sounds: "Sounds",
+    /** {count} is a number of seconds, such as 0.5. */
+    seconds: "{count} s",
+    /** Under a line. {tags} is a list of the names below. */
+    unsupported: "Not supported by this model: {tags}",
+    names: {
+      laugh: "Laugh",
+      chuckle: "Chuckle",
+      sigh: "Sigh",
+      gasp: "Gasp",
+      cough: "Cough",
+      groan: "Groan",
+      sniff: "Sniff",
+      "clear throat": "Clear throat",
+      shush: "Shush",
+      whisper: "Whisper",
+    },
+  },
+
   /** A model's own settings for how a line is read. */
   delivery: {
     /** Headings, with a line under each. */

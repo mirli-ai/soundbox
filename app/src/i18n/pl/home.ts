@@ -75,7 +75,7 @@ const home: Messages["home"] = {
       gpu: {
         question: "Czy potrzebuję GPU?",
         answer:
-          "Kilka GB VRAM wystarcza na zweryfikowane modele, a MiniMax Music 3 potrzebuje około 10 GB. Bez dedykowanego GPU też działa, tylko wolno: klip, który na GPU zajmuje sekundy, na CPU zajmuje minuty.",
+          "8 GB VRAM wystarcza na zweryfikowane modele, a MiniMax Music 3 potrzebuje około 10 GB. Bez dedykowanego GPU też działa, tylko wolno: klip, który na GPU zajmuje sekundy, na CPU zajmuje minuty.",
       },
       offline: {
         question: "Czy działa offline?",

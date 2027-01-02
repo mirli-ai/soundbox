@@ -11,6 +11,7 @@
 import type { ManuscriptSection } from "../types.js";
 import { normaliseDialogue } from "./dialogue.js";
 import { isMultilingualHeading, matterFromTitle } from "./lang.js";
+import { aroundTags } from "../../speech/tags.js";
 
 /** Default ceiling on characters per paragraph. Most local TTS models read a
  *  paragraph this long in one pass without rushing or truncating it. */
@@ -167,8 +168,16 @@ export function cleanSection(raw: string[], opts: CleanOptions = {}): { paragrap
   return { paragraphs, breaks };
 }
 
+/** Run a splitter with the performance tags in `text` kept whole. */
+const keepingTags = (text: string, split: (masked: string) => string[]): string[] =>
+  aroundTags(text, split, (s) => s, (_, s) => s);
+
 /** Prose into sentences. Abbreviations, initials and decimals stay whole. */
 export function splitSentences(text: string): string[] {
+  return keepingTags(text, sentencesOf);
+}
+
+function sentencesOf(text: string): string[] {
   const out: string[] = [];
   const re = /[^.!?…]+(?:[.!?…]+["'”’)\]]*|$)/g;
   const normalised = text.replace(/\s+/g, " ").trim();
@@ -195,6 +204,10 @@ export function splitSentences(text: string): string[] {
 /** Cut a line longer than `maxChars` at the clause boundary nearest the
  *  middle, then at the space nearest the middle. */
 export function limitLength(line: string, maxChars: number): string[] {
+  return keepingTags(line, (s) => limited(s, maxChars));
+}
+
+function limited(line: string, maxChars: number): string[] {
   if (line.length <= maxChars) return [line];
   const cut = /[,;:—–]\s|\s[—–-]\s/g;
   let best = -1;
@@ -212,18 +225,21 @@ export function limitLength(line: string, maxChars: number): string[] {
   const head = line.slice(0, best).trim();
   const tail = line.slice(best).trim();
   if (!head || !tail) return [line];
-  return [...limitLength(head, maxChars), ...limitLength(tail, maxChars)];
+  return [...limited(head, maxChars), ...limited(tail, maxChars)];
 }
 
 /** Split a paragraph longer than `maxChars` at sentence boundaries, packing
  *  whole sentences greedily; a single sentence over the limit is cut at a
  *  clause boundary. */
 export function splitLongParagraph(text: string, maxChars: number): string[] {
-  if (text.length <= maxChars) return [text];
+  return text.length <= maxChars ? [text] : keepingTags(text, (s) => packed(s, maxChars));
+}
+
+function packed(text: string, maxChars: number): string[] {
   const out: string[] = [];
   let current = "";
-  for (const sentence of splitSentences(text)) {
-    for (const piece of limitLength(sentence, maxChars)) {
+  for (const sentence of sentencesOf(text)) {
+    for (const piece of limited(sentence, maxChars)) {
       if (!current) current = piece;
       else if (current.length + 1 + piece.length <= maxChars) current = `${current} ${piece}`;
       else {
