@@ -21,6 +21,15 @@
 The sound starts at the playhead while the story is playing, otherwise at the start of the selected clip, otherwise
 at the beginning.
 
+## Add a sound from your library
+
+1. Put the playhead where the sound should start.
+2. On the timeline toolbar, click **+**.
+3. Search for the sound, and then click it. From the keyboard, use the arrow keys and <kbd>Enter</kbd>.
+
+The sound goes on the selected clip's track if that stretch is free, and onto a new track if not. Below the list,
+**Import** adds a file from your computer, **Generate** opens the **Prompt** panel, and **Voice line** writes a line.
+
 ## Drag in a sound from your library
 
 1. In the **Panels** menu, select **Library**.

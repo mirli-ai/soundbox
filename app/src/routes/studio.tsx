@@ -2162,6 +2162,7 @@ export function StudioEditor({
             }}
             onRegionChange={setRegion}
             onOpenPanel={openPanelFocused}
+            canPrompt
             onSelectionChange={setSelectedIds}
             recordRequest={recordRequest}
             onMove={move}
