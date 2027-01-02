@@ -260,7 +260,7 @@ class Batch {
           this.handle.checkCancelled();
           const wav = this.tempPath();
           dsp.writeWav(wav, s.audio.audio, s.audio.sampleRate);
-          item.files.push(await this.writeFile(source, `${name} (${s.stemName})`, wav));
+          item.files.push(await this.writeFile(source, `${name} (${s.stemName})`, wav, undefined, s.stemName));
         }
       } catch (exc) {
         // All of its stems, or none.
@@ -296,11 +296,12 @@ class Batch {
     name: string,
     path: string,
     steps: Steps = { repair: false, trim: false, loudness_lufs: null },
+    part?: string,
   ): Promise<string> {
     const preset = this.preset!;
     const folder = (this.folder ??= new ExportFolder(this.svc, preset, this.sources.length));
     this.result.export = { id: folder.id, folder: folder.folder };
-    return folder.add({ id: source.sound?.id ?? null, name, tags: source.sound?.tags ?? [] }, async (dst) => {
+    return folder.add({ id: source.sound?.id ?? null, name, part, tags: source.sound?.tags ?? [] }, async (dst) => {
       const wav = preset.format === "wav" ? dst : this.tempPath();
       const { written, qa: _, ...changes } = await this.worker.run({ source: path, target: wav, steps, preset });
       Object.assign(source.item, changes);
@@ -322,8 +323,10 @@ class Batch {
   private async readable(path: string): Promise<string> {
     importSourceFile(path, SOURCE);
     const ext = extname(path).slice(1).toLowerCase();
-    if (ext === "wav") return path;
+    const wav = ext === "wav";
+    if (wav && readable(path)) return path;
     if (!(await detectFfmpeg()).available) {
+      if (wav) return path;
       throw new ModelError(`${ext.toUpperCase()} files need ffmpeg, which was not found on PATH.`);
     }
     const target = this.tempPath();
@@ -335,6 +338,7 @@ class Batch {
       this.handle.signal,
     );
     this.handle.checkCancelled();
+    if (code !== 0 && wav) throw new ModelError("This WAV can't be read.");
     if (code !== 0) throw new ModelError(`This file can't be read: ${out.trim().split(/\r?\n/).at(-1) || "no audio in it"}`);
     if (statSync(target).size >= MAX_DECODED - MB) throw new ModelError("This file is too long.");
     return target;
@@ -362,6 +366,15 @@ class Batch {
   private clean(): void {
     for (const path of this.temp) rmSync(path, { force: true });
     this.temp.clear();
+  }
+}
+
+/** Whether we can decode a WAV ourselves. ADPCM, for one, takes ffmpeg. */
+function readable(path: string): boolean {
+  try {
+    return dsp.readWavPart(path, 0.1) !== null;
+  } catch {
+    return false;
   }
 }
 

@@ -97,7 +97,7 @@ function Setup({ onStart }: { onStart: (job: string) => void }) {
   const steps = split || repair || trim || loudness;
   const preset = presets.data?.find((p) => p.id === presetId) ?? presets.data?.[0];
   const problem =
-    start.error ? errorMessage(start.error) : ids.length > MAX_SOUNDS ? fmt(t.tooMany, { max: MAX_SOUNDS }) : badLufs ? fmt(t.loudnessRange, LUFS) : save === "files" ? preset?.problem : null;
+    start.error ? errorMessage(start.error) : ids.length > MAX_SOUNDS ? fmt(t.tooMany, { max: MAX_SOUNDS }) : badLufs ? fmt(t.loudnessRange, LUFS) : save === "files" ? (presets.isError ? errorMessage(presets.error) : preset?.problem) : null;
   const ready =
     (ids.length > 0 || folder.trim() !== "") && ids.length <= MAX_SOUNDS && !badLufs && (save === "files" ? Boolean(preset && !preset.problem) : steps);
 
@@ -183,6 +183,7 @@ function Setup({ onStart }: { onStart: (job: string) => void }) {
           <Choice label={t.saveTo} options={["library", "files"] as const} textOf={(s) => t[s]} value={save} onChange={set(setSave)} />
         </div>
         {save === "files" &&
+          !presets.isError &&
           (presets.data ? (
             <PresetPicker presets={presets.data} value={preset?.id ?? null} onChange={set(setPresetId)} />
           ) : (
@@ -266,6 +267,8 @@ function Running({ id }: { id: string }) {
   const navigate = useNavigate();
   const { job, error, active } = useJobStream(id);
   const cancel = useCancelJob();
+  // A split can go on until the song it is on is done.
+  const stopping = cancel.isPending || cancel.isSuccess;
   const result = batchResult(job);
   const over = job !== null && !active;
   useEffect(() => {
@@ -332,9 +335,9 @@ function Running({ id }: { id: string }) {
             )}
           </>
         ) : (
-          <Button variant="outline" disabled={cancel.isPending} onClick={() => cancel.mutate(id)}>
-            <XIcon />
-            {t.stop}
+          <Button variant="outline" disabled={stopping} onClick={() => cancel.mutate(id)}>
+            {stopping ? <Loader2Icon className="animate-spin" /> : <XIcon />}
+            {stopping ? t.stopping : t.stop}
           </Button>
         )}
       </div>

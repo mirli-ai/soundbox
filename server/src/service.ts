@@ -2787,47 +2787,55 @@ export class MirliService {
     // One id for the whole split, marked when stems were thrown away.
     const splitId = randomUUID() + (rest.length && wanted?.rest !== "merge" ? PARTIAL_SPLIT : "");
     const soundIds: string[] = [];
-    for (const { stemName, audio } of write) {
-      const soundId = randomUUID();
-      const path = join(this.config.paths.sounds, `${soundId}.wav`);
-      const { sizeBytes, durationS, peaks, channels } = dsp.processAndWrite(
-        audio.audio,
-        audio.sampleRate,
-        path,
-        // Stems are already normalized/trimmed as part of the source — don't
-        // re-trim silence out of a stem that's legitimately silent for long
-        // stretches (e.g. "vocals" on an instrumental section), and don't
-        // level each one on its own: that lifts a quiet part to the loudness
-        // of a loud one, and the stems no longer add up to the track.
-        { trim: false, normalizeLufs: null },
-      );
+    let path = "";
+    try {
+      for (const { stemName, audio } of write) {
+        const soundId = randomUUID();
+        path = join(this.config.paths.sounds, `${soundId}.wav`);
+        const { sizeBytes, durationS, peaks, channels } = dsp.processAndWrite(
+          audio.audio,
+          audio.sampleRate,
+          path,
+          // Stems are already normalized/trimmed as part of the source — don't
+          // re-trim silence out of a stem that's legitimately silent for long
+          // stretches (e.g. "vocals" on an instrumental section), and don't
+          // level each one on its own: that lifts a quiet part to the loudness
+          // of a loud one, and the stems no longer add up to the track.
+          { trim: false, normalizeLufs: null },
+        );
 
-      const sound: Sound = {
-        id: soundId,
-        created_at: now(),
-        model: req.model,
-        prompt: source.prompt,
-        negative_prompt: source.negative_prompt,
-        duration_s: round3(durationS),
-        seed: source.seed,
-        steps: null,
-        cfg: null,
-        sample_rate: audio.sampleRate,
-        channels,
-        file: `/files/${soundId}.wav`,
-        peaks,
-        favorite: false,
-        tags: source.tags,
-        name: `${source.name} (${stemName})`,
-        size_bytes: sizeBytes,
-        session_id: source.session_id,
-        source: source.source,
-        client: source.client,
-        parent_id: source.id,
-        split_id: splitId,
-      };
-      this.db.insertSound(sound, `${soundId}.wav`);
-      soundIds.push(soundId);
+        const sound: Sound = {
+          id: soundId,
+          created_at: now(),
+          model: req.model,
+          prompt: source.prompt,
+          negative_prompt: source.negative_prompt,
+          duration_s: round3(durationS),
+          seed: source.seed,
+          steps: null,
+          cfg: null,
+          sample_rate: audio.sampleRate,
+          channels,
+          file: `/files/${soundId}.wav`,
+          peaks,
+          favorite: false,
+          tags: source.tags,
+          name: `${source.name} (${stemName})`,
+          size_bytes: sizeBytes,
+          session_id: source.session_id,
+          source: source.source,
+          client: source.client,
+          parent_id: source.id,
+          split_id: splitId,
+        };
+        this.db.insertSound(sound, `${soundId}.wav`);
+        soundIds.push(soundId);
+      }
+    } catch (exc) {
+      // All of the stems, or none: some of them look like a whole split.
+      rmSync(path, { force: true });
+      for (const id of soundIds) await this.deleteSound(id);
+      throw exc;
     }
 
     this.models.touch();

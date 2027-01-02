@@ -124,7 +124,8 @@ function safeStem(stem: string): string {
   return RESERVED.test(clean.split(".")[0]!.trimEnd()) ? `_${clean}` : clean;
 }
 
-type Named = { id: string | null; name: string };
+/** `part`: which one, of several files from the same sound. */
+type Named = { id: string | null; name: string; part?: string };
 
 /** One file name per sound, in order, no two alike on a disk that ignores case. */
 export function fileNames(sounds: Named[], preset: PresetSettings): string[] {
@@ -142,7 +143,7 @@ function fileNamer(preset: PresetSettings, total: number): (sound: Named) => str
     const values: Record<string, string> = {
       name,
       index: String(++index).padStart(width, "0"),
-      id: sound.id ?? name,
+      id: sound.id === null ? name : [sound.id, ...(sound.part ? [sound.part] : [])].join(joiner),
     };
     const stem = safeStem(preset.naming.replace(/\{(\w+)\}/g, (_, token: string) => values[token] ?? ""));
     let file = `${stem}.${preset.format}`;

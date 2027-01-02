@@ -24,15 +24,18 @@ Each sound gets a row that says what was done, or why it failed. One that fails 
 library skips a sound that needs no change. You can leave the page while the batch runs: open it again from the queue at
 the top of the window.
 
-**Stop** ends the batch, and so does quitting Mirli. What was finished stays.
+**Stop** ends the batch, and so does quitting Mirli. What was finished stays. A split can take a
+moment to stop.
 
 ## Limits
 
 - **Loudness** never pushes peaks over full level, so a sound with sharp peaks can end up quieter than you asked. The
   row shows the loudness it got, as the file has it: after the preset's channels and peak ceiling. MP3, OGG and Opus can
   come out slightly different. A sound under half a second is too short to measure and has its peak set to −1 dB.
-- A folder's own folders are not read. WAV files up to 1 GB are read as they are. MP3, OGG, Opus, FLAC, M4A, AAC and
-  AIFF files need `ffmpeg` on the server's `PATH`.
+- A long sound takes a lot of memory: five minutes of stereo needs about 850 MB while it is worked on.
+- A folder's own folders are not read, and files can be up to 1 GB. MP3, OGG, Opus, FLAC, M4A, AAC and
+  AIFF files need `ffmpeg` on the server's `PATH`, and so do
+  compressed WAV files, such as ADPCM.
 - A folder is on the machine Mirli runs on. A server with its `filesystem` capability off doesn't offer one.
 - A batch waits its turn in the queue with everything else Mirli renders.
 

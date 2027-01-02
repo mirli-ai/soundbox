@@ -224,6 +224,7 @@ export const libraryText = area("library", {
     waiting: "Waiting",
     progress: "{done} of {total}",
     stop: "Stop",
+    stopping: "Stopping…",
     stopped: "Stopped",
     done: { one: "{count} done", other: "{count} done" } as Plural,
     /** Screen reader words for the icon in a sound's row. */

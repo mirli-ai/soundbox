@@ -171,6 +171,7 @@ const library: TranslationOf<typeof libraryText> = {
     waiting: "等待中",
     progress: "{done} / {total}",
     stop: "停止",
+    stopping: "正在停止…",
     stopped: "已停止",
     done: { other: "{count} 个完成" },
     rowRunning: "进行中",

@@ -217,7 +217,7 @@ describe("a batch", () => {
   }, 60_000);
 
   it("leaves no export folder when every file failed", async () => {
-    writeFileSync(join(files, "a.wav"), "no");
+    inFolder("a.wav", [new Float32Array(0)]);
     const { export: out } = await batch({ folder: files, save: "files", preset_id: "unity" });
     expect(out).toBeNull();
     expect(readdirSync(join(dir, "data", "exports", "sounds"))).toEqual([]);
@@ -236,6 +236,15 @@ describe("a batch", () => {
     ]);
     expect(leftovers()).toEqual([]);
   }, 60_000);
+
+  it.runIf(ffmpeg)("reads a compressed WAV with ffmpeg", async () => {
+    writeWav(join(dir, "in.wav"), sound(), RATE);
+    await runFfmpeg(["-y", "-i", join(dir, "in.wav"), "-c:a", "adpcm_ms", join(files, "adpcm.wav")]);
+    writeFileSync(join(files, "broken.wav"), "no");
+    const { items } = await batch({ folder: files, trim: true });
+    expect(items.map((i) => [i.status, i.error])).toEqual([["done", null], ["failed", "This WAV can't be read."]]);
+    expect(items[0]!.trimmed_s).toBeCloseTo(0.98, 1);
+  }, 30_000);
 
   it("stops when cancelled, and keeps what was finished", async () => {
     const ids = Array.from({ length: 12 }, (_, i) => add(sound({ seconds: 3 }), `Take ${i}`));
@@ -295,6 +304,29 @@ describe("a batch", () => {
       expect(items.map((i) => [i.status, i.sounds.length, i.error])).toEqual([["done", 3, null], ["failed", 0, "out of memory"]]);
       expect(svc().listSounds().items.map((s) => s.name).sort()).toEqual(["a", "a (drums)", "a (vocals)"]);
     });
+
+    it("keeps none of a sound's stems in the library when one can't be saved", async () => {
+      const a = add(sound({ quiet: 0 }), "Song");
+      inFolder("file.wav", sound({ quiet: 0 }));
+      const insert = svc().db.insertSound.bind(svc().db);
+      vi.spyOn(svc().db, "insertSound").mockImplementation((s, ...rest) => {
+        if (s.name?.endsWith("(drums)")) throw new Error("disk full");
+        return insert(s, ...rest);
+      });
+      for (const from of [{ sound_ids: [a] }, { folder: files }]) {
+        const { items } = await batch({ ...from, split: {} });
+        expect(items[0]).toMatchObject({ status: "failed", error: "disk full", sounds: [] });
+      }
+      expect(svc().listSounds().items.map((s) => s.name)).toEqual(["Song"]);
+      expect(readdirSync(svc().config.paths.sounds)).toEqual([`${a}.wav`]);
+    }, 30_000);
+
+    it("names stems apart when files are named by id", async () => {
+      const a = add(sound({ quiet: 0 }), "Song");
+      const settings = { format: "wav", sample_rate: 44100, naming: "{id}" };
+      const { items } = await batch({ sound_ids: [a], split: {}, save: "files", settings });
+      expect(items[0]!.files).toEqual([`${a}_vocals.wav`, `${a}_drums.wav`]);
+    }, 30_000);
 
     it("keeps none of a sound's stems when one can't be written", async () => {
       const a = add(sound({ quiet: 0 }), "Song");
