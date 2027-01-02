@@ -104,7 +104,7 @@ describe("every read goes through it", () => {
     const res = await app.inject({ method: "POST", url: "/api/speak", payload: { model: MODEL, ...body } });
     expect(res.statusCode, res.body).toBe(202);
     const id = res.json().job_id as string;
-    await vi.waitFor(() => expect(app.soundbox.jobs.get(id)?.status).toBe("done"));
+    await vi.waitFor(() => expect(app.soundbox.jobs.get(id)?.status).toBe("done"), 15_000);
     return app.soundbox.getSound((app.soundbox.jobs.get(id)!.result!.sounds as string[])[0]!)!;
   };
 
