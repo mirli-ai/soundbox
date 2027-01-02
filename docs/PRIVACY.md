@@ -55,8 +55,9 @@ Once a day, at most, a running Mirli asks whether a newer version exists.
 - **How often.** The time of the last answer is saved in your data directory,
   so restarting the app does not send another request the same day.
 - **What comes back.** The newest release number and its GitHub release page.
-  Mirli shows "an update is available" and links to the page. It does not
-  download or install anything by itself.
+  Mirli shows that an update is available. It does not download or install
+  anything by itself, unless you turn on **Install updates automatically** in
+  the desktop app.
 - **Turning it off.** Settings → Updates → **Check for updates**, or set
   `MIRLI_UPDATE_CHECK=0` in the server's environment (Docker, services; the
   variable wins over the setting). Off means no request at all. `npm run dev`
@@ -84,9 +85,13 @@ Models offers **Update runtime**; nothing downloads until you press it or
 download a model that needs a newer runtime. Turning update checks off stops
 it.
 
-The desktop app also has its own installer prompt. It reads the newest GitHub
-release directly (GitHub sees that request, as for any download) and is skipped
-when the check above is turned off.
+## Desktop app updates
+
+The desktop app asks GitHub for the newest release when you open the update
+window, and downloads it from GitHub when you press **Download and restart**.
+With **Install updates automatically** on, it does both at launch. That setting
+is off by default, and does nothing while update checks are off. GitHub sees
+these requests, as for any download.
 
 ## Things you ask for
 

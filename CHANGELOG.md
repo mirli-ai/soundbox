@@ -13,6 +13,7 @@ to follow [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - **mirli.app and the README open on a film.** "Just ask Claude" plays at the top of both: a Claude chat installs the Mirli plugin and builds a scene, voices first, then the sounds around them.
+- **The desktop app asks before it updates.** A small notice says when a new version is out, and **Update** opens its release notes with a **Download and restart** button. Earlier versions installed it at launch without asking. To keep that, turn on **Settings > Updates & telemetry > Install updates automatically**.
 - Reading and writing WAV files is hundreds of times faster, so mastering, exports, mixes, loops and repairs of long sounds finish much sooner. The audio is unchanged.
 - Added flag-controlled Google AdSense placements to sound effect collections, featured effects and the empty stereo splitter.
 - Mirli Web's stereo splitter now supports drag and drop and explains the center and side tracks before splitting.
