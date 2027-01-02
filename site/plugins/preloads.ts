@@ -9,8 +9,10 @@
  */
 const EARLY_FONTS = /\/(inter-latin-opsz-normal|big-shoulders-display-latin-wght-normal)-[^/"]*\.woff2"/;
 
-/** Built images and fonts carry a hash and live in `assets/`; React's own
- *  preloads for the pictures at the top of a page point at `public/`. */
+/** Images and fonts that code imports: they carry a hash and live in `assets/`.
+ *  Pictures in `public/`, like the covers and cast portraits at the top of a
+ *  page, keep the preload React gives them. An imported picture, like a Kokoro
+ *  voice's portrait, loses it and loads when the browser reaches it. */
 const BUILT_PRELOAD = /<link rel="preload" as="(?:image|font)"[^>]*href="[^"]*\/assets\/[^"]*"[^>]*>/g;
 
 /** Code that waits for someone to ask for it: the sound search index is 700 KB

@@ -29,16 +29,18 @@ const LINKS = [
 ];
 
 /**
- * A page's code that would not load. Usually the site was published again while
- * this tab was open and the old file is gone, so a reload gets the new one.
+ * A page that would not load. Usually the site was published again while this
+ * tab was open and the old file is gone, so a reload gets the new one. That is
+ * code that will not import, or the data of the page already open;
+ * vite-react-ssg opens any other page in full when its data is gone.
  */
-const LOAD_FAILED = /dynamically imported module|importing a module script failed|unable to preload css/i;
+const LOAD_FAILED = /dynamically imported module|importing a module script failed|unable to preload css|static loader data/i;
 const RELOADED_KEY = "mirli.site.reloaded";
 
 /** Reload once for a failed load; a second failure within a minute shows the page. */
 function useReloadOnce(error: unknown) {
   useEffect(() => {
-    if (!(error instanceof Error) || !LOAD_FAILED.test(error.message)) return;
+    if (!(error instanceof Error) || !LOAD_FAILED.test(error.message) || !navigator.onLine) return;
     try {
       const last = Number(sessionStorage.getItem(RELOADED_KEY));
       if (Date.now() - last < 60_000) return;
