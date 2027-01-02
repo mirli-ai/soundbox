@@ -18,6 +18,9 @@
  * furniture.
  */
 
+import { useState } from "react";
+import { Link } from "react-router-dom";
+
 import { Loader2Icon, XIcon } from "@/lib/icons";
 
 import { Button } from "@/components/ui/button";
@@ -32,7 +35,7 @@ import { shellText } from "@/i18n/en/app/shell";
 /** Kinds that run on the generation worker — the ones that queue behind each
  *  other. A model download is not one: it does not compete for the worker, and
  *  listing it here would put "downloading Chatterbox" in a render queue. */
-export const GENERATION_KINDS = new Set(["generate", "speak", "convert", "separate", "design", "clean"]);
+export const GENERATION_KINDS = new Set(["generate", "speak", "convert", "separate", "design", "clean", "batch"]);
 
 /** A readable name for a job with nothing quotable in its request. */
 function kindLabel(kind: string): string {
@@ -70,7 +73,7 @@ export function describeJob(job: Job): string {
   return kindLabel(job.kind);
 }
 
-function QueueRow({ job }: { job: Job }) {
+function QueueRow({ job, onLeave }: { job: Job; onLeave: () => void }) {
   const cancel = useCancelJob();
   const t = useText(shellText).queue;
   const running = job.status === "running";
@@ -87,7 +90,13 @@ function QueueRow({ job }: { job: Job }) {
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate text-xs" title={describeJob(job)}>
-          {describeJob(job)}
+          {job.kind === "batch" ? (
+            <Link to={`/library/batch?job=${job.id}`} className="hover:underline" onClick={onLeave}>
+              {describeJob(job)}
+            </Link>
+          ) : (
+            describeJob(job)
+          )}
         </p>
         <p className="text-muted-foreground text-[11px]">
           {running
@@ -118,13 +127,14 @@ function QueueRow({ job }: { job: Job }) {
 export function QueueIndicator({ className }: { className?: string }) {
   const { data: jobs } = useJobs();
   const t = useText(shellText).queue;
+  const [open, setOpen] = useState(false);
   const active = (jobs ?? []).filter((j) => isActive(j) && GENERATION_KINDS.has(j.kind));
   if (!active.length) return null;
 
   const waiting = active.filter((j) => j.status === "queued").length;
 
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
           variant="ghost"
@@ -145,7 +155,7 @@ export function QueueIndicator({ className }: { className?: string }) {
         </div>
         <ul className="divide-border/60 max-h-80 divide-y overflow-y-auto">
           {active.map((job) => (
-            <QueueRow key={job.id} job={job} />
+            <QueueRow key={job.id} job={job} onLeave={() => setOpen(false)} />
           ))}
         </ul>
       </PopoverContent>

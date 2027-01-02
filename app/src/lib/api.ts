@@ -1472,7 +1472,9 @@ export type JobKind =
   | "install_trainer"
   | "sing"
   /** Takes of a voice from a written description. */
-  | "design";
+  | "design"
+  /** One set of changes to many sounds: see lib/batch.ts. */
+  | "batch";
 /** One unsaved take of a described voice, in a "design" job's `result.takes`. */
 export interface VoiceDesignTake {
   id: string;
@@ -2623,7 +2625,7 @@ export const httpApi: MirliApi = {
   /**
    * SSE first; on any EventSource error we tear it down and fall back to
    * polling `GET /api/jobs/{id}` every 750ms until the job reaches a terminal
-   * status.
+   * status. `onError` means that the server has no such job.
    */
   subscribeJob(id, onJob, onError) {
     let closed = false;
@@ -2650,7 +2652,10 @@ export const httpApi: MirliApi = {
           onJob(job);
           if (terminal(job)) stop();
         } catch (err) {
-          onError?.(err as Error);
+          // Out of reach for a moment is not over: ask again. A server that has
+          // restarted answers, and no longer knows the job.
+          if (closed || !(err instanceof ApiError) || err.status !== 404) return;
+          onError?.(err);
           stop();
         }
       };

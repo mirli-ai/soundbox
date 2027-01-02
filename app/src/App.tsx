@@ -17,6 +17,7 @@ import { AppCommandPalette } from "@/components/app-command-palette";
 import { AppHeader } from "@/components/app-header";
 import { WindowTitleBar, WINDOW_TITLE_BAR_HEIGHT_PX } from "@/components/window-title-bar";
 import { isDesktop, routeExternalLinksToBrowser } from "@/lib/desktop";
+import { BatchNotice } from "@/components/batch-notice";
 import { JobAnnouncer } from "@/components/job-announcer";
 import { PageTitle } from "@/components/page-title";
 import { MAIN_ID, SkipLink } from "@/components/skip-link";
@@ -55,6 +56,7 @@ import { siteTracksText } from "@/i18n/en/app/site-tracks";
  * sessions never open it.
  */
 const SimilarSoundsPage = lazy(() => import("@/routes/similar-sounds").then((m) => ({ default: m.SimilarSoundsPage })));
+const BatchPage = lazy(() => import("@/routes/batch").then((m) => ({ default: m.BatchPage })));
 const VariationSetsPage = lazy(() => import("@/routes/variation-sets").then((m) => ({ default: m.VariationSetsPage })));
 const VariationSetPage = lazy(() => import("@/routes/variation-sets").then((m) => ({ default: m.VariationSetPage })));
 const ModelsPage = lazy(() => import("@/routes/models").then((m) => ({ default: m.ModelsPage })));
@@ -187,6 +189,7 @@ function AppShellReady() {
       <HeaderSlotProvider>
       <SkipLink />
       <JobAnnouncer />
+      <BatchNotice />
       <PageTitle />
       {/* The moving ground, behind every panel: see ambient-background.tsx. */}
       <AmbientBackground />
@@ -309,6 +312,7 @@ function AppShellReady() {
             <Route path="/tools" element={<ToolsPage />} />
             {libraryRoutes}
             {/* Not in libraryRoutes, which Mirli Web shares: these need the server. */}
+            <Route path="/library/batch" element={<BatchPage />} />
             <Route path="/library/sets" element={<VariationSetsPage />} />
             <Route path="/library/sets/:id" element={<VariationSetPage />} />
             <Route path="/sounds/:id/similar" element={<SimilarSoundsPage />} />

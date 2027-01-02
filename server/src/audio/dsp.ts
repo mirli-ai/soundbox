@@ -280,9 +280,11 @@ function sliceChannels(audio: Audio, start: number, end: number): Audio {
  *
  * Models routinely pad the tail of a short SFX with a second of nothing;
  * trimming is what makes generated clips usable as-is in an NLE.
+ *
+ * `level` is what is compared with the threshold, a value for each frame.
  */
-export function trimSilence(audio: Audio, sampleRate: number, thresholdDb = -50.0): Audio {
-  const mono = meanChannels(audio);
+export function trimSilence(audio: Audio, sampleRate: number, thresholdDb = -50.0, level = meanChannels(audio)): Audio {
+  const mono = level;
   if (mono.length === 0) return audio;
   const ampThreshold = Math.pow(10, thresholdDb / 20.0);
   let first = -1;
