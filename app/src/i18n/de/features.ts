@@ -94,4 +94,92 @@ export default {
     ],
     links: { sfx: "Soundeffekte durchstöbern", library: "Kostenlose Sound-Bibliothek" },
   },
+  mastering: {
+    link: "Song mastern",
+    seo: {
+      title: "Kostenloses Mastering auf dem eigenen Rechner | Mirli",
+      description:
+        "Hör einen Song mit drei Mastern, warm, ausgewogen und hell, alle gleich laut. Dann master deinen eigenen Mix auf deinem Rechner, ganz ohne Upload.",
+    },
+    title: "Master einen Song",
+    lede: "Such dir einen Klang aus und wie laut er sein soll. Mirli macht eine gemasterte Kopie und lässt deinen Mix in Ruhe.",
+    demo: {
+      song: "Song vom Verandalicht",
+      version: "Version",
+    },
+    versions: {
+      original: { name: "Dein Mix", does: "Der Song, wie er generiert wurde." },
+      warm: { name: "Warm", does: "Vollere Tiefen, weichere Höhen, kräftigere Kompression." },
+      balanced: { name: "Balanced", does: "Leichte Kompression und etwas mehr Breite. Nah am Mix." },
+      bright: { name: "Bright", does: "Mehr Höhen, ein breiteres Bild, etwas schlankere Tiefen." },
+    },
+    note: "Hier laufen alle vier gleich laut, damit du den Klang vergleichst und nicht die Lautstärke. Den Song haben wir in Mirli mit ACE-Step 1.5 gemacht.",
+    steps: {
+      title: "So geht's",
+      items: [
+        "Öffne das Menü eines Sounds und wähle Master.",
+        "Wähle Warm, Balanced oder Bright und dann die Lautheit: niedrig, mittel oder hoch.",
+        "Wechsle beim Abspielen zwischen Original und Master. Im Studio findest du dieselbe Auswahl unter Export.",
+      ],
+    },
+    questions: [
+      {
+        question: "Wie laut soll es sein?",
+        answer:
+          "Mittel zielt auf -14 LUFS, niedrig auf -16 und hoch auf -11. Egal was du wählst, der True Peak bleibt bei höchstens -1 dBTP.",
+      },
+      {
+        question: "Ist das KI?",
+        answer: "Nein. Es sind ein Equalizer, ein Kompressor, eine Regelung für die Stereobreite und ein Limiter, fertig eingestellt. Alles läuft auf deinem Rechner, und nichts wird hochgeladen.",
+      },
+      {
+        question: "Rettet das einen schlechten Mix?",
+        answer: "Nein. Wenn der Gesang zu leise ist, ändere zuerst den Mix. Einen fertigen Song kannst du in Stems zerlegen und neu ausbalancieren.",
+      },
+    ],
+    links: { stems: "Stems eines Songs mischen", music: "Musik aus Mirli anhören" },
+  },
+  stems: {
+    link: "Stems eines Songs mischen",
+    seo: {
+      title: "Stem-Mixer: Gesang im Song lauter oder leiser | Mirli",
+      description:
+        "Zerlege einen Song in Stems und stell jeden lauter, leiser, stumm oder auf Solo. Probier den Mixer hier aus. Kostenlos und auf deinem Rechner.",
+    },
+    title: "Misch die Stems eines Songs",
+    lede: "Zerlege einen Song und dreh dann den Gesang leiser, schalte ihn stumm oder hör ihn allein. Speichere den Mix, wenn er passt.",
+    demo: {
+      song: "Song vom Verandalicht",
+      vocals: "Gesang",
+      instrumental: "Instrumental",
+      volume: "Lautstärke: {stem}",
+      mute: "Stumm",
+      solo: "Solo",
+    },
+    note: "Den Song haben wir in Mirli mit ACE-Step 1.5 gemacht und mit Mel-Band RoFormer zerlegt.",
+    steps: {
+      title: "So geht's",
+      items: [
+        "Öffne einen Track und klick auf Split into stems.",
+        "Drück unter Stems auf Play und stell für jeden Stem Lautstärke, Stumm und Solo ein.",
+        "Klick auf Save this mix für einen neuen Sound oder auf Download stems für ein Zip mit allen Teilen.",
+      ],
+    },
+    questions: [
+      {
+        question: "Was geht schon mit der aktuellen Version?",
+        answer: "Sie zerlegt einen Song und spielt die Stems zusammen ab, jeder lässt sich stumm schalten. Neu sind Lautstärke, Solo, das Speichern des Mixes und der Zip-Download.",
+      },
+      {
+        question: "Wie viele Stems bekomme ich?",
+        answer:
+          "Das hängt vom Modell ab. Mel-Band RoFormer trennt den Gesang von allem anderen. HTDemucs liefert Gesang, Schlagzeug, Bass und Rest, seine Gewichte sind aber nur für die Forschung gedacht.",
+      },
+      {
+        question: "Kann ich jeden Song nehmen?",
+        answer: "Nimm deinen eigenen oder einen, für den du eine Erlaubnis hast. Durch das Zerlegen bekommst du keine Rechte an einem Song.",
+      },
+    ],
+    links: { splitter: "Kostenloser Mitte-Seiten-Splitter im Browser", mastering: "Song mastern" },
+  },
 };

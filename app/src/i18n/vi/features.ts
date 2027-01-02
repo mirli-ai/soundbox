@@ -94,4 +94,92 @@ export default {
     ],
     links: { sfx: "Xem hiệu ứng âm thanh", library: "Thư viện âm thanh miễn phí" },
   },
+  mastering: {
+    link: "Master một bài hát",
+    seo: {
+      title: "Master nhạc miễn phí ngay trên máy của bạn | Mirli",
+      description:
+        "Nghe một bài hát với ba bản master, ấm, cân bằng và sáng, cùng một độ lớn. Rồi master bản mix của bạn ngay trên máy, không phải tải gì lên.",
+    },
+    title: "Master một bài hát",
+    lede: "Chọn chất âm và độ lớn. Mirli tạo một bản đã master và giữ nguyên bản mix của bạn.",
+    demo: {
+      song: "Bài hát ánh đèn hiên nhà",
+      version: "Phiên bản",
+    },
+    versions: {
+      original: { name: "Bản mix của bạn", does: "Bài hát đúng như lúc được tạo ra." },
+      warm: { name: "Warm", does: "Âm trầm đầy hơn, âm cao mềm hơn, nén chắc hơn." },
+      balanced: { name: "Balanced", does: "Nén nhẹ và rộng hơn một chút. Gần với bản mix." },
+      bright: { name: "Bright", does: "Nhiều âm cao hơn, không gian rộng hơn, âm trầm gọn hơn một chút." },
+    },
+    note: "Ở đây cả bốn bản phát cùng độ lớn, để bạn so sánh chất âm chứ không phải âm lượng. Chúng tôi làm bài hát này trong Mirli bằng ACE-Step 1.5.",
+    steps: {
+      title: "Cách làm",
+      items: [
+        "Mở menu của một âm thanh và chọn Master.",
+        "Chọn Warm, Balanced hoặc Bright, rồi chọn độ lớn: thấp, vừa hoặc cao.",
+        "Chuyển qua lại giữa bản gốc và bản master khi đang phát. Studio có cùng các lựa chọn này trong Export.",
+      ],
+    },
+    questions: [
+      {
+        question: "Nên để lớn bao nhiêu?",
+        answer:
+          "Mức vừa nhắm tới -14 LUFS, mức thấp -16 và mức cao -11. Dù chọn mức nào, true peak vẫn không vượt quá -1 dBTP.",
+      },
+      {
+        question: "Đây có phải là AI không?",
+        answer: "Không. Đó là bộ cân bằng tần số, bộ nén, chỉnh độ rộng stereo và bộ giới hạn, đã được chỉnh sẵn. Mọi thứ chạy trên máy của bạn và không có gì được tải lên.",
+      },
+      {
+        question: "Nó có cứu được bản mix tệ không?",
+        answer: "Không. Nếu giọng hát quá nhỏ, hãy sửa bản mix trước. Với bài hát đã hoàn thiện, bạn có thể tách thành các stem rồi cân bằng lại.",
+      },
+    ],
+    links: { stems: "Mix các stem của bài hát", music: "Nghe nhạc làm bằng Mirli" },
+  },
+  stems: {
+    link: "Mix các stem của bài hát",
+    seo: {
+      title: "Bộ trộn stem: tăng hoặc giảm giọng hát | Mirli",
+      description:
+        "Tách bài hát thành các stem, rồi chỉnh âm lượng từng stem, tắt tiếng hoặc nghe riêng. Thử bộ trộn ngay trên trang này. Miễn phí, chạy trên máy của bạn.",
+    },
+    title: "Mix các stem của bài hát",
+    lede: "Tách bài hát, rồi giảm giọng hát, tắt tiếng hoặc chỉ nghe giọng hát. Lưu bản mix khi bạn thấy ưng.",
+    demo: {
+      song: "Bài hát ánh đèn hiên nhà",
+      vocals: "Giọng hát",
+      instrumental: "Nhạc nền",
+      volume: "Âm lượng: {stem}",
+      mute: "Tắt tiếng",
+      solo: "Solo",
+    },
+    note: "Chúng tôi làm bài hát này trong Mirli bằng ACE-Step 1.5 và tách bằng Mel-Band RoFormer.",
+    steps: {
+      title: "Cách làm",
+      items: [
+        "Mở một bản nhạc và bấm Split into stems.",
+        "Trong Stems, bấm phát rồi chỉnh âm lượng, tắt tiếng và solo cho từng stem.",
+        "Bấm Save this mix để có một âm thanh mới, hoặc Download stems để tải zip chứa mọi phần.",
+      ],
+    },
+    questions: [
+      {
+        question: "Phiên bản hiện tại làm được gì?",
+        answer: "Nó tách bài hát và phát các stem cùng nhau, mỗi stem có nút tắt tiếng. Điểm mới là âm lượng, solo, lưu bản mix và tải zip.",
+      },
+      {
+        question: "Tôi sẽ có bao nhiêu stem?",
+        answer:
+          "Tùy mô hình. Mel-Band RoFormer tách giọng hát khỏi mọi thứ còn lại. HTDemucs cho giọng hát, trống, bass và phần còn lại, nhưng trọng số của nó chỉ dùng cho nghiên cứu.",
+      },
+      {
+        question: "Tôi có thể dùng bài hát bất kỳ không?",
+        answer: "Hãy dùng bài của bạn, hoặc bài bạn được phép chỉnh sửa. Tách một bài hát không cho bạn quyền gì đối với nó.",
+      },
+    ],
+    links: { splitter: "Tách kênh giữa và hai bên miễn phí trên trình duyệt", mastering: "Master một bài hát" },
+  },
 };

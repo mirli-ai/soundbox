@@ -37,6 +37,7 @@ to follow [Semantic Versioning](https://semver.org/).
 - Voices have tags and attributes (gender, age, accent, language and use case). Filter by them in the Voice Lab, every voice picker and `mirli.list_voices`.
 - Search the Kokoro voices on the website by name, language, accent or gender, and filter the list. A filtered list has its own link.
 - The website has pages for describing a voice and for seamless loops, each with real takes to play, in all 13 languages.
+- The website has pages for mastering a song and mixing its stems. Switch masters while the song plays, or turn the vocals down.
 - Studio stories export captions of their spoken lines as SRT or VTT, with speaker names on or off. `mirli.export_story` takes `captions` too.
 - Download models where huggingface.co is blocked: set **Download mirror** in Settings, or `HF_ENDPOINT`. Files from a mirror are checked against checksums that ship with Mirli, and your Hugging Face token is never sent to one.
 - The create panel, the assistant chat and Voice Lab are in Simplified Chinese too.

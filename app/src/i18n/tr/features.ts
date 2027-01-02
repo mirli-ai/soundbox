@@ -94,4 +94,92 @@ export default {
     ],
     links: { sfx: "Ses efektlerine göz atın", library: "Ücretsiz ses kütüphanesi" },
   },
+  mastering: {
+    link: "Şarkı masterlayın",
+    seo: {
+      title: "Kendi bilgisayarınızda ücretsiz mastering | Mirli",
+      description:
+        "Bir şarkıyı sıcak, dengeli ve parlak olmak üzere üç master ile, hepsi aynı ses düzeyinde dinleyin. Sonra hiçbir şey yüklemeden kendi miksinizi bilgisayarınızda masterlayın.",
+    },
+    title: "Bir şarkıyı masterlayın",
+    lede: "Bir tını ve ses düzeyi seçin. Mirli masterlanmış bir kopya çıkarır, miksinize dokunmaz.",
+    demo: {
+      song: "Veranda ışığı şarkısı",
+      version: "Sürüm",
+    },
+    versions: {
+      original: { name: "Sizin miksiniz", does: "Şarkının üretildiği hâli." },
+      warm: { name: "Warm", does: "Daha dolgun baslar, daha yumuşak tizler, daha sıkı kompresyon." },
+      balanced: { name: "Balanced", does: "Hafif kompresyon ve biraz genişlik. Mikse yakın." },
+      bright: { name: "Bright", does: "Daha fazla tiz, daha geniş bir görüntü, biraz daha ince baslar." },
+    },
+    note: "Burada dördü de aynı ses düzeyinde çalıyor, yani yüksekliği değil tınıyı karşılaştırıyorsunuz. Şarkıyı Mirli'de ACE-Step 1.5 ile yaptık.",
+    steps: {
+      title: "Nasıl yapılır",
+      items: [
+        "Bir sesin menüsünü açın ve Master'ı seçin.",
+        "Warm, Balanced ya da Bright'ı, sonra da ses düzeyini seçin: düşük, orta ya da yüksek.",
+        "Çalarken orijinal ile master arasında geçiş yapın. Stüdyoda aynı seçenekler Export altında.",
+      ],
+    },
+    questions: [
+      {
+        question: "Ne kadar yüksek olmalı?",
+        answer:
+          "Orta -14 LUFS, düşük -16, yüksek -11 hedefler. Hangisini seçerseniz seçin, true peak -1 dBTP'yi aşmaz.",
+      },
+      {
+        question: "Bu yapay zekâ mı?",
+        answer: "Hayır. Sizin için ayarlanmış bir ekolayzer, kompresör, stereo genişlik kontrolü ve limiter. Bilgisayarınızda çalışır ve hiçbir şey yüklenmez.",
+      },
+      {
+        question: "Kötü bir miksi düzeltir mi?",
+        answer: "Hayır. Vokal çok kısıksa önce miksi değiştirin. Bitmiş bir şarkıyı stemlere ayırıp yeniden dengeleyebilirsiniz.",
+      },
+    ],
+    links: { stems: "Stemleri miksleyin", music: "Mirli'de yapılan müzikleri dinleyin" },
+  },
+  stems: {
+    link: "Stemleri miksleyin",
+    seo: {
+      title: "Stem mikseri: vokali açın ya da kısın | Mirli",
+      description:
+        "Bir şarkıyı stemlere ayırın, sonra her birinin sesini ayarlayın, susturun ya da tek başına dinleyin. Mikseri bu sayfada deneyin. Ücretsiz ve bilgisayarınızda çalışır.",
+    },
+    title: "Bir şarkının stemlerini miksleyin",
+    lede: "Bir şarkıyı ayırın, sonra vokali kısın, susturun ya da yalnızca onu dinleyin. Kulağınıza doğru geldiğinde miksi kaydedin.",
+    demo: {
+      song: "Veranda ışığı şarkısı",
+      vocals: "Vokal",
+      instrumental: "Enstrümantal",
+      volume: "Ses düzeyi: {stem}",
+      mute: "Sustur",
+      solo: "Solo",
+    },
+    note: "Bu şarkıyı Mirli'de ACE-Step 1.5 ile yaptık ve Mel-Band RoFormer ile ayırdık.",
+    steps: {
+      title: "Nasıl yapılır",
+      items: [
+        "Bir parçayı açın ve Split into stems'e tıklayın.",
+        "Stems altında oynatmaya basın ve her biri için ses düzeyini, susturmayı ve soloyu ayarlayın.",
+        "Yeni bir ses için Save this mix'e, tüm parçaların olduğu bir zip için Download stems'e tıklayın.",
+      ],
+    },
+    questions: [
+      {
+        question: "Şu anki sürümde neler yapabilirim?",
+        answer: "Bir şarkıyı ayırır ve stemleri birlikte çalar, her biri susturulabilir. Yeni olanlar ses düzeyi, solo, miksi kaydetme ve zip indirme.",
+      },
+      {
+        question: "Kaç stem alırım?",
+        answer:
+          "Modele bağlı. Mel-Band RoFormer vokali geri kalan her şeyden ayırır. HTDemucs vokal, davul, bas ve diğerlerini verir, ama ağırlıkları yalnızca araştırma içindir.",
+      },
+      {
+        question: "Her şarkıyı kullanabilir miyim?",
+        answer: "Kendi şarkınızı ya da üzerinde çalışma izniniz olan birini kullanın. Bir şarkıyı ayırmak size onun üzerinde hak vermez.",
+      },
+    ],
+    links: { splitter: "Tarayıcıda ücretsiz orta ve yan ayırıcı", mastering: "Şarkı masterlayın" },
+  },
 };
