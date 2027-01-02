@@ -14,6 +14,7 @@ to follow [Semantic Versioning](https://semver.org/).
 
 - The website's sound effect collections and library groups say "free" in their page titles.
 - The sound effects maker page opens Mirli Web, with no sign-up, and compares it with the desktop app. The game sound effects page adds a ten-sound starter list and steps for Godot, Unity and Roblox. The game pages say that Stability AI asks commercial users to register.
+- **The desktop app asks before it updates.** A small notice says when a new version is out, and **Update** opens its release notes with a **Download and restart** button. Earlier versions installed it at launch without asking. To keep that, turn on **Settings > Updates & telemetry > Install updates automatically**.
 - Reading and writing WAV files is hundreds of times faster, so mastering, exports, mixes, loops and repairs of long sounds finish much sooner. The audio is unchanged.
 - Added flag-controlled Google AdSense placements to sound effect collections, featured effects and the empty stereo splitter.
 - Mirli Web's stereo splitter now supports drag and drop and explains the center and side tracks before splitting.
