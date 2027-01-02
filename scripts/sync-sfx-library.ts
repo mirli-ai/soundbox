@@ -4,6 +4,8 @@
 //   library-sounds.json  every sound, takes grouped, for the per-sound pages.
 //                        Build-only: read by the prerender, never bundled
 //                        into a page (see library-sounds.ts).
+//   library-search.json  the same sounds cut down to what search needs; a
+//                        page loads it when someone searches.
 // The list pages still load their items from R2 in the browser.
 //
 //   npx tsx scripts/sync-sfx-library.ts           write the snapshot
@@ -14,10 +16,14 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { buildLibrarySearch, searchText } from "../app/src/content/sfx/library-search.ts";
+import type { LibrarySound } from "../app/src/content/sfx/library.ts";
+
 const BASE = (process.env.SFX_LIBRARY_BASE ?? "https://pub-c25f2feeedf3486ab1ae45c401af47fe.r2.dev").replace(/\/+$/, "");
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const out = join(root, "app/src/content/sfx/library-index.json");
 const soundsOut = join(root, "app/src/content/sfx/library-sounds.json");
+const searchOut = join(root, "app/src/content/sfx/library-search.json");
 
 interface Sub {
   name: string;
@@ -81,7 +87,7 @@ interface Item {
   peak_db?: number;
   group?: string;
 }
-const sounds: Record<string, object[]> = {};
+const sounds: Record<string, LibrarySound[]> = {};
 for (const c of index.categories) {
   for (const s of c.subcategories) {
     const r = await fetch(`${BASE}/${s.list}`);
@@ -120,6 +126,8 @@ const soundsText = `{\n${Object.entries(sounds)
   .map(([k, list]) => `${JSON.stringify(k)}: [\n${list.map((x) => JSON.stringify(x)).join(",\n")}\n]`)
   .join(",\n")}\n}\n`;
 
+const search = searchText(buildLibrarySearch(sounds));
+
 const want = `${JSON.stringify(index, null, 2)}\n`;
 const read = (p: string) => {
   try {
@@ -130,12 +138,13 @@ const read = (p: string) => {
 };
 
 if (process.argv.includes("--check")) {
-  if (read(out) !== want || read(soundsOut) !== soundsText)
+  if (read(out) !== want || read(soundsOut) !== soundsText || read(searchOut) !== search)
     fail(`the library snapshot is out of date: run npx tsx scripts/sync-sfx-library.ts`);
   process.exit(0);
 }
 writeFileSync(out, want);
 writeFileSync(soundsOut, soundsText);
+writeFileSync(searchOut, search);
 const subs = index.categories.reduce((n, c) => n + c.subcategories.length, 0);
 const pages = Object.values(sounds).reduce((n, l) => n + l.length, 0);
 console.log(`wrote ${out}: ${index.count} files, ${index.categories.length} categories, ${subs} subcategories`);

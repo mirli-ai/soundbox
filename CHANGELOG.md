@@ -12,6 +12,7 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Searching the website's sound effects matches each word, so "door slam" finds door slams, and it covers the titles and prompts of the whole sound library.
 - In Mirli Web, the button says **Load model** and its download size until the model is in the browser, then **Generate** or **Create**.
 - The download page says how to get past the Windows warning about the unsigned installer, and no longer says the installer files are named Soundbox.
 - The download button and the Windows or macOS install steps are on the first screen of the download page, which now lists Linux too.

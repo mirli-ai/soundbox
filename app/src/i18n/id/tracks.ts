@@ -42,6 +42,7 @@ const tracks: Messages["tracks"] = {
       "Satu prompt di sini dirender di lebih dari satu model. Ganti pilihan di bawah prompt untuk mendengar kata-kata yang sama di model lain.",
     comparedMany:
       "{count} prompt di sini dirender di lebih dari satu model. Ganti pilihan di bawah prompt untuk mendengar kata-kata yang sama di model lain.",
+    showMore: "Tampilkan {count} lagi",
     none: "Tidak ada sampel di koleksi ini yang cocok. Setiap prompt di halaman ini hanyalah titik awal: ganti satu kata dan buat suara yang benar-benar Anda butuhkan.",
   },
 };

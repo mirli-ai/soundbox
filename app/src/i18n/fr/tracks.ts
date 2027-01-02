@@ -42,6 +42,7 @@ const tracks: Messages["tracks"] = {
       "Un prompt de cette page est rendu sur plusieurs modèles. Utilisez le sélecteur sous le prompt pour entendre les mêmes mots sur un autre modèle.",
     comparedMany:
       "{count} prompts de cette page sont rendus sur plusieurs modèles. Utilisez le sélecteur sous le prompt pour entendre les mêmes mots sur un autre modèle.",
+    showMore: "Afficher {count} de plus",
     none: "Aucun extrait de cette collection ne correspond. Chaque prompt de la page est un point de départ : changez un mot et générez celui dont vous avez vraiment besoin.",
   },
 };
