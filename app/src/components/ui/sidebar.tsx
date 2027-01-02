@@ -305,9 +305,11 @@ function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
   )
 }
 
-function SidebarInset({ className, ...props }: React.ComponentProps<"main">) {
+// A div, not the kit's `main`: App.tsx puts the page's own `main` inside it,
+// after the header.
+function SidebarInset({ className, ...props }: React.ComponentProps<"div">) {
   return (
-    <main
+    <div
       data-slot="sidebar-inset"
       className={cn(
         "relative flex w-full flex-1 flex-col bg-background expanded:peer-data-[variant=inset]:m-2 expanded:peer-data-[variant=inset]:ml-0 expanded:peer-data-[variant=inset]:rounded-xl expanded:peer-data-[variant=inset]:ring-1 expanded:peer-data-[variant=inset]:ring-border expanded:peer-data-[variant=inset]:peer-data-[collapsible=offcanvas]:ml-2",

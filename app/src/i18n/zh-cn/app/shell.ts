@@ -88,6 +88,7 @@ const shell: TranslationOf<typeof shellText> = {
     forward: "前进",
     mainNav: "主导航",
     openMenu: "打开菜单",
+    skipToContent: "跳到主要内容",
     searchHint: "搜索（Ctrl K）",
   },
 
@@ -108,8 +109,7 @@ const shell: TranslationOf<typeof shellText> = {
   star: {
     button: "加星",
     title: "Mirli 免费且开源。在 GitHub 上加星，能帮助更多人发现它。",
-    label: "在 GitHub 上为 Mirli 加星",
-    labelWithCount: { other: "在 GitHub 上为 Mirli 加星，已有 {count} 颗星" },
+    rest: "，Mirli 的 GitHub 仓库",
   },
 
   profiles: {
@@ -151,6 +151,16 @@ const shell: TranslationOf<typeof shellText> = {
       selftest: "模型自检",
       design: "声音设计",
     },
+  },
+
+  spoken: {
+    rendering: "正在渲染：{name}",
+    finished: "已完成：{name}",
+    failed: "失败：{name}",
+    renderingLines: "正在渲染台词",
+    linesFinished: { other: "已完成：{count} 句" },
+    linesSomeFailed: { other: "已完成：{count} 句，{failed} 句失败" },
+    linesFailed: { other: "失败：{count} 句" },
   },
 
   player: {
@@ -367,6 +377,7 @@ const shell: TranslationOf<typeof shellText> = {
   },
 
   update: {
+    label: "更新",
     toast: "Mirli {version} 已发布",
     action: "更新",
     whatsNew: "此版本的新内容",
