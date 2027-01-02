@@ -206,6 +206,7 @@ describe("audio.cpp package install", () => {
     // no real audio.cpp is looked for or started.
     vi.spyOn(rt as unknown as { ensureServer: () => Promise<unknown> }, "ensureServer").mockResolvedValue({
       baseUrl: `http://127.0.0.1:${address.port}`,
+      modelsRoot: "/data/models/audiocpp",
     });
     return { rt, calls };
   }

@@ -580,15 +580,17 @@ const SOUND_PAGES_KEPT_MS = 30 * 60_000;
  * Only the first page and those near the screen (`onNear`) refresh at once. The
  * others do when they come near again, or one star would fetch them all.
  *
- * `restore` is a list left earlier, opened at as many pages if all are kept.
+ * `restore` is a list left earlier, opened at as many of its pages as are kept.
  */
 export function useSoundList(query: SoundListQuery, enabled = true, restore?: { query: SoundListQuery; pages: number }) {
   const qc = useQueryClient();
   const list = JSON.stringify(query);
   // Kept with the list it counts for, so a new search starts at one page again.
   const [loaded, setLoaded] = useState(() => {
-    const kept = restore && Array.from({ length: restore.pages }, (_, i) => qk.sounds(soundPage(restore.query, i))).every((key) => qc.getQueryData(key));
-    return kept ? { list: JSON.stringify(restore.query), pages: restore.pages } : { list, pages: 1 };
+    if (!restore) return { list, pages: 1 };
+    let kept = 0;
+    while (kept < restore.pages && qc.getQueryData(qk.sounds(soundPage(restore.query, kept)))) kept++;
+    return { list: JSON.stringify(restore.query), pages: Math.max(1, kept) };
   });
   const pages = loaded.list === list ? loaded.pages : 1;
   const [near, setNear] = useState("0");
@@ -1235,9 +1237,22 @@ export function useSetSessionProject() {
 }
 
 /** A session and its sounds go to the trash, with Undo. */
+/** Take deleted sounds off every list in memory. Pages of a long list that
+ *  don't refresh at once would bring them back. */
+function dropSounds(qc: QueryClient, gone: (s: Sound) => boolean) {
+  qc.setQueriesData<SoundsPage>({ queryKey: ["sounds"], predicate: ({ queryKey }) => typeof queryKey[1] === "object" }, (page) =>
+    page?.items.some(gone) ? { ...page, items: page.items.filter((s) => !gone(s)) } : page,
+  );
+}
+
 export function useDeleteSession() {
+  const qc = useQueryClient();
+  const del = async (id: string) => {
+    await api.deleteSession(id);
+    dropSounds(qc, (s) => s.session_id === id);
+  };
   // Its sounds went with it, so every sound-shaped view is stale too.
-  return useTrashDelete("session", (id) => api.deleteSession(id), [qk.sessions, ["sounds"], qk.tags, qk.projects], getText(requestsText).deleteSessionFailed);
+  return useTrashDelete("session", del, [qk.sessions, ["sounds"], qk.tags, qk.projects], getText(requestsText).deleteSessionFailed);
 }
 
 /* ------------------------------------------------------------------- trash */
@@ -1643,10 +1658,7 @@ export function useDeleteSound() {
   const qc = useQueryClient();
   const del = async (id: string) => {
     await api.deleteSound(id);
-    // Pages of a long list that don't refresh at once must not bring it back.
-    qc.setQueriesData<SoundsPage>({ queryKey: ["sounds"], predicate: ({ queryKey }) => typeof queryKey[1] === "object" }, (page) =>
-      page?.items.some((s) => s.id === id) ? { ...page, items: page.items.filter((s) => s.id !== id) } : page,
-    );
+    dropSounds(qc, (s) => s.id === id);
   };
   return useTrashDelete("sound", del, [["sounds"], qk.tags, qk.sessions], getText(requestsText).deleteSoundFailed, (id) => {
     if (useDock.getState().isOpen("sound", id)) useDock.getState().close();

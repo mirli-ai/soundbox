@@ -1053,6 +1053,8 @@ export interface PackageInstaller {
   /** Whether `id` is loaded in the server process running now. False once
    *  the process it was loaded into has exited or been replaced. */
   isResident?(id: string, backend: string | null): boolean;
+  /** Whether a download keeps the server on another device than `backend`. */
+  heldByDownload?(backend: string | null): boolean;
 }
 
 /**
@@ -1634,6 +1636,11 @@ export class AudioCppModel {
   private async makeResident(weights: string): Promise<void> {
     this.residentId = null;
     if (!this.installer?.loadModel) return;
+    if (this.held) {
+      // `serverRun` loads it once the download is done.
+      this.residentId = this.spec.id;
+      return;
+    }
     try {
       const resident = await this.installer.loadModel(
         {
@@ -1672,6 +1679,11 @@ export class AudioCppModel {
     }
   }
 
+  /** The server can't move to the chosen device yet; the CLI runs there now. */
+  private get held(): boolean {
+    return this.installer?.heldByDownload?.(backend()) ?? false;
+  }
+
   /** audio.cpp's task name for this model — the gen path hardcodes "gen". */
   private get cliTask(): string {
     return this.spec.task === "gen" ? "gen" : (this.spec.cli_task ?? this.spec.task);
@@ -1688,7 +1700,7 @@ export class AudioCppModel {
     body: Record<string, unknown>,
     progress?: ProgressFn,
   ): Promise<TaskResult | null> {
-    if (!this.residentId || !this.installer?.runTask || this.model === null) return null;
+    if (!this.residentId || !this.installer?.runTask || this.model === null || this.held) return null;
     const installer = this.installer;
     const runTask = installer.runTask!.bind(installer);
 
@@ -1731,7 +1743,7 @@ export class AudioCppModel {
       process.stderr.write(`${this.spec.id}: audio.cpp lost the model, reloading — ${String(exc)}
 `);
       await this.makeResident(this.model);
-      if (!this.residentId) return null;
+      if (!this.residentId || this.held) return null;
       result = await run();
     }
     if (result === null) return null;
@@ -2140,6 +2152,9 @@ export class AudioCppModel {
       throw new StreamUnsupported(
         `This audio.cpp build has no model server, so it can't stream. Use /api/speak instead.`,
       );
+    }
+    if (this.held) {
+      throw new StreamUnsupported("Streaming moves to the new Compute device when the model download finishes. Use /api/speak until then.");
     }
     if (!this.loaded) await this.load();
     const weights = this.model!;
