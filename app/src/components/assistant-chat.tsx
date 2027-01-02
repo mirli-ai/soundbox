@@ -53,6 +53,7 @@ import { useAgentScope } from "@/lib/agent-scope";
 import type { StudioAction, StudioContext } from "@/lib/studio-command";
 import {
   DEFAULT_THREAD,
+  replyOr,
   threadForServer,
   threadMessages,
   useAssistantStore,
@@ -256,7 +257,7 @@ export function AssistantChat({
               return;
             }
             settle(threadKey, id, {
-              content: plan.reply || t.wouldDo,
+              ...replyOr(plan.reply, "wouldDo"),
               proposal:
                 plan.calls.length || plan.dropped.length
                   ? {
@@ -310,13 +311,7 @@ export function AssistantChat({
         if (!confirm) bridge.apply(plan.actions, plan.summary);
         const destructive = plan.actions.some(isDestructive);
         settle(threadKey, id, {
-          content:
-            plan.summary ||
-            (destructive
-              ? t.wouldDelete
-              : confirm
-                ? t.ready
-                : t.done),
+          ...replyOr(plan.summary, destructive ? "wouldDelete" : confirm ? "ready" : "done"),
           edits: { actions: plan.actions, context, applied: !confirm },
           thinking: {
             classified: plan.classified,
@@ -578,6 +573,8 @@ function AssistantBubble({
   onDiscardEdits: () => void;
 }) {
   const shared = useText(sharedText);
+  const t = useText(assistantText).chat;
+  const text = message.stock ? t[message.stock] : message.content;
   return (
     <div className="flex items-start gap-3">
       <div className="bg-muted mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full">
@@ -600,14 +597,14 @@ function AssistantBubble({
             </Button>
           </div>
         ) : (
-          <Reply text={message.content} />
+          <Reply text={text} />
         )}
         {message.thinking && !thinking && <ThinkingNote note={message.thinking} />}
         {!!message.links?.length && !thinking && <LinkRow links={message.links} />}
         {message.edits && !thinking && (
           <EditsCard
             edits={message.edits}
-            summary={message.content}
+            summary={text}
             onApply={onApplyEdits}
             onDiscard={onDiscardEdits}
             onOpenArtifact={onOpenArtifact}
