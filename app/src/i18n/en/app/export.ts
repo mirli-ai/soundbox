@@ -84,6 +84,16 @@ export const exportText = area("export", {
     /** The span of the video marked on the timeline's ruler. */
     region: "Marked region",
     audio: "Audio",
+    /** The kind of audio file: WAV, MP3 or OGG. */
+    file: "File",
+    /** Under a file format this computer can't write. */
+    needsFfmpeg: "Needs ffmpeg",
+    download: "Download",
+    /** Opens the folder the exported file is in. */
+    showFile: "Show file",
+    dismiss: "Dismiss",
+    fileFailed: "In the library, but the file could not be written",
+    folderFailed: "Could not open the folder",
     /** The video's own sound is still being read. */
     readingSound: "Reading sound",
     withoutOriginal: "Without the original sound",

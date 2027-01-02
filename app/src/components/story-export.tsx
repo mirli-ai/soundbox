@@ -8,6 +8,8 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { useText } from "@/i18n/app";
+import { exportText } from "@/i18n/en/app/export";
 import type { Job } from "@/lib/api";
 import { formatDuration } from "@/lib/format";
 import { DownloadIcon, FileAudioIcon, FolderOpenIcon, XIcon } from "@/lib/icons";
@@ -19,6 +21,8 @@ export function useStoryFile(job: Job | null, format: ExportFormat): SoundExport
   const [made, setMade] = useState<{ job: string; file: SoundExport } | null>(null);
   const handled = useRef<string | null>(null);
   const can = useCan();
+  const failed = useRef("");
+  failed.current = useText(exportText).master.fileFailed;
   const jobId = job?.status === "done" ? job.id : null;
   const soundId = job?.status === "done" ? (job.result?.sounds?.[0] ?? null) : null;
   useEffect(() => {
@@ -39,7 +43,7 @@ export function useStoryFile(job: Job | null, format: ExportFormat): SoundExport
       })
       .then(
         (file) => setMade({ job: jobId, file }),
-        (error: Error) => toast.error("In the library, but the file could not be written", { description: error.message }),
+        (error: Error) => toast.error(failed.current, { description: error.message }),
       );
   }, [jobId, soundId, format, can.browser_only]);
   return made !== null && made.job === job?.id ? made.file : null;
@@ -47,6 +51,7 @@ export function useStoryFile(job: Job | null, format: ExportFormat): SoundExport
 
 export function StoryFileRow({ made, onDismiss }: { made: SoundExport; onDismiss: () => void }) {
   const can = useCan();
+  const t = useText(exportText).master;
   const file = made.manifest.sounds[0];
   if (!file) return null;
   const url = soundExportApi.downloadUrl(made.id, file.file);
@@ -67,7 +72,7 @@ export function StoryFileRow({ made, onDismiss }: { made: SoundExport; onDismiss
           <Button variant="outline" size="sm" asChild>
             <a href={url} download>
               <DownloadIcon />
-              Download
+              {t.download}
             </a>
           </Button>
         )}
@@ -75,13 +80,13 @@ export function StoryFileRow({ made, onDismiss }: { made: SoundExport; onDismiss
           <Button
             variant="outline"
             size="sm"
-            onClick={() => void soundExportApi.reveal(made.id).catch(() => toast.error("Could not open the folder"))}
+            onClick={() => void soundExportApi.reveal(made.id).catch(() => toast.error(t.folderFailed))}
           >
             <FolderOpenIcon />
-            Show file
+            {t.showFile}
           </Button>
         )}
-        <Button variant="ghost" size="icon-sm" aria-label="Dismiss" onClick={onDismiss}>
+        <Button variant="ghost" size="icon-sm" aria-label={t.dismiss} onClick={onDismiss}>
           <XIcon />
         </Button>
       </div>

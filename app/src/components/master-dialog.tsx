@@ -200,7 +200,7 @@ export function StoryExportDialog({
   // Whether this computer can write a format is on the presets that use it.
   const files = FILES.map((f) => {
     const missing = Boolean(presets?.find((p) => p.format === f.id)?.problem);
-    return { ...f, disabled: missing, hint: missing ? "Needs ffmpeg" : undefined };
+    return { ...f, disabled: missing, hint: missing ? t.needsFfmpeg : undefined };
   });
   const fileFormat = files.find((f) => f.id === file && !f.disabled)?.id ?? "wav";
   // The answer from last time may not be on offer any more.
@@ -217,7 +217,7 @@ export function StoryExportDialog({
         {formats.length > 1 && (
           <Choice label={t.format} options={formats} value={chosen} onChange={setWhat} />
         )}
-        {chosen === "audio" && <Choice label="File" options={files} value={fileFormat} onChange={setFile} />}
+        {chosen === "audio" && <Choice label={t.file} options={files} value={fileFormat} onChange={setFile} />}
         <Choice
           label={t.master}
           options={[{ id: "none" as const, label: t.off }, ...MASTER_CHARACTERS]}
