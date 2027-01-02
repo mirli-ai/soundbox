@@ -5,6 +5,10 @@
  * the markup, and the app has no test runner of its own.
  */
 
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -33,4 +37,23 @@ describe("Slider", () => {
     const html = renderToStaticMarkup(createElement(Slider, { value: [5], "aria-labelledby": "steps-label" }));
     expect(tagsWithRole(html, "slider")[0]).toContain('aria-labelledby="steps-label"');
   });
+});
+
+/** Every `<Slider>` in the app's own source, as `file: tag`. */
+function slidersInSource(): string[] {
+  const root = fileURLToPath(new URL("../../app/src", import.meta.url));
+  return (readdirSync(root, { recursive: true }) as string[])
+    .filter((file) => file.endsWith(".tsx"))
+    .flatMap((file) => {
+      const source = readFileSync(join(root, file), "utf8");
+      return [...source.matchAll(/<Slider\b[\s\S]*?\/>/g)].map(([tag]) => `${file}: ${tag}`);
+    });
+}
+
+it("gives every slider in the app a name", () => {
+  const sliders = slidersInSource();
+  expect(sliders.length).toBeGreaterThan(5);
+  // `htmlFor` on a label is not enough: it reaches the root, not the thumb.
+  // `{...field}` is the sound editor's Field, which passes aria-labelledby.
+  expect(sliders.filter((tag) => !/aria-label(ledby)?=|\{\.\.\.field\}/.test(tag))).toEqual([]);
 });

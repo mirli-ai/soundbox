@@ -247,7 +247,7 @@ export function TakeActions({
 
         <div className="grid w-36 gap-1">
           <div className="flex items-baseline justify-between">
-            <Label htmlFor="take-strength" className="text-muted-foreground text-[0.7rem]">
+            <Label id="take-strength-label" htmlFor="take-strength" className="text-muted-foreground text-[0.7rem]">
               Keep the notes
             </Label>
             <span className="text-muted-foreground font-(family-name:--font-log) text-[0.7rem] tabular-nums">
@@ -258,6 +258,8 @@ export function TakeActions({
               a new coat, low and the model starts writing its own notes. */}
           <Slider
             id="take-strength"
+            aria-labelledby="take-strength-label"
+            aria-valuetext={`${Math.round(strength * 100)}%`}
             min={0.2}
             max={1}
             step={0.05}
