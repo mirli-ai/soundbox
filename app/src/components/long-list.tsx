@@ -25,8 +25,8 @@ export function useKeepRow(id: string, busy: boolean): void {
   }, [kept, id, busy]);
 }
 
-/** A row, and how far down the window its top is. */
-export type RowPlace = { id: string; top: number };
+/** A row, its place in the list, and how far down the window its top is. */
+export type RowPlace = { id: string; index: number; top: number };
 
 const GROUP = 50;
 /** How far past the screen rows are drawn, so a scroll finds them there. */
@@ -46,7 +46,7 @@ export function LongList<T extends { id: string }>({
   rowHeight: number;
   /** Called when the end comes near, if there is more to load. */
   onEnd?: () => void;
-  /** Open with this row where it was. Read once, when the list appears. */
+  /** Open with this row where it was, or the nearest if it is gone. Read once, when the list appears. */
   start?: RowPlace;
   /** Called when scrolling pauses, with the first row in the window. */
   onPlace?: (place: RowPlace) => void;
@@ -57,10 +57,10 @@ export function LongList<T extends { id: string }>({
   const groups = Math.ceil(items.length / GROUP);
   /** The mark that starts each group, and one after the last. */
   const marks = useRef(new Map<number, HTMLLIElement>());
-  const [{ startIndex, startTop }] = useState(() => ({
-    startIndex: start ? items.findIndex((item) => item.id === start.id) : -1,
-    startTop: start?.top ?? 0,
-  }));
+  const [{ startIndex, startTop }] = useState(() => {
+    const found = start ? items.findIndex((item) => item.id === start.id) : -1;
+    return { startIndex: start && found < 0 ? Math.min(start.index, items.length - 1) : found, startTop: start?.top ?? 0 };
+  });
   const [near, setNear] = useState<ReadonlySet<number>>(() => new Set([Math.max(0, Math.floor(startIndex / GROUP))]));
   const [kept] = useState(() => new Map<string, number>());
   const [measured, setMeasured] = useState<ReadonlyMap<number, { count: number; height: number }>>(() => new Map());
@@ -116,7 +116,7 @@ export function LongList<T extends { id: string }>({
       if (!next || next.getBoundingClientRect().top < 0) continue;
       for (let i = 0; i < countIn(items.length, g); i++) {
         const top = rowAt(marks.current.get(g), i)?.getBoundingClientRect().top;
-        if (top !== undefined && top >= 0) return onPlace?.({ id: items[g * GROUP + i]!.id, top });
+        if (top !== undefined && top >= 0) return onPlace?.({ id: items[g * GROUP + i]!.id, index: g * GROUP + i, top });
       }
     }
   });

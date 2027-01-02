@@ -252,6 +252,8 @@ export class AudioCppRuntime {
   private installing = 0;
   /** Models being loaded. */
   private loading = 0;
+  /** The device last asked for, which a busy process may not be on yet. */
+  private wanted: string | null = null;
   /** Set by `binaryChanged()`: the running process is an older binary. */
   private stale = false;
 
@@ -315,6 +317,7 @@ export class AudioCppRuntime {
     modelsRoot: string,
     backend: string | null,
   ): Promise<RunningServer | null> {
+    this.wanted = backend;
     // Model status asks for a server too, and must not end a render or a
     // download under way. A changed device waits for them.
     const current = this.running;
@@ -326,15 +329,48 @@ export class AudioCppRuntime {
       });
     }
     const server = this.starting ? await this.starting : current;
-    // Someone else's start, for another models folder.
-    if (server && server.modelsRoot !== modelsRoot) return await this.ensureServer(modelsRoot, backend);
+    if (server && server.modelsRoot !== modelsRoot) {
+      // Someone else's start, for another models folder. Theirs is counted as
+      // work first, or this would stop it under them.
+      await new Promise((r) => setImmediate(r));
+      return await this.ensureServer(modelsRoot, backend);
+    }
     this.lastUsed = Date.now();
     return server;
+  }
+
+  /**
+   * A server on `modelsRoot` itself, to download to. `ensureServer` hands out
+   * one that is rendering from another folder; this waits for it.
+   */
+  private async serverToInstall(
+    modelsRoot: string,
+    backend: string | null,
+    progress?: (fraction: number, message: string) => void,
+    signal?: AbortSignal,
+  ): Promise<RunningServer | null> {
+    for (;;) {
+      if (signal?.aborted) throw new ModelError("Download cancelled");
+      const server = await this.ensureServer(modelsRoot, backend);
+      if (server === null || server.modelsRoot === modelsRoot) return server;
+      progress?.(0.02, "Waiting for a render to finish");
+      await new Promise((r) => setTimeout(r, INSTALL_POLL_MS));
+    }
+  }
+
+  /**
+   * Whether a download keeps the process on another device than `backend`.
+   * A request then goes to the CLI, which runs on the one that was chosen.
+   */
+  heldByDownload(backend: string | null): boolean {
+    this.wanted = backend;
+    return this.running !== null && this.running.backend !== backend && this.installing > 0;
   }
 
   /** End the running process, if any, and start one for this root and backend:
    *  both are set once, at startup. */
   private async replace(modelsRoot: string, backend: string | null): Promise<RunningServer | null> {
+    while (this.loading > 0) await new Promise((r) => setTimeout(r, 50));
     this.stale = false;
     await this.stop();
     const cap = await this.capability();
@@ -557,19 +593,19 @@ export class AudioCppRuntime {
     progress?: (fraction: number, message: string) => void,
     signal?: AbortSignal,
   ): Promise<boolean> {
-    const server = await this.ensureServer(modelsRoot, backend);
+    const server = await this.serverToInstall(modelsRoot, backend, progress, signal);
     if (server === null) return false;
     this.installing++;
     try {
       const before = await partialFolders(modelsRoot);
       await this.send(server, "/v1/ui/models/install", { method: "POST", body: { id: packageId } });
-      await this.pollInstall(server, before, packageId, modelsRoot, backend, progress, signal);
+      await this.pollInstall(server, before, packageId, modelsRoot, progress, signal);
     } catch (exc) {
       // Whatever went wrong — the user cancelled (the progress callback throws
       // CancelledJob), the runtime failed, the poll died — an install still
       // queued on the other side would keep pulling gigabytes and leave
       // staging files behind. Stopping is cheap and safe if it already ended.
-      await this.stopInstall(packageId, modelsRoot, backend);
+      await this.stopInstall(packageId, modelsRoot);
       throw exc;
     } finally {
       this.installing--;
@@ -582,7 +618,6 @@ export class AudioCppRuntime {
     before: Set<string>,
     packageId: string,
     modelsRoot: string,
-    backend: string | null,
     progress?: (fraction: number, message: string) => void,
     signal?: AbortSignal,
   ): Promise<void> {
@@ -590,11 +625,8 @@ export class AudioCppRuntime {
     let spaceChecked = false;
     let moves = 0;
     for (;;) {
-      if (signal?.aborted) throw new ModelError("Download cancelled");
-
-      // Whichever process runs now: asking for the one this began on would end
-      // the one a changed Compute device just started.
-      const server = await this.ensureServer(modelsRoot, this.running?.backend ?? backend);
+      // On the device wanted now, which can have changed since this began.
+      const server = await this.serverToInstall(modelsRoot, this.wanted, progress, signal);
       if (server === null) throw new ModelError("audio.cpp stopped reporting install status");
       let status: InstallStatus | null;
       try {
@@ -667,9 +699,9 @@ export class AudioCppRuntime {
     }
   }
 
-  async stopInstall(packageId: string, modelsRoot: string, backend: string | null): Promise<void> {
+  private async stopInstall(packageId: string, modelsRoot: string): Promise<void> {
     await this
-      .request(modelsRoot, this.running?.backend ?? backend, "/v1/ui/models/install/stop", {
+      .request(modelsRoot, this.wanted, "/v1/ui/models/install/stop", {
         method: "POST",
         body: { id: packageId },
       })
@@ -757,11 +789,11 @@ export class AudioCppRuntime {
    * different models folder all replace or end the process, and the next
    * request then reaches a server that answers "unknown model id". This is
    * how a model notices and loads itself again. So does a process on another
-   * `backend`, unless it is busy: it is then kept, and takes the request.
+   * `backend`, unless it is rendering or downloading: it is then kept, and takes the request.
    */
   isResident(id: string, backend: string | null): boolean {
     const r = this.running;
-    return r !== null && r.resident.has(id) && (r.backend === backend || this.busy);
+    return r !== null && r.resident.has(id) && (r.backend === backend || this.working > 0 || this.installing > 0);
   }
 
   /** Whether the process is rendering, reading aloud, downloading or loading a model. */

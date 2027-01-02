@@ -31,11 +31,13 @@ async function engine(handler: RequestListener) {
   const rt = new AudioCppRuntime();
   const inner = rt as unknown as { running: Running | null };
   const started: (string | null)[] = [];
+  /** What each process was doing when it was stopped. */
+  const stopped: string[] = [];
   vi.spyOn(rt, "capability").mockResolvedValue({ available: true, reason: null, serverPath: "/audiocpp_server" });
   Object.assign(rt, {
     start: async (binaryPath: string, modelsRoot: string, backend: string | null) => {
       started.push(backend);
-      const proc = { once: (_: string, done: () => void) => done(), kill() {} };
+      const proc = { once: (_: string, done: () => void) => done(), kill: () => void stopped.push(rt.busy ? "busy" : "idle") };
       return { proc, baseUrl: `http://127.0.0.1:${port}`, binaryPath, modelsRoot, backend, stderrTail: [], exited: null, resident: new Set() };
     },
   });
@@ -46,7 +48,7 @@ async function engine(handler: RequestListener) {
       if (inner.running === dying) inner.running = null;
     }, afterMs);
   };
-  return { rt, started, crash };
+  return { rt, started, stopped, crash };
 }
 
 async function resident(id: string, rt: AudioCppRuntime) {
@@ -182,11 +184,72 @@ it("a download cut off by a crash starts again, and no partial folder is removed
   }
 });
 
-it("callers for two models folders each get their own", async () => {
-  const { rt } = await engine((_req, res) => res.end("{}"));
-  const ensure = (root: string) =>
-    (rt as unknown as { ensureServer(r: string, b: string): Promise<{ modelsRoot: string }> }).ensureServer(root, "cpu");
-  expect((await Promise.all([ensure("/a"), ensure("/b")])).map((s) => s.modelsRoot)).toEqual(["/a", "/b"]);
+it("a render goes to the CLI while a download holds the server on the old device, then back", async () => {
+  vi.stubEnv("MIRLI_AUDIOCPP_BACKEND", "");
+  setComputeDevice("cpu");
+  let done = false;
+  let asked = 0;
+  const { rt, started } = await engine((req, res) => {
+    if (req.url?.startsWith("/v1/ui/models/install-status")) asked++;
+    res.end(req.url?.startsWith("/v1/ui/") ? installing(done) : JSON.stringify({ audio: "wav" }));
+  });
+  rt.freeBytes = async () => 1024 ** 4;
+  const download = rt.installPackage("p", "/models/audiocpp", "cuda");
+  await vi.waitFor(() => expect(asked).toBeGreaterThan(0));
+  const model = await resident("audiocpp-chatterbox-turbo", rt);
+  expect(await model.serverRun({ text: "Hi" })).toBeNull(); // the CLI's turn
+  expect(started).toEqual(["cuda"]);
+  done = true;
+  await download;
+  expect(await model.serverRun({ text: "Hi" })).toHaveProperty("audio", "wav");
+  expect(started).toEqual(["cuda", "cpu"]);
+});
+
+it("a download cut off by a crash starts again on the device chosen since", async () => {
+  let installs = 0;
+  let asked = 0;
+  const { rt, started, crash } = await engine((req, res) => {
+    if (req.url === "/v1/ui/models/install") installs++;
+    else asked++;
+    res.end(installing(installs === 2));
+  });
+  rt.freeBytes = async () => 1024 ** 4;
+  const download = rt.installPackage("p", "/models", "cuda");
+  await vi.waitFor(() => expect(asked).toBeGreaterThan(0));
+  expect(rt.heldByDownload("cpu")).toBe(true);
+  crash(0);
+  await expect(download).resolves.toBe(true);
+  expect(started).toEqual(["cuda", "cpu"]);
+});
+
+describe("two models folders at once", () => {
+  it("doesn't stop the first one's render or load under it", async () => {
+    const { rt, started, stopped } = await engine((_req, res) => void setTimeout(() => res.end("{}"), 100));
+    await Promise.all([rt.runTask({ model: "m" }, "/a", "cpu"), rt.ensureRunning("/b", "cpu")]);
+    await Promise.all([
+      rt.loadModel({ id: "m", path: "/m", family: "f", task: "tts" }, "/c", "cpu"),
+      rt.ensureRunning("/d", "cpu"),
+    ]);
+    expect(started.length).toBe(3); // /b was asked for during the render, and waits for the next request
+    expect(stopped).not.toContain("busy");
+  });
+
+  it("downloads only to its own", async () => {
+    const roots: unknown[] = [];
+    let rendering = true;
+    const { rt } = await engine((req, res) => {
+      if (req.url === "/v1/ui/models/install") roots.push((rt as unknown as { running: { modelsRoot: string } }).running.modelsRoot);
+      if (req.url !== "/v1/tasks/run") return void res.end(installing(true));
+      setTimeout(() => ((rendering = false), res.end("{}")), 300);
+    });
+    rt.freeBytes = async () => 1024 ** 4;
+    const render = rt.runTask({ model: "m" }, "/a", "cpu");
+    await vi.waitFor(() => expect(rt.rendering).toBe(true));
+    const said: string[] = [];
+    await rt.installPackage("p", "/b", "cpu", (_f, message) => said.push(message));
+    await render;
+    expect([roots, rendering, said[0]]).toEqual([["/b"], false, "Waiting for a render to finish"]);
+  });
 });
 
 it("two requests after a crash start one process", async () => {

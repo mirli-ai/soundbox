@@ -229,7 +229,7 @@ const EIGHT_BIT: SfxCategory = {
       {
         question: "What hardware do I need?",
         answer:
-          "An NVIDIA card with 4 GB of video memory is enough for the default model. The examples made with ACE-Step 1.5 XL Turbo need about 14 GB. CPU-only is supported, but each generation then takes minutes. That is fine for a few short 8-bit blips and slow for anything longer.",
+          "An NVIDIA card with 4 GB of video memory is enough for the default model. The examples made with ACE-Step 1.5 XL Turbo need about 14 GB. Apple silicon uses Metal, and AMD and Intel cards can use Vulkan if you turn it on. CPU-only is supported, but each generation then takes minutes. That is fine for a few short 8-bit blips and slow for anything longer.",
       },
       {
         question: "Can my coding agent generate these for me?",
@@ -649,7 +649,7 @@ const WHOOSH: SfxCategory = {
       {
         question: "What hardware do I need?",
         answer:
-          "An NVIDIA card with 4 GB of video memory is enough for the default model. CPU-only is supported, but each generation then takes minutes. That is fine for a few transition whooshes and slow for a whole edit's worth.",
+          "An NVIDIA card with 4 GB of video memory is enough for the default model. Apple silicon uses Metal, and AMD and Intel cards can use Vulkan if you turn it on. CPU-only is supported, but each generation then takes minutes. That is fine for a few transition whooshes and slow for a whole edit's worth.",
       },
       {
         question: "Can my coding agent generate these for me?",
@@ -747,7 +747,7 @@ const FOOTSTEPS: SfxCategory = {
       {
         question: "What hardware do I need?",
         answer:
-          "An NVIDIA card with 4 GB of video memory is enough for the default model. CPU-only is supported, but each generation then takes minutes. That is fine for a few single steps and slow for a full surface set of eight variations.",
+          "An NVIDIA card with 4 GB of video memory is enough for the default model. Apple silicon uses Metal, and AMD and Intel cards can use Vulkan if you turn it on. CPU-only is supported, but each generation then takes minutes. That is fine for a few single steps and slow for a full surface set of eight variations.",
       },
       {
         question: "Can my coding agent generate these for me?",
@@ -836,7 +836,7 @@ const RETRO_GAME: SfxCategory = {
       },
       {
         question: "What hardware do I need?",
-        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
+        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. Apple silicon uses Metal, and AMD and Intel cards can use Vulkan if you turn it on. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
       },
       {
         question: "Can my coding agent generate these for me?",
@@ -918,7 +918,7 @@ const VIDEO_GAME: SfxCategory = {
       },
       {
         question: "What hardware do I need?",
-        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
+        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. Apple silicon uses Metal, and AMD and Intel cards can use Vulkan if you turn it on. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
       },
       {
         question: "Can my coding agent generate these for me?",
@@ -1000,7 +1000,7 @@ const COIN_PICKUP: SfxCategory = {
       },
       {
         question: "What hardware do I need?",
-        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
+        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. Apple silicon uses Metal, and AMD and Intel cards can use Vulkan if you turn it on. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
       },
       {
         question: "Can my coding agent generate these for me?",
@@ -1098,7 +1098,7 @@ const POWER_UP: SfxCategory = {
       },
       {
         question: "What hardware do I need?",
-        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. The examples made with ACE-Step 1.5 XL Turbo need about 14 GB. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
+        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. The example made with ACE-Step 1.5 XL Turbo needs about 14 GB. Apple silicon uses Metal, and AMD and Intel cards can use Vulkan if you turn it on. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
       },
       {
         question: "Can my coding agent generate these for me?",
@@ -1208,7 +1208,7 @@ const GAME_OVER: SfxCategory = {
       },
       {
         question: "What hardware do I need?",
-        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. The examples made with ACE-Step 1.5 XL Turbo need about 14 GB. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
+        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. The example made with ACE-Step 1.5 XL Turbo needs about 14 GB. Apple silicon uses Metal, and AMD and Intel cards can use Vulkan if you turn it on. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
       },
       {
         question: "Can my coding agent generate these for me?",
@@ -1290,7 +1290,7 @@ const LASER: SfxCategory = {
       },
       {
         question: "What hardware do I need?",
-        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
+        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. Apple silicon uses Metal, and AMD and Intel cards can use Vulkan if you turn it on. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
       },
       {
         question: "Can my coding agent generate these for me?",
@@ -1387,7 +1387,7 @@ const MAGIC: SfxCategory = {
       },
       {
         question: "What hardware do I need?",
-        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. The examples made with ACE-Step 1.5 XL Turbo need about 14 GB. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
+        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. The example made with ACE-Step 1.5 XL Turbo needs about 14 GB. Apple silicon uses Metal, and AMD and Intel cards can use Vulkan if you turn it on. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
       },
       {
         question: "Can my coding agent generate these for me?",
@@ -1469,7 +1469,7 @@ const WEAPON: SfxCategory = {
       },
       {
         question: "What hardware do I need?",
-        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
+        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. Apple silicon uses Metal, and AMD and Intel cards can use Vulkan if you turn it on. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
       },
       {
         question: "Can my coding agent generate these for me?",
@@ -1551,7 +1551,7 @@ const EXPLOSION: SfxCategory = {
       },
       {
         question: "What hardware do I need?",
-        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
+        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. Apple silicon uses Metal, and AMD and Intel cards can use Vulkan if you turn it on. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
       },
       {
         question: "Can my coding agent generate these for me?",
@@ -1633,7 +1633,7 @@ const IMPACT: SfxCategory = {
       },
       {
         question: "What hardware do I need?",
-        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
+        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. Apple silicon uses Metal, and AMD and Intel cards can use Vulkan if you turn it on. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
       },
       {
         question: "Can my coding agent generate these for me?",
@@ -1731,7 +1731,7 @@ const HORROR: SfxCategory = {
       },
       {
         question: "What hardware do I need?",
-        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. The examples made with ACE-Step 1.5 XL Turbo need about 14 GB. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
+        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. The example made with ACE-Step 1.5 XL Turbo needs about 14 GB. Apple silicon uses Metal, and AMD and Intel cards can use Vulkan if you turn it on. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
       },
       {
         question: "Can my coding agent generate these for me?",
@@ -1837,7 +1837,7 @@ const SCI_FI: SfxCategory = {
       },
       {
         question: "What hardware do I need?",
-        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. The examples made with ACE-Step 1.5 XL Turbo need about 14 GB. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
+        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. The example made with ACE-Step 1.5 XL Turbo needs about 14 GB. Apple silicon uses Metal, and AMD and Intel cards can use Vulkan if you turn it on. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
       },
       {
         question: "Can my coding agent generate these for me?",
@@ -1941,7 +1941,7 @@ const CINEMATIC: SfxCategory = {
       },
       {
         question: "What hardware do I need?",
-        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. The example made with ACE-Step 1.5 Turbo needs 8 GB. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
+        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. The example made with ACE-Step 1.5 Turbo needs 8 GB. Apple silicon uses Metal, and AMD and Intel cards can use Vulkan if you turn it on. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
       },
       {
         question: "Can my coding agent generate these for me?",
@@ -2023,7 +2023,7 @@ const GLITCH: SfxCategory = {
       },
       {
         question: "What hardware do I need?",
-        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
+        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. Apple silicon uses Metal, and AMD and Intel cards can use Vulkan if you turn it on. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
       },
       {
         question: "Can my coding agent generate these for me?",
@@ -2105,7 +2105,7 @@ const CROWD: SfxCategory = {
       },
       {
         question: "What hardware do I need?",
-        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
+        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. Apple silicon uses Metal, and AMD and Intel cards can use Vulkan if you turn it on. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
       },
       {
         question: "Can my coding agent generate these for me?",
@@ -2187,7 +2187,7 @@ const RAIN: SfxCategory = {
       },
       {
         question: "What hardware do I need?",
-        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
+        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. Apple silicon uses Metal, and AMD and Intel cards can use Vulkan if you turn it on. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
       },
       {
         question: "Can my coding agent generate these for me?",
@@ -2269,7 +2269,7 @@ const THUNDER: SfxCategory = {
       },
       {
         question: "What hardware do I need?",
-        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
+        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. Apple silicon uses Metal, and AMD and Intel cards can use Vulkan if you turn it on. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
       },
       {
         question: "Can my coding agent generate these for me?",
@@ -2351,7 +2351,7 @@ const WIND: SfxCategory = {
       },
       {
         question: "What hardware do I need?",
-        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
+        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. Apple silicon uses Metal, and AMD and Intel cards can use Vulkan if you turn it on. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
       },
       {
         question: "Can my coding agent generate these for me?",
@@ -2433,7 +2433,7 @@ const WATER: SfxCategory = {
       },
       {
         question: "What hardware do I need?",
-        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
+        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. Apple silicon uses Metal, and AMD and Intel cards can use Vulkan if you turn it on. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
       },
       {
         question: "Can my coding agent generate these for me?",
@@ -2515,7 +2515,7 @@ const FIRE: SfxCategory = {
       },
       {
         question: "What hardware do I need?",
-        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
+        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. Apple silicon uses Metal, and AMD and Intel cards can use Vulkan if you turn it on. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
       },
       {
         question: "Can my coding agent generate these for me?",
@@ -2597,7 +2597,7 @@ const ANIMAL: SfxCategory = {
       },
       {
         question: "What hardware do I need?",
-        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
+        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. Apple silicon uses Metal, and AMD and Intel cards can use Vulkan if you turn it on. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
       },
       {
         question: "Can my coding agent generate these for me?",
@@ -2696,7 +2696,7 @@ const AMBIENCE: SfxCategory = {
       },
       {
         question: "What hardware do I need?",
-        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. The examples made with ACE-Step 1.5 XL Turbo need about 14 GB. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
+        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. The example made with ACE-Step 1.5 XL Turbo needs about 14 GB. Apple silicon uses Metal, and AMD and Intel cards can use Vulkan if you turn it on. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
       },
       {
         question: "Can my coding agent generate these for me?",
@@ -2778,7 +2778,7 @@ const DOOR: SfxCategory = {
       },
       {
         question: "What hardware do I need?",
-        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
+        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. Apple silicon uses Metal, and AMD and Intel cards can use Vulkan if you turn it on. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
       },
       {
         question: "Can my coding agent generate these for me?",
@@ -2860,7 +2860,7 @@ const UI: SfxCategory = {
       },
       {
         question: "What hardware do I need?",
-        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
+        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. Apple silicon uses Metal, and AMD and Intel cards can use Vulkan if you turn it on. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
       },
       {
         question: "Can my coding agent generate these for me?",
@@ -2942,7 +2942,7 @@ const NOTIFICATION: SfxCategory = {
       },
       {
         question: "What hardware do I need?",
-        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
+        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. Apple silicon uses Metal, and AMD and Intel cards can use Vulkan if you turn it on. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
       },
       {
         question: "Can my coding agent generate these for me?",
@@ -3024,7 +3024,7 @@ const TRANSITION: SfxCategory = {
       },
       {
         question: "What hardware do I need?",
-        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
+        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. Apple silicon uses Metal, and AMD and Intel cards can use Vulkan if you turn it on. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
       },
       {
         question: "Can my coding agent generate these for me?",
@@ -3114,7 +3114,7 @@ const MACHINERY: SfxCategory = {
       },
       {
         question: "What hardware do I need?",
-        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
+        answer: "An NVIDIA card with 4 GB of video memory is enough for the default model. Apple silicon uses Metal, and AMD and Intel cards can use Vulkan if you turn it on. CPU-only is supported, but each generation then takes minutes. That is fine for a few short clips and slow for a large batch.",
       },
       {
         question: "Can my coding agent generate these for me?",

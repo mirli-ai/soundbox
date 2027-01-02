@@ -3,7 +3,7 @@
  * switching only to a version that starts, keeping the one it replaced, and
  * going back to it. Real files in a scratch data directory; GitHub is a
  * stubbed fetch. The "binary" is this Node executable, which exits 0 for
- * --version like a real audiocpp_cli does. It is linked or called, as copying
+ * --version like a real audiocpp_cli does. It is copied once at most, as doing
  * it for every folder took seconds on a slow disk.
  */
 
@@ -12,7 +12,7 @@ import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   BINARY_NAME,
@@ -26,6 +26,16 @@ import {
   verifyRuntime,
 } from "../src/models/audiocppBinary.js";
 import { Config, setConfig } from "../src/config.js";
+
+// Windows links only to a file the user owns, which an installed Node isn't.
+let programs: string;
+let program: string;
+beforeAll(async () => {
+  programs = await mkdtemp(join(tmpdir(), "mirli-rt-program-"));
+  program = join(programs, "node.exe");
+  if (process.platform === "win32") await copyFile(process.execPath, program);
+}, 60_000);
+afterAll(() => rm(programs, { recursive: true, force: true, maxRetries: 5 }));
 
 let data: string;
 let root: string;
@@ -52,7 +62,7 @@ async function version(name: string, works: boolean, mtime?: Date): Promise<stri
   await mkdir(dir, { recursive: true });
   const bin = join(dir, BINARY_NAME);
   if (works) {
-    if (process.platform === "win32") await link(process.execPath, bin).catch(() => copyFile(process.execPath, bin));
+    if (process.platform === "win32") await link(program, bin);
     else await writeFile(bin, `#!/bin/sh\nexec "${process.execPath}" "$@"\n`, { mode: 0o755 });
   } else {
     await writeFile(bin, "not a program");

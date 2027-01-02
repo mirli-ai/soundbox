@@ -189,13 +189,14 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
   const modelsReady = !listCategory || Boolean(models);
   const { data, isLoading, isError, error, hasMore, loadingMore, moreFailed, loadMore, pages, onNear } = useSoundList(query, modelsReady, place);
 
-  const row = useRef<RowPlace>(undefined);
+  const listKey = JSON.stringify(query);
+  // With the list it is in: a place in another list means nothing in this one.
+  const row = useRef(place && { list: JSON.stringify(place.query), row: place.row });
   const leave = useEffectEvent(() => {
-    places.set(entry, { filters: { kind: kindFilter, q, tag, modelId, favoritesOnly, agentsOnly }, query, pages, row: row.current ?? place?.row });
+    places.set(entry, { filters: { kind: kindFilter, q, tag, modelId, favoritesOnly, agentsOnly }, query, pages, row: row.current?.list === listKey ? row.current.row : undefined });
   });
   useEffect(() => () => leave(), []);
   // Only for the list as it was left: a search made since starts at its top.
-  const listKey = JSON.stringify(query);
   const [back, setBack] = useState(place?.row && { list: JSON.stringify(place.query), row: place.row });
   const listed = Boolean(data?.items.length);
   useEffect(() => {
@@ -573,7 +574,7 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
             rowHeight={73}
             onEnd={hasMore && !loadingMore && !moreFailed ? loadMore : undefined}
             start={back?.list === listKey ? back.row : undefined}
-            onPlace={(now) => void (row.current = now)}
+            onPlace={(now) => void (row.current = { list: listKey, row: now })}
             onNear={onNear}
           >
           {(sound, i) => (
