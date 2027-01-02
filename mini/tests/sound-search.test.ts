@@ -100,3 +100,15 @@ it("marks sounds that only have the search inside another word", () => {
   expect(chest.every(Boolean)).toBe(true);
   expect(loose("door slam")[0]).toBe(false);
 });
+
+it("puts what a sound is before words that happen to be in it", () => {
+  const first = (query: string, n = 20) => searchLibrary(INDEX, queryWords(query)).slice(0, n);
+  expect(first("doors").every((h) => h.sub === "doors" || /^(\w+ ){0,2}doors?\b/i.test(h.title))).toBe(true);
+  expect(first("step").every((h) => h.sub === "footsteps")).toBe(true);
+  expect(first("rain").every((h) => h.sub === "rain" || /^(\w+ ){0,2}rain\b/i.test(h.title))).toBe(true);
+  expect(first("cat", 3).every((h) => /^cat\b/i.test(h.title))).toBe(true);
+  expect(first("art", 3).some((h) => h.sub === "farts")).toBe(false);
+  expect(first("oat", 3).some((h) => h.sub === "boats")).toBe(false);
+  // A word in the variant counts for less: this one is about rain, not wind.
+  expect(first("heavy rain")[0].sub).toBe("rain");
+});
