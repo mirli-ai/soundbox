@@ -57,6 +57,7 @@ to follow [Semantic Versioning](https://semver.org/).
 - **+** on the studio timeline opens your library: search for a sound and it goes in at the playhead, from the keyboard too. Import, generate and voice line are below the list.
 - The website's home page shows Mirli's GitHub stars and the systems it runs on.
 - Draw a cover on demand in WebGPU browsers with Chitra Tiny. The first use loads about 833 MB.
+- The studio's **Export** asks for WAV, MP3 or OGG, and then shows the file and its folder, with **Show file** and **Download**.
 
 - Browse all 135 sound effect collections in Mirli Web. Use a library prompt with Stable Audio on WebGPU.
 

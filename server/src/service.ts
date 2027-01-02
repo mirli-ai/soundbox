@@ -1519,21 +1519,44 @@ export class MirliService {
   /**
    * Mix a story down to the library. With `mastering`, the mix is mastered
    * too and both are kept: the master first, with the mix as its `parent_id`
-   * so the two can be compared.
+   * so the two can be compared. With `file`, the first of them is written out
+   * in that format as well.
    */
-  submitStoryExport(storyId: string, mastering: MasterSettings | null = null): Job {
+  submitStoryExport(
+    storyId: string,
+    mastering: MasterSettings | null = null,
+    file: "wav" | "mp3" | "ogg" | "opus" | null = null,
+  ): Job {
     if (this.db.getStory(storyId) === null) {
       throw new ModelError("Story not found.");
     }
-    const request = { story_id: storyId, ...(mastering ? { mastering } : {}) };
+    const request = { story_id: storyId, ...(mastering ? { mastering } : {}), ...(file ? { file } : {}) };
     return this.jobs.submit("export", request, async (handle) => {
+      /** The sound is in the library by now, so a file that can't be written
+       *  is reported beside it rather than failing the job. */
+      const written = async (sound: Sound | null) => {
+        if (file === null || sound === null) return {};
+        handle.progress(0.95, "Writing the file", "encoding");
+        const { exportSounds } = await import("./soundExport/index.js");
+        try {
+          return {
+            file: await exportSounds(this, [sound.id], {
+              format: file, sample_rate: 48_000, bit_depth: 24, channels: "source",
+              // As mixed: 0 only stops the resampling from clipping it.
+              peak_db: 0, naming: "{name}", name_case: "keep", name: "story",
+            }),
+          };
+        } catch (exc) {
+          return { file_error: exc instanceof Error ? exc.message : String(exc) };
+        }
+      };
       const sound = this.exportStory(storyId, handle);
       if (sound === null || mastering === null) {
-        return { sounds: sound ? [sound.id] : [], story_id: storyId };
+        return { sounds: sound ? [sound.id] : [], story_id: storyId, ...(await written(sound)) };
       }
       try {
         const master = await this.masterSound(sound, mastering, handle);
-        return { sounds: [master.id, sound.id], story_id: storyId };
+        return { sounds: [master.id, sound.id], story_id: storyId, ...(await written(master)) };
       } catch (exc) {
         // A mastered export is both sounds or neither: a failed or cancelled
         // one must not leave a mix behind that nothing reports.
