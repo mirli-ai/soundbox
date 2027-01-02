@@ -1982,7 +1982,7 @@ const cancelled = new Set<string>();
  * start them stream progress and act on completion, so they still need a real
  * job to follow. `finish` runs at the end and returns the job's result.
  */
-function startMockJob(
+export function startMockJob(
   kind: Job["kind"],
   finish: () => { sounds: string[]; [key: string]: unknown },
   request: unknown = {},

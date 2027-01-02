@@ -39,6 +39,7 @@ import {
 } from "@/components/library-shelves";
 import { useGenerateSession } from "@/hooks/use-generate-session";
 import { focusPrompt } from "@/lib/focus-prompt";
+import type { BatchState } from "@/routes/batch";
 import { prefillFromSound, usePrefillStore } from "@/lib/generate-store";
 import { usePlayerStore } from "@/lib/player-store";
 import { useHiddenStore } from "@/lib/undo";
@@ -60,7 +61,8 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
   const t = useText(libraryText).page;
   const sets = useText(libraryText).sets;
   const shared = useText(sharedText);
-  const browser = useCan().browser_only;
+  const can = useCan();
+  const browser = can.browser_only;
   const Source = useContext(LibrarySource);
   const navigate = useNavigate();
   const setPrefill = usePrefillStore((s) => s.setPrefill);
@@ -375,6 +377,11 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
               </Button>
             </>
           )}
+          {!browser && !selected && can.filesystem && (
+            <Button variant="outline" size="sm" className="h-9" asChild>
+              <Link to="/library/batch">{t.batch}</Link>
+            </Button>
+          )}
           {exporting && <SoundExportDialog sounds={exporting} onClose={() => setExporting(null)} />}
           {addingToSet && selected && (
             <AddToSetDialog sounds={[...selected.values()]} onClose={() => setAddingToSet(false)} onDone={() => setSelected(null)} />
@@ -396,6 +403,14 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
           <Button variant="outline" size="sm" disabled={!selected.size} onClick={() => setExporting([...selected.values()])}>
             <DownloadIcon />
             {t.export}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!selected.size}
+            onClick={() => navigate("/library/batch", { state: { sound_ids: [...selected.keys()] } satisfies BatchState })}
+          >
+            {t.batch}
           </Button>
           <Button variant="ghost" size="sm" onClick={() => setSelected(null)}>
             {t.doneSelecting}

@@ -175,7 +175,7 @@ const NAV_SAMPLES: NavItem[] = [
     hue: "studio",
     match: /^\/(tools|calls)(\/|$)/,
   },
-  { to: "/library", label: "library", icon: LibraryIcon, end: true, match: /^\/library(\/sets(\/|$)|\/?$)/, hue: "sfx" },
+  { to: "/library", label: "library", icon: LibraryIcon, end: true, match: /^\/library(\/(sets|batch)(\/|$)|\/?$)/, hue: "sfx" },
 ];
 
 /** The way back to the dashboard in the desktop app. A browser has the logo

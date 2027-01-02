@@ -294,6 +294,23 @@ export const MCP_TOOLS: McpToolDoc[] = [
     args: [],
   },
   {
+    name: "mirli.batch_sounds",
+    title: "Change many sounds at once",
+    blurb:
+      "Repairs, trims, levels, converts or splits many library sounds, or the audio files in a folder, in one job. Reports each file, and the originals stay as they are.",
+    group: "sounds",
+    args: [
+      { name: "sound_ids", type: "string[]", note: "Required without folder." },
+      { name: "folder", type: "string", note: "Absolute path. Folders inside it are not read." },
+      { name: "repair", type: "boolean", note: "Clicks and clipped peaks." },
+      { name: "trim", type: "boolean", note: "Silence at the start and end." },
+      { name: "loudness_lufs", type: "number", note: "-40 to -5." },
+      { name: "split", type: "boolean", note: "Into stems. Not with the three above." },
+      { name: "stems", type: "string[]", note: "With split: which to keep." },
+      { name: "preset", type: "string", note: "Write files with this export preset, rather than new library sounds." },
+    ],
+  },
+  {
     name: "mirli.export_sounds",
     title: "Export sounds with a preset",
     blurb:

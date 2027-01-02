@@ -9,6 +9,7 @@ import { sharedPublicFiles } from "./plugins/shared-public";
 import { notFoundPage } from "./plugins/not-found";
 import { devMarkdownVersions, writeCrawlerFiles } from "./plugins/crawlers";
 import { writeSitemap } from "./plugins/sitemap";
+import { trimPreloads } from "./plugins/preloads";
 import { sfxSampleFacts } from "./plugins/sfx-sample-facts";
 import { developerFacts } from "./plugins/developer-facts";
 
@@ -207,6 +208,7 @@ export default defineConfig({
     // with `content` (see isPublished in content/sfx/types.ts). This keeps
     // the hub itself and the other static routes in the default set.
     includeAllRoutes: false,
+    onPageRendered: (_path, html) => trimPreloads(html),
     // Runs once every page is on disk, so the sitemap is exactly what was
     // prerendered. See plugins/sitemap.ts.
     onFinished(dir) {

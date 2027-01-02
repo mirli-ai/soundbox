@@ -17,7 +17,7 @@ The job endpoints return this object:
 | Field | Type | Description |
 |---|---|---|
 | `id` | string | The job's id |
-| `kind` | string | `generate`, `download`, `separate`, `speak`, `convert`, `segment`, `export`, `master`, `clean`, `selftest`, `design` or `transcribe` |
+| `kind` | string | `generate`, `download`, `separate`, `speak`, `convert`, `segment`, `export`, `master`, `clean`, `selftest`, `design`, `batch` or `transcribe` |
 | `status` | string | `queued`, `running`, `done`, `error` or `cancelled`. The last three are terminal |
 | `phase` | string | `queued`, `installing`, `loading`, `downloading`, `generating`, `encoding` or `done` |
 | `progress` | number | 0 to 1 |
@@ -25,7 +25,7 @@ The job endpoints return this object:
 | `error` | string or null | The error message when `status` is `error` |
 | `failure` | object or null | Set with `error`: a [failure object](./API-ERRORS.md#failure-object) |
 | `request` | object | The request body as the server stored it. A generation's `session_id` is the resolved session |
-| `result` | object or null | `null` until done. A `generate` or `separate` job gives `{ "sounds": [...] }`, the new sound ids; a generation with `separate` also gives `sources`, the mixes the stems came from |
+| `result` | object or null | `null` until done, except for a [`batch`](./API-SOUNDS.md#batch), which fills its result in as it goes. A `generate` or `separate` job gives `{ "sounds": [...] }`, the new sound ids; a generation with `separate` also gives `sources`, the mixes the stems came from |
 | `created_at` | string | ISO 8601 time it was queued |
 | `started_at`, `finished_at` | string or null | ISO 8601 times it started and reached a terminal status |
 | `queue_position` | integer or null | 1-based position among the queued jobs, oldest first. `null` once running or finished |
