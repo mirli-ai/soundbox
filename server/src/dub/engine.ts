@@ -19,6 +19,7 @@ import type { JobHandle } from "../models/audiocpp.js";
 import type { MirliService } from "../service.js";
 import type { TimedWord } from "./lines.js";
 import { inputLanguage, outputLanguage } from "./languages.js";
+import { alignable, isSilent } from "./pieces.js";
 import { translateWith } from "./translate.js";
 
 export interface Clip {
@@ -210,13 +211,38 @@ export class LocalDubEngine implements DubEngine {
     return { text: out.text.trim(), language: out.language };
   }
 
+  /**
+   * The words of `clip` with their times. A long clip is listened to again in
+   * pieces the aligner has the memory for: what it times is what each piece
+   * says, which can differ a little from `text` (`timeText` matches the two).
+   */
   async align(clip: Clip, text: string, language: string, report: Report): Promise<TimedWord[]> {
+    const { audio, sampleRate } = clip;
+    const spans = alignable(audio, sampleRate);
+    const pieces: { start_s: number; clip: Clip; text: string }[] = [];
+    for (const [i, { start_s, end_s }] of spans.entries()) {
+      if (spans.length === 1) {
+        pieces.push({ start_s, clip, text });
+        break;
+      }
+      const part = audio.map((ch) => ch.slice(Math.round(start_s * sampleRate), Math.round(end_s * sampleRate)));
+      if (isSilent(part, sampleRate)) continue;
+      const piece = { audio: part, sampleRate };
+      const said = await this.transcribe(piece, language, within(report, (0.5 * i) / spans.length, 0.5 / spans.length));
+      if (/[\p{L}\p{N}]/u.test(said.text)) pieces.push({ start_s, clip: piece, text: said.text });
+    }
+    if (!pieces.length) throw new ModelError("The words couldn't be timed.");
     const { model } = await this.modelFor("aligner");
     // It runs as its own process, so free the GPU for it first.
     await this.svc.models.unload();
-    return await this.asFile(clip, 16_000, true, (path) =>
-      model.align!(path, text, inputLanguage(language)!.name, report),
-    );
+    const words: TimedWord[] = [];
+    for (const [i, piece] of pieces.entries()) {
+      const timed = await this.asFile(piece.clip, 16_000, true, (path) =>
+        model.align!(path, piece.text, inputLanguage(language)!.name, within(report, 0.5 + (0.5 * i) / pieces.length, 0.5 / pieces.length)),
+      );
+      words.push(...timed.map((w) => ({ ...w, start_s: piece.start_s + w.start_s, end_s: piece.start_s + w.end_s })));
+    }
+    return words;
   }
 
   async translate(tasks: readonly TranslationTask[], onLine: (i: number, text: string) => void, wanted: (i: number) => boolean) {
