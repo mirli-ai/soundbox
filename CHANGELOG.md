@@ -102,13 +102,12 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- A model download that restarts because the engine was stopped, by a cancelled render, a crash or a new **Compute device**, no longer leaves its partial files on the disk. It starts again from the beginning.
 - Two requests arriving just after an engine crash no longer start two engines, one of which kept its graphics memory.
 - On a phone, the Library no longer slides off the screen while a sound is being made, so **Cancel** stays in reach. Its filters are behind one **Filters** button.
 - Vevo2 is no longer picked to read text with no voice chosen. It needs a voice recording to copy.
 - On the website, going back from a sound's page keeps your search, and searching the sound library for "shot" no longer lists every one-shot group.
 - Cancelling a read before it starts no longer leaves an empty session in the library.
-- **Settings > Performance > Compute device** works. Models ran on the graphics card whatever you chose. If you set it to CPU before, it now applies. When the graphics card runs out of memory, the card offers **Use the processor**.
+- **Settings > Performance > Compute device** works. Models ran on the graphics card whatever you chose. If you set it to CPU before, it now applies. A change made during a model download takes effect when the download finishes. When the graphics card runs out of memory, the card offers **Use the processor**.
 - Speech to text from ElevenLabs' Python SDK no longer fails with `entity_detection is not supported`.
 - New sounds no longer land on a muted track in the studio.
 - Searching the website's sound effects lists matching sounds first, and a collection only when its name fits the search. Sounds named for what you searched come first, so "doors" opens with doors, not a stairwell.

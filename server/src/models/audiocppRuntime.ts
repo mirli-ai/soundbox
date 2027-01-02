@@ -33,7 +33,7 @@
 
 import { type ChildProcessByStdio, spawn } from "node:child_process";
 import { constants as fsConstants } from "node:fs";
-import { access, readdir, rm, stat } from "node:fs/promises";
+import { access, readdir, stat } from "node:fs/promises";
 import { createServer } from "node:net";
 import { dirname, join } from "node:path";
 import type { Readable } from "node:stream";
@@ -247,15 +247,11 @@ export class AudioCppRuntime {
   /** Renders and reads the running process is working on. While there are any
    *  it is neither stopped as idle nor replaced. */
   private working = 0;
-  /** Downloads it is working on. They only keep it from being stopped as idle:
-   *  one goes on in the process that replaces it. */
+  /** Downloads it is working on. They die with it and start again from the
+   *  beginning, so it isn't replaced during one either. */
   private installing = 0;
-  /** The partial folders known to belong to each download not seen to finish.
-   *  A process that is killed leaves its own behind. */
-  private partial = new Map<string, Set<string>>();
-  /** How long a partial folder must hold still before it is removed. Replaced
-   *  by tests. */
-  partialStillMs = 5_000;
+  /** Models being loaded. */
+  private loading = 0;
   /** Set by `binaryChanged()`: the running process is an older binary. */
   private stale = false;
 
@@ -273,7 +269,7 @@ export class AudioCppRuntime {
 
   /**
    * The runtime was updated (or rolled back). Unlike `reconfigure()` this does
-   * not stop the server on the spot: a render in progress finishes on the old
+   * not stop the server on the spot: work in progress finishes on the old
    * binary, and the next request starts the new one. Resident models reload
    * themselves there, the same as after an idle stop.
    */
@@ -319,9 +315,10 @@ export class AudioCppRuntime {
     modelsRoot: string,
     backend: string | null,
   ): Promise<RunningServer | null> {
-    // Model status asks for a server too, and must not end a render under way.
-    if (this.running && this.working > 0) return this.running;
+    // Model status asks for a server too, and must not end a render or a
+    // download under way. A changed device waits for them.
     const current = this.running;
+    if (current && (this.working > 0 || (this.installing > 0 && current.modelsRoot === modelsRoot))) return current;
     // Set before anything is awaited, so that two callers never start two.
     if (!this.starting && (this.stale || current?.modelsRoot !== modelsRoot || current.backend !== backend)) {
       this.starting = this.replace(modelsRoot, backend).finally(() => {
@@ -329,6 +326,8 @@ export class AudioCppRuntime {
       });
     }
     const server = this.starting ? await this.starting : current;
+    // Someone else's start, for another models folder.
+    if (server && server.modelsRoot !== modelsRoot) return await this.ensureServer(modelsRoot, backend);
     this.lastUsed = Date.now();
     return server;
   }
@@ -338,7 +337,6 @@ export class AudioCppRuntime {
   private async replace(modelsRoot: string, backend: string | null): Promise<RunningServer | null> {
     this.stale = false;
     await this.stop();
-    void this.removePartial();
     const cap = await this.capability();
     if (!cap.available || cap.serverPath === null) {
       this.unavailable = cap.reason;
@@ -358,31 +356,6 @@ export class AudioCppRuntime {
     }
   }
 
-  /**
-   * Remove what downloads left behind when their process was killed.
-   *
-   * Not through audio.cpp's `clean-partial`, which removes every partial folder
-   * of a model. Another audio.cpp can share the models folder and be
-   * downloading to one of them. Only folders known to be ours go, and not
-   * while they change: then the killed process is not gone yet.
-   */
-  private async removePartial(): Promise<void> {
-    const left = [...this.partial].flatMap(([id, paths]) => [...paths].map((path) => ({ id, path })));
-    await Promise.all(
-      left.map(async ({ id, path }) => {
-        try {
-          const before = await folderState(path);
-          await new Promise((r) => setTimeout(r, this.partialStillMs).unref());
-          if (before !== null && before !== (await folderState(path))) return;
-          await rm(path, { recursive: true, force: true });
-          this.partial.get(id)?.delete(path);
-        } catch (exc) {
-          log(`could not remove the partial download ${path}: ${String(exc)}`);
-        }
-      }),
-    );
-  }
-
   /** How a process ended. Its connections drop before that is reported. */
   private async waitForExit(server: RunningServer): Promise<RunningServer["exited"]> {
     const until = Date.now() + this.exitWaitMs;
@@ -391,8 +364,10 @@ export class AudioCppRuntime {
   }
 
   /** The error for a process that stopped answering in the middle of a
-   *  request. One that is alive but silent is stopped, unless it has other work. */
-  private async lostContact(server: RunningServer, exc: unknown): Promise<LostConnection> {
+   *  request. One that is alive but silent is stopped, unless it has other
+   *  work. `counted`: whether the request is still in `working`, which a
+   *  listener that leaves during the wait ends. */
+  private async lostContact(server: RunningServer, exc: unknown, counted: () => boolean): Promise<LostConnection> {
     const end = await this.waitForExit(server);
     const how = end ? `exited with ${end.signal ? `signal ${end.signal}` : `code ${end.code}`}` : "stopped answering";
     const error = new LostConnection(
@@ -400,7 +375,8 @@ export class AudioCppRuntime {
         .join("\n")
         .trim(),
     );
-    if (!end && this.running === server && this.working <= 1) await this.stop();
+    const others = this.working - (counted() ? 1 : 0) + this.installing + this.loading;
+    if (!end && this.running === server && others === 0) await this.stop();
     return error;
   }
 
@@ -583,13 +559,11 @@ export class AudioCppRuntime {
   ): Promise<boolean> {
     const server = await this.ensureServer(modelsRoot, backend);
     if (server === null) return false;
-    const before = await partialFolders(modelsRoot);
-    await this.send(server, "/v1/ui/models/install", { method: "POST", body: { id: packageId } });
-
     this.installing++;
     try {
+      const before = await partialFolders(modelsRoot);
+      await this.send(server, "/v1/ui/models/install", { method: "POST", body: { id: packageId } });
       await this.pollInstall(server, before, packageId, modelsRoot, backend, progress, signal);
-      this.partial.delete(packageId);
     } catch (exc) {
       // Whatever went wrong — the user cancelled (the progress callback throws
       // CancelledJob), the runtime failed, the poll died — an install still
@@ -615,9 +589,6 @@ export class AudioCppRuntime {
     const rate = new TransferRate();
     let spaceChecked = false;
     let moves = 0;
-    let folderSeen = false;
-    const ours = this.partial.get(packageId) ?? new Set<string>();
-    this.partial.set(packageId, ours);
     for (;;) {
       if (signal?.aborted) throw new ModelError("Download cancelled");
 
@@ -630,8 +601,12 @@ export class AudioCppRuntime {
         if (server !== on) {
           // A new process knows nothing of the download, so ask it again.
           if (++moves > MAX_INSTALL_MOVES) throw new ModelError(`audio.cpp kept stopping while it downloaded ${packageId}.`);
-          before = await partialFolders(modelsRoot);
-          folderSeen = false;
+          // Not removed: another audio.cpp can share the models folder, and
+          // nothing tells its downloads from what ours left.
+          const now = await partialFolders(modelsRoot);
+          const left = [...now].filter((path) => !before.has(path));
+          if (left.length) log(`audio.cpp stopped while it downloaded ${packageId}, and may have left: ${left.join(", ")}`);
+          before = now;
           await this.send(server, "/v1/ui/models/install", { method: "POST", body: { id: packageId } });
           on = server;
         }
@@ -645,14 +620,6 @@ export class AudioCppRuntime {
         throw exc;
       }
       if (status === null) throw new ModelError("audio.cpp stopped reporting install status");
-
-      // Once bytes arrive its folder exists, so a single new one is this
-      // download's. With two, one may be another program's: claim neither.
-      if (!folderSeen && status.downloaded_bytes > 0) {
-        const added = [...(await partialFolders(modelsRoot))].filter((path) => !before.has(path));
-        if (added.length === 1) ours.add(added[0]!);
-        folderSeen = true;
-      }
 
       // audio.cpp does the transfer here, so the size is only known once it
       // reports one. The first report that carries a total is the earliest
@@ -754,11 +721,16 @@ export class AudioCppRuntime {
     const server = await this.ensureServer(modelsRoot, backend);
     if (server === null) return false;
     server.stderrTail?.splice(0);
-    await this.send<{ loaded?: boolean }>(server, "/v1/models/load", {
-      method: "POST",
-      body: { ...req, load_options: req.loadOptions, session_options: req.sessionOptions },
-      timeoutMs: LOAD_TIMEOUT_MS,
-    });
+    this.loading++;
+    try {
+      await this.send<{ loaded?: boolean }>(server, "/v1/models/load", {
+        method: "POST",
+        body: { ...req, load_options: req.loadOptions, session_options: req.sessionOptions },
+        timeoutMs: LOAD_TIMEOUT_MS,
+      });
+    } finally {
+      this.loading--;
+    }
     // Recorded against the process that answered, not whichever is current
     // now: if this one was replaced while the load was in flight, the new one
     // must not be credited with a model it never saw.
@@ -767,7 +739,7 @@ export class AudioCppRuntime {
   }
 
   async unloadModel(id: string, modelsRoot: string, backend: string | null): Promise<void> {
-    if (this.running && this.running.backend !== backend && this.working === 0) {
+    if (this.running && this.running.backend !== backend && !this.busy) {
       await this.stop(); // It goes with its process, which the next request replaces.
       return;
     }
@@ -785,16 +757,16 @@ export class AudioCppRuntime {
    * different models folder all replace or end the process, and the next
    * request then reaches a server that answers "unknown model id". This is
    * how a model notices and loads itself again. So does a process on another
-   * `backend`, unless it is rendering: it is then kept, and takes the request.
+   * `backend`, unless it is busy: it is then kept, and takes the request.
    */
   isResident(id: string, backend: string | null): boolean {
     const r = this.running;
-    return r !== null && r.resident.has(id) && (r.backend === backend || this.rendering);
+    return r !== null && r.resident.has(id) && (r.backend === backend || this.busy);
   }
 
-  /** Whether the process is rendering, reading aloud or downloading. */
+  /** Whether the process is rendering, reading aloud, downloading or loading a model. */
   get busy(): boolean {
-    return this.working > 0 || this.installing > 0;
+    return this.working > 0 || this.installing > 0 || this.loading > 0;
   }
 
   get rendering(): boolean {
@@ -879,7 +851,7 @@ export class AudioCppRuntime {
       if (cancelled) throw new CancelledJob();
       if (timedOut) throw new RenderTimeout(`audio.cpp did not finish within ${this.runTimeoutS}s.`);
       if (exc instanceof ModelError) throw exc;
-      const lost = await this.lostContact(server, exc);
+      const lost = await this.lostContact(server, exc, () => true);
       // Cancelled during that wait: nothing should be loaded again for it.
       if (progress?.handle?.cancelled) throw new CancelledJob();
       throw lost;
@@ -948,7 +920,7 @@ export class AudioCppRuntime {
         quietMs: this.runTimeoutS * 1000,
       });
     } catch (exc) {
-      const lost = signal.aborted ? null : await this.lostContact(server, exc);
+      const lost = signal.aborted ? null : await this.lostContact(server, exc, () => counted);
       release();
       if (lost === null || signal.aborted) throw new CancelledJob();
       throw lost;
@@ -994,7 +966,7 @@ export class AudioCppRuntime {
       } catch (exc) {
         if (signal.aborted) throw new CancelledJob();
         if (exc instanceof ModelError) throw exc;
-        const lost = await runtime.lostContact(server, exc);
+        const lost = await runtime.lostContact(server, exc, () => counted);
         if (signal.aborted) throw new CancelledJob();
         throw lost;
       } finally {
@@ -1059,7 +1031,7 @@ export class AudioCppRuntime {
         quietMs: this.runTimeoutS * 1000,
       });
     } catch (exc) {
-      const lost = signal.aborted ? null : await this.lostContact(server, exc);
+      const lost = signal.aborted ? null : await this.lostContact(server, exc, () => counted);
       release();
       if (lost === null || signal.aborted) throw new CancelledJob();
       throw lost;
@@ -1095,7 +1067,7 @@ export class AudioCppRuntime {
       } catch (exc) {
         if (signal.aborted) throw new CancelledJob();
         if (exc instanceof ModelError) throw exc;
-        const lost = await runtime.lostContact(server, exc);
+        const lost = await runtime.lostContact(server, exc, () => counted);
         if (signal.aborted) throw new CancelledJob();
         throw lost;
       } finally {
@@ -1134,17 +1106,6 @@ export class AudioCppRuntime {
 async function partialFolders(root: string): Promise<Set<string>> {
   const entries = await readdir(root, { withFileTypes: true }).catch(() => []);
   return new Set(entries.filter((e) => e.isDirectory() && /^\..+\.\w+$/.test(e.name)).map((e) => join(root, e.name)));
-}
-
-/** What changes while something is written to a folder, or null if it is gone. */
-async function folderState(path: string): Promise<string | null> {
-  const names = await readdir(path, { recursive: true }).catch(() => null);
-  if (names === null) return null;
-  const files = await Promise.all(names.map(async (name) => {
-    const info = await stat(join(path, name)).catch(() => null);
-    return `${name} ${info?.size} ${info?.mtimeMs}`;
-  }));
-  return files.sort().join("\n");
 }
 
 function log(message: string): void {
