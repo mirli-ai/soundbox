@@ -15,6 +15,7 @@ import { HeaderSlot } from "@/components/header-slot";
 import { QueueIndicator } from "@/components/queue-indicator";
 import { SidebarButton } from "@/components/sidebar-peek";
 import { YouButton } from "@/components/you-sheet";
+import { useListenManifest } from "@/lib/listen-queries";
 import { useSound, useTrainedVoices } from "@/lib/queries";
 import { useVariationSet } from "@/lib/variation-sets";
 import { BookCrumb } from "@/components/audiobook/shelf/book-crumb"; // [audiobooks:core]
@@ -86,6 +87,22 @@ function SoundCrumb({ id, similar }: { id: string; similar: boolean }) {
   );
 }
 
+/** A book being listened to: Listen / its title. [audiobooks:listen] */
+function ListenCrumb({ id }: { id: string }) {
+  const t = useText(shellText);
+  const { data } = useListenManifest(id);
+  return (
+    <>
+      <span aria-hidden="true">/</span>
+      <Link to="/listen" className="hover:text-foreground">
+        {t.pages.listen}
+      </Link>
+      <span aria-hidden="true">/</span>
+      <span className="text-foreground max-w-64 truncate font-medium">{data?.book.title ?? "…"}</span>
+    </>
+  );
+}
+
 /** An opened set: Library / Sets / its name. */
 function VariationSetCrumb({ id }: { id: string }) {
   const t = useText(shellText);
@@ -122,6 +139,7 @@ export function Breadcrumb({ className, home }: { className?: string; home?: str
   // tools — and the crumb links to that half of the shelf.
   const builder = /^\/studio\/(script|music)\//.exec(pathname)?.[1] ?? null;
   const bookId = /^\/audiobooks\/([^/]+)$/.exec(pathname)?.[1] ?? null; // [audiobooks:core]
+  const listenId = /^\/listen\/(?!explore$)([^/]+)$/.exec(pathname)?.[1] ?? null; // [audiobooks:listen]
   // A singing voice drills into Singing Voices the same way: the shelf, then
   // the voice's name.
   const setId = /^\/library\/sets\/([^/]+)$/.exec(pathname)?.[1] ?? null;
@@ -144,6 +162,8 @@ export function Breadcrumb({ className, home }: { className?: string; home?: str
         <VariationSetCrumb id={setId} />
       ) : bookId ? ( // [audiobooks:core]
         <BookCrumb id={bookId} />
+      ) : listenId ? ( // [audiobooks:listen]
+        <ListenCrumb id={listenId} />
       ) : singingId !== null ? (
         <>
           <span aria-hidden="true">/</span>

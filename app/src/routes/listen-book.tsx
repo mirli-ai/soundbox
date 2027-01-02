@@ -5,7 +5,7 @@
  */
 
 import { useMemo, useState } from "react";
-import { BookmarkIcon, ChevronRightIcon, HeadphonesIcon, MoreHorizontalIcon, PencilIcon, PlayIcon } from "@/lib/icons";
+import { BookmarkIcon, HeadphonesIcon, MoreHorizontalIcon, PencilIcon, PlayIcon } from "@/lib/icons";
 import { Link, useParams } from "react-router-dom";
 
 import { appIntl, count, useText } from "@/i18n/app";
@@ -130,18 +130,6 @@ export function ListenBookPage() {
 
   return (
     <div className="space-y-10">
-      <nav aria-label={t.breadcrumb} className="text-muted-foreground flex items-center gap-1 text-sm">
-        <Link to="/listen" className="hover:text-foreground">
-          {text.tabs.listen}
-        </Link>
-        {m.book.genres[0] && (
-          <>
-            <ChevronRightIcon className="size-3.5" />
-            <span>{m.book.genres[0]}</span>
-          </>
-        )}
-      </nav>
-
       <div className="flex flex-col gap-6 sm:flex-row">
         <ListenCover book={{ ...m.book }} size="lg" className="w-48 sm:w-56" />
         <div className="min-w-0 flex-1 space-y-3">

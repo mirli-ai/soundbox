@@ -14,6 +14,7 @@ import { count, useText } from "@/i18n/app";
 import { voicesText } from "@/i18n/en/app/voices";
 import { fmt, rich } from "@/i18n/format";
 
+import { PageHeading } from "@/components/page-heading";
 import { LicenseChip } from "@/components/license-badge";
 import { RichPicker } from "@/components/rich-picker";
 import { Button } from "@/components/ui/button";
@@ -165,7 +166,7 @@ export function VoiceDesignPage() {
     <div className="space-y-5">
       <div>
         <BackLink />
-        <h1 className="font-heading mt-2 text-3xl">{t.title}</h1>
+        <PageHeading className="mt-2" title={t.title} />
       </div>
 
       <div className="bg-card border-border max-w-xl space-y-4 rounded-xl border p-5">

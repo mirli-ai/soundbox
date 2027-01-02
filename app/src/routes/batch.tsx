@@ -6,6 +6,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router-do
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 
+import { PageHeading } from "@/components/page-heading";
 import { EmptyState } from "@/components/empty-state";
 import { FolderPickerDialog } from "@/components/folder-picker";
 import { RichPicker } from "@/components/rich-picker";
@@ -39,7 +40,7 @@ export function BatchPage() {
   const job = params.get("job");
   return (
     <div className="max-w-2xl space-y-5">
-      <h1 className="font-heading text-3xl font-semibold tracking-tight">{t.title}</h1>
+      <PageHeading title={t.title} />
       {job ? <Running key={job} id={job} /> : <Setup onStart={(id) => setParams({ job: id }, { replace: true })} />}
     </div>
   );

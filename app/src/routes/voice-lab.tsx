@@ -34,6 +34,7 @@ import {
   UsersRoundIcon,
 } from "@/lib/icons";
 
+import { PageHeading } from "@/components/page-heading";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { SearchInput } from "@/components/search-input";
@@ -657,56 +658,55 @@ export function VoiceLabPage() {
 
   return (
     <div className="@container space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-heading text-2xl font-semibold tracking-tight">{text.voiceLab}</h1>
-          <p className="text-muted-foreground text-sm">
-            {voices.data ? count(text.voices, all.length) : " "}
-          </p>
-        </div>
-        <div className="flex items-center gap-1.5">
-          {/* A voice file from another machine, or a backup — see
-              `voiceExportSchema` on the server for what one holds. */}
-          <input
-            ref={importInput}
-            type="file"
-            accept=".json,application/json"
-            className="hidden"
-            onChange={(e) => {
-              const picked = e.target.files?.[0];
-              e.target.value = "";
-              if (picked) importer.mutate(picked);
-            }}
-          />
-          {SING_ENABLED && (
-            <Button variant="ghost" asChild>
-              <Link to="/voice/singing">{t.singing}</Link>
-            </Button>
-          )}
-          <Button asChild>
-            <Link to="/voice/new">
-              <PlusIcon />
-              {t.newVoice}
-            </Link>
-          </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label={t.moreActions}>
-                <MoreHorizontalIcon />
+      <PageHeading
+        title={text.voiceLab}
+        actions={
+          <div className="flex items-center gap-1.5">
+            {/* A voice file from another machine, or a backup — see
+                `voiceExportSchema` on the server for what one holds. */}
+            <input
+              ref={importInput}
+              type="file"
+              accept=".json,application/json"
+              className="hidden"
+              onChange={(e) => {
+                const picked = e.target.files?.[0];
+                e.target.value = "";
+                if (picked) importer.mutate(picked);
+              }}
+            />
+            {SING_ENABLED && (
+              <Button variant="ghost" asChild>
+                <Link to="/voice/singing">{t.singing}</Link>
               </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem
-                disabled={importer.isPending}
-                onSelect={() => importInput.current?.click()}
-              >
-                <UploadIcon />
-                {importer.isPending ? text.importing : t.importFile}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </div>
+            )}
+            <Button asChild>
+              <Link to="/voice/new">
+                <PlusIcon />
+                {t.newVoice}
+              </Link>
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" aria-label={t.moreActions}>
+                  <MoreHorizontalIcon />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem
+                  disabled={importer.isPending}
+                  onSelect={() => importInput.current?.click()}
+                >
+                  <UploadIcon />
+                  {importer.isPending ? text.importing : t.importFile}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        }
+      >
+        {voices.data ? count(text.voices, all.length) : " "}
+      </PageHeading>
 
       {models.isError && (
         <ErrorPanel title={t.catalogFailed} error={models.error} />

@@ -12,6 +12,7 @@ import {
   TriangleAlertIcon,
 } from "@/lib/icons";
 
+import { PageHeading } from "@/components/page-heading";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -84,20 +85,17 @@ export function DashboardPage() {
     <div className="space-y-8">
       {fresh.dialog}
       {reuse.dialog}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-display text-4xl leading-none font-extrabold tracking-[0.01em] uppercase">
-            {t.title}
-          </h1>
-          <p className="text-muted-foreground mt-1 text-sm">
-            {t.description}
-          </p>
-        </div>
-        <Button onClick={fresh.open}>
-          <PlusIcon />
-          {t.newSound}
-        </Button>
-      </div>
+      <PageHeading
+        title={t.title}
+        actions={
+          <Button onClick={fresh.open}>
+            <PlusIcon />
+            {t.newSound}
+          </Button>
+        }
+      >
+        {t.description}
+      </PageHeading>
 
       {/* Setup was skipped and nothing is installed, so every card below this
           leads to a dead end. Says so once, here, rather than reopening the

@@ -19,6 +19,7 @@ import { useSearchParams } from "react-router-dom";
 import { Loader2Icon, RotateCwIcon } from "@/lib/icons";
 import { toast } from "sonner";
 
+import { PageHeading } from "@/components/page-heading";
 import { Button } from "@/components/ui/button";
 import { LogTail } from "@/components/log-tail";
 import { getBackendHealth, isDesktop, restartBackend } from "@/lib/desktop";
@@ -93,12 +94,7 @@ export function ActivityPage() {
 
   return (
     <div className="flex h-[calc(100svh-7rem)] flex-col gap-4">
-      <div>
-        <h1 className="font-heading text-2xl font-semibold tracking-tight">{t.pages.activity}</h1>
-        <p className="text-muted-foreground text-sm">
-          {t.activity.description}
-        </p>
-      </div>
+      <PageHeading title={t.pages.activity}>{t.activity.description}</PageHeading>
 
       {isDesktop() && <BackendHealth />}
 

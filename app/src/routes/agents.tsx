@@ -21,7 +21,7 @@ import { sharedText } from "@/i18n/en/app/shared";
 import { fmt, rich } from "@/i18n/format";
 import {
   ActivityIcon,
-  AlertTriangleIcon,
+  InfoIcon,
   BotIcon,
   CheckCircle2Icon,
   CircleSlashIcon,
@@ -34,6 +34,7 @@ import {
   XCircleIcon,
 } from "@/lib/icons";
 
+import { PageHeading } from "@/components/page-heading";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -364,14 +365,7 @@ export function AgentsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-heading flex items-center gap-2 text-2xl font-semibold tracking-tight">
-          {t.title}
-        </h1>
-        <p className="text-muted-foreground mt-1 max-w-2xl text-sm leading-relaxed">
-          {t.intro}
-        </p>
-      </div>
+      <PageHeading title={t.title}>{t.intro}</PageHeading>
 
       {statusLoading ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -460,8 +454,8 @@ export function AgentsPage() {
 
           {can.custom_endpoints && status && !status.otel.enabled && !status.otel.error && (
             <div className="flex items-start gap-2 rounded-lg border px-3 py-2.5 text-sm">
-              <AlertTriangleIcon
-                className="mt-0.5 size-4 shrink-0 text-warn"
+              <InfoIcon
+                className="text-muted-foreground mt-0.5 size-4 shrink-0"
                 aria-hidden="true"
               />
               <p className="text-muted-foreground">

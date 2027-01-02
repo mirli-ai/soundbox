@@ -7,12 +7,14 @@
  */
 
 import { useMemo, useState } from "react";
-import { HeadphonesIcon, SearchIcon, XIcon } from "@/lib/icons";
+import { HeadphonesIcon, XIcon } from "@/lib/icons";
 import { Link } from "react-router-dom";
 
 import { count, useText } from "@/i18n/app";
 import { listenText } from "@/i18n/en/app/listen";
 import { fmt } from "@/i18n/format";
+import { PageHeading } from "@/components/page-heading";
+import { SearchInput } from "@/components/search-input";
 import { CoverRow } from "@/components/cover-row";
 import { FilterChip } from "@/components/filter-chip";
 import { languageName } from "@/lib/format";
@@ -20,7 +22,6 @@ import { BookTile } from "@/components/listen/book-tile";
 import { ListenTabs } from "@/components/listen/listen-tabs";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ShelfBook } from "@/lib/listen-types";
 import { useShelf } from "@/lib/listen-queries";
@@ -129,19 +130,19 @@ export function ListenPage() {
   return (
     <div className="space-y-6">
       <ListenTabs />
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 data-tour="ln-header" className="font-heading mr-auto text-2xl font-semibold tracking-tight">{t.shelf.title}</h1>
-        <div className="relative w-full sm:w-64">
-          <SearchIcon className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
-          <Input
-            className="pl-8"
+      <PageHeading
+        title={t.shelf.title}
+        tour="ln-header"
+        actions={
+          <SearchInput
             value={search}
+            onChange={setSearch}
             placeholder={t.shelf.searchPlaceholder}
-            aria-label={t.shelf.searchLabel}
-            onChange={(e) => setSearch(e.target.value)}
+            label={t.shelf.searchLabel}
+            className="w-full flex-none sm:w-64"
           />
-        </div>
-      </div>
+        }
+      />
 
       {all.length > 0 && (
         <div data-tour="ln-filters" className="flex flex-wrap items-center gap-2" role="group" aria-label={t.filters.label}>
