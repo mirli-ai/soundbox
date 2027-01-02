@@ -671,6 +671,8 @@ const lane = (track_index: number, name: string, more: Partial<StoryTrack> = {})
   name,
   muted: false,
   soloed: false,
+  duck: null,
+  speech: null,
   gain_db: 0,
   devices: [],
   ...more,

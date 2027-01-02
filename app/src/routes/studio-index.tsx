@@ -27,6 +27,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useNewStudioPicker } from "@/components/new-studio-dialog";
 import { useProjects, useStories } from "@/lib/queries";
+import { count, useText } from "@/i18n/app";
+import { studioText } from "@/i18n/en/app/studio";
+import { fmt } from "@/i18n/format";
 import { formatDuration, formatRelative } from "@/lib/format";
 import { studioPath, type StoryBuilder, type TimelineClip } from "@/lib/api";
 
@@ -35,11 +38,6 @@ import { studioPath, type StoryBuilder, type TimelineClip } from "@/lib/api";
 const SEARCH_THRESHOLD = 6;
 
 type BuilderFilter = "all" | StoryBuilder;
-
-const BUILDER_LABEL: Record<StoryBuilder, string> = {
-  script: "Script",
-  music: "Music & SFX",
-};
 
 /**
  * What the timeline adds up to: how long the piece runs, and how many lanes it
@@ -59,6 +57,7 @@ function summarize(clips: TimelineClip[]): { duration: number; tracks: number } 
 }
 
 export function StudioIndexPage() {
+  const t = useText(studioText).index;
   const navigate = useNavigate();
   const stories = useStories(200);
   const projects = useProjects();
@@ -105,15 +104,14 @@ export function StudioIndexPage() {
       {picker.dialog}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-heading text-2xl font-semibold tracking-tight">Studio</h1>
+          <h1 className="font-heading text-2xl font-semibold tracking-tight">{t.title}</h1>
           <p className="text-muted-foreground mt-1 text-sm">
-            Two builders over one timeline. Write and cast a script in the Script Builder,
-            or describe a track and arrange the takes in the Music Builder.
+            {t.intro}
           </p>
         </div>
         <Button onClick={picker.open}>
           <PlusIcon />
-          New
+          {t.new}
         </Button>
       </div>
 
@@ -125,10 +123,10 @@ export function StudioIndexPage() {
           {counts.script > 0 && counts.music > 0 && (
             <Tabs value={filter} onValueChange={(v) => setFilter(v as BuilderFilter)}>
               <TabsList>
-                <TabsTrigger value="all">All ({counts.all})</TabsTrigger>
+                <TabsTrigger value="all">{fmt(t.tabs.all, { count: counts.all })}</TabsTrigger>
                 {(["script", "music"] as const).map((key) => (
                   <TabsTrigger key={key} value={key}>
-                    {BUILDER_LABEL[key]} ({counts[key]})
+                    {fmt(t.tabs[key], { count: counts[key] })}
                   </TabsTrigger>
                 ))}
               </TabsList>
@@ -141,7 +139,7 @@ export function StudioIndexPage() {
               <Input
                 className="pl-8"
                 value={search}
-                placeholder="Search…"
+                placeholder={t.search}
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
@@ -163,16 +161,18 @@ export function StudioIndexPage() {
             !search && (
               <Button variant="outline" onClick={picker.open}>
                 <PlusIcon />
-                New
+                {t.new}
               </Button>
             )
           }
         >
           {search
-            ? "Nothing matches that."
-            : filter !== "all"
-              ? `Nothing in the ${BUILDER_LABEL[filter]} Builder yet.`
-              : "Nothing started yet. Pick a builder and give it its first line."}
+            ? t.nothingMatches
+            : filter === "script"
+              ? t.emptyScript
+              : filter === "music"
+                ? t.emptyMusic
+                : t.empty}
         </EmptyState>
       ) : (
         // Rows rather than a grid of cards: a story is a document, and this
@@ -202,9 +202,8 @@ export function StudioIndexPage() {
                             in the tabs: "All" is the tab you land on, and a
                             title alone does not say which tool a story
                             belongs to. */}
-                        {BUILDER_LABEL[story.builder]} · {story.segment_count}{" "}
-                        {story.builder === "script" ? "line" : "clip"}
-                        {story.segment_count === 1 ? "" : "s"}
+                        {t.builders[story.builder]} ·{" "}
+                        {count(story.builder === "script" ? t.lines : t.clips, story.segment_count)}
                         {/* How long it runs and how wide it is laid out — the
                             two things you actually want to know about a piece
                             before opening it, and the two the thumbnail can
@@ -212,10 +211,10 @@ export function StudioIndexPage() {
                             rather than reading "0:00 · 0 tracks", which says
                             "broken" where "nothing yet" is the truth. */}
                         {duration > 0 ? ` · ${formatDuration(duration)}` : ""}
-                        {tracks > 1 ? ` · ${tracks} tracks` : ""}
+                        {tracks > 1 ? ` · ${count(t.tracks, tracks)}` : ""}
                       </p>
                       <p className="text-muted-foreground/80 mt-0.5 truncate text-xs">
-                        Edited {formatRelative(story.updated_at)}
+                        {fmt(t.edited, { when: formatRelative(story.updated_at) })}
                         {story.project_id && projectName.has(story.project_id)
                           ? ` · ${projectName.get(story.project_id)}`
                           : ""}

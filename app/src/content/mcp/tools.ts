@@ -630,6 +630,8 @@ export const MCP_TOOLS: McpToolDoc[] = [
       { name: "muted", type: "boolean" },
       { name: "soloed", type: "boolean", note: "With any track soloed, only soloed tracks are heard." },
       { name: "gain_db", type: "number", note: "−40 to 24." },
+      { name: "duck", type: "object | null", note: "Turn the lane down under speech. `{}` is 12 dB." },
+      { name: "speech", type: "boolean | null", note: "Whether ducked lanes go down under this one." },
     ],
   },
   {

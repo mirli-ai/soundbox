@@ -145,6 +145,7 @@ import { StoryFileRow } from "@/components/story-export";
 import type { ExportFormat, SoundExport } from "@/lib/sound-export";
 import { useText } from "@/i18n/app";
 import { exportText } from "@/i18n/en/app/export";
+import { shellText } from "@/i18n/en/app/shell";
 import { api } from "@/lib/api";
 import { toWav } from "@/lib/audio-file";
 import { estimateDuration, lanesFor, nextFreeTrack, openLane } from "@/lib/lanes";
@@ -154,7 +155,10 @@ import { takeNotes, useMidiStore } from "@/lib/midi-store";
 import type { TakeSource } from "@/lib/midi-store";
 import { PianoRoll, PianoRollTitle } from "@/components/piano-roll";
 import { ttsVoices, useGenerateSession } from "@/hooks/use-generate-session";
+import { usePromptKind, type PromptKind } from "@/hooks/use-prompt-kind";
+import { GenerateComposer } from "@/components/generate-composer";
 import { MusicRequestForm } from "@/components/music-request-form";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { clampDuration, preferredModel, useSessionStore } from "@/lib/session-store";
 import type { ComposerSettings, TurnInsert } from "@/lib/session-store";
 import { usePrefillStore } from "@/lib/generate-store";
@@ -846,6 +850,7 @@ export function StudioEditor({
   // script and the chat, and a global one quietly started a generation from
   // whatever prompt the composer last held, which never landed anywhere.
   const musicSession = useGenerateSession({ hotkey: false });
+  const promptKind = usePromptKind(musicSession);
   const soundModels = useMemo(
     () => (musicSession.models ?? []).filter((m) => m.category !== "voice" && isReady(m)),
     [musicSession.models],
@@ -900,7 +905,7 @@ export function StudioEditor({
    * "what sound" — it goes where you were already looking.
    */
   const insertSubmit = (): void => {
-    if (!musicSession.canSubmit) return;
+    if (promptKind.blocker) return;
     if (fitRegion && region && canFit(musicSession.settings, musicSession.model, region)) {
       const fitS = Math.round((region.end - region.start) * 1000) / 1000;
       const target = { startS: region.start, trackIndex: rackLane, durationS: fitS };
@@ -1244,10 +1249,8 @@ export function StudioEditor({
         // see `nextFreeTrack` — and two quick generations at the same
         // playhead would otherwise crossfade into each other.
         const rows = tracks.data ?? [];
-        const lane = Math.min(
-          16,
-          i === 0 ? openLane(occupied, rows, insert.trackIndex, insert.startS, length) : nextFreeTrack(occupied, rows),
-        );
+        const lane =
+          i === 0 ? openLane(occupied, rows, insert.trackIndex, insert.startS, length) : nextFreeTrack(occupied, rows);
         const landing = { track_index: lane, start_s: insert.startS, duration_s: length };
         occupied.push(landing);
         landingRef.current.push(landing);
@@ -1671,9 +1674,20 @@ export function StudioEditor({
         const { video } = bridgeRef.current;
         if (video?.id !== videoId) throw new Error("The studio hasn't loaded this video yet. Try again in a moment.");
         const [{ scanVideo }, { findCuts }] = await Promise.all([import("@/lib/video-scan"), import("@/lib/scene-cuts")]);
-        // Nobody is waiting once the server has given up.
-        const signal = AbortSignal.any([scanStop.current.signal, AbortSignal.timeout(CUTS_TIMEOUT_MS)]);
-        return findCuts(await scanVideo(video, () => {}, signal), sensitivity);
+        // Ends with the studio, or once the server has given up. By hand:
+        // AbortSignal.any is missing from older macOS web views.
+        const studio = scanStop.current.signal;
+        const stop = new AbortController();
+        const end = (): void => stop.abort(studio.reason);
+        studio.addEventListener("abort", end);
+        const timer = window.setTimeout(() => stop.abort(new Error("Reading the video took too long.")), CUTS_TIMEOUT_MS);
+        if (studio.aborted) end();
+        try {
+          return findCuts(await scanVideo(video, () => {}, stop.signal), sensitivity);
+        } finally {
+          studio.removeEventListener("abort", end);
+          window.clearTimeout(timer);
+        }
       },
     });
     return () => reclaimStudio(storyId);
@@ -2050,6 +2064,7 @@ export function StudioEditor({
   };
 
   const exportWords = useText(exportText);
+  const kindWords = useText(shellText).createPanel;
   const qc = useQueryClient();
   const exportStatus = exportJob.job?.status;
   // The server restarted since and no longer knows the job.
@@ -2082,29 +2097,80 @@ export function StudioEditor({
   /** The Prompt panel's form. One element, drawn as the left column's tab,
    *  as a card on the canvas, or in a window of its own. */
   const insertForm = (
-                <MusicRequestForm
-                  settings={musicSession.settings}
-                  patch={musicSession.patch}
-                  model={musicSession.model}
-                  models={soundModels}
-                  modelsLoading={musicSession.modelsLoading}
-                  llmEnabled={musicSession.llmEnabled}
-                  enhance={musicSession.enhance}
-                  enhancing={musicSession.enhancing}
-                  enhanceError={musicSession.enhanceError}
-                  writeLyrics={musicSession.writeLyrics}
-                  writingLyrics={musicSession.writingLyrics}
-                  lyricsError={musicSession.lyricsError}
-                  running={musicSession.running}
-                  canSubmit={musicSession.canSubmit}
-                  submit={insertSubmit}
-                  cancelCurrent={musicSession.cancelCurrent}
-                  estimateS={musicSession.estimateS}
-                  estimateNote={musicSession.estimateNote}
-                  submitLabel="Generate & insert"
-                  fit={{ region, on: fitRegion, onChange: setFitRegion }}
-                  canSeparate={Boolean(models.data?.some((m) => m.task === "sep"))}
-                />
+      <Tabs
+        value={promptKind.kind}
+        onValueChange={(kind) => promptKind.setKind(kind as PromptKind)}
+        className="min-h-full gap-3"
+      >
+        <TabsList aria-label={kindWords.kind} className="w-full">
+          <TabsTrigger value="music">{kindWords.kinds.music}</TabsTrigger>
+          <TabsTrigger value="sfx">{kindWords.kinds.sfx}</TabsTrigger>
+        </TabsList>
+      <TabsContent value="music" tabIndex={-1}>
+        <MusicRequestForm
+          settings={musicSession.settings}
+          patch={musicSession.patch}
+          model={promptKind.model}
+          models={promptKind.models}
+          modelsLoading={musicSession.modelsLoading}
+          llmEnabled={musicSession.llmEnabled}
+          enhance={musicSession.enhance}
+          enhancing={musicSession.enhancing}
+          enhanceError={musicSession.enhanceError}
+          writeLyrics={musicSession.writeLyrics}
+          writingLyrics={musicSession.writingLyrics}
+          lyricsError={musicSession.lyricsError}
+          running={musicSession.running}
+          canSubmit={promptKind.blocker === null}
+          blocker={promptKind.blocker}
+          submit={insertSubmit}
+          cancelCurrent={musicSession.cancelCurrent}
+          estimateS={musicSession.estimateS}
+          estimateNote={musicSession.estimateNote}
+          submitLabel="Generate & insert"
+          fit={{ region, on: fitRegion, onChange: setFitRegion }}
+          canSeparate={Boolean(models.data?.some((m) => m.task === "sep"))}
+        />
+      </TabsContent>
+      <TabsContent value="sfx" tabIndex={-1} className="flex flex-col data-[state=inactive]:hidden">
+        <GenerateComposer
+          panel
+          embedded
+          settings={musicSession.settings}
+          onChange={musicSession.patch}
+          models={promptKind.models}
+          modelsLoading={musicSession.modelsLoading}
+          model={promptKind.model}
+          running={musicSession.running}
+          job={musicSession.job}
+          blocker={promptKind.blocker}
+          onSubmit={insertSubmit}
+          submitLabel="Generate & insert"
+          onCancel={musicSession.cancelCurrent}
+          estimateS={musicSession.estimateS}
+          estimateNote={musicSession.estimateNote}
+          voices={[]}
+          voiceId={null}
+          onChangeVoice={() => {}}
+          enhance={{
+            enabled: musicSession.llmEnabled,
+            pending: musicSession.enhancing,
+            error: musicSession.enhanceError,
+            variations: musicSession.enhanceVariations,
+            canUndo: musicSession.canUndoEnhance,
+            run: musicSession.enhance,
+            apply: musicSession.applyVariation,
+            undo: musicSession.undoEnhance,
+          }}
+          lyricsAssist={{
+            enabled: musicSession.llmEnabled,
+            pending: musicSession.writingLyrics,
+            error: musicSession.lyricsError,
+            write: musicSession.writeLyrics,
+          }}
+        />
+      </TabsContent>
+    </Tabs>
   );
 
   /**
@@ -2262,11 +2328,12 @@ export function StudioEditor({
               rename: picture.renameMarker,
               remove: picture.removeMarker,
               setTempo: (bpm) => {
-                musicSession.patch({ prompt: withTempo(musicSession.settings.prompt, bpm) });
+                promptKind.setMusicPrompt((prompt) => withTempo(prompt, bpm));
                 openPanelFocused("insert");
               },
             }}
             onRegionChange={setRegion}
+            canDuck={!story.data.is_chapter}
             onOpenPanel={openPanelFocused}
             canPrompt
             onSelectionChange={setSelectedIds}
@@ -2318,7 +2385,11 @@ export function StudioEditor({
             // No confirm: the audio stays in the library and undo puts the
             // lane back with its clips (`timelineEdits.removeTrack`).
             onRemoveTrack={(trackIndex) => removeTrack(trackIndex)}
-            onEditSound={(kind, sound) => musicSession.startEdit(kind, sound)}
+            onEditSound={(kind, sound) => {
+              musicSession.startEdit(kind, sound);
+              // Again, for when the form came with it.
+              requestAnimationFrame(() => document.getElementById("prompt")?.focus());
+            }}
             canExtend={canExtendSound}
             canCover={canCoverSound}
             onSeparateClip={setStemTarget}

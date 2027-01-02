@@ -3970,7 +3970,7 @@ export const mockApi: MirliApi = {
         });
       });
       levels?.forEach(({ gain_db, muted, soloed }, lane) => {
-        tracks.push({ story_id: story.id, track_index: lane, name: null, gain_db, muted, soloed, devices: [] });
+        tracks.push({ story_id: story.id, track_index: lane, name: null, gain_db, muted, soloed, devices: [], duck: null, speech: null });
       });
       return { sounds: lanes.map((l) => l.id), story_id: story.id };
     };
@@ -3996,7 +3996,7 @@ export const mockApi: MirliApi = {
     if (!track) {
       track = {
         story_id: storyId, track_index: trackIndex,
-        name: null, muted: false, soloed: false, gain_db: 0, devices: [],
+        name: null, muted: false, soloed: false, gain_db: 0, devices: [], duck: null, speech: null,
       };
       tracks.push(track);
     }

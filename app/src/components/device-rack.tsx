@@ -34,6 +34,9 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Slider } from "@/components/ui/slider";
+import { getText, useText } from "@/i18n/app";
+import { timelineText } from "@/i18n/en/app/timeline";
+import { fmt } from "@/i18n/format";
 import { cn } from "@/lib/utils";
 import { laneColor } from "@/lib/lanes";
 import {
@@ -291,7 +294,9 @@ function DeviceCard({
   canMoveLeft: boolean;
   canMoveRight: boolean;
 }) {
+  const t = useText(timelineText).rack;
   const descriptor = DEVICES[spec.kind];
+  const device = descriptor.name;
   const dials = descriptor.params.filter((p) => p.control === "dial");
   const sliders = descriptor.params.filter((p) => p.control === "slider");
 
@@ -308,20 +313,20 @@ function DeviceCard({
           size="icon-sm"
           className="size-6"
           style={spec.bypassed ? undefined : { color }}
-          aria-label={spec.bypassed ? `Enable ${descriptor.name}` : `Bypass ${descriptor.name}`}
+          aria-label={fmt(spec.bypassed ? t.enable : t.bypass, { device })}
           aria-pressed={!spec.bypassed}
           disabled={disabled}
           onClick={onToggle}
         >
           <PowerIcon className="size-3.5" />
         </Button>
-        <span className="mr-2 text-xs font-medium">{descriptor.name}</span>
+        <span className="mr-2 text-xs font-medium">{device}</span>
         <div className="ml-auto flex items-center">
           <Button
             variant="ghost"
             size="icon-sm"
             className="size-6"
-            aria-label={`Move ${descriptor.name} earlier in the chain`}
+            aria-label={fmt(t.earlier, { device })}
             disabled={disabled || !canMoveLeft}
             onClick={() => onMove(-1)}
           >
@@ -331,7 +336,7 @@ function DeviceCard({
             variant="ghost"
             size="icon-sm"
             className="size-6"
-            aria-label={`Move ${descriptor.name} later in the chain`}
+            aria-label={fmt(t.later, { device })}
             disabled={disabled || !canMoveRight}
             onClick={() => onMove(1)}
           >
@@ -341,7 +346,7 @@ function DeviceCard({
             variant="ghost"
             size="icon-sm"
             className="hover:text-destructive size-6"
-            aria-label={`Remove ${descriptor.name}`}
+            aria-label={fmt(t.remove, { device })}
             disabled={disabled}
             onClick={onRemove}
           >
@@ -376,7 +381,7 @@ function DeviceCard({
             max={param.max}
             step={param.step}
             disabled={disabled}
-            aria-label={`${descriptor.name} ${param.label}`}
+            aria-label={fmt(t.control, { device, control: param.label })}
             value={[spec.params[param.key]]}
             onValueChange={([v]) => onPatch(param.key, v)}
           />
@@ -404,7 +409,7 @@ export interface DeviceRackProps {
 }
 
 function trackName(tracks: StoryTrack[], lane: number): string {
-  return tracks.find((t) => t.track_index === lane)?.name ?? `Track ${lane}`;
+  return tracks.find((t) => t.track_index === lane)?.name ?? fmt(getText(timelineText).track.unnamed, { n: lane });
 }
 
 /**
@@ -424,11 +429,12 @@ export function DeviceLanes({
   lane,
   onLane,
 }: Pick<DeviceRackProps, "lanes" | "tracks" | "devices" | "lane" | "onLane">) {
+  const t = useText(timelineText).rack;
   const chain = devices[lane] ?? [];
 
   return (
     <div className="flex min-w-0 items-center gap-2">
-      <span className="shrink-0 text-xs font-medium">Devices</span>
+      <span className="shrink-0 text-xs font-medium">{t.title}</span>
 
       {/* Lane numbers rather than names on the buttons: they line up with the
           timeline's own gutter, and the renamed track is spelled out beside
@@ -443,7 +449,7 @@ export function DeviceLanes({
               size="sm"
               className="h-6 shrink-0 gap-1 px-2 font-mono text-[11px]"
               aria-pressed={l === lane}
-              aria-label={`Devices on ${trackName(tracks, l)}`}
+              aria-label={fmt(t.devicesOn, { track: trackName(tracks, l) })}
               onClick={() => onLane(l)}
             >
               {/* The lane's own colour, the same one the timeline draws its
@@ -492,6 +498,7 @@ export function DeviceCards({
   onChange,
   readOnly = false,
 }: Pick<DeviceRackProps, "tracks" | "devices" | "lane" | "onChange" | "readOnly">) {
+  const t = useText(timelineText).rack;
   const tint = laneColor(lane, 0.95);
   const [adding, setAdding] = useState(false);
   const chain = devices[lane] ?? [];
@@ -536,10 +543,10 @@ export function DeviceCards({
             variant="outline"
             className="text-muted-foreground h-auto min-h-24 w-28 shrink-0 flex-col gap-1 border-dashed"
             disabled={readOnly}
-            aria-label={`Add a device to ${trackName(tracks, lane)}`}
+            aria-label={fmt(t.addTo, { track: trackName(tracks, lane) })}
           >
             <PlusIcon />
-            <span className="text-xs">Add device</span>
+            <span className="text-xs">{t.add}</span>
           </Button>
         </PopoverTrigger>
         <PopoverContent align="start" className="w-72 p-1">
@@ -564,8 +571,7 @@ export function DeviceCards({
 
       {chain.length === 0 && (
         <p className="text-muted-foreground/80 max-w-xs self-center px-3 text-xs leading-relaxed">
-          Nothing on {trackName(tracks, lane)} yet. Devices are heard while the timeline plays
-          and are in the export too.
+          {fmt(t.nothingOn, { track: trackName(tracks, lane) })}
         </p>
       )}
     </div>
