@@ -10,6 +10,9 @@
  * around by pressing the shortcut it advertises.
  */
 
+import { getText } from "@/i18n/app";
+import { modelsText } from "@/i18n/en/app/models";
+import { fmt } from "@/i18n/format";
 import type { Model } from "@/lib/api";
 
 /** Statuses that mean "not ready to generate" — the request would only reach
@@ -36,23 +39,26 @@ export function isNotReady(model: Model | undefined | null): boolean {
  * otherwise fail silently or, worse, spend a job to be told the same thing.
  */
 export function notReadyReason(model: Model): string {
+  const t = getText(modelsText).notReady;
   switch (model.status) {
     case "not_installed":
-      return `${model.name} isn't installed yet. Download it from Models before generating.`;
+      return fmt(t.notInstalled, { model: model.name });
     case "needs_runtime":
       if (model.runtime_outdated) {
-        return `${model.name} needs audio.cpp ${model.min_runtime_version ?? "a newer version"} or newer. Update the runtime from Models.`;
+        return model.min_runtime_version
+          ? fmt(t.runtimeOutdated, { model: model.name, version: model.min_runtime_version })
+          : fmt(t.runtimeOutdatedUnknown, { model: model.name });
       }
       return model.extras.length
-        ? `${model.name} needs ${model.extras.join(", ")} installed. See Models for the install command.`
-        : `${model.name} is missing its runtime. See Models for the install command.`;
+        ? fmt(t.needsPackages, { model: model.name, packages: model.extras.join(", ") })
+        : fmt(t.runtimeMissing, { model: model.name });
     case "downloading":
-      return `${model.name} is still downloading its weights. Generate will be available once that finishes.`;
+      return fmt(t.downloading, { model: model.name });
     case "incomplete":
-      return `${model.name}'s download did not finish, so its weights can't be used. Repair it from Models; what is already there is kept.`;
+      return fmt(t.incomplete, { model: model.name });
     case "error":
-      return model.error || `${model.name} is in an error state and can't generate right now.`;
+      return model.error || fmt(t.error, { model: model.name });
     default:
-      return `${model.name} isn't ready to generate.`;
+      return fmt(t.unknown, { model: model.name });
   }
 }
