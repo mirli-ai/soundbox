@@ -1614,6 +1614,7 @@ export interface Settings {
   output_format: DownloadFormat;
   normalize_lufs: number | null;
   trim_silence: boolean;
+  read_numbers: "auto" | "on" | "off";
   auto_unload_minutes: number;
   /** "auto" autodetects cuda/mps/cpu; an unavailable forced choice falls back. */
   device: "auto" | "cuda" | "mps" | "cpu";
@@ -1711,6 +1712,7 @@ export interface SettingsPatch {
   output_format?: DownloadFormat;
   normalize_lufs?: number | null;
   trim_silence?: boolean;
+  read_numbers?: "auto" | "on" | "off";
   auto_unload_minutes?: number;
   hf_token?: string;
   /** "" goes back to huggingface.co. */

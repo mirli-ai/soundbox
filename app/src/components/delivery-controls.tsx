@@ -50,9 +50,9 @@ export interface DeliveryControlsProps {
    *  the story underneath it has its own default. Shown, not merged, so it
    *  stays clear which level a value is coming from. */
   inherited?: Record<string, string>;
-  /** Named in the "nothing set" line — "the story", "the book". The model's
-   *  defaults when left out. */
-  inheritedLabel?: string;
+  /** Where unset knobs come from, named in the "nothing set" line. The
+   *  model's defaults when left out. */
+  inheritedFrom?: "book" | "story";
   disabled?: boolean;
 }
 
@@ -61,7 +61,7 @@ export function DeliveryControls({
   value,
   onChange,
   inherited = {},
-  inheritedLabel,
+  inheritedFrom,
   disabled = false,
 }: DeliveryControlsProps) {
   const t = useText(voicesText).delivery;
@@ -141,8 +141,8 @@ export function DeliveryControls({
       <div className="text-muted-foreground flex items-center justify-between gap-2 px-1 text-[11px]">
         <span>
           {changed === 0
-            ? inheritedLabel
-              ? fmt(t.nothingSetFrom, { source: inheritedLabel })
+            ? inheritedFrom
+              ? t.nothingSetFrom[inheritedFrom]
               : t.nothingSet
             : count(t.changed, changed)}
         </span>

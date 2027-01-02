@@ -14,6 +14,11 @@
  */
 
 import { useMemo, useState } from "react";
+
+import { count, useText } from "@/i18n/app";
+import { agentsText } from "@/i18n/en/app/agents";
+import { sharedText } from "@/i18n/en/app/shared";
+import { fmt, rich } from "@/i18n/format";
 import {
   ActivityIcon,
   AlertTriangleIcon,
@@ -82,32 +87,32 @@ function ConnectCard({
   endpoint: string;
   stdioCommand: string;
 }) {
+  const t = useText(agentsText).connect;
   return (
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
           <PlugZapIcon className="size-4" aria-hidden="true" />
-          Connect an agent
+          {t.title}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="space-y-1.5">
-          <p className="text-sm font-medium">Streamable HTTP (preferred)</p>
-          <CopyBlock code={endpoint} label="Copy the MCP endpoint" />
+          <p className="text-sm font-medium">{t.http}</p>
+          <CopyBlock code={endpoint} label={t.copyEndpoint} />
         </div>
         <div className="space-y-1.5">
           <p className="text-sm font-medium">Claude Code</p>
           <CopyBlock
-            label="Copy the claude mcp add command"
+            label={t.copyClaude}
             code={`claude mcp add --transport http mirli ${endpoint}`}
           />
         </div>
         <div className="space-y-1.5">
-          <p className="text-sm font-medium">Stdio bridge (clients without HTTP transport)</p>
-          <CopyBlock code={stdioCommand} label="Copy the stdio command" />
+          <p className="text-sm font-medium">{t.stdio}</p>
+          <CopyBlock code={stdioCommand} label={t.copyStdio} />
           <p className="text-muted-foreground text-xs leading-relaxed">
-            Proxies to this server over HTTP rather than loading models itself, so calls made
-            through it still show up below, tagged <code className="font-mono">stdio</code>.
+            {rich(t.stdioAbout, { code: (c) => <code className="font-mono">{c}</code> })}
           </p>
         </div>
       </CardContent>
@@ -124,7 +129,8 @@ function SkillsCard({
   skills: SkillInfo[];
   targets: SkillTarget[];
 }) {
-  const [target, setTarget] = useState(() => targets.find((t) => t.exists)?.id ?? targets[0]?.id);
+  const t = useText(agentsText).skills;
+  const [target, setTarget] = useState(() => targets.find((target) => target.exists)?.id ?? targets[0]?.id);
   const install = useInstallSkills();
 
   return (
@@ -132,14 +138,12 @@ function SkillsCard({
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
           <SparklesIcon className="size-4" aria-hidden="true" />
-          Skills
+          {t.title}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <p className="text-muted-foreground text-sm leading-relaxed">
-          Mirli ships agent skills that teach a connected agent how to use it well — prompting
-          text-to-audio models, checking licences, running a full sound pass over a project. Install
-          them once and any agent that reads skills from this machine picks them up.
+          {t.about}
         </p>
 
         <ul className="space-y-2">
@@ -151,7 +155,7 @@ function SkillsCard({
                 {Object.keys(s.installed_at).length > 0 && (
                   <Badge variant="outline" className="ml-auto shrink-0 gap-1">
                     <CheckCircle2Icon className="size-3" aria-hidden="true" />
-                    Installed
+                    {t.installed}
                   </Badge>
                 )}
               </div>
@@ -159,20 +163,19 @@ function SkillsCard({
             </li>
           ))}
           {skills.length === 0 && (
-            <p className="text-muted-foreground text-sm">No bundled skills reported.</p>
+            <p className="text-muted-foreground text-sm">{t.none}</p>
           )}
         </ul>
 
         <div className="flex flex-wrap items-center gap-2">
           <Select value={target} onValueChange={setTarget}>
-            <SelectTrigger className="w-44" aria-label="Install target">
-              <SelectValue placeholder="Choose a target" />
+            <SelectTrigger className="w-44" aria-label={t.target}>
+              <SelectValue placeholder={t.chooseTarget} />
             </SelectTrigger>
             <SelectContent>
-              {targets.map((t) => (
-                <SelectItem key={t.id} value={t.id} disabled={!t.exists}>
-                  {t.label}
-                  {!t.exists ? " (not found)" : ""}
+              {targets.map((option) => (
+                <SelectItem key={option.id} value={option.id} disabled={!option.exists}>
+                  {option.exists ? option.label : fmt(t.targetNotFound, { name: option.label })}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -187,11 +190,11 @@ function SkillsCard({
             ) : (
               <DownloadIcon />
             )}
-            Install all skills
+            {t.installAll}
           </Button>
         </div>
         <p className="text-muted-foreground text-xs">
-          Or from a terminal: <code className="font-mono">soundbox skills install</code>
+          {rich(t.terminal, { code: (c) => <code className="font-mono">{c}</code> })}
         </p>
       </CardContent>
     </Card>
@@ -201,7 +204,11 @@ function SkillsCard({
 /* -------------------------------------------------------------- clients */
 
 function ClientCard({ client }: { client: McpClient }) {
+  const t = useText(agentsText).clients;
   const errorRate = client.calls > 0 ? Math.round((client.errors / client.calls) * 100) : 0;
+  const bold = {
+    n: (c: string) => <strong className="text-foreground font-medium tabular-nums">{c}</strong>,
+  };
   return (
     <div className="rounded-lg border px-3 py-2.5">
       <div className="flex items-center gap-2">
@@ -221,25 +228,16 @@ function ClientCard({ client }: { client: McpClient }) {
           )}
         </span>
         <span className="text-muted-foreground ml-auto shrink-0 text-xs">
-          {client.active ? "active" : `seen ${formatRelative(client.last_seen)}`}
+          {client.active ? t.active : fmt(t.seen, { when: formatRelative(client.last_seen) })}
         </span>
       </div>
       <div className="text-muted-foreground mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
-        <span>
-          <strong className="text-foreground font-medium tabular-nums">{client.calls}</strong> call
-          {client.calls === 1 ? "" : "s"}
-        </span>
-        <span>
-          <strong className="text-foreground font-medium tabular-nums">{client.sounds}</strong> sound
-          {client.sounds === 1 ? "" : "s"}
-        </span>
-        <span>
-          <strong className="text-foreground font-medium tabular-nums">{client.sessions}</strong>{" "}
-          session{client.sessions === 1 ? "" : "s"}
-        </span>
+        <span>{rich(count(t.calls, client.calls), bold)}</span>
+        <span>{rich(count(t.sounds, client.sounds), bold)}</span>
+        <span>{rich(count(t.sessions, client.sessions), bold)}</span>
         {client.errors > 0 && (
           <span className="text-warn">
-            {client.errors} error{client.errors === 1 ? "" : "s"} ({errorRate}%)
+            {count(t.errors, client.errors, { rate: errorRate })}
           </span>
         )}
       </div>
@@ -250,6 +248,8 @@ function ClientCard({ client }: { client: McpClient }) {
 /* ---------------------------------------------------------------- calls */
 
 function CallRow({ call }: { call: McpCall }) {
+  const t = useText(agentsText).calls;
+  const shared = useText(sharedText);
   const [open, setOpen] = useState(false);
   // A call that landed while the page was open washes in; the backlog on
   // first load does not, or the whole list would flash at once.
@@ -277,12 +277,12 @@ function CallRow({ call }: { call: McpCall }) {
           {toolShortName(call.tool)}
         </Badge>
         <span className="text-muted-foreground shrink-0 text-xs">
-          {call.client_name ?? "unknown"}
+          {call.client_name ?? t.unknownClient}
         </span>
         <span className="min-w-0 flex-1 truncate text-xs">{argSummary}</span>
         {call.sound_ids.length > 0 && (
           <Badge variant="secondary" className="shrink-0 text-[0.65rem]">
-            {call.sound_ids.length} sound{call.sound_ids.length === 1 ? "" : "s"}
+            {count(shared.sounds, call.sound_ids.length)}
           </Badge>
         )}
         <span className="text-muted-foreground w-14 shrink-0 text-right text-xs tabular-nums">
@@ -292,18 +292,18 @@ function CallRow({ call }: { call: McpCall }) {
       {open && (
         <div className="text-muted-foreground mt-2 space-y-1 pl-6 text-xs leading-relaxed">
           <p>
-            <span className="font-medium">transport:</span> {call.transport}
+            <span className="font-medium">{t.transport}</span> {call.transport}
             {call.session_id && (
               <>
                 {" · "}
-                <span className="font-medium">session:</span>{" "}
+                <span className="font-medium">{t.session}</span>{" "}
                 <code className="font-mono">{call.session_id.slice(0, 8)}</code>
               </>
             )}
             {call.job_id && (
               <>
                 {" · "}
-                <span className="font-medium">job:</span>{" "}
+                <span className="font-medium">{t.job}</span>{" "}
                 <code className="font-mono">{call.job_id.slice(0, 8)}</code>
               </>
             )}
@@ -322,23 +322,24 @@ function CallRow({ call }: { call: McpCall }) {
 
 /** For a server that doesn't hand out agent connections (see capabilities). */
 function NoConnectCard() {
+  const t = useText(agentsText).connect;
   return (
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
           <PlugZapIcon className="size-4" aria-hidden="true" />
-          Connect an agent
+          {t.title}
         </CardTitle>
       </CardHeader>
       <CardContent className="text-muted-foreground text-sm leading-relaxed">
-        This server doesn't offer agent connections. To drive Mirli from Claude Code or another MCP client,
-        run it on your own computer.
+        {t.unavailable}
       </CardContent>
     </Card>
   );
 }
 
 export function AgentsPage() {
+  const t = useText(agentsText);
   const { data: status, isLoading: statusLoading } = useMcpStatus();
   const can = useCan();
   const { data: calls, isLoading: callsLoading } = useMcpCalls({ limit: 100 });
@@ -362,11 +363,10 @@ export function AgentsPage() {
     <div className="space-y-6">
       <div>
         <h1 className="font-heading flex items-center gap-2 text-2xl font-semibold tracking-tight">
-          Agents
+          {t.title}
         </h1>
         <p className="text-muted-foreground mt-1 max-w-2xl text-sm leading-relaxed">
-          Mirli is built to be driven by AI agents over MCP, not just by this app. This page is
-          the mission control for that: who has connected, what they have called, and how it went.
+          {t.intro}
         </p>
       </div>
 
@@ -379,34 +379,38 @@ export function AgentsPage() {
       ) : status ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <StatTile
-            label="Calls (24h)"
+            label={t.stats.calls}
             value={String(status.calls_24h)}
-            hint={`${status.calls_total} all-time`}
+            hint={fmt(t.stats.callsHint, { count: status.calls_total })}
           />
           <StatTile
-            label="Sounds via MCP"
+            label={t.stats.sounds}
             value={String(status.sounds_total)}
-            hint="in the library"
+            hint={t.stats.soundsHint}
           />
           <StatTile
-            label="Active agents"
+            label={t.stats.active}
             value={String(status.clients.filter((c) => c.active).length)}
-            hint={`${status.clients.length} ever connected`}
+            hint={fmt(t.stats.activeHint, { count: status.clients.length })}
           />
           <StatTile
-            label="Errors"
+            label={t.stats.errors}
             value={String(status.errors_total)}
-            hint={status.last_call_at ? `last call ${formatRelative(status.last_call_at)}` : undefined}
+            hint={
+              status.last_call_at
+                ? fmt(t.stats.errorsHint, { when: formatRelative(status.last_call_at) })
+                : undefined
+            }
           />
         </div>
       ) : null}
 
       <Tabs defaultValue="overview">
         <TabsList>
-          <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="overview">{t.tabs.overview}</TabsTrigger>
           {can.skills_install && (
             <TabsTrigger value="skills" className="gap-1.5">
-              Skills
+              {t.tabs.skills}
               {status && status.skills.length > 0 && (
                 <Badge variant="secondary" className="h-4 min-w-4 px-1 text-[0.65rem]">
                   {status.skills.length}
@@ -428,7 +432,7 @@ export function AgentsPage() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
                   <BotIcon className="size-4" aria-hidden="true" />
-                  Connected agents
+                  {t.clients.title}
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-2">
@@ -444,8 +448,7 @@ export function AgentsPage() {
                   ))
                 ) : (
                   <p className="text-muted-foreground py-4 text-center text-sm">
-                    No agent has connected yet. Add the endpoint above to your client and call{" "}
-                    <code className="font-mono">mirli.list_models</code> to check.
+                    {rich(t.clients.empty, { code: (c) => <code className="font-mono">{c}</code> })}
                   </p>
                 )}
               </CardContent>
@@ -459,12 +462,13 @@ export function AgentsPage() {
                 aria-hidden="true"
               />
               <p className="text-muted-foreground">
-                Want MCP calls in Jaeger, Honeycomb or another OTLP backend? Set a collector
-                endpoint in{" "}
-                <a href="#/settings" className="text-foreground underline underline-offset-2">
-                  Settings
-                </a>{" "}
-                — no extra install needed.
+                {rich(t.telemetry.offer, {
+                  link: (c) => (
+                    <a href="#/settings" className="text-foreground underline underline-offset-2">
+                      {c}
+                    </a>
+                  ),
+                })}
               </p>
             </div>
           )}
@@ -472,8 +476,11 @@ export function AgentsPage() {
             <div className="flex items-center gap-2 rounded-lg border px-3 py-2.5 text-sm">
               <ActivityIcon className="size-4 shrink-0 text-ok" aria-hidden="true" />
               <span className="text-muted-foreground">
-                Exporting traces + metrics to{" "}
-                <code className="font-mono">{status.otel.endpoint}</code>
+                {rich(
+                  t.telemetry.exporting,
+                  { code: (c) => <code className="font-mono">{c}</code> },
+                  { endpoint: status.otel.endpoint ?? "" },
+                )}
               </span>
             </div>
           )}
@@ -491,11 +498,11 @@ export function AgentsPage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <TerminalIcon className="size-4" aria-hidden="true" />
-                Recent calls
+                {t.calls.title}
                 {status?.clients.some((c) => c.active) && (
                   <span className="label-caps text-ok ml-1 inline-flex items-center gap-1.5">
                     <span className="sb-led size-1.5" data-live aria-hidden="true" />
-                    Live
+                    {t.calls.live}
                   </span>
                 )}
               </CardTitle>
@@ -508,7 +515,7 @@ export function AgentsPage() {
                 <SearchInput
                   value={callQuery}
                   onChange={setCallQuery}
-                  placeholder="Search calls…"
+                  placeholder={t.calls.search}
                   className="mt-2 max-w-xs"
                 />
               )}
@@ -528,12 +535,11 @@ export function AgentsPage() {
                 </ul>
               ) : callNeedle ? (
                 <p className="text-muted-foreground p-4 text-center text-sm">
-                  No calls match “{callQuery}”.
+                  {fmt(t.calls.noMatches, { query: callQuery })}
                 </p>
               ) : (
                 <p className="text-muted-foreground p-4 text-center text-sm">
-                  Nothing yet — calls made through the MCP endpoint above show up here in real
-                  time.
+                  {t.calls.empty}
                 </p>
               )}
             </CardContent>

@@ -64,6 +64,12 @@ export const voicesText = area("voices", {
       language: "Any language",
       use_case: "Any use case",
     },
+    /** Accents the built-in voices have. Any other is shown as typed. */
+    accents: {
+      american: "American",
+      british: "British",
+      brazilian: "Brazilian",
+    },
     /** Values, of a voice: "Female", "Young adult", suited to "Narration". */
     values: {
       female: "Female",
@@ -111,8 +117,11 @@ export const voicesText = area("voices", {
     fewer: "Fewer settings",
     everythingElse: "Everything else this model accepts",
     nothingSet: "Nothing set — reading with the model's defaults.",
-    /** {source} is where the settings come from instead: "the book", "the story's delivery". */
-    nothingSetFrom: "Nothing set — reading with {source}.",
+    /** The same, when the settings come from the whole book or story instead. */
+    nothingSetFrom: {
+      book: "Nothing set — reading with the book's settings.",
+      story: "Nothing set — reading with the story's delivery.",
+    },
     changed: { one: "{count} setting on this read.", other: "{count} settings on this read." } as Plural,
     resetAll: "Reset all",
     /** {name} is a setting's name. */
@@ -221,6 +230,20 @@ export const voicesText = area("voices", {
   },
 
   /** Making a voice: the parts the dialog and the pages share. */
+  /** Why a recording did not start, or came to nothing. */
+  recorder: {
+    insecure: "Recording needs a secure page. Open Mirli on localhost (or over https) and try again.",
+    unsupported: "This browser can't record audio.",
+    inputGone: "That input is no longer available — switched back to the default.",
+    denied: "Microphone access was denied. Allow it in your browser's site settings, then try again.",
+    none: "No microphone was found.",
+    inUse: "The microphone is in use by another app.",
+    failed: "Could not start recording.",
+    /** {error} is the browser's own error name. */
+    failedWith: "Could not start recording ({error}).",
+    empty: "That take came back empty. Check the input device and try again.",
+  },
+
   make: {
     noCloneModels:
       "None of your installed text-to-speech models can read from a reference clip. <models>Browse models</models>.",

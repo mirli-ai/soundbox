@@ -26,7 +26,7 @@ import type { Layers } from "./use-layers";
  * when the release with its feature is published, and its "next version" label
  * goes with it.
  */
-const UNRELEASED = new Set(["/voices/design", "/sfx/loops", "/music/mastering", "/music/stems"]);
+const UNRELEASED = new Set(["/voices/design", "/sfx/loops", "/music/mastering", "/music/stems", "/games/export"]);
 
 interface FeatureCopy {
   seo: { title: string; description: string };

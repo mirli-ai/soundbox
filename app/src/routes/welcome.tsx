@@ -636,6 +636,14 @@ function Footer() {
                 {m.features.stems.link}
               </Link>
             </li>
+            <li>
+              <Link
+                to="/games/export"
+                className="hover:text-foreground focus-visible:ring-ring rounded focus-visible:ring-2 focus-visible:outline-none"
+              >
+                {m.features.gameExport.link}
+              </Link>
+            </li>
           </ul>
           <h2 className="mt-6 text-sm font-semibold tracking-tight">{t.languages}</h2>
           <LanguageLinks className="text-muted-foreground mt-3 flex flex-wrap gap-x-3 gap-y-2 text-sm" />

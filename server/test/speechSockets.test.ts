@@ -256,13 +256,13 @@ describe("speech sockets", () => {
   it("passes the config on, and a later one applies to the next utterance", async () => {
     const client = await open(NATIVE);
     client.send(
-      { type: "config", model: MODEL, voice_id: "nova", seed: 7, request_options: { temperature: "0.5" } },
+      { type: "config", model: MODEL, voice_id: "nova", seed: 7, read_numbers: "off", request_options: { temperature: "0.5" } },
       { type: "text", id: "a", text: "One.", flush: true },
       { type: "config", model: MODEL, voice_id: "alloy" },
       { type: "text", id: "b", text: "Two.", flush: true },
     );
     await client.type("done", "b");
-    expect(spoken[0]).toMatchObject({ voice_id: "nova", seed: 7, request_options: { temperature: "0.5" }, save: false });
+    expect(spoken[0]).toMatchObject({ voice_id: "nova", seed: 7, read_numbers: "off", request_options: { temperature: "0.5" }, save: false });
     expect(spoken[1]).toMatchObject({ voice_id: "alloy" });
     expect(spoken[1]!.seed).toBeUndefined();
   });
@@ -497,9 +497,9 @@ describe("speech sockets", () => {
   });
 
   it("passes seed on and resamples to the format", async () => {
-    const client = (await open(`${ELEVEN}?output_format=ulaw_8000&seed=9`)).send({ text: "Hi." }, { text: "" });
+    const client = (await open(`${ELEVEN}?output_format=ulaw_8000&seed=9&apply_text_normalization=on`)).send({ text: "Hi." }, { text: "" });
     await client.untilClosed();
-    expect(spoken[0]).toMatchObject({ seed: 9, voice_id: "builtin:alloy", model: MODEL });
+    expect(spoken[0]).toMatchObject({ seed: 9, voice_id: "builtin:alloy", model: MODEL, read_numbers: "on" });
     // A third of the samples, one byte each.
     expect(client.audio().length).toBeCloseTo(800, -1);
   });
@@ -551,6 +551,7 @@ describe("speech sockets", () => {
     ["output_format=opus_48000_32", "invalid_output_format"],
     ["output_format=wav_44100", "invalid_output_format"],
     [`${PCM}&seed=-1`, "invalid_parameters"],
+    [`${PCM}&apply_text_normalization=maybe`, "invalid_parameters"],
     [`${PCM}&inactivity_timeout=abc`, "invalid_parameters"],
   ])("refuses ?%s before the socket opens", async (query, code) => {
     const error = await open(`${ELEVEN}?${query}`).catch((e: { status: number; body: string }) => e);

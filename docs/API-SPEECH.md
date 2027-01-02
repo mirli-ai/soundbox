@@ -44,6 +44,7 @@ other transcript, over HTTP and over MCP alike.
 | `steps` | integer | No | 1 to 500 |
 | `cfg` | number | No | 0 to 30 |
 | `request_options` | object | No | How the lines are read. Keys are names from the model's `params` on the [model object](./API-MODELS.md#model-object), up to 60 characters; values are strings up to 2,000 characters. Unknown keys are accepted |
+| `read_numbers` | string | No | `auto`, `on` or `off`: whether English numbers, dates, money and units are written as words before the model reads them. Default: the [`read_numbers` setting](./API-SETTINGS.md#settings-object) |
 | `load_options` | object | No | Load-time settings as string values, such as PocketTTS' `language` |
 | `name` | string | No | Name for the sound, up to 200 characters. Default: from the first line |
 | `tags` | string[] | No | Normalised as on [Generate a sound](./API-GENERATE.md#generate-a-sound) |
@@ -109,7 +110,7 @@ the [model object](./API-MODELS.md#model-object). Client examples are in
 | `seed` | integer | No | 0 to 2,147,483,647 |
 | `steps` | integer | No | 1 to 500 |
 | `cfg` | number | No | 0 to 30 |
-| `request_options` | object | No | As on `POST /api/speak` |
+| `request_options`, `read_numbers` | | No | As on `POST /api/speak` |
 | `save` | boolean | No | `true` also saves the audio to the library. Default `false` |
 | `name` | string | No | Name for a saved sound, up to 200 characters |
 | `tags` | string[] | No | Tags for a saved sound |
@@ -169,7 +170,7 @@ Messages are JSON text frames. These are the ones you send:
 
 | `type` | Fields | Description |
 |---|---|---|
-| `config` | `model`, and optionally `voice_id`, `seed`, `steps`, `cfg` and `request_options`, as on [Stream speech](#stream-speech) | Send it first. Another one applies to the utterances after it |
+| `config` | `model`, and optionally `voice_id`, `seed`, `steps`, `cfg`, `request_options` and `read_numbers`, as on [Stream speech](#stream-speech) | Send it first. Another one applies to the utterances after it |
 | `text` | `id`, `text`, `flush` | More text for the utterance `id`, which you choose. `flush: true` marks its last text. Text with a new `id` also finishes the utterance before it |
 | `cancel` | `id` | Stop the utterance and drop the rest of its text |
 

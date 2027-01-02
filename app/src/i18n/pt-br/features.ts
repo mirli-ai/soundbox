@@ -182,4 +182,56 @@ export default {
     ],
     links: { splitter: "Separador de centro e lados grátis no navegador", mastering: "Masterizar uma música" },
   },
+  gameExport: {
+    link: "Exportar para engines de jogo",
+    seo: {
+      title: "Exporte sons para Godot, Unity e Unreal | Mirli",
+      description:
+        "Ouça quatro sons de jogo, veja como o Mirli exporta cada um para Godot, Unity, Unreal, web e celular, e baixe os arquivos para testar no seu projeto.",
+    },
+    title: "Sons prontos para a sua engine",
+    lede: "Escolha uma engine e o Mirli exporta seus sons em um formato que ela importa bem, com nomes de arquivo no mesmo estilo. Baixe um pacote e teste no seu projeto.",
+    demo: {
+      preset: "Predefinição de exportação",
+      web: "Web",
+      mobile: "Celular",
+      mono: "mono",
+      stereo: "mesmos canais do original",
+      ffmpeg: "precisa do ffmpeg",
+      download: "Baixar os arquivos de {preset}",
+    },
+    note: "Cada zip é exatamente o que o Mirli exportou, com um manifest.json que lista todos os arquivos. Fizemos os sons com o Stable Audio 3.",
+    steps: {
+      title: "Como fazer",
+      items: [
+        "Na biblioteca, filtre a lista até ficar só com os sons que você quer e clique em Export.",
+        "Escolha uma predefinição e mude o que quiser.",
+        "Clique em Export. Os arquivos ficam juntos em uma pasta nova.",
+      ],
+    },
+    questions: [
+      {
+        question: "De onde vêm os ajustes?",
+        answer:
+          "Na maior parte, dos manuais das próprias engines. O do Godot sugere WAV para efeitos curtos e diz que a maioria pode ser mono, e o do Unreal recomenda arquivos de 16 bits.",
+      },
+      {
+        question: "Posso mudar uma predefinição?",
+        answer: "Sim. Mude os ajustes na janela de exportação e salve como a sua própria predefinição.",
+      },
+      {
+        question: "E para música?",
+        answer: "Existe uma segunda predefinição do Godot para música. Ela grava em OGG Vorbis e mantém as faixas estéreo em estéreo.",
+      },
+      {
+        question: "Preciso instalar mais alguma coisa?",
+        answer: "Só para arquivos MP3 e OGG, ou seja, as predefinições Web, Celular e a de música do Godot. O Mirli usa o ffmpeg para criar esses arquivos e não o inclui. WAV funciona direto.",
+      },
+      {
+        question: "Meus loops continuam em loop?",
+        answer: "Os arquivos exportados não guardam os pontos de loop. Para um loop, baixe o WAV do som pela biblioteca.",
+      },
+    ],
+    links: { loops: "Criar um loop sem emenda", games: "Mirli para quem faz jogos" },
+  },
 };
