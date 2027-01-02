@@ -20,6 +20,7 @@ import { useVariationSet } from "@/lib/variation-sets";
 import { BookCrumb } from "@/components/audiobook/shelf/book-crumb"; // [audiobooks:core]
 import { cn } from "@/lib/utils";
 import { useText } from "@/i18n/app";
+import { libraryText } from "@/i18n/en/app/library";
 import { sharedText } from "@/i18n/en/app/shared";
 import { shellText, type PageKey } from "@/i18n/en/app/shell";
 
@@ -58,8 +59,9 @@ export const TITLES: Record<string, PageKey> = {
 
 /** `/sounds/:id` isn't a top-level page — it drills into the Library — so
  *  its crumb extends "Mirli / Library" instead of replacing it. */
-function SoundCrumb({ id }: { id: string }) {
+function SoundCrumb({ id, similar }: { id: string; similar: boolean }) {
   const t = useText(shellText);
+  const { similar: similarText } = useText(libraryText);
   const { data: sound } = useSound(id);
   return (
     <>
@@ -68,9 +70,17 @@ function SoundCrumb({ id }: { id: string }) {
         {t.pages.library}
       </Link>
       <span aria-hidden="true">/</span>
-      <span className="text-foreground max-w-64 truncate font-medium">
-        {sound?.name ?? "…"}
-      </span>
+      {similar ? (
+        <>
+          <Link to={`/sounds/${id}`} className="hover:text-foreground max-w-64 truncate">
+            {sound?.name ?? "…"}
+          </Link>
+          <span aria-hidden="true">/</span>
+          <span className="text-foreground truncate font-medium">{similarText.title}</span>
+        </>
+      ) : (
+        <span className="text-foreground max-w-64 truncate font-medium">{sound?.name ?? "…"}</span>
+      )}
     </>
   );
 }
@@ -103,7 +113,7 @@ export function Breadcrumb({ className, home }: { className?: string; home?: str
   const fromTools = inCalls || (state as { fromTools?: boolean } | null)?.fromTools === true;
   // The header sits beside <Routes>, not inside the matched Route, so
   // useParams() can't see :id here — read it off the pathname directly.
-  const soundId = pathname.startsWith("/sounds/") ? pathname.slice("/sounds/".length) : null;
+  const [, soundId = null, similar] = /^\/sounds\/([^/]+)(\/similar)?/.exec(pathname) ?? [];
   // A story drills into the Studio the way a sound drills into the Library,
   // and it names itself: the builder puts its own title in the slot beside
   // it, so the crumb stops at the shelf and doubles as the way back. Which
@@ -128,7 +138,7 @@ export function Breadcrumb({ className, home }: { className?: string; home?: str
     >
       {home ? <a href={home} className="hover:text-foreground hover:underline" aria-label={t.header.website}>Mirli</a> : <span>Mirli</span>}
       {soundId ? (
-        <SoundCrumb id={soundId} />
+        <SoundCrumb id={soundId} similar={Boolean(similar)} />
       ) : setId ? (
         <VariationSetCrumb id={setId} />
       ) : bookId ? ( // [audiobooks:core]
