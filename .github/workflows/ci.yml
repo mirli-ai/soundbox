@@ -68,7 +68,7 @@ jobs:
           retention-days: 30
       # Builds the app, stages app/dist into server/web, then builds the server.
       - run: npm run build
-      # Most of this job's time, and the site is only ever built on one version.
+      # Most of this job's time, so on one version only.
       - if: ${{ matrix.node == 24 }}
         run: npm run site:build
 
