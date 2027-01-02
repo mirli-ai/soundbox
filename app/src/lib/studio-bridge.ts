@@ -30,6 +30,8 @@ export interface StudioBridge {
   /** Stills from the story's video, for an agent on a computer without
    *  ffmpeg. */
   frames: (times: number[], width: number) => Promise<{ at_s: number; jpeg: string }[]>;
+  /** When each cut in the story's video falls, in seconds. */
+  cuts: (sensitivity: number) => Promise<number[]>;
 }
 
 interface StudioBridgeState {
@@ -57,10 +59,11 @@ export const useStudioBridge = create<StudioBridgeState>((set) => ({
  *   uses — so they are optimistic, undoable, and recorded in the history like
  *   any other edit.
  * - `frames`: stills from the story's video, decoded by this browser.
+ * - `cuts`: where that video cuts, from reading every frame of it.
  */
 export interface StudioRequest {
   id: string;
-  op: "context" | "apply" | "frames";
+  op: "context" | "apply" | "frames" | "cuts";
   payload?: unknown;
 }
 
@@ -88,6 +91,9 @@ export async function answerStudioRequest(storyId: string, req: StudioRequest): 
       } else if (req.op === "frames") {
         const { times = [], width = 640 } = (req.payload ?? {}) as { times?: number[]; width?: number };
         reply = { ok: true, result: await bridge.frames(times, width) };
+      } else if (req.op === "cuts") {
+        const { sensitivity = 50 } = (req.payload ?? {}) as { sensitivity?: number };
+        reply = { ok: true, result: await bridge.cuts(sensitivity) };
       } else {
         reply = { ok: false, error: `Unknown studio request '${String(req.op)}'.` };
       }

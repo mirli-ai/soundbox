@@ -764,7 +764,8 @@ export const MCP_TOOLS: McpToolInfo[] = [
     title: "Add markers",
     description:
       "Put named markers on a story's timeline, for cues such as a cut, a " +
-      "door closing or a line's start. Clips snap to them in the studio.",
+      "door closing or a line's start. Clips snap to them in the studio. " +
+      "`at_cuts` finds the cuts in the story's video and marks each one.",
     calls: 0,
   },
   {
@@ -2435,12 +2436,21 @@ export function buildMcp(
         markers: z
           .array(z.object({ at_s: markerAtSchema, name: markerNameSchema.optional() }))
           .min(1)
-          .max(200),
+          .max(200)
+          .optional(),
+        at_cuts: z
+          .boolean()
+          .optional()
+          .describe("Mark every cut in the story's video. Needs the story open in the studio."),
+        sensitivity: z.number().min(0).max(100).optional().describe("With `at_cuts`: higher finds more. Default 50."),
       },
     },
-    async ({ story_id, markers }, extra) =>
-      await track(extra, "mirli.add_markers", { story_id, markers }, () => {
-        const added = storyVideos(getService()).addMarkers(story_id, markers);
+    async ({ story_id, markers, at_cuts, sensitivity }, extra) =>
+      await track(extra, "mirli.add_markers", { story_id, markers, at_cuts, sensitivity }, async () => {
+        if (!markers && !at_cuts) throw new Error("Pass `markers`, or `at_cuts`.");
+        const videos = storyVideos(getService());
+        const added = at_cuts ? await videos.markCuts(story_id, sensitivity) : [];
+        if (markers) added.push(...videos.addMarkers(story_id, markers));
         return json({ added: added.map(markerView) });
       }),
   );
@@ -2455,7 +2465,7 @@ export function buildMcp(
     },
     async ({ story_id, marker_id }, extra) =>
       await track(extra, "mirli.remove_marker", { story_id, marker_id }, () => {
-        if (!storyVideos(getService()).removeMarker(story_id, marker_id)) {
+        if (!storyVideos(getService()).removeMarkers(story_id, [marker_id])) {
           throw new Error(`No marker ${marker_id} in that story`);
         }
         return json({ removed: marker_id });

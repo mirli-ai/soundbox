@@ -177,6 +177,7 @@ import { useNarrow } from "@/hooks/use-narrow";
 import { useStoryVideo } from "@/hooks/use-story-video";
 import { PanelTabs } from "@/components/panel-tabs";
 import { VideoPanel, VideoPanelTools } from "@/components/video-panel";
+import { withTempo } from "@/lib/marker-tempo";
 import { VideoExportRow, useVideoExport, type Region } from "@/components/video-export";
 import {
   DEFAULT_REPAINT,
@@ -1642,6 +1643,15 @@ export function StudioEditor({
         }
         return out;
       },
+      cuts: async (sensitivity) => {
+        const url = bridgeRef.current.videoUrl;
+        if (!url) return [];
+        const [{ scanFrames }, { findCuts }] = await Promise.all([
+          import("@/lib/video-file"),
+          import("@/lib/scene-cuts"),
+        ]);
+        return findCuts(await scanFrames(url, () => {}, new AbortController().signal), sensitivity);
+      },
     });
     return () => reclaimStudio(storyId);
   }, [storyId, lendStudio, reclaimStudio]);
@@ -2220,6 +2230,10 @@ export function StudioEditor({
               move: picture.moveMarker,
               rename: picture.renameMarker,
               remove: picture.removeMarker,
+              setTempo: (bpm) => {
+                musicSession.patch({ prompt: withTempo(musicSession.settings.prompt, bpm) });
+                openPanelFocused("insert");
+              },
             }}
             onRegionChange={setRegion}
             onOpenPanel={openPanelFocused}
@@ -2425,6 +2439,9 @@ export function StudioEditor({
                 title: <span className="text-xs font-medium">Video</span>,
                 trailing: picture.video && (
                   <VideoPanelTools
+                    video={picture.video}
+                    markers={picture.markers}
+                    onMarkCuts={picture.markCuts}
                     onFile={(file) => void picture.attach(file)}
                     onRemove={picture.remove}
                     disabled={agent.active || picture.uploading !== null}

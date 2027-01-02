@@ -39,6 +39,8 @@ export interface StoryVideoEdits {
   attach: (file: File) => Promise<void>;
   remove: () => void;
   addMarker: (at_s: number) => void;
+  /** One marker on each cut, as one step. */
+  markCuts: (times: number[]) => void;
   moveMarker: (id: string, at_s: number) => void;
   renameMarker: (id: string, name: string) => void;
   removeMarker: (id: string) => void;
@@ -130,19 +132,23 @@ export function useStoryVideo(storyId: string, history: EditHistory): StoryVideo
 
   /* --------------------------------------------------------------- markers */
 
-  const put = (marker: StoryMarker): Promise<boolean> => {
+  const put = (...added: StoryMarker[]): Promise<boolean> => {
+    const ids = new Set(added.map((m) => m.id));
     patch((p) => ({
       ...p,
-      markers: [...p.markers.filter((m) => m.id !== marker.id), marker].sort(byTime),
+      markers: [...p.markers.filter((m) => !ids.has(m.id)), ...added].sort(byTime),
     }));
     return commit(
-      () => api.addMarker(storyId, { id: marker.id, at_s: marker.at_s, name: marker.name }),
-      "Could not add the marker",
+      () => api.addMarkers(storyId, added.map(({ id, at_s, name }) => ({ id, at_s, name }))),
+      added.length === 1 ? "Could not add the marker" : "Could not add the markers",
     );
   };
-  const drop = (id: string): Promise<boolean> => {
-    patch((p) => ({ ...p, markers: p.markers.filter((m) => m.id !== id) }));
-    return commit(() => api.deleteMarker(storyId, id), "Could not delete the marker");
+  const drop = (...ids: string[]): Promise<boolean> => {
+    patch((p) => ({ ...p, markers: p.markers.filter((m) => !ids.includes(m.id)) }));
+    return commit(
+      () => api.deleteMarkers(storyId, ids),
+      ids.length === 1 ? "Could not delete the marker" : "Could not delete the markers",
+    );
   };
   const edit = (id: string, change: { at_s?: number; name?: string }): Promise<boolean> => {
     patch((p) => ({
@@ -163,6 +169,23 @@ export function useStoryVideo(storyId: string, history: EditHistory): StoryVideo
           label: "add marker",
           undo: () => void drop(marker.id),
           redo: () => void put(marker),
+        });
+      }
+    });
+  };
+  const markCuts = (times: number[]): void => {
+    const added = times.map((at_s, i): StoryMarker => ({
+      id: crypto.randomUUID(),
+      story_id: storyId,
+      at_s: Math.round(at_s * 1000) / 1000,
+      name: `Cut ${i + 1}`,
+    }));
+    void put(...added).then((done) => {
+      if (done) {
+        history.push({
+          label: "mark the cuts",
+          undo: () => void drop(...added.map((m) => m.id)),
+          redo: () => void put(...added),
         });
       }
     });
@@ -233,6 +256,7 @@ export function useStoryVideo(storyId: string, history: EditHistory): StoryVideo
     attach,
     remove,
     addMarker,
+    markCuts,
     moveMarker: (id, at_s) => change("move marker", id, { at_s }),
     renameMarker: (id, name) => change("rename marker", id, { name }),
     removeMarker,

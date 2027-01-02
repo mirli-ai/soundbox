@@ -271,7 +271,35 @@ describe("markers", () => {
     expect((await post({ at_s: -1 })).statusCode).toBe(422);
     expect((await app.inject({ method: "PATCH", url, payload: {} })).statusCode).toBe(422);
     // Another story's marker is not this one's to change.
-    expect(storyVideos(svc).removeMarker(newStory(), early.id)).toBe(false);
+    expect(storyVideos(svc).removeMarkers(newStory(), [early.id])).toBe(false);
+  });
+
+  it("are added and deleted together", async () => {
+    const id = newStory();
+    const url = `/api/stories/${id}/markers`;
+    const res = await app.inject({ method: "POST", url, payload: { markers: [{ at_s: 2 }, { at_s: 1, name: "Cut 1" }] } });
+    expect(res.statusCode).toBe(201);
+    const ids = res.json().markers.map((m: { id: string }) => m.id);
+    expect(storyVideos(svc).picture(id).markers).toHaveLength(2);
+    expect((await app.inject({ method: "POST", url, payload: { markers: [] } })).statusCode).toBe(422);
+    expect((await app.inject({ method: "POST", url: `${url}/delete`, payload: { ids } })).statusCode).toBe(204);
+    expect(storyVideos(svc).picture(id).markers).toEqual([]);
+  });
+
+  it("go on the cuts an open studio finds", async () => {
+    const id = newStory();
+    const videos = storyVideos(svc);
+    await expect(videos.markCuts(id)).rejects.toThrow("no video");
+    await upload(id);
+    await expect(videos.markCuts(id)).rejects.toThrow("open in the studio");
+    videos.addMarkers(id, [{ at_s: 0.5, name: "Mine" }]);
+    const ask = vi.spyOn(svc.stories, "ask").mockResolvedValue([0.5, 1.25, 99, "x"]);
+    try {
+      expect((await videos.markCuts(id, 70)).map((m) => [m.at_s, m.name])).toEqual([[1.25, "Cut 1"]]);
+      expect(ask.mock.calls[0]!.slice(0, 3)).toEqual([id, "cuts", { sensitivity: 70 }]);
+    } finally {
+      ask.mockRestore();
+    }
   });
 });
 

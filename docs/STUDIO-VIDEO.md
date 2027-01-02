@@ -36,6 +36,28 @@ the timeline.
 Clips, and the edges you trim, snap to markers. To move a marker, drag it. To place it without snapping, hold
 <kbd>Alt</kbd> (<kbd>Option</kbd> on macOS) while you drag. To delete it, point to it and click the bin.
 
+## Mark the cuts
+
+1. In the **Video** panel's header, click the scissors, **Find cuts**. Reading the frames takes a few seconds for each
+   minute of video.
+2. Move **Sensitivity** until the pictures show the cuts you want. Higher finds more.
+3. To leave a cut out, click its picture.
+4. Click **Add markers**.
+
+Each marker sits on the first frame of the new shot. Flashes and camera moves don't count as cuts. Dissolves and fades
+are not found, so mark those yourself.
+
+## Find a tempo for the markers
+
+1. On the **Markers** row, click the gauge, **Find a tempo**.
+2. Under **Music starts at**, select the beginning or a marker.
+3. To have markers fall on the first beat of a bar, select **Bars of 4**.
+4. Select a tempo. The list starts with the one whose beats come closest, and the **Markers** row shows its beats.
+5. Click **Use in the prompt** to write music at that tempo.
+
+The distances are in frames of your video. A music model follows a tempo closely but not exactly, so check the result
+against the picture and trim it if needed.
+
 ## Export the video
 
 1. In the studio header, click **Export**.
@@ -65,6 +87,7 @@ the video and its sound back.
 | The video is refused | Save it as an MP4 with H.264 video, no longer than 15 minutes |
 | The picture stays black, but the file was accepted | The browser can't show that format. The export still works. Save the video as H.264 to see it |
 | *This browser can't read the video's sound* | Open the story in another browser. The sound is added there. Until then the export dialog says *Without the original sound* |
+| **Find cuts** can't read the video | Try another browser, or save the video as H.264 |
 | **Marked region** fails | Export the whole video, or try another browser |
 
 ## What's next

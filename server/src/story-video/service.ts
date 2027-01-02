@@ -37,6 +37,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const DISK_RESERVE_BYTES = 512 * 1024 * 1024;
 export const MAX_MARKERS = 500;
 export const MAX_FRAMES = 12;
+/** Reading every frame of 15 minutes of video. */
+const SCAN_TIMEOUT_MS = 10 * 60_000;
 /** The highest lane the segment schema allows. */
 const MAX_LANE = 16;
 
@@ -355,10 +357,37 @@ export class StoryVideoService {
     return marker;
   }
 
-  removeMarker(storyId: string, markerId: string): boolean {
-    const gone = this.store.removeMarker(storyId, markerId);
+  /** True when any of them was there to remove. */
+  removeMarkers(storyId: string, markerIds: string[]): boolean {
+    const gone = this.store.removeMarkers(storyId, markerIds) > 0;
     if (gone) this.svc.stories.changed(storyId);
     return gone;
+  }
+
+  /**
+   * Put a marker on every cut in the picture. The studio reads the frames, so
+   * it has to be open. Cuts that already have a marker are left alone.
+   */
+  async markCuts(storyId: string, sensitivity = 50): Promise<StoryMarker[]> {
+    this.requireStory(storyId);
+    const row = this.store.current(storyId);
+    if (row === null) throw new ModelError("This story has no video.");
+    let reply: unknown;
+    try {
+      reply = await this.svc.stories.ask(storyId, "cuts", { sensitivity }, SCAN_TIMEOUT_MS);
+    } catch (exc) {
+      if (exc instanceof StudioNotOpenError) throw new ModelError("Finding cuts needs the story open in the studio.");
+      throw exc;
+    }
+    if (this.store.current(storyId)?.id !== row.id) throw new ModelError("The video changed meanwhile. Try again.");
+    const near = 0.5 / (row.fps ?? 25);
+    const marked = this.store.markers(storyId);
+    const cuts = (Array.isArray(reply) ? reply : []).filter(
+      (at): at is number =>
+        typeof at === "number" && at >= 0 && at <= row.duration_s && !marked.some((m) => Math.abs(m.at_s - at) <= near),
+    );
+    if (cuts.length === 0) return [];
+    return this.addMarkers(storyId, cuts.map((at, i) => ({ at_s: Math.round(at * 1000) / 1000, name: `Cut ${i + 1}` })));
   }
 
   /* ---------------------------------------------------------------- frames */

@@ -19,11 +19,13 @@ import {
   Output,
   QUALITY_HIGH,
   UrlSource,
+  VideoSampleSink,
   getFirstEncodableVideoCodec,
 } from "mediabunny";
 import { registerAacEncoder } from "@mediabunny/aac-encoder";
 
 import { encodeWav } from "@/lib/audio-file";
+import { ChangeMeter, toHsv, type FrameChange } from "@/lib/scene-cuts";
 
 const open = (source: BlobSource | UrlSource) => new Input({ source, formats: ALL_FORMATS });
 
@@ -168,6 +170,70 @@ export async function* videoStills(
       if (!got) continue;
       yield { at_s, jpeg: await toJpeg(got.canvas) };
     }
+  } finally {
+    input.dispose();
+  }
+}
+
+/** Frames are compared at this size: enough to tell shots apart. */
+const SCAN = { width: 64, height: 36 };
+/** Drawn side by side and read back together, which is the slow part. */
+const SCAN_TILES = { across: 8, down: 8 };
+
+/**
+ * Look at every frame of a video for `findCuts`. Takes a while: about as long
+ * as decoding the whole picture.
+ */
+export async function scanFrames(
+  url: string,
+  onProgress: (progress: number) => void,
+  signal: AbortSignal,
+): Promise<FrameChange[]> {
+  const input = open(new UrlSource(url));
+  try {
+    const track = await input.getPrimaryVideoTrack();
+    if (!track || !(await track.canDecode())) throw new Error("This browser can't read the video.");
+    const duration = (await track.computeDuration()) || 1;
+    const meter = new ChangeMeter();
+    const { width, height } = SCAN;
+    const sheet = new OffscreenCanvas(width * SCAN_TILES.across, height * SCAN_TILES.down);
+    const ctx = sheet.getContext("2d", { alpha: false })!;
+    const tile = (i: number): [x: number, y: number] => [
+      (i % SCAN_TILES.across) * width,
+      Math.floor(i / SCAN_TILES.across) * height,
+    ];
+    let times: number[] = [];
+    const read = (): void => {
+      if (times.length === 0) return;
+      const all = ctx.getImageData(0, 0, sheet.width, sheet.height);
+      times.forEach((at_s, i) => {
+        const [x, y] = tile(i);
+        const rgba = new Uint8ClampedArray(width * height * 4);
+        for (let row = 0; row < height; row++) {
+          const from = ((y + row) * sheet.width + x) * 4;
+          rgba.set(all.data.subarray(from, from + width * 4), row * width * 4);
+        }
+        meter.add(at_s, toHsv(rgba));
+      });
+      times = [];
+    };
+    let told = 0;
+    for await (const sample of new VideoSampleSink(track).samples()) {
+      const at_s = sample.timestamp;
+      sample.draw(ctx, ...tile(times.length), width, height);
+      sample.close();
+      signal.throwIfAborted();
+      times.push(Math.max(0, at_s));
+      if (times.length === SCAN_TILES.across * SCAN_TILES.down) read();
+      if (performance.now() - told > 100) {
+        told = performance.now();
+        onProgress(Math.min(1, at_s / duration));
+        // Let the page draw and the playhead move.
+        await new Promise((resolve) => setTimeout(resolve));
+      }
+    }
+    read();
+    return meter.changes;
   } finally {
     input.dispose();
   }

@@ -409,6 +409,7 @@ export const UNGUARDED_ROUTES: readonly string[] = [
   "POST /api/stories/:story_id/video/export",
   "GET /api/stories/:story_id/video/exports/:file",
   "POST /api/stories/:story_id/markers",
+  "POST /api/stories/:story_id/markers/delete",
   "PATCH /api/stories/:story_id/markers/:marker_id",
   "DELETE /api/stories/:story_id/markers/:marker_id",
   "GET /api/stories/:story_id/tracks",
