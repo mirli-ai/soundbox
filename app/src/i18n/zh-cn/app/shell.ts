@@ -24,6 +24,7 @@ const shell: TranslationOf<typeof shellText> = {
     trash: "回收站",
     stemSplitter: "分轨拆分",
     variationSets: "变体组",
+    batch: "批量处理",
     console: "控制台",
     generate: "生成",
     calls: "通话",
@@ -152,6 +153,7 @@ const shell: TranslationOf<typeof shellText> = {
       selftest: "模型自检",
       design: "声音设计",
       clean: "语音清理",
+      batch: "批量处理",
     },
   },
 
@@ -213,6 +215,7 @@ const shell: TranslationOf<typeof shellText> = {
       tools: "前往工具",
       calls: "前往通话",
       library: "前往作品库",
+      batch: "前往批量处理",
       sfx: "前往音效",
       music: "前往音乐",
       textToSpeech: "前往文本转语音",

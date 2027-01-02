@@ -339,6 +339,8 @@ export const UNGUARDED_ROUTES: readonly string[] = [
   "PUT /api/export-presets/:id",
   "DELETE /api/export-presets/:id",
   "POST /api/sound-exports",
+  // A folder is refused in the handler, which checks `filesystem`.
+  "POST /api/batch",
   "GET /api/sound-exports/:id/download",
   "GET /api/auth/status",
   "POST /api/auth/login",
