@@ -60,7 +60,9 @@ function before(job: BeforeNoise, progress?: (fraction: number) => void): CleanR
   const frames = frameCount(audio);
   const hum = job.hum ? findHum(audio, sampleRate) : null;
   let out = hum ? removeHum(audio, sampleRate, hum) : audio;
-  if (job.echo) out = reduceEcho(out, sampleRate, progress);
+  // Echo is most of the work when it is on; resampling is the rest.
+  const echoed = job.echo ? (job.parts === null ? 1 : 0.9) : 0;
+  if (job.echo) out = reduceEcho(out, sampleRate, (f) => progress?.(f * echoed));
   const parts: string[] = [];
   if (job.parts !== null) {
     for (const channel of out) {
@@ -70,6 +72,7 @@ function before(job: BeforeNoise, progress?: (fraction: number) => void): CleanR
       const path = `${job.parts}${parts.length}.wav`;
       writeWav(path, [padded], NOISE_RATE);
       parts.push(path);
+      progress?.(echoed + ((1 - echoed) * parts.length) / out.length);
     }
   }
   return {
@@ -102,13 +105,14 @@ function delayOf(sent: Float32Array, got: Float32Array): number {
   return match(0) > match(NOISE_DELAY) ? 0 : NOISE_DELAY;
 }
 
-function after(job: AfterNoise): CleanResult {
-  const out = job.parts.map(({ sent, got }) => {
+function after(job: AfterNoise, progress?: (fraction: number) => void): CleanResult {
+  const out = job.parts.map(({ sent, got }, c) => {
     const answer = readWav(got).audio[0]!;
     const delay = delayOf(readWav(sent).audio[0]!, answer);
     const [back] = resampleAudio([answer.slice(delay)], NOISE_RATE, job.sampleRate);
     const fitted = new Float32Array(job.frames);
     fitted.set(back!.subarray(0, job.frames));
+    progress?.((c + 1) / job.parts.length);
     return fitted;
   });
   return {
@@ -123,7 +127,7 @@ function after(job: AfterNoise): CleanResult {
 }
 
 export const runCleanJob = (job: CleanJob, progress?: (fraction: number) => void): CleanResult =>
-  job.step === "before" ? before(job, progress) : after(job);
+  job.step === "before" ? before(job, progress) : after(job, progress);
 
 /** `signal` stops the worker; the promise rejects with `CancelledJob` once it has exited. */
 export function runClean(job: CleanJob, signal?: AbortSignal, progress?: (fraction: number) => void): Promise<CleanResult> {

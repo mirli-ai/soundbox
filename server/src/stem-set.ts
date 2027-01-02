@@ -14,6 +14,22 @@ export interface SplitStem {
   split_id?: string | null;
 }
 
+/**
+ * Whether a sound made from another is a stem of it. A separator's model is
+ * not enough: a master, and a stem that was cleaned or edited, keep the model
+ * of what they were made from. `parentModel` is the model of that sound.
+ */
+export function isStemOf(
+  child: Pick<SplitStem, "model" | "split_id"> & { mastering?: unknown },
+  parentModel: string | null | undefined,
+  separators: ReadonlySet<string>,
+): boolean {
+  if (!separators.has(child.model) || child.mastering) return false;
+  // A stem can be split again, and a split says so. Without one, what came
+  // from a stem is a version of it.
+  return Boolean(child.split_id) || !separators.has(parentModel ?? "");
+}
+
 /** Ends the `split_id` of a split that threw stems away, so its stems do not
  *  add up to the track. */
 export const PARTIAL_SPLIT = ":part";

@@ -55,6 +55,7 @@ import { listGpus, pickGpu } from "./gpu.js";
 import { HistoryStore } from "./history.js";
 import { beds } from "./audiobook/beds.js"; // [audiobooks:soundscape]
 import { EmptyMixError, type MixPlan, type PlannedClip, renderMixLanes, runLaneBusses, sumLanes } from "./audiobook/export-mix.js"; // [audiobooks:export]
+import { storyVideos } from "./story-video/service.js";
 import { DOWNLOAD_FAILURES_FILE, DownloadFailureStore } from "./models/downloadFailures.js";
 import { ModelManager } from "./models/manager.js";
 import * as audiocppBinary from "./models/audiocppBinary.js";
@@ -173,7 +174,7 @@ import {
   type StemSelection,
 } from "./stems.js";
 import { audibleLevels, mixStems } from "./stem-mix.js";
-import { currentStems, PARTIAL_SPLIT } from "./stem-set.js";
+import { currentStems, isStemOf, PARTIAL_SPLIT } from "./stem-set.js";
 import { StoryHub } from "./story-hub.js";
 import { McpTelemetry } from "./telemetry.js";
 import { UpdateChecker } from "./updateCheck.js";
@@ -230,6 +231,8 @@ function reporter(
 
 /** The longest recording clean-up takes: it is held in memory whole. */
 const CLEAN_MAX_S = 30 * 60;
+/** That long, in stereo at 48 kHz. */
+const CLEAN_MAX_SAMPLES = CLEAN_MAX_S * 48_000 * 2;
 
 /**
  * The quality check on a repaired sound. What the first check found by
@@ -382,6 +385,9 @@ function chooseSeed(seed: number | null | undefined): number {
   if (seed !== null && seed !== undefined) return seed;
   return Math.floor(Math.random() * 2 ** 31);
 }
+
+/** Nothing on the timeline is heard. A video export goes out silent instead. */
+export class NothingToMixError extends ModelError {}
 
 /** What "New story" names a story before you name it yourself. Also the
  *  marker `pruneEmptyStories` uses to tell an abandoned one from a deliberate
@@ -1242,9 +1248,11 @@ export class MirliService {
    *  with it or stays in the library unfiled — see `Database.deleteStory`. */
   async deleteStory(storyId: string, deleteSounds = false): Promise<boolean> {
     if (this.db.getStory(storyId) === null) return false;
+    const videoFiles = this.db.storyVideos.filenames(storyId);
     for (const filename of this.db.deleteStory(storyId, deleteSounds)) {
       await this.unlinkSoundFiles(filename);
     }
+    await storyVideos(this).removeFiles(videoFiles);
     return true;
   }
 
@@ -1614,8 +1622,10 @@ export class MirliService {
   submitClean(soundId: string, settings: CleanSettings): Job {
     const source = this.db.getSound(soundId);
     if (source === null) throw new ModelError(`Sound '${soundId}' not found.`);
-    if (source.duration_s > CLEAN_MAX_S) {
-      throw new ModelError(`Clean-up takes recordings up to ${CLEAN_MAX_S / 60} minutes long.`);
+    const samples = source.duration_s * source.sample_rate * source.channels;
+    if (source.duration_s > CLEAN_MAX_S || samples > CLEAN_MAX_SAMPLES) {
+      const minutes = Math.floor(Math.min(CLEAN_MAX_S, CLEAN_MAX_SAMPLES / (source.sample_rate * source.channels)) / 60);
+      throw new ModelError(`Clean-up takes recordings like this up to ${minutes} minutes long.`);
     }
     // Hum and echo are arithmetic in this server. Noise starts a program here,
     // and the first time fetches its model.
@@ -1633,6 +1643,9 @@ export class MirliService {
     const id = randomUUID();
     const target = join(this.config.paths.sounds, `${id}.wav`);
     const tmp = await mkdtemp(join(tmpdir(), "mirli-clean-"));
+    // The server closing does not wait for this job to tidy up.
+    const sweep = () => rmSync(tmp, { recursive: true, force: true });
+    process.once("exit", sweep);
     let kept = false;
     try {
       const message = settings.echo ? "Reducing echo" : settings.hum ? "Removing hum" : "Removing noise";
@@ -1649,11 +1662,12 @@ export class MirliService {
       }
       let made = first.made;
       if (made === null) {
-        const parts = await this.noiseRemover.run(first.parts, handle.signal, reporter(handle, 0.5, 0.45, "Removing noise"));
+        const parts = await this.noiseRemover.run(first.parts, handle.signal, reporter(handle, 0.5, 0.35, "Removing noise"));
         handle.checkCancelled();
         ({ made } = await runClean(
           { step: "after", parts, frames: first.frames, sampleRate: first.sampleRate, target },
           handle.signal,
+          (f) => handle.progress(0.85 + 0.1 * f, "Removing noise", "generating"),
         ));
       }
       handle.checkCancelled();
@@ -1686,6 +1700,7 @@ export class MirliService {
       kept = true;
       return { sounds: [id], hum_hz: first.humHz && Math.round(first.humHz * 10) / 10 };
     } finally {
+      process.off("exit", sweep);
       if (!kept) await rm(target, { force: true }).catch(() => {});
       await rm(tmp, { recursive: true, force: true }).catch(() => {});
     }
@@ -1922,7 +1937,7 @@ export class MirliService {
           !s.muted && s.sound_id && trackGain(s.track_index) !== null && (options.tracks?.(s.track_index) ?? true),
       );
     if (segments.length === 0) {
-      throw new ModelError("Nothing to export: no line in this story has audio yet.");
+      throw new NothingToMixError("Nothing to export: no line in this story has audio yet.");
     }
 
     /**
@@ -2026,7 +2041,7 @@ export class MirliService {
     try {
       rendered = renderMixLanes(plan, dsp.readWav);
     } catch (exc) {
-      if (exc instanceof EmptyMixError) throw new ModelError(exc.message);
+      if (exc instanceof EmptyMixError) throw new NothingToMixError(exc.message);
       throw exc;
     }
     const { sampleRate } = rendered;
@@ -2718,7 +2733,8 @@ export class MirliService {
     );
     if (separators.size === 0) return [];
     const [children] = this.db.listSounds({ parent_id: soundId, limit: 64 });
-    const stems = children.filter((c) => separators.has(c.model) && !c.mastering);
+    const parentModel = this.db.getSound(soundId)?.model;
+    const stems = children.filter((c) => isStemOf(c, parentModel, separators));
 
     // One set, not every set ever made: the one the sound's page shows.
     return currentStems(stems)

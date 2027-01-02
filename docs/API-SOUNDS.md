@@ -360,7 +360,7 @@ speech, as a new sound. The original is not changed, and the new sound's
 
 | Name | Type | Required | Description |
 |---|---|---|---|
-| `<SOUND_ID>` | string | Yes | The recording, up to 30 minutes long |
+| `<SOUND_ID>` | string | Yes | The recording, up to 30 minutes long in stereo at 48 kHz, and less at a higher rate |
 | `noise` | boolean | No | Background noise. Needs audio.cpp 0.8.0 or newer. Default `true` |
 | `hum` | boolean | No | Mains hum at 50 or 60 Hz and its harmonics, in a recording of 3 seconds or more. Default `true` |
 | `echo` | boolean | No | The echo of the room, in a recording of 1 second or more. Default `false` |
@@ -377,7 +377,8 @@ removed, or null. A job that finds nothing to do, such as one with only `hum`
 on and no hum in the recording, fails and says why.
 
 Removing noise downloads an 11 MB model the first time. `GET /api/clean` says
-whether it is here: `noise.installed` and `noise.size_bytes`.
+whether it is here, in `noise.installed` and `noise.size_bytes`, and whether
+audio.cpp can run it: `noise.runtime` is `ready`, `missing` or `outdated`.
 
 | Status | Cause |
 |---|---|

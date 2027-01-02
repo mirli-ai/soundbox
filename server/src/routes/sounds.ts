@@ -182,8 +182,8 @@ export function registerSounds(app: FastifyInstance, svc: MirliService): void {
     return reply.code(202).send({ job_id: svc.submitClean(request.params.sound_id, settings).id });
   });
 
-  /** Whether removing noise will download its model first. */
-  app.get("/api/clean", async () => ({ noise: svc.noiseRemover.status() }));
+  /** Whether noise can be removed here, and whether that downloads its model first. */
+  app.get("/api/clean", async () => ({ noise: await svc.noiseRemover.info() }));
 
   /** Reveal the WAV on disk in the OS file manager — Explorer, Finder, or
    *  whatever the desktop's default is on Linux. Only meaningful because

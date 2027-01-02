@@ -254,11 +254,12 @@ export function BrowserLoadButton({ model, size = "default", className }: {
   size?: "sm" | "default";
   className?: string;
 }) {
+  const t = useText(modelsText).browserLoad;
   const dl = useRequestDownload(model);
   const { downloading, progressPct } = useModelJob(model);
-  const label = downloading ? `Loading ${progressPct}%`
-    : model.status === "incomplete" ? "Resume loading"
-    : `${model.status === "error" ? "Retry" : "Load model"} · ${browserModelSize(model.browser_bytes)}`;
+  const label = downloading ? fmt(t.loading, { percent: progressPct })
+    : model.status === "incomplete" ? t.resume
+    : `${model.status === "error" ? t.retry : t.load} · ${browserModelSize(model.browser_bytes)}`;
   return (
     <Button type="button" size={size} className={className} onClick={dl.request} disabled={downloading || dl.pending}
       aria-busy={downloading} title={model.name}>

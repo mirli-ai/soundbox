@@ -14,7 +14,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "../src/app.js";
 import { findHum, reduceEcho, removeHum } from "../src/audio/clean.js";
 import { runClean, runCleanJob } from "../src/audio/clean-worker.js";
-import { type Audio, readWav, writeWav } from "../src/audio/dsp.js";
+import { type Audio, readWav, resampleAudio, writeWav } from "../src/audio/dsp.js";
 import { prng } from "../src/audio/master.js";
 import { NoiseRemover } from "../src/audio/noise-remover.js";
 import { Config } from "../src/config.js";
@@ -99,6 +99,21 @@ describe("mains hum", { timeout: 120_000 }, () => {
     expect(findHum([new Float32Array(9 * RATE)], RATE)).toBeNull();
     expect(findHum([withHum(voice(1), 50)], RATE)).toBeNull();
   });
+
+  it.each([659.26, 587.33, 349.23])("takes a held note at %d Hz for a note", (hz) => {
+    const note = Float32Array.from({ length: 9 * RATE }, (_, i) => 0.2 * Math.sin((2 * Math.PI * hz * i) / RATE));
+    expect(findHum([note], RATE)).toBeNull();
+  });
+});
+
+describe("resampling", () => {
+  it.each([[44_100, 48_000], [48_000, 44_100], [24_000, 48_000], [48_000, 16_000], [22_050, 48_000]])("keeps a tone from %d to %d", (from, to) => {
+    const tone = (rate: number) => Float32Array.from({ length: rate }, (_, i) => 0.5 * Math.sin((2 * Math.PI * 1000 * i) / rate));
+    const [out] = resampleAudio([tone(from)], from, to);
+    const want = tone(to);
+    expect(out).toHaveLength(to);
+    expect(match(want.subarray(200, -200), out.subarray(200, -200))).toBeGreaterThan(60);
+  });
 });
 
 describe("room echo", { timeout: 120_000 }, () => {
@@ -137,13 +152,14 @@ describe("noise", () => {
   });
 
   /** audio.cpp's RNNoise without the model: 20 ms late, and nothing else. */
-  const remover = (version: string | null, binary: string | null = "audiocpp_cli", delay = 960) => {
+  const remover = (version: string | null, binary: string | null = "audiocpp_cli", delay = 960, fetching?: () => Promise<never>) => {
     const calls = { downloads: [] as string[], args: [] as string[][] };
     const made = new NoiseRemover(() => dir, {
       findBinary: async () => binary,
       runtimeVersion: async () => ({ version, older_than: null }),
       downloadToFile: async (url, dest, options) => {
         calls.downloads.push(url);
+        if (fetching) await fetching();
         expect(options?.expectedSha256).toMatch(/^[0-9a-f]{64}$/);
         await writeFile(dest, Buffer.alloc(options!.expectedBytes!));
         return { bytes: 0, sha256: "", resumedFrom: 0, attempts: 1 };
@@ -185,6 +201,25 @@ describe("noise", () => {
     expect(calls.downloads).toHaveLength(1);
     expect(calls.args).toHaveLength(3);
     expect(calls.args[0].join(" ")).toContain("--load-option utility=rnnoise --backend cpu");
+  });
+
+  it("counts a download that was stopped as cancelled, and a broken one as failed", async () => {
+    for (const stopped of [true, false]) {
+      const abort = new AbortController();
+      const { made } = remover("0.9.6", "audiocpp_cli", 0, async () => {
+        if (stopped) abort.abort();
+        throw new DOMException("This operation was aborted", "AbortError");
+      });
+      const running = made.run(["in.wav"], abort.signal, progress);
+      if (stopped) await expect(running).rejects.toBeInstanceOf(CancelledJob);
+      else await expect(running).rejects.toThrow("This operation was aborted");
+    }
+  });
+
+  it("tells the window whether audio.cpp can do it", async () => {
+    expect(await remover("0.9.6").made.info()).toMatchObject({ installed: false, runtime: "ready" });
+    expect(await remover("0.7.3").made.info()).toMatchObject({ runtime: "outdated" });
+    expect(await remover("0.9.6", null).made.info()).toMatchObject({ runtime: "missing" });
   });
 
   it("says what is missing before it downloads anything", async () => {
@@ -270,13 +305,40 @@ describe("in the library", { timeout: 120_000 }, () => {
     svc.db.getSound = (id) => ({ ...real(id)!, duration_s: 1801 });
     try {
       expect((await clean(source.id)).statusCode).toBe(400);
+      // As many samples as 32 minutes of stereo at 48 kHz.
+      svc.db.getSound = (id) => ({ ...real(id)!, duration_s: 960, sample_rate: 96_000, channels: 2 });
+      const res = await clean(source.id);
+      expect(res.statusCode).toBe(400);
+      expect(res.json().detail).toContain("up to 15 minutes");
     } finally {
       svc.db.getSound = real;
     }
   });
 
+  it("does not take a cleaned stem for a stem of that stem", async () => {
+    const stem = svc.importSound([withHum(voice(9), 50)], RATE, { name: "Song (vocals)", source: "import", normalize: false });
+    const real = { list: svc.listModels.bind(svc), sound: svc.db.getSound.bind(svc.db), all: svc.db.listSounds.bind(svc.db) };
+    const asStem = (s: Sound): Sound => ({ ...s, model: "htdemucs" });
+    svc.listModels = async () => [{ id: "htdemucs", task: "sep" }] as never;
+    try {
+      const job = await ended((await clean(stem.id, { noise: false })).json().job_id);
+      const [copy] = (job.result as { sounds: string[] }).sounds;
+      svc.db.getSound = (id) => { const s = real.sound(id); return s && asStem(s); };
+      svc.db.listSounds = (q) => { const [items, total] = real.all(q); return [items.map(asStem), total]; };
+      expect(svc.db.listSounds({ parent_id: stem.id })[0].map((s) => s.id)).toEqual([copy]);
+      const stems = (svc as unknown as { existingStems(id: string): Promise<unknown[]> }).existingStems(stem.id);
+      expect(await stems).toEqual([]);
+    } finally {
+      svc.listModels = real.list;
+      svc.db.getSound = real.sound;
+      svc.db.listSounds = real.all;
+    }
+  });
+
   it("says whether the noise model is here", async () => {
-    expect((await app.inject({ method: "GET", url: "/api/clean" })).json()).toEqual({ noise: { installed: false, size_bytes: 11_540_996 } });
+    expect((await app.inject({ method: "GET", url: "/api/clean" })).json()).toEqual({
+      noise: { installed: false, size_bytes: 11_540_996, runtime: expect.stringMatching(/^(ready|missing|outdated)$/) },
+    });
   });
 
   it("stops its worker when cancelled", async () => {

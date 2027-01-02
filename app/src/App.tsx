@@ -3,7 +3,7 @@ import { NavRail } from "@/components/nav-rail";
 import { YouSheet } from "@/components/you-sheet";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider } from "next-themes";
-import { Suspense, lazy, useEffect, type CSSProperties } from "react";
+import { Suspense, lazy, useEffect, useMemo, type CSSProperties } from "react";
 import {
   Navigate,
   Route,
@@ -42,8 +42,11 @@ import { Toaster } from "@/components/ui/sonner";
 import { DashboardPage } from "@/routes/dashboard";
 import { CALLS_ENABLED, SING_ENABLED } from "@/lib/features";
 import { useAppLocale, useText } from "@/i18n/app";
+import { I18nProvider } from "@/i18n/context";
+import { en } from "@/i18n/en";
 import { sharedText } from "@/i18n/en/app/shared";
 import { shellText } from "@/i18n/en/app/shell";
+import { siteTracksText } from "@/i18n/en/app/site-tracks";
 
 /*
  * Every page but the landing one loads on first visit. As one bundle the app
@@ -346,7 +349,12 @@ function AppShellReady() {
 export default function App() {
   // Plain helpers read text while rendering, so a new language redraws the whole tree.
   useAppLocale();
+  const tracks = useText(siteTracksText);
+  // Components shared with the website read their words from this provider.
+  // Its locale decides addresses, and the app has no translated ones.
+  const siteMessages = useMemo(() => ({ ...en, tracks }), [tracks]);
   return (
+    <I18nProvider locale="en" messages={siteMessages}>
     <QueryClientProvider client={queryClient}>
       <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false}>
         <TooltipProvider>
@@ -369,5 +377,6 @@ export default function App() {
         </TooltipProvider>
       </ThemeProvider>
     </QueryClientProvider>
+    </I18nProvider>
   );
 }

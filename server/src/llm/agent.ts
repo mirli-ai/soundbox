@@ -107,6 +107,8 @@ const COSTLY = new Set([
   "mirli.master_and_export_audiobook",
   "mirli.export_story",
   "mirli.import_manuscript",
+  "mirli.attach_video",
+  "mirli.export_video",
 ]);
 
 const DESTRUCTIVE = new Set([

@@ -33,6 +33,10 @@ const sound: TranslationOf<typeof soundText> = {
     title: "清理语音",
     noise: "背景噪音",
     noiseDownload: "一次性下载 {size}",
+    noiseNeeds: {
+      missing: "需要 audio.cpp",
+      outdated: "需要 audio.cpp 0.8.0",
+    },
     hum: "电源嗡嗡声",
     echo: "房间回声",
     start: "清理",

@@ -29,7 +29,8 @@ export function CleanDialog({ sound, onClose }: { sound: Sound; onClose: () => v
   const can = useCan();
   const { data: info } = useCleanInfo();
   const [picked, setSettings] = useState<CleanSettings>({ noise: true, hum: true, echo: false });
-  const noiseAllowed = can.local_models && (can.downloads || Boolean(info?.noise.installed));
+  const runtime = info?.noise.runtime ?? "ready";
+  const noiseAllowed = runtime === "ready" && can.local_models && (can.downloads || Boolean(info?.noise.installed));
   const settings = { ...picked, noise: picked.noise && noiseAllowed };
   const clean = useCleanSound();
 
@@ -45,6 +46,9 @@ export function CleanDialog({ sound, onClose }: { sound: Sound; onClose: () => v
             <div key={part} className="flex items-center justify-between gap-3">
               <Label htmlFor={`clean-${part}`}>{t[part]}</Label>
               <div className="flex items-center gap-3">
+                {part === "noise" && runtime !== "ready" && (
+                  <span className="text-muted-foreground text-xs">{t.noiseNeeds[runtime]}</span>
+                )}
                 {part === "noise" && settings.noise && info && !info.noise.installed && (
                   <span className="text-muted-foreground text-xs">
                     {fmt(t.noiseDownload, { size: formatBytes(info.noise.size_bytes) })}

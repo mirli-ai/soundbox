@@ -28,7 +28,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatBytes, formatDuration, formatHz, formatRelative } from "@/lib/format";
 import { useCan, useModels, useSounds } from "@/lib/queries";
-import { currentStems, separatorIds, type StemLevels } from "@/lib/stems";
+import { currentStems, isStemOf, separatorIds, type StemLevels } from "@/lib/stems";
 import { formatLoop } from "@/lib/loops";
 import type { Sound } from "@/lib/api";
 
@@ -49,7 +49,7 @@ function Stems({ sound }: { sound: Sound }) {
   const [levels, setLevels] = useState<StemLevels>({});
   const stems = useMemo(() => {
     const separators = separatorIds(models);
-    return currentStems((children?.items ?? []).filter((s) => separators.has(s.model) && !s.mastering));
+    return currentStems((children?.items ?? []).filter((s) => isStemOf(s, sound.model, separators)));
   }, [children, models]);
   if (stems.length === 0) return null;
   return (

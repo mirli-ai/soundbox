@@ -12,7 +12,7 @@ import { mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 import { downloadToFile } from "../download.js";
-import { ModelError } from "../errors.js";
+import { CancelledJob, ModelError } from "../errors.js";
 import { type ProgressFn, programArgs, runChild } from "../models/audiocpp.js";
 import { findBinary, runtimeVersion } from "../models/audiocppBinary.js";
 import { describeVersion, meetsMinimum } from "../models/audiocppVersion.js";
@@ -32,6 +32,8 @@ export interface NoiseRemoverStatus {
   size_bytes: number;
 }
 
+export type NoiseRuntime = "ready" | "missing" | "outdated";
+
 export class NoiseRemover {
   /** A function, not a path: the models directory can move with settings. */
   constructor(
@@ -48,6 +50,13 @@ export class NoiseRemover {
       installed: existsSync(this.weights) && statSync(this.weights).size === WEIGHTS.bytes,
       size_bytes: WEIGHTS.bytes,
     };
+  }
+
+  /** What the clean-up window needs: the weights, and whether audio.cpp can run them. */
+  async info(): Promise<NoiseRemoverStatus & { runtime: NoiseRuntime }> {
+    const binary = await this.deps.findBinary();
+    const old = binary !== null && meetsMinimum(await this.deps.runtimeVersion(binary), MIN_RUNTIME) === false;
+    return { ...this.status(), runtime: binary === null ? "missing" : old ? "outdated" : "ready" };
   }
 
   /** The program to run, or a reason it can't. Asked before anything is downloaded. */
@@ -74,6 +83,9 @@ export class NoiseRemover {
         expectedSha256: WEIGHTS.sha256,
         signal,
         onProgress: (got) => progress((got / WEIGHTS.bytes) * 0.3, "Downloading the noise remover"),
+      }).catch((exc: unknown) => {
+        // A fetch that was stopped says "aborted", which is not a failure.
+        throw signal.aborted ? new CancelledJob() : exc;
       });
     }
     const out: { sent: string; got: string }[] = [];

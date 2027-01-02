@@ -101,7 +101,7 @@ import {
   useUpdateSound,
 } from "@/lib/queries";
 import { recipeText } from "@/lib/recipe";
-import { currentStems, separatorIds, toStemLevels, type StemLevels } from "@/lib/stems";
+import { currentStems, isStemOf, separatorIds, toStemLevels, type StemLevels } from "@/lib/stems";
 import { SiteCollectionHeader } from "@/components/site/site-tracks";
 import { cn } from "@/lib/utils";
 import { canCleanSound } from "@/lib/api";
@@ -339,7 +339,6 @@ function SoundDetail() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { data: sound, isLoading, isError } = useSound(id ?? null);
-  // A stem cleaned up keeps the stem's model, and is not a stem of it.
   const { data: parent } = useSound(sound?.parent_id ?? null);
   const { data: models } = useModels();
   const { data: projects } = useProjects();
@@ -376,9 +375,8 @@ function SoundDetail() {
   // separator wrote; everything else derived from this sound is a version,
   // and so is a stem a later split replaced.
   const stems = useMemo(
-    // A master copies its source's model, so a stem's master has one too.
-    () => currentStems((children?.items ?? []).filter((s) => sepIds.has(s.model) && !s.mastering)),
-    [children, sepIds],
+    () => currentStems((children?.items ?? []).filter((s) => isStemOf(s, sound?.model, sepIds))),
+    [children, sepIds, sound?.model],
   );
   const versions = useMemo(
     () => (children?.items ?? []).filter((s) => !stems.includes(s)),
@@ -461,7 +459,7 @@ function SoundDetail() {
   const model = models?.find((e) => e.id === sound.model);
   const modelName = model?.name ?? sound.model;
   const currentProject = projects?.find((p) => p.id === sound.effective_project_id);
-  const isStem = sound.parent_id != null && sepIds.has(sound.model) && !sound.mastering && !sepIds.has(parent?.model ?? "");
+  const isStem = sound.parent_id != null && isStemOf(sound, parent?.model, sepIds);
   // A derived sound — a stem, a split half, an edit — has already been
   // taken apart as far as it goes, so it only ever opens whole.
   const splittable = Boolean(sepModel) && sound.parent_id == null && sound.model !== "mirli-stereo";

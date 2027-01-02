@@ -41,6 +41,11 @@ export const soundText = area("sound", {
     noise: "Background noise",
     /** Beside "Background noise" until its model is here. `{size}` is "11 MB". */
     noiseDownload: "Downloads {size} once",
+    /** Beside "Background noise" when it is off, by what audio.cpp lacks. */
+    noiseNeeds: {
+      missing: "Needs audio.cpp",
+      outdated: "Needs audio.cpp 0.8.0",
+    },
     hum: "Mains hum",
     echo: "Room echo",
     /** Button that starts it. */
