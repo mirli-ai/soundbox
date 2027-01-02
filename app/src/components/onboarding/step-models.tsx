@@ -110,7 +110,7 @@ export function StepModels({
                       value={current.id}
                       onValueChange={(id) => onSwap(rec.intent, id)}
                     >
-                      <SelectTrigger className="ml-auto h-8 w-48 text-xs">
+                      <SelectTrigger aria-label="Model" className="ml-auto h-8 w-48 text-xs">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>

@@ -103,9 +103,9 @@ export function RepaintControls({
       </div>
 
       <div className="space-y-2">
-        <Label className="text-muted-foreground text-xs font-normal">Mode</Label>
+        <Label htmlFor={`${idPrefix}-mode`} className="text-muted-foreground text-xs font-normal">Mode</Label>
         <Select value={value.mode} onValueChange={(v) => patch({ mode: v as RepaintMode })}>
-          <SelectTrigger className="w-full">
+          <SelectTrigger id={`${idPrefix}-mode`} className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

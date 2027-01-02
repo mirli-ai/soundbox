@@ -6,14 +6,21 @@ import { Popover as PopoverPrimitive } from "radix-ui"
 import { cn } from "@/lib/utils"
 import { usePortalContainer } from "@/lib/portal-container"
 
+/** The trigger's id, so the popover can take its name from the button that opens it. */
+const TriggerIdContext = React.createContext<string | undefined>(undefined)
+
 function Popover({ ...props }: React.ComponentProps<typeof PopoverPrimitive.Root>) {
-  return <PopoverPrimitive.Root data-slot="popover" {...props} />
+  return (
+    <TriggerIdContext.Provider value={React.useId()}>
+      <PopoverPrimitive.Root data-slot="popover" {...props} />
+    </TriggerIdContext.Provider>
+  )
 }
 
 function PopoverTrigger({
   ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Trigger>) {
-  return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />
+  return <PopoverPrimitive.Trigger data-slot="popover-trigger" id={React.useContext(TriggerIdContext)} {...props} />
 }
 
 function PopoverAnchor({
@@ -27,12 +34,17 @@ function PopoverContent({
   align = "start",
   side = "top",
   sideOffset = 8,
+  "aria-label": ariaLabel,
+  "aria-labelledby": ariaLabelledby,
   ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Content>) {
+  const triggerId = React.useContext(TriggerIdContext)
   return (
     <PopoverPrimitive.Portal container={usePortalContainer()}>
       <PopoverPrimitive.Content
         data-slot="popover-content"
+        aria-label={ariaLabel}
+        aria-labelledby={ariaLabelledby ?? (ariaLabel ? undefined : triggerId)}
         align={align}
         side={side}
         sideOffset={sideOffset}

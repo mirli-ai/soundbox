@@ -413,6 +413,7 @@ export function MusicRequestForm({
           <div className="mt-3 space-y-2">
             <Textarea
               id="lyrics"
+              aria-label="Lyrics"
               value={settings.lyrics}
               onChange={(e) => patch({ lyrics: e.target.value })}
               placeholder={"[verse]\nWords to sing, one line at a time"}
