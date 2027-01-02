@@ -82,6 +82,7 @@ it("lists a collection only when the search is about it", () => {
   expect(find("heavy rain")).toEqual(["rain"]);
   expect(find("rain")).toEqual(["rain"]);
   expect(find("steps")).toEqual(["footsteps"]);
+  expect(find("step")).toEqual(["footsteps"]);
   // A plural finds the one word, and only as a whole word.
   expect(find("doors")).toEqual(["door"]);
   expect(find("rains")).toEqual(["rain"]);

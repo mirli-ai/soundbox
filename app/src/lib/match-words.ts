@@ -54,7 +54,7 @@ export function matchCollections<T extends { texts: string[] }>(rows: T[], words
   if (named.length) return named;
   const partly = rows.filter((row) => {
     const own = queryWords(row.texts[0]);
-    return words.every((w) => own.some((o) => (/^[a-z0-9]+$/.test(w) ? o.endsWith(w) : o.includes(w))));
+    return words.every((w) => own.some((o) => (/^[a-z0-9]+$/.test(w) ? o.endsWith(w) || o.endsWith(`${w}s`) : o.includes(w))));
   });
   if (partly.length || !anySample) return partly;
   const close = rows.filter(inSample);
