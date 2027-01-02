@@ -3,7 +3,7 @@
  * Both ask the same two things: a character and a loudness level.
  */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { useText } from "@/i18n/app";
@@ -196,7 +196,11 @@ export function StoryExportDialog({
     ...(audio ? [{ id: "audio" as const, label: t.audio }] : []),
   ];
   const [file, setFile] = useState<ExportFormat>("wav");
-  const { data: presets } = useExportPresets();
+  const { data: presets, refetch } = useExportPresets();
+  // ffmpeg may have been installed since this was last open.
+  useEffect(() => {
+    if (open) void refetch();
+  }, [open, refetch]);
   // Whether this computer can write a format is on the presets that use it.
   const files = FILES.map((f) => {
     const missing = Boolean(presets?.find((p) => p.format === f.id)?.problem);
