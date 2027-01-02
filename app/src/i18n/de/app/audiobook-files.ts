@@ -1,0 +1,275 @@
+import type { audiobookFilesText } from "../../en/app/audiobook-files";
+import type { TranslationOf } from "../../messages";
+
+const audiobookFiles: TranslationOf<typeof audiobookFilesText> = {
+  export: {
+    title: "Hörbuch exportieren",
+    about: "Mastere jedes Kapitel, prüf es anhand der ACX-Vorgaben und schreib MP3, M4B, FLAC oder WAV.",
+    loadingBook: "Buch wird geladen…",
+    tabs: {
+      export: "Export",
+      check: "ACX-Check",
+      credits: "Vor-/Abspann & Hörprobe",
+      history: "Verlauf",
+    },
+    formatHints: {
+      mp3: "Konstante Bitrate. ACX, Spotify und die meisten Shops.",
+      m4b: "Eine Datei mit Kapitelmarken und Cover. Apple Books und Hörbuch-Player.",
+      flac: "Verlustfrei, 16 Bit.",
+      wav: "16 Bit, 44,1 kHz. Braucht kein ffmpeg.",
+    },
+    presets: {
+      acx: {
+        label: "ACX / Audible",
+        hint: "Mono, 44,1 kHz, RMS etwa -20 dB, Spitzen unter -3 dB, Raumton an beiden Enden.",
+      },
+      podcast: { label: "Podcast", hint: "-16 LUFS, Spitzen unter -1 dBTP." },
+      none: { label: "Keines", hint: "Der Mix, wie er ist." },
+    },
+    fixes: {
+      audio: "Vertone zuerst die Absätze dieses Kapitels.",
+      rms: "Nimm das ACX-Preset: Es setzt RMS auf etwa -20 dB.",
+      loudness: "Nimm das Podcast-Preset: Es setzt -16 LUFS.",
+      peak: "Nimm ein Mastering-Preset: Sein Limiter hält den True Peak unter der Grenze.",
+      noise_floor:
+        "Nimm das ACX-Preset, dessen Expander Pausen absenkt, oder generiere die verrauschten Absätze neu.",
+      digital_silence: "Nimm das ACX-Preset: Es legt leisen Raumton unter die Pausen.",
+      room_tone_head: "Nimm das ACX-Preset und stell unter „Pausen“ den Raumton am Anfang auf 0,5–1 s.",
+      room_tone_tail: "Nimm das ACX-Preset und stell unter „Pausen“ den Raumton am Ende auf 1–5 s.",
+      sample_rate: "Nimm das ACX- oder das Podcast-Preset: Beide schreiben 44,1 kHz.",
+      max_length: "Teile dieses Kapitel in zwei: ACX erlaubt 120 Minuten pro Datei.",
+      channels: "Nimm das ACX-Preset, es schreibt jedes Kapitel in Mono.",
+    },
+    ffmpegMissing: "ffmpeg ist nicht installiert",
+    ffmpegHint: "MP3, FLAC und M4B brauchen ffmpeg. Der WAV-Export geht auch ohne.",
+    checkAgain: "Erneut prüfen",
+    started: "Export gestartet",
+    startFailed: "Export konnte nicht gestartet werden",
+    format: "Format",
+    needsFfmpeg: "{format} (braucht ffmpeg)",
+    mastering: "Mastering",
+    files: "Dateien",
+    filePerChapter: "Eine Datei pro Kapitel (ZIP)",
+    fileForBook: "Eine Datei für das Buch",
+    m4bHint: "M4B ist immer eine einzige Datei, mit einer Marke pro Kapitel.",
+    singleHint: "Kapitel der Reihe nach aneinandergefügt.",
+    filesHint: "Nach ACX-Art benannt: 01_Chapter One.mp3.",
+    bitrate: "Bitrate",
+    bitrateLow: "ACX verlangt mindestens 192 kbit/s.",
+    cover: "Cover einbetten",
+    coverNotInWav: "Cover einbetten (nicht bei WAV)",
+    transcripts: "Untertitel (SRT, VTT) und Mitlese-JSON",
+    beds: "Musik & Effekte einschließen",
+    bedsNone: "Musik & Effekte einschließen (keine in diesen Kapiteln)",
+    chapters: "Kapitel",
+    included: "Enthaltene",
+    all: "Alle",
+    silent: "ohne Audio",
+    chosen: { one: "{count} Kapitel · {duration} vertont", other: "{count} Kapitel · {duration} vertont" },
+    unvoiced: {
+      one: "{count} gewähltes Kapitel hat noch kein Audio, der Export bricht dort ab.",
+      other: "{count} gewählte Kapitel haben noch kein Audio, der Export bricht dort ab.",
+    },
+    exportFormat: "{format} exportieren",
+
+    checkFailed: "Prüfung fehlgeschlagen",
+    checkWith: "Prüfen nach Mastering mit",
+    runCheck: "Prüfung starten",
+    passed: {
+      one: "{passed} von {count} Kapitel bestanden",
+      other: "{passed} von {count} Kapiteln bestanden",
+    },
+    acxRules:
+      "ACX: RMS −23 bis −18 dB, Spitze höchstens −3 dB, Grundrauschen höchstens −60 dB, 0,5–1 s Raumton am Anfang und 1–5 s am Ende, 44,1 kHz, bis zu 120 Minuten pro Datei, alles in Mono oder alles in Stereo.",
+    columns: {
+      chapter: "Kapitel",
+      peak: "Spitze",
+      floor: "Rauschen",
+      head: "Anfang",
+      tail: "Ende",
+      length: "Länge",
+      result: "Ergebnis",
+    },
+    noAudio: "kein Audio",
+    pass: "Bestanden",
+    toFix: { one: "{count} zu beheben", other: "{count} zu beheben" },
+
+    sampleStarted: "Hörprobe gestartet",
+    creditsAdded: "Vor- und Abspann hinzugefügt",
+    creditsAddedHint: "Vertone sie wie jedes Kapitel und exportiere dann.",
+    creditsFailed: "Konnte nicht erstellt werden",
+    creditsTitle: "Vor- und Abspann",
+    creditsAbout:
+      "ACX will Titel, Untertitel, Autor und Erzähler in einer eigenen ersten Datei und „The End“ in einer letzten. Sie werden als Kapitel hinzugefügt, die du wie jedes andere vertonst. Der Erzähler wird als digitale Stimme genannt.",
+    creditsAboutNamed:
+      "ACX will Titel, Untertitel, Autor und Erzähler in einer eigenen ersten Datei und „The End“ in einer letzten. Sie werden als Kapitel hinzugefügt, die du wie jedes andere vertonst. Der Erzähler wird als digitale Stimme genannt („{name}, a digital voice“).",
+    rewriteCredits: "Vor-/Abspann neu schreiben",
+    addCredits: "Vor- und Abspann hinzufügen",
+    creditsIn: {
+      both: "Vor- und Abspann sind im Buch.",
+      opening: "Der Vorspann ist im Buch.",
+      closing: "Der Abspann ist im Buch.",
+    },
+    sampleTitle: "Hörprobe",
+    sampleAbout:
+      "Ein Auszug von 1–5 Minuten für Shopseiten: Er beginnt mit der Erzählung, endet mit einem vollständigen Absatz und lässt Vor- und Abspann und Musik weg. Für ACX gemastert.",
+    voiceFirst: "Vertone zuerst ein Kapitel.",
+    from: "Aus",
+    length: "Länge",
+    upTo: "bis zu {duration}",
+    makeSample: "Hörprobe erstellen",
+
+    deleteFailed: "Löschen fehlgeschlagen",
+    loading: "Wird geladen…",
+    nothingYet: "Noch nichts exportiert.",
+    oneFile: "eine Datei",
+    perChapter: "pro Kapitel",
+    queued: "Wartet",
+    failed: "Fehlgeschlagen.",
+    outsideAcx: {
+      one: "{count} Kapitel außerhalb der ACX-Vorgaben",
+      other: "{count} Kapitel außerhalb der ACX-Vorgaben",
+    },
+    passesAcx: "ACX-Check bestanden",
+    download: "Herunterladen",
+    downloadsOff: "In der Vorschau sind Downloads aus.",
+    deleteExport: "Export löschen",
+  },
+
+  import: {
+    title: "Manuskript importieren",
+    about:
+      "EPUB, PDF, Word, OpenDocument, RTF, FB2, Text, Markdown, HTML, eine Webseite oder ein gemeinfreier Klassiker. Kapitel, Titelei und Cover werden erkannt, und du prüfst sie.",
+    stepsLabel: "Schritte",
+    steps: {
+      source: "Text",
+      sections: "Abschnitte",
+      details: "Details",
+      voice: "Stimme",
+    },
+    createBook: "Buch erstellen",
+
+    busy: {
+      creating: "Das Buch wird erstellt…",
+      readingFile: "{name} wird gelesen…",
+      readingText: "Der Text wird gelesen…",
+      openingClassic: "Der Klassiker wird geöffnet…",
+      fetchingPage: "Die Seite wird abgerufen…",
+      removingCover: "Das Cover wird entfernt…",
+      uploadingCover: "Das Cover wird hochgeladen…",
+    },
+
+    source: {
+      file: "Datei",
+      paste: "Text einfügen",
+      webPage: "Webseite",
+      classics: "Klassiker",
+      drop: "Manuskript hier ablegen oder Datei auswählen",
+      dropHint: "EPUB, PDF, DOCX, ODT, RTF, FB2, TXT, Markdown oder HTML, bis zu 256 MB",
+      title: "Titel",
+      untitledBook: "Buch ohne Titel",
+      text: "Text",
+      textExample: "Kapitel 1\n\nEs ist eine allgemein anerkannte Wahrheit…",
+      textHint:
+        "Leerzeilen trennen Absätze. Zeilen wie „Kapitel 1“, „Prolog“ oder „# Teil Eins“ beginnen einen neuen Abschnitt.",
+      continue: "Weiter",
+      address: "Adresse",
+      addressHint:
+        "Der Haupttext der Seite bleibt, Menüs, Seitenleisten und Fußzeilen fallen weg. Ein Link zu einer EPUB-, PDF- oder Word-Datei geht auch.",
+      fetch: "Abrufen",
+    },
+
+    sections: {
+      found: {
+        one: "{count} Abschnitt gefunden, {included} enthalten. Die Erkennung ist nicht perfekt: Prüf, was vorgelesen wird, benenne Abschnitte um und verbinde oder teile sie, wo der Text ineinanderläuft.",
+        other:
+          "{count} Abschnitte gefunden, {included} enthalten. Die Erkennung ist nicht perfekt: Prüf, was vorgelesen wird, benenne Abschnitte um und verbinde oder teile sie, wo der Text ineinanderläuft.",
+      },
+      list: "Abschnitte",
+      include: "{title} einschließen",
+      title: "Titel des Abschnitts",
+      kind: "Art des Abschnitts",
+      moveUp: "Nach oben",
+      moveDown: "Nach unten",
+      mergeNext: "Mit nächstem verbinden",
+      untitled: "Ohne Titel",
+      notRead: "Wird nicht gelesen",
+      sceneBreakHint: "Hier kommt eine Pause hin, so lang wie im Buch für Szenenwechsel eingestellt",
+      sceneBreak: "Szenenwechsel",
+      splitHere: "Hier teilen",
+      none: "Keine Abschnitte.",
+    },
+
+    details: {
+      fields: {
+        title: "Titel",
+        subtitle: "Untertitel",
+        author: "Autor",
+        language: "Sprache",
+        publisher: "Verlag",
+        publication_date: "Erschienen",
+        isbn: "ISBN",
+        description: "Beschreibung",
+      },
+      cover: "Cover",
+      noCover: "Kein Cover",
+      replaceCover: "Cover ersetzen",
+      addCover: "Cover hinzufügen",
+      removeCover: "Cover entfernen",
+      coverHint: "Bleibt beim Buch, solange du es nicht ersetzt oder entfernst.",
+    },
+
+    voice: {
+      cast: "Besetzung",
+      single: "Ein Erzähler",
+      singleHint: "Eine Stimme liest das ganze Buch.",
+      multi: "Mehrere Stimmen",
+      multiHint: "Ein Erzähler und eine Stimme für jede Figur. Figuren werden im Editor erkannt.",
+      model: "Modell",
+      voicesOwnModel: "Das eigene Modell jeder Stimme",
+      narratorVoice: "Erzählstimme",
+      chooseLater: "Später wählen",
+      noModel:
+        "Es ist noch kein Text-to-Speech-Modell installiert. Das Buch wird trotzdem erstellt. Installiere eines unter „Modelle“, bevor du es vertonst.",
+      summary:
+        "Abschnitte: <b>{sections}</b>, Absätze: <b>{paragraphs}</b>, zu lesende Zeichen: <b>{characters}</b>. Das ergibt ungefähr {duration} Audio.",
+      durations: {
+        hours: "{hours} Std. {minutes} Min.",
+        minutes: "{minutes} Min.",
+      },
+      nothingYet: "Noch ist nichts vertont. Jedes Kapitel öffnet sich im Editor, bereit zum Generieren.",
+    },
+
+    classics: {
+      forms: {
+        all: "Alle",
+        story: "Kurzgeschichten",
+        children: "Für Kinder",
+        novella: "Novellen",
+        poem: "Gedichte",
+      },
+      form: {
+        story: "Kurzgeschichte",
+        children: "Für Kinder",
+        novella: "Novelle",
+        poem: "Gedicht",
+      },
+      aboutMinutes: "etwa {minutes} Min.",
+      aboutHours: "etwa {hours} Std. {minutes} Min.",
+      chapters: { one: "{count} Kapitel", other: "{count} Kapitel" },
+      loadFailed: "Bibliothek konnte nicht geladen werden: {error}",
+      about:
+        "Gemeinfreie Kurzgeschichten, Gedichte und Novellen, bereit zum Vertonen. Wähl eines, prüf seine Abschnitte und besetz es dann wie jedes Buch.",
+      search: "Klassiker durchsuchen",
+      searchPlaceholder: "Titel, Autor, Genre…",
+      noMatches: "Nichts in der Bibliothek passt dazu.",
+      list: "Klassiker",
+      by: "{author} · {year}",
+      byTranslated: "{author}, übersetzt von {translator} · {year}",
+      sources:
+        "Texte von <standard>Standard Ebooks</standard> (Bearbeitung unter CC0 veröffentlicht) und <gutenberg>Project Gutenberg</gutenberg>.",
+    },
+  },
+};
+
+export default audiobookFiles;

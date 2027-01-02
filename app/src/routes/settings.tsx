@@ -854,7 +854,7 @@ function InterfaceGroup() {
               onChange={(v) => changeLanguage(v as LanguageChoice)}
               options={languageOptions(t.interface.languageSystem)}
               aria-label={t.settings.language.label}
-              className="w-48 sm:w-56"
+              className="w-60 max-w-full sm:w-64"
             />
           </div>
         }

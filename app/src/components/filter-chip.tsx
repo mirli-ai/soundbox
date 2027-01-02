@@ -12,7 +12,7 @@ export function FilterChip<T extends string>({
   value,
   onChange,
   options,
-  width = "w-40",
+  width = "min-w-40",
 }: {
   label: string;
   value: T;
@@ -25,7 +25,7 @@ export function FilterChip<T extends string>({
     <Select value={value} onValueChange={(v) => onChange(v as T)}>
       <SelectTrigger
         size="sm"
-        className={cn(width, "rounded-full", active && "border-foreground/40 bg-accent text-foreground")}
+        className={cn(width, "max-w-full rounded-full", active && "border-foreground/40 bg-accent text-foreground")}
         aria-label={label}
       >
         <SelectValue placeholder={label} />

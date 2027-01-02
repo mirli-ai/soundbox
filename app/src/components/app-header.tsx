@@ -172,7 +172,7 @@ export function Breadcrumb({ className, home }: { className?: string; home?: str
               <span aria-hidden="true">/</span>
             </>
           )}
-          <span className="text-foreground font-medium">
+          <span className="text-foreground truncate font-medium">
             {TITLES[pathname] ? t.pages[TITLES[pathname]] : inCalls ? t.pages.calls : "Mirli"}
           </span>
         </>

@@ -147,6 +147,7 @@ export const exportText = area("export", {
       vocals: "vocals",
       drums: "drums",
       bass: "bass",
+      rest: "rest",
       /** Everything that is not one of the named parts. */
       remaining: "other",
       guitar: "guitar",

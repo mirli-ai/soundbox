@@ -29,11 +29,13 @@ export function formatMb(mb: number | null | undefined): string {
 }
 
 /** "5m ago", in the app's language. English keeps its short form everywhere:
- *  British `Intl` would write "5 min ago". */
+ *  British `Intl` would write "5 min ago". The narrow form is "-5 min" in French,
+ *  metres in German ("vor 5 m") and grams in Polish ("5 g. temu"). */
+const LONGER_AGO = ["fr", "de", "pl"];
 function ago(n: number, unit: "minute" | "hour" | "day"): string {
   const locale = wordsIntl();
   return new Intl.RelativeTimeFormat(locale.startsWith("en") ? "en-US" : locale, {
-    style: "narrow",
+    style: LONGER_AGO.some((l) => locale.startsWith(l)) ? "short" : "narrow",
     numeric: "always",
   }).format(-n, unit);
 }

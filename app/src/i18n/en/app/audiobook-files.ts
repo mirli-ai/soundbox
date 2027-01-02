@@ -120,7 +120,7 @@ export const audiobookFilesText = area("audiobookFiles", {
     creditsIn: {
       both: "Opening and closing credits are in the book.",
       opening: "Opening credits are in the book.",
-      closing: "closing credits are in the book.",
+      closing: "Closing credits are in the book.",
     },
     sampleTitle: "Retail sample",
     sampleAbout:

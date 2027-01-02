@@ -156,7 +156,7 @@ export function ListenPage() {
               label={t.filters.tag}
               value={tag}
               onChange={setTag}
-              width="w-32"
+              width="min-w-32"
               options={[{ value: ANY, label: t.filters.anyTag }, ...facets.tags.map((tag) => ({ value: tag, label: tag }))]}
             />
           )}
@@ -165,7 +165,7 @@ export function ListenPage() {
               label={t.filters.language}
               value={language}
               onChange={setLanguage}
-              width="w-36"
+              width="min-w-36"
               options={[{ value: ANY, label: t.filters.allLanguages }, ...facets.languages.map((l) => ({ value: l, label: languageName(l) }))]}
             />
           )}
@@ -173,7 +173,7 @@ export function ListenPage() {
             label={t.filters.length}
             value={length}
             onChange={setLength}
-            width="w-36"
+            width="min-w-36"
             options={[{ value: ANY, label: t.filters.anyLength }, ...LENGTHS.map((l) => ({ value: l.id as string, label: t.shelf.lengths[l.id] }))]}
           />
           {filtering && (

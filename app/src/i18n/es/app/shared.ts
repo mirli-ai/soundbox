@@ -1,0 +1,43 @@
+import type { sharedText } from "../../en/app/shared";
+import type { TranslationOf } from "../../messages";
+
+const shared: TranslationOf<typeof sharedText> = {
+  cancel: "Cancelar",
+  close: "Cerrar",
+  save: "Guardar",
+  delete: "Eliminar",
+  undo: "Deshacer",
+  search: "Buscar",
+  clearSearch: "Borrar búsqueda",
+  rename: "Renombrar",
+  done: "Listo",
+  back: "Atrás",
+  next: "Siguiente",
+  tryAgain: "Reintentar",
+  unknownError: "Error desconocido",
+  justNow: "ahora mismo",
+  progress: "Progreso",
+  empty: "vacío",
+  clickToEdit: "Haz clic para editar",
+  notifications: "Notificaciones",
+  closeToast: "Cerrar aviso",
+  sidebar: "Barra lateral",
+  sidebarBlurb: "Muestra la barra lateral en móviles.",
+  toggleSidebar: "Mostrar u ocultar la barra lateral",
+  resizePanel: "Cambiar el tamaño del panel",
+  resizeHint: "Arrastra para cambiar el tamaño · doble clic para restablecer",
+  resizePanels: "Cambiar el tamaño de los paneles",
+  resizePanelsHint: "Arrastra para cambiar el tamaño; doble clic para restablecerlo",
+  changeFilter: "{label}: {value}. Cambiar.",
+  filterBy: "Filtrar por {label}",
+  changeSort: "Orden: {current}. Cambiar.",
+  clearNamed: "Borrar {label}",
+  choose: "Elegir…",
+  nothingMatches: "Sin coincidencias",
+  didNotGoThrough: "No se pudo completar",
+  couldNotUndo: "No se pudo deshacer",
+  downloadFailed: "Error de descarga ({status})",
+  sounds: { one: "{count} sonido", many: "{count} de sonidos", other: "{count} sonidos" },
+};
+
+export default shared;

@@ -1,0 +1,145 @@
+import type { midiText } from "../../en/app/midi";
+import type { TranslationOf } from "../../messages";
+
+const midi: TranslationOf<typeof midiText> = {
+  panel: {
+    listening: "Hört zu, spiel etwas",
+    noNotes: "Noch keine Noten",
+    noteLength: "{note} · {seconds} s",
+    imported: {
+      one: "{count} Note, {length}, aus {file}",
+      other: "{count} Noten, {length}, aus {file}",
+    },
+    importFailed: "Diese Datei konnte nicht gelesen werden",
+    quantiseTo: "Quantisieren auf",
+    quantise: "Quantisieren",
+    record: "Aufnehmen",
+    stopRecording: "Stopp · {seconds} s",
+    preview: "Anhören",
+    stop: "Stopp",
+    clear: "Leeren",
+    import: "Importieren",
+    export: "Exportieren",
+    octaveDown: "Oktave tiefer",
+    octaveUp: "Oktave höher",
+    unsupported: "Kein Web MIDI hier, spiel auf dem Bildschirm",
+    allInputs: "Alle MIDI-Eingänge",
+    noDevices: "Verbunden, keine MIDI-Geräte gefunden",
+    blocked:
+      "Für diese Seite blockiert. Erlaube MIDI-Geräte über das Schloss-Menü in der Adressleiste und lade dann neu.",
+    connecting: "Wird verbunden…",
+    retry: "MIDI erneut versuchen",
+    connect: "MIDI verbinden",
+    mapping: "Zuweisung",
+    keyboard:
+      "Bildschirmtastatur: Klick auf eine Taste, oder fokussiere sie und spiel mit deiner Computertastatur",
+    about:
+      "Der Take wird trocken gerendert und dann gecovert. Das Modell liefert also nur die Klangfarbe, die Noten stimmen schon. <action>Instrument generieren</action> legt den trockenen Take und sein Cover auf zwei Spuren, damit du sie im Solo vergleichen kannst. Für den Raum nimm den Effekt „Hall“ statt des Prompts.",
+  },
+  saved: {
+    one: "take.mid gespeichert, {count} Note",
+    other: "take.mid gespeichert, {count} Noten",
+  },
+  unnamedInput: "MIDI-Eingang",
+  connection: {
+    blocked: "Diese Seite darf keine MIDI-Geräte verwenden.",
+    refused: "Dieser Browser hat den Zugriff auf MIDI-Geräte verweigert.",
+  },
+  roll: {
+    title: "Pianorolle",
+    empty: "leer",
+    notes: { one: "{count} Note", other: "{count} Noten" },
+    exportTake: "Take als .mid exportieren",
+    snap: "Raster",
+    snapOff: "Aus",
+    zoomOut: "Verkleinern",
+    zoomIn: "Vergrößern",
+    deleteNote: "Note löschen",
+    hint: "Ziehen zum Zeichnen · rechte Kante einer Note ziehen zum Verlängern · <key>Alt</key> schaltet das Einrasten aus",
+    noteLabel: "{note}, {seconds} Sekunden",
+  },
+  mapping: {
+    notConnected: "Nicht verbunden. Der Monitor startet, sobald MIDI erlaubt ist.",
+    waitingForInput: "Wartet: Drück eine Taste, dreh einen Regler, schlag ein Pad an.",
+    cc: "CC {number}",
+    note: "Note {number}",
+    pitchBend: "Pitch-Bend",
+    other: "Sonstiges ({number})",
+    channel: "Kan. {channel}",
+    ccOnChannel: "CC {number} Kan. {channel}",
+    noteOnChannel: "Note {number} Kan. {channel}",
+    kinds: {
+      "note-on": "Note-On",
+      "note-off": "Note-Off",
+      cc: "CC",
+      bend: "Bend",
+      other: "Sonstiges",
+    },
+    controllerLayout: "Controller-Layout",
+    reset: "Auf Layout zurücksetzen",
+    learning:
+      "Beweg das Bedienelement, das du für <name>{target}</name> willst. Solange das aktiv ist, erklingen keine Noten.",
+    learn: "Lernen",
+    waiting: "Wartet…",
+    clearBinding: "Zuweisung für {target} entfernen",
+  },
+  targets: {
+    sustain: {
+      label: "Sustain",
+      hint: "Hält Noten nach dem Loslassen der Taste, wie ein Klavierpedal",
+    },
+    record: { label: "Aufnehmen", hint: "Take starten oder stoppen" },
+    preview: { label: "Anhören", hint: "Take abspielen" },
+    clear: { label: "Leeren", hint: "Take verwerfen" },
+    quantise: { label: "Quantisieren", hint: "Take am Raster ausrichten" },
+    octaveDown: { label: "Oktave −", hint: "Bildschirmtastatur nach unten verschieben" },
+    octaveUp: { label: "Oktave +", hint: "Bildschirmtastatur nach oben verschieben" },
+    placeDry: { label: "Trocken einfügen", hint: "Take unverändert auf eine Spur legen" },
+    generate: { label: "Instrument generieren", hint: "Take einfügen und mit dem Modell covern" },
+    strength: { label: "Nähe zum Take", hint: "Wie eng das Cover dem Take folgt" },
+    bpm: { label: "Tempo der Pianorolle", hint: "Raster der Pianorolle, 20-240 BPM" },
+  },
+  layouts: {
+    generalNote:
+      "Nur die drei Controller, die die MIDI-Spezifikation wirklich festlegt: Modulationsrad, Lautstärke und Haltepedal. Funktioniert mit jedem Keyboard. Pads und übrige Regler bleiben frei für „Lernen“.",
+    mvave25Note:
+      "Pedal und Modulationsrad folgen der Spezifikation. Für die Pads gilt die übliche Belegung mit 8 Pads, Noten 36-43 ab unten links, für die Regler die gängige Bank CC 21-24. Beides lässt sich im Editor von M-Vave ändern, also schau auf den Monitor unten und drück „Lernen“ bei allem, was nicht aufleuchtet.",
+    pedal: "Nur Haltepedal",
+    pedalNote: "Nichts als das Haltepedal, für ein Keyboard, dessen Regler du lieber in Ruhe lässt.",
+    none: "Nichts zugewiesen",
+    noneNote: "Nur Tasten und Räder. Fang hier an und weise mit „Lernen“ zu, was du willst.",
+  },
+  instruments: {
+    bowed: "Gestrichen",
+    plucked: "Gezupft",
+    keys: "Tasten",
+    reed: "Rohrblatt",
+  },
+  samples: {
+    title: "Gesampelte Instrumente",
+    description:
+      "Echte Orchesteraufnahmen für den trockenen Take, aus der VSCO 2 Community Edition von Versilian Studios (CC0, frei für jeden Zweck). Mit einem echten Instrument behält das Cover die Noten besser als mit dem Synth. Jedes ist ein eigener Download.",
+    downloadFailed: "{instrument}: Download fehlgeschlagen",
+    installed: "{instrument}: Samples installiert",
+    starting: "Startet…",
+    remove: "Entfernen",
+    removeNamed: "{instrument} entfernen",
+    download: "Herunterladen",
+    downloading: "Wird heruntergeladen…",
+    families: {
+      strings: "Streicher",
+      woodwinds: "Holzbläser",
+      brass: "Blechbläser",
+    },
+    notInstalled: "Die Samples für {id} sind nicht installiert",
+    loadFailed: "{file} konnte nicht geladen werden",
+  },
+  errors: {
+    noNotes: "Es gibt keine Noten zum Rendern.",
+    notMidi: "Das sieht nicht nach einer MIDI-Datei aus.",
+    smpte: "MIDI-Dateien mit SMPTE-Timing werden nicht unterstützt. Exportiere mit Ticks pro Beat.",
+    emptyFile: "Diese MIDI-Datei enthält keine Noten.",
+  },
+};
+
+export default midi;

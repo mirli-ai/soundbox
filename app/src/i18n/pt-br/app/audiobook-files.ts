@@ -1,0 +1,280 @@
+import type { audiobookFilesText } from "../../en/app/audiobook-files";
+import type { TranslationOf } from "../../messages";
+
+const audiobookFiles: TranslationOf<typeof audiobookFilesText> = {
+  export: {
+    title: "Exportar audiolivro",
+    about: "Masterize cada capítulo, confira com os requisitos da ACX e grave em MP3, M4B, FLAC ou WAV.",
+    loadingBook: "Carregando o livro…",
+    tabs: {
+      export: "Exportar",
+      check: "Verificação ACX",
+      credits: "Créditos e amostra",
+      history: "Histórico",
+    },
+    formatHints: {
+      mp3: "Taxa de bits constante. ACX, Spotify e a maioria das lojas.",
+      m4b: "Um arquivo com marcadores de capítulo e capa. Apple Books e players de audiolivros.",
+      flac: "Sem perdas, 16 bits.",
+      wav: "16 bits, 44,1 kHz. Não precisa do ffmpeg.",
+    },
+    presets: {
+      acx: {
+        label: "ACX / Audible",
+        hint: "Mono, 44,1 kHz, RMS em torno de -20 dB, picos abaixo de -3 dB, room tone nas duas pontas.",
+      },
+      podcast: { label: "Podcast", hint: "-16 LUFS, picos abaixo de -1 dBTP." },
+      none: { label: "Nenhuma", hint: "A mixagem como está." },
+    },
+    fixes: {
+      audio: "Narre primeiro os parágrafos deste capítulo.",
+      rms: "Use a predefinição ACX: ela ajusta o RMS para cerca de -20 dB.",
+      loudness: "Use a predefinição de podcast: ela ajusta para -16 LUFS.",
+      peak: "Use uma predefinição de masterização: o limiter dela mantém o true peak abaixo do limite.",
+      noise_floor:
+        "Use a predefinição ACX, cujo expander reduz o ruído das pausas, ou gere de novo os parágrafos com ruído.",
+      digital_silence: "Use a predefinição ACX: ela coloca um room tone baixo sob as pausas.",
+      room_tone_head: "Use a predefinição ACX e defina o room tone no início como 0,5–1 s em “Ritmo”.",
+      room_tone_tail: "Use a predefinição ACX e defina o room tone no fim como 1–5 s em “Ritmo”.",
+      sample_rate: "Use a predefinição ACX ou a de podcast: as duas gravam em 44,1 kHz.",
+      max_length: "Divida este capítulo em dois: a ACX permite 120 minutos por arquivo.",
+      channels: "Use a predefinição ACX, que grava todos os capítulos em mono.",
+    },
+    ffmpegMissing: "O ffmpeg não está instalado",
+    ffmpegHint: "MP3, FLAC e M4B precisam do ffmpeg. A exportação em WAV funciona sem ele.",
+    checkAgain: "Verificar de novo",
+    started: "Exportação iniciada",
+    startFailed: "Não foi possível iniciar a exportação",
+    format: "Formato",
+    needsFfmpeg: "{format} (precisa do ffmpeg)",
+    mastering: "Masterização",
+    files: "Arquivos",
+    filePerChapter: "Um arquivo por capítulo (zip)",
+    fileForBook: "Um arquivo para o livro",
+    m4bHint: "M4B é sempre um só arquivo, com um marcador por capítulo.",
+    singleHint: "Capítulos unidos em ordem.",
+    filesHint: "Nomeados como a ACX pede: 01_Chapter One.mp3.",
+    bitrate: "Taxa de bits",
+    bitrateLow: "A ACX exige 192 kbps ou mais.",
+    cover: "Incorporar a capa",
+    coverNotInWav: "Incorporar a capa (não em WAV)",
+    transcripts: "Legendas (SRT, VTT) e JSON de texto sincronizado",
+    beds: "Incluir música e efeitos",
+    bedsNone: "Incluir música e efeitos (nenhum nestes capítulos)",
+    chapters: "Capítulos",
+    included: "Incluídos",
+    all: "Todos",
+    silent: "sem áudio",
+    chosen: { one: "{count} capítulo · {duration} de narração", many: "{count} de capítulos · {duration} de narração", other: "{count} capítulos · {duration} de narração" },
+    unvoiced: {
+      one: "{count} capítulo escolhido ainda não tem áudio; a exportação vai parar nele.",
+      many: "{count} de capítulos escolhidos ainda não têm áudio; a exportação vai parar neles.",
+      other: "{count} capítulos escolhidos ainda não têm áudio; a exportação vai parar neles.",
+    },
+    exportFormat: "Exportar {format}",
+
+    checkFailed: "A verificação falhou",
+    checkWith: "Verificar após masterizar com",
+    runCheck: "Verificar",
+    passed: {
+      one: "Capítulos aprovados: {passed} de {count}",
+      many: "Capítulos aprovados: {passed} de {count}",
+      other: "Capítulos aprovados: {passed} de {count}",
+    },
+    acxRules:
+      "ACX: RMS de −23 a −18 dB, pico de no máximo −3 dB, piso de ruído de no máximo −60 dB, 0,5–1 s de room tone no início e 1–5 s no fim, 44,1 kHz, até 120 minutos por arquivo, tudo em mono ou tudo em estéreo.",
+    columns: {
+      chapter: "Capítulo",
+      peak: "Pico",
+      floor: "Ruído",
+      head: "Início",
+      tail: "Fim",
+      length: "Duração",
+      result: "Resultado",
+    },
+    noAudio: "sem áudio",
+    pass: "Aprovado",
+    toFix: { one: "{count} a corrigir", many: "{count} a corrigir", other: "{count} a corrigir" },
+
+    sampleStarted: "Amostra iniciada",
+    creditsAdded: "Créditos adicionados",
+    creditsAddedHint: "Narre-os como qualquer capítulo e depois exporte.",
+    creditsFailed: "Não foi possível criar isso",
+    creditsTitle: "Créditos de abertura e finais",
+    creditsAbout:
+      "A ACX quer o título, o subtítulo, o autor e o narrador em um primeiro arquivo próprio, e “The End” em um último. Eles são adicionados como capítulos que você narra como qualquer outro. O narrador é creditado como uma voz digital.",
+    creditsAboutNamed:
+      "A ACX quer o título, o subtítulo, o autor e o narrador em um primeiro arquivo próprio, e “The End” em um último. Eles são adicionados como capítulos que você narra como qualquer outro. O narrador é creditado como uma voz digital (“{name}, a digital voice”).",
+    rewriteCredits: "Reescrever créditos",
+    addCredits: "Adicionar créditos de abertura e finais",
+    creditsIn: {
+      both: "Os créditos de abertura e os finais estão no livro.",
+      opening: "Os créditos de abertura estão no livro.",
+      closing: "Os créditos finais estão no livro.",
+    },
+    sampleTitle: "Amostra para lojas",
+    sampleAbout:
+      "Um trecho de 1 a 5 minutos para as páginas das lojas: começa na narração, termina no fim de um parágrafo e deixa de fora os créditos e a música. Masterizado para a ACX.",
+    voiceFirst: "Narre um capítulo primeiro.",
+    from: "De",
+    length: "Duração",
+    upTo: "até {duration}",
+    makeSample: "Criar amostra",
+
+    deleteFailed: "Não foi possível excluir",
+    loading: "Carregando…",
+    nothingYet: "Nada exportado ainda.",
+    oneFile: "um arquivo",
+    perChapter: "por capítulo",
+    queued: "Na fila",
+    failed: "Falhou.",
+    outsideAcx: {
+      one: "{count} capítulo fora dos requisitos da ACX",
+      many: "{count} de capítulos fora dos requisitos da ACX",
+      other: "{count} capítulos fora dos requisitos da ACX",
+    },
+    passesAcx: "Aprovado na verificação ACX",
+    download: "Baixar",
+    downloadsOff: "Os downloads estão desativados na prévia.",
+    deleteExport: "Excluir exportação",
+  },
+
+  import: {
+    title: "Importar um manuscrito",
+    about:
+      "EPUB, PDF, Word, OpenDocument, RTF, FB2, texto, Markdown, HTML, uma página web ou um clássico em domínio público. Os capítulos, os elementos pré-textuais e a capa são detectados para você conferir.",
+    stepsLabel: "Etapas",
+    steps: {
+      source: "Texto",
+      sections: "Seções",
+      details: "Detalhes",
+      voice: "Voz",
+    },
+    createBook: "Criar livro",
+
+    busy: {
+      creating: "Criando o livro…",
+      readingFile: "Lendo {name}…",
+      readingText: "Lendo o texto…",
+      openingClassic: "Abrindo o clássico…",
+      fetchingPage: "Carregando a página…",
+      removingCover: "Removendo a capa…",
+      uploadingCover: "Enviando a capa…",
+    },
+
+    source: {
+      file: "Arquivo",
+      paste: "Colar texto",
+      webPage: "Página web",
+      classics: "Clássicos",
+      drop: "Solte um manuscrito aqui ou escolha um arquivo",
+      dropHint: "EPUB, PDF, DOCX, ODT, RTF, FB2, TXT, Markdown ou HTML, até 256 MB",
+      title: "Título",
+      untitledBook: "Livro sem título",
+      text: "Texto",
+      textExample: "Capítulo 1\n\nÉ uma verdade universalmente reconhecida…",
+      textHint:
+        "Linhas em branco separam os parágrafos. Linhas como “Capítulo 1”, “Prólogo” ou “# Parte Um” começam uma nova seção.",
+      continue: "Continuar",
+      address: "Endereço",
+      addressHint:
+        "O texto principal da página é mantido; menus, barras laterais e rodapés ficam de fora. Um link para um arquivo EPUB, PDF ou Word também funciona.",
+      fetch: "Carregar",
+    },
+
+    sections: {
+      found: {
+        one: "{count} seção encontrada, incluídas: {included}. A detecção não é perfeita: confira o que será lido em voz alta, renomeie as seções e junte ou divida onde o texto ficou emendado.",
+        many:
+          "{count} de seções encontradas, incluídas: {included}. A detecção não é perfeita: confira o que será lido em voz alta, renomeie as seções e junte ou divida onde o texto ficou emendado.",
+        other:
+          "{count} seções encontradas, incluídas: {included}. A detecção não é perfeita: confira o que será lido em voz alta, renomeie as seções e junte ou divida onde o texto ficou emendado.",
+      },
+      list: "Seções",
+      include: "Incluir {title}",
+      title: "Título da seção",
+      kind: "Tipo de seção",
+      moveUp: "Mover para cima",
+      moveDown: "Mover para baixo",
+      mergeNext: "Juntar com a próxima",
+      untitled: "Sem título",
+      notRead: "Não será lida",
+      sceneBreakHint: "Uma pausa é adicionada aqui, com o ritmo de quebra de cena do livro",
+      sceneBreak: "Quebra de cena",
+      splitHere: "Dividir aqui",
+      none: "Nenhuma seção.",
+    },
+
+    details: {
+      fields: {
+        title: "Título",
+        subtitle: "Subtítulo",
+        author: "Autor",
+        language: "Idioma",
+        publisher: "Editora",
+        publication_date: "Publicação",
+        isbn: "ISBN",
+        description: "Descrição",
+      },
+      cover: "Capa",
+      noCover: "Sem capa",
+      replaceCover: "Substituir capa",
+      addCover: "Adicionar capa",
+      removeCover: "Remover capa",
+      coverHint: "Fica com o livro, a menos que você a substitua ou remova.",
+    },
+
+    voice: {
+      cast: "Elenco",
+      single: "Narrador único",
+      singleHint: "Uma só voz lê o livro inteiro.",
+      multi: "Elenco múltiplo",
+      multiHint: "Um narrador e uma voz para cada personagem. Os personagens são detectados no editor.",
+      model: "Modelo",
+      voicesOwnModel: "O modelo de cada voz",
+      narratorVoice: "Voz do narrador",
+      chooseLater: "Escolher depois",
+      noModel:
+        "Nenhum modelo de fala instalado ainda. O livro é criado de qualquer forma; instale um em Modelos antes de narrá-lo.",
+      summary:
+        "<b>{sections}</b> seções, <b>{paragraphs}</b> parágrafos, <b>{characters}</b> caracteres a ler: mais ou menos {duration} de áudio.",
+      durations: {
+        hours: "{hours} h {minutes} min",
+        minutes: "{minutes} min",
+      },
+      nothingYet: "Nada foi narrado ainda. Cada capítulo abre no editor, pronto para gerar.",
+    },
+
+    classics: {
+      forms: {
+        all: "Todos",
+        story: "Contos",
+        children: "Infantis",
+        novella: "Novelas",
+        poem: "Poemas",
+      },
+      form: {
+        story: "Conto",
+        children: "Infantil",
+        novella: "Novela",
+        poem: "Poema",
+      },
+      aboutMinutes: "cerca de {minutes} min",
+      aboutHours: "cerca de {hours} h {minutes} min",
+      chapters: { one: "{count} capítulo", many: "{count} de capítulos", other: "{count} capítulos" },
+      loadFailed: "Não foi possível carregar a biblioteca: {error}",
+      about:
+        "Contos, poemas e novelas em domínio público, prontos para narrar. Escolha um para revisar as seções e depois defina o elenco como em qualquer livro.",
+      search: "Buscar nos clássicos",
+      searchPlaceholder: "Título, autor, gênero…",
+      noMatches: "Nada na biblioteca corresponde a isso.",
+      list: "Clássicos",
+      by: "{author} · {year}",
+      byTranslated: "{author}, tradução de {translator} · {year}",
+      sources:
+        "Textos do <standard>Standard Ebooks</standard> (edição liberada sob CC0) e do <gutenberg>Project Gutenberg</gutenberg>.",
+    },
+  },
+};
+
+export default audiobookFiles;
