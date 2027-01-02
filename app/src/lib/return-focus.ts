@@ -41,6 +41,10 @@ export function useReturnFocus(onCloseAutoFocus: ((event: Event) => void) | unde
     onCloseAutoFocus: (event: Event) => {
       onCloseAutoFocus?.(event);
       if (event.defaultPrevented || !opener.current?.isConnected) return;
+      // Something else may have taken the focus since it closed: leave it there.
+      const active = document.activeElement;
+      const closing = event.target instanceof Node && event.target.contains(active);
+      if (active && active !== document.body && !closing) return;
       event.preventDefault();
       opener.current.focus();
     },
