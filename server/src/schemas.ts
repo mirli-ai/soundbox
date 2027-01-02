@@ -443,6 +443,7 @@ export type FailureTopic =
   | "hf_unreachable"
   | "assistant_unreachable"
   | "assistant_refused"
+  | "assistant_error"
   | "download_stalled"
   | "download_truncated"
   | "model_not_installed"
