@@ -33,15 +33,23 @@ const SPARE_S = 7;
  *  hit over a noise floor. */
 const FRONT_DB = 20;
 
+/** What is further than this under the take's loud parts is not its music. */
+const NOISE_DB = 30;
+
 /** How long to render to get `seconds` with an ending, as far as `maxSeconds`
  *  allows. */
 export function endingRenderSeconds(seconds: number, maxSeconds: number): number {
   return Math.max(seconds, Math.min(maxSeconds, Math.round((seconds + SPARE_S) * 10) / 10));
 }
 
+const NUMBER = String.raw`\d{2,3}(?:\.\d+)?`;
+/** "120 BPM", "120-bpm", "BPM: 120", as in app/src/lib/marker-tempo.ts. */
+const TEMPO = new RegExp(String.raw`(${NUMBER})[\s-]*bpm\b|\bbpm\s*[:=]?\s*(${NUMBER})(?![\d.]*\d)`, "i");
+
 /** The tempo a prompt names, or null. */
 export function promptTempo(prompt: string): number | null {
-  const bpm = Number(/(\d{2,3}(?:\.\d+)?)\s*bpm\b/i.exec(prompt)?.[1]);
+  const named = TEMPO.exec(prompt);
+  const bpm = Number(named?.[1] ?? named?.[2]);
   return bpm >= 40 && bpm <= 240 ? bpm : null;
 }
 
@@ -60,14 +68,20 @@ function blockLevels(audio: Audio, block: number): number[] {
   }
   return levels;
 }
-const median = (of: number[]): number => [...of].sort((a, b) => a - b)[Math.floor(of.length / 2)] ?? -120;
+/** The value `part` of the way up, from 0 to 1. */
+const rank = (of: number[], part: number): number => [...of].sort((a, b) => a - b)[Math.floor(of.length * part)] ?? -120;
+/** How loud the music usually is. In a short take most can be what follows it. */
+const usualLevel = (levels: number[]): number => {
+  const loud = rank(levels, 0.95);
+  return rank(levels.filter((db) => db > loud - NOISE_DB), 0.5);
+};
 
 /** Exactly `seconds` of `audio`, ending where the music does. */
 export function fitEnding(audio: Audio, sampleRate: number, seconds: number, bpm: number | null = null): Audio {
   const want = Math.round(seconds * sampleRate);
   const block = Math.round(BLOCK_S * sampleRate);
   const levels = blockLevels(audio, block);
-  const body = median(levels);
+  const body = usualLevel(levels);
   const ended = SHORT_ENDED_DB + (ENDED_DB - SHORT_ENDED_DB) * Math.min(1, seconds / 3);
   const heard = (db: number): boolean => db > Math.max(-60, body - ended);
   let last = levels.findLastIndex(heard);

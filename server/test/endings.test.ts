@@ -56,6 +56,15 @@ describe("fitEnding", () => {
     const hit = Float32Array.from({ length: 10 * SR }, (_, i) => (i < SR ? 0.3 * Math.sin(i / 20) : 0.004 * Math.sin(i * 1.7)));
     expect(Math.max(...fitEnding([hit], SR, 3)[0]!.subarray(0, SR))).toBeGreaterThan(0.29);
   });
+  it("finds the ending when most of a short take is the noise after it", () => {
+    for (const [seconds, end] of [[4, 5], [2, 4], [1, 3.5]] as const) {
+      const noisy = take(seconds + 7, end);
+      noisy[0] = noisy[0]!.map((v, i) => v + 0.002 * Math.sin(i * 1.7));
+      const fitted = fitEnding(noisy, SR, seconds);
+      const middle = (fitted[1]![(SR * seconds) / 2]! - 0.01) * 1000;
+      expect(middle + seconds / 2).toBeGreaterThan(end - 0.8);
+    }
+  });
   it("is as loud as the take in a very short region", () => {
     const n = 8 * SR;
     const x = Float32Array.from({ length: n }, (_, i) => 0.3 * Math.sin(i / 20) * (i < 4 * SR ? 1 : Math.exp(-(i / SR - 4) * 2)));
@@ -113,6 +122,8 @@ it("leaves out what a model starts after its ending", () => {
 it("reads a tempo from a prompt", () => {
   expect(promptTempo("warm piano, 100 BPM, hopeful")).toBe(100);
   expect(promptTempo("92.5bpm")).toBe(92.5);
+  expect(promptTempo("120-bpm house")).toBe(120);
+  expect(promptTempo("BPM: 120, techno")).toBe(120);
   expect(promptTempo("999 bpm")).toBeNull();
   expect(promptTempo("slow piano")).toBeNull();
 });
