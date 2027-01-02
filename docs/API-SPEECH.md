@@ -45,7 +45,7 @@ other transcript, over HTTP and over MCP alike.
 | `cfg` | number | No | 0 to 30 |
 | `request_options` | object | No | How the lines are read. Keys are names from the model's `params` on the [model object](./API-MODELS.md#model-object), up to 60 characters; values are strings up to 2,000 characters. Unknown keys are accepted |
 | `read_numbers` | string | No | `auto`, `on` or `off`: whether English numbers, dates, money and units are written as words before the model reads them. Default: the [`read_numbers` setting](./API-SETTINGS.md#settings-object) |
-| `use_dictionary` | boolean | No | Apply the shared [pronunciation dictionary](./GENERATING-SPEECH.md#pronunciation). Default `true` |
+| `use_dictionary` | boolean | No | Apply the shared [pronunciation dictionary](./PRONUNCIATION.md#say-a-name-or-word-your-way). Default `true` |
 | `word_timings` | boolean | No | Also find [when each word is said](#word-timings). Default `false` |
 | `text_language` | string | No | The language of the lines, for their word timings. Omit it and Mirli works it out |
 | `load_options` | object | No | Load-time settings as string values, such as PocketTTS' `language` |
@@ -125,7 +125,9 @@ curl "http://127.0.0.1:17494/api/sounds/<SOUND_ID>/words"
 - **Languages:** Chinese, English, Cantonese, French, German, Italian, Japanese,
   Korean, Portuguese, Russian and Spanish. A line in another language is not
   timed. Mirli works out the language from the line and the voice. To name it,
-  send `text_language`, for example `de`.
+  send `text_language` to `POST /api/speak`, for example `de`. Script lines and
+  the MCP tools do not take it. A line in Bulgarian or another language that
+  looks like Russian is timed as Russian, unless the voice says otherwise.
 - **Length:** a stretch of more than 115 seconds with no pause tag in it is not
   timed. Split the line or add a [pause](./PERFORMANCE-TAGS.md).
 - **Time:** the aligner runs on the processor. It took about 5 seconds for a

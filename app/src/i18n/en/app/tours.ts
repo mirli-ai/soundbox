@@ -58,15 +58,75 @@ export const toursText = area("tours", {
       },
       badge: {
         title: "A red light",
-        body: "Marks a sound that failed again: Silent, Clipped, Garbled or Too loud. Hover it for what was found.",
+        body: "Marks a sound that failed again: Silent, Clipped, Garbled or Too loud. Hover it for what was found. Repair mends a clipped one.",
       },
       quiet: {
         title: "Warnings stay quiet",
-        body: "A hot level or a click is often the sound doing what it was asked, so only failures are marked.",
+        body: "A hot level is often the sound doing what it was asked, so it gets no label. Clicks get one, with Repair beside it.",
       },
       speech: {
         title: "Speech against its script",
         body: "With a transcription model (Qwen3-ASR) installed, each spoken line is compared with what you wrote. A garbled line gets a second take.",
+      },
+    },
+  },
+
+  studioVideo: {
+    title: "Score a video",
+    summary: "Put sound to a video in the studio and export it.",
+    needs: "Create a story in the studio to take this tour.",
+    steps: {
+      add: {
+        title: "Drop a video here",
+        body: "Its frames show above the tracks, and its own sound gets a track. Up to 15 minutes and 2 GB.",
+      },
+      marker: {
+        title: "Mark a moment",
+        body: "Shift+M marks the playhead, and clips snap to it. Find cuts, in the Video panel, marks every new shot.",
+      },
+      export: {
+        title: "Export it",
+        body: "Save the whole video with its new sound, or only the region you marked.",
+      },
+    },
+  },
+
+  describeVoice: {
+    title: "Describe a voice",
+    summary: "Make a voice from a few words, with no recording.",
+    needs: "Download a voice design model, such as VoxCPM2, to take this tour.",
+    steps: {
+      description: {
+        title: "Say who it is",
+        body: "Age, tone, pace and accent. The more exact, the closer it gets.",
+      },
+      line: {
+        title: "Give them a line",
+        body: "All three takes read it, so you can compare them.",
+      },
+      generate: {
+        title: "Keep the best one",
+        body: "Listen to the takes, pick one and name it. It then works like any other voice.",
+      },
+    },
+  },
+
+  manySounds: {
+    title: "Many sounds at once",
+    summary: "Batch changes, and variation sets for games.",
+    needs: "Make a sound or two first, then open the Library to take this tour.",
+    steps: {
+      select: {
+        title: "Tick what you need",
+        body: "Then export the sounds, change them together or put them in a set.",
+      },
+      batch: {
+        title: "Batch",
+        body: "Repair, trim, level, convert or split up to 500 sounds, or a folder of files. Your originals stay as they are.",
+      },
+      sets: {
+        title: "Sets",
+        body: "A variation set plays a different footstep each time. Export it for Godot, Unity or Unreal.",
       },
     },
   },

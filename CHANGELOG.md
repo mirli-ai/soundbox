@@ -64,6 +64,7 @@ to follow [Semantic Versioning](https://semver.org/).
 - **Numbers are read the way you would say them.** English prices, dates, times, years, phone numbers, fractions and units are written as words before a speech model reads them: in Speech, the studio, audiobooks, the API and MCP. **Settings > Sound & files > Numbers in speech** has Auto, On and Off. Also `read_numbers` in the API and `apply_text_normalization` on the ElevenLabs-compatible routes.
 - **Score a video in the studio.** Drop a video on the timeline to see its frames above the lanes and watch it in a **Video** panel that follows the playhead and opens in its own window. Its original sound gets its own track. Name moments with markers that clips snap to, and export the whole video without re-encoding the picture, or only a marked region. Agents can do the same with `mirli.attach_video`, `mirli.get_video_frames`, `mirli.add_markers`, `mirli.remove_marker` and `mirli.export_video`. See [Score a video](docs/STUDIO-VIDEO.md).
 - Export sounds with a preset for Godot, Unity, Unreal, web or mobile, or save your own. Many sounds go to one folder with a JSON manifest. Downloads can also be OGG Vorbis or Opus. Available in the library, over HTTP and over MCP.
+- **Three new tours under What's new.** Score a video in the studio, describe a voice, and work on many sounds at once. The quality-check tour now mentions **Repair**.
 
 - Restored the Star on GitHub link in the website header on desktop and mobile.
 
@@ -107,11 +108,14 @@ to follow [Semantic Versioning](https://semver.org/).
 - Vevo2 is no longer picked to read text with no voice chosen. It needs a voice recording to copy.
 - On the website, going back from a sound's page keeps your search, and searching the sound library for "shot" no longer lists every one-shot group.
 - Cancelling a read before it starts no longer leaves an empty session in the library.
+- **Settings > Performance > Compute device** works. Models ran on the graphics card whatever you chose. If you set it to CPU before, it now applies. When the graphics card runs out of memory, the card offers **Use the processor**.
 - Speech to text from ElevenLabs' Python SDK no longer fails with `entity_detection is not supported`.
 - New sounds no longer land on a muted track in the studio.
 - Searching the website's sound effects lists matching sounds first, and a collection only when its name fits the search. Sounds named for what you searched come first, so "doors" opens with doors, not a stairwell.
 - When the prompt assistant can't be reached, takes too long, refuses the request or returns an error, the message says so instead of blaming Hugging Face.
 - In Mirli Web, the analytics notice is at the top of the page and no longer covers the **Load model** button.
+- A sound that takes more than five minutes to make no longer fails on a slow computer. The card used to blame Hugging Face. The limit is 30 minutes.
+- When a model runs out of memory, the card says whether it was the graphics card or the computer, for more models. Some showed only the engine's own error.
 - Access checks are applied consistently to every route.
 - An empty Music, SFX or Speech page points to the form beside it, with an example of its own. SFX used to send you to the Music Builder, and Music on a phone suggested a door slam.
 - Models show how much video memory they need, measured on a graphics card: ACE-Step 1.5 Turbo said 4 GB and needed over 9, VibeVoice said 3 GB and needs 4.8, and Kokoro said 600 MB and needs 1.7 GB. First-run setup no longer picks ACE-Step for a 6 GB card.

@@ -673,6 +673,18 @@
       "uncommitted_changes": false
     },
     {
+      "file": "product/app-studio-video.webp",
+      "route": "#/dashboard",
+      "theme": "dark",
+      "viewport": {
+        "width": 1360,
+        "height": 640
+      },
+      "captured_on": "2027-01-02",
+      "commit": "6d1f09d398cf2385000e67ef49f0a7eb924cb4a7",
+      "uncommitted_changes": true
+    },
+    {
       "file": "product/app-studio.jpg",
       "route": "#/studio/script/story-demo-trailer",
       "theme": "dark",
@@ -701,6 +713,18 @@
       "uncommitted_changes": true
     },
     {
+      "file": "product/app-variation-set.webp",
+      "route": "#/library",
+      "theme": "dark",
+      "viewport": {
+        "width": 1200,
+        "height": 800
+      },
+      "captured_on": "2027-01-02",
+      "commit": "6d1f09d398cf2385000e67ef49f0a7eb924cb4a7",
+      "uncommitted_changes": true
+    },
+    {
       "file": "product/app-voice-clone.webp",
       "route": "#/voice/new/clone",
       "theme": "dark",
@@ -717,7 +741,7 @@
         "height": 1000
       },
       "captured_on": "2027-01-02",
-      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
+      "commit": "6d1f09d398cf2385000e67ef49f0a7eb924cb4a7",
       "uncommitted_changes": true
     },
     {

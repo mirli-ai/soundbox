@@ -2786,6 +2786,7 @@ export function StudioEditor({
               script, and the model comes with it. */}
           <Button
             size="sm"
+            data-tour="studio-export"
             disabled={
               agent.active ||
               (generated === 0 && !picture.video) ||
