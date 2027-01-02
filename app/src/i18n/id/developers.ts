@@ -184,7 +184,7 @@ const developers: Messages["developers"] = {
     intro: "Dibaca dari tabel di <link>halaman variabel lingkungan</link> saat build.",
   },
   limits: [
-    { label: "GPU NVIDIA", value: "CUDA. VRAM 8 GB sudah cukup untuk model yang terverifikasi; MiniMax Music 3 butuh sekitar 10 GB." },
+    { label: "GPU NVIDIA", value: "CUDA. VRAM 8 GB sudah cukup untuk ACE-Step 1.5 Turbo; MiniMax Music 3 butuh sekitar 10 GB." },
     { label: "Apple silicon", value: "Metal, dengan installer untuk Apple silicon dan Intel." },
     {
       label: "GPU AMD atau Intel",

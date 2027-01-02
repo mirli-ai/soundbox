@@ -75,7 +75,7 @@ const home: Messages["home"] = {
       gpu: {
         question: "Apakah saya perlu GPU?",
         answer:
-          "VRAM 8 GB sudah cukup untuk model yang terverifikasi, sedangkan MiniMax Music 3 butuh sekitar 10 GB. Tanpa GPU khusus, aplikasi tetap jalan tetapi lambat: klip yang butuh beberapa detik di GPU bisa makan waktu beberapa menit di CPU.",
+          "VRAM 8 GB sudah cukup untuk ACE-Step 1.5 Turbo, sedangkan MiniMax Music 3 butuh sekitar 10 GB. Tanpa GPU khusus, aplikasi tetap jalan tetapi lambat: klip yang butuh beberapa detik di GPU bisa makan waktu beberapa menit di CPU.",
       },
       offline: {
         question: "Bisakah dipakai offline?",
