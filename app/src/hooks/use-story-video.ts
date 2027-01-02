@@ -118,7 +118,7 @@ export function useStoryVideo(storyId: string, history: EditHistory): StoryVideo
       const after = next.video?.id;
       if (after) {
         history.push({
-          label: before ? "replace the video" : "add the video",
+          label: before ? getText(timelineText).edits.replaceVideo : getText(timelineText).edits.addVideo,
           undo: before ? show(before) : () => void takeOff(),
           redo: show(after),
         });
@@ -134,7 +134,7 @@ export function useStoryVideo(storyId: string, history: EditHistory): StoryVideo
     if (!video) return;
     const { id } = video;
     void takeOff().then((done) => {
-      if (done) history.push({ label: "remove the video", undo: show(id), redo: () => void takeOff() });
+      if (done) history.push({ label: getText(timelineText).edits.removeVideo, undo: show(id), redo: () => void takeOff() });
     });
   };
 
@@ -148,14 +148,14 @@ export function useStoryVideo(storyId: string, history: EditHistory): StoryVideo
     }));
     return commit(
       () => api.addMarkers(storyId, added.map(({ id, at_s, name }) => ({ id, at_s, name }))),
-      added.length === 1 ? "Could not add the marker" : "Could not add the markers",
+      added.length === 1 ? getText(timelineText).markers.addFailed : getText(timelineText).markers.addManyFailed,
     );
   };
   const drop = (...ids: string[]): Promise<boolean> => {
     patch((p) => ({ ...p, markers: p.markers.filter((m) => !ids.includes(m.id)) }));
     return commit(
       () => api.deleteMarkers(storyId, ids),
-      ids.length === 1 ? "Could not delete the marker" : "Could not delete the markers",
+      ids.length === 1 ? getText(timelineText).markers.deleteFailed : getText(timelineText).markers.deleteManyFailed,
     );
   };
   const edit = (id: string, change: { at_s?: number; name?: string }): Promise<boolean> => {
@@ -163,7 +163,7 @@ export function useStoryVideo(storyId: string, history: EditHistory): StoryVideo
       ...p,
       markers: p.markers.map((m) => (m.id === id ? { ...m, ...change } : m)).sort(byTime),
     }));
-    return commit(() => api.updateMarker(storyId, id, change), "Could not change the marker");
+    return commit(() => api.updateMarker(storyId, id, change), getText(timelineText).markers.changeFailed);
   };
 
   const addMarker = (at_s: number): string => {
@@ -174,7 +174,7 @@ export function useStoryVideo(storyId: string, history: EditHistory): StoryVideo
     void put(marker).then((done) => {
       if (done) {
         history.push({
-          label: "add marker",
+          label: getText(timelineText).edits.addMarker,
           undo: () => void drop(marker.id),
           redo: () => void put(marker),
         });
@@ -193,7 +193,7 @@ export function useStoryVideo(storyId: string, history: EditHistory): StoryVideo
     void put(...added).then((done) => {
       if (done) {
         history.push({
-          label: "mark the cuts",
+          label: getText(timelineText).edits.markCuts,
           undo: () => void drop(...added.map((m) => m.id)),
           redo: () => void put(...added),
         });
@@ -216,7 +216,7 @@ export function useStoryVideo(storyId: string, history: EditHistory): StoryVideo
     void drop(id).then((done) => {
       if (done) {
         history.push({
-          label: "delete marker",
+          label: getText(timelineText).edits.deleteMarker,
           undo: () => void put(marker),
           redo: () => void drop(id),
         });
@@ -267,8 +267,8 @@ export function useStoryVideo(storyId: string, history: EditHistory): StoryVideo
     remove,
     addMarker,
     markCuts,
-    moveMarker: (id, at_s) => change("move marker", id, { at_s }),
-    renameMarker: (id, name) => change("rename marker", id, { name }),
+    moveMarker: (id, at_s) => change(getText(timelineText).edits.moveMarker, id, { at_s }),
+    renameMarker: (id, name) => change(getText(timelineText).edits.renameMarker, id, { name }),
     removeMarker,
   };
 }

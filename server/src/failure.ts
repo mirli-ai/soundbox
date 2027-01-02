@@ -26,6 +26,7 @@ const FIX = {
   models: { label: "Open Models", to: "/models" },
   settings: { label: "Open Settings", to: "/settings" },
   smallerModel: { label: "Pick a smaller model", to: "/models" },
+  processor: { label: "Use the processor", to: "/settings?s=device" },
   downloadModel: { label: "Download it in Models", to: "/models" },
   installRuntime: { label: "Install the runtime in Models", to: "/models" },
   updateRuntime: { label: "Update the runtime in Models", to: "/models" },
@@ -46,6 +47,21 @@ interface Rule {
   /** A retry with nothing changed would fail the same way. */
   terminal: boolean;
 }
+
+/** ggml and audio.cpp word a failed allocation in many ways: "cudaMalloc
+ *  failed: out of memory", "failed to allocate CUDA0 buffer of size …",
+ *  "Mimi transformer graph allocation failed". */
+const NO_MEMORY =
+  /out of memory|OutOfMemory|cudaMalloc|CUDA_ERROR_OUT_OF_MEMORY|OutOfDeviceMemory|alloc_buffer|failed to allocate|allocation failed|insufficient memory/i;
+
+const HOST_MEMORY = {
+  title: "The machine ran out of system memory",
+  hint:
+    "This is RAM, not the GPU. Close other programs or pick a smaller model; on " +
+    "Windows a larger paging file also helps. The request itself was fine.",
+  fixes: [FIX.smallerModel],
+  terminal: false,
+};
 
 const RULES: Rule[] = [
   {
@@ -73,9 +89,16 @@ const RULES: Rule[] = [
     terminal: true,
   },
   {
+    // Before the GPU rule: ggml's names are in the processor's lines too. A
+    // "CPU buffer" line alone says nothing: a GPU load prints one as well.
+    topic: "host_memory",
+    all: [/Running on the processor\.|ggml_aligned_malloc|cpu_buffer_type_alloc_buffer|failed to allocate CPU/, NO_MEMORY],
+    ...HOST_MEMORY,
+  },
+  {
     topic: "gpu_oom",
     all: [
-      /out of memory|OutOfMemory|cudaMalloc|CUDA_ERROR_OUT_OF_MEMORY|OutOfDeviceMemory|alloc_buffer/i,
+      NO_MEMORY,
       /cuda|gpu|vram|vk::|vulkan|device|ggml/i,
     ],
     title: "The GPU ran out of memory",
@@ -83,19 +106,27 @@ const RULES: Rule[] = [
       "This is video memory, not system RAM. A shorter duration, fewer steps or " +
       "variations, or a smaller model fits; closing other programs that use the GPU " +
       "frees some. Everything already in the library is kept.",
-    fixes: [FIX.smallerModel],
+    fixes: [FIX.smallerModel, FIX.processor],
     terminal: false,
   },
   {
     topic: "host_memory",
     all: [
-      /bad_alloc|ERR_MEMORY_ALLOCATION_FAILED|Cannot allocate memory|ENOMEM|not enough memory|WinError 8\b|out of memory/i,
+      // SIGKILL: what Linux sends a program when the computer has no memory left.
+      /bad_alloc|ERR_MEMORY_ALLOCATION_FAILED|Cannot allocate memory|ENOMEM|not enough memory|WinError 8\b|out of memory|signal SIGKILL/i,
     ],
-    title: "The machine ran out of system memory",
+    ...HOST_MEMORY,
+  },
+  {
+    // Before the Hugging Face rules, which would read its "ECONNRESET" as a
+    // failed download.
+    topic: "no_audio",
+    all: [/audio\.cpp (exited with|stopped answering)[^\n]* while it was working/i],
+    title: "audio.cpp stopped before it finished",
     hint:
-      "This is RAM, not the GPU. Close other programs or pick a smaller model; on " +
-      "Windows a larger paging file also helps. The request itself was fine.",
-    fixes: [FIX.smallerModel],
+      "The end of its output is under Details. Running out of memory can look like " +
+      "this, so if it happens again, try a shorter duration or a smaller model.",
+    fixes: [FIX.smallerModel, FIX.activity],
     terminal: false,
   },
   {
@@ -312,7 +343,7 @@ const RULES: Rule[] = [
   },
   {
     topic: "no_audio",
-    all: [/wrote no audio|produced no stems|wrote no stems|exited with code/i],
+    all: [/wrote no audio|produced no stems|wrote no stems|exited with (?:code|signal)/i],
     title: "audio.cpp ran but produced nothing",
     hint:
       "The runtime exited without writing a file. The tail of its output is under " +

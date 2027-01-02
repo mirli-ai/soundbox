@@ -52,6 +52,10 @@ const BRITISH = /british|english accent|scottish|welsh|irish|australian|new zeal
 
 const ENGLISH = /^en(?:$|[-_]|glish)/i;
 
+/** Languages a voice can have that are written in Cyrillic and are not Russian. */
+const OTHER_CYRILLIC =
+  /^(?:uk|ukr|ukrainian|be|bel|belarusian|bg|bul|bulgarian|sr|srp|serbian|mk|mkd|macedonian|kk|kaz|kazakh|ky|kir|kyrgyz|tg|tgk|tajik|tt|tat|tatar|mn|mon|mongolian)(?:$|[-_ ])/i;
+
 /**
  * Is this text English? The request decides, then the text, then the voice,
  * then what it is marked as. Text with no sign of English in it is left alone
@@ -84,8 +88,9 @@ export function spokenLanguage(text: string, ctx: Pick<SpokenContext, "language"
   const latin = words.filter((w) => /\p{Script=Latin}/u.test(w)).length;
   // "مرحبا iPhone" is Arabic, and "the α particle" is not Greek.
   if (words.length && latin * 2 <= words.length) {
-    const russian = /\p{Script=Cyrillic}/u.test(text) && !/[іїєґўјљњћђџѓќѕ]/iu.test(text);
-    return russian ? "ru" : null;
+    if (!/\p{Script=Cyrillic}/u.test(text)) return null;
+    if (ctx.voiceLanguage && OTHER_CYRILLIC.test(ctx.voiceLanguage)) return ctx.voiceLanguage;
+    return /(?![а-яё])\p{Script=Cyrillic}/iu.test(text) ? null : "ru";
   }
   const found = detectLanguage(text) ?? likeliestLanguage(text);
   if (found) return found;

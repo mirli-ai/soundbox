@@ -20,7 +20,7 @@ import { fileURLToPath } from "node:url";
 
 import { MODEL_HEADROOM_BYTES, TransferRate, downloadToFile, retryLine } from "../download.js";
 import { getLogger } from "../logging.js";
-import { backend } from "../models/audiocpp.js";
+import { gpuBackend } from "../models/audiocpp.js";
 import { Hub, type HubEndpoint, HUB_ORIGIN } from "../models/hub.js";
 import { findBinary } from "../models/audiocppBinary.js";
 import { findServerBinary } from "../models/audiocppRuntime.js";
@@ -128,7 +128,7 @@ export class BundledWorker {
   private get support(): "absent" | "unsupported" | "ok" {
     // A checkout has the folder too; without its packages it can't run.
     if (this.env.MIRLI_CALL_VOICE_URL || !existsSync(join(this.dir, "node_modules", "ws"))) return "absent";
-    const cuda = this.opts.hasCuda ?? (() => backend() === "cuda");
+    const cuda = this.opts.hasCuda ?? (() => gpuBackend() === "cuda");
     return (this.opts.platform ?? process.platform) === "win32" && cuda() ? "ok" : "unsupported";
   }
 

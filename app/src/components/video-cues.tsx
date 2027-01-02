@@ -11,6 +11,9 @@ import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Progress } from "@/components/ui/progress";
 import { Slider } from "@/components/ui/slider";
+import { count, getText, useText } from "@/i18n/app";
+import { timelineText } from "@/i18n/en/app/timeline";
+import { fmt } from "@/i18n/format";
 import { MAX_MARKERS, type StoryMarker, type StoryVideo } from "@/lib/api";
 import { lruSet } from "@/lib/filmstrip";
 import { GaugeIcon, ScissorsIcon } from "@/lib/icons";
@@ -39,6 +42,7 @@ export function FindCuts({
   disabled?: boolean;
   onAdd: (times: number[]) => void;
 }) {
+  const t = useText(timelineText).cuts;
   const [open, setOpen] = useState(false);
   const scan = useScan(video, open);
   return (
@@ -48,8 +52,8 @@ export function FindCuts({
           variant="ghost"
           size="icon-sm"
           className="text-muted-foreground"
-          aria-label="Find cuts"
-          title="Find cuts"
+          aria-label={t.find}
+          title={t.find}
           disabled={disabled}
         >
           <ScissorsIcon />
@@ -98,7 +102,7 @@ function useScan(video: StoryVideo, wanted: boolean): Scan {
       try {
         show({ changes: await scanVideo(video, (progress) => show({ progress }), stop.signal) });
       } catch (error) {
-        show({ problem: error instanceof Error ? error.message : "Could not read the video" });
+        show({ problem: error instanceof Error ? error.message : getText(timelineText).cuts.readFailed });
         // Opening it again tries again.
         if (job.current?.stop === stop) job.current = null;
       }
@@ -126,6 +130,7 @@ function Cuts({
   markers: StoryMarker[];
   onAdd: (times: number[]) => void;
 }) {
+  const t = useText(timelineText).cuts;
   const [sensitivity, setSensitivity] = useState(50);
   const [left, setLeft] = useState<ReadonlySet<number>>(new Set());
 
@@ -143,7 +148,7 @@ function Cuts({
   if (!changes) {
     return (
       <div className="flex items-center gap-2 text-xs">
-        <span className="text-muted-foreground">Reading frames</span>
+        <span className="text-muted-foreground">{t.reading}</span>
         <Progress value={progress * 100} className="flex-1 transition-[width]" />
         <span className="readout text-muted-foreground">{Math.round(progress * 100)}%</span>
       </div>
@@ -152,12 +157,12 @@ function Cuts({
   return (
     <>
       <div className="flex items-center gap-3">
-        <Label htmlFor="cut-sensitivity" className="text-xs">
-          Sensitivity
+        <Label htmlFor="cut-sensitivity" className="shrink-0 text-xs">
+          {t.sensitivity}
         </Label>
         <Slider
           id="cut-sensitivity"
-          aria-label="Sensitivity"
+          aria-label={t.sensitivity}
           min={0}
           max={100}
           step={5}
@@ -166,7 +171,7 @@ function Cuts({
         />
       </div>
       {cuts.length === 0 ? (
-        <p className="text-muted-foreground py-4 text-center text-sm">No new cuts</p>
+        <p className="text-muted-foreground py-4 text-center text-sm">{t.none}</p>
       ) : (
         <CutStills
           video={video}
@@ -183,11 +188,11 @@ function Cuts({
       )}
       {chosen.length > room && (
         <p className="text-muted-foreground text-xs">
-          {chosen.length} cuts, room for {room} markers
+          {fmt(t.tooMany, { cuts: chosen.length, room })}
         </p>
       )}
       <Button size="sm" disabled={chosen.length === 0 || chosen.length > room} onClick={() => onAdd(chosen)}>
-        {chosen.length === 1 ? "Add 1 marker" : `Add ${chosen.length} markers`}
+        {count(t.add, chosen.length)}
       </Button>
     </>
   );
@@ -205,6 +210,7 @@ function CutStills({
   left: ReadonlySet<number>;
   onToggle: (at: number) => void;
 }) {
+  const t = useText(timelineText).cuts;
   const stills = useRef(new Map<number, string>());
   const [, redraw] = useState(0);
   useEffect(() => {
@@ -241,7 +247,7 @@ function CutStills({
   }, [wanted, video.url]);
 
   return (
-    <div className="grid max-h-64 grid-cols-4 gap-1.5 overflow-y-auto p-0.5" role="group" aria-label="Cuts">
+    <div className="grid max-h-64 grid-cols-4 gap-1.5 overflow-y-auto p-0.5" role="group" aria-label={t.title}>
       {cuts.map((at) => {
         const on = !left.has(at);
         const url = stills.current.get(at);
@@ -250,7 +256,7 @@ function CutStills({
             key={at}
             type="button"
             aria-pressed={on}
-            aria-label={`Cut at ${timecode(at)}`}
+            aria-label={fmt(t.cutAt, { time: timecode(at) })}
             className={cn(
               "focus-visible:ring-ring/50 flex min-w-0 flex-col gap-0.5 rounded-md outline-none focus-visible:ring-3",
               !on && "opacity-35",
@@ -276,7 +282,7 @@ const FROM_START = "start";
 function miss(seconds: number, fps: number | null): string {
   if (!fps) return `${Math.round(seconds * 1000)} ms`;
   const frames = Math.round(seconds * fps * 10) / 10;
-  return `${frames} ${Math.abs(frames) === 1 ? "frame" : "frames"}`;
+  return count(getText(timelineText).tempo.frames, frames);
 }
 
 export function FindTempo({
@@ -291,6 +297,7 @@ export function FindTempo({
   onPreview: (beats: { bpm: number; start_s: number } | null) => void;
   onUse: (bpm: number, start_s: number) => void;
 }) {
+  const t = useText(timelineText).tempo;
   const [open, setOpen] = useState(false);
   const [start, setStart] = useState(FROM_START);
   const [beats, setBeats] = useState<1 | 4>(1);
@@ -328,29 +335,29 @@ export function FindTempo({
           variant="ghost"
           size="icon-sm"
           className="relative size-4 pointer-coarse:after:absolute pointer-coarse:after:-top-1 pointer-coarse:after:-right-0.5 pointer-coarse:after:-bottom-1 pointer-coarse:after:-left-6"
-          aria-label="Find a tempo that lands on the markers"
-          title="Find a tempo"
+          aria-label={t.findLong}
+          title={t.find}
         >
           <GaugeIcon className="size-3" />
         </Button>
       </PopoverTrigger>
       <PopoverContent side="bottom" className="flex w-80 flex-col gap-3">
         <div className="flex flex-col gap-1">
-          <Label className="text-xs">Music starts at</Label>
+          <Label className="text-xs">{t.startsAt}</Label>
           <Combobox
-            aria-label="Music starts at"
+            aria-label={t.startsAt}
             value={first ? start : FROM_START}
             onChange={setStart}
-            searchPlaceholder="Search markers"
+            searchPlaceholder={t.searchMarkers}
             options={[
-              { value: FROM_START, label: "The beginning", hint: timecode(0) },
+              { value: FROM_START, label: t.beginning, hint: timecode(0) },
               ...markers.map((m) => ({ value: m.id, label: m.name, hint: timecode(m.at_s) })),
             ]}
           />
         </div>
         <div className="flex items-center justify-between gap-3">
-          <span className="text-xs font-medium">Land on</span>
-          <div className="bg-muted grid grid-cols-2 rounded-md p-0.5" role="radiogroup" aria-label="Land on" onKeyDown={onLandKey}>
+          <span className="text-xs font-medium">{t.landOn}</span>
+          <div className="bg-muted grid grid-cols-2 rounded-md p-0.5" role="radiogroup" aria-label={t.landOn} onKeyDown={onLandKey}>
             {([1, 4] as const).map((n) => (
               <button
                 key={n}
@@ -364,15 +371,15 @@ export function FindTempo({
                 )}
                 onClick={() => setBeats(n)}
               >
-                {n === 1 ? "Any beat" : "Bars of 4"}
+                {n === 1 ? t.anyBeat : t.bars}
               </button>
             ))}
           </div>
         </div>
         <div className="flex items-center gap-3">
-          <span className="text-xs font-medium">BPM</span>
+          <span className="text-xs font-medium">{t.bpm}</span>
           <Slider
-            aria-label="Tempo range"
+            aria-label={t.range}
             min={40}
             max={200}
             step={5}
@@ -385,10 +392,10 @@ export function FindTempo({
           </span>
         </div>
         {shown === null ? (
-          <p className="text-muted-foreground py-2 text-center text-sm">No markers after the start</p>
+          <p className="text-muted-foreground py-2 text-center text-sm">{t.none}</p>
         ) : (
           <>
-            <ul className="flex flex-col gap-0.5" aria-label="Tempos">
+            <ul className="flex flex-col gap-0.5" aria-label={t.title}>
               {fits.map((fit) => (
                 <li key={fit.bpm}>
                   <button
@@ -400,22 +407,24 @@ export function FindTempo({
                     )}
                     onClick={() => setPicked(fit.bpm)}
                   >
-                    <span className="w-16 font-medium tabular-nums">{fit.bpm} BPM</span>
+                    <span className="w-16 font-medium tabular-nums">{fmt(t.bpmValue, { bpm: fit.bpm })}</span>
                     <span className="text-muted-foreground ml-auto text-xs tabular-nums">
-                      {miss(fit.mean_s, fps)} off, {miss(fit.worst_s, fps)} at most
+                      {fmt(t.off, { mean: miss(fit.mean_s, fps), worst: miss(fit.worst_s, fps) })}
                     </span>
                   </button>
                 </li>
               ))}
             </ul>
-            <ul className="border-border/60 max-h-32 overflow-y-auto border-t pt-2 text-xs" aria-label="Each marker">
+            <ul className="border-border/60 max-h-32 overflow-y-auto border-t pt-2 text-xs" aria-label={t.each}>
               {after.map((m, i) => (
                 <li key={m.id} className="flex gap-2 px-2 py-0.5">
                   <span className="truncate">{m.name}</span>
                   <span className="text-muted-foreground ml-auto shrink-0 tabular-nums">
                     {Math.abs(shown.misses[i]!) < 0.0005
-                      ? "on it"
-                      : `${miss(Math.abs(shown.misses[i]!), fps)} ${shown.misses[i]! < 0 ? "early" : "late"}`}
+                      ? t.onIt
+                      : fmt(shown.misses[i]! < 0 ? t.early : t.late, {
+                          miss: miss(Math.abs(shown.misses[i]!), fps),
+                        })}
                   </span>
                 </li>
               ))}
@@ -427,7 +436,7 @@ export function FindTempo({
                 setOpen(false);
               }}
             >
-              Use {shown.bpm} BPM in the prompt
+              {fmt(t.use, { bpm: shown.bpm })}
             </Button>
           </>
         )}

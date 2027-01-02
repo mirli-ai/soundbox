@@ -44,7 +44,7 @@ import type {
   SoundMastering,
   StorySegment,
 } from "../schemas.js";
-import { cleanSettingsSchema, masterSettingsSchema, trackDuckSchema } from "../schemas.js";
+import { cleanSettingsSchema, FIT_KINDS, masterSettingsSchema, trackDuckSchema } from "../schemas.js";
 import type { MirliService } from "../service.js";
 import { leftOut, planSpeech } from "../speech/tags.js";
 import { storyCaptions } from "../story-captions.js";
@@ -1196,6 +1196,13 @@ const GENERATE_INPUT = {
       "Make a seamless loop, for ambience and textures: rain, wind, room tone, a hum. " +
         "`duration_s` must be at least 2. The WAV carries its loop points for game engines.",
     ),
+  fit: z
+    .enum(FIT_KINDS)
+    .optional()
+    .describe(
+      "Make it exactly `duration_s` long, for a known stretch of a video. \"start\" begins on the " +
+        "first sound. Not with `loop`, `edit` or a speech model.",
+    ),
   tags: z.array(z.string()).optional().describe("Library tags."),
   lyrics: z
     .string()
@@ -1749,14 +1756,14 @@ export function buildMcp(
     },
     async (args, extra) => {
       const {
-        prompt, duration_s, model, negative_prompt, seed, variations, loop, tags, lyrics, track_name,
+        prompt, duration_s, model, negative_prompt, seed, variations, loop, fit, tags, lyrics, track_name,
         source_sound_id, edit, edit_options,
       } = args;
       return await track(
         extra,
         "mirli.generate",
         {
-          prompt, duration_s, model, negative_prompt, seed, variations, loop, tags, lyrics, track_name,
+          prompt, duration_s, model, negative_prompt, seed, variations, loop, fit, tags, lyrics, track_name,
           source_sound_id, edit, edit_options,
         },
         async (rec) => {
@@ -1765,8 +1772,10 @@ export function buildMcp(
           // models out of reach (it is unloaded then, but a render may still
           // be finishing on it).
           let modelId = model ?? (svc.capabilities.local_models ? svc.models.resident : null);
+          // Speech models refuse a fit, so one is never picked for it.
+          if (!model && fit && modelId && svc.models.get(modelId).describe().task !== "gen") modelId = null;
           if (modelId === null || modelId === undefined) {
-            const models = await svc.listModels();
+            const models = (await svc.listModels()).filter((e) => !fit || e.task === "gen");
             // Never a metered model by default: those cost the user money.
             const ready = models.filter(
               (e) => !e.metered && (e.status === "installed" || e.status === "loaded"),
@@ -1776,7 +1785,7 @@ export function buildMcp(
                 models.some((e) => e.metered)
                   ? "No free model is installed, and metered models (charged per render) are " +
                     "never picked by default. Pass one as `model`; mirli.list_models lists them."
-                  : "No local model is installed yet. Open the Mirli app and download " +
+                  : `No ${fit ? "sound or music" : "local"} model is installed yet. Open the Mirli app and download ` +
                     "one from the Models tab, or call mirli.list_models to see options.",
               );
             }
@@ -1793,6 +1802,7 @@ export function buildMcp(
             seed: seed ?? null,
             variations,
             loop: loop ?? false,
+            fit: fit ?? null,
             tags: tags ?? [],
             lyrics: lyrics ?? null,
             track_name: track_name ?? null,

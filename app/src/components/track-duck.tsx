@@ -9,6 +9,9 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
+import { useText } from "@/i18n/app";
+import { timelineText } from "@/i18n/en/app/timeline";
+import { fmt } from "@/i18n/format";
 import type { TrackDuck, TrackPatch } from "@/lib/api";
 import { DEFAULT_TRACK_DUCK, DUCK_BLOCK_S, bends } from "@/lib/duck";
 import { MicIcon } from "@/lib/icons";
@@ -23,15 +26,17 @@ export interface SpeechLane {
 
 const DIALS: {
   key: keyof TrackDuck;
-  label: string;
+  label: "lowerBy" | "hold" | "ignoreBelow";
+  /** One of the texts above, for its value. */
+  unit: "decibels" | "seconds";
   min: number;
   max: number;
   step: number;
   show: (value: number) => string;
 }[] = [
-  { key: "depth_db", label: "Lower by", min: 1, max: 30, step: 1, show: (v) => `${v} dB` },
-  { key: "hold_ms", label: "Hold through pauses", min: 0, max: 2000, step: 100, show: (v) => `${(v / 1000).toFixed(1)} s` },
-  { key: "threshold_db", label: "Ignore sound below", min: -70, max: -15, step: 1, show: (v) => `${v} dB` },
+  { key: "depth_db", label: "lowerBy", unit: "decibels", min: 1, max: 30, step: 1, show: String },
+  { key: "hold_ms", label: "hold", unit: "seconds", min: 0, max: 2000, step: 100, show: (v) => (v / 1000).toFixed(1) },
+  { key: "threshold_db", label: "ignoreBelow", unit: "decibels", min: -70, max: -15, step: 1, show: String },
 ];
 
 export function TrackDuckButton({
@@ -48,6 +53,7 @@ export function TrackDuckButton({
   readOnly: boolean;
   onTrack: (trackIndex: number, patch: TrackPatch) => void;
 }) {
+  const t = useText(timelineText).duck;
   const shown = duck ?? DEFAULT_TRACK_DUCK;
   return (
     <Popover>
@@ -56,8 +62,8 @@ export function TrackDuckButton({
           variant={duck ? "secondary" : "ghost"}
           size="icon-sm"
           className={cn("size-5", duck && "text-primary")}
-          aria-label={`Lower track ${lane} under speech`}
-          title="Lower under speech"
+          aria-label={fmt(t.lowerTrack, { n: lane })}
+          title={t.title}
           disabled={readOnly}
         >
           <MicIcon className="size-3" />
@@ -65,7 +71,7 @@ export function TrackDuckButton({
       </PopoverTrigger>
       <PopoverContent side="bottom" className="flex flex-col gap-3">
         <label className="flex items-center justify-between gap-3 text-sm font-medium">
-          Lower under speech
+          {t.title}
           <Switch
             checked={duck !== null}
             onCheckedChange={(on) => onTrack(lane, { duck: on ? DEFAULT_TRACK_DUCK : null })}
@@ -76,11 +82,11 @@ export function TrackDuckButton({
             {DIALS.map((dial) => (
               <div key={dial.key} className="flex flex-col gap-1.5">
                 <div className="flex justify-between text-xs">
-                  <span>{dial.label}</span>
-                  <span className="readout text-muted-foreground">{dial.show(shown[dial.key])}</span>
+                  <span>{t[dial.label]}</span>
+                  <span className="readout text-muted-foreground">{fmt(t[dial.unit], { n: dial.show(shown[dial.key]) })}</span>
                 </div>
                 <Slider
-                  aria-label={dial.label}
+                  aria-label={t[dial.label]}
                   min={dial.min}
                   max={dial.max}
                   step={dial.step}
@@ -90,8 +96,8 @@ export function TrackDuckButton({
               </div>
             ))}
             <fieldset className="flex flex-col gap-1.5">
-              <legend className="mb-1.5 text-xs">Speech tracks</legend>
-              {others.length === 0 && <p className="text-muted-foreground text-xs">No other tracks</p>}
+              <legend className="mb-1.5 text-xs">{t.speechTracks}</legend>
+              {others.length === 0 && <p className="text-muted-foreground text-xs">{t.noOthers}</p>}
               {others.map((other) => (
                 <label key={other.lane} className="flex min-w-0 items-center gap-2 text-sm">
                   <input

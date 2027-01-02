@@ -2,6 +2,8 @@
 
 Put a video behind a story, place sounds against the picture, and export the video with its new sound.
 
+![A platformer video above three tracks of jump, coin and crate sounds, with markers named First coin, Crate, Door opens and Flag, and the picture beside them](../site/public/product/app-studio-video.webp)
+
 ## Before you begin
 
 - Have an MP4, MOV, WebM or MKV file of up to 15 minutes and 2 GB.
@@ -42,7 +44,7 @@ Clips, and the edges you trim, snap to markers. To move a marker, drag it. To pl
    minute of video.
 2. Move **Sensitivity** until the pictures show the cuts you want. Higher finds more.
 3. To leave a cut out, click its picture.
-4. Click **Add markers**.
+4. Click **Add *n* markers**.
 
 Each marker sits on the first frame of the new shot. Flashes and camera moves don't count as cuts. Dissolves and fades
 are not found, and cuts between very dark shots can be missed, so mark those yourself.
@@ -53,7 +55,7 @@ are not found, and cuts between very dark shots can be missed, so mark those you
 2. Under **Music starts at**, select the beginning or a marker.
 3. To have markers fall on the first beat of a bar, select **Bars of 4**.
 4. Select a tempo. The list starts with the one that fits best for the gap between its beats, and the **Markers** row shows its beats.
-5. Click **Use in the prompt** to write music at that tempo. The playhead moves to where the music starts, and the new
+5. Click **Use *n* BPM in the prompt** to write music at that tempo. The playhead moves to where the music starts, and the new
    clip goes there.
 
 The distances are in frames of your video. A music model follows a tempo closely but not exactly, so check the result

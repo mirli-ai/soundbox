@@ -101,6 +101,84 @@ async function describeVoice(page) {
   await page.mouse.move(4, 4);
 }
 
+/** Nine seconds of a little platformer, recorded for this. */
+const PLATFORMER = path.join(ROOT, "scripts/capture-assets/platformer.mp4");
+
+/** Open a story with the platformer's video, a marker on each moment and a
+ *  sound on each marker. The times are read off the video's frames. */
+async function scoreVideo(page) {
+  const story = await page.evaluate(async () => {
+    const { mockApi: api } = await import("/src/lib/mock.ts");
+    const sounds = {
+      jump: { prompt: "Jump, short rising boing", duration_s: 0.4 },
+      coin: { prompt: "Coin, bright two-note pickup", duration_s: 0.5 },
+      crate: { prompt: "Crate smash, wooden planks splintering", duration_s: 0.95 },
+      door: { prompt: "Stone door, heavy slab grinding open", duration_s: 1.8 },
+      win: { prompt: "Win jingle, bright chiptune", duration_s: 1.5 },
+    };
+    const model = (await api.listSounds({ q: "Vault door slam" })).items[0].model;
+    const jobs = {};
+    for (const [key, s] of Object.entries(sounds)) jobs[key] = (await api.generate({ ...s, model, category: "sfx" })).job_id;
+    const made = {};
+    for (const [key, id] of Object.entries(jobs)) {
+      let job = await api.getJob(id);
+      while (job.status !== "done") {
+        if (job.status === "error") throw new Error(job.error);
+        await new Promise((r) => setTimeout(r, 200));
+        job = await api.getJob(id);
+      }
+      made[key] = job.result.sounds[0];
+    }
+    const { id } = await api.createStory("Little platformer", undefined, "music");
+    const clips = [
+      ["jump", 0, 1.3], ["coin", 1, 1.7], ["jump", 0, 2.5], ["coin", 1, 2.75], ["jump", 0, 3.5], ["coin", 1, 3.95],
+      ["crate", 2, 4.5], ["door", 2, 5.5], ["win", 1, 7.5],
+    ];
+    for (const [key, track_index, start_s] of clips)
+      await api.createSegment(id, { sound_id: made[key], text: sounds[key].prompt.split(",")[0], track_index, start_s, duration_s: sounds[key].duration_s });
+    for (const [i, name] of ["Jumps", "Pickups", "World"].entries()) await api.updateTrack(id, i, { name });
+    await api.addMarkers(id, [[1.7, "First coin"], [4.5, "Crate"], [5.5, "Door opens"], [7.5, "Flag"]].map(([at_s, name]) => ({ at_s, name })));
+    return id;
+  });
+  await page.goto(page.url().replace(/#.*$/, `#/studio/music/${story}`));
+  await page.locator('section[aria-label="Timeline"]').waitFor();
+  await page.locator('section[aria-label="Timeline"] input[type="file"][accept*="video/"]').last().setInputFiles(PLATFORMER);
+  await page.locator('section[aria-label="Video"] video').waitFor();
+  await page.waitForTimeout(800);
+
+  // The Prompt panel has no part in this: close it, and give the picture its room.
+  await page.getByRole("button", { name: "Close Prompt", exact: true }).click();
+  const divider = page.getByRole("separator", { name: "Resize the panels", exact: true });
+  const d = await divider.boundingBox();
+  if (d) {
+    await page.mouse.move(d.x + d.width / 2, d.y + d.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(d.x - 60, d.y + d.height / 2, { steps: 5 });
+    await page.mouse.move(d.x - 170, d.y + d.height / 2, { steps: 5 });
+    await page.mouse.up();
+  }
+  const zoomIn = page.getByRole("button", { name: "Zoom in", exact: true });
+  await zoomIn.click();
+  // Park the playhead on the crate breaking.
+  const timeline = await page.locator('section[aria-label="Timeline"]').boundingBox();
+  const crate = await page.getByText("Crate", { exact: true }).first().boundingBox();
+  await page.mouse.click(crate.x + 14, timeline.y + 56);
+}
+
+/** Make a set of six from one footstep, and open it. */
+async function footstepSet(page) {
+  const set = await page.evaluate(async () => {
+    const { mockVariationSetApi: sets } = await import("/src/lib/variation-sets-mock.ts");
+    const { mockApi: api } = await import("/src/lib/mock.ts");
+    const source = (await api.listSounds({ q: "Gravel footsteps" })).items[0];
+    const made = await sets.makeVariants(source.id, { count: 5, pitch_semitones: 2, volume_db: 3, tone_db: 2 });
+    await sets.update(made.set.id, { pitch_semitones: 1, volume_db: 2 });
+    return made.set.id;
+  });
+  await page.goto(page.url().replace(/#.*$/, `#/library/sets/${set}`));
+  await page.getByRole("button", { name: "Play next" }).waitFor();
+}
+
 /* ------------------------------------------------------------ audiobooks */
 
 /** The audiobook shots are taken in a larger window: the editor has three
@@ -183,6 +261,17 @@ const SHOTS = [
   { name: "app-voice-new", route: "#/voice/new" },
   { name: "app-voice-clone", route: "#/voice/new/clone" },
   { name: "app-voice-design", route: "#/voice/new/describe", viewport: { width: 1200, height: 1000 }, prepare: describeVoice },
+  {
+    name: "app-studio-video",
+    route: "#/dashboard",
+    viewport: { width: 1360, height: 640 },
+    prepare: async (page) => {
+      await scoreVideo(page);
+      await page.waitForTimeout(2500);
+      await page.mouse.move(4, 4);
+    },
+  },
+  { name: "app-variation-set", route: "#/library", viewport: { width: 1200, height: 800 }, prepare: footstepSet },
   {
     name: "app-audiobook-import",
     route: "#/audiobooks",
