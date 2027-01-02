@@ -41,6 +41,10 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Kbd } from "@/components/ui/kbd";
 import { Skeleton } from "@/components/ui/skeleton";
+import { count, getText, useText } from "@/i18n/app";
+import { audiobookEditorText } from "@/i18n/en/app/audiobook-editor";
+import { sharedText } from "@/i18n/en/app/shared";
+import { fmt } from "@/i18n/format";
 import { api, errorMessage } from "@/lib/api";
 import type { BookDetail, BookNote, ChapterWithStats, Paragraph } from "@/lib/audiobook-api";
 import { abk, useParagraphs } from "@/lib/audiobook-queries";
@@ -58,17 +62,17 @@ import { useParagraphPlayer } from "./use-paragraph-player";
 import { resolveModel, useTts } from "./use-tts";
 
 /** The paragraph list's keys, as the chapter's "more" menu lists them. */
-const KEYS: [string, string][] = [
-  ["Next / previous paragraph", "J / K"],
-  ["Edit", "Enter"],
-  ["Split at the cursor", "Alt+Enter"],
-  ["Merge with next", "M"],
-  ["Pause after", "P"],
-  ["Play", "Space"],
-  ["Lock", "L"],
-  ["Generate", "G"],
-  ["Move up / down", "Alt+↑ / ↓"],
-  ["Find", "Ctrl+F"],
+const KEYS: [(t: typeof audiobookEditorText.en) => string, string][] = [
+  [(t) => t.pane.keys.move, "J / K"],
+  [(t) => t.pane.keys.edit, "Enter"],
+  [(t) => t.pane.keys.split, "Alt+Enter"],
+  [(t) => t.mergeNext, "M"],
+  [(t) => t.pauseAfter, "P"],
+  [(t) => t.pane.keys.play, "Space"],
+  [(t) => t.lock, "L"],
+  [(t) => t.generate, "G"],
+  [(t) => t.pane.keys.reorder, "Alt+↑ / ↓"],
+  [(t) => t.pane.keys.find, "Ctrl+F"],
 ];
 
 function isTyping(target: EventTarget | null): boolean {
@@ -120,6 +124,8 @@ export function ChapterPane({
    *  scrolled into view. */
   followId?: string | null;
 }) {
+  const editorText = useText(audiobookEditorText);
+  const t = editorText.pane;
   const qc = useQueryClient();
   const paragraphs = useParagraphs(book.id, chapter.id);
   const tts = useTts();
@@ -200,8 +206,8 @@ export function ChapterPane({
         if (p.locked || !p.text.trim() || p.kind !== "line") continue;
         const model = modelOf(p);
         if (!model) {
-          toast.error("No text-to-speech model is installed.", {
-            description: "Install one from the Models page to voice paragraphs.",
+          toast.error(t.noModel, {
+            description: t.noModelHint,
           });
           return;
         }
@@ -222,24 +228,24 @@ export function ChapterPane({
                 if (job.status === "done" || job.status === "error" || job.status === "cancelled") {
                   unsubscribe();
                   done();
-                  if (job.status === "error") toast.error(job.error || "The read failed");
+                  if (job.status === "error") toast.error(job.error || editorText.readFailed);
                   void qc.invalidateQueries({ queryKey: abk.paragraphs(book.id, chapter.id) });
                   void qc.invalidateQueries({ queryKey: abk.book(book.id), exact: true });
                 }
               },
               (err) => {
                 done();
-                toast.error("The read failed", { description: errorMessage(err) });
+                toast.error(editorText.readFailed, { description: errorMessage(err) });
               },
             );
           })
           .catch((err: unknown) => {
             done();
-            toast.error("Could not start the read", { description: errorMessage(err) });
+            toast.error(editorText.readNotStarted, { description: errorMessage(err) });
           });
       }
     },
-    [book.id, chapter.id, chapter.story_id, qc, modelOf],
+    [book.id, chapter.id, chapter.story_id, editorText, qc, t, modelOf],
   );
 
   // Latest values for the stable row actions below.
@@ -322,18 +328,19 @@ export function ChapterPane({
         setDrop(null);
       },
       move: (id, by) => {
+        const text = getText(audiobookEditorText).pane;
         const { all, ops, chapter } = latest.current;
         const before = all.map((p) => p.id);
         const i = before.indexOf(id);
         const j = i + by;
         if (i < 0 || j < 0 || j >= before.length) {
-          announce(by < 0 ? "Already the first paragraph" : "Already the last paragraph");
+          announce(by < 0 ? text.alreadyFirst : text.alreadyLast);
           return;
         }
         const after = [...before];
         [after[i], after[j]] = [after[j]!, after[i]!];
         void ops.reorderParagraphs(chapter.id, before, after).then(() =>
-          announce(`Moved to position ${j + 1} of ${after.length}`),
+          announce(fmt(text.moved, { position: j + 1, total: after.length })),
         );
       },
     }),
@@ -357,7 +364,7 @@ export function ChapterPane({
             paragraph={p}
             notes={notesBySegment.get(p.id) ?? []}
             position={() => (playingId === p.id ? position() : null)}
-            onPlayAt={(t) => playAt(p, t)}
+            onPlayAt={(s) => playAt(p, s)}
           />
         ) : null,
     }),
@@ -483,10 +490,11 @@ export function ChapterPane({
       if (status === "voiced" && (was === "unvoiced" || was === "stale")) voiced++;
       else if (status === "stale" && was === "voiced") stale++;
     }
+    const text = getText(audiobookEditorText).pane;
     const parts = [];
-    if (voiced) parts.push(`${voiced} paragraph${voiced === 1 ? "" : "s"} voiced`);
-    if (stale) parts.push(`${stale} now stale`);
-    if (parts.length) announce(parts.join(", "));
+    if (voiced) parts.push(count(text.nowVoiced, voiced));
+    if (stale) parts.push(count(text.nowStale, stale));
+    if (parts.length) announce(parts.join(text.separator));
   }, [all]);
 
   const checkedList = all.filter((p) => checked.has(p.id));
@@ -505,12 +513,12 @@ export function ChapterPane({
       <div className="flex flex-wrap items-center gap-2 px-5 pt-3 pb-1">
         {checked.size > 0 ? (
           <>
-            <span className="text-sm font-medium">{checked.size} selected</span>
+            <span className="text-sm font-medium">{count(t.selected, checked.size)}</span>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button size="sm" variant="outline">
                   <UserRoundPenIcon />
-                  Assign character
+                  {t.assign}
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-48">
@@ -522,15 +530,15 @@ export function ChapterPane({
               </DropdownMenuContent>
             </DropdownMenu>
             <Button size="sm" variant="outline" onClick={() => generate(checkedList)}>
-              Generate
+              {editorText.generate}
             </Button>
             <Button size="sm" variant="ghost" onClick={() => void ops.setLocked(checkedList, true)}>
               <LockIcon />
-              Lock
+              {editorText.lock}
             </Button>
             <Button size="sm" variant="ghost" onClick={() => void ops.setLocked(checkedList, false)}>
               <UnlockIcon />
-              Unlock
+              {editorText.unlock}
             </Button>
             <Button
               size="sm"
@@ -542,9 +550,9 @@ export function ChapterPane({
               }}
             >
               <Trash2Icon />
-              Delete
+              {getText(sharedText).delete}
             </Button>
-            <Button size="icon-xs" variant="ghost" aria-label="Clear selection" onClick={() => onChecked(new Set())}>
+            <Button size="icon-xs" variant="ghost" aria-label={t.clearSelection} onClick={() => onChecked(new Set())}>
               <XIcon />
             </Button>
           </>
@@ -555,25 +563,25 @@ export function ChapterPane({
             {player.continuous ? (
               <Button size="sm" variant="ghost" onClick={player.stop}>
                 <SquareIcon />
-                Stop
+                {t.stop}
               </Button>
             ) : (
               <Button
                 size="sm"
                 variant="ghost"
                 disabled={!lines.some((p) => p.sound)}
-                title="Play from the selected paragraph to the end of the chapter"
+                title={t.playHint}
                 onClick={() => player.playFrom(lines, selected?.id ?? lines[0]?.id ?? "")}
               >
                 <PlayIcon />
-                Play
+                {t.play}
               </Button>
             )}
             {/* Undo, redo and the timeline have shortcuts or are used now and
                 then, so they sit in one menu and the bar stays a title and Play. */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button size="icon-sm" variant="ghost" aria-label="More for this chapter" title="More">
+                <Button size="icon-sm" variant="ghost" aria-label={t.moreForChapter} title={editorText.more}>
                   <MoreHorizontalIcon />
                 </Button>
               </DropdownMenuTrigger>
@@ -583,18 +591,18 @@ export function ChapterPane({
                 <DropdownMenuItem asChild>
                   <Link to={`/studio/script/${chapter.story_id}`}>
                     <ListMusicIcon />
-                    Open in timeline
+                    {t.openInTimeline}
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuSub>
                   <DropdownMenuSubTrigger>
                     <KeyboardIcon />
-                    Keyboard shortcuts
+                    {t.shortcuts}
                   </DropdownMenuSubTrigger>
                   <DropdownMenuSubContent className="w-56">
                     {KEYS.map(([what, keys]) => (
-                      <DropdownMenuItem key={what} onSelect={(e) => e.preventDefault()}>
-                        {what}
+                      <DropdownMenuItem key={keys} onSelect={(e) => e.preventDefault()}>
+                        {what(editorText)}
                         <DropdownMenuShortcut>{keys}</DropdownMenuShortcut>
                       </DropdownMenuItem>
                     ))}
@@ -613,7 +621,7 @@ export function ChapterPane({
         aria-describedby="audiobook-paragraph-keys"
         className="min-h-0 flex-1 overflow-y-auto py-2 outline-none"
         role="list"
-        aria-label={`${chapter.title} paragraphs`}
+        aria-label={fmt(t.list, { title: chapter.title })}
         onDragLeave={(e) => {
           if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDrop(null);
         }}
@@ -632,12 +640,12 @@ export function ChapterPane({
               !filter && (
                 <Button size="sm" variant="outline" onClick={() => void insertAfter(null, "line")}>
                   <PlusIcon />
-                  Add paragraph
+                  {editorText.addParagraph}
                 </Button>
               )
             }
           >
-            {filter ? "No paragraphs match the filter in this chapter." : "This chapter has no paragraphs yet."}
+            {filter ? t.noMatches : t.empty}
           </EmptyState>
         ) : (
           <>
@@ -671,11 +679,11 @@ export function ChapterPane({
           <div className="flex gap-1 px-4 pt-2 pb-6">
             <Button size="sm" variant="ghost" onClick={() => void insertAfter(all[all.length - 1] ?? null, "line")}>
               <PlusIcon />
-              Add paragraph
+              {editorText.addParagraph}
             </Button>
             <Button size="sm" variant="ghost" onClick={() => void insertAfter(all[all.length - 1] ?? null, "pause")}>
               <PlusIcon />
-              Add pause
+              {t.addPause}
             </Button>
           </div>
         )}
@@ -687,17 +695,17 @@ export function ChapterPane({
         // keys under the chapter's "more" menu, so the pane ends on the text.
         className="sr-only"
       >
-        <span><Kbd>j</Kbd>/<Kbd>k</Kbd> move</span>
-        <span><Kbd>Enter</Kbd> edit</span>
-        <span><Kbd>Alt</Kbd>+<Kbd>Enter</Kbd> split</span>
-        <span><Kbd>M</Kbd> merge</span>
-        <span><Kbd>P</Kbd> pause</span>
-        <span><Kbd>Space</Kbd> play</span>
-        <span><Kbd>L</Kbd> lock</span>
-        <span><Kbd>G</Kbd> generate</span>
-        <span><Kbd>Alt</Kbd>+<Kbd>↑</Kbd>/<Kbd>↓</Kbd> move</span>
-        <span><Kbd>Ctrl</Kbd>+<Kbd>Z</Kbd> undo</span>
-        <span><Kbd>Ctrl</Kbd>+<Kbd>F</Kbd> find</span>
+        <span><Kbd>j</Kbd>/<Kbd>k</Kbd> {t.keysSaid.move}</span>
+        <span><Kbd>Enter</Kbd> {t.keysSaid.edit}</span>
+        <span><Kbd>Alt</Kbd>+<Kbd>Enter</Kbd> {t.keysSaid.split}</span>
+        <span><Kbd>M</Kbd> {t.keysSaid.merge}</span>
+        <span><Kbd>P</Kbd> {t.keysSaid.pause}</span>
+        <span><Kbd>Space</Kbd> {t.keysSaid.play}</span>
+        <span><Kbd>L</Kbd> {t.keysSaid.lock}</span>
+        <span><Kbd>G</Kbd> {t.keysSaid.generate}</span>
+        <span><Kbd>Alt</Kbd>+<Kbd>↑</Kbd>/<Kbd>↓</Kbd> {t.keysSaid.move}</span>
+        <span><Kbd>Ctrl</Kbd>+<Kbd>Z</Kbd> {t.keysSaid.undo}</span>
+        <span><Kbd>Ctrl</Kbd>+<Kbd>F</Kbd> {t.keysSaid.find}</span>
       </div>
     </div>
   );

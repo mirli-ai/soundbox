@@ -1,11 +1,15 @@
 import agents from "./agents";
 import assistant from "./assistant";
+import audiobook from "./audiobook";
+import audiobookEditor from "./audiobook-editor";
+import audiobookFiles from "./audiobook-files";
 import cloudSignup from "./cloud-signup";
 import create from "./create";
 import exporting from "./export";
 import failure from "./failure";
 import library from "./library";
 import license from "./license";
+import listen from "./listen";
 import loading from "./loading";
 import models from "./models";
 import onboarding from "./onboarding";
@@ -24,12 +28,16 @@ import voices from "./voices";
 export const app = {
   agents,
   assistant,
+  audiobook,
+  audiobookEditor,
+  audiobookFiles,
   cloudSignup,
   create,
   export: exporting,
   failure,
   library,
   license,
+  listen,
   loading,
   models,
   onboarding,

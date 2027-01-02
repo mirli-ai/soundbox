@@ -9,6 +9,7 @@ const sound: TranslationOf<typeof soundText> = {
     openInStudio: "在 Studio 中打开",
     splitIntoStemsChoose: "拆分为分轨…",
     master: "母带处理…",
+    clean: "清理语音…",
     makeVoice: "用它制作声音",
     reusePrompt: "重用提示词",
     addToProject: "添加到项目",
@@ -26,6 +27,21 @@ const sound: TranslationOf<typeof soundText> = {
     splitFailed: "拆分为分轨失败",
     studioFailed: "无法在 Studio 中打开",
     agent: "智能体",
+  },
+
+  clean: {
+    title: "清理语音",
+    noise: "背景噪音",
+    noiseDownload: "一次性下载 {size}",
+    noiseNeeds: {
+      missing: "需要 audio.cpp",
+      outdated: "需要 audio.cpp 0.8.0",
+    },
+    hum: "电源嗡嗡声",
+    echo: "房间回声",
+    start: "清理",
+    done: "录音已清理",
+    failed: "无法清理录音",
   },
 
   page: {

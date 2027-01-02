@@ -502,6 +502,8 @@ export interface Job {
     | "segment"
     | "export"
     | "master"
+    /** Noise, hum and echo taken out of a recording. */
+    | "clean"
     | "selftest"
     | "transcribe"
     | "train_voice"
@@ -524,6 +526,18 @@ export interface Job {
   queue_position?: number | null;
   eta_s?: number | null;
 }
+
+/* -------------------------------------------------------------- clean-up */
+
+/** `POST /api/sounds/:id/clean`: what to take out of a speech recording. */
+export const cleanSettingsSchema = z
+  .object({
+    noise: z.boolean().default(true),
+    hum: z.boolean().default(true),
+    echo: z.boolean().default(false),
+  })
+  .refine((v) => v.noise || v.hum || v.echo, "Turn on at least one of noise, hum and echo.");
+export type CleanSettings = z.infer<typeof cleanSettingsSchema>;
 
 /* ------------------------------------------------------------- mastering */
 
@@ -958,6 +972,8 @@ export const speakRequestSchema = z.object({
   request_options: requestOptionsSchema.default({}),
   /** Numbers, dates, money and units as words. Omit for the `read_numbers` setting. */
   read_numbers: z.enum(READ_NUMBERS).nullish(),
+  /** Apply the shared pronunciation dictionary. An audiobook has applied it already, with its own rules first. */
+  use_dictionary: z.boolean().nullish(),
   name: z.string().max(200).nullish(),
   tags: z.array(z.string()).default([]).transform(normalizeTags),
   session_id: z.string().nullish(),
@@ -986,6 +1002,8 @@ export const speakStreamRequestSchema = z.object({
   request_options: requestOptionsSchema.default({}),
   /** Numbers, dates, money and units as words. Omit for the `read_numbers` setting. */
   read_numbers: z.enum(READ_NUMBERS).nullish(),
+  /** Apply the shared pronunciation dictionary. An audiobook has applied it already, with its own rules first. */
+  use_dictionary: z.boolean().nullish(),
   save: z.boolean().default(false),
   name: z.string().max(200).nullish(),
   tags: z.array(z.string()).default([]).transform(normalizeTags),
@@ -1393,6 +1411,8 @@ export const segmentGenerateSchema = z.object({
   request_options: requestOptionsSchema.optional(),
   /** Numbers, dates, money and units as words. Omit for the `read_numbers` setting. */
   read_numbers: z.enum(READ_NUMBERS).nullish(),
+  /** Apply the shared pronunciation dictionary. An audiobook has applied it already, with its own rules first. */
+  use_dictionary: z.boolean().nullish(),
   text: z.string().min(1).max(20000).optional(), // [audiobooks:voice] speak this instead of the line's text (pronunciation applied, or a selection)
 });
 

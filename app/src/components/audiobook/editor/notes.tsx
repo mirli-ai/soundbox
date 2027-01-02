@@ -10,6 +10,9 @@ import { CheckIcon, MessageSquarePlusIcon, MessageSquareTextIcon, PlayIcon, Tras
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
+import { count, useText } from "@/i18n/app";
+import { audiobookEditorText } from "@/i18n/en/app/audiobook-editor";
+import { rich } from "@/i18n/format";
 import type { BookNote, Paragraph } from "@/lib/audiobook-api";
 import { useNoteOps } from "@/lib/audiobook-queries";
 import { formatRelative } from "@/lib/format";
@@ -34,6 +37,7 @@ export function NotesButton({
   position: () => number | null;
   onPlayAt: (t: number) => void;
 }) {
+  const t = useText(audiobookEditorText).notes;
   const ops = useNoteOps(bookId);
   const [draft, setDraft] = useState("");
   const [atS, setAtS] = useState<number | null>(null);
@@ -65,9 +69,9 @@ export function NotesButton({
           type="button"
           onClick={(e) => e.stopPropagation()}
           aria-label={
-            notes.length ? `${notes.length} notes, ${open} open` : "Add a review note"
+            notes.length ? count(t.label, notes.length, { open }) : t.add
           }
-          title={notes.length ? `${open} open of ${notes.length} notes` : "Add a review note"}
+          title={notes.length ? count(t.hint, notes.length, { open }) : t.add}
           className={cn(
             "focus-visible:ring-ring/50 inline-flex items-center gap-1 rounded-full px-1.5 py-px text-[0.7rem] outline-none focus-visible:ring-2",
             open
@@ -82,7 +86,7 @@ export function NotesButton({
         </button>
       </PopoverTrigger>
       <PopoverContent className="w-80 space-y-3" align="start" onClick={(e) => e.stopPropagation()}>
-        <h4 className="text-sm font-medium">Review notes</h4>
+        <h4 className="text-sm font-medium">{t.title}</h4>
         {notes.length > 0 && (
           <ul className="max-h-64 space-y-2 overflow-y-auto">
             {notes.map((n) => (
@@ -98,7 +102,7 @@ export function NotesButton({
                       className="hover:text-foreground inline-flex items-center gap-0.5 tabular-nums"
                       disabled={!paragraph.sound}
                       onClick={() => onPlayAt(n.at_s!)}
-                      title="Play from here"
+                      title={t.playFrom}
                     >
                       <PlayIcon className="size-2.5" />
                       {clock(n.at_s)}
@@ -108,8 +112,8 @@ export function NotesButton({
                   <Button
                     size="icon-xs"
                     variant="ghost"
-                    aria-label={n.resolved ? "Reopen note" : "Resolve note"}
-                    title={n.resolved ? "Reopen" : "Resolve"}
+                    aria-label={n.resolved ? t.reopenNote : t.resolveNote}
+                    title={n.resolved ? t.reopen : t.resolve}
                     aria-pressed={n.resolved}
                     onClick={() => ops.update.mutate({ id: n.id, patch: { resolved: !n.resolved } })}
                   >
@@ -118,7 +122,7 @@ export function NotesButton({
                   <Button
                     size="icon-xs"
                     variant="ghost"
-                    aria-label="Delete note"
+                    aria-label={t.delete}
                     onClick={() => ops.remove.mutate(n.id)}
                   >
                     <Trash2Icon />
@@ -132,8 +136,8 @@ export function NotesButton({
           <Textarea
             value={draft}
             rows={2}
-            placeholder="What needs another look?"
-            aria-label="New note"
+            placeholder={t.placeholder}
+            aria-label={t.newNote}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
@@ -145,18 +149,23 @@ export function NotesButton({
           <div className="flex items-center justify-between gap-2">
             <span className="text-muted-foreground text-[0.7rem]">
               {atS !== null ? (
-                <>
-                  At {clock(atS)}{" "}
-                  <button type="button" className="underline" onClick={() => setAtS(null)}>
-                    clear
-                  </button>
-                </>
+                rich(
+                  t.at,
+                  {
+                    clear: (children) => (
+                      <button type="button" className="underline" onClick={() => setAtS(null)}>
+                        {children}
+                      </button>
+                    ),
+                  },
+                  { time: clock(atS) },
+                )
               ) : (
-                "Whole paragraph"
+                t.wholeParagraph
               )}
             </span>
             <Button size="sm" disabled={!draft.trim() || ops.add.isPending} onClick={add}>
-              Add note
+              {t.addNote}
             </Button>
           </div>
         </div>

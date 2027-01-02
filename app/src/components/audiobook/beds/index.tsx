@@ -34,6 +34,9 @@ import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { getText, useText } from "@/i18n/app";
+import { audiobookText } from "@/i18n/en/app/audiobook";
+import { fmt } from "@/i18n/format";
 import { api, errorMessage } from "@/lib/api";
 import { useBook, useParagraphs } from "@/lib/audiobook-queries";
 import { formatDuration } from "@/lib/format";
@@ -45,15 +48,9 @@ import { BedPreview } from "./preview";
 import { SoundscapeSuggestions } from "./suggestions";
 import type { Bed, BedInput, BedKind, BedMode, BedPatch } from "./types";
 
-const KIND_LABEL: Record<BedKind, string> = { music: "Music", ambience: "Ambience", sfx: "SFX" };
+const KINDS: BedKind[] = ["music", "ambience", "sfx"];
 const KIND_ICON: Record<BedKind, typeof MusicIcon> = { music: MusicIcon, ambience: WavesIcon, sfx: AudioLinesIcon };
-const MODE_LABEL: Record<BedMode, string> = {
-  full: "Whole chapter",
-  intro: "Intro only",
-  outro: "Outro only",
-  intro_outro: "Intro and outro",
-  scene: "One scene",
-};
+const MODES: BedMode[] = ["full", "intro", "outro", "intro_outro", "scene"];
 const PREVIEW_S = 30;
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -83,6 +80,7 @@ function NumberField({
   suffix: string;
   onCommit: (v: number) => void;
 }) {
+  const t = useText(audiobookText).beds;
   // A draft only while typing; otherwise the bed's own value shows.
   const [draft, setDraft] = useState<string | null>(null);
   const text = draft ?? String(value);
@@ -94,7 +92,7 @@ function NumberField({
     if (clamped !== value) onCommit(clamped);
   };
   return (
-    <Field label={`${label} (${suffix})`}>
+    <Field label={fmt(t.withUnit, { label, unit: suffix })}>
       <Input
         type="number"
         inputMode="decimal"
@@ -126,9 +124,10 @@ function DbSlider({
   max: number;
   onCommit: (v: number) => void;
 }) {
+  const t = useText(audiobookText).beds;
   const [live, setLive] = useState(value);
   return (
-    <Field label={`${label}: ${live} dB`}>
+    <Field label={fmt(t.gainValue, { label, value: live })}>
       <Slider
         min={min}
         max={max}
@@ -159,33 +158,35 @@ function useBedMutations(bookId: string, chapterId: string, storyId: string | nu
       void qc.invalidateQueries({ queryKey: qk.segments(storyId) });
     }
   };
-  const fail = (what: string) => (err: unknown) => toast.error(what, { description: errorMessage(err) });
+  const fail = (what: "addFailed" | "updateFailed" | "removeFailed" | "fitFailed") => (err: unknown) =>
+    toast.error(getText(audiobookText).beds[what], { description: errorMessage(err) });
   return {
     create: useMutation({
       mutationKey: ["audiobook", bookId, "beds", "create"],
       mutationFn: (input: BedInput) => bedsApi.create(bookId, chapterId, input),
       onSuccess: refresh,
-      onError: fail("Could not add the bed"),
+      onError: fail("addFailed"),
     }),
     update: useMutation({
       mutationFn: ({ id, patch }: { id: string; patch: BedPatch }) => bedsApi.update(bookId, id, patch),
       onSuccess: refresh,
-      onError: fail("Could not update the bed"),
+      onError: fail("updateFailed"),
     }),
     remove: useMutation({
       mutationFn: (id: string) => bedsApi.remove(bookId, id),
       onSuccess: refresh,
-      onError: fail("Could not remove the bed"),
+      onError: fail("removeFailed"),
     }),
     fit: useMutation({
       mutationFn: () => bedsApi.layoutChapter(bookId, chapterId),
       onSuccess: refresh,
-      onError: fail("Could not fit the beds"),
+      onError: fail("fitFailed"),
     }),
   };
 }
 
 export function BedsPanel({ bookId, chapterId }: { bookId: string; chapterId: string }) {
+  const t = useText(audiobookText).beds;
   const book = useBook(bookId);
   const chapter = book.data?.chapters.find((c) => c.id === chapterId) ?? null;
   const storyId = chapter?.story_id ?? null;
@@ -237,7 +238,7 @@ export function BedsPanel({ bookId, chapterId }: { bookId: string; chapterId: st
       await preview.current.play({ bed, segments: segs, from, length: PREVIEW_S, onEnd: () => setPlaying(null) });
     } catch (err) {
       setPlaying(null);
-      toast.error("Could not play the preview", { description: errorMessage(err) });
+      toast.error(t.previewFailed, { description: errorMessage(err) });
     }
   };
 
@@ -249,31 +250,31 @@ export function BedsPanel({ bookId, chapterId }: { bookId: string; chapterId: st
     return map;
   }, [paragraphs.data]);
   const rangeOf = (bed: Bed): string | null => {
-    if (bed.kind === "sfx") return bed.anchor_segment_id ? `At paragraph ${position.get(bed.anchor_segment_id) ?? "?"}` : null;
+    if (bed.kind === "sfx") return bed.anchor_segment_id ? fmt(t.atParagraph, { number: position.get(bed.anchor_segment_id) ?? "?" }) : null;
     if (bed.mode !== "scene") return null;
     const a = bed.anchor_segment_id ? position.get(bed.anchor_segment_id) : 1;
     const b = bed.end_segment_id ? position.get(bed.end_segment_id) : position.size;
-    return `Paragraphs ${a ?? "?"}–${b ?? "?"}`;
+    return fmt(t.paragraphRange, { from: a ?? "?", to: b ?? "?" });
   };
   const isSample = chapter?.kind === "retail_sample";
   const [adding, setAdding] = useState(false);
 
   return (
-    <section data-tour="ab-beds" className="border-border/60 space-y-3 border-t px-4 py-4" aria-label="Beds">
+    <section data-tour="ab-beds" className="border-border/60 space-y-3 border-t px-4 py-4" aria-label={t.title}>
       <div className="flex min-h-6 items-center justify-between gap-2">
-        <h4 className="label-caps text-muted-foreground">Beds{beds.data?.length ? ` · ${beds.data.length}` : ""}</h4>
+        <h4 className="label-caps text-muted-foreground">{beds.data?.length ? fmt(t.titleCount, { count: beds.data.length }) : t.title}</h4>
         <div className="flex items-center gap-0.5">
           {stale && (
             <Button size="xs" variant="ghost" disabled={m.fit.isPending} onClick={() => m.fit.mutate()}>
               <RefreshCwIcon className={cn(m.fit.isPending && "animate-spin")} />
-              Fit to chapter
+              {t.fit}
             </Button>
           )}
           <Popover open={adding} onOpenChange={setAdding}>
             <PopoverTrigger asChild>
               <Button data-tour="ab-beds-add" size="xs" variant="ghost">
                 <PlusIcon />
-                Add
+                {t.add}
               </Button>
             </PopoverTrigger>
             <PopoverContent align="end" className="w-80 p-4">
@@ -292,18 +293,18 @@ export function BedsPanel({ bookId, chapterId }: { bookId: string; chapterId: st
       </div>
       {!beds.isLoading && (beds.data?.length ?? 0) === 0 && (
         <p className="text-muted-foreground text-sm">
-          No beds yet. Add music, ambience or an effect under the narration; each one is its own track in the timeline.
+          {t.empty}
         </p>
       )}
       {isSample && (beds.data?.length ?? 0) > 0 && (
         <p className="text-destructive flex gap-1.5 text-xs" role="alert">
           <TriangleAlertIcon className="mt-0.5 size-3.5 shrink-0" />
-          ACX retail samples must not contain music. Leave beds out when you export this chapter.
+          {t.sampleWarning}
         </p>
       )}
 
       {beds.isLoading ? (
-        <p className="text-muted-foreground text-xs">Loading beds…</p>
+        <p className="text-muted-foreground text-xs">{t.loading}</p>
       ) : (
         <ul className="divide-border/60 -my-1 divide-y">
           {beds.data?.map((bed) => (
@@ -345,6 +346,7 @@ function BedCard({
   onPatch: (patch: BedPatch) => void;
   onRemove: () => void;
 }) {
+  const t = useText(audiobookText).beds;
   const Icon = KIND_ICON[bed.kind];
   const [open, setOpen] = useState(false);
   const duck = bed.duck;
@@ -363,21 +365,21 @@ function BedCard({
           {bed.status === "generating" && (
             <span className="text-muted-foreground flex items-center gap-1 text-xs">
               <Loader2Icon className="size-3.5 animate-spin" />
-              Generating
+              {t.generating}
             </span>
           )}
-          {bed.stale && <span className="text-muted-foreground text-xs">Stale</span>}
+          {bed.stale && <span className="text-muted-foreground text-xs">{t.stale}</span>}
           <Button
             size="icon"
             variant="ghost"
             className="size-7"
             disabled={bed.status !== "ready"}
-            aria-label={playing ? `Stop preview of ${bed.label}` : `Preview ${bed.label}`}
+            aria-label={fmt(playing ? t.stopPreview : t.preview, { name: bed.label })}
             onClick={onPreview}
           >
             {playing ? <SquareIcon /> : <PlayIcon />}
           </Button>
-          <Button size="icon" variant="ghost" className="size-7" aria-label={`Remove ${bed.label}`} onClick={onRemove}>
+          <Button size="icon" variant="ghost" className="size-7" aria-label={fmt(t.remove, { name: bed.label })} onClick={onRemove}>
             <Trash2Icon />
           </Button>
         </div>
@@ -386,7 +388,7 @@ function BedCard({
         <CollapsibleContent className="space-y-3 pt-1 pb-3 pl-5.5">
           <DbSlider
             key={`gain-${bed.gain_db}`}
-            label="Gain"
+            label={t.gain}
             value={bed.gain_db}
             min={-40}
             max={0}
@@ -394,21 +396,21 @@ function BedCard({
           />
 
           {bed.kind === "sfx" ? (
-            <NumberField label="Offset from paragraph" suffix="s" value={bed.offset_s} min={-600} max={600} onCommit={(v) => onPatch({ offset_s: v })} />
+            <NumberField label={t.offset} suffix="s" value={bed.offset_s} min={-600} max={600} onCommit={(v) => onPatch({ offset_s: v })} />
           ) : (
             <>
-              <Field label="Plays">
+              <Field label={t.plays}>
                 <Select value={bed.mode} onValueChange={(mode) => onPatch({ mode: mode as BedMode })}>
-                  <SelectTrigger size="sm" aria-label="Plays" className="w-full">
+                  <SelectTrigger size="sm" aria-label={t.plays} className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {(Object.keys(MODE_LABEL) as BedMode[])
+                    {MODES
                       // A scene needs its paragraphs; only a suggested bed has them.
                       .filter((k) => k !== "scene" || bed.mode === "scene")
                       .map((k) => (
                       <SelectItem key={k} value={k}>
-                        {MODE_LABEL[k]}
+                        {t.modes[k]}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -416,7 +418,7 @@ function BedCard({
               </Field>
               {bed.mode !== "full" && (
                 <NumberField
-                  label="Intro/outro length"
+                  label={t.introLength}
                   suffix="s"
                   value={bed.intro_s ?? 20}
                   min={0.5}
@@ -425,39 +427,39 @@ function BedCard({
                 />
               )}
               <label className="flex items-center justify-between gap-2 text-sm">
-                Loop to fill
+                {t.loop}
                 <Switch checked={bed.loop} onCheckedChange={(loop) => onPatch({ loop })} />
               </label>
             </>
           )}
 
           <div className="grid grid-cols-2 items-end gap-2">
-            <NumberField label="Fade in" suffix="s" value={bed.fade_in_s} min={0} max={60} onCommit={(v) => onPatch({ fade_in_s: v })} />
-            <NumberField label="Fade out" suffix="s" value={bed.fade_out_s} min={0} max={60} onCommit={(v) => onPatch({ fade_out_s: v })} />
+            <NumberField label={t.fadeIn} suffix="s" value={bed.fade_in_s} min={0} max={60} onCommit={(v) => onPatch({ fade_in_s: v })} />
+            <NumberField label={t.fadeOut} suffix="s" value={bed.fade_out_s} min={0} max={60} onCommit={(v) => onPatch({ fade_out_s: v })} />
           </div>
 
           <label className="flex items-center justify-between gap-2 text-sm">
-            Duck under narration
+            {t.duck}
             <Switch checked={!!duck} onCheckedChange={(on) => onPatch({ duck: on ? {} : false })} />
           </label>
           {duck && (
             <div className="space-y-2">
               <DbSlider
                 key={`depth-${duck.depth_db}`}
-                label="Ducking depth"
+                label={t.duckDepth}
                 value={duck.depth_db}
                 min={0}
                 max={30}
                 onCommit={(v) => onPatch({ duck: { depth_db: v } })}
               />
               <div className="grid grid-cols-3 items-end gap-2">
-                <NumberField label="Attack" suffix="ms" step={10} value={duck.attack_ms} min={0} max={5000} onCommit={(v) => onPatch({ duck: { attack_ms: v } })} />
-                <NumberField label="Release" suffix="ms" step={10} value={duck.release_ms} min={0} max={10000} onCommit={(v) => onPatch({ duck: { release_ms: v } })} />
-                <NumberField label="Lookahead" suffix="ms" step={10} value={duck.lookahead_ms} min={0} max={5000} onCommit={(v) => onPatch({ duck: { lookahead_ms: v } })} />
+                <NumberField label={t.attack} suffix="ms" step={10} value={duck.attack_ms} min={0} max={5000} onCommit={(v) => onPatch({ duck: { attack_ms: v } })} />
+                <NumberField label={t.release} suffix="ms" step={10} value={duck.release_ms} min={0} max={10000} onCommit={(v) => onPatch({ duck: { release_ms: v } })} />
+                <NumberField label={t.lookahead} suffix="ms" step={10} value={duck.lookahead_ms} min={0} max={5000} onCommit={(v) => onPatch({ duck: { lookahead_ms: v } })} />
               </div>
             </div>
           )}
-          {bed.prompt && <p className="text-muted-foreground text-xs break-words">Prompt: {bed.prompt}</p>}
+          {bed.prompt && <p className="text-muted-foreground text-xs break-words">{fmt(t.promptUsed, { prompt: bed.prompt })}</p>}
         </CollapsibleContent>
       </Collapsible>
     </li>
@@ -475,6 +477,7 @@ function AddBed({
   pending: boolean;
   onAdd: (input: BedInput) => void;
 }) {
+  const t = useText(audiobookText).beds;
   const [kind, setKind] = useState<BedKind>("music");
   const [prompt, setPrompt] = useState("");
   const [q, setQ] = useState("");
@@ -489,8 +492,8 @@ function AddBed({
 
   return (
     <div className="space-y-3">
-      <div className="bg-muted grid grid-cols-3 rounded-md p-0.5" role="radiogroup" aria-label="Bed kind">
-        {(Object.keys(KIND_LABEL) as BedKind[]).map((k) => (
+      <div className="bg-muted grid grid-cols-3 rounded-md p-0.5" role="radiogroup" aria-label={t.kind}>
+        {KINDS.map((k) => (
           <button
             key={k}
             type="button"
@@ -502,18 +505,18 @@ function AddBed({
               kind === k ? "bg-card text-foreground" : "text-muted-foreground hover:text-foreground",
             )}
           >
-            {KIND_LABEL[k]}
+            {t.kinds[k]}
           </button>
         ))}
       </div>
       {kind === "sfx" && (
-        <Field label="At paragraph">
+        <Field label={t.atParagraphLabel}>
           <Select value={anchor} onValueChange={setAnchor}>
-            <SelectTrigger size="sm" aria-label="At paragraph" className="w-full">
+            <SelectTrigger size="sm" aria-label={t.atParagraphLabel} className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="start">Chapter start</SelectItem>
+              <SelectItem value="start">{t.chapterStart}</SelectItem>
               {lines.map((p, i) => (
                 <SelectItem key={p.id} value={p.id}>
                   {i + 1}. {p.text.slice(0, 40)}
@@ -525,22 +528,16 @@ function AddBed({
       )}
       <Tabs defaultValue="prompt">
         <TabsList className="w-full">
-          <TabsTrigger value="prompt">Generate</TabsTrigger>
-          <TabsTrigger value="library">Library</TabsTrigger>
+          <TabsTrigger value="prompt">{t.generate}</TabsTrigger>
+          <TabsTrigger value="library">{t.library}</TabsTrigger>
         </TabsList>
         <TabsContent value="prompt" className="space-y-2">
           <Textarea
             rows={2}
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
-            placeholder={
-              kind === "music"
-                ? "Slow solo piano, warm and sparse"
-                : kind === "ambience"
-                  ? "Light rain on a window, distant thunder"
-                  : "Heavy wooden door creaking shut"
-            }
-            aria-label="Bed prompt"
+            placeholder={t.promptExamples[kind]}
+            aria-label={t.prompt}
           />
           <Button
             size="sm"
@@ -552,11 +549,11 @@ function AddBed({
             }}
           >
             {pending && <Loader2Icon className="animate-spin" />}
-            Generate {KIND_LABEL[kind].toLowerCase()}
+            {t.generateKind[kind]}
           </Button>
         </TabsContent>
         <TabsContent value="library" className="space-y-2">
-          <Input className="h-8" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search sounds" aria-label="Search sounds" />
+          <Input className="h-8" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t.searchSounds} aria-label={t.searchSounds} />
           <ul className="max-h-48 space-y-1 overflow-y-auto">
             {sounds.data?.items.map((s) => (
               <li key={s.id}>
@@ -572,7 +569,7 @@ function AddBed({
               </li>
             ))}
             {sounds.data && sounds.data.items.length === 0 && (
-              <li className="text-muted-foreground px-2 text-xs">No sounds match.</li>
+              <li className="text-muted-foreground px-2 text-xs">{t.noSounds}</li>
             )}
           </ul>
         </TabsContent>

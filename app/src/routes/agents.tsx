@@ -247,6 +247,11 @@ function ClientCard({ client }: { client: McpClient }) {
 
 /* ---------------------------------------------------------------- calls */
 
+const DETAIL_TAGS = {
+  name: (c: string) => <span className="font-medium">{c}</span>,
+  code: (c: string) => <code className="font-mono">{c}</code>,
+};
+
 function CallRow({ call }: { call: McpCall }) {
   const t = useText(agentsText).calls;
   const shared = useText(sharedText);
@@ -292,19 +297,17 @@ function CallRow({ call }: { call: McpCall }) {
       {open && (
         <div className="text-muted-foreground mt-2 space-y-1 pl-6 text-xs leading-relaxed">
           <p>
-            <span className="font-medium">{t.transport}</span> {call.transport}
+            {rich(t.transport, DETAIL_TAGS, { value: call.transport })}
             {call.session_id && (
               <>
                 {" · "}
-                <span className="font-medium">{t.session}</span>{" "}
-                <code className="font-mono">{call.session_id.slice(0, 8)}</code>
+                {rich(t.session, DETAIL_TAGS, { value: call.session_id.slice(0, 8) })}
               </>
             )}
             {call.job_id && (
               <>
                 {" · "}
-                <span className="font-medium">{t.job}</span>{" "}
-                <code className="font-mono">{call.job_id.slice(0, 8)}</code>
+                {rich(t.job, DETAIL_TAGS, { value: call.job_id.slice(0, 8) })}
               </>
             )}
           </p>

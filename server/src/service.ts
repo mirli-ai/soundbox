@@ -19,6 +19,8 @@ import { repairAudio } from "./audio/repair.js";
 import type { GenerationModel } from "./models/types.js";
 import { partGapS, type SpokenPart } from "./audiobook/dialogue-parts.js"; // [audiobooks:voice]
 import { runMusicMaster } from "./audio/music-master-worker.js";
+import { runClean } from "./audio/clean-worker.js";
+import { NoiseRemover } from "./audio/noise-remover.js";
 import { extendWindowed as extendInPasses } from "./audio/extendWindowed.js";
 import * as reference from "./audio/reference.js";
 import {
@@ -131,6 +133,7 @@ import type {
   SegmentGenerate,
   SegmentPatch,
   RepaintRequest,
+  CleanSettings,
   MasterSettings,
   SeparateRequest,
   Session,
@@ -171,7 +174,7 @@ import {
   type StemSelection,
 } from "./stems.js";
 import { audibleLevels, mixStems } from "./stem-mix.js";
-import { currentStems, PARTIAL_SPLIT } from "./stem-set.js";
+import { currentStems, isStemOf, PARTIAL_SPLIT } from "./stem-set.js";
 import { StoryHub } from "./story-hub.js";
 import { McpTelemetry } from "./telemetry.js";
 import { UpdateChecker } from "./updateCheck.js";
@@ -180,8 +183,10 @@ import { InstrumentLibrary, instrumentManifest } from "./instruments/index.js";
 import { newVoiceLabels } from "./voices/attributes.js";
 import { DesignTakes, designRequest } from "./voices/design.js";
 import { speakPlan, streamPlan, type Spoken } from "./speech/perform.js";
-import { prepareSpeech, type ReadNumbers } from "./speech/prepare.js";
+import { applyDictionary, prepareSpeech, type ReadNumbers } from "./speech/prepare.js";
 import { hasWords, leftOut, MAX_READ_PAUSE_S, noWords, pauseSeconds, planSpeech, stripTags, TagError, type SpeechPlan } from "./speech/tags.js";
+import { voiceStores } from "./audiobook/render-access.js";
+import type { PronunciationRule } from "./audiobook/types.js";
 import { seedStarterVoices } from "./voices/starters.js";
 
 const log = getLogger("mirli.service");
@@ -228,6 +233,11 @@ function reporter(
   };
   return Object.assign(fn, { handle });
 }
+
+/** The longest recording clean-up takes: it is held in memory whole. */
+const CLEAN_MAX_S = 30 * 60;
+/** That long, in stereo at 48 kHz. */
+const CLEAN_MAX_SAMPLES = CLEAN_MAX_S * 48_000 * 2;
 
 /**
  * The quality check on a repaired sound. What the first check found by
@@ -505,6 +515,7 @@ export class MirliService {
   /** Sampled instruments for the MIDI dry render — see instruments/index.ts.
    *  Reads the models directory at call time, like everything under `paths`. */
   readonly instruments = new InstrumentLibrary(() => this.config.paths.models);
+  readonly noiseRemover = new NoiseRemover(() => this.config.paths.models);
 
   /** Takes of designed voices nobody has saved yet — see voices/design.ts. */
   readonly designTakes = new DesignTakes(() => join(this.config.paths.cache, "voice-design"));
@@ -1403,7 +1414,7 @@ export class MirliService {
       this.deliveryFor(segment, info.family, req.request_options),
     );
     const plan = parts?.length ? null : this.linePlan(spoken, info, segment.voice_id,
-      { ...req.load_options, ...requestOptions }, req.read_numbers, segment.language);
+      { ...req.load_options, ...requestOptions }, req, segment);
     if (!model.loaded) {
       handle?.phase("loading", `Loading ${info.name}`);
       await this.models.load(req.model, (f, m) => handle?.progress(f * 0.2, m, "loading"));
@@ -1429,7 +1440,7 @@ export class MirliService {
             }, () => handle?.checkCancelled()),
       req.seed !== null && req.seed !== undefined,
       (f) => handle?.phase("generating", `Speaking: trying again, the first take was ${f[0]}`),
-      listener ? (c) => this.listenTo(c, spoken, listener, budget) : undefined,
+      listener ? (c) => this.listenTo(c, [spoken, applyDictionary(spoken, this.rulesFor(req, segment), info.family)], listener, budget) : undefined,
     );
 
     handle?.progress(0.93, "Writing audio", "encoding");
@@ -1518,7 +1529,7 @@ export class MirliService {
     }
     const info = this.models.get(request.model).describe();
     this.resolveVoice(segment.voice_id ?? null, info.family);
-    this.linePlan(request.text ?? segment.text, info, segment.voice_id, {}, "off");
+    this.linePlan(request.text ?? segment.text, info, segment.voice_id, {}, { read_numbers: "off", use_dictionary: false });
     return this.jobs.submit("segment", { ...request, segment_id: segmentId }, async (handle) => {
       const segment = await this.generateSegment(segmentId, request, handle);
       const left = leftOut(request.text ?? segment?.text ?? "", info.family);
@@ -1641,6 +1652,100 @@ export class MirliService {
     };
     this.db.insertSound(sound, `${id}.wav`);
     return sound;
+  }
+
+  /** Take noise, hum and echo out of a recording, into a new sound. */
+  submitClean(soundId: string, settings: CleanSettings): Job {
+    const source = this.db.getSound(soundId);
+    if (source === null) throw new ModelError(`Sound '${soundId}' not found.`);
+    const samples = source.duration_s * source.sample_rate * source.channels;
+    if (source.duration_s > CLEAN_MAX_S || samples > CLEAN_MAX_SAMPLES) {
+      const minutes = Math.floor(Math.min(CLEAN_MAX_S, CLEAN_MAX_SAMPLES / (source.sample_rate * source.channels)) / 60);
+      throw new ModelError(`Clean-up takes recordings like this up to ${minutes} minutes long.`);
+    }
+    // Hum and echo are arithmetic in this server. Noise starts a program here,
+    // and the first time fetches its model.
+    if (settings.noise && !(this.capabilities.local_models && (this.capabilities.downloads || this.noiseRemover.status().installed))) {
+      throw new ModelError("This server can't remove noise. Hum and echo still work.");
+    }
+    return this.jobs.submit("clean", { sound_id: soundId, ...settings }, (handle) => this.runClean(source, settings, handle));
+  }
+
+  private async runClean(source: Sound, settings: CleanSettings, handle: JobHandle): Promise<Record<string, unknown>> {
+    const sourcePath = this.absolutePath(source.id);
+    if (sourcePath === null) throw new ModelError(`Sound '${source.id}' has no file on disk.`);
+    // Asked first, so a missing runtime is not found out after the echo pass.
+    if (settings.noise) await this.noiseRemover.runtime();
+    const id = randomUUID();
+    const target = join(this.config.paths.sounds, `${id}.wav`);
+    const tmp = await mkdtemp(join(tmpdir(), "mirli-clean-"));
+    // The server closing does not wait for this job to tidy up.
+    const sweep = () => {
+      try {
+        rmSync(tmp, { recursive: true, force: true });
+      } catch {
+        // Windows, while audio.cpp still has a file there open.
+      }
+    };
+    process.once("exit", sweep);
+    let kept = false;
+    try {
+      const message = settings.echo ? "Reducing echo" : settings.hum ? "Removing hum" : "Removing noise";
+      handle.progress(0.05, message, "generating");
+      const first = await runClean(
+        { step: "before", source: sourcePath, hum: settings.hum, echo: settings.echo, target, parts: settings.noise ? join(tmp, "ch") : null },
+        handle.signal,
+        (f) => handle.progress(0.05 + 0.45 * f, message, "generating"),
+      );
+      if (!settings.noise && first.humHz === null && !(settings.echo && first.echoable)) {
+        throw new ModelError(
+          settings.hum && first.hummable ? "No hum found." : `The recording is too short to remove ${settings.hum ? "hum" : "echo"} from.`,
+        );
+      }
+      let made = first.made;
+      if (made === null) {
+        const parts = await this.noiseRemover.run(first.parts, handle.signal, reporter(handle, 0.5, 0.35, "Removing noise"));
+        handle.checkCancelled();
+        ({ made } = await runClean(
+          { step: "after", parts, frames: first.frames, sampleRate: first.sampleRate, target },
+          handle.signal,
+          (f) => handle.progress(0.85 + 0.1 * f, "Removing noise", "generating"),
+        ));
+      }
+      handle.checkCancelled();
+
+      // The recording can be deleted for good while this runs.
+      const original = this.db.getSound(source.id);
+      if (original === null) throw new ModelError("The recording was deleted while it was being cleaned.");
+      const sound: Sound = {
+        ...original,
+        id,
+        created_at: now(),
+        name: `${original.name} (cleaned)`,
+        file: `/files/${id}.wav`,
+        peaks: made!.peaks,
+        size_bytes: made!.sizeBytes,
+        duration_s: round3(made!.durationS),
+        sample_rate: first.sampleRate,
+        channels: made!.channels,
+        favorite: false,
+        parent_id: original.id,
+        split_id: null,
+        edit: null,
+        edit_options: null,
+        loop_points: null,
+        artwork: null,
+        qa: null,
+        mastering: null,
+      };
+      this.db.insertSound(sound, `${id}.wav`);
+      kept = true;
+      return { sounds: [id], hum_hz: first.humHz && Math.round(first.humHz * 10) / 10 };
+    } finally {
+      process.off("exit", sweep);
+      if (!kept) await rm(target, { force: true }).catch(() => {});
+      await rm(tmp, { recursive: true, force: true }).catch(() => {});
+    }
   }
 
   /**
@@ -2031,7 +2136,7 @@ export class MirliService {
       }
       this.models.touch();
       const v = this.resolveVoice(part.voice_id, info.family, this.deliveryFor(segment, info.family, req.request_options));
-      const plan = this.speechPlan(part.text, info, part.voice_id, { ...req.load_options, ...v.requestOptions }, req.read_numbers, segment.language);
+      const plan = this.speechPlan(part.text, info, part.voice_id, { ...req.load_options, ...v.requestOptions }, req, segment);
       const silent = plan.pieces.reduce((s, p) => s + ("pause_s" in p ? p.pause_s : 0), 0);
       paused += silent;
       if (!hasWords(plan)) {
@@ -2081,8 +2186,8 @@ export class MirliService {
     info: ModelInfo,
     voiceId: string | null | undefined,
     options: Record<string, string>,
-    readNumbers: ReadNumbers | null | undefined,
-    textLanguage?: string | null,
+    how: { read_numbers?: ReadNumbers | null; use_dictionary?: boolean | null },
+    segment?: StorySegment,
   ): SpeechPlan {
     const builtin = voiceId?.startsWith(BUILTIN_VOICE_PREFIX) ? voiceId.slice(BUILTIN_VOICE_PREFIX.length) : null;
     const saved = voiceId && !builtin ? this.db.getVoice(voiceId) : null;
@@ -2090,16 +2195,32 @@ export class MirliService {
     const said = prepareSpeech(text, {
       family: info.family,
       language: options.language ?? options.lang,
-      textLanguage,
+      textLanguage: this.textLanguage(segment),
       voiceLanguage: about?.language,
       voiceAccent: about?.accent,
-      readNumbers: readNumbers ?? this.config.settings.read_numbers,
+      readNumbers: how.read_numbers ?? this.config.settings.read_numbers,
+      rules: this.rulesFor(how, segment),
     });
     try {
       return planSpeech(said, info.family);
     } catch (exc) {
       throw exc instanceof TagError ? new ModelError(exc.message) : exc;
     }
+  }
+
+  /** The dictionary for a read: in a book's chapter, the book's own rules come first. */
+  private rulesFor(how: { use_dictionary?: boolean | null }, segment?: StorySegment): PronunciationRule[] | undefined {
+    if (how.use_dictionary === false) return undefined;
+    const store = voiceStores(this.db).pronunciations;
+    const book = segment && store.bookOfStory(segment.story_id);
+    return book ? store.rulesFor(book.id) : store.list(null);
+  }
+
+  /** What a line is marked as. Its book says so when the line has only the default. */
+  private textLanguage(segment?: StorySegment): string | null {
+    if (!segment) return null;
+    if (segment.language && !/^en/i.test(segment.language)) return segment.language;
+    return voiceStores(this.db).pronunciations.bookOfStory(segment.story_id)?.language ?? segment.language ?? null;
   }
 
   private resolveVoice(
@@ -2738,7 +2859,8 @@ export class MirliService {
     );
     if (separators.size === 0) return [];
     const [children] = this.db.listSounds({ parent_id: soundId, limit: 64 });
-    const stems = children.filter((c) => separators.has(c.model) && !c.mastering);
+    const parentModel = this.db.getSound(soundId)?.model;
+    const stems = children.filter((c) => isStemOf(c, parentModel, separators));
 
     // One set, not every set ever made: the one the sound's page shows.
     return currentStems(stems)
@@ -2816,15 +2938,18 @@ export class MirliService {
    * Transcribe one spoken take and judge it against its script. Null when
    * the take would overrun the job's budget or the transcription failed: an
    * unheard line is unjudged, never failed.
+   *
+   * `scripts` are the ways a right read can be written down: a name as typed
+   * and as the dictionary respells it. The closest one counts.
    */
   private async listenTo(
     clip: { audio: dsp.Audio; sampleRate: number },
-    script: string,
+    scripts: string[],
     listener: { id: string; model: GenerationModel },
     budget: { seconds: number },
   ): Promise<qa.SpeechCheck | null> {
     const seconds = dsp.frameCount(clip.audio) / clip.sampleRate;
-    if (seconds > budget.seconds || qa.werTokens(script).length < qa.WER_MIN_WORDS) return null;
+    if (seconds > budget.seconds || qa.werTokens(scripts[0]!).length < qa.WER_MIN_WORDS) return null;
     budget.seconds -= seconds;
     const tmp = await mkdtemp(join(tmpdir(), "soundbox-qa-listen-"));
     try {
@@ -2835,7 +2960,8 @@ export class MirliService {
           : clip.audio;
       dsp.writeWav(path, dsp.resampleAudio(mono, clip.sampleRate, 16000), 16000);
       const heard = await listener.model.transcribeOnCpu!(path);
-      return heard === null ? null : qa.judgeSpeech(script, heard);
+      if (heard === null) return null;
+      return scripts.map((s) => qa.judgeSpeech(s, heard)).reduce((best, c) => (c.wer < best.wer ? c : best));
     } catch (exc) {
       log.info(`speech check skipped a line: ${exc instanceof Error ? exc.message : String(exc)}`);
       return null;
@@ -3488,7 +3614,7 @@ export class MirliService {
             },
             pinned,
             (f) => log.info(`${label} of a designed voice failed its check (${f.join("; ")}); making it again`),
-            listener ? (c) => this.listenTo(c, text, listener, budget) : undefined,
+            listener ? (c) => this.listenTo(c, [text], listener, budget) : undefined,
           );
           // A take with a fault would make a voice with that fault, and one
           // that says other words would be saved with the wrong transcript.
@@ -3971,7 +4097,7 @@ export class MirliService {
     for (const line of request.lines) {
       const info = this.models.get(line.model ?? request.model).describe();
       this.resolveVoice(line.voice_id ?? null, info.family);
-      this.linePlan(line.text, info, line.voice_id, {}, "off");
+      this.linePlan(line.text, info, line.voice_id, {}, { read_numbers: "off", use_dictionary: false });
     }
     const silent = request.lines.reduce((s, l) => s + pauseSeconds(l.text), 0);
     if (silent > MAX_READ_PAUSE_S) {
@@ -4038,7 +4164,7 @@ export class MirliService {
       const voice = this.resolveVoice(line.voice_id ?? null, lineInfo.family,
         withRequirements(lineInfo.family, req.request_options));
       const plan = this.linePlan(line.text, lineInfo, line.voice_id,
-        { ...req.load_options, ...voice.requestOptions }, req.read_numbers);
+        { ...req.load_options, ...voice.requestOptions }, req);
       return { line, plan, ...voice };
     });
 
@@ -4096,7 +4222,7 @@ export class MirliService {
           log.info(`line ${i + 1} of a ${req.model} read failed its check (${f.join("; ")}); speaking it again`);
           handle.phase("generating", `${label}: trying again, the first take was ${f[0]}`);
         },
-        listener ? (c) => this.listenTo(c, line.text, listener, budget) : undefined,
+        listener ? (c) => this.listenTo(c, [line.text, applyDictionary(line.text, this.rulesFor(req), lineInfo.family)], listener, budget) : undefined,
       );
       clips.push(spoken.clip);
       const where = n > 1 ? `line ${i + 1}: ` : "";
@@ -4215,7 +4341,7 @@ export class MirliService {
       info.family,
       withRequirements(info.family, req.request_options),
     );
-    const plan = this.linePlan(req.text, info, req.voice_id, requestOptions, req.read_numbers);
+    const plan = this.linePlan(req.text, info, req.voice_id, requestOptions, req);
 
     const release = this.jobs.acquireExclusive();
     const startedAt = Date.now();

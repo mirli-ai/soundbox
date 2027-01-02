@@ -310,6 +310,7 @@ export const UNGUARDED_ROUTES: readonly string[] = [
   "GET /api/audiobooks/:id/pronunciations/export.pls",
   "GET /api/audiobooks/:id/pronunciations/export.txt",
   "GET /api/pronunciations",
+  "POST /api/pronunciations/play",
   "POST /api/pronunciations",
   "POST /api/pronunciations/reorder",
   "POST /api/pronunciations/import",
@@ -384,6 +385,9 @@ export const UNGUARDED_ROUTES: readonly string[] = [
   "POST /api/sounds/:sound_id/edit",
   "POST /api/sounds/:sound_id/master",
   "GET /api/master/presets",
+  // Only hum and echo without local models or downloads: see `submitClean`.
+  "POST /api/sounds/:sound_id/clean",
+  "GET /api/clean",
   "POST /api/sounds/:sound_id/stem-mix",
   "GET /api/sounds/:sound_id/stems.zip",
   "POST /api/sounds/:sound_id/artwork",

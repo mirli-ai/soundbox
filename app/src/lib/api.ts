@@ -892,6 +892,27 @@ export interface TrashList {
   items: TrashItem[];
 }
 
+/** What to take out of a speech recording. */
+export interface CleanSettings {
+  noise: boolean;
+  hum: boolean;
+  echo: boolean;
+}
+
+/** Generated music and effects are not recordings of speech. */
+export const canCleanSound = (model: Pick<Model, "category"> | undefined): boolean =>
+  model?.category !== "music" && model?.category !== "sfx";
+
+/** Whether noise can be removed here, and whether that downloads its model first. */
+export interface CleanInfo {
+  noise: {
+    installed: boolean;
+    size_bytes: number;
+    /** audio.cpp on this computer. */
+    runtime: "ready" | "missing" | "outdated";
+  };
+}
+
 export type MasterCharacter = "warm" | "balanced" | "bright";
 export type MasterLoudness = "low" | "medium" | "high";
 export interface MasterSettings {
@@ -1442,6 +1463,8 @@ export type JobKind =
   | "segment"
   | "export"
   | "master"
+  /** Noise, hum and echo taken out of a recording. */
+  | "clean"
   /** A model self-test: one short render, timed, nothing saved. */
   | "selftest"
   /** Speech to text for a voice clip's transcript. */
@@ -2069,6 +2092,9 @@ export interface MirliApi {
   /** Non-destructive: always returns a new derived sound rather than
    *  modifying `id`'s audio in place. */
   editSound(id: string, req: SoundEditRequest): Promise<Sound>;
+  /** Clean up a speech recording into a new sound. Async: returns a job. */
+  cleanSound(id: string, settings: CleanSettings): Promise<JobRef>;
+  cleanInfo(): Promise<CleanInfo>;
   /** Master a sound into a new one. Async: returns a job. */
   masterSound(id: string, settings: MasterSettings): Promise<JobRef>;
   /** Reveal the sound's WAV on disk in the OS file manager. Local-only, like
@@ -2675,6 +2701,14 @@ export const httpApi: MirliApi = {
       method: "POST",
       body: JSON.stringify(req),
     }),
+
+  cleanSound: (id, settings) =>
+    request<JobRef>(`/api/sounds/${encodeURIComponent(id)}/clean`, {
+      method: "POST",
+      body: JSON.stringify(settings),
+    }),
+
+  cleanInfo: () => request<CleanInfo>("/api/clean"),
 
   masterSound: (id, settings) =>
     request<JobRef>(`/api/sounds/${encodeURIComponent(id)}/master`, {

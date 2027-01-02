@@ -4,6 +4,8 @@ import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+import { getText } from "@/i18n/app";
+import { listenText } from "@/i18n/en/app/listen";
 import { errorMessage } from "./api";
 import { listenApi } from "./listen-api";
 import { onProgressSaved, useListenPlayer } from "./listen-player-store";
@@ -15,8 +17,8 @@ export const lk = {
   checklist: (id: string) => ["listen", "checklist", id] as const,
 };
 
-const fail = (what: string) => (err: unknown) => {
-  toast.error(what, { description: errorMessage(err) });
+const fail = (what: keyof typeof listenText.en.failed) => (err: unknown) => {
+  toast.error(getText(listenText).failed[what], { description: errorMessage(err) });
 };
 
 export function useShelf(): UseQueryResult<ShelfBook[]> {
@@ -74,18 +76,18 @@ export function useBookmarkMutations(bookId: string) {
     mutationFn: (req: { chapter_id: string; position_s: number; segment_id?: string | null; note?: string }) =>
       listenApi.addBookmark(bookId, req),
     onSuccess: (mark) => sync((list) => [...list, mark]),
-    onError: fail("Could not add the bookmark"),
+    onError: fail("addBookmark"),
   });
   const update = useMutation({
     mutationFn: ({ id, ...patch }: { id: string; note?: string; position_s?: number }) =>
       listenApi.updateBookmark(bookId, id, patch),
     onSuccess: (mark) => sync((list) => list.map((b) => (b.id === mark.id ? mark : b))),
-    onError: fail("Could not save the note"),
+    onError: fail("saveNote"),
   });
   const remove = useMutation({
     mutationFn: (id: string) => listenApi.deleteBookmark(bookId, id).then(() => id),
     onSuccess: (id) => sync((list) => list.filter((b) => b.id !== id)),
-    onError: fail("Could not delete the bookmark"),
+    onError: fail("deleteBookmark"),
   });
   return { add, update, remove };
 }
@@ -101,7 +103,7 @@ export function useMarkFinished(bookId: string) {
       void qc.invalidateQueries({ queryKey: lk.shelf });
       void qc.invalidateQueries({ queryKey: lk.manifest(bookId) });
     },
-    onError: fail("Could not update the book"),
+    onError: fail("updateBook"),
   });
 }
 
@@ -113,20 +115,20 @@ export function useSetTags(bookId: string) {
       void qc.invalidateQueries({ queryKey: lk.shelf });
       void qc.invalidateQueries({ queryKey: lk.manifest(bookId) });
     },
-    onError: fail("Could not save tags"),
+    onError: fail("saveTags"),
   });
 }
 
 export function usePublishWebPlayer(bookId: string) {
   return useMutation({
     mutationFn: (req: { encoding?: AudioEncoding }) => listenApi.publishWebPlayer(bookId, req),
-    onError: fail("Could not export the web player"),
+    onError: fail("exportWebPlayer"),
   });
 }
 
 export function usePublishRss(bookId: string) {
   return useMutation({
     mutationFn: (req: RssRequest) => listenApi.publishRss(bookId, req),
-    onError: fail("Could not export the podcast feed"),
+    onError: fail("exportPodcastFeed"),
   });
 }

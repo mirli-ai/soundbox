@@ -7,6 +7,8 @@
  */
 
 import { detectLanguage, likelyForeign, soundsEnglish } from "../audiobook/import/lang.js";
+import { applyPronunciations } from "../audiobook/pronounce.js";
+import type { PronunciationRule } from "../audiobook/types.js";
 import { readNumbers } from "./numbers.js";
 import { stripTags } from "./tags.js";
 
@@ -41,6 +43,8 @@ export interface SpokenContext {
   voiceLanguage?: string | null;
   voiceAccent?: string | null;
   readNumbers: ReadNumbers;
+  /** The shared dictionary, or none when its rules are in the text already. */
+  rules?: PronunciationRule[];
 }
 
 /** Countries that write the day first in English, as an accent or a region. */
@@ -66,9 +70,20 @@ export function isEnglish(text: string, ctx: Pick<SpokenContext, "language" | "t
   return soundsEnglish(text, Boolean(ctx.voiceLanguage || marked));
 }
 
+/** `text` with the dictionary's rules, which keep out of stage directions, markup and links. */
+export function applyDictionary(text: string, rules: PronunciationRule[] | undefined, family: string): string {
+  return rules?.length ? applyPronunciations(text, rules, family).text : text;
+}
+
+/** The dictionary first, so a rule for "3M" or "1984" beats the number reader. */
 export function prepareSpeech(text: string, ctx: SpokenContext): string {
+  return writeNumbers(applyDictionary(text, ctx.rules, ctx.family), text, ctx);
+}
+
+/** `original` decides the language: a respelling such as "shi-VAWN" has none. */
+function writeNumbers(text: string, original: string, ctx: SpokenContext): string {
   if (ctx.readNumbers === "off") return text;
   if (ctx.readNumbers !== "on" && READS_NUMBERS_ITSELF.has(ctx.family)) return text;
-  if (!isEnglish(stripTags(text), ctx)) return text;
+  if (!isEnglish(stripTags(original), ctx)) return text;
   return readNumbers(text, { british: [ctx.voiceAccent, ctx.language, ctx.textLanguage].some((s) => BRITISH.test(s ?? "")) });
 }

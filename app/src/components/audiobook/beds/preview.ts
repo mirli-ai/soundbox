@@ -8,6 +8,9 @@
  * levels and ducking without a mixdown.
  */
 
+import { getText } from "@/i18n/app";
+import { audiobookText } from "@/i18n/en/app/audiobook";
+import { fmt } from "@/i18n/format";
 import { api, type StorySegment } from "@/lib/api";
 
 import { duckAutomation } from "./layout";
@@ -21,7 +24,7 @@ async function bufferFor(ctx: AudioContext, soundId: string): Promise<AudioBuffe
     p = (async () => {
       const sound = await api.getSound(soundId);
       const res = await fetch(sound.file);
-      if (!res.ok) throw new Error(`Could not load ${sound.name}`);
+      if (!res.ok) throw new Error(fmt(getText(audiobookText).beds.loadFailed, { name: sound.name }));
       return ctx.decodeAudioData(await res.arrayBuffer());
     })();
     // A failed load is retried next time rather than cached.

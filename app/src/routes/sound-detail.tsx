@@ -44,6 +44,7 @@ import {
   SlidersHorizontalIcon,
   StarIcon,
   Trash2Icon,
+  WandSparklesIcon,
 } from "@/lib/icons";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
@@ -68,6 +69,7 @@ import { LicenseChip } from "@/components/license-badge";
 import { PeakGlyph } from "@/components/peak-glyph";
 import { SoundTileArt } from "@/components/sound-card";
 import { MasterCompare } from "@/components/master-compare";
+import { CleanDialog } from "@/components/clean-dialog";
 import { MasterDialog } from "@/components/master-dialog";
 import { SoundEditor, type SoundEditorHandle } from "@/components/sound-editor";
 import { StemMixer } from "@/components/stem-mixer";
@@ -99,9 +101,10 @@ import {
   useUpdateSound,
 } from "@/lib/queries";
 import { recipeText } from "@/lib/recipe";
-import { currentStems, separatorIds, toStemLevels, type StemLevels } from "@/lib/stems";
+import { currentStems, isStemOf, separatorIds, toStemLevels, type StemLevels } from "@/lib/stems";
 import { SiteCollectionHeader } from "@/components/site/site-tracks";
 import { cn } from "@/lib/utils";
+import { canCleanSound } from "@/lib/api";
 import type { Model, Sound, StemSelection } from "@/lib/api";
 import { characterLabel, loudnessLabel } from "@/lib/mastering";
 import { scrollBehavior } from "@/lib/scroll-behavior";
@@ -336,6 +339,7 @@ function SoundDetail() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { data: sound, isLoading, isError } = useSound(id ?? null);
+  const { data: parent } = useSound(sound?.parent_id ?? null);
   const { data: models } = useModels();
   const { data: projects } = useProjects();
   const { data: settings } = useSettings();
@@ -357,6 +361,7 @@ function SoundDetail() {
    *  closed and let go of focus (the same handoff as `sound-card.tsx`). */
   const renameAfterMenu = useRef(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [cleanOpen, setCleanOpen] = useState(false);
   const [masterOpen, setMasterOpen] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [work, setWork] = useState<Work | null>(null);
@@ -370,9 +375,8 @@ function SoundDetail() {
   // separator wrote; everything else derived from this sound is a version,
   // and so is a stem a later split replaced.
   const stems = useMemo(
-    // A master copies its source's model, so a stem's master has one too.
-    () => currentStems((children?.items ?? []).filter((s) => sepIds.has(s.model) && !s.mastering)),
-    [children, sepIds],
+    () => currentStems((children?.items ?? []).filter((s) => isStemOf(s, sound?.model, sepIds))),
+    [children, sepIds, sound?.model],
   );
   const versions = useMemo(
     () => (children?.items ?? []).filter((s) => !stems.includes(s)),
@@ -455,7 +459,7 @@ function SoundDetail() {
   const model = models?.find((e) => e.id === sound.model);
   const modelName = model?.name ?? sound.model;
   const currentProject = projects?.find((p) => p.id === sound.effective_project_id);
-  const isStem = sound.parent_id != null && sepIds.has(sound.model) && !sound.mastering;
+  const isStem = sound.parent_id != null && isStemOf(sound, parent?.model, sepIds);
   // A derived sound — a stem, a split half, an edit — has already been
   // taken apart as far as it goes, so it only ever opens whole.
   const splittable = Boolean(sepModel) && sound.parent_id == null && sound.model !== "mirli-stereo";
@@ -684,6 +688,12 @@ function SoundDetail() {
               <RotateCcwIcon />
               {actions.reusePrompt}
             </DropdownMenuItem>}
+            {!can.browser_only && canCleanSound(model) && (
+              <DropdownMenuItem onClick={() => setCleanOpen(true)}>
+                <WandSparklesIcon />
+                {actions.clean}
+              </DropdownMenuItem>
+            )}
             {!can.browser_only && <><DropdownMenuItem onClick={() => navigate(`/voice/new/clone?from=${sound.id}`)}>
               <MicIcon />
               {actions.makeVoice}
@@ -786,6 +796,7 @@ function SoundDetail() {
           <MasterCompare sound={sound} className="mt-3" />
         </section>
       )}
+      {cleanOpen && <CleanDialog sound={sound} onClose={() => setCleanOpen(false)} />}
       {masterOpen && <MasterDialog sound={sound} open onOpenChange={setMasterOpen} />}
 
       <div className={cn("mt-8 grid gap-8", hasMain && "lg:grid-cols-[minmax(0,1fr)_21rem]")}>

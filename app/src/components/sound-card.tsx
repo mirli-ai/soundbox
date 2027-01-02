@@ -29,6 +29,7 @@ import {
   StarIcon,
   Trash2Icon,
   UserRoundIcon,
+  WandSparklesIcon,
 } from "@/lib/icons";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
@@ -54,6 +55,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { CleanDialog } from "@/components/clean-dialog";
 import { MasterDialog } from "@/components/master-dialog";
 import { AddToSetDialog } from "@/components/add-to-set-dialog";
 import { SoundExportDialog } from "@/components/sound-export-dialog";
@@ -81,7 +83,7 @@ import {
   useImageStatus,
   useSoundArtwork,
 } from "@/lib/queries";
-import { api } from "@/lib/api";
+import { api, canCleanSound } from "@/lib/api";
 import { usePlayerStore } from "@/lib/player-store";
 import { MAX_VARIANT_SOURCE_S } from "@/lib/variation-sets";
 import { useDock } from "@/lib/dock";
@@ -204,6 +206,7 @@ export function SoundCard({
    *  onto lanes). */
   const [stemPicker, setStemPicker] = useState(false);
   const [studioDialog, setStudioDialog] = useState(false);
+  const [cleanDialog, setCleanDialog] = useState(false);
   const [masterDialog, setMasterDialog] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [setDialog, setSetDialog] = useState<"variants" | "add" | null>(null);
@@ -549,6 +552,12 @@ export function SoundCard({
                   {card.coverTrack}
                 </DropdownMenuItem>
               )}
+              {!can.browser_only && canCleanSound(models?.find((m) => m.id === sound.model)) && (
+                <DropdownMenuItem onClick={() => setCleanDialog(true)}>
+                  <WandSparklesIcon />
+                  {t.clean}
+                </DropdownMenuItem>
+              )}
               {!can.browser_only && <><DropdownMenuItem onClick={() => navigate(`/voice/new/clone?from=${sound.id}`)}>
                 <MicIcon />
                 {t.makeVoice}
@@ -650,6 +659,7 @@ export function SoundCard({
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          {cleanDialog && <CleanDialog sound={sound} onClose={() => setCleanDialog(false)} />}
           {masterDialog && <MasterDialog sound={sound} open onOpenChange={setMasterDialog} />}
     </>
   );

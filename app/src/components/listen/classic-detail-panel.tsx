@@ -13,6 +13,9 @@ import { useQuery } from "@tanstack/react-query";
 import { BookPlusIcon, CheckIcon, ExternalLinkIcon, Loader2Icon, XIcon } from "@/lib/icons";
 import { Link } from "react-router-dom";
 
+import { count, useText } from "@/i18n/app";
+import { listenText } from "@/i18n/en/app/listen";
+import { fmt } from "@/i18n/format";
 import { importApi } from "@/components/audiobook/import/api";
 import { DockFrame } from "@/components/dock-frame";
 import { Badge } from "@/components/ui/badge";
@@ -26,9 +29,8 @@ import { lengthLabel } from "./explore-card";
 import { ListenCover } from "./listen-cover";
 import { useAddClassic } from "./use-add-classic";
 
-const FORM: Record<string, string> = { story: "Short story", children: "For children", novella: "Novella", poem: "Poem" };
-
 export function ClassicDetailPanel({ id }: { id: string }) {
+  const t = useText(listenText);
   const close = useDock((s) => s.close);
   const shelf = useShelf();
   // The same query Explore reads, so this is a cache hit from there.
@@ -45,7 +47,7 @@ export function ClassicDetailPanel({ id }: { id: string }) {
   const header = (title: string) => (
     <div className="border-border flex items-start gap-2 border-b px-4 pt-4 pb-3">
       <h2 className="font-heading min-w-0 flex-1 text-xl leading-tight font-semibold">{title}</h2>
-      <Button variant="ghost" size="icon-sm" aria-label="Close details" onClick={close}>
+      <Button variant="ghost" size="icon-sm" aria-label={t.classic.close} onClick={close}>
         <XIcon />
       </Button>
     </div>
@@ -53,7 +55,7 @@ export function ClassicDetailPanel({ id }: { id: string }) {
 
   if (!item || !work) {
     return (
-      <DockFrame label="Classic details" widthId="classic-detail" itemKey={`classic:${id}`}>
+      <DockFrame label={t.classic.label} widthId="classic-detail" itemKey={`classic:${id}`}>
         {library.isLoading || shelf.isLoading ? (
           <div className="grid gap-3 p-4">
             <Skeleton className="h-6 w-2/3" />
@@ -61,8 +63,8 @@ export function ClassicDetailPanel({ id }: { id: string }) {
           </div>
         ) : (
           <>
-            {header("Not found")}
-            <p className="text-muted-foreground p-4 text-sm">This classic isn't in the bundled library.</p>
+            {header(t.notFound)}
+            <p className="text-muted-foreground p-4 text-sm">{t.classic.notFound}</p>
           </>
         )}
       </DockFrame>
@@ -70,7 +72,7 @@ export function ClassicDetailPanel({ id }: { id: string }) {
   }
 
   return (
-    <DockFrame label={`Details for ${work.title}`} widthId="classic-detail" itemKey={`classic:${id}`}>
+    <DockFrame label={fmt(t.classic.labelFor, { title: work.title })} widthId="classic-detail" itemKey={`classic:${id}`}>
       {header(work.title)}
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
         <div className="flex gap-4">
@@ -81,15 +83,14 @@ export function ClassicDetailPanel({ id }: { id: string }) {
           <div className="min-w-0 space-y-1">
             {work.subtitle && <p className="text-muted-foreground text-sm">{work.subtitle}</p>}
             <p className="text-sm">
-              {work.author}
-              {work.translator ? `, translated by ${work.translator}` : ""}
+              {work.translator ? fmt(t.classic.translatedBy, { author: work.author, translator: work.translator }) : work.author}
             </p>
             <p className="text-muted-foreground text-xs">
-              First published {work.year} · {lengthLabel(item)}
-              {work.chapters > 1 ? ` · ${work.chapters} chapters` : ""}
+              {fmt(t.classic.firstPublished, { year: work.year })} · {lengthLabel(item)}
+              {work.chapters > 1 ? ` · ${count(t.classic.chapters, work.chapters)}` : ""}
             </p>
             <div className="flex flex-wrap gap-1 pt-1">
-              <Badge variant="secondary">{FORM[work.form] ?? work.form}</Badge>
+              <Badge variant="secondary">{t.classic.forms[work.form] ?? work.form}</Badge>
               {work.genres.map((g) => (
                 <Badge key={g} variant="outline">
                   {g}
@@ -102,19 +103,19 @@ export function ClassicDetailPanel({ id }: { id: string }) {
         {owned ? (
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-muted-foreground mr-auto flex items-center gap-1.5 text-sm">
-              <CheckIcon className="size-4" /> In your library
+              <CheckIcon className="size-4" /> {t.card.inYourLibrary}
             </p>
             <Button size="sm" variant="outline" asChild>
-              <Link to={`/audiobooks/${owned.id}`}>Edit in Audiobooks</Link>
+              <Link to={`/audiobooks/${owned.id}`}>{t.classic.edit}</Link>
             </Button>
             <Button size="sm" asChild>
-              <Link to={`/listen/${owned.id}`}>Open</Link>
+              <Link to={`/listen/${owned.id}`}>{t.classic.open}</Link>
             </Button>
           </div>
         ) : (
           <Button className="self-start" disabled={state !== null} onClick={() => adder.add(item)}>
             {state === "adding" ? <Loader2Icon className="animate-spin" /> : state === "added" ? <CheckIcon /> : <BookPlusIcon />}
-            {state === "adding" ? "Adding…" : state === "added" ? "In your library" : "Add to library"}
+            {state === "adding" ? t.card.adding : state === "added" ? t.card.inYourLibrary : t.card.addToLibrary}
           </Button>
         )}
 
@@ -127,7 +128,7 @@ export function ClassicDetailPanel({ id }: { id: string }) {
             rel="noreferrer"
             className="hover:text-foreground inline-flex items-center gap-0.5 underline"
           >
-            Source: {work.source.name}
+            {fmt(t.classic.source, { name: work.source.name })}
             <ExternalLinkIcon className="size-3" />
           </a>
         </p>

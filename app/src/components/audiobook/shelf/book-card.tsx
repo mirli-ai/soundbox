@@ -14,6 +14,9 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { count, useText } from "@/i18n/app";
+import { audiobookText } from "@/i18n/en/app/audiobook";
+import { fmt } from "@/i18n/format";
 import type { Project } from "@/lib/api";
 import { bookProgress, type BookSummary } from "@/lib/audiobook-api";
 import { formatDuration, formatRelative } from "@/lib/format";
@@ -35,6 +38,7 @@ export function BookCard({
   projects?: Project[];
   index?: number;
 }) {
+  const t = useText(audiobookText).card;
   const pct = bookProgress(book);
   return (
     <div
@@ -57,8 +61,7 @@ export function BookCard({
             <p className="truncate text-sm font-medium">{book.title}</p>
           </Link>
           <p className="text-muted-foreground truncate text-xs">
-            {book.author || "No author"} · {book.stats.chapters} chapter
-            {book.stats.chapters === 1 ? "" : "s"}
+            {book.author || t.noAuthor} · {count(t.chapters, book.stats.chapters)}
           </p>
         </div>
         <DropdownMenu>
@@ -66,7 +69,7 @@ export function BookCard({
             <Button
               variant="ghost"
               size="icon-xs"
-              aria-label={`More for ${book.title}`}
+              aria-label={fmt(t.moreFor, { title: book.title })}
               className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100"
             >
               <MoreHorizontalIcon />
@@ -75,16 +78,16 @@ export function BookCard({
           <DropdownMenuContent align="end">
             <DropdownMenuItem onSelect={() => onDuplicate(book)}>
               <CopyIcon />
-              Duplicate
+              {t.duplicate}
             </DropdownMenuItem>
             <DropdownMenuSub>
               <DropdownMenuSubTrigger>
                 <FolderIcon />
-                Move to project
+                {t.moveToProject}
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent className="w-48">
                 <DropdownMenuItem onSelect={() => onMove(book, null)}>
-                  <span className="flex-1">No project</span>
+                  <span className="flex-1">{t.noProject}</span>
                   {book.project_id === null && <CheckIcon />}
                 </DropdownMenuItem>
                 {projects.length > 0 && <DropdownMenuSeparator />}
@@ -99,7 +102,7 @@ export function BookCard({
             <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" onSelect={() => onDelete(book)}>
               <Trash2Icon />
-              Delete book
+              {t.deleteBook}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -111,15 +114,15 @@ export function BookCard({
           aria-valuenow={pct}
           aria-valuemin={0}
           aria-valuemax={100}
-          aria-label={`${book.title}: voiced`}
-          aria-valuetext={`${pct}% voiced`}
+          aria-label={fmt(t.progress, { title: book.title })}
+          aria-valuetext={fmt(t.voiced, { percent: pct })}
         >
           <div className="bg-primary h-full rounded-full" style={{ width: `${pct}%` }} />
         </div>
         <p className="text-muted-foreground flex justify-between text-[0.7rem] tabular-nums">
           <span>
-            {pct}% voiced
-            {book.stats.stale > 0 ? ` · ${book.stats.stale} stale` : ""}
+            {fmt(t.voiced, { percent: pct })}
+            {book.stats.stale > 0 ? ` · ${count(t.stale, book.stats.stale)}` : ""}
           </span>
           <span>
             {book.stats.duration_s > 0

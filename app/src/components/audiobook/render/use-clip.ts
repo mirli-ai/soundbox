@@ -7,6 +7,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { getText } from "@/i18n/app";
+import { audiobookText } from "@/i18n/en/app/audiobook";
 import { api, type Job } from "@/lib/api";
 import { usePlayerStore } from "@/lib/player-store";
 
@@ -61,7 +63,7 @@ export function useClipPlayer(): ClipPlayer {
         await el.play();
       } catch (e) {
         stop();
-        toast.error((e as Error).message || "Could not play this clip");
+        toast.error((e as Error).message || getText(audiobookText).clip.playFailed);
       }
     },
     [claim, stop],
@@ -92,7 +94,7 @@ export function useClipPlayer(): ClipPlayer {
             if (done.status === "done" && id) void start(key, id);
             else {
               stop();
-              if (done.status === "error") toast.error(done.error || "The read failed");
+              if (done.status === "error") toast.error(done.error || getText(audiobookText).clip.readFailed);
             }
           };
           if (j.status === "done" || j.status === "error" || j.status === "cancelled") return finish(j);
@@ -102,7 +104,7 @@ export function useClipPlayer(): ClipPlayer {
         })
         .catch((e: unknown) => {
           stop();
-          toast.error((e as Error).message || "Could not start the read");
+          toast.error((e as Error).message || getText(audiobookText).clip.startFailed);
         });
     },
     [active, ours, start, stop],

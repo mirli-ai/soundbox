@@ -119,11 +119,11 @@ export class RenderService {
 
   /* --------------------------------------------------------- one paragraph */
 
-  async chooseVoice(p: BookParagraph, bookId: string): Promise<VoiceChoice> {
+  async chooseVoice(p: BookParagraph, bookId: string | null): Promise<VoiceChoice> {
     const notes: string[] = [];
-    const book = this.book.getBook(bookId);
+    const book = bookId === null ? null : this.book.getBook(bookId);
     const character = p.character_id ? this.book.getCharacter(p.character_id) : null;
-    const voiceId = p.voice_id ?? this.book.voiceFor(bookId, p.character_id) ?? null;
+    const voiceId = p.voice_id ?? (bookId === null ? null : this.book.voiceFor(bookId, p.character_id)) ?? null;
     const voice = voiceId ? this.svc.getVoice(voiceId) : null;
     const models = await this.svc.listModels();
     const ready = models.filter((m) => m.task === "tts" && (m.status === "loaded" || m.status === "installed"));
@@ -145,9 +145,11 @@ export class RenderService {
     if (!ready.length) throw new ModelError("No text-to-speech model is installed. Download one from the Models page.");
     // Never fall back onto a model that may charge per render: that has to
     // be chosen, by the voice or the paragraph.
-    const free = ready.filter((m) => !m.metered);
+    // Nor, with no voice, onto one that only clones and has nothing to copy.
+    const free = ready.filter((m) => !m.metered && (voiceId !== null || !m.requires_voice_reference));
     if (!free.length) {
-      throw new ModelError("Only metered models are ready. Give this voice a model in Voice Lab, or pick one for the paragraph under Advanced.");
+      if (bookId === null) throw new ModelError("No model here can read this without a voice. Download one, such as Kokoro, from the Models page.");
+      throw new ModelError("Only metered models, or models that need a voice to copy, are ready. Give this voice a model in Voice Lab, or pick one for the paragraph under Advanced.");
     }
     return { model: (free.find((m) => m.status === "loaded") ?? free[0]!).id, voice_id: voiceId, source: "fallback", notes };
   }
@@ -214,7 +216,7 @@ export class RenderService {
         const t0 = performance.now();
         const seg = await this.svc.generateSegment(
           segmentId,
-          { model: choice.model, seed, load_options: {}, text: spokenText },
+          { model: choice.model, seed, load_options: {}, text: spokenText, use_dictionary: false },
           handle,
           parts,
         );

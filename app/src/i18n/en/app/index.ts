@@ -5,12 +5,16 @@
  */
 import { agentsText } from "./agents";
 import { assistantText } from "./assistant";
+import { audiobookText } from "./audiobook";
+import { audiobookEditorText } from "./audiobook-editor";
+import { audiobookFilesText } from "./audiobook-files";
 import { cloudSignupText } from "./cloud-signup";
 import { createText } from "./create";
 import { exportText } from "./export";
 import { failureText } from "./failure";
 import { libraryText } from "./library";
 import { licenseText } from "./license";
+import { listenText } from "./listen";
 import { loadingText } from "./loading";
 import { modelsText } from "./models";
 import { onboardingText } from "./onboarding";
@@ -28,12 +32,16 @@ import { voicesText } from "./voices";
 export const appAreas = [
   agentsText,
   assistantText,
+  audiobookText,
+  audiobookEditorText,
+  audiobookFilesText,
   cloudSignupText,
   createText,
   exportText,
   failureText,
   libraryText,
   licenseText,
+  listenText,
   loadingText,
   modelsText,
   onboardingText,

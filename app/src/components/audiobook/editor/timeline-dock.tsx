@@ -8,6 +8,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronDownIcon, ChevronUpIcon, GanttChartIcon } from "@/lib/icons";
 
 import { Button } from "@/components/ui/button";
+import { useText } from "@/i18n/app";
+import { audiobookEditorText } from "@/i18n/en/app/audiobook-editor";
 import { cn } from "@/lib/utils";
 
 // v2: the default went from 260 to 180, so the script gets the room. A new
@@ -37,6 +39,7 @@ function save(state: { open: boolean; height: number }) {
 }
 
 export function TimelineDock({ title, children, className }: { title: string; children: React.ReactNode; className?: string }) {
+  const t = useText(audiobookEditorText).dock;
   const [state, setState] = useState(load);
   const drag = useRef<{ y: number; height: number } | null>(null);
   const max = () => Math.max(MIN, Math.round(window.innerHeight * 0.55));
@@ -59,7 +62,7 @@ export function TimelineDock({ title, children, className }: { title: string; ch
 
   return (
     <section
-      aria-label="Chapter timeline"
+      aria-label={t.label}
       data-tour="ab-timeline"
       className={cn("bg-card ring-border/60 flex shrink-0 flex-col overflow-hidden rounded-xl ring-1", className)}
       style={state.open ? { height: Math.min(state.height, max()) } : undefined}
@@ -68,7 +71,7 @@ export function TimelineDock({ title, children, className }: { title: string; ch
         <div
           role="separator"
           aria-orientation="horizontal"
-          aria-label="Resize the timeline"
+          aria-label={t.resize}
           aria-valuemin={MIN}
           aria-valuemax={max()}
           aria-valuenow={state.height}
@@ -91,13 +94,13 @@ export function TimelineDock({ title, children, className }: { title: string; ch
       )}
       <div className="flex shrink-0 items-center gap-2 px-3 py-1">
         <GanttChartIcon className="text-muted-foreground size-4" />
-        <span className="text-sm font-medium">Timeline</span>
+        <span className="text-sm font-medium">{t.title}</span>
         <span className="text-muted-foreground truncate text-xs">{title}</span>
         <Button
           size="icon-xs"
           variant="ghost"
           className="ml-auto"
-          aria-label={state.open ? "Hide the timeline" : "Show the timeline"}
+          aria-label={state.open ? t.hide : t.show}
           aria-expanded={state.open}
           onClick={toggle}
         >
