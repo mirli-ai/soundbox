@@ -63,3 +63,14 @@ describe("listSounds sort ties", () => {
     expect([...page(0), ...page(2)]).toEqual(["new", "mid", "old"]);
   });
 });
+
+it("keeps sounds saved in the same instant in one order, page after page", () => {
+  const db = new Database(":memory:");
+  // Ids in no order, as real ones are, so only the order they came in can decide.
+  const ids = Array.from({ length: 25 }, (_, i) => `${(i * 7) % 25}-${i}`);
+  for (const id of ids) db.insertSound(sound(id, "Kick", 2, "2026-01-01T00:00:00Z"), `${id}.wav`);
+  for (const sort of ["newest", "oldest", "longest", "shortest", "name"] as const) {
+    const paged = [0, 10, 20].flatMap((offset) => db.listSounds({ sort, limit: 10, offset })[0].map((s) => s.id));
+    expect(paged, sort).toEqual(sort === "oldest" ? ids : [...ids].reverse());
+  }
+});
