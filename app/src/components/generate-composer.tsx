@@ -169,17 +169,23 @@ interface ComposerProps {
    * the Generate page use.
    */
   panel?: boolean;
+  /** Part of a page with its own keys, such as the studio: it doesn't take the
+   *  focus, and Ctrl+Enter isn't offered. */
+  embedded?: boolean;
+  /** The button's word, where a take does more than land in the library. */
+  submitLabel?: string;
   onCancel: () => void;
   /** Estimated wall time for this request, or null when we genuinely do not
    *  know. Never guessed — see `estimateDurationS` in the Generate route. */
   estimateS: number | null;
   estimateNote: string | null;
   /** For the project picker — same list `app-sidebar.tsx` shows. */
-  projects: Project[] | undefined;
+  projects?: Project[];
   /** The project the current session is filed in (or will be, once it
    *  exists), or null for "no project". */
-  projectId: string | null;
-  onChangeProject: (id: string | null) => void;
+  projectId?: string | null;
+  /** Omit to hide the picker, where a take already has a place to go. */
+  onChangeProject?: (id: string | null) => void;
   /** Saved voices this model can actually be driven with — already filtered
    *  by the session hook, since the builtin/clone rule is a backend constraint
    *  rather than a presentation choice. Empty for a non-tts model. */
@@ -212,6 +218,8 @@ interface ComposerProps {
 
 export function GenerateComposer({
   panel = false,
+  embedded = false,
+  submitLabel,
   settings,
   onChange,
   models,
@@ -225,7 +233,7 @@ export function GenerateComposer({
   estimateS,
   estimateNote,
   projects,
-  projectId,
+  projectId = null,
   onChangeProject,
   voices,
   voiceId,
@@ -309,7 +317,7 @@ export function GenerateComposer({
    *  the button and the row above it never disagree about what is going on.
    *  The button keeps a fixed width so none of these changes shifts the
    *  pills beside it. */
-  const verb = isTts ? t.speak : t.generate;
+  const verb = submitLabel ?? (isTts ? t.speak : t.generate);
   const stageLabel = (() => {
     if (!running) return verb;
     if (!job) return t.queued;
@@ -425,7 +433,7 @@ export function GenerateComposer({
     <div
       className={cn(
         panel
-          ? "relative flex min-h-full flex-col gap-3"
+          ? cn("relative flex flex-col gap-3", embedded ? "flex-1" : "min-h-full")
           : "bg-card ring-foreground/10 relative rounded-2xl p-2 shadow-lg ring-1 focus-within:ring-ring/40 transition-shadow",
       )}
     >
@@ -470,8 +478,8 @@ export function GenerateComposer({
                 : t.promptPlaceholder
           }
           rows={2}
-          autoFocus
-          aria-describedby={isSynth ? "synth-scope composer-hint" : "composer-hint"}
+          autoFocus={!embedded}
+          aria-describedby={[isSynth && "synth-scope", !embedded && "composer-hint"].filter(Boolean).join(" ") || undefined}
           className={cn(
             "max-h-44 min-h-[3.25rem] resize-none overflow-y-auto border-transparent bg-transparent px-2.5 pt-10 pb-2 text-base leading-relaxed shadow-none placeholder:text-muted-foreground focus-visible:border-transparent focus-visible:ring-0 dark:bg-transparent",
             enhance.enabled && !isTts && "pr-16",
@@ -737,7 +745,7 @@ export function GenerateComposer({
           )}
         >
         {/* ------------------------------------------------------ project */}
-        {(() => {
+        {onChangeProject && (() => {
           const project = projects?.find((p) => p.id === projectId);
           const label = project ? project.name : t.noProject;
           return (
@@ -1188,7 +1196,10 @@ export function GenerateComposer({
         <div
           className={cn(
             panel
-              ? "bg-background sticky bottom-0 z-10 mt-auto flex items-center gap-2 pt-2 pb-3 [&>button:last-child]:h-10 [&>button:last-child]:flex-1 [&>button:last-child]:justify-center [&>button:last-child]:text-sm"
+              ? cn(
+                  "sticky bottom-0 z-10 mt-auto flex items-center gap-2 pt-2 pb-3 [&>button:last-child]:h-10 [&>button:last-child]:flex-1 [&>button:last-child]:justify-center [&>button:last-child]:text-sm",
+                  embedded ? "bg-card" : "bg-background",
+                )
               : "flex shrink-0 items-center gap-2 pl-1",
           )}
         >
@@ -1337,11 +1348,13 @@ export function GenerateComposer({
         </div>
       )}
 
-      <p id="composer-hint" className="sr-only">
-        {isTts
-          ? t.speakHint
-          : t.generateHint}
-      </p>
+      {!embedded && (
+        <p id="composer-hint" className="sr-only">
+          {isTts
+            ? t.speakHint
+            : t.generateHint}
+        </p>
+      )}
     </div>
   );
 }
