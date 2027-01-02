@@ -1087,6 +1087,8 @@ export interface GenerateRequest {
   variations?: number;
   /** Make the take repeat with no audible seam. */
   loop?: boolean;
+  /** Exactly `duration_s` long. "start" begins on the first sound. */
+  fit?: "start";
   tags?: string[];
   /** Group this generation into an existing session. Omit and the server
    *  starts a new one titled from the prompt; the id comes back on the job's

@@ -71,6 +71,7 @@ model is loaded first, in the `loading` phase.
 | `cfg` | number | No | 0 to 30, and at most the model's `max_cfg`. Default: the model's |
 | `variations` | integer | No | 1 to 4 variations. Default 1 |
 | `loop` | boolean | No | Makes a seamless loop of about `duration_s`, which must be at least 2. Sets the sound's `loop_points`. Refused with `edit` or `separate`. Default false |
+| `fit` | string | No | `start` returns exactly `duration_s`, beginning on the first sound. Mirli renders up to 1.5 s more and cuts it with a short fade; if the sound is still shorter, silence follows it. Refused with `loop`, with `edit` and for speech models |
 | `tags` | string[] | No | Trimmed, lower-cased and de-duplicated; first 20 kept |
 | `lyrics` | string | No | Up to 4,000 characters, for models with `supports.lyrics` (ACE-Step) |
 | `track_name` | string | No | Up to 200 characters |
