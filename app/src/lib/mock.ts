@@ -1412,6 +1412,9 @@ let settings: Settings = {
   auto_update: false,
   setup: "full",
   setup_include_local: false,
+  wyoming_enabled: false,
+  wyoming_port: 10200,
+  wyoming_lan: false,
 };
 
 function mockUpdateStatus(): UpdateStatus {
@@ -4627,9 +4630,16 @@ export const mockApi: MirliApi = {
       skills_install: false,
       logs: false,
       setup_wizard: false,
+      wyoming: false,
       setup: "simple" as const,
       setup_locked: true,
     };
+  },
+
+  async getWyomingStatus() {
+    const on = settings.wyoming_enabled ?? false;
+    const host = settings.wyoming_lan ? "192.168.1.20" : "127.0.0.1";
+    return { enabled: on, listening: on, addresses: on ? [`${host}:${settings.wyoming_port}`] : [], error: null };
   },
 
   async getUpdateStatus() {

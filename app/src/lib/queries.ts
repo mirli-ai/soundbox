@@ -46,6 +46,7 @@ import {
   type GenerateRequest,
   type HealthStatus,
   type UpdateStatus,
+  type WyomingStatus,
   type Job,
   type JobRef,
   type CleanSettings,
@@ -92,6 +93,7 @@ import {
 export const qk = {
   health: ["health"] as const,
   update: ["update"] as const,
+  wyoming: (...settings: unknown[]) => ["wyoming", ...settings] as const,
   jobs: ["jobs"] as const,
   models: ["models"] as const,
   audiocppCatalog: ["audiocpp-catalog"] as const,
@@ -161,6 +163,16 @@ export function useHealth(): UseQueryResult<HealthStatus> {
  * does the asking on its own schedule, so this polls only its answer, and
  * rarely.
  */
+/** Asked again whenever a setting that moves the server changes. */
+export function useWyomingStatus(s: Settings): UseQueryResult<WyomingStatus> {
+  return useQuery({
+    queryKey: qk.wyoming(s.wyoming_enabled, s.wyoming_port, s.wyoming_lan),
+    queryFn: () => api.getWyomingStatus(),
+    enabled: Boolean(s.wyoming_enabled),
+    retry: false,
+  });
+}
+
 export function useUpdateStatus(): UseQueryResult<UpdateStatus> {
   return useQuery({
     queryKey: qk.update,

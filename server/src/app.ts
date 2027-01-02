@@ -74,6 +74,7 @@ import { registerSoundExport } from "./routes/sound-export.js";
 import { registerCalls } from "./routes/calls.js";
 import { envVar } from "./env.js";
 import { MirliService } from "./service.js";
+import { WyomingServer } from "./wyoming/server.js";
 
 declare module "fastify" {
   interface FastifyInstance {
@@ -269,11 +270,16 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
     },
   });
 
+  // Speech for Home Assistant, on its own port and off by default.
+  const wyoming = new WyomingServer(svc);
+  svc.onSettings.push(() => wyoming.sync());
+  app.get("/api/wyoming", async () => wyoming.status());
+
   registerAuth(app, guard);
   // After auth: refuse what this server has turned off (see capabilities.ts).
   registerCapabilityGuards(app, () => svc.capabilities);
   // MIRLI_IDLE_EXIT_MINUTES: exit when nobody has used it for that long.
-  registerIdleExit(app, { busy: () => svc.jobs.busy || sessions.size > 0 });
+  registerIdleExit(app, { busy: () => svc.jobs.busy || sessions.size > 0, usedAt: () => wyoming.usedAt });
   // Before the routes that are sockets.
   registerSockets(app);
   registerModels(app, svc);
@@ -429,6 +435,12 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
       `Mirli ${VERSION} ready — profile ${config.profile}, data dir ${config.paths.root}`,
     );
   });
+  // After Mirli has its own port, so Wyoming can never take it.
+  app.addHook("onListen", async () => {
+    const address = app.server.address();
+    if (address && typeof address === "object") wyoming.ownPort = address.port;
+    await wyoming.sync();
+  });
   app.addHook("onClose", async () => {
     clearInterval(idle);
     stopTrashPurge?.();
@@ -436,6 +448,7 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
     // MCP sessions first: their transports hold open streams, and a tool call
     // still in flight should end before the service it calls is torn down.
     await mcpEndpoint.close();
+    await wyoming.close();
     await svc.close();
   });
 

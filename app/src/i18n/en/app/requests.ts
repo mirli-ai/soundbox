@@ -90,8 +90,8 @@ export const requestsText = area("requests", {
   sampleFailed: "Could not load the sample {sample}",
   // A cloned voice without the words of its clips. {clips} is a list of numbers.
   transcriptNeeded:
-    "Fish Audio: “{name}” needs a Reference Transcript. Open Voice Lab → Edit voice and enter the exact words spoken in each reference clip.",
+    "Fish Audio: “{name}” needs a Reference Transcript. In Voice Lab, open Clips in the voice's ··· menu and enter the exact words spoken in each reference clip.",
   transcriptNeededFor:
-    "Fish Audio: “{name}” needs a Reference Transcript for clip(s) {clips}. Open Voice Lab → Edit voice and enter the exact words spoken in each reference clip.",
+    "Fish Audio: “{name}” needs a Reference Transcript for clip(s) {clips}. In Voice Lab, open Clips in the voice's ··· menu and enter the exact words spoken in each reference clip.",
   editTranscript: "Edit transcript in Voice Lab",
 });

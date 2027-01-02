@@ -19,6 +19,10 @@ const settings: TranslationOf<typeof settingsText> = {
       title: "提示词助手与图像",
       description: "可选的辅助模型，默认都关闭。",
     },
+    home: {
+      title: "Home Assistant",
+      description: "为 Home Assistant 和其他 Wyoming 客户端提供语音。默认关闭。",
+    },
     setup: {
       title: "使用方式",
       description: "音频在哪里生成：用这台电脑上的模型，或只用在别处运行的模型。",
@@ -131,6 +135,18 @@ const settings: TranslationOf<typeof settingsText> = {
       label: "互动背景",
       description: "背景会随指针和正在播放的内容而动。关闭后只会自行缓缓飘动。",
     },
+    wyoming: {
+      label: "Wyoming 服务器",
+      description: "文字转语音和语音转文字。没有密码：能连接到该端口的任何设备都可以使用。",
+    },
+    "wyoming-lan": {
+      label: "允许其他设备",
+      description: "网络中的任何设备，无需密码。关闭时仅限这台电脑。",
+    },
+    "wyoming-port": {
+      label: "端口",
+      description: "1024 到 65535。",
+    },
     "update-check": {
       label: "检查更新",
       description: "每天查询一次是否有新版本。",
@@ -181,6 +197,10 @@ const settings: TranslationOf<typeof settingsText> = {
     keyNotNeeded: "大多数本地服务器不需要",
     detected: "<name>{name}</name> 已在 <url>{url}</url> 运行。",
     useIt: "使用",
+  },
+
+  home: {
+    address: "地址",
   },
 
   sound: {

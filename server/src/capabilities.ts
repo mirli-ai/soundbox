@@ -45,6 +45,8 @@ export const CAPABILITY_KEYS = [
   "logs",
   /** The first-run setup dialog (which models to download). */
   "setup_wizard",
+  /** Open a port for Home Assistant, which has no password (wyoming/). */
+  "wyoming",
 ] as const;
 
 export type CapabilityKey = (typeof CAPABILITY_KEYS)[number];
@@ -77,6 +79,7 @@ const HOST_CAPABILITIES: readonly CapabilityKey[] = [
   "skills_install",
   "logs",
   "setup_wizard",
+  "wyoming",
 ];
 
 /**
@@ -84,6 +87,7 @@ const HOST_CAPABILITIES: readonly CapabilityKey[] = [
  * it: a path on the host, a local engine, or a URL the server would fetch.
  */
 const SETTINGS_NEEDING: Partial<Record<CapabilityKey, readonly string[]>> = {
+  wyoming: ["wyoming_enabled", "wyoming_port", "wyoming_lan"],
   filesystem: ["sounds_dir", "audiocpp_models_dir"],
   downloads: ["hf_token", "hf_endpoint"],
   local_models: ["audiocpp_mode", "enabled_audiocpp_models", "device", "llm_mode", "llm_model", "image_mode", "image_model"],
@@ -433,6 +437,7 @@ export const UNGUARDED_ROUTES: readonly string[] = [
   "GET /api/conversations/:conversation_id/entries",
   "POST /api/conversations/:conversation_id/entries",
   "GET /api/capabilities",
+  "GET /api/wyoming",
   "GET /api/jobs",
   "GET /api/jobs/:job_id",
   "POST /api/jobs/:job_id/cancel",

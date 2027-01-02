@@ -296,6 +296,8 @@ const shell: TranslationOf<typeof shellText> = {
       logs: "日志面板",
       timeline: "时间线",
       noSnap: "移动片段时不吸附",
+      video: "视频面板",
+      marker: "在播放头处添加标记",
     },
   },
 

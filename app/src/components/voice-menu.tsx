@@ -8,6 +8,10 @@
  */
 
 import { useRef } from "react";
+import { useText } from "@/i18n/app";
+import { sharedText } from "@/i18n/en/app/shared";
+import { voicesText } from "@/i18n/en/app/voices";
+import { fmt } from "@/i18n/format";
 import {
   AudioLinesIcon,
   DownloadIcon,
@@ -34,7 +38,10 @@ import { useDock, type DockIntent } from "@/lib/dock";
 import { useDeleteVoice, useExportVoice, useImageStatus, useVoiceArtwork } from "@/lib/queries";
 
 export function VoiceMenu({ voice, inPanel = false }: { voice: Voice; inPanel?: boolean }) {
-  const open = useDock((s) => s.open);
+  const s = useText(sharedText);
+  const text = useText(voicesText);
+  const t = text.menu;
+  const open = useDock((st) => st.open);
   const remove = useDeleteVoice();
   const exporter = useExportVoice();
   const drawing = useVoiceArtwork();
@@ -48,7 +55,7 @@ export function VoiceMenu({ voice, inPanel = false }: { voice: Voice; inPanel?: 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon-sm" aria-label={`More for ${voice.name}`}>
+        <Button variant="ghost" size="icon-sm" aria-label={fmt(t.moreFor, { name: voice.name })}>
           <MoreHorizontalIcon />
         </Button>
       </DropdownMenuTrigger>
@@ -65,28 +72,28 @@ export function VoiceMenu({ voice, inPanel = false }: { voice: Voice; inPanel?: 
         {!inPanel && (
           <DropdownMenuItem onSelect={() => open({ kind: "voice", id: voice.id })}>
             <MicIcon />
-            Try it
+            {text.tryIt}
           </DropdownMenuItem>
         )}
         <DropdownMenuItem onSelect={() => (after.current = "rename")}>
           <PencilIcon />
-          Rename
+          {s.rename}
         </DropdownMenuItem>
         {clone && (
           <DropdownMenuItem onSelect={() => (after.current = "model")}>
             <Settings2Icon />
-            Model
+            {text.model}
           </DropdownMenuItem>
         )}
         {clone && (
           <DropdownMenuItem onSelect={() => (after.current = "clips")}>
             <AudioLinesIcon />
-            Clips
+            {t.clips}
           </DropdownMenuItem>
         )}
         <DropdownMenuItem onSelect={() => (after.current = "history")}>
           <HistoryIcon />
-          History{voice.read_count ? ` (${voice.read_count})` : ""}
+          {voice.read_count ? fmt(t.historyCount, { count: voice.read_count }) : t.history}
         </DropdownMenuItem>
         {/* Only offered when artwork is configured: a button that always
             fails is worse than none. The avatar is drawn from the notes. */}
@@ -97,13 +104,13 @@ export function VoiceMenu({ voice, inPanel = false }: { voice: Voice; inPanel?: 
             ) : (
               <ImageIcon />
             )}
-            {voice.artwork ? "Redraw avatar" : "Draw avatar"}
+            {voice.artwork ? t.redrawAvatar : t.drawAvatar}
           </DropdownMenuItem>
         )}
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => exporter.mutate(voice)}>
           <DownloadIcon />
-          Export voice file
+          {t.export}
         </DropdownMenuItem>
         <DropdownMenuItem
           variant="destructive"
@@ -111,13 +118,13 @@ export function VoiceMenu({ voice, inPanel = false }: { voice: Voice; inPanel?: 
             remove(voice, {
               description:
                 clone
-                  ? "Its reference clip goes too. Sounds already read in it stay."
-                  : "The model keeps the built-in voice itself.",
+                  ? t.cloneDeleted
+                  : t.builtinDeleted,
             })
           }
         >
           <Trash2Icon />
-          Delete
+          {s.delete}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
