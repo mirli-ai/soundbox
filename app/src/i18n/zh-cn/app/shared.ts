@@ -16,6 +16,7 @@ const shared: TranslationOf<typeof sharedText> = {
   tryAgain: "重试",
   unknownError: "未知错误",
   justNow: "刚刚",
+  progress: "进度",
   empty: "空",
   clickToEdit: "点击编辑",
   notifications: "通知",

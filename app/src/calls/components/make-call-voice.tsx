@@ -147,9 +147,9 @@ export function MakeCallVoice({ name, onMade }: { name: string; onMade: (voiceId
           ) : (
             <div className="grid gap-4">
               <div className="grid gap-1.5">
-                <Label>Preset voice</Label>
+                <Label htmlFor="cv-preset">Preset voice</Label>
                 <Select value={preset?.id ?? ""} onValueChange={setPresetId} disabled={busy}>
-                  <SelectTrigger data-testid="preset-voice"><SelectValue /></SelectTrigger>
+                  <SelectTrigger id="cv-preset" data-testid="preset-voice"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {presets.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
                   </SelectContent>

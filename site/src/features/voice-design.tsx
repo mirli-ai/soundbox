@@ -12,7 +12,7 @@ import { assetUrl } from "@/lib/asset-url";
 import { ClipRows, FeaturePage, type ClipRow } from "./page";
 
 /** What was typed, and the line the voice reads. */
-const VOICES: ClipRow[] = [
+const VOICES: ClipRow[] = ([
   {
     id: "keeper",
     title: "An old lighthouse keeper, low and gravelly, unhurried",
@@ -43,7 +43,7 @@ const VOICES: ClipRow[] = [
     detail: "Cabin pressure is stable. Outer door will open in ten seconds. Please hold the rail.",
     durationS: 6.83,
   },
-];
+] satisfies ClipRow[]).map((row) => ({ ...row, titleLang: "en" }));
 
 const HOST = {
   description: "A warm middle-aged man hosting a late night radio show, close to the microphone",
@@ -68,6 +68,8 @@ export function VoiceDesignPage() {
       tile: null,
       durationS: row.durationS,
     })),
+    undefined,
+    { advance: false },
   );
 
   return (
@@ -84,7 +86,9 @@ export function VoiceDesignPage() {
       <h2 className="text-xl font-semibold">{t.demo}</h2>
       <ClipRows audio={audio} rows={VOICES} />
       <h2 className="mt-10 text-xl font-semibold">{t.takes}</h2>
-      <p className="text-muted-foreground mt-2">{HOST.description}</p>
+      <p className="text-muted-foreground mt-2">
+        <bdi lang="en">{HOST.description}</bdi>
+      </p>
       <ClipRows audio={audio} rows={takes} />
       <p className="text-muted-foreground mt-4 text-sm">{t.note}</p>
     </FeaturePage>

@@ -23,6 +23,13 @@ export interface Layer {
   loop?: { start: number; end: number };
 }
 
+/** iOS silences Web Audio with the ring switch unless the page says it plays
+ *  media, as an `<audio>` element does. Safari only. */
+function playAsMedia() {
+  const session = (navigator as { audioSession?: { type: string } }).audioSession;
+  if (session) session.type = "playback";
+}
+
 /** Long enough to hide the switch, short enough to feel instant. */
 const FADE_S = 0.02;
 
@@ -46,6 +53,8 @@ export function useLayers(title: string, layers: Layer[], gains: Record<string, 
   const offset = useRef(0);
   const dragging = useRef(false);
   const run = useRef(0);
+  /** Asked to play, whether or not the files have arrived. */
+  const wanted = useRef(false);
   const [playing, setPlaying] = useState(false);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -76,6 +85,7 @@ export function useLayers(title: string, layers: Layer[], gains: Record<string, 
 
   const pause = useCallback(() => {
     run.current++;
+    wanted.current = false;
     offset.current = elapsed();
     halt();
     setPlaying(false);
@@ -104,6 +114,7 @@ export function useLayers(title: string, layers: Layer[], gains: Record<string, 
         } else if (layer.id === now.current.clock) {
           source.onended = () => {
             halt();
+            wanted.current = false;
             offset.current = 0;
             setTime(0);
             setPlaying(false);
@@ -122,14 +133,16 @@ export function useLayers(title: string, layers: Layer[], gains: Record<string, 
     if (sounding !== pause) sounding?.();
     sounding = pause;
     const mine = ++run.current;
+    wanted.current = true;
     setFailed(false);
     try {
       const c = (ctx.current ??= new AudioContext());
+      playAsMedia();
       void c.resume();
-      const wanted = now.current.layers.filter((l) => !loaded.current.has(l.url));
-      if (wanted.length) setLoading(true);
+      const missing = now.current.layers.filter((l) => !loaded.current.has(l.url));
+      if (missing.length) setLoading(true);
       await Promise.all(
-        wanted.map(async (l) => {
+        missing.map(async (l) => {
           const res = await fetch(l.url);
           if (!res.ok) throw new Error(String(res.status));
           loaded.current.set(l.url, await c.decodeAudioData(await res.arrayBuffer()));
@@ -141,6 +154,7 @@ export function useLayers(title: string, layers: Layer[], gains: Record<string, 
       setPlaying(true);
     } catch {
       if (mine !== run.current) return;
+      wanted.current = false;
       setLoading(false);
       setFailed(true);
     }
@@ -177,8 +191,9 @@ export function useLayers(title: string, layers: Layer[], gains: Record<string, 
   useEffect(() => {
     if (shown.current === key) return;
     shown.current = key;
-    const again = live.current.size > 0;
+    const again = wanted.current;
     pause();
+    setFailed(false);
     offset.current = 0;
     setTime(0);
     if (again) void play();

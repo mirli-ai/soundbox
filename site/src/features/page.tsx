@@ -53,15 +53,18 @@ export function FeaturePage({
   children: ReactNode;
 }) {
   const t = useMessages().features.shared;
+  const unreleased = UNRELEASED.has(path);
   const page = (
     <main id="main" className="mx-auto max-w-3xl px-5 py-14 md:py-20">
       <SeoHead
         title={copy.seo.title}
-        description={copy.seo.description}
+        // Search results and llms.txt show this without the label on the page,
+        // so it says so too. The answers wait for the release.
+        description={unreleased ? `${t.next}: ${copy.seo.description}` : copy.seo.description}
         path={path}
-        jsonLd={[breadcrumbJsonLd([{ name: copy.title, path }]), faqJsonLd(copy.questions)]}
+        jsonLd={[breadcrumbJsonLd([{ name: copy.title, path }]), ...(unreleased ? [] : [faqJsonLd(copy.questions)])]}
       />
-      {UNRELEASED.has(path) ? (
+      {unreleased ? (
         <Badge variant="outline" className="mb-4">
           {t.next}
         </Badge>
@@ -86,7 +89,7 @@ export function FeaturePage({
             <Link to={docs}>{t.guide}</Link>
           </Button>
         </div>
-        {UNRELEASED.has(path) ? <p className="text-muted-foreground mt-3 text-sm">{t.notYet}</p> : null}
+        {unreleased ? <p className="text-muted-foreground mt-3 text-sm">{t.notYet}</p> : null}
       </section>
 
       <section aria-labelledby="questions" className="mt-14">
@@ -122,11 +125,14 @@ export function LayerTransport({ audio, label, className }: { audio: Layers; lab
     <div className={className}>
       <div className="flex items-center gap-3">
         <SitePlayButton size="icon-lg" playing={audio.playing} onClick={() => audio.toggle(label)} label={label} />
-        <span className="readout text-muted-foreground w-9 text-end tabular-nums">{clock(audio.time)}</span>
-        <SiteScrubber audio={audio} className="min-w-0 flex-1" />
-        <span className="readout text-muted-foreground w-9 tabular-nums">
-          {audio.duration ? clock(audio.duration) : "–:––"}
-        </span>
+        {/* Time runs left to right in every language, as the timeline draws it. */}
+        <div dir="ltr" className="flex min-w-0 flex-1 items-center gap-3">
+          <span className="readout text-muted-foreground w-9 text-end tabular-nums">{clock(audio.time)}</span>
+          <SiteScrubber audio={audio} className="min-w-0 flex-1" />
+          <span className="readout text-muted-foreground w-9 tabular-nums">
+            {audio.duration ? clock(audio.duration) : "–:––"}
+          </span>
+        </div>
       </div>
       <p className="text-muted-foreground mt-2 min-h-5 text-sm" role="status">
         {audio.failed ? t.failed : audio.loading ? t.loading : ""}
@@ -138,6 +144,8 @@ export function LayerTransport({ audio, label, className }: { audio: Layers; lab
 export interface ClipRow {
   id: string;
   title: string;
+  /** The title's language, where it is not the page's. */
+  titleLang?: string;
   detail: string;
   durationS: number;
 }
@@ -157,7 +165,7 @@ export function ClipRows({ audio, rows }: { audio: SiteAudio; rows: ClipRow[] })
             <SitePlayButton playing={current && audio.playing} onClick={() => audio.toggle(row.id)} label={row.title} />
             <div className="min-w-0 flex-1">
               <p className="font-semibold text-pretty">
-                <bdi>{row.title}</bdi>
+                <bdi lang={row.titleLang}>{row.title}</bdi>
               </p>
               <p className="text-muted-foreground mt-0.5 text-sm">
                 <bdi lang="en">{row.detail}</bdi>

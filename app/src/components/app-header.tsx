@@ -22,7 +22,7 @@ import { useText } from "@/i18n/app";
 import { sharedText } from "@/i18n/en/app/shared";
 import { shellText, type PageKey } from "@/i18n/en/app/shell";
 
-const TITLES: Record<string, PageKey> = {
+export const TITLES: Record<string, PageKey> = {
   "/dashboard": "home",
   "/agents": "agents",
   "/console": "console",

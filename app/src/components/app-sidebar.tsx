@@ -771,6 +771,8 @@ export function AppSidebar({ siteHome, privacy }: { siteHome?: string; privacy?:
       <Sidebar
         collapsible={hidesSidebar(pathname) ? "offcanvas" : "icon"}
         variant="inset"
+        role="navigation"
+        aria-label={t.header.mainNav}
         className={cn(
           "pr-2.5",
           // Peeking: on screen, over the page rather than beside it, so it
