@@ -75,7 +75,7 @@ const home: Messages["home"] = {
       gpu: {
         question: "Preciso de uma GPU?",
         answer:
-          "8 GB de VRAM bastam para os modelos verificados, e o MiniMax Music 3 pede cerca de 10 GB. Sem GPU dedicada ele também funciona, só que devagar: um clipe que leva segundos na GPU leva minutos na CPU.",
+          "8 GB de VRAM bastam para o ACE-Step 1.5 Turbo, e o MiniMax Music 3 pede cerca de 10 GB. Sem GPU dedicada ele também funciona, só que devagar: um clipe que leva segundos na GPU leva minutos na CPU.",
       },
       offline: {
         question: "Funciona offline?",
