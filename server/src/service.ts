@@ -1061,7 +1061,7 @@ export class MirliService {
           { trim: loop || fitted ? false : settings.trim_silence, normalizeLufs: settings.normalize_lufs },
           loop
             ? { retryReasons, raw: generated.audio, warnings: seamWarnings(loop.seam) }
-            : { retryReasons, ...(fitted ? { raw: generated.audio } : {}) },
+            : { retryReasons }, // a fitted take is checked as cut: what came off isn't heard
         );
         const { durationS, peaks, channels, qa: report } = written;
         const sizeBytes = loop
