@@ -22,6 +22,8 @@ to follow [Semantic Versioning](https://semver.org/).
 - Reading and writing WAV files is hundreds of times faster, so mastering, exports, mixes, loops and repairs of long sounds finish much sooner. The audio is unchanged.
 - Added flag-controlled Google AdSense placements to sound effect collections, featured effects and the empty stereo splitter.
 - Mirli Web's stereo splitter now supports drag and drop and explains the center and side tracks before splitting.
+- The website's sound effect collections and library groups say "free" in their page titles.
+- The sound effects maker page opens Mirli Web, with no sign-up, and compares it with the desktop app. The game sound effects page adds a ten-sound starter list and steps for Godot, Unity and Roblox. The game pages say that Stability AI asks commercial users to register.
 
 - Removed the breadcrumb row from public website pages.
 
@@ -43,6 +45,7 @@ to follow [Semantic Versioning](https://semver.org/).
 - Voices have tags and attributes (gender, age, accent, language and use case). Filter by them in the Voice Lab, every voice picker and `mirli.list_voices`.
 - **Clean up speech.** Take background noise, mains hum and room echo out of a recording, from **Clean up speech…** in a sound's menu. The result is a new sound, ready to make a voice from. Also `POST /api/sounds/<SOUND_ID>/clean` and `mirli.clean_speech`.
 - Search the Kokoro voices on the website by name, language, accent or gender, and filter the list. A filtered list has its own link.
+- A website page that compares Mirli's sound effects with ElevenLabs' free plan, at `/alternatives/elevenlabs-sound-effects/`.
 - The website has pages for describing a voice and for seamless loops, each with real takes to play, in all 13 languages.
 - The website has pages for mastering a song and mixing its stems. Switch masters while the song plays, or turn the vocals down.
 - The website has a page for exporting sounds to Godot, Unity, Unreal, the web and mobile, with packs to download. The speech API page shows how to point an app written for ElevenLabs at Mirli.

@@ -4,6 +4,7 @@
  */
 export const LANDER_PATHS = [
   "alternatives/elevenlabs",
+  "alternatives/elevenlabs-sound-effects",
   "alternatives/suno",
   "make/sound-effects",
   "make/game-audio",
