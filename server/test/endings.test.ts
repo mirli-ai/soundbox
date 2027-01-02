@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { frameCount, readWav } from "../src/audio/dsp.js";
-import { beforeEnding, endingRenderSeconds, fitEnding, promptTempo } from "../src/audio/ending.js";
+import { endingRenderSeconds, fitEnding, promptTempo } from "../src/audio/ending.js";
 import { buildApp } from "../src/app.js";
 import { Config } from "../src/config.js";
 import type { JobHandle } from "../src/jobs.js";
@@ -98,27 +98,16 @@ describe("fitEnding", () => {
   });
 });
 
-describe("a take with more to come", () => {
+it("leaves out what a model starts after its ending", () => {
   /** Levels per second, as a tone. */
   const levels = (db: number[]) => [
     Float32Array.from({ length: db.length * SR }, (_, i) => 10 ** (db[Math.floor(i / SR)]! / 20) * Math.sin(i / 20)),
   ];
-  const loud = (n: number) => Array<number>(n).fill(-18);
-  it("goes on from before the model wound down", () => {
-    const early = levels([...loud(42), ...Array<number>(18).fill(-33)]);
-    expect(beforeEnding(early, SR, 54)).toBe(40);
-    expect(beforeEnding(levels(loud(60)), SR, 54)).toBe(54);
-    // A quiet passage inside the music is no ending.
-    expect(beforeEnding(levels([...loud(18), -31, -31, -30, -35, ...loud(38)]), SR, 54)).toBe(54);
-    expect(beforeEnding(levels([...loud(31), ...Array<number>(29).fill(-60)]), SR, 40)).toBe(29);
-  });
-  it("leaves out what a model starts after its ending", () => {
-    const fitted = fitEnding(levels([...loud(24), -35, -70, -70, -30, -25]), SR, 20);
-    expect(lastSound(fitted)).toBeGreaterThan(19.5);
-    // The quiet end of the music, not the two seconds after the gap.
-    const rmsOf = (from: number) => Math.sqrt(fitted[0]!.subarray(from * SR, (from + 1) * SR).reduce((a, v) => a + v * v, 0) / SR);
-    expect(rmsOf(17)).toBeGreaterThan(0.07);
-  });
+  const fitted = fitEnding(levels([...Array<number>(24).fill(-18), -35, -70, -70, -30, -25]), SR, 20);
+  expect(lastSound(fitted)).toBeGreaterThan(19.5);
+  // The quiet end of the music, not the two seconds after the gap.
+  const rmsOf = (from: number) => Math.sqrt(fitted[0]!.subarray(from * SR, (from + 1) * SR).reduce((a, v) => a + v * v, 0) / SR);
+  expect(rmsOf(17)).toBeGreaterThan(0.07);
 });
 
 it("reads a tempo from a prompt", () => {
@@ -139,7 +128,7 @@ describe("generating with an ending", () => {
   let app: ReturnType<typeof buildApp>;
   let svc: MirliService;
   const handle = { phase: vi.fn(), progress: vi.fn(), checkCancelled: vi.fn() } as unknown as JobHandle;
-  const asked: { seconds: number; source: number | null }[] = [];
+  const asked: number[] = [];
 
   beforeAll(async () => {
     dataDir = await mkdtemp(join(tmpdir(), "mirli-ending-"));
@@ -151,7 +140,7 @@ describe("generating with an ending", () => {
     await app.close();
     await rm(dataDir, { recursive: true, force: true });
   });
-  function stub(extend = false, category = "music") {
+  function stub(category = "music", extend = false) {
     asked.length = 0;
     vi.spyOn(svc.models, "get").mockReturnValue({
       loaded: true,
@@ -159,8 +148,8 @@ describe("generating with an ending", () => {
         name: "Stub", task: "gen", category, family: "stub", sample_rate: SR, max_duration_s: 30,
         supports: { extend },
       }),
-      generate: async (_p: string, d: number, o: { edit?: { sourceDurationS: number } | null }) => {
-        asked.push({ seconds: d, source: o.edit?.sourceDurationS ?? null });
+      generate: async (_p: string, d: number) => {
+        asked.push(d);
         return { audio: [take(d, d - 2)[0]!], sampleRate: SR };
       },
     } as never);
@@ -177,27 +166,18 @@ describe("generating with an ending", () => {
   it("returns exactly the length asked for", async () => {
     stub();
     const sound = await run(12.34);
-    expect(asked[0]!.seconds).toBeGreaterThan(14);
+    expect(asked[0]!).toBeGreaterThan(14);
     expect(sound.duration_s).toBeCloseTo(12.34, 2);
     expect(lastSound(readWav(svc.absolutePath(sound.id)!).audio)).toBeGreaterThan(11.9);
   });
 
-  it("goes past the maximum in passes, on a model that extends", async () => {
-    stub(true);
-    const sound = await run(70);
-    expect(asked[0]).toEqual({ seconds: 30, source: null });
-    expect(asked.length).toBeGreaterThan(2);
-    expect(asked.slice(1).every((a) => a.source !== null && a.seconds <= 30)).toBe(true);
-    expect(sound.duration_s).toBeCloseTo(70, 2);
-  });
-
   it("refuses what it cannot do", async () => {
-    stub();
+    stub("music", true);
     const post = (extra: object) =>
       app.inject({ method: "POST", url: "/api/generate", payload: { model: "stub", prompt: "x", duration_s: 5, fit: "end", ...extra } });
     expect((await post({ loop: true })).json().detail).toMatch(/cannot be combined with Loop/);
     expect((await post({ duration_s: 70 })).json().detail).toMatch(/at most 30s/);
-    stub(false, "sfx");
+    stub("sfx");
     expect((await post({})).json().detail).toMatch(/isn't a music model/);
   });
 });

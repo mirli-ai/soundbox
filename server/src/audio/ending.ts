@@ -26,11 +26,6 @@ const SHORT_ENDED_DB = 12;
 const TAIL_S = 0.3;
 /** Quiet for this long and then not: that's something new. */
 const NEW_START_S = 0.8;
-/** Cut this long before the music winds down. Cut where a phrase ends, the next
- *  pass began with a second and a half of silence. */
-const MID_PHRASE_S = 2;
-/** A second of music this far under the usual level is winding down. */
-const WOUND_DOWN_DB = 8;
 /** Rendered on top of what was asked: the earliest stop measured, and a bit.
  *  It was as early in short takes as in long ones. */
 const SPARE_S = 7;
@@ -66,19 +61,6 @@ function blockLevels(audio: Audio, block: number): number[] {
   return levels;
 }
 const median = (of: number[]): number => [...of].sort((a, b) => a - b)[Math.floor(of.length / 2)] ?? -120;
-
-/**
- * Where to go on from in a take that is to be made longer: before the model
- * winds down, so the next pass doesn't carry on from a fade. In one measured
- * take that began 18 seconds before its end. No later than `latest` seconds,
- * and never in the first half.
- */
-export function beforeEnding(audio: Audio, sampleRate: number, latest: number): number {
-  const levels = blockLevels(audio, sampleRate); // a second each: music has gaps
-  const body = median(levels);
-  const last = levels.slice(0, Math.floor(latest)).findLastIndex((db) => db > body - WOUND_DOWN_DB) + 1;
-  return last >= latest - 1 ? latest : Math.max(last - MID_PHRASE_S, latest / 2);
-}
 
 /** Exactly `seconds` of `audio`, ending where the music does. */
 export function fitEnding(audio: Audio, sampleRate: number, seconds: number, bpm: number | null = null): Audio {

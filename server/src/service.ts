@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve, extname } from "node:path";
 
 import * as dsp from "./audio/dsp.js";
-import { beforeEnding, endingRenderSeconds, fitEnding, promptTempo } from "./audio/ending.js";
+import { endingRenderSeconds, fitEnding, promptTempo } from "./audio/ending.js";
 import { MIN_LOOP_S, loopRenderSeconds, makeLoop, repeatLoop, seamWarnings } from "./audio/loop.js";
 import * as qa from "./audio/qa.js";
 import { setWavLoop, wavFrames } from "./audio/smpl.js";
@@ -23,7 +23,7 @@ import { runMusicMaster } from "./audio/music-master-worker.js";
 import { runClean } from "./audio/clean-worker.js";
 import { NoiseRemover } from "./audio/noise-remover.js";
 import { fitRenderSeconds, fitStart } from "./audio/fitStart.js";
-import { EXTEND_MARGIN_S, extendWindowed as extendInPasses } from "./audio/extendWindowed.js";
+import { extendWindowed as extendInPasses } from "./audio/extendWindowed.js";
 import * as reference from "./audio/reference.js";
 import {
   VERSION,
@@ -824,9 +824,7 @@ export class MirliService {
     const info = model.describe();
     // An extend past the maximum is not refused: runGenerate renders it as a
     // series of windowed passes (see `extendWindowed`).
-    // So is a fitted ending, on a model that can extend.
-    const passes = request.edit === "extend" || (request.fit === "end" && info.supports.extend);
-    if (request.duration_s > info.max_duration_s && !passes) {
+    if (request.duration_s > info.max_duration_s && request.edit !== "extend") {
       throw new ModelError(
         `${info.name} generates at most ${g(info.max_duration_s)}s; ` +
           `${g(request.duration_s)}s was requested.`,
@@ -988,10 +986,8 @@ export class MirliService {
       : req.fit === "start"
         ? fitRenderSeconds(req.duration_s, info.max_duration_s)
         : req.fit === "end"
-          ? endingRenderSeconds(req.duration_s, info.supports.extend ? Infinity : info.max_duration_s)
+          ? endingRenderSeconds(req.duration_s, info.max_duration_s)
           : req.duration_s;
-    /** More than one pass: render up to the maximum, then extend that. */
-    const long = req.fit === "end" && renderS > info.max_duration_s;
     try {
       for (let i = 0; i < n; i++) {
         handle.checkCancelled();
@@ -1010,8 +1006,9 @@ export class MirliService {
             // A target the model cannot reach in one render is assembled from
             // several windowed passes. Everything downstream — writing the file,
             // the peaks, the Sound row — is the same either way.
-            if (windowed) return await this.extendWindowed(model, info, req, windowed, seed, handle);
-            const take = await model.generate(req.prompt, Math.min(renderS, info.max_duration_s), {
+            return windowed
+              ? await this.extendWindowed(model, info, req, windowed, seed, handle)
+              : await model.generate(req.prompt, renderS, {
                   negativePrompt: req.negative_prompt,
                   seed,
                   steps: req.steps,
@@ -1019,15 +1016,8 @@ export class MirliService {
                   lyrics: info.supports.lyrics ? req.lyrics : null,
                   trackName: info.supports.lyrics ? req.track_name : null,
                   edit: editSpec,
-                  // Each pass after this one has its own share of the bar.
-                  progress: reporter(handle, base, long ? span * 0.3 : span, label),
+                  progress: reporter(handle, base, span, label),
                 });
-            if (!long) return take;
-            // The ending written at the maximum is not the one wanted.
-            const keepS = beforeEnding(take.audio, take.sampleRate, info.max_duration_s - EXTEND_MARGIN_S);
-            const keep = Math.round(keepS * take.sampleRate);
-            const first = { audio: take.audio.map((ch) => ch.slice(0, keep)), sampleRate: take.sampleRate };
-            return await this.extendWindowed(model, info, { ...req, duration_s: renderS }, first, seed, handle, { from: base + span * 0.3, span: span * 0.6 });
           } catch (exc) {
             if (exc instanceof ModelError || exc instanceof CancelledJob) throw exc;
             // Deviation: the Python ran the exception through
@@ -1942,8 +1932,6 @@ export class MirliService {
     source: { audio: dsp.Audio; sampleRate: number },
     seed: number | null,
     handle: JobHandle,
-    /** Its part of the progress bar. */
-    bar: { from: number; span: number } = { from: 0.3, span: 0.6 },
   ): Promise<{ audio: dsp.Audio; sampleRate: number }> {
     const rate = info.sample_rate;
     // Everything below works at the model's rate; the caller resamples the
@@ -1962,7 +1950,7 @@ export class MirliService {
         handle.checkCancelled();
         const label = `Extending — pass ${pass + 1} of ${passes}`;
         handle.phase("generating", label);
-        handle.progress(bar.from + (pass / passes) * bar.span, label);
+        handle.progress(0.3 + (pass / passes) * 0.6, label);
 
         // The tail, written where the CLI can read it. A fresh directory per
         // pass rather than one file rewritten, so a crashed pass cannot leave
@@ -1993,7 +1981,6 @@ export class MirliService {
         }
       },
       req.edit_options?.extend_window_s,
-      req.fit === "end" ? (result, latest) => beforeEnding(result, rate, latest) : undefined,
     );
     return { audio, sampleRate: rate };
   }

@@ -59,7 +59,7 @@ import { BlockerNote } from "@/components/blocker-note";
 import type { ComposerBlocker } from "@/lib/composer-blocker";
 import type { Model, Project } from "@/lib/api";
 import { formatDuration } from "@/lib/format";
-import { FIT_MIN_S, type Span, canFit, longestFit } from "@/lib/fit-region";
+import { FIT_MIN_S, type Span, canFit } from "@/lib/fit-region";
 import { MAX_EXTEND_TOTAL_S, preferredModel } from "@/lib/session-store";
 import type { ComposerSettings } from "@/lib/session-store";
 import { appIntl, useText } from "@/i18n/app";
@@ -278,7 +278,7 @@ export function MusicRequestForm({
   // length (the server refuses anything at or below it).
   const durationMin = edit === "extend" && source ? Math.min(Math.ceil(source.duration_s) + 1, durationMax) : 1;
   const regionS = fit?.region ? fit.region.end - fit.region.start : 0;
-  const fitMax = longestFit(model);
+  const fitMax = model?.max_duration_s ?? 0;
   const fitting = canFit(settings, model, fit?.region ?? null) && Boolean(fit?.on);
   const [advancedOpen, setAdvancedOpen] = useState(false);
 

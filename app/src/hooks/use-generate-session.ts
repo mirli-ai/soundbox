@@ -718,9 +718,7 @@ export function useGenerateSession({ hotkey = true, kind }: GenerateSessionOptio
         negativePrompt: r.negative_prompt ?? "",
         lyrics: r.lyrics ?? "",
         trackName: r.track_name ?? "",
-        // Fitted music can be longer than one render. Reused, it is a new
-        // prompt with the longest length there is.
-        duration: r.fit === "end" ? Math.min(r.duration_s, models?.find((m) => m.id === r.model)?.max_duration_s ?? r.duration_s) : r.duration_s,
+        duration: r.duration_s,
         seed: r.seed ?? null,
         seedLocked: r.seed !== null && r.seed !== undefined,
         steps: r.steps ?? null,
