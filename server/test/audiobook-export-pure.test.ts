@@ -171,6 +171,11 @@ describe("timings and captions", () => {
     expect(t[1]).toMatchObject({ start_s: 3.25, end_s: 11.25, character_id: "c1" });
   });
 
+  it("leaves out a paragraph with no words", () => {
+    const quiet = ["[pause 2s]", "[laugh]"].map((text, i) => ({ ...paragraphs[0]!, id: `q${i}`, text }));
+    expect(paragraphTimings([...quiet, paragraphs[0]!]).map((x) => x.segment_id)).toEqual(["p1"]);
+  });
+
   it("splits paragraphs into short cues covering their time", () => {
     const t = paragraphTimings(paragraphs);
     const c = cues(t);
