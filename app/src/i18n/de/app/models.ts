@@ -31,10 +31,6 @@ const models: TranslationOf<typeof modelsText> = {
 
   page: {
     title: "Modelle",
-    introLocal:
-      "Die Open-Weight-Modelle, die deine Sounds erzeugen. Es liegt immer nur eines im VRAM, ein anderes zu laden entlädt es.",
-    introRemote:
-      "Modelle, die woanders laufen: Jeder Render wird dorthin geschickt, es gibt also nichts herunterzuladen.",
     loadFailed: "Modelle konnten nicht geladen werden",
     emptyLocal: "Das Backend hat keine Modelle gemeldet.",
     emptyEndpoints:
@@ -97,8 +93,7 @@ const models: TranslationOf<typeof modelsText> = {
 
   packs: {
     title: "Pakete",
-    intro:
-      "Je ein Modell für Soundeffekte, Musik und Stimme, passend zu diesem Rechner. Nur mit Lizenzen für kommerzielle Nutzung, alle anderen stehen in der Liste unten.",
+    intro: "SFX, Musik und Stimme · kommerziell nutzbar",
     hide: "Pakete ausblenden",
     show: "Pakete anzeigen",
     tiers: {

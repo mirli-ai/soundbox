@@ -3,8 +3,6 @@ import type { TranslationOf } from "../../messages";
 
 const agents: TranslationOf<typeof agentsText> = {
   title: "Agenten",
-  intro:
-    "Mirli ist dafür gebaut, von KI-Agenten über MCP gesteuert zu werden, nicht nur über diese App. Diese Seite ist die Leitstelle dafür: wer sich verbunden hat, was aufgerufen wurde und wie es lief.",
 
   stats: {
     calls: "Aufrufe (24 Std.)",
@@ -62,8 +60,7 @@ const agents: TranslationOf<typeof agentsText> = {
   },
 
   telemetry: {
-    offer:
-      "Du willst MCP-Aufrufe in Jaeger, Honeycomb oder einem anderen OTLP-Backend sehen? Leg in den <link>Einstellungen</link> einen Collector-Endpunkt fest, eine weitere Installation ist nicht nötig.",
+    offer: "MCP-Aufrufe an einen OTLP-Collector senden: <link>Einstellungen</link>",
     exporting: "Traces und Metriken werden an <code>{endpoint}</code> exportiert",
   },
 

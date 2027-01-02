@@ -4,8 +4,6 @@ import type { Plural } from "../../format";
 /** The Agents page: which AI agents connected over MCP, and what they called. */
 export const agentsText = area("agents", {
   title: "Agents",
-  intro:
-    "Mirli is built to be driven by AI agents over MCP, not just by this app. This page is the mission control for that: who has connected, what they have called, and how it went.",
 
   /** The four figures across the top. A call is one use of a tool by an agent. */
   stats: {
@@ -77,8 +75,7 @@ export const agentsText = area("agents", {
 
   /** OpenTelemetry export of the calls. */
   telemetry: {
-    offer:
-      "Want MCP calls in Jaeger, Honeycomb or another OTLP backend? Set a collector endpoint in <link>Settings</link> — no extra install needed.",
+    offer: "Send MCP calls to an OTLP collector: <link>Settings</link>",
     exporting: "Exporting traces + metrics to <code>{endpoint}</code>",
   },
 

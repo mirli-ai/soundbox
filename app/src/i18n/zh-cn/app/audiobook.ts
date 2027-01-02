@@ -16,8 +16,7 @@ const audiobook: TranslationOf<typeof audiobookText> = {
   shelf: {
     project: "项目：{name}",
     everyProject: "显示所有项目的书",
-    intro: "把书稿逐章变成有旁白的有声书，每个角色都有自己的声音。",
-    introVoiced: "把书稿逐章变成有旁白的有声书，每个角色都有自己的声音。目前已配音 {duration}。",
+    introVoiced: "已配音 {duration}",
     classics: "经典作品",
     importManuscript: "导入书稿",
     newBook: "新建书籍",

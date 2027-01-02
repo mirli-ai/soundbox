@@ -26,7 +26,7 @@ const shell: TranslationOf<typeof shellText> = {
     variationSets: "Sets",
     batch: "Batch",
     console: "Konsole",
-    generate: "Generieren",
+    chat: "Chat",
     calls: "Anrufe",
     newCharacter: "Neue Figur",
     voiceCreation: "Stimme erstellen",
@@ -208,7 +208,7 @@ const shell: TranslationOf<typeof shellText> = {
     placeholder: "Sounds, Storys, Stimmen, Modelle, Seiten…  ({shortcut})",
     goTo: {
       dashboard: "Gehe zu: Start",
-      generate: "Gehe zu: Generieren",
+      generate: "Gehe zu: Chat",
       console: "Gehe zu: Konsole",
       tools: "Gehe zu: Tools",
       calls: "Gehe zu: Anrufe",
@@ -342,8 +342,6 @@ const shell: TranslationOf<typeof shellText> = {
   },
 
   activity: {
-    description:
-      "Das Log des Servers, Neuestes zuletzt. Jede Generierung versieht ihre Zeilen mit einer Job-ID. Klick auf eine, um nur diesem Job zu folgen.",
     backendChecking: "Backend wird geprüft…",
     backendRunning: "Backend läuft",
     backendDown: "Backend antwortet nicht",
@@ -354,7 +352,6 @@ const shell: TranslationOf<typeof shellText> = {
 
   dashboard: {
     title: "Willkommen zurück",
-    description: "Mach da weiter, wo du aufgehört hast, oder fang etwas Neues an.",
     newSound: "Neuer Sound",
     noModels: "Noch keine Modelle installiert",
     noModelsHint: "Mirli kann erst etwas erzeugen, wenn ein Modell auf deiner Festplatte liegt.",

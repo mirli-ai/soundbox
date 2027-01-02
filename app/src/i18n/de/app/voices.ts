@@ -273,7 +273,6 @@ const voices: TranslationOf<typeof voicesText> = {
 
   create: {
     title: "Stimme erstellen",
-    intro: "Jede Stimme hier entsteht auf deinem Rechner. Wähl, womit diese beginnt.",
     range: "Min. {min} s · Max. {max} s",
     noAudio: "Kein Audio nötig",
     create: "Erstellen",
@@ -296,8 +295,7 @@ const voices: TranslationOf<typeof voicesText> = {
 
   clone: {
     title: "Stimme klonen",
-    intro:
-      "Saubere Sprache von einer einzigen Person klont am besten. Musik und Raumgeräusche landen im Klon.",
+    intro: "Eine Person, ohne Musik und Raumgeräusche",
     noSpeech: "In diesem Clip wurde keine Sprache gefunden.",
     transcribeFailed: "Transkription fehlgeschlagen.",
     noTranscriber:
@@ -367,8 +365,6 @@ const voices: TranslationOf<typeof voicesText> = {
 
   compare: {
     title: "Stimmen vergleichen",
-    about:
-      "Wähl zwei bis vier Stimmen und eine Zeile. Jede liest sie mit ihrem eigenen Modell, eine nach der anderen, und die Takes landen nebeneinander. Dieselben Worte direkt hintereinander zu hören ist der schnellste Weg zur Entscheidung.",
     group: "Stimmen zum Vergleichen",
     modelMissing: "{model} ist nicht installiert",
     noModel: "Kein Text-to-Speech-Modell ist bereit",
@@ -384,8 +380,6 @@ const voices: TranslationOf<typeof voicesText> = {
 
   convert: {
     title: "Stimme umwandeln",
-    about:
-      "Behalt die Performance, wechsle den Sprecher: Ein Sound aus deiner Bibliothek wird mit einer deiner geklonten Stimmen neu gesungen.",
     source: "Ausgangssound",
     pickSound: "Sound wählen",
     target: "Zielstimme",

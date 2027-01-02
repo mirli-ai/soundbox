@@ -33,9 +33,7 @@ export function CallsHomePage() {
           // What's wrong is said once, in the notice below.
           !down && <ServiceLine loading={status.isLoading} unreachable={status.isError} voice={voiceUp} ready={canCall(status.data)} />
         }
-      >
-        {t.intro}
-      </PageHeading>
+      />
 
       {down ? (
         <div className="rounded-lg border border-border bg-card px-4 py-3 font-log text-sm text-muted-foreground" role="status" data-testid="worker-down">

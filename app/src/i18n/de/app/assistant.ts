@@ -45,8 +45,7 @@ const assistant: TranslationOf<typeof assistantText> = {
 
   off: {
     title: "Der Assistent ist aus",
-    about:
-      "Er läuft mit einem kleinen Sprachmodell auf deinem Rechner, und der Prompt-Assistent ist ausgeschaltet, hier kann dir also niemand antworten. Schalt ihn ein, dann wählt er ein Modell für deinen Sound, schreibt den Prompt dafür und nimmt Anweisungen zu einer geöffneten Timeline an.",
+    about: "Wählt ein Modell, schreibt den Prompt und bearbeitet die geöffnete Timeline",
     turnOn: "Prompt-Assistenten einschalten",
   },
 

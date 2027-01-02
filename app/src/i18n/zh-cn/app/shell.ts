@@ -26,7 +26,7 @@ const shell: TranslationOf<typeof shellText> = {
     variationSets: "变体组",
     batch: "批量处理",
     console: "控制台",
-    generate: "生成",
+    chat: "聊天",
     calls: "通话",
     newCharacter: "新建角色",
     voiceCreation: "创建声音",
@@ -210,7 +210,7 @@ const shell: TranslationOf<typeof shellText> = {
     placeholder: "音频、故事、声音、模型、页面…（{shortcut}）",
     goTo: {
       dashboard: "前往首页",
-      generate: "前往生成",
+      generate: "前往聊天",
       console: "前往控制台",
       tools: "前往工具",
       calls: "前往通话",
@@ -339,7 +339,6 @@ const shell: TranslationOf<typeof shellText> = {
   },
 
   activity: {
-    description: "服务器自己的日志，最新的在最后。每次生成的日志行都带有任务 ID，点击即可只查看该任务。",
     backendChecking: "正在检查后端…",
     backendRunning: "后端运行中",
     backendDown: "后端无响应",
@@ -350,7 +349,6 @@ const shell: TranslationOf<typeof shellText> = {
 
   dashboard: {
     title: "欢迎回来",
-    description: "继续上次的工作，或开始新的创作。",
     newSound: "新建音频",
     noModels: "尚未安装模型",
     noModelsHint: "磁盘上至少要有一个模型，Mirli 才能开始生成。",

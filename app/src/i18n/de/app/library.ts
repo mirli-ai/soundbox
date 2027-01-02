@@ -129,7 +129,7 @@ const library: TranslationOf<typeof libraryText> = {
     noMatches: "Keine passenden Projekte",
     noMatchesHint: "Versuch einen anderen Namen oder lösch die Suche.",
     empty: "Noch keine Projekte",
-    emptyHint: "Projekte fassen Sounds und Sitzungen zusammen. Erstell eines, um loszulegen.",
+    emptyHint: "Sounds und Sitzungen zusammenfassen",
     delete: "Projekt {name} löschen",
     unfiled: {
       one: "{count} Sound daraus bleibt ohne Projekt in der Bibliothek.",
@@ -149,8 +149,8 @@ const library: TranslationOf<typeof libraryText> = {
   trash: {
     title: "Papierkorb",
     about: {
-      one: "Gelöschte Sounds, Sitzungen und Hörbücher bleiben {count} Tag hier und werden dann endgültig gelöscht.",
-      other: "Gelöschte Sounds, Sitzungen und Hörbücher bleiben {count} Tage hier und werden dann endgültig gelöscht.",
+      one: "Wird {count} Tag aufbewahrt",
+      other: "Wird {count} Tage aufbewahrt",
     },
     kinds: {
       sound: "Sound",
@@ -173,7 +173,6 @@ const library: TranslationOf<typeof libraryText> = {
     },
     readFailed: "Papierkorb konnte nicht gelesen werden",
     isEmpty: "Der Papierkorb ist leer",
-    isEmptyHint: "Was du löschst, landet zuerst hier, damit du es zurückholen kannst.",
     list: "Gelöschte Objekte",
   },
 

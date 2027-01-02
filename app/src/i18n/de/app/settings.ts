@@ -186,7 +186,6 @@ const settings: TranslationOf<typeof settingsText> = {
 
   page: {
     title: "Einstellungen",
-    subtitle: "Lokal neben deinen Sounds gespeichert. Änderungen werden sofort gesichert.",
     loadFailed: "Einstellungen konnten nicht geladen werden",
     saveFailed: "Einstellungen konnten nicht gespeichert werden",
     groupsNav: "Gruppen der Einstellungen",

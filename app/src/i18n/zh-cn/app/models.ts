@@ -31,8 +31,6 @@ const models: TranslationOf<typeof modelsText> = {
 
   page: {
     title: "模型",
-    introLocal: "用来生成音频的开放权重模型。显存中一次只保留一个，加载另一个时会卸载当前模型。",
-    introRemote: "在别处运行的模型：每次渲染都会发送给它们，因此无需下载。",
     loadFailed: "无法加载模型列表",
     emptyLocal: "后端没有返回任何模型。",
     emptyEndpoints: "还没有模型。在<settings>设置 → 端点</settings>中添加你运行的服务器或托管 API。",
@@ -93,7 +91,7 @@ const models: TranslationOf<typeof modelsText> = {
 
   packs: {
     title: "模型包",
-    intro: "音效、音乐和语音各一个模型，为这台电脑挑选。仅包含许可证允许商用的模型，其余见下方列表。",
+    intro: "音效、音乐和语音 · 可商用",
     hide: "隐藏模型包",
     show: "显示模型包",
     tiers: {

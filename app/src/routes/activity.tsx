@@ -94,7 +94,7 @@ export function ActivityPage() {
 
   return (
     <div className="flex h-[calc(100svh-7rem)] flex-col gap-4">
-      <PageHeading title={t.pages.activity}>{t.activity.description}</PageHeading>
+      <PageHeading title={t.pages.activity} />
 
       {isDesktop() && <BackendHealth />}
 

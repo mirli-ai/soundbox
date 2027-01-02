@@ -31,10 +31,6 @@ const models: TranslationOf<typeof modelsText> = {
 
   page: {
     title: "Modelos",
-    introLocal:
-      "Los modelos de pesos abiertos que crean tus sonidos. Solo cabe uno en la VRAM a la vez; al cargar otro, se quita el anterior.",
-    introRemote:
-      "Modelos que funcionan en otro sitio: cada generación se les envía, así que no hay nada que descargar.",
     loadFailed: "No se pudieron cargar los modelos",
     emptyLocal: "El backend no informó de ningún modelo.",
     emptyEndpoints:
@@ -97,8 +93,7 @@ const models: TranslationOf<typeof modelsText> = {
 
   packs: {
     title: "Paquetes",
-    intro:
-      "Un modelo para efectos de sonido, otro para música y otro para voz, elegidos para este equipo. Solo licencias de uso comercial; en la lista de abajo está el resto.",
+    intro: "SFX, música y voz · uso comercial",
     hide: "Ocultar paquetes",
     show: "Mostrar paquetes",
     tiers: {

@@ -130,7 +130,7 @@ const library: TranslationOf<typeof libraryText> = {
     noMatches: "Ningún proyecto coincide",
     noMatchesHint: "Prueba con otro nombre o borra la búsqueda.",
     empty: "Aún no hay proyectos",
-    emptyHint: "Los proyectos agrupan sonidos y sesiones: crea uno para empezar.",
+    emptyHint: "Agrupa sonidos y sesiones",
     delete: "Eliminar el proyecto {name}",
     unfiled: {
       one: "Su {count} sonido sigue en la biblioteca, sin proyecto.",
@@ -155,11 +155,9 @@ const library: TranslationOf<typeof libraryText> = {
   trash: {
     title: "Papelera",
     about: {
-      one: "Los sonidos, sesiones y audiolibros que eliminas se quedan aquí {count} día y después se eliminan para siempre.",
-      many:
-        "Los sonidos, sesiones y audiolibros que eliminas se quedan aquí {count} de días y después se eliminan para siempre.",
-      other:
-        "Los sonidos, sesiones y audiolibros que eliminas se quedan aquí {count} días y después se eliminan para siempre.",
+      one: "Se guarda {count} día",
+      many: "Se guarda {count} de días",
+      other: "Se guarda {count} días",
     },
     kinds: {
       sound: "Sonido",
@@ -184,7 +182,6 @@ const library: TranslationOf<typeof libraryText> = {
     },
     readFailed: "No se pudo leer la papelera",
     isEmpty: "La papelera está vacía",
-    isEmptyHint: "Lo que eliminas llega primero aquí, para que puedas recuperarlo.",
     list: "Elementos eliminados",
   },
 

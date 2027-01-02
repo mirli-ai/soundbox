@@ -188,7 +188,6 @@ export const settingsText = area("settings", {
   /** The page around the rows: heading, search box, and what each row says about itself. */
   page: {
     title: "Settings",
-    subtitle: "Stored locally alongside your sounds. Changes save as you make them.",
     loadFailed: "Could not load settings",
     saveFailed: "Could not save settings",
     /** Screen-reader name of the side menu. */

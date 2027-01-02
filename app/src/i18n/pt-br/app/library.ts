@@ -130,7 +130,7 @@ const library: TranslationOf<typeof libraryText> = {
     noMatches: "Nenhum projeto corresponde a isso",
     noMatchesHint: "Tente outro nome ou limpe a busca.",
     empty: "Nenhum projeto ainda",
-    emptyHint: "Os projetos reúnem sons e sessões. Crie um para começar.",
+    emptyHint: "Agrupe sons e sessões",
     delete: "Excluir o projeto {name}",
     unfiled: {
       one: "{count} som do projeto continua na biblioteca, sem projeto.",
@@ -155,11 +155,9 @@ const library: TranslationOf<typeof libraryText> = {
   trash: {
     title: "Lixeira",
     about: {
-      one: "Os sons, sessões e audiolivros que você exclui ficam aqui por {count} dia e depois são excluídos para sempre.",
-      many:
-        "Os sons, sessões e audiolivros que você exclui ficam aqui por {count} de dias e depois são excluídos para sempre.",
-      other:
-        "Os sons, sessões e audiolivros que você exclui ficam aqui por {count} dias e depois são excluídos para sempre.",
+      one: "Guardado por {count} dia",
+      many: "Guardado por {count} de dias",
+      other: "Guardado por {count} dias",
     },
     kinds: {
       sound: "Som",
@@ -184,7 +182,6 @@ const library: TranslationOf<typeof libraryText> = {
     },
     readFailed: "Não foi possível ler a lixeira",
     isEmpty: "A lixeira está vazia",
-    isEmptyHint: "O que você exclui vem primeiro para cá, então dá para trazer de volta.",
     list: "Itens excluídos",
   },
 

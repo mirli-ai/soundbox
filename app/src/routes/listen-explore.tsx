@@ -198,10 +198,7 @@ export function ListenExplorePage() {
 
           {cols.length > 0 && (
             <section className="space-y-3" data-tour="ex-collections">
-              <div>
-                <h2 className="font-heading text-lg font-semibold tracking-tight">{t.explore.collections}</h2>
-                <p className="text-muted-foreground text-xs">{t.explore.collectionsHint}</p>
-              </div>
+              <h2 className="font-heading text-lg font-semibold tracking-tight">{t.explore.collections}</h2>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {cols.map((c) => (
                   <Link

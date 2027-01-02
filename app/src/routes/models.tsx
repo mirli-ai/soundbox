@@ -377,7 +377,7 @@ export function ModelsPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeading title={t.title}>{can.local_models ? t.introLocal : t.introRemote}</PageHeading>
+      <PageHeading title={t.title} />
 
       {/* Every local model needs it, and nothing else on the page says so. */}
       <AudioCppRuntimeNotice />

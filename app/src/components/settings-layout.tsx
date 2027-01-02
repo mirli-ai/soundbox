@@ -258,7 +258,7 @@ export function SettingsLayout({ children }: { children: ReactNode }) {
 
         <div className="w-full min-w-0 max-w-3xl space-y-6">
           <header className="space-y-3">
-            <PageHeading title={t.page.title}>{t.page.subtitle}</PageHeading>
+            <PageHeading title={t.page.title} />
             <div className="bg-background/90 sticky top-14 z-10 -mx-1 space-y-2 px-1 py-2 backdrop-blur lg:top-16">
               <div className="relative">
                 <SearchIcon

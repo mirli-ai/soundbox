@@ -88,7 +88,6 @@ const listen: TranslationOf<typeof listenText> = {
     matches: { other: "{count} 个匹配项" },
     topPicks: "精选",
     collections: "合集",
-    collectionsHint: "按形式、氛围和时长浏览",
     toListenTo: { other: "{count} 部可听" },
     viewAll: "查看全部",
     lengths: {
@@ -175,7 +174,6 @@ const listen: TranslationOf<typeof listenText> = {
 
   book: {
     openFailed: "无法打开这本书",
-    breadcrumb: "面包屑导航",
     by: "作者：{author}",
     narratedBy: "朗读：{narrator}",
     narratedByMore: { other: "朗读：{narrator} 和另外 {count} 个声音" },

@@ -29,7 +29,7 @@ export function PageHeading({
     <div className={cn("flex flex-wrap items-end justify-between gap-3", className)}>
       <div className="max-w-2xl min-w-0" data-tour={tour}>
         <h1 className="text-3xl break-words">{title}</h1>
-        {children != null && <div className="text-muted-foreground mt-1 text-sm">{children}</div>}
+        {children != null && <div className="text-muted-foreground mt-1 text-sm empty:hidden">{children}</div>}
       </div>
       {actions}
     </div>

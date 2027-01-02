@@ -8,10 +8,7 @@ const calls: TranslationOf<typeof callsText> = {
   number: "Nr. {number}",
 
   home: {
-    eyebrow: "Anrufe",
     title: "Anrufe",
-    intro:
-      "Sprachanrufe mit Figuren in Echtzeit, auf deiner eigenen GPU. Du redest, sie antworten laut mit ihrer eigenen Stimme, und du kannst ihnen jederzeit ins Wort fallen.",
     unreachable: "Der Mirli-Server ist nicht erreichbar: {error}",
     voiceTag: "Stimme",
     characterTag: "Figur",
@@ -59,7 +56,6 @@ const calls: TranslationOf<typeof callsText> = {
 
   editor: {
     characterTag: "Figur",
-    newCharacterTag: "neue Figur",
     loadFailed: "Diese Figur konnte nicht geladen werden: {error}",
     nameMissing: "Gib der Figur einen Namen.",
     promptMissing: "Beschreib das Porträt, das gezeichnet werden soll.",

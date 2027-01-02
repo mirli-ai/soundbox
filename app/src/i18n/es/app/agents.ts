@@ -3,8 +3,6 @@ import type { TranslationOf } from "../../messages";
 
 const agents: TranslationOf<typeof agentsText> = {
   title: "Agentes",
-  intro:
-    "Mirli está hecho para que lo manejen agentes de IA a través de MCP, no solo esta app. Esta página es el centro de control: quién se ha conectado, qué ha llamado y cómo fue.",
 
   stats: {
     calls: "Llamadas (24 h)",
@@ -62,8 +60,7 @@ const agents: TranslationOf<typeof agentsText> = {
   },
 
   telemetry: {
-    offer:
-      "¿Quieres las llamadas MCP en Jaeger, Honeycomb u otro backend OTLP? Define un endpoint de colector en <link>Ajustes</link>, sin instalar nada más.",
+    offer: "Envía las llamadas MCP a un colector OTLP: <link>Ajustes</link>",
     exporting: "Exportando trazas y métricas a <code>{endpoint}</code>",
   },
 

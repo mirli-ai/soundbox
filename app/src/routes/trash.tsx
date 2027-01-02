@@ -183,9 +183,7 @@ export function TrashPage() {
           {trash.error.message}
         </EmptyState>
       ) : items.length === 0 ? (
-        <EmptyState icon={Trash2Icon} title={t.isEmpty}>
-          {t.isEmptyHint}
-        </EmptyState>
+        <EmptyState icon={Trash2Icon} title={t.isEmpty} />
       ) : (
         <ul data-tour="trash-list" className="bg-card border-border/70 rounded-xl border px-3" aria-label={t.list}>
           {items.map((item) => (

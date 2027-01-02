@@ -98,7 +98,6 @@ export const listenText = area("listen", {
     matches: { one: "{count} match", other: "{count} matches" } as Plural,
     topPicks: "Top picks",
     collections: "Collections",
-    collectionsHint: "Browse by form, mood and length",
     toListenTo: { other: "{count} to listen to" } as Plural,
     viewAll: "View all",
     lengths: {
@@ -195,7 +194,6 @@ export const listenText = area("listen", {
   /** One book's page. */
   book: {
     openFailed: "Could not open this book",
-    breadcrumb: "Breadcrumb",
     by: "By {author}",
     narratedBy: "Narrated by {narrator}",
     narratedByMore: {
