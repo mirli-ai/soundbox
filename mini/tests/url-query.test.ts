@@ -157,3 +157,20 @@ it("keeps the search when someone picks the language they are on", async () => {
   expect(current.getAttribute("href")).toMatch(/\/sfx\/\?q=door$/);
   expect(address()).toBe("/sfx?q=door");
 });
+
+it("adds the search to history once when the address has a #section", async () => {
+  await act(async () => $('a[href="#collections"]').click());
+  await settle();
+  await type("door");
+  await act(async () => $("[aria-haspopup=menu]").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+  await settle();
+  await act(async () => $("[role=menuitem]").click());
+  await settle();
+  expect(address()).toBe("/sfx");
+  await act(async () => history.back());
+  await settle();
+  expect(address()).toBe("/sfx?q=door#collections");
+  await act(async () => history.back());
+  await settle();
+  expect(address()).toBe("/sfx");
+});

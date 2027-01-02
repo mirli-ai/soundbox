@@ -69,7 +69,9 @@ export function useUrlQuery<K extends string>(keys: readonly K[]) {
       // leave the menu the link is in open. A language link loads the page afresh.
       const plain = event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
       if (!plain || link.target || link.hreflang || link.origin !== window.location.origin) return;
-      if (link.pathname !== here || link.search || link.hash || !window.location.search || location.search) return;
+      if (link.pathname !== here || link.search || link.hash || !window.location.search) return;
+      // With a search or a #section of its own, the router adds the entry itself.
+      if (location.search || location.hash) return;
       const { state } = window.history;
       window.history.pushState({ ...state, idx: (state?.idx ?? 0) + 1 }, "", window.location.href);
     };
