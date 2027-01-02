@@ -20,9 +20,11 @@ const download: Messages["download"] = {
   installers: {
     label: "Instalasi",
     title: "Pilih platform Anda",
-    body: "Satu installer, semuanya sudah termasuk. Model diunduh dari aplikasi saat pertama kali Anda memakainya. Mirli dulunya bernama Soundbox, dan file installer-nya masih memakai nama itu.",
+    body: "Satu installer, semuanya sudah termasuk. Model diunduh dari aplikasi saat pertama kali Anda memakainya. Mirli dulunya bernama Soundbox.",
     yours: "Milik Anda",
     latestRelease: "Rilis terbaru",
+    windows:
+      "Windows mungkin menampilkan peringatan karena installer belum ditandatangani. Pilih <b>More info</b>, lalu <b>Run anyway</b>.",
     linux:
       "Pakai Linux? <latest>Rilis terbaru</latest> menyediakan AppImage dan .deb. Build lama ada di <releases>halaman rilis</releases>.",
   },

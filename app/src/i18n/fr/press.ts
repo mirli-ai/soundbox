@@ -274,7 +274,7 @@ const press: Messages["press"] = {
         caption: "L'accueil en thème clair.",
       },
       voiceLab: {
-        alt: "Voice Lab : des voix enregistrées, sous forme de cartes et dans un tableau, clonées à partir d'un extrait ou intégrées à un modèle, avec le nombre de lectures de chacune",
+        alt: "Voice Lab : des voix enregistrées, sous forme de cartes, clonées à partir d'un extrait ou intégrées à un modèle, au-dessus d'un cadre pour comparer plusieurs voix sur la même phrase",
         caption: "Voice Lab, où sont rangées les voix de départ, intégrées et clonées.",
       },
       voiceClone: {
@@ -290,7 +290,7 @@ const press: Messages["press"] = {
         caption: "La page musique accepte un prompt de style ou des paroles.",
       },
       sfx: {
-        alt: "La page SFX : le compositeur de prompt à côté de dix effets sonores avec leurs badges de licence, leurs modèles et leurs durées",
+        alt: "La page SFX : le compositeur de prompt à côté de onze effets sonores avec leurs modèles, leurs tags et leurs durées",
         caption: "La page des effets sonores. Chaque prise conserve son prompt, son modèle et sa seed.",
       },
       audiobookCast: {

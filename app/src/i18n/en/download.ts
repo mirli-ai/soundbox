@@ -33,10 +33,13 @@ export default {
   installers: {
     label: "Install",
     title: "Pick your platform",
-    body: "One installer with everything inside. Models download from the app the first time you use them. Mirli was formerly Soundbox, and the installer files still carry that name.",
+    body: "One installer with everything inside. Models download from the app the first time you use them. Mirli was formerly Soundbox.",
     /** On the card for the visitor's own system. */
     yours: "Yours",
     latestRelease: "Latest release",
+    /** Until the Windows installer is signed. Button names as Windows shows them; English where unconfirmed. */
+    windows:
+      "Windows may warn that the installer isn't signed yet. Choose <b>More info</b>, then <b>Run anyway</b>.",
     linux:
       "On Linux? The <latest>latest release</latest> has an AppImage and a .deb. Older builds are on the <releases>releases page</releases>.",
   },

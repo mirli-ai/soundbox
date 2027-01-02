@@ -451,7 +451,8 @@
   box-shadow: 0 2px 0 oklch(0 0 0 / 22%), inset 0 1px 0 oklch(1 0 0 / 70%);
 }
 .cx-push:active,
-.cx-push[aria-pressed="true"] {
+.cx-push[aria-pressed="true"],
+.cx-push[aria-checked="true"] {
   transform: translateY(2px);
   box-shadow: 0 0 0 oklch(0 0 0 / 55%), inset 0 2px 4px oklch(0 0 0 / 45%);
   background: linear-gradient(180deg, var(--cx-panel-lo), var(--cx-panel));

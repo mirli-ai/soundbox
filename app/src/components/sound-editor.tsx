@@ -162,7 +162,7 @@ function ToolGroup({
     <div role="group" aria-label={label} className="min-w-0">
       <p className="label-caps text-muted-foreground mb-1.5">
         {label}
-        {hint && <span className="text-muted-foreground/70"> · {hint}</span>}
+        {hint && <span className="text-muted-foreground"> · {hint}</span>}
       </p>
       <div className="flex flex-wrap items-center gap-1.5">{children}</div>
     </div>

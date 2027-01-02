@@ -115,6 +115,7 @@ The `topic` is one of these:
 | `host_memory` | The machine ran out of system memory |
 | `paging_file` | Windows could not map the model into memory |
 | `backend_mismatch` | The CUDA runtime cannot use this GPU driver |
+| `app_control_blocked` | Windows blocked the audio.cpp runtime |
 | `runtime_missing` | The audio.cpp runtime is missing or cannot start |
 | `disk_full` | There is not enough disk space |
 | `hf_gated` | Hugging Face refused the download |

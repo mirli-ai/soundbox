@@ -274,7 +274,7 @@ const press: Messages["press"] = {
         caption: "Beranda dengan tema terang.",
       },
       voiceLab: {
-        alt: "Voice Lab: suara tersimpan dalam bentuk kartu dan tabel, hasil kloning dari klip atau bawaan model, dengan jumlah pembacaan masing-masing",
+        alt: "Voice Lab: suara tersimpan dalam bentuk kartu, hasil kloning dari klip atau bawaan model, di atas kotak untuk membandingkan beberapa suara dengan kalimat yang sama",
         caption: "Voice Lab, tempat suara awal, suara bawaan, dan suara hasil kloning disimpan.",
       },
       voiceClone: {
@@ -290,7 +290,7 @@ const press: Messages["press"] = {
         caption: "Halaman musik menerima prompt gaya atau lirik.",
       },
       sfx: {
-        alt: "Halaman SFX: penyusun prompt di samping sepuluh efek suara dengan lencana lisensi, model, dan durasinya",
+        alt: "Halaman SFX: penyusun prompt di samping sebelas efek suara dengan model, tag, dan durasinya",
         caption: "Halaman efek suara. Setiap hasil menyimpan prompt, model, dan seed-nya.",
       },
       audiobookCast: {

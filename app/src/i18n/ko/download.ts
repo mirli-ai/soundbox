@@ -20,9 +20,11 @@ const download: Messages["download"] = {
   installers: {
     label: "설치",
     title: "플랫폼을 선택하세요",
-    body: "설치 프로그램 하나에 모든 것이 들어 있습니다. 모델은 처음 사용할 때 앱에서 다운로드됩니다. Mirli의 예전 이름은 Soundbox이며, 설치 파일에는 아직 그 이름이 붙어 있습니다.",
+    body: "설치 프로그램 하나에 모든 것이 들어 있습니다. 모델은 처음 사용할 때 앱에서 다운로드됩니다. Mirli의 예전 이름은 Soundbox입니다.",
     yours: "내 시스템",
     latestRelease: "최신 릴리스",
+    windows:
+      "설치 프로그램이 아직 서명되지 않아 Windows 경고가 나타날 수 있습니다. <b>추가 정보</b>를 누른 다음 <b>실행</b>을 누르세요.",
     linux:
       "Linux를 쓰시나요? <latest>최신 릴리스</latest>에 AppImage와 .deb가 있습니다. 이전 빌드는 <releases>릴리스 페이지</releases>에 있습니다.",
   },

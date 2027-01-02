@@ -25,6 +25,9 @@ describe("classify", () => {
     ["audio.cpp finished but wrote no audio.\n\n<tail>", "no_audio"],
     ["gguf_init_from_file: invalid magic characters", "model_file_corrupt"],
     ["CUDA error: cudaErrorInsufficientDriver", "backend_mismatch"],
+    ["Windows Smart App Control blocked audiocpp_cli.exe.\n\nCould not run audio.cpp: Error: spawn UNKNOWN", "app_control_blocked"],
+    ["audio.cpp v0.9.7 downloaded but did not start on this machine (A Windows app control policy blocked a library audiocpp_cli.exe needs). Nothing was installed.", "app_control_blocked"],
+    ["audio.cpp v0.9.7 downloaded but did not start on this machine (audiocpp_cli.exe --version exited with code 3221225781). Nothing was installed.", "runtime_missing"],
   ])("%s → %s", (text, topic) => {
     expect(classify(text)).toBe(topic);
   });
@@ -36,6 +39,11 @@ describe("classify", () => {
 
   it("does not read any 1455 as the paging file", () => {
     expect(classify("wrote 1455 bytes then failed")).toBeNull();
+  });
+
+  it("does not read \"installed\" as a stalled download", () => {
+    expect(classify("Kokoro isn't installed.")).toBe("model_not_installed");
+    expect(classify("Nothing was installed.")).toBeNull();
   });
 
   it("returns null for the unknown", () => {
@@ -60,6 +68,25 @@ describe("buildFailure", () => {
     expect(f.stage).toBe("generating");
     expect(f.detail).toContain("cudaMalloc");
     expect(f.terminal).toBe(false);
+  });
+
+  it("does not call a working runtime missing when an update won't start", () => {
+    const f = buildFailure(
+      "audio.cpp v0.9.10 downloaded but did not start on this machine (audiocpp_cli.exe --version exited with code 3). Mirli keeps using v0.9.7.",
+    );
+    expect(f.topic).toBe("runtime_outdated");
+    expect(f.title).toBe("The audio.cpp update did not start");
+  });
+
+  it("names a missing engine rather than missing weights", () => {
+    for (const text of ["The artwork engine isn't installed yet.", "The artwork engine (sd-server) isn't installed. Install it from Settings", "The prompt-assistant engine isn't installed."]) {
+      expect(buildFailure(text).title).toBe("The engine for this isn't installed");
+    }
+  });
+
+  it("gives rules that share a topic their own cards", () => {
+    expect(buildFailure("X is a gated model. Accept the licence at https://huggingface.co/x/y").title).toBe("Hugging Face refused the download");
+    expect(buildFailure("The download mirror at https://mirror.test answered HTTP 403 for a/b.gguf.").title).toBe("The download mirror refused the file");
   });
 
   it("still describes an unclassified error", () => {
