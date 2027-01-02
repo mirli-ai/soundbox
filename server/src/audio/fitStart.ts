@@ -4,8 +4,8 @@
  * where the stretch starts.
  *
  * The numbers come from 64 renders of Stable Audio 3 Small SFX (a door slam, a
- * latch, glass, rain, an engine; 1 to 30 s). One-shots opened with 0.1 to 2.9 s
- * of noise, typically 40 to 75 dB under the sound. Rain and engines mostly
+ * latch, glass, rain, an engine; 1 to 30 s). One-shots opened with up to 3 s
+ * of noise, one with 5 s, typically 40 to 75 dB under the sound. Rain and engines mostly
  * started at once but went quiet up to a second before the end, whatever
  * length was asked for.
  *
@@ -18,12 +18,13 @@ import { type Audio, applyFades, frameCount } from "./dsp.js";
 const SPARE_S = 1.5;
 /** How far under the loudest moment still counts as the sound. Measured
  *  against the render, because models differ in level and in noise. At -36,
- *  three of 20 door slams started 1.2 to 2.3 s early, on faint noise. */
+ *  four of 20 door slams started 1.1 to 3.4 s early, on faint noise. */
 const START_DB = -30;
 /** The level is read in blocks of this length... */
 const BLOCK_S = 0.01;
-/** ...and has to hold for this many, so a stray click is not the start. */
-const HOLD_BLOCKS = 3;
+/** ...and has to hold for this many, so a stray click is not the start. A 12 ms
+ *  tick can touch three. */
+const HOLD_BLOCKS = 4;
 /** Kept before the start, so the attack is whole. */
 const PRE_S = 0.005;
 /** Long enough not to click where the sound is cut. */
