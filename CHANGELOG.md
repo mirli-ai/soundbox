@@ -90,13 +90,13 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- An empty Music, SFX or Speech page points to the form beside it, with an example of its own. SFX used to send you to the Music Builder, and Music on a phone suggested a door slam.
 - Vevo2 is no longer picked to read text with no voice chosen. It needs a voice recording to copy.
 - On the website, going back from a sound's page keeps your search, and searching the sound library for "shot" no longer lists every one-shot group.
 - Cancelling a read before it starts no longer leaves an empty session in the library.
 - Speech to text from ElevenLabs' Python SDK no longer fails with `entity_detection is not supported`.
 - When the prompt assistant can't be reached, takes too long, refuses the request or returns an error, the message says so instead of blaming Hugging Face.
 - Access checks are applied consistently to every route.
+- An empty Music, SFX or Speech page points to the form beside it, with an example of its own. SFX used to send you to the Music Builder, and Music on a phone suggested a door slam.
 - The studio works on a phone: one panel at a time at full width, with a tab for each, and **Export** no longer sits under the profile button.
 - **Generate & insert** no longer runs out of the studio's **Prompt** panel in a small window.
 - When Windows Smart App Control blocks the audio.cpp runtime, Mirli says so instead of showing "spawn UNKNOWN" or "The download stopped receiving data". The runtime still needs a signed build to run on those PCs.
