@@ -2,8 +2,8 @@
   "generated_by": "scripts/capture-media.mjs",
   "backend": "in-browser mock (VITE_MOCK=1) with the demo fixture, app/src/lib/mock-demo.ts",
   "viewport": {
-    "width": 1200,
-    "height": 750,
+    "width": 1360,
+    "height": 850,
     "device_scale_factor": 2
   },
   "browser": "chromium 161.0.8219.4",
@@ -13,7 +13,7 @@
       "route": "#/agents",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -21,7 +21,7 @@
       "route": "#/agents",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -61,7 +61,7 @@
       "route": "#/settings",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -69,7 +69,7 @@
       "route": "#/library/sfx",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -77,7 +77,7 @@
       "route": "#/studio/script/story-demo-trailer",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -85,7 +85,7 @@
       "route": "#/library",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -93,7 +93,7 @@
       "route": "#/library/music",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -101,7 +101,7 @@
       "route": "#/library/music",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -109,7 +109,7 @@
       "route": "#/library/music",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -117,7 +117,7 @@
       "route": "#/library/sfx",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -125,7 +125,7 @@
       "route": "#/library/sfx",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -133,7 +133,7 @@
       "route": "#/sounds/snd-demo-theme",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -141,7 +141,7 @@
       "route": "#/library/speech",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -149,7 +149,7 @@
       "route": "#/sounds/snd-demo-theme",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -157,7 +157,7 @@
       "route": "#/voice/new/clone",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -165,7 +165,7 @@
       "route": "#/voice/new/clone",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -173,7 +173,7 @@
       "route": "#/voice/lab",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -181,7 +181,7 @@
       "route": "#/voice/new/clone?from=snd-demo-read-01",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -189,7 +189,7 @@
       "route": "#/dashboard",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -197,15 +197,19 @@
       "route": "#/library/sfx",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
       "file": "docs/start/first-sound.webp",
       "route": "#/dashboard",
       "theme": "dark",
+      "viewport": {
+        "width": 1360,
+        "height": 950
+      },
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -213,7 +217,7 @@
       "route": "#/settings?s=hf-token",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -221,7 +225,7 @@
       "route": "#/dashboard",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -229,7 +233,7 @@
       "route": "#/dashboard",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -237,7 +241,7 @@
       "route": "#/dashboard",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -245,7 +249,7 @@
       "route": "#/dashboard",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -253,7 +257,7 @@
       "route": "#/settings?s=output-device",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -261,15 +265,19 @@
       "route": "#/dashboard",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
       "file": "docs/start/sound-menu.webp",
       "route": "#/dashboard",
       "theme": "dark",
+      "viewport": {
+        "width": 1360,
+        "height": 950
+      },
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -277,7 +285,7 @@
       "route": "#/studio/script/story-demo-trailer",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -285,7 +293,7 @@
       "route": "#/studio/script/story-demo-trailer",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -293,7 +301,7 @@
       "route": "#/studio/script/story-demo-trailer",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -301,7 +309,7 @@
       "route": "#/studio/script/story-demo-trailer",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -309,7 +317,7 @@
       "route": "#/studio/script/story-demo-trailer",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -317,7 +325,7 @@
       "route": "#/studio/script/story-demo-trailer",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -325,7 +333,7 @@
       "route": "#/studio/script/story-demo-trailer",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -333,7 +341,7 @@
       "route": "#/studio/script/story-demo-trailer",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -341,7 +349,7 @@
       "route": "#/studio/script/story-demo-trailer",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -349,7 +357,7 @@
       "route": "#/studio/script/story-demo-trailer",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -357,7 +365,7 @@
       "route": "#/studio/script/story-demo-trailer",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -365,7 +373,7 @@
       "route": "#/studio",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -373,7 +381,7 @@
       "route": "#/studio/script/story-demo-trailer",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -381,7 +389,7 @@
       "route": "#/studio/script/story-demo-trailer",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -389,7 +397,7 @@
       "route": "#/studio/script/story-demo-trailer",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -397,7 +405,7 @@
       "route": "#/studio/script/story-demo-trailer",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -405,7 +413,7 @@
       "route": "#/studio/script/story-demo-trailer",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -413,7 +421,7 @@
       "route": "#/studio/script/story-demo-trailer",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -421,7 +429,7 @@
       "route": "#/studio/script/story-demo-trailer",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -429,15 +437,19 @@
       "route": "#/studio/script/story-demo-trailer",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
       "file": "docs/studio/script.webp",
       "route": "#/studio/script/story-demo-trailer",
       "theme": "dark",
+      "viewport": {
+        "width": 1360,
+        "height": 1060
+      },
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -445,7 +457,7 @@
       "route": "#/studio/script/story-demo-trailer",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -453,7 +465,7 @@
       "route": "#/library",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -461,7 +473,7 @@
       "route": "#/library",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -469,7 +481,7 @@
       "route": "#/studio/script/story-demo-trailer",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -477,7 +489,7 @@
       "route": "#/studio/script/story-demo-trailer",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -485,7 +497,7 @@
       "route": "#/studio/script/story-demo-trailer",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -493,7 +505,7 @@
       "route": "#/agents",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -505,7 +517,7 @@
         "height": 900
       },
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -517,7 +529,7 @@
         "height": 900
       },
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -529,7 +541,7 @@
         "height": 900
       },
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -541,7 +553,7 @@
         "height": 900
       },
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -553,7 +565,7 @@
         "height": 900
       },
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -565,7 +577,7 @@
         "height": 900
       },
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -577,7 +589,7 @@
         "height": 900
       },
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -585,7 +597,7 @@
       "route": "#/dashboard",
       "theme": "light",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -593,7 +605,7 @@
       "route": "#/dashboard",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -601,7 +613,7 @@
       "route": "#/library",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -609,7 +621,7 @@
       "route": "#/library",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -621,7 +633,7 @@
         "height": 900
       },
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -633,7 +645,7 @@
         "height": 900
       },
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -641,7 +653,7 @@
       "route": "#/models",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -649,7 +661,7 @@
       "route": "#/library/music",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -657,7 +669,7 @@
       "route": "#/library/sfx",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -665,7 +677,7 @@
       "route": "#/studio/script/story-demo-trailer",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -673,7 +685,7 @@
       "route": "#/studio/script/story-demo-trailer",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -685,7 +697,7 @@
         "height": 900
       },
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -693,7 +705,7 @@
       "route": "#/voice/new/clone",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -705,7 +717,7 @@
         "height": 1000
       },
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -713,7 +725,7 @@
       "route": "#/voice/lab",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     },
     {
@@ -721,7 +733,7 @@
       "route": "#/voice/new",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
       "uncommitted_changes": true
     }
   ]

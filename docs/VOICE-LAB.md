@@ -2,7 +2,7 @@
 
 To open the Voice Lab, click **Voice Lab** in the sidebar.
 
-![The Voice Lab page with five voices as cards and the details panel for Mara open, showing Try it and her recent reads](../site/public/docs/making/docs-making-voice-lab.webp)
+![The Voice Lab page with five voices as cards and the details panel for Mara open, showing Try it and her attributes](../site/public/docs/making/docs-making-voice-lab.webp)
 
 ## Try a voice
 

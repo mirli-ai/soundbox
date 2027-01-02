@@ -33,8 +33,11 @@ import { chromium } from "playwright";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-/** CSS pixels. Shots are written at twice this (2400x1500). */
-const VIEWPORT = { width: 1200, height: 750 };
+/** CSS pixels. Shots are written at twice this (2720x1700). Tall enough for
+ *  every item in the open sidebar: at 750 the last three are cut off. */
+const VIEWPORT = { width: 1360, height: 850 };
+/** The GIFs are smaller, and their crops are measured at this size. */
+const GIF_VIEWPORT = { width: 1200, height: 750 };
 const SCALE = 2;
 const WEBP_QUALITY = 0.9;
 /** Shots taken at once. Each has its own browser context, so its own mock. */
@@ -101,7 +104,7 @@ async function describeVoice(page) {
 /* ------------------------------------------------------------ audiobooks */
 
 /** The audiobook shots are taken in a larger window: the editor has three
- *  panes and a timeline, and at 1200x750 the paragraphs are a sliver. */
+ *  panes and a timeline, and in a smaller window the paragraphs are a sliver. */
 const BOOK_VIEWPORT = { width: 1440, height: 900 };
 
 /** The mock's sample book, from `app/src/lib/audiobook-mock.ts`. */
@@ -361,6 +364,8 @@ const SHOTS = [
   {
     name: "docs-start-first-sound",
     route: "#/dashboard",
+    // A "Recent" list joins the sidebar once there is a sound.
+    viewport: { width: 1360, height: 950 },
     prepare: async (page) => {
       await docsStartFresh(page, { route: "#/library/sfx", install: [DOCS_SFX], emptyLibrary: true });
       await docsGenerate(page);
@@ -369,6 +374,8 @@ const SHOTS = [
   {
     name: "docs-start-sound-menu",
     route: "#/dashboard",
+    // A "Recent" list joins the sidebar once there is a sound.
+    viewport: { width: 1360, height: 950 },
     prepare: async (page) => {
       await docsStartFresh(page, { route: "#/library/sfx", install: [DOCS_SFX], emptyLibrary: true });
       await docsGenerate(page);
@@ -755,6 +762,8 @@ const SHOTS = [
   {
     name: "docs-studio-script",
     route: STUDIO,
+    // Tall enough for the whole voice menu under the line.
+    viewport: { width: 1360, height: 1060 },
     prepare: async (page) => {
       // Type "/" at the end of a line: the voice menu opens under it.
       const line = page.locator('section[aria-label="Script"] textarea').nth(2);
@@ -1073,8 +1082,9 @@ async function unionBox(page, locators, pad = 8) {
   if (!boxes.length) throw new Error("Nothing to clip to");
   const x0 = Math.max(0, Math.min(...boxes.map((b) => b.x)) - pad);
   const y0 = Math.max(0, Math.min(...boxes.map((b) => b.y)) - pad);
-  const x1 = Math.min(VIEWPORT.width, Math.max(...boxes.map((b) => b.x + b.width)) + pad);
-  const y1 = Math.min(VIEWPORT.height, Math.max(...boxes.map((b) => b.y + b.height)) + pad);
+  const view = page.viewportSize();
+  const x1 = Math.min(view.width, Math.max(...boxes.map((b) => b.x + b.width)) + pad);
+  const y1 = Math.min(view.height, Math.max(...boxes.map((b) => b.y + b.height)) + pad);
   return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
 }
 
@@ -1618,7 +1628,7 @@ try {
   if (gifMode) {
     const videoDir = path.join(os.tmpdir(), `mirli-capture-${process.pid}`);
     for (const gif of shots) {
-      const viewport = gif.viewport ?? VIEWPORT;
+      const viewport = gif.viewport ?? GIF_VIEWPORT;
       const context = await browser.newContext({
         viewport,
         deviceScaleFactor: 1,
@@ -1682,7 +1692,7 @@ try {
     written.push({ file: fileFor(shot.name, "webp"), ...entry });
     console.log(`  ${file}`);
     if (shot.jpeg) {
-      // At CSS size (1200x750): a preview card never shows more than that.
+      // At CSS size (1360x850): a preview card never shows more than that.
       const jpeg = `${shot.name}.jpg`;
       writeFileSync(
         target(shot.name, "jpg"),
