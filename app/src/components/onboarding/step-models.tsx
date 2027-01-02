@@ -103,7 +103,7 @@ export function StepModels({
 
               {on && (
                 <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <LicenseChip license={current.license} />
+                  <LicenseChip explain license={current.license} />
                   <span className="text-muted-foreground text-xs">
                     {current.vendor}
                     {current.vram_estimate_mb

@@ -532,15 +532,15 @@ export const MCP_TOOLS: McpToolInfo[] = [
       "List the sounds in the library most like one of them, nearest first. " +
       "It compares the audio itself (timbre, attack, decay, length, pulse), " +
       "not names or prompts, and needs no model. Check here before generating " +
-      "another take of something. `distance` is 0 for the same sound; nothing " +
+      "another variation of something. `distance` is 0 for the same sound; nothing " +
       "past 5 is listed. `pending` counts sounds not compared yet.",
     calls: 0,
   },
   {
     name: "mirli.make_variants",
-    title: "Make variants of a sound",
+    title: "Make variations of a sound",
     description:
-      "Make quick variants of a library sound (up to 60 s) with small random " +
+      "Make quick variations of a library sound (up to 60 s) with small random " +
       "changes of pitch, level and tone, without a model: five more footsteps " +
       "from one. Saves each as a new sound and puts them in a variation set " +
       "with the original. Export the set with mirli.export_sounds.",
@@ -550,7 +550,7 @@ export const MCP_TOOLS: McpToolInfo[] = [
     name: "mirli.list_variation_sets",
     title: "List variation sets",
     description:
-      "List the variation sets: takes of one sound that a game plays at " +
+      "List the variation sets: variations of one sound that a game plays at " +
       "random. Each has its sounds' ids in order, and how it plays.",
     calls: 0,
   },
@@ -1177,7 +1177,7 @@ const GENERATE_INPUT = {
     .min(1)
     .max(4)
     .default(1)
-    .describe("How many different takes to generate."),
+    .describe("How many variations to generate."),
   loop: z
     .boolean()
     .optional()

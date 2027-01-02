@@ -30,13 +30,13 @@ export const variantShape = {
   pitch_semitones: z.number().min(0).max(12).default(1).describe("The most each may move, up or down."),
   volume_db: z.number().min(0).max(12).default(2).describe("The most each may move, up or down."),
   tone_db: z.number().min(0).max(12).default(3).describe("Brighter or darker above 3 kHz, by up to this much."),
-  seed: z.number().int().min(0).max(0xffffffff).nullish().describe("The same seed makes the same variants."),
+  seed: z.number().int().min(0).max(0xffffffff).nullish().describe("The same seed makes the same variations."),
 };
 
 export const variantRequestSchema = z
   .object(variantShape)
   .refine((r) => r.pitch_semitones > 0 || r.volume_db > 0 || r.tone_db > 0, {
-    message: "Raise pitch_semitones, volume_db or tone_db above 0, or every variant would be the same.",
+    message: "Raise pitch_semitones, volume_db or tone_db above 0, or every variation would be the same.",
   });
 
 export type VariantRequest = z.infer<typeof variantRequestSchema>;
@@ -119,25 +119,25 @@ export async function makeVariants(
   const path = source && svc.absolutePath(soundId);
   if (!source || !path) return null;
   if (source.duration_s > MAX_VARIANT_SOURCE_S) {
-    throw new ModelError(`Variants are for sounds up to ${MAX_VARIANT_SOURCE_S} s. This one is ${Math.round(source.duration_s)} s.`);
+    throw new ModelError(`Variations are for sounds up to ${MAX_VARIANT_SOURCE_S} s. This one is ${Math.round(source.duration_s)} s.`);
   }
   // Before any audio is written.
   if (setId !== undefined) svc.db.variationSets.checkRoom(setId, [soundId], req.count);
   const { audio, sampleRate } = dsp.readWav(path);
   const peak = dsp.truePeak(audio);
-  if (peak === 0) throw new ModelError("This sound is silent, so its variants would be too.");
+  if (peak === 0) throw new ModelError("This sound is silent, so its variations would be too.");
   const seed = req.seed ?? Math.floor(Math.random() * 0x100000000);
   const plan = planVariants(req, dsp.TRUE_PEAK_CEILING_DB - 20 * Math.log10(peak), seed);
-  // A variant of a variant is another variant of the same sound.
-  const base = source.name.replace(/ \(variant \d+\)$/, "");
+  // A variation of a variation is another variation of the same sound.
+  const base = source.name.replace(/ \((?:variant|variation) \d+\)$/, "");
   const variants: MadeVariants["variants"] = [];
   try {
     for (const [i, change] of plan.entries()) {
       // The audio work is synchronous; let other requests in between.
       await nextTick();
-      if (svc.getSound(source.id) === null) throw new ModelError("The original was deleted while its variants were being made.");
+      if (svc.getSound(source.id) === null) throw new ModelError("The original was deleted while its variations were being made.");
       const sound = svc.saveDerived(source, applyVariant(audio, sampleRate, change), sampleRate, {
-        name: `${base} (variant ${i + 1})`,
+        name: `${base} (variation ${i + 1})`,
         project_id: source.project_id,
         voice_id: source.voice_id,
       });

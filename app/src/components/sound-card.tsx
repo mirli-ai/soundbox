@@ -639,7 +639,7 @@ export function SoundCard({
               {can.reveal && (
                 <DropdownMenuItem onClick={() => reveal.mutate(sound.id)}>
                   <FolderOpenIcon />
-                  {card.openInFinder}
+                  {card.openInFileManager[can.file_manager ?? "other"]}
                 </DropdownMenuItem>
               )}
               {(stories ?? []).length > 0 && (

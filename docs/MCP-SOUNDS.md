@@ -11,7 +11,7 @@ absolute `path` to a WAV on the server's machine, a `url` under `/files/`, and i
 | [`mirli.master`](#soundboxmaster) | Master a song or mix |
 | [`mirli.clean_speech`](#soundboxclean_speech) | Take noise, hum and echo out of a recording |
 | [`mirli.repair_sound`](#soundboxrepair_sound) | Repair clipped peaks and clicks |
-| [`mirli.make_variants`](#mirlimake_variants) | Make variants of a sound without a model |
+| [`mirli.make_variants`](#mirlimake_variants) | Make variations of a sound without a model |
 | [`mirli.list_variation_sets`](#mirlilist_variation_sets) | List the sets a game plays at random |
 | [`mirli.save_variation_set`](#mirlisave_variation_set) | Make or change a set |
 | [`mirli.enhance_prompt`](#soundboxenhance_prompt) | Rewrite a prompt for a sound model |
@@ -40,7 +40,7 @@ Renders one or more sounds from a text description, saves them to the library, a
 | `model` | string | No | Model id. Default: the loaded model, else the first installed one. A model that bills per render is used only when named |
 | `negative_prompt` | string | No | What to avoid. Ignored by models without `supports.negative_prompt` |
 | `seed` | integer | No | ≥ 0. Default random |
-| `variations` | integer | No | 1–4 takes. Default `1` |
+| `variations` | integer | No | 1–4 variations. Default `1` |
 | `loop` | boolean | No | Make a seamless loop. `duration_s` must be at least 2. Not with `edit`. The result carries `loop_points`, and so does the WAV |
 | `tags` | string[] | No | Library tags |
 | `lyrics` | string | No | Up to 4,000 characters to sing, e.g. `[verse]\nGame over`. Ignored by models without `supports.lyrics` |
@@ -140,7 +140,7 @@ sound with `parent_id` set to the original, and the quality check runs on it.
 
 ### `mirli.make_variants`
 
-Makes variants of a library sound with small random changes of pitch, level and tone. No model is used. Each is a new
+Makes variations of a library sound with small random changes of pitch, level and tone. No model is used. Each is a new
 sound with `parent_id` set to the original, and they go into a [variation set](./VARIATION-SETS.md) with it.
 
 | Argument | Type | Required | Description |
@@ -150,7 +150,7 @@ sound with `parent_id` set to the original, and they go into a [variation set](.
 | `pitch_semitones` | number | No | The most each may move, 0–12. Default 1 |
 | `volume_db` | number | No | The most each may move, 0–12. Default 2 |
 | `tone_db` | number | No | Brighter or darker above 3 kHz by up to this much, 0–12. Default 3 |
-| `seed` | integer | No | The same seed makes the same variants |
+| `seed` | integer | No | The same seed makes the same variations |
 | `set_id` | string | No | Add them to this set rather than a new one |
 
 **Result:** the `set`, the `seed`, and `variants`, each a sound with its `change`.

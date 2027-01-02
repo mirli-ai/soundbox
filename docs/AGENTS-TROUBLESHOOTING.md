@@ -23,7 +23,7 @@ a connection, see [Connect an AI agent to Mirli](./CONNECT-AGENT.md#troubleshoot
 | An `edit` fails | The model's `supports` flag for that edit is false | Pick a model with `supports.extend`, `supports.cover` or `supports.repaint` |
 | `lyrics` has no effect | The model's `supports.lyrics` is false | Pick a model that takes lyrics |
 | The call times out in the client | A long render outlasted the client's timeout | Send `_meta.progressToken`, raise the client's tool timeout, or ask for a shorter `duration_s` |
-| Parallel calls finish one after another | Mirli runs one job at a time | Use `variations` for several takes of one prompt |
+| Parallel calls finish one after another | Mirli runs one job at a time | Use `variations` for several versions of one prompt |
 | `enhance_prompt` returns a sentence, not JSON | The user's prompt assistant is off | Pass the sentence to the user, or write the prompt yourself |
 
 ## Speech and stories

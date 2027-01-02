@@ -56,7 +56,7 @@ to follow [Semantic Versioning](https://semver.org/).
 
 - Make seamless loops: a **Loop** setting for sound effects, `loop` in the API and `mirli.generate`, and loop points you can set from a waveform selection. Loops repeat in the player and in studio clips, and their WAV files carry the points for game engines.
 
-- **Variation sets for games.** **Make variants…** in a sound's menu makes up to 16 copies with small random changes of pitch, volume and tone, without a model. Group them or your own takes in **Library > Sets**, hear them as a game would play them, and export the set with a random-playback file for Godot, Unity or Unreal. Also over HTTP, and as `mirli.make_variants`, `mirli.list_variation_sets` and `mirli.save_variation_set`. See [Vary a sound for a game](docs/VARIATION-SETS.md).
+- **Variation sets for games.** **Make variations…** in a sound's menu makes up to 16 copies with small random changes of pitch, volume and tone, without a model. Group them or your own sounds in **Library > Sets**, hear them as a game would play them, and export the set with a random-playback file for Godot, Unity or Unreal. Also over HTTP, and as `mirli.make_variants`, `mirli.list_variation_sets` and `mirli.save_variation_set`. See [Vary a sound for a game](docs/VARIATION-SETS.md).
 - **Select** in the library ticks several sounds to export or group at once.
 
 - Mirli Web offers optional Google Analytics for repeat visits and audio creation, with controls in Privacy.
@@ -89,6 +89,7 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Versions of one sound are called variations everywhere, not also variants and takes. On a phone, the create form names **Guidance** (it was CFG), **Seed**, **Negative prompt** and **Tags**. A sound's menu names your computer's own file manager, and a **Conditional** licence badge opens its conditions.
 - Vevo2 is no longer picked to read text with no voice chosen. It needs a voice recording to copy.
 - On the website, going back from a sound's page keeps your search, and searching the sound library for "shot" no longer lists every one-shot group.
 - Cancelling a read before it starts no longer leaves an empty session in the library.

@@ -168,11 +168,10 @@ export const consoleText = area("console", {
     cancelled: "Cancelled",
   },
 
-  /** A take's settings on one line, e.g. "3.0s · seed 42 · 50 st · no “music”". */
+  /** A take's settings on one line, e.g. "3.0s · seed 42 · 50 steps · no “music”". */
   summary: {
     seed: "seed {seed}",
-    /** Short for steps. */
-    steps: "{steps} st",
+    steps: "{steps} steps",
     /** {prompt} is the negative prompt. */
     without: "no “{prompt}”",
   },

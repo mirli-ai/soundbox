@@ -2,7 +2,7 @@ import type { createText } from "../../en/app/create";
 import type { TranslationOf } from "../../messages";
 
 const create: TranslationOf<typeof createText> = {
-  estimateMeasured: { other: "根据此模型最近的运行测得，按 {count} 个版本计算。" },
+  estimateMeasured: { other: "根据此模型最近的运行测得，按 {count} 个变体计算。" },
 
   composer: {
     pill: "{label}：",
@@ -100,11 +100,11 @@ const create: TranslationOf<typeof createText> = {
     samplingSteps: "采样步数",
     stepsHint: "步数越多，细节越丰富，等待也越久。留空则使用此模型的默认值（{steps}）。",
 
-    cfg: "CFG 强度",
-    cfgNamed: "CFG 强度：{cfg}。更改引导强度。",
-    cfgHint: "模型遵循提示词的严格程度。过高时效果会变得生硬。",
+    cfg: "引导强度",
+    cfgNamed: "引导强度：{cfg}。点击更改。",
+    cfgHint: "模型遵循提示词的严格程度（CFG）。过高时效果会变得生硬。",
     cfgLimit:
-      "{model} 是蒸馏模型，针对 CFG {cfg} 调校。超过 {max} 后输出会退化为噪声，因此 Mirli 不会以更高的值渲染。",
+      "{model} 是蒸馏模型，针对引导强度 {cfg} 调校。超过 {max} 后输出会退化为噪声，因此 Mirli 不会以更高的值渲染。",
 
     negativePrompt: "负面提示词",
     avoiding: "已设置",
@@ -159,7 +159,7 @@ const create: TranslationOf<typeof createText> = {
     pickModel: "请先选择模型。",
     switchTo: "切换到 {model}",
     sameLength: "与原曲时长相同",
-    stopEditing: "停止编辑此版本",
+    stopEditing: "停止编辑此曲目",
     coverStrength: "贴近原曲",
 
     lyrics: "歌词",
@@ -255,8 +255,8 @@ const create: TranslationOf<typeof createText> = {
     noProject: "无项目",
 
     quantity: "数量：",
-    fewer: "减少一个版本",
-    more: "增加一个版本",
+    fewer: "减少一个变体",
+    more: "增加一个变体",
     create: "创作",
     queueAnother: "再加入队列",
     cancel: "取消此渲染",

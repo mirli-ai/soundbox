@@ -305,7 +305,7 @@ export function MusicRequestForm({
       {/* Licence stays on the form rather than a click away: "can I ship
           this?" is the most consequential fact about a music model, and
           different models answer it differently. */}
-      {model && <LicenseChip license={model.license} className="self-start" />}
+      {model && <LicenseChip explain license={model.license} className="self-start" />}
 
       {/* ------------------------------------------------------------ edit */}
       {edit && source && (

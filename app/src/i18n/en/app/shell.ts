@@ -27,7 +27,7 @@ export const shellText = area("shell", {
     activity: "Activity",
     trash: "Trash",
     stemSplitter: "Stem splitter",
-    /** Groups of takes of one sound, for games. */
+    /** Groups of variations of one sound, for games. */
     variationSets: "Sets",
     batch: "Batch",
     console: "Console",
