@@ -20,6 +20,8 @@
 import { ChevronRightIcon, Loader2Icon, WrenchIcon } from "@/lib/icons";
 
 import { SoundCard } from "@/components/sound-card";
+import { useText } from "@/i18n/app";
+import { studioText } from "@/i18n/en/app/studio";
 import { formatRelative } from "@/lib/format";
 import { useHistoryEntries, useSound, useStoryConversation } from "@/lib/queries";
 import type { HistoryEntry } from "@/lib/api";
@@ -34,6 +36,7 @@ function EntrySound({ soundId }: { soundId: string }) {
 }
 
 function EntryRow({ entry, onOpenLogs }: { entry: HistoryEntry; onOpenLogs?: () => void }) {
+  const t = useText(studioText).history;
   const said = entry.content.trim();
   return (
     <li className="space-y-1.5">
@@ -78,7 +81,7 @@ function EntryRow({ entry, onOpenLogs }: { entry: HistoryEntry; onOpenLogs?: () 
             className="hover:text-foreground inline-flex items-center gap-0.5 underline underline-offset-2"
             onClick={onOpenLogs}
           >
-            logs
+            {t.logs}
             <ChevronRightIcon className="size-3" aria-hidden="true" />
           </button>
         )}
@@ -98,6 +101,7 @@ export function StoryHistory({
    *  there is nowhere to send them. */
   onOpenLogs?: (jobId: string) => void;
 }) {
+  const t = useText(studioText).history;
   const conversation = useStoryConversation(storyId);
   const entries = useHistoryEntries(conversation.data?.id ?? null);
 
@@ -105,7 +109,7 @@ export function StoryHistory({
     return (
       <div className={cn("text-muted-foreground flex items-center gap-2 p-3 text-sm", className)}>
         <Loader2Icon className="size-3.5 animate-spin" aria-hidden="true" />
-        Reading the history…
+        {t.reading}
       </div>
     );
   }
@@ -114,9 +118,7 @@ export function StoryHistory({
   if (list.length === 0) {
     return (
       <p className={cn("text-muted-foreground p-3 text-sm leading-relaxed", className)}>
-        Nothing yet. Ask the assistant for something, or generate from the
-        Prompt panel — everything that happens in this studio is recorded
-        here, in order, and stays after a reload.
+        {t.empty}
       </p>
     );
   }

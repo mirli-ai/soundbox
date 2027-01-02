@@ -497,6 +497,8 @@ export const settingsText = area("settings", {
   interface: {
     /** First option of the language menu. {language} is the system's, in its own name. */
     languageSystem: "System ({language})",
+    /** Beside the language menu, while some pages in that language are still English. */
+    languagePartial: "Partly translated",
     languageFailed: "Could not change the language",
     /** What moves behind the panels. */
     backgrounds: {
