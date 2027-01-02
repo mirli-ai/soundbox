@@ -23,6 +23,7 @@
  * checks send (a refused Host, a missing access token).
  */
 
+import type { ReadNumbers } from "../speech/prepare.js";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -767,6 +768,8 @@ export interface SpeechRead {
   text: string;
   requestOptions: Record<string, string>;
   seed?: number | null;
+  /** How numbers are read. Omit for the setting. */
+  readNumbers?: ReadNumbers | null;
   /** Save a streamed read to the library. */
   keep: boolean;
   /** Who asked, for the sound's origin. */
@@ -797,6 +800,7 @@ export async function openSpeechStream(
       format: "pcm",
       seed: read.seed ?? null,
       request_options: read.requestOptions,
+      read_numbers: read.readNumbers,
       save: read.keep,
     }),
     signal,
@@ -829,6 +833,7 @@ export function queueSpeech(
       lines: [{ text: read.text, voice_id: read.choice.voiceId }],
       seed: read.seed ?? null,
       request_options: read.requestOptions,
+      read_numbers: read.readNumbers,
       origin: { source: "api", client_name: read.client },
     }),
   );

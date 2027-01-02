@@ -73,6 +73,11 @@ export const SETTINGS: SettingMeta[] = [
     group: "sound",
     keywords: ["silence", "cut", "gap"],
   },
+  {
+    id: "read-numbers",
+    group: "sound",
+    keywords: ["numbers", "dates", "currency", "units", "speech", "normalize", "pronunciation"],
+  },
   // Performance
   {
     id: "device",

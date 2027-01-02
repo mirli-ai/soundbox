@@ -112,6 +112,7 @@ such as `eleven_multilingual_v2`, falls through to the next choice.
 | `language_code` | string | No | Used when the model has a setting for that language, ignored otherwise |
 | `voice_settings` | object | No | `speed`, 0.25 to 4, is used. See [Supported fields](#speech) |
 | `seed` | integer | No | 0 to 4294967295 |
+| `apply_text_normalization` | string | No | `auto`, `on` or `off`. See [Supported fields](#speech) |
 
 This request reads one line as WAV:
 
@@ -177,7 +178,7 @@ These are query parameters:
 
 | Name | Type | Required | Description |
 |---|---|---|---|
-| `model_id`, `language_code`, `seed` | | No | As on [Create speech](#create-speech) |
+| `model_id`, `language_code`, `seed`, `apply_text_normalization` | | No | As on [Create speech](#create-speech) |
 | `output_format` | string | No | As on [Stream speech](#stream-speech). MP3 is sent as it is made here |
 | `auto_mode` | boolean | No | Read each sentence as soon as it is complete. Default `false` |
 | `inactivity_timeout` | integer | No | Seconds without a message before the connection closes, held to 1 to 180. Default 20. Time spent making or sending audio does not count |
@@ -449,7 +450,8 @@ deleting voices, history, timestamps and the other WebSocket endpoints, returns
 | `seed` | **Partly**: for models that take a seed. Seeds from 2147483648 up repeat the lower ones |
 | `output_format` | **Partly**: see [Output formats](#output-formats) |
 | `previous_text`, `next_text`, `previous_request_ids`, `next_request_ids` | **Ignored** |
-| `pronunciation_dictionary_locators`, `audio_effects`, `apply_text_normalization`, `apply_language_text_normalization`, `use_pvc_as_ivc` | **Ignored** |
+| `apply_text_normalization` | **Supported**: `on` or `off`. English only. With `auto`, or without it, the `read_numbers` setting applies |
+| `pronunciation_dictionary_locators`, `audio_effects`, `apply_language_text_normalization`, `use_pvc_as_ivc` | **Ignored** |
 | `optimize_streaming_latency`, `enable_logging` | **Ignored** |
 
 On [Stream text into speech](#stream-text-into-speech), `sync_alignment`,

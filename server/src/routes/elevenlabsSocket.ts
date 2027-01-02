@@ -23,6 +23,7 @@ import { SentenceBuffer } from "../audio/sentences.js";
 import { ELEVENLABS_PREFIX } from "../auth.js";
 import type { MirliService } from "../service.js";
 import { MAX_PENDING_CHARS, SpeechSession, reading } from "../sockets/session.js";
+import { READ_NUMBERS, type ReadNumbers } from "../speech/prepare.js";
 import { refuseForeignPage, upgradeRequired } from "../sockets/server.js";
 import {
   CLIENT,
@@ -33,6 +34,7 @@ import {
   elevenLabsErrorResponse,
   foldSeed,
   languageOption,
+  normalizationOf,
   outputFormat,
   queryOne,
   useElevenLabsShapes,
@@ -70,6 +72,7 @@ interface StreamOptions {
   modelId: string | null;
   language: string | null;
   seed: number | null;
+  readNumbers: ReadNumbers | null;
   autoMode: boolean;
   idleMs: number;
   format: OutputFormat;
@@ -84,6 +87,15 @@ function wholeNumber(request: FastifyRequest, name: string, max: number): number
   return Number(raw);
 }
 
+function normalization(request: FastifyRequest): ReadNumbers | null {
+  const name = "apply_text_normalization";
+  const raw = queryOne(request, name);
+  if (raw === null) return null;
+  const mode = READ_NUMBERS.find((m) => m === raw);
+  if (!mode) throw new ElevenLabsHttpError(400, `${name} must be auto, on or off.`, "invalid_parameters", name);
+  return normalizationOf(mode);
+}
+
 /** The query, checked before the socket opens. */
 async function streamOptions(request: FastifyRequest): Promise<StreamOptions> {
   const model = queryOne(request, "model_id");
@@ -94,6 +106,7 @@ async function streamOptions(request: FastifyRequest): Promise<StreamOptions> {
     modelId: model === "Ellipsis" ? null : model,
     language: queryOne(request, "language_code"),
     seed: foldSeed(wholeNumber(request, "seed", 4_294_967_295)),
+    readNumbers: normalization(request),
     autoMode: queryOne(request, "auto_mode")?.toLowerCase() === "true",
     idleMs: Math.min(Math.max(idle, 1), MAX_IDLE_S) * 1000,
     format: await outputFormat(request, STREAM_FORMATS),
@@ -240,13 +253,14 @@ class StreamInputSession extends SpeechSession {
   }
 
   private async read(text: string, speed: number): Promise<void> {
-    const { format, language, seed } = this.options;
+    const { format, language, seed, readNumbers } = this.options;
     const choice = this.choice!;
     const read = {
       choice,
       text,
       requestOptions: { ...deliveryOptions(choice.model, speed, null), ...languageOption(choice.model, language) },
       seed,
+      readNumbers,
       keep: false,
       client: CLIENT,
     };
