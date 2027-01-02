@@ -6,6 +6,8 @@
  * plain `Select`.
  */
 
+import { useText } from "@/i18n/app";
+import { sharedText } from "@/i18n/en/app/shared";
 import { CheckIcon, ChevronDownIcon, SearchIcon } from "@/lib/icons";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
@@ -41,9 +43,9 @@ export function Combobox({
   value,
   onChange,
   options,
-  placeholder = "Choose…",
-  searchPlaceholder = "Search",
-  empty = "Nothing matches",
+  placeholder,
+  searchPlaceholder,
+  empty,
   className,
   disabled,
   toolbar,
@@ -65,6 +67,7 @@ export function Combobox({
   shows?: (value: string) => boolean;
   "aria-label"?: string;
 }) {
+  const t = useText(sharedText);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -137,7 +140,7 @@ export function Combobox({
         >
           {selected?.icon}
           <span className={cn("min-w-0 flex-1 truncate", !selected && "text-muted-foreground")}>
-            {selected?.label ?? placeholder}
+            {selected?.label ?? placeholder ?? t.choose}
           </span>
           {selected?.hint ? (
             <span className="text-muted-foreground hidden shrink-0 truncate text-xs sm:inline">{selected.hint}</span>
@@ -162,8 +165,8 @@ export function Combobox({
               setActive(0);
             }}
             onKeyDown={onKey}
-            placeholder={searchPlaceholder}
-            aria-label={searchPlaceholder}
+            placeholder={searchPlaceholder ?? t.search}
+            aria-label={searchPlaceholder ?? t.search}
             aria-controls={`${id}-list`}
             aria-activedescendant={flat.length ? `${id}-${active}` : undefined}
             className="placeholder:text-muted-foreground h-9 min-w-0 flex-1 bg-transparent text-sm outline-none"
@@ -172,7 +175,7 @@ export function Combobox({
         {toolbar}
         <div ref={list} id={`${id}-list`} role="listbox" aria-label={ariaLabel} className="max-h-72 overflow-y-auto p-1">
           {flat.length === 0 ? (
-            <p className="text-muted-foreground px-2 py-6 text-center text-sm">{empty}</p>
+            <p className="text-muted-foreground px-2 py-6 text-center text-sm">{empty ?? t.nothingMatches}</p>
           ) : (
             groups.map((g) => (
               <div key={g.name ?? ""} role="group" aria-label={g.name}>

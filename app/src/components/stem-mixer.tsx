@@ -15,6 +15,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
+import { getText, useText } from "@/i18n/app";
+import { exportText } from "@/i18n/en/app/export";
+import { fmt } from "@/i18n/format";
 import { InstrumentBadge } from "@/components/instrument-badge";
 import { foldPeaks } from "@/components/peak-glyph";
 import { Button } from "@/components/ui/button";
@@ -31,6 +34,7 @@ import {
   levelOf,
   stemGains,
   stemLabel,
+  stemName,
   toStemLevels,
   type StemLevels,
 } from "@/lib/stems";
@@ -92,14 +96,16 @@ function StemRow({
   onChange: (patch: Partial<StemLevel>) => void;
   onSeek: (at: number) => void;
 }) {
+  const t = useText(exportText).mixer;
   const label = stemLabel(sound);
+  const name = stemName(label);
   return (
     <li className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
       <div className={cn("flex items-center gap-2", !audible && "opacity-50")}>
         {/* Drawn, not generated: see `instrument-icons.ts`. */}
         <InstrumentBadge stemName={label} className="size-6 rounded" iconClassName="size-3.5" />
-        <span className="text-muted-foreground w-14 truncate text-xs font-medium capitalize" title={label}>
-          {label}
+        <span className="text-muted-foreground w-14 truncate text-xs font-medium capitalize" title={name}>
+          {name}
         </span>
       </div>
       <div className="flex items-center gap-1">
@@ -108,22 +114,22 @@ function StemRow({
           variant={level.muted ? "secondary" : "ghost"}
           size="icon-sm"
           className="text-xs font-semibold"
-          aria-label={level.muted ? `Unmute ${label}` : `Mute ${label}`}
+          aria-label={level.muted ? fmt(t.unmute, { name }) : fmt(t.mute, { name })}
           aria-pressed={level.muted}
           onClick={() => onChange({ muted: !level.muted })}
         >
-          M
+          {t.muteLetter}
         </Button>
         <Button
           type="button"
           variant={level.soloed ? "secondary" : "ghost"}
           size="icon-sm"
           className={cn("text-xs font-semibold", level.soloed && "text-primary")}
-          aria-label={level.soloed ? `Unsolo ${label}` : `Solo ${label}`}
+          aria-label={level.soloed ? fmt(t.unsolo, { name }) : fmt(t.solo, { name })}
           aria-pressed={level.soloed}
           onClick={() => onChange({ soloed: !level.soloed })}
         >
-          S
+          {t.soloLetter}
         </Button>
         {/* The studio lane's fader: same control, same range. */}
         <input
@@ -132,7 +138,7 @@ function StemRow({
           max={FADER_MAX_DB}
           step={1}
           value={level.gain_db}
-          aria-label={`Volume for ${label}`}
+          aria-label={fmt(t.volume, { name })}
           aria-valuetext={`${level.gain_db} dB`}
           className="accent-primary h-1 w-24 cursor-pointer"
           onChange={(e) => onChange({ gain_db: Number(e.target.value) })}
@@ -167,6 +173,7 @@ export function StemMixer({
   canSave: boolean;
   className?: string;
 }) {
+  const t = useText(exportText).mixer;
   const playerId = `stem-mixer:${source.id}`;
   const claimedBy = usePlayerStore((s) => s.playingId);
   const sinkId = useOutputStore((s) => s.sinkId);
@@ -244,7 +251,7 @@ export function StemMixer({
       if (playerRef.current !== p) return;
       setStatus("stopped");
       usePlayerStore.getState().stop(playerId);
-      toast.error("Couldn't load the stems");
+      toast.error(getText(exportText).mixer.loadFailed);
       return;
     }
     // Stopped, left, or something else started while they were decoding.
@@ -265,7 +272,7 @@ export function StemMixer({
           type="button"
           size="icon-sm"
           onClick={() => void toggle()}
-          aria-label={status === "stopped" ? "Play stems" : "Pause stems"}
+          aria-label={status === "stopped" ? t.play : t.pause}
           className="shrink-0 rounded-full"
         >
           {status === "loading" ? (
@@ -294,7 +301,7 @@ export function StemMixer({
               }
             >
               {pack.isPending ? <Loader2Icon className="animate-spin" /> : <DownloadIcon />}
-              Download stems
+              {t.download}
             </Button>
             <Button
               type="button"
@@ -306,20 +313,20 @@ export function StemMixer({
                   { soundId: source.id, stems: balance },
                   {
                     onSuccess: (mix) =>
-                      toast.success("Mix saved", {
-                        action: { label: "Open", onClick: () => navigate(`/sounds/${mix.id}`) },
+                      toast.success(t.saved, {
+                        action: { label: t.open, onClick: () => navigate(`/sounds/${mix.id}`) },
                       }),
                   },
                 )
               }
             >
               {save.isPending ? <Loader2Icon className="animate-spin" /> : <SaveIcon />}
-              Save this mix
+              {t.save}
             </Button>
           </div>
         )}
       </div>
-      <ul className="space-y-2" aria-label="Stems">
+      <ul className="space-y-2" aria-label={t.list}>
         {stems.map((s) => (
           <StemRow
             key={s.id}

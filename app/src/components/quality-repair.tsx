@@ -6,6 +6,9 @@
 
 import { toast } from "sonner";
 
+import { useText } from "@/i18n/app";
+import { soundText } from "@/i18n/en/app/sound";
+import { fmt } from "@/i18n/format";
 import { QualityBadge } from "@/components/quality-badge";
 import { Button } from "@/components/ui/button";
 import type { Sound, SoundQa } from "@/lib/api";
@@ -21,6 +24,7 @@ const isClipped = (qa: SoundQa): boolean => qa.reasons.some((r) => /^(line \d+: 
 const isClicky = (qa: SoundQa): boolean => qa.clicks > CLICKS_ALLOWED;
 
 export function QualityRepair({ sound, className }: { sound: Sound; className?: string }) {
+  const { actions, quality: t } = useText(soundText);
   const can = useCan();
   const edit = useEditSound();
   const openDock = useDock((s) => s.open);
@@ -35,9 +39,9 @@ export function QualityRepair({ sound, className }: { sound: Sound; className?: 
       { id: sound.id, req: { op: "repair" } },
       {
         onSuccess: (made) =>
-          toast.success(`Saved “${made.name}”`, {
+          toast.success(fmt(t.saved, { name: made.name }), {
             description: made.qa?.reasons.length ? made.qa.reasons.join("; ") : undefined,
-            action: { label: "Open", onClick: () => openDock({ kind: "sound", id: made.id }, { seed: made }) },
+            action: { label: actions.open, onClick: () => openDock({ kind: "sound", id: made.id }, { seed: made }) },
           }),
       },
     );
@@ -47,7 +51,7 @@ export function QualityRepair({ sound, className }: { sound: Sound; className?: 
       {clicky ? (
         <span className="text-warn inline-flex items-center gap-1" title={qa.reasons.join("; ")}>
           <span className="sb-led size-1.5" aria-hidden="true" />
-          Clicks
+          {t.clicks}
         </span>
       ) : (
         <QualityBadge qa={qa} />
@@ -59,9 +63,9 @@ export function QualityRepair({ sound, className }: { sound: Sound; className?: 
           className="h-auto px-0"
           disabled={edit.isPending}
           onClick={repair}
-          aria-label={`Repair ${sound.name}`}
+          aria-label={fmt(t.repairSound, { name: sound.name })}
         >
-          Repair
+          {t.repair}
         </Button>
       )}
     </span>

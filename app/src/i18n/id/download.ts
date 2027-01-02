@@ -2,9 +2,9 @@ import type { Messages } from "../en";
 
 const download: Messages["download"] = {
   seo: {
-    title: "Unduh Mirli untuk Windows dan macOS | Mirli",
+    title: "Unduh Mirli untuk Windows, macOS, dan Linux | Mirli",
     description:
-      "Unduh aplikasi desktop Mirli untuk Windows 10/11 atau macOS. Gratis, open source, tanpa akun. Model diunduh dari dalam aplikasi.",
+      "Unduh aplikasi desktop Mirli untuk Windows 10/11, macOS, atau Linux. Gratis, open source, tanpa akun. Model diunduh dari dalam aplikasi.",
   },
   hero: {
     latest: "Terbaru",
@@ -25,6 +25,8 @@ const download: Messages["download"] = {
     latestRelease: "Rilis terbaru",
     windows:
       "Windows mungkin menampilkan peringatan karena installer belum ditandatangani. Pilih <b>More info</b>, lalu <b>Run anyway</b>.",
+    mac:
+      "Buka file .dmg dan seret aplikasi ke <b>Applications</b>. Aplikasi sudah ditandatangani dan dinotarisasi oleh Apple.",
     linux:
       "Pakai Linux? <latest>Rilis terbaru</latest> menyediakan AppImage dan .deb. Build lama ada di <releases>halaman rilis</releases>.",
   },

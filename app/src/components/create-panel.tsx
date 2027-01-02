@@ -23,13 +23,16 @@ import { useCan, useModels } from "@/lib/queries";
 import { clampDuration, preferredModel } from "@/lib/session-store";
 import { cn } from "@/lib/utils";
 import { usePanelWidth } from "@/hooks/use-panel-width";
+import { getText, useText } from "@/i18n/app";
+import { rich } from "@/i18n/format";
+import { shellText } from "@/i18n/en/app/shell";
 
 type Kind = "music" | "sfx" | "voice";
 
 export const KINDS: { to: string; label: string; kind: Kind }[] = [
-  { to: "/library/music", label: "Music", kind: "music" },
-  { to: "/library/sfx", label: "SFX", kind: "sfx" },
-  { to: "/library/speech", label: "Speech", kind: "voice" },
+  { to: "/library/music", get label() { return getText(shellText).createPanel.kinds.music; }, kind: "music" },
+  { to: "/library/sfx", get label() { return getText(shellText).createPanel.kinds.sfx; }, kind: "sfx" },
+  { to: "/library/speech", get label() { return getText(shellText).createPanel.kinds.voice; }, kind: "voice" },
 ];
 
 /** Which kind page this is, if any: the panel shows only on those. */
@@ -59,7 +62,14 @@ function useModelForKind(kind: Kind) {
 }
 
 export function BrowserModelUnavailable() {
-  return <p className="text-muted-foreground text-sm">This model needs WebGPU. Try Chrome or Edge, or <NavLink to="/library/speech" className="underline">make speech on the CPU</NavLink>.</p>;
+  const t = useText(shellText);
+  return (
+    <p className="text-muted-foreground text-sm">
+      {rich(t.createPanel.needsWebGpu, {
+        speech: (c) => <NavLink to="/library/speech" className="underline">{c}</NavLink>,
+      })}
+    </p>
+  );
 }
 
 function MusicForm() {
@@ -170,15 +180,16 @@ export function CreatePanel() {
 }
 
 function CreatePanelBody({ kind }: { kind: Kind }) {
+  const t = useText(shellText);
   const panel = usePanelWidth({ id: "create", initial: 352, min: 288, max: 560, edge: "right" });
   return (
     <aside
-      aria-label="Create"
+      aria-label={t.createPanel.title}
       style={panel.style}
       className="bg-background ring-border relative my-2 mr-2 hidden h-(--panel-h) w-(--panel-w) shrink-0 flex-col rounded-xl ring-1 expanded:flex"
     >
       {panel.handle}
-      <nav aria-label="Kind" className="flex shrink-0 gap-4 px-4">
+      <nav aria-label={t.createPanel.kind} className="flex shrink-0 gap-4 px-4">
         {KINDS.map((k) => (
           <NavLink
             key={k.to}

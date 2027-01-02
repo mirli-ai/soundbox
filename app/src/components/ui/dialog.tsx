@@ -1,3 +1,5 @@
+import { getText } from "@/i18n/app";
+import { sharedText } from "@/i18n/en/app/shared";
 import * as React from "react"
 import { Dialog as DialogPrimitive } from "radix-ui"
 
@@ -75,7 +77,7 @@ function DialogContent({
             >
               <XIcon
               />
-              <span className="sr-only">Close</span>
+              <span className="sr-only">{getText(sharedText).close}</span>
             </Button>
           </DialogPrimitive.Close>
         )}
@@ -114,7 +116,7 @@ function DialogFooter({
       {children}
       {showCloseButton && (
         <DialogPrimitive.Close asChild>
-          <Button variant="outline">Close</Button>
+          <Button variant="outline">{getText(sharedText).close}</Button>
         </DialogPrimitive.Close>
       )}
     </div>

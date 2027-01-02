@@ -1,5 +1,7 @@
 /**
- * Check every translation of the site's strings against the English source.
+ * Check every translation of the site's and the app's strings against the
+ * English source. App strings a language has not reached yet show in English,
+ * so there a missing key is a warning; on the site it is an error.
  *
  *   npx tsx scripts/i18n-check.ts          # all languages
  *   npx tsx scripts/i18n-check.ts es de    # some
@@ -19,7 +21,10 @@
  * Exits 1 on any error.
  */
 
+import { existsSync } from "node:fs";
+
 import { en } from "../app/src/i18n/en";
+import { appAreas } from "../app/src/i18n/en/app";
 import { LOCALES } from "../app/src/i18n/locales";
 
 type Node = string | Node[] | { [key: string]: Node };
@@ -52,13 +57,8 @@ for (const locale of locales) {
     out.push(`  warn  ${path}: ${msg}`);
   };
 
-  if ((mod.messages as unknown) === en) {
-    console.log(`${locale.code}: not translated yet (still the English placeholder)`);
-    continue;
-  }
-
   const walk = (src: Node, tr: Node | undefined, path: string) => {
-    if (tr === undefined) return err(path, "missing");
+    if (tr === undefined) return path.startsWith("app.") ? warn(path, "missing, shows in English") : err(path, "missing");
     if (typeof src === "string") {
       if (typeof tr !== "string") return err(path, "should be a string");
       if (placeholders(src) !== placeholders(tr))
@@ -71,6 +71,8 @@ for (const locale of locales) {
     }
     if (Array.isArray(src)) {
       if (!Array.isArray(tr)) return err(path, "should be an array");
+      // The app's one list is its joke loading words, which each language makes up.
+      if (path.startsWith("app.")) return;
       if (src.length !== tr.length) err(path, `array of ${src.length} became ${tr.length}`);
       src.forEach((item, i) => walk(item, tr[i], `${path}[${i}]`));
       return;
@@ -86,17 +88,30 @@ for (const locale of locales) {
       }
       // English writes "One of the {total}" and "{count} of the {total}", so a
       // form may use any placeholder some English form uses, and no other.
-      const allowed = new Set(Object.values(src).flatMap((text) => placeholders(text).split(",").filter(Boolean)));
+      const names = (text: string) => placeholders(text).split(",").filter(Boolean);
+      const allowed = new Set(Object.values(src).flatMap(names));
+      // A form that stands for one number ("One sound") may leave out {count}.
+      const needed = (form: string) =>
+        names(src.other).filter((p) => p !== "count" || !["zero", "one", "two"].includes(form));
       for (const [form, text] of Object.entries(tr as Record<string, string>)) {
-        const extra = placeholders(text).split(",").filter((p) => p && !allowed.has(p));
+        const used = names(text);
+        const extra = used.filter((p) => !allowed.has(p));
         if (extra.length) err(`${path}.${form}`, `placeholders {${extra.join(",")}} are not in the English`);
+        const dropped = needed(form).filter((p) => !used.includes(p));
+        if (dropped.length) err(`${path}.${form}`, `placeholders {${dropped.join(",")}} are missing`);
       }
       return;
     }
     for (const key of Object.keys(src)) walk(src[key], (tr as Record<string, Node>)[key], path ? `${path}.${key}` : key);
   };
 
-  walk(en as unknown as Node, mod.messages, "");
+  if ((mod.messages as unknown) === en) out.push("  the site is not translated yet (still the English placeholder)");
+  else walk(en as unknown as Node, mod.messages, "");
+
+  if (existsSync(new URL(`../app/src/i18n/${locale.code}/app/index.ts`, import.meta.url))) {
+    const { app } = (await import(`../app/src/i18n/${locale.code}/app/index.ts`)) as { app: Record<string, Node> };
+    for (const area of appAreas) walk(area.en as unknown as Node, app[area.name], `app.${area.name}`);
+  }
   console.log(`${locale.code}: ${out.length ? "" : "ok"}`);
   for (const line of out) console.log(line);
 }

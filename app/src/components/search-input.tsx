@@ -13,6 +13,8 @@
  * copy appearing.
  */
 
+import { useText } from "@/i18n/app";
+import { sharedText } from "@/i18n/en/app/shared";
 import { SearchIcon, XIcon } from "@/lib/icons";
 
 import { Input } from "@/components/ui/input";
@@ -32,6 +34,7 @@ export function SearchInput({
   placeholder: string;
   className?: string;
 }) {
+  const t = useText(sharedText);
   return (
     <div className={cn("relative flex-1", className)}>
       <SearchIcon
@@ -50,7 +53,7 @@ export function SearchInput({
           type="button"
           onClick={() => onChange("")}
           className="text-muted-foreground hover:text-foreground absolute top-1/2 right-1.5 -translate-y-1/2 rounded p-0.5"
-          aria-label="Clear search"
+          aria-label={t.clearSearch}
         >
           <XIcon className="size-3.5" />
         </button>

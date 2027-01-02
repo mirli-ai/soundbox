@@ -16,6 +16,10 @@
 
 import { LoaderCircleIcon } from "@/lib/icons";
 
+import { getText, useText, wordsIntl } from "@/i18n/app";
+import { libraryText } from "@/i18n/en/app/library";
+import { sharedText } from "@/i18n/en/app/shared";
+import { fmt, type Plural } from "@/i18n/format";
 import { Button } from "@/components/ui/button";
 import { LoadingVerb } from "@/components/loading-verb";
 import { Progress } from "@/components/ui/progress";
@@ -28,26 +32,27 @@ import type { Job } from "@/lib/api";
  *  thread, the Music studio and the category lists all name a stage the same
  *  way. Unknown phases fall through to the raw value rather than to a blank. */
 export const PHASE_LABEL: Record<string, string> = {
-  queued: "Queued",
-  loading: "Loading model",
-  generating: "Generating",
-  encoding: "Encoding",
-  done: "Done",
+  get queued() {
+    return getText(libraryText).pending.queued;
+  },
+  get loading() {
+    return getText(libraryText).pending.loading;
+  },
+  get generating() {
+    return getText(libraryText).pending.generating;
+  },
+  get encoding() {
+    return getText(libraryText).pending.encoding;
+  },
+  get done() {
+    return getText(libraryText).pending.done;
+  },
 };
 
 export function ordinal(n: number): string {
-  const mod100 = n % 100;
-  if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
-  switch (n % 10) {
-    case 1:
-      return `${n}st`;
-    case 2:
-      return `${n}nd`;
-    case 3:
-      return `${n}rd`;
-    default:
-      return `${n}th`;
-  }
+  const forms = getText(libraryText).pending.ordinal;
+  const form = new Intl.PluralRules(wordsIntl(), { type: "ordinal" }).select(n) as keyof Plural;
+  return fmt(forms[form] ?? forms.other, { count: n });
 }
 
 export function PendingSoundRow({
@@ -65,7 +70,9 @@ export function PendingSoundRow({
   onCancel?: () => void;
   className?: string;
 }) {
-  const phase = job ? (PHASE_LABEL[job.phase] ?? job.phase) : "Queued";
+  const t = useText(libraryText).pending;
+  const shared = useText(sharedText);
+  const phase = job ? (PHASE_LABEL[job.phase] ?? job.phase) : t.queued;
   const percent = Math.round((job?.progress ?? 0) * 100);
   const cycling = isBusyPhase(job?.phase);
   return (
@@ -98,15 +105,16 @@ export function PendingSoundRow({
             className="text-muted-foreground -mr-1 shrink-0"
             onClick={onCancel}
           >
-            Cancel
+            {shared.cancel}
           </Button>
         )}
       </div>
       <Progress value={percent} className="mt-2 h-1" />
       {job?.status === "queued" && job.queue_position != null && (
         <p className="text-muted-foreground mt-1.5 text-xs">
-          {ordinal(job.queue_position)} in queue
-          {job.eta_s != null ? `, ~${formatDuration(job.eta_s)} ahead of you` : ""}
+          {job.eta_s != null
+            ? fmt(t.inQueueWait, { position: ordinal(job.queue_position), time: formatDuration(job.eta_s) })
+            : fmt(t.inQueue, { position: ordinal(job.queue_position) })}
         </p>
       )}
     </div>

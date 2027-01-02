@@ -96,6 +96,23 @@ variables; no inline hex colours. Every screen works in light and dark. `tsc
 --noEmit` must be clean. `noUnusedLocals`, `noUnusedParameters` and
 `verbatimModuleSyntax` are all on, so type-only imports need `import type`.
 
+### Words in the app
+
+The app's English is in `app/src/i18n/en/app/`, one file per area, and each
+language has a matching folder (`app/src/i18n/zh-cn/app/`).
+
+- Read it with `useText(settingsText)` in a component and `getText(…)` in a
+  toast or helper, never at module level. Placeholders go through `fmt`,
+  counts through `count`, and a link inside a sentence through `rich`.
+- New English needs no translation to merge: a missing string shows in
+  English. A key the English doesn't have fails the typecheck.
+- To fix or add a translation, edit that language's folder, then run
+  `npx tsx scripts/i18n-check.ts zh-cn`. To add a language, copy a folder,
+  add it to `LOADERS` in `app/src/i18n/app.ts`, and keep model names, units
+  and API names as they are.
+- `npx tsx scripts/i18n-untranslated.ts app/src/routes/agents.tsx` lists
+  English still written into a file.
+
 ## Network calls
 
 Mirli is a local app, and the list of things it contacts is short on purpose.

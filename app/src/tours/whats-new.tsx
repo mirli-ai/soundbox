@@ -27,6 +27,10 @@ import { useUpdateStatus } from "@/lib/queries";
 import { TOURS, tourById, type Tour } from "./index";
 import { runTour } from "./run";
 import { useTourStore } from "./store";
+import { count, getText, useText } from "@/i18n/app";
+import { fmt } from "@/i18n/format";
+import { sharedText } from "@/i18n/en/app/shared";
+import { toursText } from "@/i18n/en/app/tours";
 
 const CHANGELOG_URL = "https://github.com/mirli-ai/soundbox/blob/main/CHANGELOG.md";
 
@@ -88,6 +92,7 @@ export function TourRunner() {
 }
 
 function TourList({ tours, onStart }: { tours: Tour[]; onStart: (t: Tour) => void }) {
+  const text = useText(toursText);
   const seen = useTourStore((s) => s.seen);
   return (
     <ul className="divide-border/60 divide-y">
@@ -97,15 +102,15 @@ function TourList({ tours, onStart }: { tours: Tour[]; onStart: (t: Tour) => voi
             <p className="flex items-center gap-2 text-sm font-medium">
               {t.title}
               {!seen.includes(t.id) ? (
-                <span className="bg-signal size-1.5 shrink-0 rounded-full" role="img" aria-label="New" />
+                <span className="bg-signal size-1.5 shrink-0 rounded-full" role="img" aria-label={text.isNew} />
               ) : null}
             </p>
             <p className="text-muted-foreground text-xs leading-relaxed">
-              {t.summary} <span className="readout">{t.steps.length} steps</span>
+              {t.summary} <span className="readout">{count(text.steps, t.steps.length)}</span>
             </p>
           </div>
           <Button size="xs" variant={seen.includes(t.id) ? "ghost" : "outline"} onClick={() => onStart(t)}>
-            {seen.includes(t.id) ? "Replay" : "Take the tour"}
+            {seen.includes(t.id) ? text.replay : text.take}
           </Button>
         </li>
       ))}
@@ -114,6 +119,7 @@ function TourList({ tours, onStart }: { tours: Tour[]; onStart: (t: Tour) => voi
 }
 
 export function WhatsNew() {
+  const text = useText(toursText);
   const seen = useTourStore((s) => s.seen);
   const start = useStartTour();
   const [open, setOpen] = useState(false);
@@ -124,16 +130,16 @@ export function WhatsNew() {
     <SidebarMenuItem>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <SidebarMenuButton tooltip={fresh ? `What's new · ${fresh}` : "What's new"}>
+          <SidebarMenuButton tooltip={fresh ? fmt(text.whatsNewCount, { count: fresh }) : text.whatsNew}>
             <span className="relative">
               <SparklesIcon />
               {fresh ? <span aria-hidden="true" className="bg-signal absolute -top-0.5 -right-0.5 size-1.5 rounded-full" /> : null}
             </span>
-            <span>What&apos;s new</span>
+            <span>{text.whatsNew}</span>
           </SidebarMenuButton>
         </PopoverTrigger>
         <PopoverContent side="right" align="end" className="w-80 gap-0 p-0">
-          <p className="label-caps text-muted-foreground px-4 pt-3 pb-1">Walkthroughs</p>
+          <p className="label-caps text-muted-foreground px-4 pt-3 pb-1">{text.walkthroughs}</p>
           <div className="max-h-[min(32rem,70vh)] overflow-y-auto px-4">
             <TourList
               tours={TOURS}
@@ -155,6 +161,8 @@ export function WhatsNew() {
  * with nothing new to show only records itself.
  */
 export function WhatsNewDialog() {
+  const text = useText(toursText);
+  const shared = useText(sharedText);
   const version = useUpdateStatus().data?.current ?? null;
   const lastVersion = useTourStore((s) => s.lastVersion);
   const seen = useTourStore((s) => s.seen);
@@ -177,9 +185,9 @@ export function WhatsNewDialog() {
     <Dialog open={shown !== null} onOpenChange={(o) => !o && setShown(null)}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>What&apos;s new in Mirli {version}</DialogTitle>
+          <DialogTitle>{fmt(text.dialogTitle, { version: version ?? "" })}</DialogTitle>
           <DialogDescription>
-            Short walkthroughs of what changed. You can take them later from What&apos;s new in the sidebar.
+            {text.dialogHint}
           </DialogDescription>
         </DialogHeader>
         <div className="-mx-6 max-h-[55vh] overflow-y-auto px-6">
@@ -194,10 +202,10 @@ export function WhatsNewDialog() {
         <DialogFooter className="sm:justify-between">
           <Button variant="ghost" asChild>
             <a href={CHANGELOG_URL} target="_blank" rel="noreferrer noopener">
-              Full list of changes
+              {text.changelog}
             </a>
           </Button>
-          <Button onClick={() => setShown(null)}>Close</Button>
+          <Button onClick={() => setShown(null)}>{shared.close}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -216,10 +224,11 @@ export function TourOffer() {
     // After the page has drawn, so the toast does not race the first paint.
     const timer = window.setTimeout(() => {
       markOffered([tour.id]);
-      toast(`New: ${tour.title.replace(/^The /, "the ")}`, {
-        description: `${tour.steps.length} short steps. You can also find it later under What's new.`,
+      const text = getText(toursText);
+      toast(fmt(text.offer, { title: tour.title.replace(/^The /, "the ") }), {
+        description: count(text.offerHint, tour.steps.length),
         duration: 12000,
-        action: { label: "Take the tour", onClick: () => void runTour(tour) },
+        action: { label: text.take, onClick: () => void runTour(tour) },
       });
     }, 1200);
     return () => window.clearTimeout(timer);

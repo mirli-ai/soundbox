@@ -37,6 +37,9 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
 import { DashboardPage } from "@/routes/dashboard";
 import { CALLS_ENABLED, SING_ENABLED } from "@/lib/features";
+import { useAppLocale, useText } from "@/i18n/app";
+import { sharedText } from "@/i18n/en/app/shared";
+import { shellText } from "@/i18n/en/app/shell";
 
 /*
  * Every page but the landing one loads on first visit. As one bundle the app
@@ -117,16 +120,18 @@ function AppShell() {
   // What this server allows decides what the shell draws: wait for it (one
   // small request) rather than flash controls that are about to disappear.
   const capabilities = useCapabilities();
+  const t = useText(shellText);
+  const shared = useText(sharedText);
   if (capabilities.isPending) return null;
   if (capabilities.isError) {
     return (
       <div className="flex h-dvh flex-col items-center justify-center gap-3 p-6 text-center">
-        <p className="text-sm">Mirli can't reach its server.</p>
+        <p className="text-sm">{t.cantReachServer}</p>
         <p className="text-muted-foreground max-w-sm text-xs">
           {capabilities.error instanceof Error ? capabilities.error.message : String(capabilities.error)}
         </p>
         <Button size="sm" variant="outline" onClick={() => void capabilities.refetch()}>
-          Try again
+          {shared.tryAgain}
         </Button>
       </div>
     );
@@ -328,6 +333,8 @@ function AppShellReady() {
 }
 
 export default function App() {
+  // Plain helpers read text while rendering, so a new language redraws the whole tree.
+  useAppLocale();
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false}>

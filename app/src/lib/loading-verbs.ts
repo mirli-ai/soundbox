@@ -9,62 +9,28 @@
 
 import { useEffect, useState } from "react";
 
-export const LOADING_VERBS = [
-  "Jazzermathinging",
-  "Amphiberating",
-  "Syncopandering",
-  "Timbrellating",
-  "Glissandering",
-  "Fermandering",
-  "Arpeggiandering",
-  "Mixolydiating",
-  "Ostinatizing",
-  "Harmolodizing",
-  "Crescendizing",
-  "Staccatizing",
-  "Polyrhythming",
-  "Vinylating",
-  "Rubatoing",
-  "Tritonating",
-  "Offbeating",
-  "Breakbeating",
-  "Granulandering",
-  "Stemsplitting",
-  "Autotunandering",
-  "Overdubbling",
-  "Ditherandering",
-  "Enharmonizing",
-  "Leitmotiving",
-  "Boombapperating",
-  "Sidechaindling",
-  "Wavetabling",
-  "Spectrogramming",
-  "Cuewaving",
-  "Highhatting",
-  "Ghostnoting",
-  "Walkingbassing",
-  "Pentatonicating",
-  "Filterweeping",
-  "Convolutioning",
-] as const;
+import { useText } from "@/i18n/app";
+import { loadingText } from "@/i18n/en/app/loading";
 
 const TICK_MS = 2400;
 
+/** Wraps around whichever language's list is showing. */
 function pickStart(): number {
-  return Math.floor(Math.random() * LOADING_VERBS.length);
+  return Math.floor(Math.random() * loadingText.en.verbs.length);
 }
 
 /** A verb that changes while `active` is true. Frozen when it is not. */
 export function useLoadingVerb(active = true): string {
+  const { verbs } = useText(loadingText);
   const [index, setIndex] = useState(pickStart);
   useEffect(() => {
     if (!active) return;
     const id = window.setInterval(() => {
-      setIndex((i) => (i + 1) % LOADING_VERBS.length);
+      setIndex((i) => i + 1);
     }, TICK_MS);
     return () => window.clearInterval(id);
   }, [active]);
-  return LOADING_VERBS[index]!;
+  return verbs[index % verbs.length]!;
 }
 
 /** Phases that are a wait, not a queue. Queued stays "Queued". */

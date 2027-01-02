@@ -15,6 +15,9 @@ import { CloudIcon, CpuIcon } from "@/lib/icons";
 import { SelectCard } from "@/components/onboarding/select-card";
 import type { HealthStatus, SetupMode } from "@/lib/api";
 import { setupOptions } from "@/lib/setup-options";
+import { appIntl, useText } from "@/i18n/app";
+import { fmt } from "@/i18n/format";
+import { onboardingText } from "@/i18n/en/app/onboarding";
 
 /** Below this, the music and speech models people come for won't run well. */
 const MIN_USEFUL_VRAM_MB = 6 * 1024;
@@ -39,17 +42,19 @@ export function StepWhere({
   onChange: (next: SetupMode) => void;
   health: HealthStatus | undefined;
 }) {
+  const t = useText(onboardingText).where;
   const vramGb = health?.vram_total_mb ? Math.round(health.vram_total_mb / 1024) : null;
   const gpu = health?.gpu_name
-    ? `We found ${health.gpu_name}${vramGb ? ` with ${vramGb} GB of video memory` : ""}.`
+    ? vramGb
+      ? fmt(t.foundGpuWithMemory, { gpu: health.gpu_name, gb: vramGb })
+      : fmt(t.foundGpu, { gpu: health.gpu_name })
     : "";
   const suggestion = suggestedSetup(health);
   const extra = setupOptions().map((o) => o.label);
-  const elsewhere = ["a server you run", "a hosted API with your own key", ...extra];
   return (
     <div className="space-y-4">
       <p className="text-muted-foreground text-sm leading-relaxed">
-        Mirli can run models on this computer, or send each render to models that run somewhere else.{" "}
+        {t.intro}{" "}
         {gpu}
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -57,24 +62,24 @@ export function StepWhere({
           selected={value === "full"}
           onClick={() => onChange("full")}
           icon={CpuIcon}
-          label={suggestion === "full" ? "On this computer (suggested)" : "On this computer"}
-          hint="Free and private. Downloads models of 1 to 10 GB and needs a capable graphics card."
+          label={suggestion === "full" ? t.hereSuggested : t.here}
+          hint={t.hereHint}
         />
         <SelectCard
           selected={value === "simple"}
           onClick={() => onChange("simple")}
           icon={CloudIcon}
-          label={suggestion === "simple" ? "Elsewhere (suggested)" : "Elsewhere"}
-          hint={`Nothing to download, works on any computer. Use ${listJoin(elsewhere)}.`}
+          label={suggestion === "simple" ? t.elsewhereSuggested : t.elsewhere}
+          hint={
+            extra.length
+              ? fmt(t.elsewhereHintWith, {
+                  option: new Intl.ListFormat(appIntl(), { type: "disjunction" }).format(extra),
+                })
+              : t.elsewhereHint
+          }
         />
       </div>
-      <p className="text-muted-foreground text-xs">You can change this any time in Settings → Setup.</p>
+      <p className="text-muted-foreground text-xs">{t.changeLater}</p>
     </div>
   );
-}
-
-/** "a, b or c". */
-function listJoin(items: string[]): string {
-  if (items.length < 2) return items.join("");
-  return `${items.slice(0, -1).join(", ")} or ${items[items.length - 1]}`;
 }
