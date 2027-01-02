@@ -2,6 +2,8 @@ import type { consoleText } from "../../en/app/console";
 import type { TranslationOf } from "../../messages";
 
 const consoleDesk: TranslationOf<typeof consoleText> = {
+  title: "控制台",
+  meter: "进度：{percent}%",
   tagline: "控制台 · Mk I · 文本转音效机架",
 
   lamps: {

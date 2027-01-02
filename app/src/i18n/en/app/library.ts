@@ -37,6 +37,8 @@ export const libraryText = area("library", {
       name: "Name A–Z",
     },
     /** Filter buttons above the list. */
+    /** On a phone: one button that opens the filters below. */
+    filters: "Filters",
     tag: "Tag",
     anyTag: "Any tag",
     model: "Model",

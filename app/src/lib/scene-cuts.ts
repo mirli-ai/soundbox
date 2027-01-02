@@ -109,6 +109,9 @@ const MIN_SHOT_S = 0.25;
 /** With less than this much of a change lasting, it was a flash. */
 const FLASH = 0.5;
 
+/** By now a flash that fades has faded more than halfway. */
+const FADE_FRAMES = 12;
+
 /** A flash is at least this much brighter or darker than both its sides. */
 const FLASH_LIGHT = 20;
 
@@ -129,20 +132,39 @@ function behindFlash(
   for (let to = Math.min(changes.length - 1, from + FLASH_FRAMES); to > from; to--) {
     const after = changes[to]!;
     const across = after.back[to - from - 1];
-    if (across === undefined || across < minChange || after.change < minChange) continue;
+    if (across === undefined || across < minChange) continue;
+    // From white to a bright shot is a small step.
+    if (after.change < minChange / 2) continue;
     const high = Math.max(before.brightness, after.brightness) + FLASH_LIGHT;
     const low = Math.min(before.brightness, after.brightness) - FLASH_LIGHT;
     const inside = changes.slice(from, to);
-    if (!inside.some((f) => f.brightness > high || f.brightness < low)) continue;
+    const isFlash = (f: FrameChange): boolean => f.brightness > high || f.brightness < low;
+    if (!inside.some(isFlash)) continue;
     const lead = changes.slice(Math.max(0, from - FLASH_FRAMES), from);
     const tail = changes.slice(to + 1, to + 1 + FLASH_FRAMES);
     // More flashes on either side: this is a strobe, not a cut.
     if (!quiet(lead, across) || !quiet(tail, across)) continue;
+    // Light on its way back to where it was: the flash is still fading.
+    const shift = Math.abs(after.brightness - before.brightness);
+    const last = tail[tail.length - 1];
+    if (last && shift > FLASH_LIGHT) {
+      const left = Math.abs(last.brightness - before.brightness);
+      const step = Math.abs(changes[to - 1]!.brightness - after.brightness);
+      if (left < shift * FLASH) continue;
+      if (shift - left > Math.max(FLASH_LIGHT, step * FLASH)) {
+        // Or the new shot is the one that fades: then it stops short of that.
+        const settled = changes[Math.min(changes.length - 1, to + FADE_FRAMES)]!;
+        if (Math.abs(settled.brightness - before.brightness) < shift * FLASH) continue;
+      }
+    }
     const around = [...lead.slice(-WINDOW), ...tail.slice(0, WINDOW)];
     const mean = around.reduce((sum, f) => sum + f.change, 0) / Math.max(1, around.length);
     if (across < mean * minRatio) continue;
     // The new shot may have begun before the flash did.
-    const start = inside.findIndex((_, i) => (i === inside.length - 1 ? after.change : after.back[inside.length - i - 2]!) < across * FLASH);
+    const start = inside.findIndex((f, i) => {
+      const apart = i === inside.length - 1 ? after.change : after.back[inside.length - i - 2]!;
+      return !isFlash(f) && apart < across * FLASH;
+    });
     return { cut: { ...(start < 0 ? after : inside[start]!), change: across }, to };
   }
   return null;

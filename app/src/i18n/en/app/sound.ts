@@ -294,8 +294,6 @@ export const soundText = area("sound", {
 
   /** A take is a performance played in on a MIDI keyboard, waiting to become a clip. */
   take: {
-    /** Name given to the clip. {instrument} is e.g. "Solo violin". */
-    clipName: "{instrument} take",
     /** Stands for an instrument whose own name is not known. */
     sampled: "Sampled",
     /** {error} is a full sentence without its full stop. */

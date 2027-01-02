@@ -95,8 +95,17 @@ export function PendingSoundRow({
           )}
         </div>
         <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
-          {cycling ? <LoadingVerb /> : phase}
-          {job && job.progress > 0 ? ` · ${percent}%` : ""}
+          {job && job.progress > 0 ? (
+            <>
+              {/* A phone keeps the room for the sound's name. */}
+              <span className="max-medium:hidden">{cycling ? <LoadingVerb /> : phase} · </span>
+              {percent}%
+            </>
+          ) : cycling ? (
+            <LoadingVerb />
+          ) : (
+            phase
+          )}
         </span>
         {onCancel && (
           <Button
