@@ -179,6 +179,9 @@ export class EndpointModel implements GenerationModel {
     const started = Date.now();
     const tick = progress
       ? setInterval(() => {
+          // Reporting on a cancelled job throws, and a throw in a timer ends
+          // the process. The request stops itself when it sees the cancel.
+          if (progress.handle?.cancelled) return;
           const elapsed = (Date.now() - started) / 1000;
           progress(Math.min(0.9, 0.05 + 0.85 * (1 - Math.exp(-elapsed / 30))), `Waiting for ${ep.name}`);
         }, 1000)
