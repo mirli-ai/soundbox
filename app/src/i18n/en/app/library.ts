@@ -60,6 +60,12 @@ export const libraryText = area("library", {
     doneSelecting: "Done",
     selected: { one: "{count} selected", other: "{count} selected" } as Plural,
     selectAll: "Select all",
+    /** In place of Select all and Export when the list is longer than one export takes. */
+    selectFirst: "Select first {n}",
+    exportFirst: "Export first {n}",
+    /** Beside the number selected: why Add to set, or Export and Batch, are off. */
+    exportLimit: "Up to {n} in an export or batch",
+    setLimit: "Up to {n} sounds in a set",
     /** Button: change many sounds at once. */
     batch: "Batch",
     loadFailed: "Could not load the library",

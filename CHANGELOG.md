@@ -115,6 +115,7 @@ to follow [Semantic Versioning](https://semver.org/).
 - ACE-Step uses about 2.5 GB less video memory, and sounds the same.
 - The studio works on a phone: one panel at a time at full width, with a tab for each, and **Export** no longer sits under the profile button.
 - **Generate & insert** no longer runs out of the studio's **Prompt** panel in a small window.
+- The library shows every sound, and loads more as you scroll. It used to stop at the newest 100 with no way to see the rest. **Select all** and **Export** now cover the whole list, up to 500 sounds at a time.
 - When Windows Smart App Control blocks the audio.cpp runtime, Mirli says so instead of showing "spawn UNKNOWN" or "The download stopped receiving data". The runtime still needs a signed build to run on those PCs.
 - Screen readers say what each slider is and its value in the units on screen, in the create panel, the sound editor, speech settings and the audiobook player.
 - An engine or model that isn't installed is no longer reported as a download that stopped.

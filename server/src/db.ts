@@ -468,12 +468,14 @@ export type SoundSort = (typeof SOUND_SORTS)[number];
 
 /** Each sort as SQL. Ties fall back to newest first so a page boundary never
  *  shuffles rows that share a length or a name. */
+// Each ends on the rowid: sounds saved in the same instant must keep one order,
+// or a list read page by page repeats some and misses others.
 const SOUND_ORDER: Record<SoundSort, string> = {
-  newest: "s.created_at DESC",
-  oldest: "s.created_at ASC",
-  longest: "s.duration_s DESC, s.created_at DESC",
-  shortest: "s.duration_s ASC, s.created_at DESC",
-  name: "s.name COLLATE NOCASE ASC, s.created_at DESC",
+  newest: "s.created_at DESC, s.rowid DESC",
+  oldest: "s.created_at ASC, s.rowid ASC",
+  longest: "s.duration_s DESC, s.created_at DESC, s.rowid DESC",
+  shortest: "s.duration_s ASC, s.created_at DESC, s.rowid DESC",
+  name: "s.name COLLATE NOCASE ASC, s.created_at DESC, s.rowid DESC",
 };
 
 export interface ListSoundsOptions {
