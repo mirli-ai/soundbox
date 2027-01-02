@@ -274,7 +274,7 @@ const press: Messages["press"] = {
         caption: "Açık temada ana sayfa.",
       },
       voiceLab: {
-        alt: "Voice Lab: bir klipten klonlanmış ya da bir modelde hazır gelen kayıtlı sesler, kart ve tablo olarak, her birinin yaptığı okuma sayısıyla",
+        alt: "Voice Lab: bir klipten klonlanmış ya da bir modelde hazır gelen kayıtlı sesler kartlar hâlinde, altında aynı cümleyle birkaç sesi karşılaştırma kutusu",
         caption: "Başlangıç seslerinin, hazır seslerin ve klonlanmış seslerin durduğu Voice Lab.",
       },
       voiceClone: {
@@ -290,7 +290,7 @@ const press: Messages["press"] = {
         caption: "Müzik sayfası bir stil istemi ya da şarkı sözü alır.",
       },
       sfx: {
-        alt: "SFX sayfası: istem oluşturucunun yanında lisans rozetleri, modelleri ve süreleriyle on ses efekti",
+        alt: "SFX sayfası: istem oluşturucunun yanında modelleri, etiketleri ve süreleriyle on bir ses efekti",
         caption: "Ses efektleri sayfası. Her kayıt istemini, modelini ve seed değerini saklar.",
       },
       audiobookCast: {
