@@ -17,6 +17,7 @@ import { MCP_TOOLS } from "@/content/mcp/tools";
 import { COMMERCIAL, FREE, GPU, MAC, OFFLINE, type Faq } from "@/content/faq";
 
 import { GAME_LANDERS } from "./games";
+import type { LanderPath } from "./paths";
 
 export interface Trick {
   title: string;
@@ -36,8 +37,8 @@ export interface ListenLink {
 
 export interface Lander {
   slug: string;
-  /** Under `/alternatives/`, `/make/` or `/games`, no leading slash. */
-  path: string;
+  /** Under `/alternatives/`, `/make/` or `/games`, no leading slash. Add it to `paths.ts` too. */
+  path: LanderPath;
   /** `<title>`, under about 60 characters. */
   seoTitle: string;
   seoDescription: string;
