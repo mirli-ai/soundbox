@@ -3,6 +3,7 @@ import assistant from "./assistant";
 import audiobook from "./audiobook";
 import audiobookEditor from "./audiobook-editor";
 import audiobookFiles from "./audiobook-files";
+import calls from "./calls";
 import cloudSignup from "./cloud-signup";
 import create from "./create";
 import exporting from "./export";
@@ -31,6 +32,7 @@ export const app = {
   audiobook,
   audiobookEditor,
   audiobookFiles,
+  calls,
   cloudSignup,
   create,
   export: exporting,
