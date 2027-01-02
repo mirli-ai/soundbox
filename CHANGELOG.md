@@ -12,6 +12,7 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Show file** says so when the computer Mirli runs on has no file manager.
 - A video exported from the studio is saved in Mirli's `exports/videos` folder, with its location and **Show file** in the studio. On another computer it still downloads.
 - Searching the website's sound effects matches each word, so "door slam" finds door slams, and it covers the titles and prompts of the whole sound library.
 - Search results for the translated home pages show a short title in full, and the download page's title says it's free, in every language.

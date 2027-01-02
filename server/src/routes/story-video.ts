@@ -15,7 +15,7 @@ import { AudioAlreadyInError, MAX_MARKERS, VideoTooLargeError, fileStem, storyVi
 import { disposition } from "./audiobook-export.js";
 import { send } from "./files.js";
 import { HttpError, strQuery } from "./helpers.js";
-import { revealInFileManager } from "./sounds.js";
+import { revealInFileManager } from "../file-manager.js";
 
 type StoryParams = { Params: { story_id: string } };
 type VideoParams = { Params: { story_id: string; video_id: string } };
@@ -197,7 +197,7 @@ export function registerStoryVideo(app: FastifyInstance, svc: MirliService): voi
     async (request, reply) => {
       const path = await videos.exportFile(request.params.file);
       if (path === null) throw new HttpError(404, "That export is gone. Export again.");
-      revealInFileManager(path);
+      await revealInFileManager(path);
       return reply.code(204).send();
     },
   );

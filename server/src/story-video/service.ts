@@ -10,7 +10,7 @@
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createWriteStream, mkdirSync } from "node:fs";
-import { copyFile, mkdtemp, readdir, rename, rm, stat, statfs, utimes } from "node:fs/promises";
+import { copyFile, mkdtemp, readFile, readdir, rename, rm, stat, statfs, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, extname, join, parse } from "node:path";
 import { type Readable, Transform } from "node:stream";
@@ -99,8 +99,16 @@ export function storyVideos(svc: MirliService): StoryVideoService {
 export function fileStem(name: string): string {
   // eslint-disable-next-line no-control-regex
   const clean = name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").replace(/^[. ]+|[. ]+$/g, "");
-  // By character: half an emoji can't go in a header.
-  return [...clean].slice(0, 80).join("").trim() || "Video";
+  // By character, as half an emoji can't go in a header, up to 80 of them and
+  // what a file system takes: 255 bytes, with room for an id and an ending.
+  let out = "";
+  let bytes = 0;
+  for (const c of [...clean].slice(0, 80)) {
+    bytes += Buffer.byteLength(c);
+    if (bytes > 220) break;
+    out += c;
+  }
+  return out.trim() || "Video";
 }
 
 export class StoryVideoService {
@@ -114,12 +122,13 @@ export class StoryVideoService {
     return this.svc.config.paths.videos;
   }
 
-  /** Exports waiting to be downloaded. Swept after a day. */
   /** Where an export goes to stay. */
   private get keptDir(): string {
     return join(this.svc.config.paths.root, "exports", "videos");
   }
 
+  /** Exports waiting to be downloaded. Swept after a day. Also a note for each
+   *  kept one, `<id>.kept`, with its file's name. */
   private get exportsDir(): string {
     return join(this.svc.config.paths.cache, "video-exports");
   }
@@ -548,13 +557,16 @@ export class StoryVideoService {
     }
 
     const ext = exportExt(row.codec);
-    const path = join(dir, keep ? `${title} ${id.slice(0, 8)}${ext}` : id + ext);
+    const name = keep ? `${title} ${id.slice(0, 8)}${ext}` : id + ext;
+    const path = join(dir, name);
+    // Under another name until it is whole: a crash leaves no broken video.
+    const part = join(dir, `${id}.part`);
     await this.checkDisk(dir, row.size_bytes);
     handle.progress(0.4, "Writing the video", "encoding");
     try {
       await muxVideo({
         source: join(this.dir, row.filename),
-        target: path,
+        target: part,
         codec: row.codec,
         durationS: row.duration_s,
         sizeBytes: row.size_bytes,
@@ -564,9 +576,14 @@ export class StoryVideoService {
           if (!handle.cancelled) handle.progress(0.4 + p * 0.6);
         },
       });
+      await rename(part, path);
     } catch (exc) {
-      await rm(path, { force: true }).catch(() => {});
+      await rm(part, { force: true }).catch(() => {});
       throw exc;
+    }
+    if (keep) {
+      mkdirSync(this.exportsDir, { recursive: true });
+      await writeFile(join(this.exportsDir, `${id}.kept`), name);
     }
     return { ...this.exported(storyId, id, "video", ext, title, (await stat(path)).size, row.duration_s), path };
   }
@@ -589,10 +606,10 @@ export class StoryVideoService {
     if (!/^[0-9a-f-]{36}\.(mp4|mov|wav)$/.test(file)) return null;
     const path = join(this.exportsDir, file);
     if ((await stat(path).catch(() => null))?.isFile()) return path;
-    // One that is kept is named after the story and the start of its id.
-    const ending = ` ${file.slice(0, 8)}${extname(file)}`;
-    const kept = (await readdir(this.keptDir).catch(() => [] as string[])).find((name) => name.endsWith(ending));
-    return kept === undefined ? null : join(this.keptDir, kept);
+    const name = await readFile(join(this.exportsDir, `${file.slice(0, 36)}.kept`), "utf8").catch(() => null);
+    if (name === null || extname(name) !== extname(file)) return null;
+    const kept = join(this.keptDir, basename(name));
+    return (await stat(kept).catch(() => null))?.isFile() ? kept : null;
   }
 
   /* --------------------------------------------------------------- cleanup */
@@ -623,6 +640,7 @@ export class StoryVideoService {
   /** Also before every export: a server can run for weeks. */
   private async sweepExports(now = Date.now()): Promise<void> {
     await sweepDir(this.exportsDir, now - DAY_MS, () => true);
+    await sweepDir(this.keptDir, now - DAY_MS, (name) => name.endsWith(".part"));
   }
 }
 

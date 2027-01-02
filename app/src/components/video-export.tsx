@@ -14,6 +14,7 @@ import { useJobStream } from "@/hooks/use-job-stream";
 import { useText } from "@/i18n/app";
 import { exportText } from "@/i18n/en/app/export";
 import { api, type Job, type MasterSettings, type StoryVideo, type VideoExport } from "@/lib/api";
+import { onServersComputer } from "@/lib/desktop";
 import { formatBytes, formatDuration } from "@/lib/format";
 import { DownloadIcon, FilmIcon, FolderOpenIcon, XIcon } from "@/lib/icons";
 import { useCan } from "@/lib/queries";
@@ -62,7 +63,7 @@ export function useVideoExport(storyId: string, title: string, video: StoryVideo
   const [finished, setFinished] = useState<Finished | null>(null);
   const stream = useJobStream(jobId);
   // On the same computer, the file goes straight to the exports folder.
-  const keep = useCan().reveal;
+  const keep = useCan().reveal && onServersComputer();
   /** What the running export is of: both can change while it runs. */
   const asked = useRef<{ region: Region | null; video: StoryVideo; title: string; kept: boolean } | null>(null);
 
