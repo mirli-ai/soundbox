@@ -19,11 +19,12 @@
  *     MIRLI_AUDIOCPP_BACKEND=cuda     # optional; default auto-detects
  */
 
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcessByStdio } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { mkdtemp, readdir, readFile, rm, stat, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, isAbsolute, join } from "node:path";
+import { basename, dirname, isAbsolute, join } from "node:path";
+import type { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 
 import { applyFades, decodeWav, frameCount, readWav, type Audio } from "../audio/dsp.js";
@@ -63,6 +64,7 @@ import {
   type VcControls,
   type VoiceDesignSupport,
 } from "../schemas.js";
+import { explainBlocked, type StartFailure } from "./appControl.js";
 import { BIN_ENV, binaryOverride, detectBackend, findBinary, isManagedPath, runtimeVersion } from "./audiocppBinary.js";
 import { describeVersion, meetsMinimum, normalizeVersion, type RuntimeVersion } from "./audiocppVersion.js";
 import { knownStreamingFamilies, refreshStreamingFamilies } from "./audiocppModes.js";
@@ -2692,14 +2694,27 @@ export function runChild(
   }
 
   return new Promise<string>((resolve, reject) => {
+    /** Reject, saying so when it was Windows that refused to run it. */
+    const rejectStart = (message: string, why: StartFailure): void => {
+      void explainBlocked(basename(program), why).then((blocked) =>
+        reject(new ModelError(blocked === null ? message : `${blocked}\n\n${message}`)),
+      );
+    };
+    let child: ChildProcessByStdio<null, Readable, Readable>;
     // No shell: `program` is the binary findBinary() resolved, and every
     // request value is one literal entry of `argv`.
-    const child = spawn(program, argv, {
-      shell: false,
-      windowsHide: true, // keeps a console window from flashing up per generation
-      stdio: ["ignore", "pipe", "pipe"],
-      env: withEspeakEnv(),
-    });
+    try {
+      child = spawn(program, argv, {
+        shell: false,
+        windowsHide: true, // keeps a console window from flashing up per generation
+        stdio: ["ignore", "pipe", "pipe"],
+        env: withEspeakEnv(),
+      });
+    } catch (exc) {
+      // Node throws here, rather than emitting "error", for a program Windows
+      // refuses or cannot read.
+      return rejectStart(`Could not run audio.cpp: ${exc}`, { error: exc });
+    }
 
     let failure: Error | null = null;
     let buffer = "";
@@ -2766,7 +2781,7 @@ export function runChild(
 
     child.on("error", (exc) => {
       stopTimers();
-      reject(new ModelError(`Could not run audio.cpp: ${exc}`));
+      rejectStart(`Could not run audio.cpp: ${exc}`, { error: exc });
     });
 
     child.on("close", (code) => {
@@ -2777,7 +2792,7 @@ export function runChild(
       if (code !== 0) {
         const espeak = explainEspeakFailure(tail);
         if (espeak !== null) return reject(new ModelError(`${espeak}\n\n${tail}`));
-        return reject(new ModelError(`audio.cpp exited with code ${code}.\n\n${tail}`));
+        return rejectStart(`audio.cpp exited with code ${code}.\n\n${tail}`, { code });
       }
       resolve(tail);
     });

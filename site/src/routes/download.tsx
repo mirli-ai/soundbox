@@ -8,7 +8,7 @@
  * way: one colour of ink, the display face for the big lines, mono caps for
  * labels, hairline grids and square-cut corners.
  *
- * The installer filenames carry the version (`Soundbox_0.4.1_x64-setup.exe`),
+ * The installer filenames carry the version (`Mirli_0.11.1_x64-setup.exe`),
  * so a link to one file would go stale on every release. The page therefore
  * renders with links to `releases/latest` (which GitHub redirects to the newest
  * release) and, once mounted, asks the GitHub API for that release and for the
@@ -444,6 +444,10 @@ export function DownloadPage() {
     (a, b) => Number(b.id === mine) - Number(a.id === mine),
   );
 
+  const windowsNote = rich(t.installers.windows, {
+    b: (text) => <strong className="text-foreground font-medium">{text}</strong>,
+  });
+
   return (
     <div className="text-foreground relative overflow-x-clip">
       <SeoHead
@@ -551,6 +555,9 @@ export function DownloadPage() {
               {t.hero.cloud}
             </a>
           </p>
+          {mine === "windows" ? (
+            <p className="text-muted-foreground mt-3 max-w-xl px-4 text-sm text-pretty">{windowsNote}</p>
+          ) : null}
         </div>
 
         {/* The studio, tilted back and flattening as it scrolls into view. */}
@@ -652,7 +659,8 @@ export function DownloadPage() {
             })}
           </ul>
 
-          <p className="text-muted-foreground mt-6 text-sm">
+          <p className="text-muted-foreground mt-6 text-sm">{windowsNote}</p>
+          <p className="text-muted-foreground mt-2 text-sm">
             {rich(t.installers.linux, {
               latest: (text) => (
                 <a
