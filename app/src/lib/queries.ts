@@ -1488,8 +1488,8 @@ export function useInsertTrack(storyId: string) {
 }
 
 export function useExportStory(storyId: string) {
-  return useMutation<JobRef, Error, MasterSettings | null>({
-    mutationFn: (mastering) => api.exportStory(storyId, mastering),
+  return useMutation<JobRef, Error, { mastering: MasterSettings | null; file?: string }>({
+    mutationFn: ({ mastering, file }) => api.exportStory(storyId, mastering, file),
     onError: fail(getText(requestsText).startExportFailed),
   });
 }

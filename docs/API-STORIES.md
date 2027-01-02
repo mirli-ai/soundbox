@@ -299,6 +299,7 @@ bypassed devices are skipped. The job fails when no heard clip has audio.
 |---|---|---|---|
 | `<STORY_ID>` | string | Yes | The story's id |
 | `mastering` | object | No | `character` and `loudness`, as in [Master a sound](./API-SOUNDS.md#master-a-sound). Masters the mix as well |
+| `file` | string | No | `wav`, `mp3`, `ogg` or `opus`. Also writes the result to a file in the exports folder. All but `wav` need ffmpeg |
 
 With `mastering`, the job makes two sounds: the master, then the plain mix it
 was made from.
@@ -311,7 +312,9 @@ curl -X POST -H 'X-Soundbox: 1' \
 ```
 
 A successful response is `202 Accepted` with the job's id. The finished job's
-`result` holds `sounds`, the new sounds' ids, and `story_id`:
+`result` holds `sounds`, the new sounds' ids, and `story_id`. With `file`, it also
+holds `file`, in the shape of a [sound export](./EXPORT-PRESETS.md), or
+`file_error` when the file could not be written:
 
 ```json
 {

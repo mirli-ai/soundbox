@@ -140,8 +140,10 @@ import {
   useVoices,
 } from "@/lib/queries";
 import { StoryExportDialog } from "@/components/master-dialog";
-import { StoryFileRow, useStoryFile } from "@/components/story-export";
-import type { ExportFormat } from "@/lib/sound-export";
+import { StoryFileRow } from "@/components/story-export";
+import type { ExportFormat, SoundExport } from "@/lib/sound-export";
+import { useText } from "@/i18n/app";
+import { exportText } from "@/i18n/en/app/export";
 import { api } from "@/lib/api";
 import { toWav } from "@/lib/audio-file";
 import { laneIsFree, lanesFor, nextFreeTrack } from "@/lib/lanes";
@@ -743,8 +745,7 @@ export function StudioEditor({
   const [exportOpen, setExportOpen] = useState(false);
   const [exportJobId, setExportJobId] = useState<string | null>(null);
   const exportJob = useJobStream(exportJobId);
-  const [exportFormat, setExportFormat] = useState<ExportFormat>("wav");
-  const exportFile = useStoryFile(exportJobId === null ? null : exportJob.job, exportFormat);
+  const exportFile = (exportJob.job?.result?.file ?? null) as SoundExport | null;
 
   const ttsModels = useMemo(
     () => (models.data ?? []).filter((m) => m.task === "tts" && isReady(m)),
@@ -1960,16 +1961,19 @@ export function StudioEditor({
       videoExport.start(mastering, what === "region" ? region : null);
       return;
     }
-    setExportFormat(file);
-    exportStory.mutate(mastering, { onSuccess: (ref) => setExportJobId(ref.job_id) });
+    exportStory.mutate({ mastering, file }, { onSuccess: (ref) => setExportJobId(ref.job_id) });
   };
 
+  const exportWords = useText(exportText).master;
   const qc = useQueryClient();
   const exportStatus = exportJob.job?.status;
   useEffect(() => {
     if (exportStatus !== "done") return;
-    toast.success("Exported");
+    const failed = exportJob.job?.result?.file_error;
+    if (typeof failed === "string") toast.error(exportWords.fileFailed, { description: failed });
+    else toast.success("Exported");
     void qc.invalidateQueries({ queryKey: ["sounds"] });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per export
   }, [exportStatus, qc]);
 
   if (story.isLoading) {

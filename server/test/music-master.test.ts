@@ -10,7 +10,7 @@ import { join } from "node:path";
 import type { FastifyInstance } from "fastify";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { MASTER_CHARACTERS as APP_CHARACTERS, MASTER_LOUDNESS as APP_LOUDNESS, matchedGains } from "@/lib/mastering";
 import { buildMcp } from "../src/mcp/server.js";
@@ -23,6 +23,7 @@ import { runMusicMaster } from "../src/audio/music-master-worker.js";
 import { Config } from "../src/config.js";
 import { MASTER_CHARACTERS, MASTER_LOUDNESS, type Sound } from "../src/schemas.js";
 import type { MirliService } from "../src/service.js";
+import type { SoundExport } from "../src/soundExport/index.js";
 
 const RATE = 44_100;
 const db = (v: number) => 20 * Math.log10(v);
@@ -311,6 +312,30 @@ describe("in the library", { timeout: 120_000 }, () => {
 
     const plain = await app.inject({ method: "POST", url: `/api/stories/${story.id}/export`, headers: { "x-soundbox": "1" } });
     expect((await finished(plain.json().job_id)).sounds).toHaveLength(1);
+  }, 60_000);
+
+  it("writes the mix to a file as well when asked", async () => {
+    const story = svc.createStory("My mix");
+    svc.createSegment(story.id, { sound_id: source.id, text: "" } as Parameters<typeof svc.createSegment>[1]);
+    const post = (payload: object) =>
+      app.inject({ method: "POST", url: `/api/stories/${story.id}/export`, payload });
+    const job = await settled((await post({ file: "wav" })).json().job_id);
+    const { file, sounds } = job.result as { file: SoundExport; sounds: string[] };
+    expect(file.manifest.sounds).toMatchObject([{ file: "My mix.wav", id: sounds[0] }]);
+    const out = readWav(join(file.folder, "My mix.wav"));
+    expect(out.audio[0]!.every((v) => Math.abs(v) <= 1)).toBe(true);
+    expect((await post({ file: "flac" })).statusCode).toBe(422);
+
+    // It can't be written: the sound is kept, and the job says why there is no file.
+    const exporter = await import("../src/soundExport/index.js");
+    const spy = vi.spyOn(exporter, "exportSounds").mockRejectedValue(new Error("MP3 needs ffmpeg."));
+    try {
+      const failed = await settled((await post({ file: "mp3" })).json().job_id);
+      expect(failed).toMatchObject({ status: "done", result: { file_error: expect.stringContaining("ffmpeg") } });
+      expect(failed.result!.sounds).toHaveLength(1);
+    } finally {
+      spy.mockRestore();
+    }
   }, 60_000);
 
   const settled = async (jobId: string) => {
