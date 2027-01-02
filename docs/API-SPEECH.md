@@ -125,7 +125,9 @@ curl "http://127.0.0.1:17494/api/sounds/<SOUND_ID>/words"
 - **Languages:** Chinese, English, Cantonese, French, German, Italian, Japanese,
   Korean, Portuguese, Russian and Spanish. A line in another language is not
   timed. Mirli works out the language from the line and the voice. To name it,
-  send `text_language`, for example `de`.
+  send `text_language` to `POST /api/speak`, for example `de`. Script lines and
+  the MCP tools do not take it. A line in Bulgarian or another language that
+  looks like Russian is timed as Russian, unless the voice says otherwise.
 - **Length:** a stretch of more than 115 seconds with no pause tag in it is not
   timed. Split the line or add a [pause](./PERFORMANCE-TAGS.md).
 - **Time:** the aligner runs on the processor. It took about 5 seconds for a
