@@ -851,7 +851,7 @@ export function StudioEditor({
   // No page-wide Cmd/Ctrl+Enter here: in the studio those keys belong to the
   // script and the chat, and a global one quietly started a generation from
   // whatever prompt the composer last held, which never landed anywhere.
-  const musicSession = useGenerateSession({ hotkey: false });
+  const musicSession = useGenerateSession({ hotkey: false, fit });
   const promptKind = usePromptKind({ ...musicSession, shown: isShown("insert") });
   const soundModels = useMemo(
     () => (musicSession.models ?? []).filter((m) => m.category !== "voice" && isReady(m)),
@@ -913,7 +913,9 @@ export function StudioEditor({
     const fitS = fitLength(musicSession.settings, promptKind.model, fit);
     if (region && fitS !== null) {
       const target = { startS: region.start, trackIndex: rackLane, durationS: fitS };
-      return musicSession.submitWith(undefined, { insert: insertTarget(target), fitS });
+      // Music is fitted to its ending, other sounds to their first moment.
+      const kind = promptKind.kind === "music" ? "end" : "start";
+      return musicSession.submitWith(undefined, { insert: insertTarget(target), fit: { kind, seconds: fitS } });
     }
     musicSession.submitWith(undefined, { insert: insertTarget() });
   };

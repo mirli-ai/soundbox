@@ -16,6 +16,12 @@ export interface RegionFit {
   onChange: (on: boolean) => void;
 }
 
+/** How a sound is made to an exact length: see `fit` in `GenerateRequest`. */
+export interface Fit {
+  kind: "start" | "end";
+  seconds: number;
+}
+
 /** The shortest region worth filling. */
 export const FIT_MIN_S = 0.5;
 
@@ -29,14 +35,19 @@ export function longestFit(model: Model | undefined): number {
   return model?.max_duration_s ?? 0;
 }
 
+/** A region's length, in whole milliseconds: 1.8 to 2.3 is half a second. */
+export function spanLength(region: Span): number {
+  return Math.round((region.end - region.start) * 1000) / 1000;
+}
+
 export function canFit(settings: ComposerSettings, model: Model | undefined, region: Span | null): boolean {
   if (!region || !fits(settings, model)) return false;
-  const length = region.end - region.start;
+  const length = spanLength(region);
   return length >= FIT_MIN_S && length <= longestFit(model);
 }
 
 /** The length to ask for, or null when the next sound isn't made to fit. */
 export function fitLength(settings: ComposerSettings, model: Model | undefined, fit: RegionFit | undefined): number | null {
   if (!fit?.on || !fit.region || !canFit(settings, model, fit.region)) return null;
-  return Math.round((fit.region.end - fit.region.start) * 1000) / 1000;
+  return spanLength(fit.region);
 }

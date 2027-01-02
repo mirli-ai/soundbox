@@ -6,7 +6,7 @@ import { fmt } from "@/i18n/format";
 import { useText } from "@/i18n/app";
 import { createText } from "@/i18n/en/app/create";
 import type { Model } from "@/lib/api";
-import { canFit, FIT_MIN_S, fits, longestFit, type RegionFit } from "@/lib/fit-region";
+import { canFit, FIT_MIN_S, fits, longestFit, type RegionFit, spanLength } from "@/lib/fit-region";
 import { formatDuration } from "@/lib/format";
 import type { ComposerSettings } from "@/lib/session-store";
 
@@ -21,7 +21,7 @@ export function FitRegionSwitch({ fit, settings, model }: {
   const { region } = fit;
   if (!region || !fits(settings, model)) return null;
   const longest = longestFit(model);
-  const length = region.end - region.start;
+  const length = spanLength(region);
   const possible = canFit(settings, model, region);
   return (
     <div className="flex items-center justify-between gap-3">
