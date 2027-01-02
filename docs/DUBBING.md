@@ -59,11 +59,11 @@ speaking. If Mirli or the computer stops, choose **Continue**: it starts again
 at the section it was in. **Speak** keeps every 40 lines as they are finished.
 
 The time left comes from how fast this job's own steps have gone, and from
-earlier jobs on your computer. The first long video shows none until Mirli has
-something to go by.
+earlier jobs on your computer. The first long video shows none until the words
+are translated.
 
-Keep three times the video's sound in free disk space: about 1.1 GB for half an
-hour, and 350 MB more for each language.
+Half an hour needs about 1 GB of free disk space besides the video, and 550 MB
+more for each language. Mixing needs 700 MB for a moment.
 
 ## Subtitles in the picture
 
@@ -190,7 +190,8 @@ on 28 lines in four short scripts, into all 27 languages other than English:
 Meaning kept, over all 28 lines, went from 69 to 67. Most of the lines that
 scored lower were right and worded more freely: "a new one" became "a new
 ticket". A few were new mistakes. Norwegian poured in flour instead of milk.
-Short lines are still worth checking by hand.
+In a shorter river script, without a word like "rowed" to go by, the bank was
+still a money bank. Short lines are still worth checking by hand.
 
 To run the speech half on your own clip, see `scripts/dub-languages.ts`.
 
@@ -221,6 +222,23 @@ The only real speech tried is 18 seconds of one person reading, from
 written down right, and all 12 lines in Spanish, French, German and Japanese
 were heard back as clear. Two were too long for their place. No video of people
 talking has been tried.
+
+### Half an hour
+
+A 30 minute narration, 440 lines, was dubbed into Spanish on an RTX 5080. The
+narration is a generated voice, and repeats every three minutes. Mirli was
+stopped part way on purpose, and carried on.
+
+| Step | Time |
+|---|---|
+| Separating speech from music | 6 min |
+| Writing down the words | 3 min |
+| Timing each word | 11 min |
+| Translating | 1 min |
+| Speaking and checking | 28 min, with another program using the graphics card for part of it |
+| Mixing | Under 1 min |
+
+Every line was spoken, and 3 of the 440 were marked unclear.
 
 ## Limits
 

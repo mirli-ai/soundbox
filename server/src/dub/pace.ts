@@ -26,6 +26,10 @@ export interface History {
 
 /** Parts kept of each kind. */
 const KEPT = 12;
+/** Parts of this job its pace is taken from: something else can start using the computer. */
+const RECENT = 4;
+/** What is left of a part that is taking longer than expected, as a share of its time so far. */
+const OVERRUN = 0.25;
 /** A part this many times bigger than any seen isn't guessed at: what a short one took is mostly getting started. */
 const REACH = 3;
 /** A first part over sooner than this was mostly loading the model, and says nothing about the ones after it. */
@@ -103,7 +107,7 @@ export class Pace {
     const seen = this.history.steps[step];
     if (first) return guess(seen?.first ?? [], units) ?? this.expect(step, units, false);
     const long = (parts: readonly Part[] = []) => parts.filter(([, seconds]) => seconds >= LOADING_S);
-    return guess(own.slice(1), units) ?? guess(seen?.rest ?? [], units) ?? guess(long(own), units) ?? guess(long(seen?.first), units);
+    return guess(own.slice(1).slice(-RECENT), units) ?? guess(seen?.rest ?? [], units) ?? guess(long(own), units) ?? guess(long(seen?.first), units);
   }
 
   /** Seconds left, or null. */
@@ -117,7 +121,10 @@ export class Pace {
       const next = this.expect(step, size, !begun);
       const others = this.expect(step, size, false);
       if (next === null || others === null) return null;
-      total += (step === this.step ? Math.max(0, next - (this.now() - this.since)) : next) + others * (units / size - 1);
+      const spent = step === this.step ? this.now() - this.since : 0;
+      // The parts after one that is running late are expected to be as late.
+      const late = Math.max(1, spent / next);
+      total += Math.max(next - spent, late > 1 ? spent * OVERRUN : 0) + others * late * (units / size - 1);
     }
     return total;
   }

@@ -122,6 +122,20 @@ describe("time left", () => {
     expect(pace.remaining()).toBeCloseTo(8);
   });
 
+  it("grows when a part takes longer than the ones before", () => {
+    const { now, pass } = clock();
+    const pace = new Pace(join(dir, "none.json"), { steps: {}, density: null }, now);
+    pace.plan("speak", 50, 10);
+    pace.start("speak");
+    for (let i = 0; i < 3; i++) {
+      pass(10);
+      pace.done(10);
+    }
+    expect(pace.remaining()).toBeCloseTo(20);
+    pass(30);
+    expect(pace.remaining()).toBeCloseTo(30 * 0.25 + 30);
+  });
+
   it("counts loading the model once, and remembers for the next job", () => {
     const { now, pass } = clock();
     const path = join(dir, "pace.json");
