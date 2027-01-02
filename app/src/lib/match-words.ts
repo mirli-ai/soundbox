@@ -27,3 +27,15 @@ export function startsWords(text: string, words: string[]): boolean {
   const starts = fold(text).split(/[^\p{L}\p{M}\p{N}]+/u);
   return words.every((w) => starts.some((s) => s.startsWith(w)));
 }
+
+/** The words left once a section's name is taken out, when they spell all of
+ *  it: "ambience rain" looks for "rain" under Ambience, and "one shot" keeps
+ *  everything under One-shots. Part of the name is not enough, or "shot" would
+ *  keep every one-shot there is. */
+export function withoutLabel(words: string[], label: string): string[] {
+  const same = (n: string, w: string) => n === w || n === `${w}s`;
+  const name = queryWords(label);
+  return name.length && name.every((n) => words.some((w) => same(n, w)))
+    ? words.filter((w) => !name.some((n) => same(n, w)))
+    : words;
+}
