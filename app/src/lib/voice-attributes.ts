@@ -54,9 +54,14 @@ export const VOICE_LANGUAGES = [
   "uk", "ur", "vi", "yue", "zh",
 ];
 
-/** "young_adult" → "Young adult", "en" → "English"; an accent as typed. */
+/** "young_adult" → "Young adult", "en" → "English"; an accent as typed,
+ *  unless it is one the built-in voices have. */
 export function attributeLabel(key: AttributeKey, value: string): string {
-  if (key === "accent") return value;
+  if (key === "accent") {
+    const accents: Record<string, string> = getText(voicesText).attributes.accents;
+    const known = value.toLowerCase();
+    return Object.hasOwn(accents, known) ? accents[known]! : value;
+  }
   if (key === "language") return languageName(value);
   return valueLabel(getText(voicesText).attributes.values, value);
 }
