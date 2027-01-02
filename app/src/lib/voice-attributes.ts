@@ -4,6 +4,8 @@
  * server/test/voiceAttributes.test.ts.
  */
 
+import { getText } from "@/i18n/app";
+import { voicesText } from "@/i18n/en/app/voices";
 import type { VoiceAttributes } from "./api";
 import { languageName } from "./format";
 
@@ -15,13 +17,18 @@ export interface Tagged {
   tags?: string[];
 }
 
-export const ATTRIBUTES: { key: AttributeKey; label: string; any: string }[] = [
-  { key: "gender", label: "Gender", any: "Any gender" },
-  { key: "age", label: "Age", any: "Any age" },
-  { key: "accent", label: "Accent", any: "Any accent" },
-  { key: "language", label: "Language", any: "Any language" },
-  { key: "use_case", label: "Use case", any: "Any use case" },
-];
+const KEYS: AttributeKey[] = ["gender", "age", "accent", "language", "use_case"];
+
+/** The labels are read when used, in the language of the moment. */
+export const ATTRIBUTES: { key: AttributeKey; label: string; any: string }[] = KEYS.map((key) => ({
+  key,
+  get label() {
+    return getText(voicesText).attributes.labels[key];
+  },
+  get any() {
+    return getText(voicesText).attributes.any[key];
+  },
+}));
 
 /** The fixed lists, in the order they are offered. */
 export const ATTRIBUTE_VALUES = {
@@ -51,8 +58,26 @@ export const VOICE_LANGUAGES = [
 export function attributeLabel(key: AttributeKey, value: string): string {
   if (key === "accent") return value;
   if (key === "language") return languageName(value);
+  return valueLabel(getText(voicesText).attributes.values, value);
+}
+
+function valueLabel(labels: Record<string, string>, value: string): string {
+  if (Object.hasOwn(labels, value)) return labels[value]!;
   const words = value.replace(/_/g, " ");
   return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+const englishLanguages = new Intl.DisplayNames(["en"], { type: "language" });
+
+/** The English label, which a search matches in any language. */
+export function englishLabel(key: AttributeKey, value: string): string {
+  if (key === "accent") return value;
+  if (key !== "language") return valueLabel(voicesText.en.attributes.values, value);
+  try {
+    return englishLanguages.of(value) ?? value;
+  } catch {
+    return value;
+  }
 }
 
 /** Tags and attribute labels as one string, for a search box to match. */
@@ -61,7 +86,7 @@ export function voiceSearchText(voice: Tagged): string {
     ...(voice.tags ?? []),
     ...ATTRIBUTES.flatMap(({ key }) => {
       const value = voice.attributes?.[key];
-      return value ? [attributeLabel(key, value)] : [];
+      return value ? [...new Set([attributeLabel(key, value), englishLabel(key, value)])] : [];
     }),
   ].join(" ");
 }

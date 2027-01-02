@@ -24,6 +24,9 @@
  */
 
 import { useState } from "react";
+import { count, useText } from "@/i18n/app";
+import { voicesText } from "@/i18n/en/app/voices";
+import { fmt } from "@/i18n/format";
 import { RotateCcwIcon } from "@/lib/icons";
 
 import { Button } from "@/components/ui/button";
@@ -34,16 +37,9 @@ import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import type { ModelParam } from "@/lib/api";
 
-/** The order groups appear in, and what to call them. Anything not listed is
- *  not shown — see `advanced`, which is deliberately last and dullest. */
-const GROUPS: { id: ModelParam["group"]; label: string; hint: string }[] = [
-  { id: "delivery", label: "Delivery", hint: "How the line is performed." },
-  { id: "sampling", label: "Variation", hint: "How far the model may wander from its safest read." },
-  { id: "phrasing", label: "Phrasing", hint: "Where it breaks and breathes." },
-  { id: "quality", label: "Quality", hint: "Time spent against fidelity." },
-  { id: "voice", label: "Voice", hint: "Mostly superseded by Mirli's own voice library." },
-  { id: "advanced", label: "Advanced", hint: "Everything else this family accepts." },
-];
+/** The order groups appear in. Anything not listed is not shown — see
+ *  `advanced`, which is deliberately last and dullest. */
+const GROUPS = ["delivery", "sampling", "phrasing", "quality", "voice", "advanced"] as const satisfies readonly ModelParam["group"][];
 
 export interface DeliveryControlsProps {
   params: ModelParam[];
@@ -54,7 +50,8 @@ export interface DeliveryControlsProps {
    *  the story underneath it has its own default. Shown, not merged, so it
    *  stays clear which level a value is coming from. */
   inherited?: Record<string, string>;
-  /** Named in the "nothing set" line — "the story", "the model". */
+  /** Named in the "nothing set" line — "the story", "the book". The model's
+   *  defaults when left out. */
   inheritedLabel?: string;
   disabled?: boolean;
 }
@@ -64,16 +61,16 @@ export function DeliveryControls({
   value,
   onChange,
   inherited = {},
-  inheritedLabel = "the model's defaults",
+  inheritedLabel,
   disabled = false,
 }: DeliveryControlsProps) {
+  const t = useText(voicesText).delivery;
   const [showAll, setShowAll] = useState(false);
 
   if (params.length === 0) {
     return (
       <p className="text-muted-foreground p-3 text-xs">
-        This model takes no delivery settings. The words, the punctuation and the voice you
-        cast are its only controls — which is worth knowing before you write around it.
+        {t.none}
       </p>
     );
   }
@@ -85,9 +82,10 @@ export function DeliveryControls({
     onChange(out);
   };
 
-  const groups = GROUPS.map((group) => ({
-    ...group,
-    items: params.filter((p) => p.group === group.id),
+  const groups = GROUPS.map((id) => ({
+    id,
+    ...t.groups[id],
+    items: params.filter((p) => p.group === id),
   })).filter((g) => g.items.length > 0);
 
   // Delivery is always open; the rest is one disclosure rather than one per
@@ -135,7 +133,7 @@ export function DeliveryControls({
             className="text-muted-foreground hover:text-foreground px-1 text-xs underline underline-offset-2"
             onClick={() => setShowAll((open) => !open)}
           >
-            {showAll ? "Fewer settings" : `Everything else this model accepts`}
+            {showAll ? t.fewer : t.everythingElse}
           </button>
         </>
       )}
@@ -143,8 +141,10 @@ export function DeliveryControls({
       <div className="text-muted-foreground flex items-center justify-between gap-2 px-1 text-[11px]">
         <span>
           {changed === 0
-            ? `Nothing set — reading with ${inheritedLabel}.`
-            : `${changed} setting${changed === 1 ? "" : "s"} on this read.`}
+            ? inheritedLabel
+              ? fmt(t.nothingSetFrom, { source: inheritedLabel })
+              : t.nothingSet
+            : count(t.changed, changed)}
         </span>
         {changed > 0 && (
           <button
@@ -153,7 +153,7 @@ export function DeliveryControls({
             onClick={() => onChange({})}
             disabled={disabled}
           >
-            Reset all
+            {t.resetAll}
           </button>
         )}
       </div>
@@ -199,6 +199,7 @@ function ParamRow({
   disabled: boolean;
   onChange: (next: string | null) => void;
 }) {
+  const t = useText(voicesText).delivery;
   const fallback = inherited ?? String(param.default);
   const current = value ?? fallback;
   const set = value !== undefined;
@@ -217,7 +218,7 @@ function ParamRow({
             // greedily until `do_sample` is on, so a lone temperature slider
             // looks broken. The server sets the companion; this explains why.
             <span className="text-muted-foreground ml-1 text-[10px]">
-              (turns on {param.requires.name})
+              {fmt(t.turnsOn, { name: param.requires.name })}
             </span>
           )}
         </Label>
@@ -237,7 +238,7 @@ function ParamRow({
               variant="ghost"
               size="icon-sm"
               className="size-5"
-              aria-label={`Reset ${param.label}`}
+              aria-label={fmt(t.reset, { name: param.label })}
               disabled={disabled}
               onClick={() => onChange(null)}
             >

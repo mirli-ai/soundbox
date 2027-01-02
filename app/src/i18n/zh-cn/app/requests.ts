@@ -85,10 +85,10 @@ const requests: TranslationOf<typeof requestsText> = {
   downloadStatus: "下载失败（{status}）",
   sampleFailed: "无法加载采样 {sample}",
   transcriptNeeded:
-    "Fish Audio：“{name}”需要参考音频的文字稿（Reference Transcript）。打开 Voice Lab → 编辑声音，填写每段参考音频中实际说出的原话。",
+    "Fish Audio：“{name}”需要“参考音频文字稿”。打开 Voice Lab，在该声音的 ··· 菜单中选择“参考音频”，填写每段参考音频中实际说出的原话。",
   transcriptNeededFor:
-    "Fish Audio：“{name}”的第 {clips} 段音频需要参考音频的文字稿（Reference Transcript）。打开 Voice Lab → 编辑声音，填写每段参考音频中实际说出的原话。",
-  editTranscript: "在 Voice Lab 中编辑文本",
+    "Fish Audio：“{name}”的第 {clips} 段参考音频需要“参考音频文字稿”。打开 Voice Lab，在该声音的 ··· 菜单中选择“参考音频”，填写每段参考音频中实际说出的原话。",
+  editTranscript: "在 Voice Lab 中编辑文字稿",
 };
 
 export default requests;
