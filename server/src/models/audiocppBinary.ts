@@ -40,6 +40,7 @@ import {
 import { checkArgs, checkExecutable } from "../childProcess.js";
 import { envVar } from "../env.js";
 import { isWithin } from "../pathGuards.js";
+import { explainBlocked } from "./appControl.js";
 import {
   UNKNOWN_VERSION,
   VERSION_FLAG_SINCE,
@@ -328,7 +329,7 @@ export function runCapture(
   name: string,
   args: readonly string[],
   timeoutMs: number,
-): Promise<{ code: number; output: string }> {
+): Promise<{ code: number; output: string; error?: unknown }> {
   return new Promise((resolve) => {
     let output = "";
     let child: ReturnType<typeof spawn>;
@@ -344,7 +345,7 @@ export function runCapture(
         cwd: dir,
       });
     } catch (exc) {
-      resolve({ code: -1, output: String(exc) });
+      resolve({ code: -1, output: String(exc), error: exc });
       return;
     }
     const timer = setTimeout(() => child.kill(), timeoutMs);
@@ -355,7 +356,7 @@ export function runCapture(
     child.stderr?.on("data", collect);
     child.on("error", (exc) => {
       clearTimeout(timer);
-      resolve({ code: -1, output: output + String(exc) });
+      resolve({ code: -1, output: output + String(exc), error: exc });
     });
     child.on("close", (code) => {
       clearTimeout(timer);
@@ -997,17 +998,22 @@ export async function verifyRuntime(dir: string): Promise<string | null> {
   const cli = await runCapture(dir, BINARY_NAME, ["--version"], 60_000);
   if (cli.code !== 0) {
     if (predatesVersionFlag(cli.output)) return null;
-    return describeExit(BINARY_NAME, cli);
+    return await describeExit(BINARY_NAME, cli);
   }
   const server = join(dir, SERVER_BINARY_NAME);
   if (await isFile(server)) {
     const res = await runCapture(dir, SERVER_BINARY_NAME, ["--version"], 60_000);
-    if (res.code !== 0) return describeExit(SERVER_BINARY_NAME, res);
+    if (res.code !== 0) return await describeExit(SERVER_BINARY_NAME, res);
   }
   return null;
 }
 
-function describeExit(name: string, res: { code: number; output: string }): string {
+async function describeExit(
+  name: string,
+  res: { code: number; output: string; error?: unknown },
+): Promise<string> {
+  const blocked = await explainBlocked(name, res);
+  if (blocked !== null) return blocked.replace(/\.$/, "");
   const tail = res.output.trim().split(/\r?\n/).slice(-3).join(" ").slice(0, 300);
   return `${name} --version exited with code ${res.code}${tail ? `: ${tail}` : ""}`;
 }

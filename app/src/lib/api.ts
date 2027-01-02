@@ -1487,6 +1487,7 @@ export type FailureTopic =
   | "host_memory"
   | "paging_file"
   | "backend_mismatch"
+  | "app_control_blocked"
   | "runtime_missing"
   | "runtime_outdated"
   | "disk_full"

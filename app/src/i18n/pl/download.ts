@@ -20,9 +20,11 @@ const download: Messages["download"] = {
   installers: {
     label: "Instalacja",
     title: "Wybierz platformę",
-    body: "Jeden instalator, wszystko w środku. Modele pobierają się z aplikacji, gdy pierwszy raz ich użyjesz. Mirli nazywało się wcześniej Soundbox i pliki instalatora nadal noszą tę nazwę.",
+    body: "Jeden instalator, wszystko w środku. Modele pobierają się z aplikacji, gdy pierwszy raz ich użyjesz. Mirli nazywało się wcześniej Soundbox.",
     yours: "Twój",
     latestRelease: "Najnowsze wydanie",
+    windows:
+      "Windows może wyświetlić ostrzeżenie, bo instalator nie jest jeszcze podpisany. Wybierz <b>Więcej informacji</b>, a potem <b>Uruchom mimo to</b>.",
     linux:
       "Używasz Linuksa? <latest>Najnowsze wydanie</latest> ma AppImage i paczkę .deb. Starsze wersje znajdziesz na <releases>stronie wydań</releases>.",
   },
