@@ -96,6 +96,8 @@ to follow [Semantic Versioning](https://semver.org/).
 - Speech to text from ElevenLabs' Python SDK no longer fails with `entity_detection is not supported`.
 - When the prompt assistant can't be reached, takes too long, refuses the request or returns an error, the message says so instead of blaming Hugging Face.
 - Access checks are applied consistently to every route.
+- Models show how much video memory they need, measured on a graphics card: ACE-Step 1.5 Turbo said 4 GB and needed over 9, VibeVoice said 3 GB and needs 4.9, and Kokoro said 600 MB and needs 1.7 GB. First-run setup no longer picks ACE-Step for a 6 GB card.
+- ACE-Step uses about 2.5 GB less video memory, and makes the same audio at the same speed.
 - The studio works on a phone: one panel at a time at full width, with a tab for each, and **Export** no longer sits under the profile button.
 - **Generate & insert** no longer runs out of the studio's **Prompt** panel in a small window.
 - When Windows Smart App Control blocks the audio.cpp runtime, Mirli says so instead of showing "spawn UNKNOWN" or "The download stopped receiving data". The runtime still needs a signed build to run on those PCs.

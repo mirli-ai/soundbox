@@ -331,7 +331,7 @@ export const MODELS: ModelContent[] = [
       maxDurationS: 60,
       sampleRate: 48000,
       channels: 2,
-      vramEstimateMb: 4000,
+      vramEstimateMb: 7300,
     },
     license: ACE_STEP_MIT,
     downloadSize: "~3.5 GB",
@@ -440,7 +440,7 @@ export const MODELS: ModelContent[] = [
       maxDurationS: 60,
       sampleRate: 48000,
       channels: 2,
-      vramEstimateMb: 4000,
+      vramEstimateMb: 7300,
     },
     license: ACE_STEP_MIT,
     downloadSize: "~3.5 GB",
@@ -684,7 +684,7 @@ export const MODELS: ModelContent[] = [
       maxDurationS: 600,
       sampleRate: 44100,
       channels: 2,
-      vramEstimateMb: 3000,
+      vramEstimateMb: 1000,
     },
     license: {
       name: "MIT (code) / research-only (weights)",
@@ -803,7 +803,7 @@ export const MODELS: ModelContent[] = [
       maxDurationS: 600,
       sampleRate: 44100,
       channels: 2,
-      vramEstimateMb: 3000,
+      vramEstimateMb: 1600,
     },
     license: {
       name: "MIT (repo metadata, no LICENSE file)",
@@ -871,7 +871,7 @@ export const MODELS: ModelContent[] = [
       maxDurationS: 600,
       sampleRate: 24000,
       channels: 1,
-      vramEstimateMb: 3000,
+      vramEstimateMb: 4900,
     },
     license: {
       name: "MIT License",
@@ -918,10 +918,10 @@ export const MODELS: ModelContent[] = [
     capabilities: ["tts"],
     metaTitle: "Kokoro 82M TTS: run it locally, free | Mirli",
     metaDescription:
-      "Run Kokoro TTS on your own computer, free. 49 built-in voices, a 190 MB download, about 600 MB of VRAM, Apache-2.0. Needs eSpeak NG. No voice cloning.",
+      "Run Kokoro TTS on your own computer, free. 49 built-in voices, a 190 MB download, about 1.7 GB of VRAM, Apache-2.0. Needs eSpeak NG. No voice cloning.",
     tagline: "49 built-in voices, a 190 MB download, Apache-2.0. No cloning.",
     distinctiveness:
-      "A small text-to-speech model: 82 million parameters, about 600 MB of VRAM. In Mirli it has 49 built-in voices in English, Spanish, French, Italian, Portuguese, Hindi and Mandarin. It can't clone a voice, and it needs eSpeak NG installed.",
+      "A small text-to-speech model: 82 million parameters, about 1.7 GB of VRAM. In Mirli it has 49 built-in voices in English, Spanish, French, Italian, Portuguese, Hindi and Mandarin. It can't clone a voice, and it needs eSpeak NG installed.",
     spec: {
       vendor: "hexgrad",
       family: "kokoro_tts",
@@ -930,7 +930,7 @@ export const MODELS: ModelContent[] = [
       maxDurationS: 300,
       sampleRate: 24000,
       channels: 1,
-      vramEstimateMb: 600,
+      vramEstimateMb: 1700,
     },
     license: apache2([hf("hexgrad/Kokoro-82M"), gh("hexgrad/kokoro")]),
     licenceChecked: "14 December 2026",
@@ -975,7 +975,7 @@ export const MODELS: ModelContent[] = [
       maxDurationS: 60,
       sampleRate: 44100,
       channels: 1,
-      vramEstimateMb: 3000,
+      vramEstimateMb: 3100,
     },
     license: {
       ...mit([hf("ResembleAI/chatterbox"), gh("resemble-ai/chatterbox")]),
@@ -1734,7 +1734,7 @@ export const MODELS: ModelContent[] = [
       maxDurationS: 60,
       sampleRate: 44100,
       channels: 1,
-      vramEstimateMb: 3600,
+      vramEstimateMb: 4400,
     },
     license: {
       ...apache2(
