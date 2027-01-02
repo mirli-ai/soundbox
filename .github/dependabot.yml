@@ -11,13 +11,29 @@ updates:
       opentelemetry:
         patterns: ["@opentelemetry/*"]
       npm-minor-and-patch:
+        exclude-patterns: ["@opentelemetry/*"]
         update-types: [minor, patch]
+    # Rules with `update-types` hold version updates only. Security updates
+    # still come.
     ignore:
       # 13.x publishes no native module for the Node the desktop installers
       # bundle (scripts/desktop-stage.mjs), so the installer build fails.
       # Drop this when a release has a prebuild for that Node.
       - dependency-name: better-sqlite3
         update-types: ["version-update:semver-major"]
+      # The Crescent Bay scene (site/crescent-bay) is built on 0.170,
+      # and three changes its API and rendering in 0.x minors. Drop this when
+      # someone updates the scene and compares it by eye.
+      - dependency-name: three
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      # mirli.js (mini/vendor) needs exactly this version, and a second copy
+      # breaks Mirli Web's sound effects test. Drop this when a new mirli.js
+      # brings its own update.
+      - dependency-name: "@huggingface/tokenizers"
+        update-types:
+          - "version-update:semver-patch"
+          - "version-update:semver-minor"
+          - "version-update:semver-major"
   - package-ecosystem: cargo
     directory: /src-tauri
     schedule:
