@@ -2841,7 +2841,7 @@ export function buildMcp(
           .nullish()
           .describe(
             "Turn this track down wherever a speech track is heard, for music under a voice. `{}` is 12 dB. " +
-              "`hold_ms` keeps it down through pauses. Null turns it off.",
+              "`hold_ms` keeps it down through pauses. Null turns it off. Not for audiobook chapters.",
           ),
         speech: z
           .boolean()

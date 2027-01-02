@@ -33,7 +33,7 @@ The sound goes on the selected clip's track if that stretch is free, and onto a 
 ## Fit music to a scene
 
 1. Hold <kbd>Shift</kbd> and drag along the ruler to mark the scene.
-2. In the **Prompt** panel, choose a music model and describe the music.
+2. In the **Prompt** panel, select **Music**, choose a model and describe the music.
 3. Turn on **Fit to marked region**.
 4. Click **Generate & insert**.
 

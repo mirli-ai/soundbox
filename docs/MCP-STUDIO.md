@@ -46,7 +46,7 @@ soloed lanes are heard.
 | `name` | string or null | No | The lane's name, up to 80 characters |
 | `muted`, `soloed` | boolean | No | |
 | `gain_db` | number | No | −40 to 24 |
-| `duck` | object or null | No | Turns the lane down while a speech lane is heard: `depth_db`, `hold_ms` and `threshold_db`. `{}` is 12 dB |
+| `duck` | object or null | No | Turns the lane down while a speech lane is heard: `depth_db`, `hold_ms` and `threshold_db`. `{}` is 12 dB. Not for audiobook chapters |
 | `speech` | boolean or null | No | Whether lanes with `duck` go down under this one. `null`: when its clips are spoken |
 
 **Result:** the lane's settings and `open_in_studio`.
