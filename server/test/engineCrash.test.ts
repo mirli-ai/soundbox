@@ -1,6 +1,9 @@
 /** audio.cpp stopping, or being replaced, in the middle of its work. Real runtime, stand-in HTTP server. */
 import { createServer, type RequestListener, type Server } from "node:http";
+import { appendFile, mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -147,25 +150,38 @@ it("a download goes on in the process a changed device starts", async () => {
   expect([installs, rt.busy]).toEqual([2, false]);
 });
 
-it("a killed process's partial downloads are removed once, before any is asked for again", async () => {
-  const calls: string[] = [];
+it("a killed process's partial downloads are removed, and another program's are not", async () => {
+  const root = await mkdtemp(join(tmpdir(), "mirli-partial-"));
+  const part = async (name: string) => {
+    await mkdir(join(root, name));
+    await writeFile(join(root, name, "model.gguf"), "x");
+  };
+  // A standalone audio.cpp: one download stopped earlier, one under way in the same model folder.
+  await part(".ACE-Step-GGUF.1");
+  const live = setInterval(() => void appendFile(join(root, ".ACE-Step-GGUF.2", "model.gguf"), "x").catch(() => {}), 20);
   let installs = 0;
   const { rt, crash } = await engine(async (req, res) => {
-    let body = "";
-    for await (const chunk of req) body += String(chunk);
-    const path = req.url!.replace("/v1/ui/models/", "").split("?")[0]!;
-    if (path !== "install-status") calls.push(`${path} ${(JSON.parse(body) as { id: string }).id}`);
-    if (path === "install") installs++;
-    res.end(JSON.stringify({ exit_code: installs === 4 ? 0 : -1, finished_at_ms: 0, total_bytes: 0, downloaded_bytes: 0, progress_percent: -1, message: "" }));
+    if (req.url === "/v1/ui/models/install") {
+      if (++installs === 1) await part(".ACE-Step-GGUF.2"); // it begins just as ours does
+      await part(`.ACE-Step-GGUF.ours${installs}`);
+    }
+    const done = installs === 2;
+    res.end(JSON.stringify({ exit_code: done ? 0 : -1, finished_at_ms: 0, total_bytes: 9, downloaded_bytes: 1, progress_percent: -1, message: "" }));
   });
-  // Turbo and Base share a folder: cleaning for one later would delete the other's download.
-  const downloads = ["turbo", "base"].map((id) => rt.installPackage(id, "/models", "cpu"));
-  await vi.waitFor(() => expect(installs).toBe(2));
-  await new Promise((resolve) => setTimeout(resolve, 50));
-  crash(0);
-  await expect(Promise.all(downloads)).resolves.toEqual([true, true]);
-  expect(calls.slice(2, 4).sort()).toEqual(["clean-partial base", "clean-partial turbo"]);
-  expect(calls.slice(4).sort()).toEqual(["install base", "install turbo"]);
+  rt.freeBytes = async () => 1024 ** 4;
+  rt.partialStillMs = 200;
+  try {
+    const download = rt.installPackage("turbo", root, "cpu");
+    await vi.waitFor(() => expect((rt as unknown as { partial: Map<string, Set<string>> }).partial.get("turbo")?.size).toBe(2));
+    crash(0);
+    await expect(download).resolves.toBe(true);
+    await vi.waitFor(async () => expect(await readdir(root)).not.toContain(".ACE-Step-GGUF.ours1"));
+    // The second try's folder is the engine's own to clear.
+    expect((await readdir(root)).sort()).toEqual([".ACE-Step-GGUF.1", ".ACE-Step-GGUF.2", ".ACE-Step-GGUF.ours2"]);
+  } finally {
+    clearInterval(live);
+    await rm(root, { recursive: true, force: true, maxRetries: 5 });
+  }
 });
 
 it("two requests after a crash start one process", async () => {
