@@ -197,6 +197,7 @@ export default {
       mobile: "Seluler",
       mono: "mono",
       stereo: "kanal sama seperti aslinya",
+      ffmpeg: "perlu ffmpeg",
       download: "Unduh file {preset}",
     },
     note: "Setiap zip persis seperti yang diekspor Mirli, dengan manifest.json yang mencantumkan semua file. Suaranya kami buat dengan Stable Audio 3.",
@@ -221,6 +222,14 @@ export default {
       {
         question: "Bagaimana dengan musik?",
         answer: "Ada preset Godot kedua untuk musik. Preset ini menulis OGG Vorbis dan mempertahankan trek stereo tetap stereo.",
+      },
+      {
+        question: "Apakah saya perlu memasang hal lain?",
+        answer: "Hanya untuk file MP3 dan OGG, yaitu preset Web, Seluler, dan musik Godot. Mirli menulisnya dengan ffmpeg, yang tidak disertakan. WAV langsung bisa dipakai.",
+      },
+      {
+        question: "Apakah loop saya tetap berulang?",
+        answer: "File yang diekspor tidak menyimpan titik loop. Untuk loop, unduh WAV suara itu dari pustaka.",
       },
     ],
     links: { loops: "Buat loop mulus", games: "Mirli untuk pembuat game" },

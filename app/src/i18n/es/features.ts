@@ -197,6 +197,7 @@ export default {
       mobile: "Móvil",
       mono: "mono",
       stereo: "los mismos canales que el original",
+      ffmpeg: "necesita ffmpeg",
       download: "Descargar los archivos de {preset}",
     },
     note: "Cada zip es exactamente lo que exportó Mirli, con un manifest.json que enumera todos los archivos. Hicimos los sonidos con Stable Audio 3.",
@@ -221,6 +222,14 @@ export default {
       {
         question: "¿Y la música?",
         answer: "Hay un segundo preajuste de Godot para música que escribe OGG Vorbis y mantiene en estéreo las pistas estéreo.",
+      },
+      {
+        question: "¿Tengo que instalar algo más?",
+        answer: "Solo para archivos MP3 y OGG, es decir, los preajustes Web, Móvil y el de música para Godot. Mirli usa ffmpeg para crearlos y no lo incluye. WAV funciona tal cual.",
+      },
+      {
+        question: "¿Mis bucles seguirán repitiéndose?",
+        answer: "Los archivos exportados no conservan los puntos de bucle. Para un bucle, descarga el WAV del sonido desde la biblioteca.",
       },
     ],
     links: { loops: "Crea un bucle sin cortes", games: "Mirli para quien hace juegos" },

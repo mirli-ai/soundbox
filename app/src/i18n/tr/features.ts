@@ -197,6 +197,7 @@ export default {
       mobile: "Mobil",
       mono: "mono",
       stereo: "orijinaldeki kanallar",
+      ffmpeg: "ffmpeg gerekir",
       download: "{preset} dosyalarını indirin",
     },
     note: "Her zip, Mirli'nin dışa aktardığının aynısıdır ve tüm dosyaları listeleyen bir manifest.json içerir. Sesleri Stable Audio 3 ile yaptık.",
@@ -221,6 +222,14 @@ export default {
       {
         question: "Ya müzik?",
         answer: "Müzik için ikinci bir Godot ön ayarı var. OGG Vorbis yazar ve stereo parçaları stereo bırakır.",
+      },
+      {
+        question: "Başka bir şey yüklemem gerekir mi?",
+        answer: "Yalnızca MP3 ve OGG dosyaları için, yani Web, Mobil ve Godot müzik ön ayarları için. Mirli bunları ffmpeg ile yazar ama onu içermez. WAV olduğu gibi çalışır.",
+      },
+      {
+        question: "Döngülerim yine döngü olarak çalar mı?",
+        answer: "Dışa aktarılan dosyalar döngü noktalarını korumaz. Döngü için sesin WAV dosyasını kütüphaneden indirin.",
       },
     ],
     links: { loops: "Kesintisiz döngü yapın", games: "Oyun yapanlar için Mirli" },

@@ -197,6 +197,7 @@ export default {
       mobile: "Mobile",
       mono: "mono",
       stereo: "mêmes canaux que l'original",
+      ffmpeg: "nécessite ffmpeg",
       download: "Télécharger les fichiers {preset}",
     },
     note: "Chaque zip est exactement ce que Mirli a exporté, avec un manifest.json qui liste tous les fichiers. Nous avons créé les sons avec Stable Audio 3.",
@@ -221,6 +222,14 @@ export default {
       {
         question: "Et la musique ?",
         answer: "Un second préréglage Godot est prévu pour la musique. Il écrit en OGG Vorbis et garde la stéréo des morceaux stéréo.",
+      },
+      {
+        question: "Faut-il installer autre chose ?",
+        answer: "Seulement pour les fichiers MP3 et OGG, donc les préréglages Web, Mobile et musique pour Godot. Mirli les écrit avec ffmpeg, qui n'est pas inclus. Le WAV fonctionne tel quel.",
+      },
+      {
+        question: "Mes boucles tourneront-elles encore ?",
+        answer: "Les fichiers exportés ne gardent pas leurs points de boucle. Pour une boucle, téléchargez plutôt le WAV du son depuis la bibliothèque.",
       },
     ],
     links: { loops: "Créer une boucle sans coupure", games: "Mirli pour la création de jeux" },

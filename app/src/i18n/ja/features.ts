@@ -197,6 +197,7 @@ export default {
       mobile: "モバイル",
       mono: "モノラル",
       stereo: "チャンネルは元のまま",
+      ffmpeg: "ffmpeg が必要",
       download: "{preset} 用ファイルをダウンロード",
     },
     note: "どの zip も Mirli が書き出したそのままで、全ファイルを並べた manifest.json も入っています。音は Stable Audio 3 で作りました。",
@@ -221,6 +222,14 @@ export default {
       {
         question: "音楽の場合は？",
         answer: "音楽用の Godot プリセットがもう 1 つあります。OGG Vorbis で書き出し、ステレオの曲はステレオのままです。",
+      },
+      {
+        question: "ほかに何かインストールしますか？",
+        answer: "MP3 と OGG の場合だけです。ウェブ、モバイル、Godot の音楽用プリセットが当てはまります。Mirli はこれらを ffmpeg で書き出しますが、ffmpeg は付属していません。WAV はそのまま使えます。",
+      },
+      {
+        question: "ループは書き出してもループしますか？",
+        answer: "書き出したファイルにはループポイントが残りません。ループが必要なら、ライブラリからその音の WAV をダウンロードしてください。",
       },
     ],
     links: { loops: "継ぎ目のないループを作る", games: "ゲーム制作者のための Mirli" },

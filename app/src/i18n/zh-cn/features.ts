@@ -197,6 +197,7 @@ export default {
       mobile: "移动端",
       mono: "单声道",
       stereo: "声道与原版相同",
+      ffmpeg: "需要 ffmpeg",
       download: "下载 {preset} 文件",
     },
     note: "每个 zip 都是 Mirli 导出的原样内容，并带有列出所有文件的 manifest.json。这些声音是我们用 Stable Audio 3 做的。",
@@ -221,6 +222,14 @@ export default {
       {
         question: "音乐呢？",
         answer: "Godot 还有一个音乐预设，导出为 OGG Vorbis，立体声曲目保持立体声。",
+      },
+      {
+        question: "还需要安装别的东西吗？",
+        answer: "只有 MP3 和 OGG 文件需要，也就是网页、移动端和 Godot 音乐预设。Mirli 用 ffmpeg 写入这些文件，但不自带 ffmpeg。WAV 可以直接使用。",
+      },
+      {
+        question: "我的循环导出后还能循环吗？",
+        answer: "导出的文件不保留循环点。需要循环时，请从声音库下载该声音的 WAV。",
       },
     ],
     links: { loops: "制作无缝循环", games: "Mirli 游戏开发专页" },

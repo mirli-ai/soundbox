@@ -197,6 +197,7 @@ export default {
       mobile: "Di động",
       mono: "mono",
       stereo: "số kênh như bản gốc",
+      ffmpeg: "cần ffmpeg",
       download: "Tải tệp cho {preset}",
     },
     note: "Mỗi tệp zip đúng y như Mirli đã xuất, kèm manifest.json liệt kê mọi tệp. Chúng tôi tạo các âm thanh này bằng Stable Audio 3.",
@@ -221,6 +222,14 @@ export default {
       {
         question: "Còn âm nhạc thì sao?",
         answer: "Có một thiết lập Godot thứ hai dành cho nhạc. Nó ghi OGG Vorbis và giữ nguyên stereo cho bản nhạc stereo.",
+      },
+      {
+        question: "Tôi có phải cài thêm gì không?",
+        answer: "Chỉ khi cần tệp MP3 và OGG, tức là các thiết lập Web, Di động và nhạc cho Godot. Mirli dùng ffmpeg để ghi các tệp đó và không kèm sẵn. WAV dùng được ngay.",
+      },
+      {
+        question: "Vòng lặp của tôi có còn lặp không?",
+        answer: "Tệp đã xuất không giữ điểm lặp. Nếu cần vòng lặp, hãy tải tệp WAV của âm thanh từ thư viện.",
       },
     ],
     links: { loops: "Tạo vòng lặp liền mạch", games: "Mirli cho người làm game" },

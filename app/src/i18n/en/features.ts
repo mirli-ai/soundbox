@@ -203,6 +203,7 @@ export default {
       mobile: "Mobile",
       mono: "mono",
       stereo: "same channels as the original",
+      ffmpeg: "needs ffmpeg",
       /** `{preset}` is Godot, Unity, Unreal, Web or Mobile. */
       download: "Download the {preset} files",
     },
@@ -228,6 +229,14 @@ export default {
       {
         question: "What about music?",
         answer: "There's a second Godot preset for music that writes OGG Vorbis and keeps stereo tracks in stereo.",
+      },
+      {
+        question: "Do I need to install anything else?",
+        answer: "Only for MP3 and OGG files, so the Web, Mobile and Godot music presets. Mirli uses ffmpeg to write those and doesn't include it. WAV works as it is.",
+      },
+      {
+        question: "Will my loops still loop?",
+        answer: "Exported files don't keep their loop points. For a loop, download the sound's WAV from the library instead.",
       },
     ],
     links: { loops: "Make a seamless loop", games: "Mirli for game makers" },

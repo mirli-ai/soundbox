@@ -74,6 +74,8 @@ export function GameExportPage() {
       tile: null,
       durationS: r.durationS,
     })),
+    undefined,
+    { advance: false },
   );
 
   return (
@@ -94,14 +96,29 @@ export function GameExportPage() {
         onChange={setId}
       />
       <p className="text-muted-foreground mt-4" aria-live="polite">
-        {[preset.ext.toUpperCase(), preset.rate, preset.mono ? t.demo.mono : t.demo.stereo].join(" · ")}
+        {[
+          preset.ext.toUpperCase(),
+          preset.rate,
+          preset.mono ? t.demo.mono : t.demo.stereo,
+          ...(preset.ext === "wav" ? [] : [t.demo.ffmpeg]),
+        ].join(" · ")}
       </p>
       <ClipRows audio={audio} rows={rows} />
-      <Button variant="outline" className="mt-4" asChild>
-        <a href={assetUrl(`/features/game-export/mirli-sounds-${id}.zip`)} download>
-          {fmt(t.demo.download, { preset: label(id) })}
+      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Button variant="outline" asChild>
+          <a href={assetUrl(`/features/game-export/mirli-sounds-${id}.zip`)} download>
+            {fmt(t.demo.download, { preset: label(id) })}
+          </a>
+        </Button>
+        <a
+          href="https://stability.ai/community-license-agreement"
+          className="text-muted-foreground hover:text-foreground text-sm underline underline-offset-4"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Stability AI Community License
         </a>
-      </Button>
+      </div>
       <p className="text-muted-foreground mt-3 text-sm">{t.note}</p>
     </FeaturePage>
   );

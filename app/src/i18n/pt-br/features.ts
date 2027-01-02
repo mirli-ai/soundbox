@@ -197,6 +197,7 @@ export default {
       mobile: "Celular",
       mono: "mono",
       stereo: "mesmos canais do original",
+      ffmpeg: "precisa do ffmpeg",
       download: "Baixar os arquivos de {preset}",
     },
     note: "Cada zip é exatamente o que o Mirli exportou, com um manifest.json que lista todos os arquivos. Fizemos os sons com o Stable Audio 3.",
@@ -221,6 +222,14 @@ export default {
       {
         question: "E para música?",
         answer: "Existe uma segunda predefinição do Godot para música. Ela grava em OGG Vorbis e mantém as faixas estéreo em estéreo.",
+      },
+      {
+        question: "Preciso instalar mais alguma coisa?",
+        answer: "Só para arquivos MP3 e OGG, ou seja, as predefinições Web, Celular e a de música do Godot. O Mirli usa o ffmpeg para criar esses arquivos e não o inclui. WAV funciona direto.",
+      },
+      {
+        question: "Meus loops continuam em loop?",
+        answer: "Os arquivos exportados não guardam os pontos de loop. Para um loop, baixe o WAV do som pela biblioteca.",
       },
     ],
     links: { loops: "Criar um loop sem emenda", games: "Mirli para quem faz jogos" },

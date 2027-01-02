@@ -197,6 +197,7 @@ export default {
       mobile: "Mobile",
       mono: "mono",
       stereo: "Kanäle wie im Original",
+      ffmpeg: "braucht ffmpeg",
       download: "{preset}-Dateien herunterladen",
     },
     note: "Jedes Zip ist genau das, was Mirli exportiert hat, mit einer manifest.json, in der alle Dateien stehen. Die Sounds haben wir mit Stable Audio 3 gemacht.",
@@ -221,6 +222,14 @@ export default {
       {
         question: "Und Musik?",
         answer: "Für Musik gibt es ein zweites Godot-Preset. Es schreibt OGG Vorbis und lässt Stereo-Tracks in Stereo.",
+      },
+      {
+        question: "Muss ich noch etwas installieren?",
+        answer: "Nur für MP3- und OGG-Dateien, also für die Presets Web, Mobile und Godot-Musik. Mirli schreibt sie mit ffmpeg und bringt es nicht mit. WAV geht ohne.",
+      },
+      {
+        question: "Laufen meine Loops danach noch als Loop?",
+        answer: "Exportierte Dateien behalten ihre Loop-Punkte nicht. Lade für einen Loop stattdessen die WAV-Datei des Sounds aus der Bibliothek herunter.",
       },
     ],
     links: { loops: "Nahtlosen Loop machen", games: "Mirli für Spieleentwickler" },

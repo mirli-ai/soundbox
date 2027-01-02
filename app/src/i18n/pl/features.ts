@@ -197,6 +197,7 @@ export default {
       mobile: "Telefon",
       mono: "mono",
       stereo: "kanały jak w oryginale",
+      ffmpeg: "wymaga ffmpeg",
       download: "Pobierz pliki: {preset}",
     },
     note: "Każdy zip to dokładnie to, co wyeksportowało Mirli, razem z plikiem manifest.json, który wymienia wszystkie pliki. Dźwięki zrobiliśmy w Stable Audio 3.",
@@ -221,6 +222,14 @@ export default {
       {
         question: "A muzyka?",
         answer: "Dla muzyki jest drugie ustawienie Godot. Zapisuje OGG Vorbis i zostawia utwory stereo w stereo.",
+      },
+      {
+        question: "Czy muszę coś jeszcze zainstalować?",
+        answer: "Tylko do plików MP3 i OGG, czyli ustawień Strona WWW, Telefon i muzyki do Godot. Mirli zapisuje je przez ffmpeg, którego nie zawiera. WAV działa od razu.",
+      },
+      {
+        question: "Czy moje pętle nadal będą się zapętlać?",
+        answer: "Wyeksportowane pliki nie zachowują punktów pętli. Jeśli potrzebujesz pętli, pobierz plik WAV dźwięku z biblioteki.",
       },
     ],
     links: { loops: "Zrób płynną pętlę", games: "Mirli dla twórców gier" },
