@@ -12,9 +12,9 @@ import { count, useText } from "@/i18n/app";
 import { libraryText } from "@/i18n/en/app/library";
 import { sharedText } from "@/i18n/en/app/shared";
 import { fmt, rich } from "@/i18n/format";
-import { useContext, useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { BotIcon, CheckIcon, DownloadIcon, LayersIcon, SearchIcon, StarIcon } from "@/lib/icons";
 
 import { BrowserModelUnavailable } from "@/components/create-panel";
@@ -27,7 +27,7 @@ import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
 
-import { LongList } from "@/components/long-list";
+import { LongList, type RowPlace } from "@/components/long-list";
 import { GenerateComposer } from "@/components/generate-composer";
 import { FailureCard } from "@/components/failure-card";
 import { PendingSoundRow } from "@/components/pending-sound-row";
@@ -62,6 +62,15 @@ export type LibraryCategory = "sfx" | "music" | "voice";
 
 const SEARCH_PAUSE_MS = 200;
 
+/** How a list was left, by history entry: Back opens it the same way. */
+type Place = {
+  filters: { kind: KindFilter; q: string; tag: string; modelId: string; favoritesOnly: boolean; agentsOnly: boolean };
+  query: SoundQuery;
+  pages: number;
+  row: RowPlace | undefined;
+};
+const places = new Map<string, Place>();
+
 export function LibraryPage({ category }: { category?: LibraryCategory }) {
   const t = useText(libraryText).page;
   const sets = useText(libraryText).sets;
@@ -79,25 +88,28 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
   const compact = sizeClass === "compact";
   const [searchParams, setSearchParams] = useSearchParams();
   const projectId = searchParams.get("project");
+  const { key: entry } = useLocation();
+  const [place] = useState(() => places.get(entry));
   // The combined Library filters by kind in place; a kind page is one kind.
   const [kindFilter, setKindFilter] = useState<KindFilter>(() => {
+    if (place) return place.filters.kind;
     const k = searchParams.get("kind");
     return k === "music" || k === "sfx" || k === "voice" ? k : "all";
   });
   const listCategory: LibraryCategory | undefined =
     category ?? (kindFilter === "all" ? undefined : kindFilter);
 
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(place?.filters.q ?? "");
   // What the list is searched for: the box's text, once typing pauses.
-  const [sought, setSought] = useState("");
+  const [sought, setSought] = useState(q.trim());
   useEffect(() => {
     const timer = setTimeout(() => setSought(q.trim()), q.trim() ? SEARCH_PAUSE_MS : 0);
     return () => clearTimeout(timer);
   }, [q]);
-  const [tag, setTag] = useState<string>(() => searchParams.get("tag") ?? ALL);
-  const [modelId, setModelId] = useState<string>(ALL);
-  const [favoritesOnly, setFavoritesOnly] = useState(false);
-  const [agentsOnly, setAgentsOnly] = useState(false);
+  const [tag, setTag] = useState<string>(() => place?.filters.tag ?? searchParams.get("tag") ?? ALL);
+  const [modelId, setModelId] = useState<string>(place?.filters.modelId ?? ALL);
+  const [favoritesOnly, setFavoritesOnly] = useState(place?.filters.favoritesOnly ?? false);
+  const [agentsOnly, setAgentsOnly] = useState(place?.filters.agentsOnly ?? false);
   const [exporting, setExporting] = useState<Sound[] | null>(null);
   /** The ticked sounds while selecting, or null. Kept whole rather than as ids,
    *  so a sound stays ticked when a search or filter takes it off the list. */
@@ -173,14 +185,26 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
   // nothing instead of everything, flashing an empty state before the real
   // one loads. Wait for the catalogue on a category page.
   const modelsReady = !listCategory || Boolean(models);
-  const { data, isLoading, isError, error, hasMore, loadingMore, moreFailed, loadMore } = useSoundList(query, modelsReady);
+  const { data, isLoading, isError, error, hasMore, loadingMore, moreFailed, loadMore, pages, onNear } = useSoundList(query, modelsReady, place);
+
+  const row = useRef<RowPlace>(undefined);
+  const leave = useEffectEvent(() => {
+    places.set(entry, { filters: { kind: kindFilter, q, tag, modelId, favoritesOnly, agentsOnly }, query, pages, row: row.current });
+  });
+  useEffect(() => () => leave(), []);
+  // Only for the list as it was left: a search made since starts at its top.
+  const listKey = JSON.stringify(query);
+  const [back, setBack] = useState(place?.row && { list: JSON.stringify(place.query), row: place.row });
+  const listed = Boolean(data?.items.length);
+  useEffect(() => {
+    if (listed) setBack(undefined);
+  }, [listed]);
 
   const items = data?.items ?? [];
   const total = data?.total ?? items.length;
   /** The list as an export or a batch takes it: whole, up to their limit. */
   const [gathering, setGathering] = useState(false);
   const gather = async (then: (sounds: Sound[]) => void) => {
-    if (items.length >= Math.min(total, MAX_SOUNDS)) return then(items.slice(0, MAX_SOUNDS));
     setGathering(true);
     try {
       const page = await api.listSounds({ ...query, limit: MAX_SOUNDS, offset: 0 });
@@ -541,7 +565,15 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
           ))}
           {items.length > 0 && (
             <ul data-tour="lib-sounds" aria-label={t.list} className="@container -mx-2 grid gap-px">
-          <LongList key={JSON.stringify(query)} items={items} rowHeight={73} onEnd={hasMore && !loadingMore && !moreFailed ? loadMore : undefined}>
+          <LongList
+            key={listKey}
+            items={items}
+            rowHeight={73}
+            onEnd={hasMore && !loadingMore && !moreFailed ? loadMore : undefined}
+            start={back?.list === listKey ? back.row : undefined}
+            onPlace={(now) => void (row.current = now)}
+            onNear={onNear}
+          >
           {(sound, i) => (
             <SoundCard
               key={sound.id}

@@ -13,7 +13,7 @@ import {
   type QueryKey,
   type UseQueryResult,
 } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { forgetStoryDevices } from "@/hooks/use-track-devices";
@@ -567,25 +567,62 @@ export const MAX_SOUNDS = 500;
 /** The most one variation set holds. */
 export const MAX_SET_SOUNDS = 200;
 
+type SoundListQuery = Omit<SoundQuery, "limit" | "offset">;
+const soundPage = (query: SoundListQuery, i: number): SoundQuery => ({ ...query, limit: SOUNDS_PER_PAGE, offset: i * SOUNDS_PER_PAGE });
+/** How long the pages stay in memory after leaving the list, to come back to. */
+const SOUND_PAGES_KEPT_MS = 30 * 60_000;
+
 /**
  * A list of sounds that grows a page at a time. Each page is its own query, so
  * a change to one sound refreshes them like any other list. A page past the
  * first that fails is reported as `moreFailed`; the sounds before it stay.
+ *
+ * Only the first page and those near the screen (`onNear`) refresh at once. The
+ * others do when they come near again, or one star would fetch them all.
+ *
+ * `restore` is a list left earlier, opened at as many pages if all are kept.
  */
-export function useSoundList(query: Omit<SoundQuery, "limit" | "offset">, enabled = true) {
+export function useSoundList(query: SoundListQuery, enabled = true, restore?: { query: SoundListQuery; pages: number }) {
+  const qc = useQueryClient();
   const list = JSON.stringify(query);
   // Kept with the list it counts for, so a new search starts at one page again.
-  const [loaded, setLoaded] = useState({ list, pages: 1 });
+  const [loaded, setLoaded] = useState(() => {
+    const kept = restore && Array.from({ length: restore.pages }, (_, i) => qk.sounds(soundPage(restore.query, i))).every((key) => qc.getQueryData(key));
+    return kept ? { list: JSON.stringify(restore.query), pages: restore.pages } : { list, pages: 1 };
+  });
   const pages = loaded.list === list ? loaded.pages : 1;
+  const [near, setNear] = useState("0");
   const hidden = useHiddenFilter("sound");
+  const nearPages = new Set([0, ...near.split(",").map(Number)]);
+  const isNear = (i: number) => nearPages.has(i);
   const results = useQueries({
     queries: Array.from({ length: pages }, (_, i) => {
-      const page: SoundQuery = { ...query, limit: SOUNDS_PER_PAGE, offset: i * SOUNDS_PER_PAGE };
-      return { queryKey: qk.sounds(page), queryFn: () => api.listSounds(page), enabled };
+      const page = soundPage(query, i);
+      const key = qk.sounds(page);
+      return {
+        queryKey: key,
+        queryFn: () => api.listSounds(page),
+        enabled: enabled && (isNear(i) || !qc.getQueryData(key)),
+        gcTime: SOUND_PAGES_KEPT_MS,
+        // The first page notices a change made elsewhere; the others follow it.
+        ...(i > 0 && { staleTime: Infinity }),
+      };
     }),
     combine: combinePages,
   });
   const { all, first, last } = results;
+
+  // A sound made or deleted elsewhere moves every page after it, so pages that
+  // count differently would repeat or skip one. The older ones are asked again.
+  const seen = results.counts.filter((c, i) => isNear(i) && c.total !== undefined);
+  const newest = seen.reduce((a, b) => (b.at > a.at ? b : a), seen[0]!);
+  const behind = seen.filter((c) => c.total !== newest?.total && !c.fetching).map((c) => c.page).join();
+  const refreshBehind = useEffectEvent((which: string) => {
+    for (const i of which.split(",")) void qc.refetchQueries({ queryKey: qk.sounds(soundPage(query, Number(i))), exact: true });
+  });
+  useEffect(() => {
+    if (behind) refreshBehind(behind);
+  }, [behind]);
   const items = useMemo(() => (all && hidden ? hidden(all) : all), [all, hidden]);
   const gone = (all?.length ?? 0) - (items?.length ?? 0);
   const total = first.data ? first.data.total - gone : 0;
@@ -595,6 +632,12 @@ export function useSoundList(query: Omit<SoundQuery, "limit" | "offset">, enable
     isLoading: first.isLoading,
     isError: first.isError,
     error: first.error,
+    pages,
+    /** Tell it which rows are drawn, by their places in `data.items`. */
+    onNear: (drawn: [number, number][]) => {
+      const now = new Set(drawn.flatMap(([from, to]) => [from, to + gone]).map((i) => Math.floor(i / SOUNDS_PER_PAGE)));
+      setNear([...now].sort((a, b) => a - b).join());
+    },
     hasMore,
     loadingMore: pages > 1 && last.isFetching && !last.data,
     moreFailed: pages > 1 && last.isError && !last.data,
@@ -607,7 +650,8 @@ function combinePages(results: UseQueryResult<SoundsPage>[]) {
   // A sound can sit on two pages for a moment, while a change moves the list.
   const seen = new Map<string, Sound>();
   for (const page of results) for (const s of page.data?.items ?? []) if (!seen.has(s.id)) seen.set(s.id, s);
-  return { all: first.data && [...seen.values()], first, last: results.at(-1)! };
+  const counts = results.map((r, page) => ({ page, total: r.data?.total, at: r.dataUpdatedAt, fetching: r.isFetching }));
+  return { all: first.data && [...seen.values()], first, last: results.at(-1)!, counts };
 }
 
 export function useSound(id: string | null): UseQueryResult<Sound> {
