@@ -42,7 +42,7 @@ type Tab = {
 
 export const TABS: Tab[] = [
   { to: "/dashboard", label: "home", icon: HomeIcon, match: /^\/(dashboard|chat|console)(\/|$)/ },
-  { to: "/library", label: "library", icon: LibraryIcon, match: /^\/(library\/?$|sounds\/)/ },
+  { to: "/library", label: "library", icon: LibraryIcon, match: /^\/(library\/?$|library\/sets(\/|$)|sounds\/)/ },
   {
     to: "/create",
     label: "create",

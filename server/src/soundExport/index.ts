@@ -13,6 +13,7 @@ import { setImmediate as nextTick } from "node:timers/promises";
 import { ModelError } from "../errors.js";
 import type { Sound } from "../schemas.js";
 import type { MirliService } from "../service.js";
+import { type Engine, type SetPlayback, checkEngine, engineFile, engineNotes } from "./engines.js";
 import { formatProblem, formatProblems, writeSound } from "./encode.js";
 import type { ExportPreset, PresetSettings } from "./presets.js";
 import { PresetStore } from "./presets.js";
@@ -39,7 +40,22 @@ export interface Manifest {
   version: 1;
   created_at: string;
   preset: PresetSettings & { name: string | null };
+  /** The variation set this is, when it was exported as one. */
+  set?: SetPlayback & {
+    id: string;
+    engine: Engine | null;
+    /** What the engine's file leaves to set up by hand. */
+    notes: string[];
+  };
+  /** Files beside the sounds that set them up in an engine. */
+  helpers?: string[];
   sounds: ManifestSound[];
+}
+
+/** Export as a variation set, for an engine or for none. */
+export interface ExportedSet {
+  set: SetPlayback & { id: string };
+  engine: Engine | null;
 }
 
 export interface SoundExport {
@@ -159,6 +175,7 @@ export async function exportSounds(
   soundIds: string[],
   preset: PresetSettings & { name?: string },
   onProgress: (done: number, total: number) => void = () => {},
+  asSet?: ExportedSet,
 ): Promise<SoundExport> {
   // Everything that can be refused is refused before a folder exists.
   const problem = await formatProblem(preset.format);
@@ -169,6 +186,7 @@ export async function exportSounds(
     if (!sound || !path) throw new ModelError(`No sound with id ${id}`);
     return { sound, path };
   });
+  if (asSet?.engine) checkEngine(asSet.engine, preset.format, sources.length);
 
   const now = new Date();
   const names = fileNames(sources.map((s) => s.sound), preset);
@@ -194,6 +212,13 @@ export async function exportSounds(
       });
       onProgress(i + 1, sources.length);
     }
+    const helpers: string[] = [];
+    if (asSet?.engine) {
+      const stem = safeStem(applyCase(asSet.set.name, preset.name_case) || "sound");
+      const helper = engineFile(asSet.engine, asSet.set, names, stem);
+      writeFileSync(join(folder, helper.name), helper.text, "utf-8");
+      helpers.push(helper.name);
+    }
     const manifest: Manifest = {
       version: 1,
       created_at: now.toISOString(),
@@ -207,6 +232,20 @@ export async function exportSounds(
         naming: preset.naming,
         name_case: preset.name_case,
       },
+      ...(asSet
+        ? {
+            set: {
+              id: asSet.set.id,
+              name: asSet.set.name,
+              mode: asSet.set.mode,
+              pitch_semitones: asSet.set.pitch_semitones,
+              volume_db: asSet.set.volume_db,
+              engine: asSet.engine,
+              notes: asSet.engine ? engineNotes(asSet.engine, asSet.set) : [],
+            },
+            helpers,
+          }
+        : {}),
       sounds,
     };
     // Last, so a folder with a manifest is a finished one.

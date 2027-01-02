@@ -69,6 +69,7 @@ import { registerAudiobookBeds } from "./routes/audiobook-beds.js"; // [audioboo
 import { registerAudiobookExport } from "./routes/audiobook-export.js"; // [audiobooks:export]
 import { registerAudiobookVoice } from "./routes/audiobook-voice.js"; // [audiobooks:voice]
 import { registerSoundExport } from "./routes/sound-export.js";
+import { registerVariationSets } from "./routes/variation-sets.js";
 import { registerCalls } from "./routes/calls.js";
 import { envVar } from "./env.js";
 import { MirliService } from "./service.js";
@@ -293,6 +294,7 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
   registerSounds(app, svc);
   registerStemMix(app, svc);
   registerSoundExport(app, svc);
+  registerVariationSets(app, svc);
   registerVoices(app, svc);
   // Singing is pulled from releases until it is ready: the
   // trainer API and text to vocals (sing.ts) only exist with MIRLI_SING=1.

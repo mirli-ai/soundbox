@@ -23,6 +23,7 @@ import { catalogById } from "./models/audiocpp.js";
 import { HistoryStore } from "./history.js";
 import { AudiobookStore } from "./audiobook/store.js"; // [audiobooks:core]
 import { clipMidiSchema } from "./schemas.js";
+import { VariationSetStore } from "./variations/store.js";
 import {
   NO_ATTRIBUTES,
   defaultAttributes,
@@ -528,6 +529,7 @@ export class Database {
    *  joins against, and this file is long enough already. */
   readonly history: HistoryStore;
   readonly audiobooks: AudiobookStore; // [audiobooks:core]
+  readonly variationSets: VariationSetStore;
   private readonly conn: Sqlite;
   /** Shared connection for feature stores that run their own SCHEMA (audiobooks). */
   get sqlite(): Sqlite { return this.conn; } // [audiobooks:lead]
@@ -555,6 +557,12 @@ export class Database {
       () => new Date().toISOString(),
     );
     this.audiobooks = new AudiobookStore(this.conn, () => randomUUID(), () => new Date().toISOString()); // [audiobooks:core]
+    this.variationSets = new VariationSetStore(
+      this.conn,
+      () => randomUUID(),
+      () => new Date().toISOString(),
+      (alias) => this.visibleSound(alias),
+    );
   }
 
   /** Databases written before the engine->model rename still have the old

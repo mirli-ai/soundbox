@@ -65,6 +65,9 @@ import { listTrash, restoreItem, TRASH_DAYS, trashItem } from "../trash.js";
 import { CHAPTER_KINDS } from "../audiobook/store.js";
 import type { ChapterKind } from "../audiobook/types.js";
 import { MAX_EXPORT_SOUNDS, exportSounds, listPresets, presetStore } from "../soundExport/index.js";
+import { ENGINES, engineOfPreset } from "../soundExport/engines.js";
+import { MAX_SET_SOUNDS, variationPlaybackSchema } from "../variations/store.js";
+import { makeVariants, variantRequestSchema, variantShape } from "../variations/variants.js";
 import { aliasLegacyToolNames } from "./names.js";
 import { matchesVoiceFilter, voiceFilterShape } from "../voices/attributes.js";
 
@@ -502,6 +505,33 @@ export const MCP_TOOLS: McpToolInfo[] = [
     calls: 0,
   },
   {
+    name: "mirli.make_variants",
+    title: "Make variants of a sound",
+    description:
+      "Make quick variants of a library sound (up to 60 s) with small random " +
+      "changes of pitch, level and tone, without a model: five more footsteps " +
+      "from one. Saves each as a new sound and puts them in a variation set " +
+      "with the original. Export the set with mirli.export_sounds.",
+    calls: 0,
+  },
+  {
+    name: "mirli.list_variation_sets",
+    title: "List variation sets",
+    description:
+      "List the variation sets: takes of one sound that a game plays at " +
+      "random. Each has its sounds' ids in order, and how it plays.",
+    calls: 0,
+  },
+  {
+    name: "mirli.save_variation_set",
+    title: "Save a variation set",
+    description:
+      "Group library sounds into a variation set a game plays at random. " +
+      "Without `set_id` it makes a new set, which needs a name; with one it " +
+      "changes that set, and only what you send. `sound_ids` replaces the list.",
+    calls: 0,
+  },
+  {
     name: "mirli.delete_sound",
     title: "Delete a sound",
     description:
@@ -525,7 +555,9 @@ export const MCP_TOOLS: McpToolInfo[] = [
     description:
       "Convert library sounds to the format a game engine, web page or app " +
       "takes, and write them to one new folder with a manifest.json of names " +
-      "and lengths. The library's own files are untouched. Returns absolute " +
+      "and lengths. The library's own files are untouched. With `set_id` it " +
+      "exports a variation set, plus a file that plays it at random in Godot, " +
+      "Unity or Unreal. Returns absolute " +
       "paths. OGG, Opus and MP3 presets need ffmpeg; WAV presets don't.",
     calls: 0,
   },
@@ -939,6 +971,9 @@ export const TOOL_ANNOTATIONS: Record<string, ToolAnnotations> = {
   "mirli.list_models": READ_ONLY,
   "mirli.list_sounds": READ_ONLY,
   "mirli.get_sound": READ_ONLY,
+  "mirli.make_variants": ADDS,
+  "mirli.list_variation_sets": READ_ONLY,
+  "mirli.save_variation_set": CHANGES,
   "mirli.delete_sound": CHANGES,
   "mirli.list_export_presets": READ_ONLY,
   // Writes a new folder; the sounds are untouched.
@@ -1743,6 +1778,77 @@ export function buildMcp(
   );
 
   mcp.registerTool(
+    "mirli.make_variants",
+    {
+      title: meta["mirli.make_variants"].title ?? undefined,
+      annotations: TOOL_ANNOTATIONS["mirli.make_variants"],
+      description: meta["mirli.make_variants"].description,
+      inputSchema: {
+        sound_id: z.string(),
+        ...variantShape,
+        set_id: z.string().optional().describe("Add them to this set rather than a new one."),
+      },
+    },
+    async ({ sound_id, set_id, ...args }, extra) =>
+      await track(extra, "mirli.make_variants", { sound_id, set_id, ...args }, async (rec) => {
+        const svc = getService();
+        if (set_id !== undefined && !svc.db.variationSets.get(set_id)) throw new Error(`No set with id ${set_id}`);
+        const made = await makeVariants(svc, sound_id, variantRequestSchema.parse(args), set_id);
+        if (made === null) throw new Error(`No sound with id ${sound_id}`);
+        rec.setSounds(made.variants.map((v) => v.sound.id));
+        return json({
+          set: made.set,
+          seed: made.seed,
+          variants: made.variants.map((v) => ({ ...toResult(svc, v.sound), change: v.change })),
+        });
+      }),
+  );
+
+  mcp.registerTool(
+    "mirli.list_variation_sets",
+    {
+      title: meta["mirli.list_variation_sets"].title ?? undefined,
+      annotations: TOOL_ANNOTATIONS["mirli.list_variation_sets"],
+      description: meta["mirli.list_variation_sets"].description,
+    },
+    async (extra) =>
+      await track(extra, "mirli.list_variation_sets", {}, () => json(getService().db.variationSets.list())),
+  );
+
+  mcp.registerTool(
+    "mirli.save_variation_set",
+    {
+      title: meta["mirli.save_variation_set"].title ?? undefined,
+      annotations: TOOL_ANNOTATIONS["mirli.save_variation_set"],
+      description: meta["mirli.save_variation_set"].description,
+      inputSchema: {
+        set_id: z.string().optional(),
+        name: z.string().trim().min(1).max(120).optional(),
+        sound_ids: z.array(z.string()).max(MAX_SET_SOUNDS).optional().describe("Every sound in the set, in order."),
+        mode: variationPlaybackSchema.shape.mode
+          .optional()
+          .describe("`shuffle` never plays one twice in a row, `random` may, `sequence` goes in order."),
+        pitch_semitones: variationPlaybackSchema.shape.pitch_semitones
+          .optional()
+          .describe("Each play moves up or down by up to this much."),
+        volume_db: variationPlaybackSchema.shape.volume_db.optional(),
+      },
+    },
+    async ({ set_id, ...patch }, extra) =>
+      await track(extra, "mirli.save_variation_set", { set_id, ...patch }, async (rec) => {
+        const svc = getService();
+        const sets = svc.db.variationSets;
+        for (const id of patch.sound_ids ?? []) if (!svc.getSound(id)) throw new Error(`No sound with id ${id}`);
+        const { name, sound_ids, ...playback } = patch;
+        if (set_id === undefined && name === undefined) throw new Error("A new set needs a name.");
+        const set = set_id === undefined ? sets.create(name!, sound_ids ?? [], playback) : sets.update(set_id, patch);
+        if (!set) throw new Error(`No set with id ${set_id}`);
+        rec.setSounds(set.sound_ids);
+        return json(set);
+      }),
+  );
+
+  mcp.registerTool(
     "mirli.delete_sound",
     {
       title: meta["mirli.delete_sound"].title ?? undefined,
@@ -1781,16 +1887,36 @@ export function buildMcp(
       annotations: TOOL_ANNOTATIONS["mirli.export_sounds"],
       description: meta["mirli.export_sounds"].description,
       inputSchema: {
-        sound_ids: z.array(z.string()).min(1).max(MAX_EXPORT_SOUNDS).describe("Library sounds, in order."),
+        sound_ids: z
+          .array(z.string())
+          .min(1)
+          .max(MAX_EXPORT_SOUNDS)
+          .optional()
+          .describe("Library sounds, in order. Not needed with set_id."),
+        set_id: z.string().optional().describe("Export this variation set, from mirli.list_variation_sets."),
+        engine: z
+          .enum(ENGINES)
+          .optional()
+          .describe("With set_id: the engine to write a random-playback file for. Default: the preset's own."),
         preset: z.string().describe("A preset's id from mirli.list_export_presets, e.g. godot."),
       },
     },
-    async ({ sound_ids, preset }, extra) =>
-      await track(extra, "mirli.export_sounds", { sound_ids, preset }, async (rec) => {
+    async ({ sound_ids, set_id, engine, preset }, extra) =>
+      await track(extra, "mirli.export_sounds", { sound_ids, set_id, engine, preset }, async (rec) => {
         const svc = getService();
         const progress = new ProgressReporter(extra);
-        const done = await exportSounds(svc, sound_ids, presetStore(svc).get(preset), (n, total) =>
-          progress.update(n / total, `${n} of ${total}`),
+        const set = set_id === undefined ? null : svc.db.variationSets.get(set_id);
+        if (set_id !== undefined && !set) throw new Error(`No set with id ${set_id}`);
+        if (engine && !set) throw new Error("engine needs set_id.");
+        const ids = sound_ids ?? set?.sound_ids;
+        if (!ids) throw new Error("Send sound_ids or set_id.");
+        if (ids.length === 0) throw new Error("This set has no sounds.");
+        const done = await exportSounds(
+          svc,
+          ids,
+          presetStore(svc).get(preset),
+          (n, total) => progress.update(n / total, `${n} of ${total}`),
+          set ? { set, engine: engine ?? engineOfPreset(preset) } : undefined,
         );
         rec.setSounds(done.manifest.sounds.map((s) => s.id));
         return json({
@@ -1801,6 +1927,12 @@ export function buildMcp(
             path: join(done.folder, s.file),
             duration_s: s.duration_s,
           })),
+          ...(done.manifest.set
+            ? {
+                helper_paths: (done.manifest.helpers ?? []).map((f) => join(done.folder, f)),
+                notes: done.manifest.set.notes,
+              }
+            : {}),
         });
       }),
   );

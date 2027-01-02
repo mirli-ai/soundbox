@@ -13,6 +13,7 @@ import { z } from "zod";
 import { writeZip } from "../audiobook/export-zip.js";
 import type { MirliService } from "../service.js";
 import { MANIFEST_NAME, MAX_EXPORT_SOUNDS, exportSounds, findExport, listPresets, presetStore } from "../soundExport/index.js";
+import { ENGINES, engineOfPreset } from "../soundExport/engines.js";
 import { SOUND_MIME } from "../soundExport/encode.js";
 import { NoSuchPreset, presetNameSchema, presetSettingsSchema } from "../soundExport/presets.js";
 import { HttpError, strQuery } from "./helpers.js";
@@ -24,14 +25,21 @@ const namedPresetSchema = z.object({ name: presetNameSchema }).and(presetSetting
 
 const exportSchema = z
   .object({
-    sound_ids: z.array(z.string()).min(1).max(MAX_EXPORT_SOUNDS),
+    sound_ids: z.array(z.string()).min(1).max(MAX_EXPORT_SOUNDS).optional(),
+    /** Export as this variation set: all of it, unless `sound_ids` picks some. */
+    set_id: z.string().optional(),
+    /** The engine to write a random-playback file for. By default the one the
+     *  preset is for. */
+    engine: z.enum(ENGINES).nullish(),
     preset_id: z.string().optional(),
     /** Settings for this export only, in place of a saved preset. */
     settings: presetSettingsSchema.optional(),
   })
   .refine((b) => (b.preset_id === undefined) !== (b.settings === undefined), {
     message: "Send either preset_id or settings",
-  });
+  })
+  .refine((b) => b.sound_ids !== undefined || b.set_id !== undefined, { message: "Send sound_ids or set_id" })
+  .refine((b) => b.set_id !== undefined || !b.engine, { message: "engine needs set_id" });
 
 function disposition(name: string): string {
   const ascii = name.replace(/[^\x20-\x7e]|["\\]/g, "_");
@@ -75,10 +83,22 @@ export function registerSoundExport(app: FastifyInstance, svc: MirliService): vo
 
   app.post("/api/sound-exports", async (request, reply) => {
     const body = exportSchema.parse(request.body);
-    const missing = body.sound_ids.filter((id) => svc.getSound(id) === null);
+    const set = body.set_id === undefined ? null : svc.db.variationSets.get(body.set_id);
+    if (body.set_id !== undefined && !set) throw new HttpError(404, "Set not found");
+    const soundIds = body.sound_ids ?? set!.sound_ids;
+    if (soundIds.length === 0) throw new HttpError(400, "This set has no sounds.");
+    const missing = soundIds.filter((id) => svc.getSound(id) === null);
     if (missing.length) throw new HttpError(404, `Sound not found: ${missing.join(", ")}`);
     const preset = body.settings ?? orNotFound(() => presetStore(svc).get(body.preset_id!));
-    return reply.code(201).send(await exportSounds(svc, body.sound_ids, preset));
+    return reply.code(201).send(
+      await exportSounds(
+        svc,
+        soundIds,
+        preset,
+        undefined,
+        set ? { set, engine: body.engine === undefined ? engineOfPreset(body.preset_id) : body.engine } : undefined,
+      ),
+    );
   });
 
   /** The whole export as a zip, or with `?file=` one file out of it. */
@@ -93,7 +113,7 @@ export function registerSoundExport(app: FastifyInstance, svc: MirliService): vo
       if (!listed || !existsSync(path)) throw new HttpError(404, "File not found");
       return sendFile(reply, path, SOUND_MIME[found.manifest.preset.format], file).send(createReadStream(path));
     }
-    const names = [...found.manifest.sounds.map((s) => s.file), MANIFEST_NAME];
+    const names = [...found.manifest.sounds.map((s) => s.file), ...(found.manifest.helpers ?? []), MANIFEST_NAME];
     if (names.some((name) => !existsSync(join(found.folder, name)))) {
       throw new HttpError(409, "Some of this export's files are gone. Export again.");
     }
