@@ -24,7 +24,7 @@
  * it was. Nothing is greyed out and nothing is relabelled to mean two things.
  */
 
-import { BrowserModelPicker } from "@/components/model-shared";
+import { BrowserLoadButton, BrowserModelPicker, needsBrowserLoad } from "@/components/model-shared";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -702,7 +702,7 @@ export function GenerateComposer({
           before the button it explains. Never a bare disabled button: that
           says something is wrong and nothing about what. Hidden while a job
           runs, when the stage label already has the floor. */}
-      {blocker && !running && !(model?.browser_bytes && ["not_installed", "downloading"].includes(model.status)) && (
+      {blocker && !running && !(needsBrowserLoad(model) && model.status !== "error") && (
         <p
           role="status"
           className="text-muted-foreground mx-1 mt-0.5 mb-1 flex flex-wrap items-center gap-x-1.5 text-xs leading-relaxed"
@@ -1223,36 +1223,40 @@ export function GenerateComposer({
           >
             <SquareIcon />
           </Button>
-          <Button
-            type="button"
-            size="sm"
-            onClick={handleSubmit}
-            aria-disabled={Boolean(blocker)}
-            aria-busy={running}
-            aria-label={
-              running
-                ? `${stageLabel}. ${verb} again to queue another.`
-                : blocker
-                  ? `${verb} is unavailable: ${blocker.sentence}`
-                  : verb
-            }
-            className={cn(
-              "h-8 w-36 justify-start gap-1.5 overflow-hidden rounded-full pr-3 pl-2.5 text-xs shadow-sm transition-[transform,opacity]",
-              blocker
-                ? "cursor-default opacity-50 hover:bg-primary active:scale-100"
-                : "hover:scale-[1.03] active:scale-95",
-            )}
-          >
-            {running ? (
-              <span
-                className="bg-primary-foreground/80 size-2 shrink-0 animate-pulse rounded-full motion-reduce:animate-none"
-                aria-hidden="true"
-              />
-            ) : (
-              <ArrowUpIcon className="size-4 shrink-0" aria-hidden="true" />
-            )}
-            <span className="truncate text-left tabular-nums">{stageLabel}</span>
-          </Button>
+          {needsBrowserLoad(model) && !running ? (
+            <BrowserLoadButton model={model} size="sm" className="h-8 rounded-full text-xs shadow-sm" />
+          ) : (
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleSubmit}
+              aria-disabled={Boolean(blocker)}
+              aria-busy={running}
+              aria-label={
+                running
+                  ? `${stageLabel}. ${verb} again to queue another.`
+                  : blocker
+                    ? `${verb} is unavailable: ${blocker.sentence}`
+                    : verb
+              }
+              className={cn(
+                "h-8 w-36 justify-start gap-1.5 overflow-hidden rounded-full pr-3 pl-2.5 text-xs shadow-sm transition-[transform,opacity]",
+                blocker
+                  ? "cursor-default opacity-50 hover:bg-primary active:scale-100"
+                  : "hover:scale-[1.03] active:scale-95",
+              )}
+            >
+              {running ? (
+                <span
+                  className="bg-primary-foreground/80 size-2 shrink-0 animate-pulse rounded-full motion-reduce:animate-none"
+                  aria-hidden="true"
+                />
+              ) : (
+                <ArrowUpIcon className="size-4 shrink-0" aria-hidden="true" />
+              )}
+              <span className="truncate text-left tabular-nums">{stageLabel}</span>
+            </Button>
+          )}
         </div>
       </div>
 

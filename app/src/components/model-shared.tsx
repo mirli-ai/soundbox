@@ -238,6 +238,33 @@ export function browserModelSize(bytes: number) {
   return bytes < 1e9 ? Math.round(bytes / 1e6) + " MB" : (bytes / 1e9).toFixed(1) + " GB";
 }
 
+const BROWSER_UNLOADED: ReadonlySet<Model["status"]> = new Set(["not_installed", "incomplete", "downloading", "error"]);
+
+/** A Mirli Web model whose weights are not in this browser yet. */
+export function needsBrowserLoad(model: Model | undefined): model is Model & { browser_bytes: number } {
+  return Boolean(model?.browser_bytes && BROWSER_UNLOADED.has(model.status));
+}
+
+/** Stands where Generate will be until the model is loaded, and says how much
+ *  the browser is about to fetch. */
+export function BrowserLoadButton({ model, size = "default", className }: {
+  model: Model & { browser_bytes: number };
+  size?: "sm" | "default";
+  className?: string;
+}) {
+  const dl = useRequestDownload(model);
+  const { downloading, progressPct } = useModelJob(model);
+  const label = downloading ? `Loading ${progressPct}%`
+    : model.status === "incomplete" ? "Resume loading"
+    : `${model.status === "error" ? "Retry" : "Load model"} · ${browserModelSize(model.browser_bytes)}`;
+  return (
+    <Button type="button" size={size} className={className} onClick={dl.request} disabled={downloading || dl.pending}
+      aria-busy={downloading} title={model.name}>
+      <span className="truncate tabular-nums">{label}</span>
+    </Button>
+  );
+}
+
 /** Keep the active job subscribed even while the menu is closed. */
 export function BrowserModelPicker({ id, models, model, onSelect }: {
   id: string;
