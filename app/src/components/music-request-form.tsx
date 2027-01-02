@@ -641,10 +641,10 @@ export function MusicRequestForm({
           {fit?.region && !edit && !model?.browser_bytes && (
             <div className="flex items-center justify-between gap-3">
               <Label htmlFor="fit-region" className="flex min-w-0 flex-col items-start gap-0.5">
-                Fit to marked region
+                {t.fitRegion}
                 <span className="text-muted-foreground text-xs font-normal tabular-nums">
                   {regionS > fitMax
-                    ? `Longest: ${formatDuration(fitMax)}`
+                    ? fmt(t.fitLongest, { length: formatDuration(fitMax) })
                     : `${formatDuration(fit.region.start)} – ${formatDuration(fit.region.end)}`}
                 </span>
               </Label>

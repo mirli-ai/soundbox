@@ -272,6 +272,9 @@ export const createText = area("create", {
     length: "Length",
     /** Label of the length slider when a track is being made longer. */
     extendTo: "Extend to",
+    fitRegion: "Fit to marked region",
+    /** Under it, when the region is longer than the model can fill: "Longest: 3:00". */
+    fitLongest: "Longest: {length}",
 
     /** Tracks here are stems: vocals, drums, bass and so on. */
     split: "Split into tracks",
