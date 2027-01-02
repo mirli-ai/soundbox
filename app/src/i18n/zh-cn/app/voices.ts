@@ -85,6 +85,27 @@ const voices: TranslationOf<typeof voicesText> = {
     search: "搜索声音",
   },
 
+  tags: {
+    insert: "插入停顿或标记",
+    notSupported: "不支持",
+    pause: "停顿",
+    sounds: "声音",
+    seconds: "{count} 秒",
+    unsupported: "此模型不支持：{tags}",
+    names: {
+      laugh: "大笑",
+      chuckle: "轻笑",
+      sigh: "叹气",
+      gasp: "倒吸气",
+      cough: "咳嗽",
+      groan: "呻吟",
+      sniff: "吸鼻子",
+      "clear throat": "清嗓子",
+      shush: "嘘声",
+      whisper: "耳语",
+    },
+  },
+
   delivery: {
     groups: {
       delivery: { label: "演绎方式", hint: "这句台词如何演绎。" },
