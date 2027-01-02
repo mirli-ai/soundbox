@@ -2,11 +2,12 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import type { FastifyInstance } from "fastify";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { buildApp } from "../src/app.js";
-import { bearerHeaders, isProtectedPath, MAX_FAILURES, MIN_TOKEN_LENGTH, tokenFromEnv } from "../src/auth.js";
+import { buildApp, refuseForeignWrite } from "../src/app.js";
+import { AccessGuard, bearerHeaders, isProtectedPath, MAX_FAILURES, MIN_TOKEN_LENGTH, tokenFromEnv } from "../src/auth.js";
+import { GUARDED_ROUTES, UNGUARDED_ROUTES } from "../src/capabilities.js";
 import { Config } from "../src/config.js";
 
 const TOKEN = "correct-horse-battery-staple-42";
@@ -92,6 +93,13 @@ describe("a server with a token", () => {
     expect(mcp.statusCode).toBe(401);
     expect((await app.inject({ method: "GET", url: "/files/x.wav" })).statusCode).toBe(401);
     expect((await app.inject({ method: "GET", url: "/artwork/x.png" })).statusCode).toBe(401);
+  });
+
+  it("checks once the route is known", async () => {
+    const check = vi.spyOn(AccessGuard.prototype, "check");
+    await app.inject({ method: "GET", url: "/api/jobs/1" });
+    expect(check.mock.calls[0]?.[0].routeOptions.url).toBe("/api/jobs/:job_id");
+    check.mockRestore();
   });
 
   it("refuses a wrong bearer token", async () => {
@@ -239,6 +247,65 @@ describe("wrong tokens are rate limited per address", () => {
     for (let i = 0; i < 200; i++) {
       const resp = await app.inject({ method: "GET", url: "/api/settings", headers: bearer, remoteAddress: ip });
       expect(resp.statusCode).toBe(200);
+    }
+  });
+});
+
+/** The request as the hooks see it: the route that will answer, and an address
+ *  that says nothing about it. */
+function routed(key: string, headers: Record<string, string> = {}, address = "/"): FastifyRequest {
+  const [method, url] = key.split(" ");
+  return { method, url: address, headers, routeOptions: { url } } as unknown as FastifyRequest;
+}
+
+describe("the route that answers decides which checks apply", () => {
+  // Complete: capabilities.test.ts fails when a route is in neither list.
+  const routes = [...Object.keys(GUARDED_ROUTES), ...UNGUARDED_ROUTES];
+  const guard = new AccessGuard(TOKEN);
+
+  /** The status a request is refused with, or null. */
+  const refused = async (request: FastifyRequest): Promise<number | null> => {
+    let status: number | null = null;
+    const reply = {
+      code: (n: number) => {
+        status = n;
+        return reply;
+      },
+      header: () => reply,
+      send: () => reply,
+    };
+    await guard.check(request, reply as unknown as FastifyReply);
+    return status;
+  };
+
+  it("asks for the token on every route but these", async () => {
+    const open: string[] = [];
+    for (const key of routes) {
+      if ((await refused(routed(key))) === null) open.push(key);
+      expect(await refused(routed(key, { authorization: `Bearer ${TOKEN}` })), key).toBeNull();
+    }
+    expect(open.sort()).toEqual(["GET /api/auth/status", "GET /api/health", "POST /api/auth/login", "POST /api/auth/logout"]);
+  });
+
+  it("goes by the address where only the bundled UI would answer", async () => {
+    expect(await refused(routed("GET /*", {}, "/api/nope"))).toBe(401);
+    expect(await refused(routed("GET /*", {}, "/assets/app.js"))).toBeNull();
+  });
+
+  it("takes an ElevenLabs key on those routes only", async () => {
+    const key = { "xi-api-key": TOKEN };
+    expect(await refused(routed("GET /elevenlabs/v1/voices", key))).toBeNull();
+    expect(await refused(routed("GET /api/models", key))).toBe(401);
+  });
+
+  it("refuses a write another site could have sent, on every route that writes", () => {
+    const form = { "content-type": "text/plain", origin: "https://example.com", host: "127.0.0.1:17494" };
+    // `/mcp` checks the Origin itself (see mcp/server.ts).
+    const writes = routes.filter((key) => !key.startsWith("GET ") && !/ \/mcp\/?$/.test(key));
+    expect(writes.length).toBeGreaterThan(50);
+    for (const key of writes) {
+      expect(refuseForeignWrite(routed(key, form)), key).not.toBeNull();
+      expect(refuseForeignWrite(routed(key, { "x-soundbox": "1" })), key).toBeNull();
     }
   });
 });

@@ -596,7 +596,7 @@ export function TakeCoach({
                 }}
                 className={cn(
                   "text-lg leading-snug transition-colors duration-200",
-                  !guide ? "text-foreground" : l.sungIndex === line ? "text-foreground font-semibold" : "text-muted-foreground/70",
+                  !guide ? "text-foreground" : l.sungIndex === line ? "text-foreground font-semibold" : "text-muted-foreground",
                 )}
               >
                 {l.text}

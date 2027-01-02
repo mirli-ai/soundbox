@@ -472,7 +472,7 @@ export function GenerateComposer({
           autoFocus
           aria-describedby={isSynth ? "synth-scope composer-hint" : "composer-hint"}
           className={cn(
-            "max-h-44 min-h-[3.25rem] resize-none overflow-y-auto border-transparent bg-transparent px-2.5 pt-10 pb-2 text-base leading-relaxed shadow-none placeholder:text-muted-foreground/70 focus-visible:border-transparent focus-visible:ring-0 dark:bg-transparent",
+            "max-h-44 min-h-[3.25rem] resize-none overflow-y-auto border-transparent bg-transparent px-2.5 pt-10 pb-2 text-base leading-relaxed shadow-none placeholder:text-muted-foreground focus-visible:border-transparent focus-visible:ring-0 dark:bg-transparent",
             enhance.enabled && !isTts && "pr-16",
             panel && "min-h-44 max-h-80",
           )}
@@ -572,11 +572,12 @@ export function GenerateComposer({
                         className={cn(
                           "hover:bg-muted focus-visible:ring-ring/50 w-full rounded-lg px-2 py-2 text-left outline-none focus-visible:ring-3",
                           e.id === settings.modelId && "bg-muted",
-                          NOT_READY.has(e.status) && "opacity-60",
                         )}
                       >
                         <span className="flex min-w-0 items-center gap-2">
-                          <span className="truncate text-sm font-medium">{e.name}</span>
+                          <span className={cn("truncate text-sm font-medium", NOT_READY.has(e.status) && "text-muted-foreground")}>
+                            {e.name}
+                          </span>
                           <ModelStatusPill browser={Boolean(e.browser_bytes)} status={e.status} runtimeOutdated={e.runtime_outdated} className="ml-auto shrink-0" />
                         </span>
                         <span className="mt-1 flex flex-wrap items-center gap-1.5">

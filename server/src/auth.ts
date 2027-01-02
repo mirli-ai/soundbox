@@ -104,13 +104,24 @@ function routedPath(url: string): string {
   }
 }
 
-/** Whether the router would send this URL to the ElevenLabs-compatible routes. */
+/**
+ * Whether a request is for one of the paths `test` accepts: by the route that
+ * will answer, or by the address. Both are needed. The route is what runs,
+ * however the address is read. The address covers a request that no route
+ * matched, or only the bundled UI's `/*` did.
+ */
+export function isFor(request: FastifyRequest, test: (path: string) => boolean): boolean {
+  const route = request.routeOptions.url;
+  return (route !== undefined && test(route)) || test(request.url);
+}
+
+/** Whether a path is one of the ElevenLabs-compatible routes. Ask through `isFor`. */
 export function isElevenLabsPath(url: string): boolean {
   const path = routedPath(url);
   return path === ELEVENLABS_PREFIX || path.startsWith(`${ELEVENLABS_PREFIX}/`);
 }
 
-/** Paths that need the token when one is set. */
+/** Paths that need the token when one is set. Ask through `isFor`. */
 export function isProtectedPath(url: string): boolean {
   const path = routedPath(url);
   return (
@@ -126,12 +137,12 @@ export function isProtectedPath(url: string): boolean {
 }
 
 /** The few protected-prefix routes that stay open with a token set. */
-function isOpenRoute(method: string, path: string): boolean {
-  if (method === "GET" && path === "/api/health") return true;
-  if (method === "GET" && path === "/api/auth/status") return true;
-  if (method === "POST" && (path === "/api/auth/login" || path === "/api/auth/logout")) return true;
-  return false;
-}
+const OPEN_ROUTES = new Set([
+  "GET /api/health",
+  "GET /api/auth/status",
+  "POST /api/auth/login",
+  "POST /api/auth/logout",
+]);
 
 function sameSecret(a: string, b: string): boolean {
   const x = Buffer.from(a);
@@ -168,7 +179,7 @@ export class AccessGuard {
       return sameSecret(auth.slice(7).trim(), this.token) ? "valid" : "wrong-token";
     }
     const key = request.headers["xi-api-key"];
-    if (typeof key === "string" && key.trim() && isElevenLabsPath(request.url)) {
+    if (typeof key === "string" && key.trim() && isFor(request, isElevenLabsPath)) {
       return sameSecret(key.trim(), this.token) ? "valid" : "wrong-token";
     }
     const cookie = readCookie(request.headers.cookie, SESSION_COOKIE);
@@ -201,9 +212,9 @@ export class AccessGuard {
 
   /** The onRequest check. Returns a reply when the request is refused. */
   async check(request: FastifyRequest, reply: FastifyReply): Promise<FastifyReply | undefined> {
-    if (!isProtectedPath(request.url)) return undefined;
+    if (!isFor(request, isProtectedPath)) return undefined;
     // The open routes do their own counting (status, login) or need none.
-    if (isOpenRoute(request.method, routedPath(request.url))) return undefined;
+    if (OPEN_ROUTES.has(`${request.method} ${request.routeOptions.url}`)) return undefined;
     const locked = await this.lockedOut(request, reply);
     if (locked) return locked;
     const credential = this.credential(request);

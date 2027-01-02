@@ -406,7 +406,7 @@ export const ParagraphRow = memo(function ParagraphRow({
             !checked && "opacity-0 group-hover:opacity-100 focus-visible:opacity-100",
           )}
         />
-        <span className="text-muted-foreground/70 text-[0.65rem] tabular-nums">{index + 1}</span>
+        <span className="text-muted-foreground text-[0.65rem] tabular-nums">{index + 1}</span>
       </div>
 
       <div className="min-w-0 flex-1 space-y-1.5">

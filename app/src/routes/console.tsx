@@ -148,6 +148,7 @@ export function ConsolePage() {
 
   return (
     <div className="console mx-auto w-full max-w-6xl space-y-3">
+      <h1 className="sr-only">Console</h1>
       {/* ------------------------------------------------------ nameplate */}
       <Panel className="overflow-hidden" bodyClassName="pt-2 pb-3">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
