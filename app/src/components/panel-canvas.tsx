@@ -153,9 +153,12 @@ export function PanelCanvas({
     }
   }, [layoutKey, layout]);
 
-  const tile = (only?: Artifact[]): Record<string, CanvasRect> => {
+  /** A page showing one card at a time is no measure of the canvas. */
+  const wideOf = (el: HTMLElement | null, fallback: number): number =>
+    only != null ? 1200 : (el?.clientWidth ?? fallback);
+  const tile = (cards?: Artifact[]): Record<string, CanvasRect> => {
     const el = viewport.current;
-    return tileLayout(only ?? artifacts, columnOf, el?.clientWidth ?? 1200, el?.clientHeight ?? 800);
+    return tileLayout(cards ?? artifacts, columnOf, wideOf(el, 1200), el?.clientHeight ?? 800);
   };
 
   // Give every card that has never been placed somewhere to be. An empty
@@ -173,7 +176,7 @@ export function PanelCanvas({
       ? Object.fromEntries(
           homeless.map((a) => {
             const step = (cascade.current++ % 8) * GRID * 2;
-            const w = snap(Math.min(GRID * 36, (el?.clientWidth ?? 800) - GRID * 4), false);
+            const w = snap(Math.min(GRID * 36, wideOf(el, 800) - GRID * 4), false);
             const h = snap(Math.max(GRID * 22, a.minOpenPx ?? 0), false);
             return [
               a.id,

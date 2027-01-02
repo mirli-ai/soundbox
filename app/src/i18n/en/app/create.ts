@@ -313,5 +313,7 @@ export const createText = area("create", {
     popOut: "Open {panel} in a new window",
     popOutTitle: "Open in a new window",
     close: "Close {panel}",
+    /** The row of tabs on a phone, one per open panel. */
+    panels: "Panels",
   },
 });

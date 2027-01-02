@@ -605,12 +605,31 @@ export function StudioEditor({
   const isShown = (id: string): boolean =>
     !closedPanels.has(id) && (!narrow || popped.has(id) || id === frontId);
 
+  const bringForward = (id: string): void => {
+    setFront(id);
+    if (id === "chat" || id === "insert") setLeftTab(id);
+  };
+  /** The panel being worked in is the one a page turning narrow keeps. */
+  const followPanel = (event: React.SyntheticEvent): void => {
+    if (!(event.target instanceof Element)) return;
+    for (let el = event.target.closest("section"); el; el = el.parentElement?.closest("section") ?? null) {
+      const panel = allArtifacts.find((a) => a.label === el!.ariaLabel && inPage(a.id));
+      if (panel) return setFront(panel.id);
+    }
+  };
+  /** Before opening a panel behind the one in front. `front` can name a panel
+   *  that has closed since, which would come forward by opening again. */
+  const holdFront = (): string => {
+    if (frontId !== null) setFront(frontId);
+    return frontId ?? front;
+  };
+
   const showPanel = (id: string, show: boolean, toFront = true): void => {
     // Opening one of the tabs brings it to the front. Otherwise Ctrl/⌘P on a
     // studio with the chat in front un-hides a panel behind another one and
     // looks like the shortcut did nothing.
     if (show && (id === "chat" || id === "insert")) setLeftTab(id);
-    if (show && toFront) setFront(id);
+    if (show && toFront && !popped.has(id)) setFront(id);
     // A panel closed from anywhere takes its window with it, and opens docked
     // next time: a window that reappears on its own is one you did not ask for.
     if (!show) dock(id);
@@ -627,8 +646,9 @@ export function StudioEditor({
   const videoId = picture.video?.id ?? null;
   useEffect(() => {
     if (videoId === null) return;
-    showPanel("video", true);
-    showPanel("timeline", true);
+    const at = holdFront();
+    showPanel("video", true, false);
+    showPanel("timeline", true, at !== "chat" && at !== "insert");
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per video
   }, [videoId]);
 
@@ -1415,6 +1435,7 @@ export function StudioEditor({
    * path to drift from the first.
    */
   const applyStudioActions = (actions: StudioAction[], summary: string): void => {
+    const at = holdFront();
     for (const action of actions) {
       switch (action.type) {
         case "rename_track":
@@ -1550,6 +1571,8 @@ export function StudioEditor({
           showPanel(action.panel, action.open);
           break;
         case "start_recording":
+          // Always in front: Stop, the timer and the meter are on it.
+          showPanel("timeline", true);
           setRecordRequest((n) => n + 1);
           break;
       }
@@ -1559,8 +1582,10 @@ export function StudioEditor({
     // lines were written and the screen shows a timeline. The first action
     // decides, since a plan is nearly always about one thing.
     const target = actions.map(panelForAction).find((id): id is string => id !== null);
-    // One panel at a time, though, and you are talking to the chat.
-    if (target) showPanel(target, true, frontId !== "chat");
+    // One panel at a time on a phone, though, and you are talking to the chat:
+    // only a panel you asked for, or a recording, comes in front of it.
+    const asked = actions.some((a) => (a.type === "show_panel" && a.open) || a.type === "start_recording");
+    if (target) showPanel(target, true, at !== "chat" && !asked);
     // Into the history, in the same words the preview used. `describeAction`
     // resolves ids against the timeline as it was *then*, which is the whole
     // reason the record stores sentences rather than the actions themselves:
@@ -2771,6 +2796,8 @@ export function StudioEditor({
       {/* When narrow, one frame with a tab per panel. Otherwise only a flex
           box, so both widths are one tree and nothing remounts between. */}
       <div
+        onFocusCapture={followPanel}
+        onPointerDownCapture={followPanel}
         className={cn(
           "flex min-h-0 flex-1 flex-col",
           frontId !== null && !soloChat && "border-border bg-card overflow-hidden rounded-xl border",
@@ -2780,7 +2807,7 @@ export function StudioEditor({
         <PanelTabs
           artifacts={allArtifacts.filter((a) => inPage(a.id))}
           front={frontId}
-          onFront={setFront}
+          onFront={bringForward}
           onPopOut={popOut}
         />
       )}
