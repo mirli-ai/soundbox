@@ -37,6 +37,7 @@ import { MOD } from "@/lib/platform";
 import { useSessionStore } from "@/lib/session-store";
 import { CALLS_ENABLED, SING_ENABLED } from "@/lib/features";
 import type { CapabilityKey, Model, Profile } from "@/lib/api";
+import { scrollBehavior } from "@/lib/scroll-behavior";
 import { useAudiobookCommands } from "@/components/audiobook/shelf/use-audiobook-commands"; // [audiobooks:core]
 import { useText } from "@/i18n/app";
 import { fmt } from "@/i18n/format";
@@ -216,7 +217,7 @@ export function AppCommandPalette() {
       // The page mounts on the next frame; the section is scrolled to once
       // it exists, the same way the Settings nav does it.
       window.setTimeout(() => {
-        document.getElementById(section)?.scrollIntoView({ behavior: "smooth" });
+        document.getElementById(section)?.scrollIntoView({ behavior: scrollBehavior() });
       }, 120);
     },
     [navigate],
