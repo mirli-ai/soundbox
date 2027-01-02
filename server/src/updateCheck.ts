@@ -57,6 +57,9 @@ export interface UpdateStatus {
   enabled: boolean;
   /** `"env"` when MIRLI_UPDATE_CHECK=0 is what turned it off. */
   disabled_by: "env" | "setting" | null;
+  /** Whether the desktop app may install a newer version by itself at launch.
+   *  The shell reads this before it opens the app (src-tauri/src/backend.rs). */
+  auto_install: boolean;
   current: string;
   latest: string | null;
   /** True when `latest` is newer than `current`. */
@@ -186,6 +189,7 @@ export class UpdateChecker {
     return {
       enabled: disabledBy === null,
       disabled_by: disabledBy,
+      auto_install: disabledBy === null && this.config.settings.auto_update === true,
       current: this.version,
       latest,
       // A turned-off check shows nothing, even from an older answer: the page

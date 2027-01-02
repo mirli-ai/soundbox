@@ -22,6 +22,34 @@ export function restartBackend(): Promise<void> {
   return invoke<void>("restart_backend");
 }
 
+/** The newer version this copy could install. */
+export interface AppUpdate {
+  version: string;
+  /** The release's changelog section, as Markdown. */
+  notes: string;
+}
+
+/** Null when there is none, or this copy (a source checkout) can't update itself. */
+export function checkAppUpdate(): Promise<AppUpdate | null> {
+  return invoke<AppUpdate | null>("check_app_update");
+}
+
+/** Download the update and keep it ready. Installs nothing. */
+export async function downloadAppUpdate(onPercent: (percent: number) => void): Promise<void> {
+  const { listen } = await import("@tauri-apps/api/event");
+  const stop = await listen<number>("app-update-progress", (event) => onPercent(event.payload));
+  try {
+    await invoke<void>("download_app_update");
+  } finally {
+    stop();
+  }
+}
+
+/** Install the downloaded update. Mirli closes and reopens on it. */
+export function installAppUpdate(): Promise<void> {
+  return invoke<void>("install_app_update");
+}
+
 /** Which window frame the desktop shell gave us. Decides the title bar's
  *  layout: Windows and Linux windows have no native frame, so the bar draws
  *  its own window buttons on the right; macOS keeps its traffic lights, laid
