@@ -7,6 +7,9 @@
  * sound pauses every other.
  */
 
+import { getText, useText } from "@/i18n/app";
+import { playerText } from "@/i18n/en/app/player";
+import { fmt } from "@/i18n/format";
 import { useCallback, useEffect, useRef, useState } from "react";
 import WaveSurfer from "wavesurfer.js";
 import { useTheme } from "next-themes";
@@ -47,14 +50,11 @@ async function warnIfOutputIsSilent(ws: WaveSurfer): Promise<void> {
   if (ws.getCurrentTime() > before + 0.05) return; // audio is flowing
   silentOutputReported = true;
   const { toast } = await import("sonner");
-  toast.error("Your audio output isn't playing", {
-    description:
-      "Playback started but the position never advanced, so the selected output is " +
-      "accepting audio and producing nothing — usually a headset that is off or " +
-      "disconnected. Pick a different device in Settings.",
+  toast.error(getText(playerText).silentOutput, {
+    description: getText(playerText).silentOutputWhy,
     duration: 12000,
     action: {
-      label: "Settings",
+      label: getText(playerText).settings,
       onClick: () => {
         window.location.hash = "#/settings";
       },
@@ -94,6 +94,7 @@ export function WaveformPlayer({
   onTime,
   autoPlay,
 }: WaveformPlayerProps) {
+  const t = useText(playerText);
   const containerRef = useRef<HTMLDivElement>(null);
   const wsRef = useRef<WaveSurfer | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -315,7 +316,7 @@ export function WaveformPlayer({
       data-sound-id={sound.id}
       tabIndex={0}
       role="group"
-      aria-label={`${sound.name} — press space to ${isPlaying ? "pause" : "play"}`}
+      aria-label={fmt(isPlaying ? t.spaceToPause : t.spaceToPlay, { name: sound.name })}
       onKeyDown={(e) => {
         if (e.key === " " || e.code === "Space") {
           e.preventDefault();
@@ -333,7 +334,7 @@ export function WaveformPlayer({
         size={compact ? "icon-sm" : "icon"}
         onClick={toggle}
         disabled={failed}
-        aria-label={isPlaying ? `Pause ${sound.name}` : `Play ${sound.name}`}
+        aria-label={fmt(isPlaying ? t.pause : t.play, { name: sound.name })}
         className={cn(
           "rounded-full",
           isPlaying && "ring-4 ring-primary/15",
@@ -355,7 +356,7 @@ export function WaveformPlayer({
         />
         {failed && (
           <p className="text-muted-foreground mt-1 text-xs">
-            Audio unavailable
+            {t.unavailable}
           </p>
         )}
       </div>

@@ -15,6 +15,8 @@ import { BriefcaseIcon, FlaskConicalIcon } from "@/lib/icons";
 
 import { SelectCard } from "@/components/onboarding/select-card";
 import type { Usage } from "@/lib/onboarding";
+import { useText } from "@/i18n/app";
+import { onboardingText } from "@/i18n/en/app/onboarding";
 
 export function StepUsage({
   value,
@@ -23,32 +25,30 @@ export function StepUsage({
   value: Usage;
   onChange: (next: Usage) => void;
 }) {
+  const t = useText(onboardingText).usage;
   return (
     <div className="space-y-4">
       <p className="text-muted-foreground text-sm leading-relaxed">
-        Models here come with different licences — some of them forbid selling
-        what they produce. Tell us once and we will only recommend models that
-        fit.
+        {t.intro}
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
         <SelectCard
           selected={value === "personal"}
           onClick={() => onChange("personal")}
           icon={FlaskConicalIcon}
-          label="Personal projects"
-          hint="Learning, experiments, things you are not selling. Every model is on the table."
+          label={t.personal}
+          hint={t.personalHint}
         />
         <SelectCard
           selected={value === "commercial"}
           onClick={() => onChange("commercial")}
           icon={BriefcaseIcon}
-          label="Something I'll sell or ship"
-          hint="A game, a client's video, anything commercial. We will skip the models that forbid it."
+          label={t.commercial}
+          hint={t.commercialHint}
         />
       </div>
       <p className="text-muted-foreground text-xs">
-        This only steers what we suggest — you can still install anything from the
-        Models page later.
+        {t.note}
       </p>
     </div>
   );

@@ -22,6 +22,9 @@
  */
 
 import type { AudioCppCatalogEntry, HealthStatus, Model } from "@/lib/api";
+import { getText } from "@/i18n/app";
+import { fmt } from "@/i18n/format";
+import { onboardingText } from "@/i18n/en/app/onboarding";
 
 /** What someone says they came here to make. Deliberately the same three
  *  values as `Model.category`'s generative flavours, so the answer is a
@@ -152,15 +155,16 @@ function reasonFor(
   budgetMb: number | null,
   gpuName: string | null | undefined,
 ): string {
-  if (isInstalled(model)) return "Already on your machine — nothing to download.";
+  const t = getText(onboardingText).models.reasons;
+  if (isInstalled(model)) return t.installed;
   if (usage === "commercial" && model.license.commercial === "yes") {
-    return `${model.license.name} — you can sell what you make with it.`;
+    return fmt(t.licence, { licence: model.license.name });
   }
   if (budgetMb === null) {
-    return "The lightest option here, so it runs without a GPU.";
+    return t.lightest;
   }
-  const gpu = gpuName ? `your ${gpuName}` : "your GPU";
-  return `About ${Math.round(model.vram_estimate_mb / 1000)} GB of VRAM — comfortable on ${gpu}.`;
+  const gb = Math.round(model.vram_estimate_mb / 1000);
+  return gpuName ? fmt(t.fitsNamed, { gb, gpu: gpuName }) : fmt(t.fits, { gb });
 }
 
 /**
@@ -204,7 +208,10 @@ export function recommendModels(
       intent,
       model: best,
       alternatives,
-      reason: reasonFor(best, usage, budgetMb, health?.gpu_name),
+      // A getter: recommendations are memoised, and a new language must still show.
+      get reason() {
+        return reasonFor(best, usage, budgetMb, health?.gpu_name);
+      },
     });
   }
   return out;
@@ -252,15 +259,3 @@ export function needsModelsBanner(
     (m) => m.category !== "utility" && (isInstalled(m) || Boolean(m.active_job_id)),
   );
 }
-
-export const INTENT_LABEL: Record<Intent, string> = {
-  sfx: "Sound effects",
-  music: "Music",
-  voice: "Speech & voices",
-};
-
-export const INTENT_HINT: Record<Intent, string> = {
-  sfx: "Foley, impacts, UI clicks, ambience",
-  music: "Instrumental tracks, loops, songs with vocals",
-  voice: "Narration, character lines, cloned voices",
-};

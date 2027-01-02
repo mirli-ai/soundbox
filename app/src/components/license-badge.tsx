@@ -4,11 +4,13 @@
  * line of small print.
  */
 
+import { useText } from "@/i18n/app";
+import { licenseText } from "@/i18n/en/app/license";
 import { ExternalLinkIcon } from "@/lib/icons";
 import type { LicenseInfo } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-type Tone = { label: string; short: string; chip: string; panel: string };
+type Tone = { chip: string; panel: string };
 
 /*
  * A rack label with a status LED, not a pill: the same three signal colours
@@ -18,20 +20,14 @@ type Tone = { label: string; short: string; chip: string; panel: string };
  */
 const TONE: Record<LicenseInfo["commercial"], Tone> = {
   yes: {
-    label: "Commercial OK",
-    short: "Commercial OK",
     chip: "bg-ok/10 text-ok ring-ok/30",
     panel: "bg-ok/5 ring-ok/20",
   },
   conditional: {
-    label: "Commercial: conditional",
-    short: "Conditional",
     chip: "bg-warn/10 text-warn ring-warn/35",
     panel: "bg-warn/5 ring-warn/20",
   },
   no: {
-    label: "Non-commercial only",
-    short: "Non-commercial",
     chip: "bg-danger/10 text-danger ring-danger/35",
     panel: "bg-danger/5 ring-danger/20",
   },
@@ -44,6 +40,7 @@ export function LicenseChip({
   license: LicenseInfo;
   className?: string;
 }) {
+  const words = useText(licenseText)[license.commercial];
   const tone = TONE[license.commercial];
   return (
     <span
@@ -52,18 +49,19 @@ export function LicenseChip({
         tone.chip,
         className,
       )}
-      title={tone.label}
+      title={words.label}
     >
       <span className="sb-led size-1.5" aria-hidden="true" />
       {/* Caps take room, so the label is the short word and the full
           sentence goes to assistive tech and the tooltip. */}
-      <span aria-hidden="true">{tone.short}</span>
-      <span className="sr-only">{tone.label}</span>
+      <span aria-hidden="true">{words.short}</span>
+      <span className="sr-only">{words.label}</span>
     </span>
   );
 }
 
 export function LicensePanel({ license }: { license: LicenseInfo }) {
+  const t = useText(licenseText);
   const tone = TONE[license.commercial];
   return (
     <div className={cn("rounded-lg px-3 py-2.5 ring-1 ring-inset", tone.panel)}>
@@ -77,7 +75,7 @@ export function LicensePanel({ license }: { license: LicenseInfo }) {
             rel="noreferrer noopener"
             className="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex items-center gap-1 rounded text-xs underline underline-offset-4 focus-visible:ring-2 focus-visible:outline-none"
           >
-            Read the licence
+            {t.read}
             <ExternalLinkIcon className="size-3" aria-hidden="true" />
           </a>
         )}

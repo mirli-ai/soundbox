@@ -6,6 +6,9 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
+import { useText } from "@/i18n/app";
+import { exportText } from "@/i18n/en/app/export";
+import { sharedText } from "@/i18n/en/app/shared";
 import { MasterCompare } from "@/components/master-compare";
 import { Button } from "@/components/ui/button";
 import {
@@ -64,11 +67,12 @@ function Choice<T extends string>({
   );
 }
 
-const LOUDNESS_OPTIONS = MASTER_LOUDNESS.map((l) => ({
-  id: l.id,
-  label: l.label,
-  hint: `−${Math.abs(l.target_lufs)} LUFS`,
-}));
+const loudnessOptions = () =>
+  MASTER_LOUDNESS.map((l) => ({
+    id: l.id,
+    label: l.label,
+    hint: `−${Math.abs(l.target_lufs)} LUFS`,
+  }));
 
 export function MasterDialog({
   sound,
@@ -79,6 +83,8 @@ export function MasterDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const t = useText(exportText).master;
+  const shared = useText(sharedText);
   // Kept outside the dialog, so reopening it mid-job shows the job.
   const run = useMasterRuns((s) => s.runs[sound.id]);
   const [settings, setSettings] = useState(run?.settings ?? DEFAULTS);
@@ -96,19 +102,19 @@ export function MasterDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Master</DialogTitle>
+          <DialogTitle>{t.master}</DialogTitle>
           <DialogDescription className="truncate">{sound.name}</DialogDescription>
         </DialogHeader>
         <Choice
-          label="Character"
+          label={t.character}
           options={MASTER_CHARACTERS}
           value={settings.character}
           onChange={(character) => change({ character })}
           disabled={busy}
         />
         <Choice
-          label="Loudness"
-          options={LOUDNESS_OPTIONS}
+          label={t.loudness}
+          options={loudnessOptions()}
           value={settings.loudness}
           onChange={(loudness) => change({ loudness })}
           disabled={busy}
@@ -116,12 +122,12 @@ export function MasterDialog({
         {master && <MasterCompare sound={master} className="border-border border-t pt-4" />}
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            {busy || master ? "Close" : "Cancel"}
+            {busy || master ? shared.close : shared.cancel}
           </Button>
           {master ? (
             <Button asChild>
               <Link to={`/sounds/${master.id}`} onClick={() => onOpenChange(false)}>
-                Open master
+                {t.open}
               </Link>
             </Button>
           ) : (
@@ -130,7 +136,7 @@ export function MasterDialog({
               onClick={() => start.mutate({ id: sound.id, settings })}
             >
               {busy && <Loader2Icon className="animate-spin" />}
-              {busy ? "Mastering" : "Master"}
+              {busy ? t.mastering : t.master}
             </Button>
           )}
         </DialogFooter>
@@ -162,23 +168,25 @@ export function StoryExportDialog({
   /** Null mastering exports the mix as it is. */
   onExport: (mastering: MasterSettings | null, what: "audio" | "video" | "region") => void;
 }) {
+  const t = useText(exportText).master;
+  const shared = useText(sharedText);
   const [what, setWhat] = useState<"audio" | "video" | "region">("video");
   const formats = [
     ...(video
       ? [
-          { id: "video" as const, label: "Video" },
+          { id: "video" as const, label: t.video },
           ...(region
             ? [
                 {
                   id: "region" as const,
-                  label: "Marked region",
+                  label: t.region,
                   hint: `${formatDuration(region.start)}–${formatDuration(region.end)}`,
                 },
               ]
             : []),
         ]
       : []),
-    ...(audio ? [{ id: "audio" as const, label: "Audio" }] : []),
+    ...(audio ? [{ id: "audio" as const, label: t.audio }] : []),
   ];
   // The answer from last time may not be on offer any more.
   const chosen = formats.find((f) => f.id === what)?.id ?? formats[0]?.id ?? "audio";
@@ -189,35 +197,35 @@ export function StoryExportDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md" aria-describedby={undefined}>
         <DialogHeader>
-          <DialogTitle>Export</DialogTitle>
+          <DialogTitle>{t.export}</DialogTitle>
         </DialogHeader>
         {formats.length > 1 && (
-          <Choice label="Format" options={formats} value={chosen} onChange={setWhat} />
+          <Choice label={t.format} options={formats} value={chosen} onChange={setWhat} />
         )}
         <Choice
-          label="Master"
-          options={[{ id: "none" as const, label: "Off" }, ...MASTER_CHARACTERS]}
+          label={t.master}
+          options={[{ id: "none" as const, label: t.off }, ...MASTER_CHARACTERS]}
           value={character}
           onChange={setCharacter}
         />
         {character !== "none" && (
-          <Choice label="Loudness" options={LOUDNESS_OPTIONS} value={loudness} onChange={setLoudness} />
+          <Choice label={t.loudness} options={loudnessOptions()} value={loudness} onChange={setLoudness} />
         )}
         {without && (
           <p role="status" className="text-muted-foreground flex items-center gap-1.5 text-xs">
             {without === "reading" ? (
               <>
                 <Loader2Icon className="size-3 animate-spin" aria-hidden="true" />
-                Reading sound
+                {t.readingSound}
               </>
             ) : (
-              "Without the original sound"
+              t.withoutOriginal
             )}
           </p>
         )}
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
+            {shared.cancel}
           </Button>
           <Button
             autoFocus
@@ -227,7 +235,7 @@ export function StoryExportDialog({
               onExport(character === "none" ? null : { character, loudness }, chosen);
             }}
           >
-            Export
+            {t.export}
           </Button>
         </DialogFooter>
       </DialogContent>
