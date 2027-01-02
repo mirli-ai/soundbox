@@ -563,6 +563,7 @@ export class MirliService {
 
   async close(): Promise<void> {
     this.jobs.stop();
+    await this.jobs.cancelAll("batch", 5000);
     this.designTakes.clear();
     this.updates.stop();
     this.telemetry.close();

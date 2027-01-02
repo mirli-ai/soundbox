@@ -227,6 +227,13 @@ export class ExportFolder {
     return file;
   }
 
+  /** Take back what `add` made. */
+  remove(file: string): void {
+    const at = this.sounds.findIndex((s) => s.file === file);
+    if (at >= 0) this.sounds.splice(at, 1);
+    rmSync(join(this.folder, file), { force: true });
+  }
+
   finish(asSet?: ExportedSet): SoundExport {
     const { preset, sounds } = this;
     const helpers: string[] = [];

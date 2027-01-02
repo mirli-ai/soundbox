@@ -78,11 +78,12 @@ export async function encodeFile(
   src: string,
   dst: string,
   sampleRate = 44100,
+  signal?: AbortSignal,
 ): Promise<void> {
   mkdirSync(dirname(dst), { recursive: true });
   const tmp = `${dst}.${randomUUID()}.part`;
   try {
-    const r = await runFfmpeg(encodeArgs(format, src, tmp, sampleRate), dsp.TRANSCODE_TIMEOUT_MS);
+    const r = await runFfmpeg(encodeArgs(format, src, tmp, sampleRate), dsp.TRANSCODE_TIMEOUT_MS, signal);
     if (!r.ok) throw new ModelError(`${FORMAT_LABEL[format]} export failed: ${r.error}`);
     renameSync(tmp, dst);
   } finally {
@@ -150,18 +151,25 @@ export function resampleExact(audio: dsp.Audio, fromRate: number, toRate: number
   });
 }
 
-/** The preset's audio, before it is written. Pure. */
-export function prepare(audio: dsp.Audio, sampleRate: number, preset: PresetSettings): dsp.Audio {
+/** The preset's channels and sample rate. Pure. */
+export function shape(audio: dsp.Audio, sampleRate: number, preset: PresetSettings): dsp.Audio {
   let a = audio;
   if (preset.channels === "mono" && a.length > 1) a = [dsp.mixToMono(a)];
   if (preset.channels === "stereo" && a.length !== 2) {
     const mono = a.length === 1 ? a[0]! : dsp.mixToMono(a);
     a = [mono, mono];
   }
-  a = resampleExact(a, sampleRate, preset.sample_rate);
-  // After resampling, which can raise the peak.
-  if (preset.peak_db !== null) a = dsp.limitTruePeak(a, preset.peak_db);
-  return dsp.clip(a);
+  return resampleExact(a, sampleRate, preset.sample_rate);
+}
+
+/** Its peak ceiling. After `shape`, which can raise the peak. Pure. */
+export function limit(audio: dsp.Audio, preset: PresetSettings): dsp.Audio {
+  return dsp.clip(preset.peak_db === null ? audio : dsp.limitTruePeak(audio, preset.peak_db));
+}
+
+/** The preset's audio, before it is written. Pure. */
+export function prepare(audio: dsp.Audio, sampleRate: number, preset: PresetSettings): dsp.Audio {
+  return limit(shape(audio, sampleRate, preset), preset);
 }
 
 export interface WrittenSound {

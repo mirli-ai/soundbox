@@ -57,12 +57,14 @@ const keepOf: Record<Stems, { keep: string[]; rest: "discard" | "merge" } | null
 
 /** The server's range. */
 const LUFS = { min: -40, max: -5 };
+const MAX_SOUNDS = 500;
 
 function Setup({ onStart }: { onStart: (job: string) => void }) {
   const t = useText(libraryText).batch;
   const shared = useText(sharedText);
   const can = useCan();
   const { state } = useLocation();
+  const navigate = useNavigate();
   const [ids, setIds] = useState((state as BatchState | null)?.sound_ids ?? []);
   const [folder, setFolder] = useState("");
   const [browsing, setBrowsing] = useState(false);
@@ -95,9 +97,9 @@ function Setup({ onStart }: { onStart: (job: string) => void }) {
   const steps = split || repair || trim || loudness;
   const preset = presets.data?.find((p) => p.id === presetId) ?? presets.data?.[0];
   const problem =
-    start.error ? errorMessage(start.error) : badLufs ? fmt(t.loudnessRange, LUFS) : save === "files" ? preset?.problem : null;
+    start.error ? errorMessage(start.error) : ids.length > MAX_SOUNDS ? fmt(t.tooMany, { max: MAX_SOUNDS }) : badLufs ? fmt(t.loudnessRange, LUFS) : save === "files" ? preset?.problem : null;
   const ready =
-    (ids.length > 0 || folder.trim() !== "") && !badLufs && (save === "files" ? Boolean(preset && !preset.problem) : steps);
+    (ids.length > 0 || folder.trim() !== "") && ids.length <= MAX_SOUNDS && !badLufs && (save === "files" ? Boolean(preset && !preset.problem) : steps);
 
   const run = (): void => {
     const body: BatchRequest = {
@@ -130,7 +132,12 @@ function Setup({ onStart }: { onStart: (job: string) => void }) {
         <div className="flex items-center gap-2">
           <span>{count(shared.sounds, ids.length)}</span>
           {can.filesystem && (
-            <Button type="button" variant="ghost" size="sm" onClick={() => set(setIds)([])}>
+            <Button type="button" variant="ghost" size="sm" onClick={() => {
+                set(setIds)([]);
+                // Or a reload brings them back.
+                navigate(".", { replace: true, state: null });
+              }}
+            >
               {t.useFolder}
             </Button>
           )}
@@ -271,7 +278,7 @@ function Running({ id }: { id: string }) {
     </Button>
   );
   // Jobs are kept until Mirli restarts.
-  if (error && !job) return <EmptyState tone="error" title={t.gone} action={again} />;
+  if (error && !over) return <EmptyState tone="error" title={t.gone} action={again} />;
   if (!job) return <Skeleton className="h-40 w-full" />;
   if (job.status === "error") {
     return (
@@ -289,7 +296,8 @@ function Running({ id }: { id: string }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <p role="status" className="mr-auto">
+        {/* Spoken at the end only, not at each of 500 files. */}
+        <p role={over ? "status" : undefined} className="mr-auto">
           {over ? (
             [
               ...(job.status === "cancelled" ? [t.stopped] : []),
@@ -370,6 +378,8 @@ function Row({ item, over }: { item: BatchItem; over: boolean }) {
   return (
     <li className="flex items-start gap-3 px-3 py-2">
       <span className="mt-0.5 grid size-4 shrink-0 place-items-center [&_svg]:size-4">{ICONS[item.status]}</span>
+      {item.status === "running" && <span className="sr-only">{t.rowRunning}</span>}
+      {item.status === "done" && <span className="sr-only">{t.rowDone}</span>}
       <div className="min-w-0 flex-1">
         {to ? (
           <Link to={`/sounds/${to}`} className="block truncate text-sm font-medium hover:underline">

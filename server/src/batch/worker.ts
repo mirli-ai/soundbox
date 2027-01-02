@@ -9,7 +9,7 @@ import * as dsp from "../audio/dsp.js";
 import { type AudioQa, recheck } from "../audio/qa.js";
 import { repairAudio } from "../audio/repair.js";
 import { CancelledJob, ModelError } from "../errors.js";
-import { prepare, writePrepared } from "../soundExport/encode.js";
+import { limit, shape, writePrepared } from "../soundExport/encode.js";
 import type { PresetSettings } from "../soundExport/presets.js";
 
 export interface Steps {
@@ -50,12 +50,19 @@ export interface BatchWorked extends Changes {
 const peakOf = (audio: dsp.Audio): number =>
   audio.reduce((peak, ch) => ch.reduce((p, v) => Math.max(p, Math.abs(v)), peak), 0);
 
+/** The loudest channel at each frame. Not their mean: channels that cancel out
+ *  are heard all the same. */
+const loudestOf = (audio: dsp.Audio): Float32Array =>
+  audio[0]!.map((_, i) => audio.reduce((peak, ch) => Math.max(peak, Math.abs(ch[i]!)), 0));
+
 /** Repair first: a click can be the loudest thing in a sound, and hide where
- *  it starts. Loudness last, on what is left. */
+ *  it starts. Loudness last, on what is left, and as the preset has it: a mono
+ *  mix is not as loud as its two channels. */
 export function applySteps(
   audio: dsp.Audio,
   sampleRate: number,
   steps: Steps,
+  preset?: PresetSettings,
 ): Changes & { audio: dsp.Audio; changed: boolean } {
   let out = audio;
   let changed = false;
@@ -67,21 +74,27 @@ export function applySteps(
     out = done.audio;
   }
   if (steps.trim) {
-    const frames = dsp.frameCount(out);
-    out = dsp.trimSilence(out, sampleRate);
-    const cut = frames - dsp.frameCount(out);
+    const trimmed = dsp.trimSilence(out, sampleRate, undefined, loudestOf(out));
+    const cut = dsp.frameCount(out) - dsp.frameCount(trimmed);
     did.trimmed_s = Math.round((cut / sampleRate) * 1000) / 1000;
-    changed ||= cut > 0;
+    // Under half a millisecond is not worth a new sound.
+    if (did.trimmed_s) {
+      out = trimmed;
+      changed = true;
+    }
   }
+  if (preset) out = shape(out, sampleRate, preset);
+  const rate = preset?.sample_rate ?? sampleRate;
   if (steps.loudness_lufs !== null) {
     const before = peakOf(out);
-    out = dsp.normalizeLoudness(out, sampleRate, steps.loudness_lufs);
+    out = dsp.normalizeLoudness(out, rate, steps.loudness_lufs);
     changed ||= before > 0 && Math.abs(20 * Math.log10(peakOf(out) / before)) > 0.05;
-    // The shortest sound `normalizeLoudness` measures.
-    if (dsp.frameCount(out) / sampleRate >= 0.5) {
-      const lufs = dsp.integratedLoudness(out, sampleRate);
-      if (Number.isFinite(lufs)) did.lufs = Math.round(lufs * 10) / 10;
-    }
+  }
+  if (preset) out = limit(out, preset);
+  // The shortest sound `normalizeLoudness` measures.
+  if (steps.loudness_lufs !== null && dsp.frameCount(out) / rate >= 0.5) {
+    const lufs = dsp.integratedLoudness(out, rate);
+    if (Number.isFinite(lufs)) did.lufs = Math.round(lufs * 10) / 10;
   }
   return { ...did, audio: out, changed };
 }
@@ -97,12 +110,11 @@ function read(path: string): { audio: dsp.Audio; sampleRate: number } {
 export function work(job: BatchWork): BatchWorked {
   const { audio, sampleRate } = read(job.source);
   if (!audio.length || !dsp.frameCount(audio)) throw new ModelError("There is no audio in this file.");
-  const { audio: done, changed, ...changes } = applySteps(audio, sampleRate, job.steps);
-  const qa = changes.repaired ? recheck(done, sampleRate, job.qa) : null;
+  const { audio: done, changed, ...changes } = applySteps(audio, sampleRate, job.steps, job.preset);
+  const qa = changes.repaired ? recheck(done, job.preset?.sample_rate ?? sampleRate, job.qa) : null;
   if (job.preset) {
-    const ready = prepare(done, sampleRate, job.preset);
-    const sizeBytes = writePrepared(job.target, ready, job.preset);
-    const frames = dsp.frameCount(ready);
+    const sizeBytes = writePrepared(job.target, done, job.preset);
+    const frames = dsp.frameCount(done);
     return {
       ...changes,
       qa,
@@ -110,7 +122,7 @@ export function work(job: BatchWork): BatchWorked {
         sizeBytes,
         frames,
         durationS: frames / job.preset.sample_rate,
-        channels: ready.length,
+        channels: done.length,
         sampleRate: job.preset.sample_rate,
         peaks: [],
       },

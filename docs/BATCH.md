@@ -21,15 +21,16 @@ takes sounds from your library or the audio files in a folder. Your originals ar
 4. Click **Start**.
 
 Each sound gets a row that says what was done, or why it failed. One that fails does not stop the rest. Saving to the
-library skips a sound that needs no change. You can leave the page while the batch runs: the queue at the top of the
-window shows it.
+library skips a sound that needs no change. You can leave the page while the batch runs: open it again from the queue at
+the top of the window.
 
-**Stop** ends the batch. What was finished stays.
+**Stop** ends the batch, and so does quitting Mirli. What was finished stays.
 
 ## Limits
 
 - **Loudness** never pushes peaks over full level, so a sound with sharp peaks can end up quieter than you asked. The
-  row shows the loudness it got. A sound under half a second is too short to measure and has its peak set to −1 dB.
+  row shows the loudness it got, as the file has it: after the preset's channels and peak ceiling. MP3, OGG and Opus can
+  come out slightly different. A sound under half a second is too short to measure and has its peak set to −1 dB.
 - A folder's own folders are not read. WAV files up to 1 GB are read as they are. MP3, OGG, Opus, FLAC, M4A, AAC and
   AIFF files need `ffmpeg` on the server's `PATH`.
 - A folder is on the machine Mirli runs on. A server with its `filesystem` capability off doesn't offer one.

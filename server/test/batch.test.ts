@@ -10,6 +10,7 @@ import { type Audio, integratedLoudness, readWav, writeWav } from "../src/audio/
 import { detectFfmpeg, runFfmpeg } from "../src/audio/encode.js";
 import type { BatchResult } from "../src/batch/index.js";
 import { applySteps } from "../src/batch/worker.js";
+import { ExportFolder } from "../src/soundExport/index.js";
 import { Config } from "../src/config.js";
 import { buildMcp } from "../src/mcp/server.js";
 import type { Job } from "../src/schemas.js";
@@ -45,6 +46,16 @@ describe("the steps", () => {
   it("leaves silence alone", () => {
     const silence: Audio = [new Float32Array(RATE)];
     expect(applySteps(silence, RATE, { repair: true, trim: true, loudness_lufs: -16 })).toMatchObject({ changed: false, lufs: null });
+  });
+
+  it("trims by the loudest channel, and not by less than it can report", () => {
+    const tone = Float32Array.from({ length: RATE * 2 }, (_, i) => 0.3 * Math.sin((2 * Math.PI * 300 * i) / RATE));
+    const phased: Audio = [tone, tone.map((v, i) => (i < RATE ? -v : v))];
+    expect(applySteps(phased, RATE, { ...off, trim: true })).toMatchObject({ changed: false, trimmed_s: 0 });
+    const edge = new Float32Array(RATE).fill(0.3, Math.round(0.0101 * RATE));
+    const done = applySteps([edge], RATE, { ...off, trim: true });
+    expect(done).toMatchObject({ changed: false, trimmed_s: 0 });
+    expect(done.audio[0]).toHaveLength(RATE);
   });
 
   it("has no loudness for a sound too short to measure", () => {
@@ -157,6 +168,54 @@ describe("a batch", () => {
     expect(leftovers()).toEqual([]);
   }, 30_000);
 
+  it("writes files as loud as it says, whatever the preset does to the channels", async () => {
+    const mono = sound({ seconds: 2, quiet: 0 })[0]!;
+    const other = mono.map((_, i) => 0.4 * Math.sin((2 * Math.PI * 1234 * i) / RATE));
+    inFolder("1 same.wav", [mono, mono]);
+    inFolder("2 apart.wav", [mono, other]);
+    inFolder("3 mono.wav", [mono]);
+    for (const channels of ["mono", "stereo"]) {
+      const settings = { format: "wav", sample_rate: 48000, channels, peak_db: -1 };
+      const { items, export: out } = await batch({ folder: files, save: "files", settings, loudness_lufs: -20 });
+      for (const item of items) {
+        const { audio, sampleRate } = readWav(join(out!.folder, item.files[0]!));
+        expect(integratedLoudness(audio, sampleRate), `${item.name} as ${channels}`).toBeCloseTo(-20, 0);
+        expect(item.lufs).toBeCloseTo(integratedLoudness(audio, sampleRate), 1);
+      }
+    }
+  }, 30_000);
+
+  it("puts its files in order when the server closes", async () => {
+    const ids = Array.from({ length: 12 }, (_, i) => add(sound({ seconds: 3 }), `Take ${i}`));
+    const { body } = await post({ sound_ids: ids, trim: true, save: "files", preset_id: "unity" });
+    // Live, which what `get` returns is not.
+    while (!(svc().jobs.get(body.id)!.result as unknown as BatchResult).items[1]!.files.length) await new Promise((r) => setTimeout(r, 2));
+    await app.close();
+    const job = svc().jobs.get(body.id)!;
+    expect(job.status).toBe("cancelled");
+    const { export: out, items } = job.result as unknown as BatchResult;
+    expect(readdirSync(out!.folder).sort()).toEqual([...items.flatMap((i) => i.files), "manifest.json"].sort());
+    expect(leftovers()).toEqual([]);
+  }, 30_000);
+
+  it("sends few events for many sounds, and no rows in the job list", async () => {
+    const ids = Array.from({ length: 60 }, (_, i) => add(sound({ seconds: 0.2 }), `Tick ${i}`));
+    const { body } = await post({ sound_ids: ids, trim: true });
+    expect(body.result.items).toHaveLength(60);
+    const began = performance.now();
+    let events = 0;
+    let last: Job | null = null;
+    for await (const job of svc().jobs.subscribe(body.id)) {
+      events++;
+      last = job;
+      if (job.status === "done") break;
+    }
+    expect(events).toBeLessThan(4 + (performance.now() - began) / 250);
+    expect((last!.result as unknown as BatchResult).sounds).toHaveLength(60);
+    const listed = (await app.inject({ url: "/api/jobs" })).json() as Job[];
+    expect(listed.find((j) => j.id === body.id)).toMatchObject({ status: "done", result: null });
+  }, 60_000);
+
   it("leaves no export folder when every file failed", async () => {
     writeFileSync(join(files, "a.wav"), "no");
     const { export: out } = await batch({ folder: files, save: "files", preset_id: "unity" });
@@ -236,6 +295,20 @@ describe("a batch", () => {
       expect(items.map((i) => [i.status, i.sounds.length, i.error])).toEqual([["done", 3, null], ["failed", 0, "out of memory"]]);
       expect(svc().listSounds().items.map((s) => s.name).sort()).toEqual(["a", "a (drums)", "a (vocals)"]);
     });
+
+    it("keeps none of a sound's stems when one can't be written", async () => {
+      const a = add(sound({ quiet: 0 }), "Song");
+      const real = ExportFolder.prototype.add;
+      let n = 0;
+      vi.spyOn(ExportFolder.prototype, "add").mockImplementation(function (this: ExportFolder, ...args) {
+        if (++n === 2) throw new Error("disk full");
+        return real.apply(this, args);
+      });
+      const { items, export: out } = await batch({ sound_ids: [a], split: {}, save: "files", preset_id: "unity" });
+      expect(items[0]).toMatchObject({ status: "failed", error: "disk full", files: [] });
+      expect(out).toBeNull();
+      expect(readdirSync(join(dir, "data", "exports", "sounds"))).toEqual([]);
+    }, 30_000);
 
     it("writes stems as files", async () => {
       inFolder("a.wav", sound({ quiet: 0 }));

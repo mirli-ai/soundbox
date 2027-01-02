@@ -679,7 +679,7 @@ curl -X POST -H "Content-Type: application/json" \
 ```
 
 A successful response is `202 Accepted` with the [job](./API-JOBS.md#job-object). Its `result` is there from the start
-and fills in as the batch goes. It stays after a cancel:
+and fills in as the batch goes. It stays after a cancel. Get it from the job itself: the job list leaves it out.
 
 | Field | Type | Description |
 |---|---|---|

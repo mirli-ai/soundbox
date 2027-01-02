@@ -2,10 +2,14 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 
 import { describeJob, GENERATION_KINDS } from "@/components/queue-indicator";
 import { getText } from "@/i18n/app";
 import { fmt } from "@/i18n/format";
+import { libraryText } from "@/i18n/en/app/library";
+import { sharedText } from "@/i18n/en/app/shared";
 import { shellText } from "@/i18n/en/app/shell";
 import type { Job } from "@/lib/api";
 import {
@@ -40,6 +44,23 @@ export function JobAnnouncer() {
   const lines = useRef<JobStatuses | null>(null);
   const timers = useRef(new Set<number>());
   const [news, setNews] = useState({ text: "", seq: 0 });
+
+  // A batch is often left to run: its rows are on its own page.
+  const batches = useRef(new Set<string>());
+  const navigate = useNavigate();
+  useEffect(() => {
+    for (const { id, kind, status } of data ?? []) {
+      if (kind !== "batch") continue;
+      if (status === "queued" || status === "running") batches.current.add(id);
+      else if (batches.current.delete(id)) {
+        void qc.invalidateQueries({ queryKey: ["sounds"] });
+        const page = `/library/batch?job=${id}`;
+        if (status !== "done" || window.location.hash.endsWith(page)) continue;
+        const t = getText(libraryText).batch;
+        toast(`${t.title} · ${getText(sharedText).done}`, { action: { label: t.open, onClick: () => navigate(page) } });
+      }
+    }
+  }, [data, qc, navigate]);
 
   useEffect(() => {
     const pending = timers.current;

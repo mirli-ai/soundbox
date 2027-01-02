@@ -58,6 +58,9 @@ const GENERATION_KINDS = new Set(["generate", "speak", "convert", "separate", "t
 const usesModel = (kind: string, request: Record<string, unknown>): boolean =>
   GENERATION_KINDS.has(kind) || (kind === "batch" && Boolean(request.split));
 
+/** A batch's time is kept for each of its files. */
+const sizeOf = (job: Job): number => (job.kind === "batch" ? Math.max(1, Number(job.request.count) || 1) : 1);
+
 export type JobRunner = (
   handle: JobHandle,
 ) => Promise<Record<string, unknown> | null | undefined> | Record<string, unknown> | null | undefined;
@@ -114,6 +117,12 @@ export class JobHandle {
    *  cleans up. */
   onSkipped: (() => void) | null = null;
 
+  /** At most one progress event in this time, for a job with a big result. The
+   *  last one is never lost. */
+  publishGapMs = 0;
+  private publishedAt = -Infinity;
+  private publishing: NodeJS.Timeout | null = null;
+
   constructor(job: Job, manager: JobManager) {
     this.job = job;
     this.manager = manager;
@@ -164,7 +173,19 @@ export class JobHandle {
           `phase=${this.job.phase} ${this.job.message}`,
       );
     }
-    this.manager.publish(this.job);
+    this.publish();
+  }
+
+  private publish(): void {
+    if (this.publishing) return;
+    const send = (): void => {
+      this.publishing = null;
+      this.publishedAt = performance.now();
+      if (this.job.status === "running") this.manager.publish(this.job);
+    };
+    const wait = this.publishedAt + this.publishGapMs - performance.now();
+    if (wait <= 0) send();
+    else this.publishing = setTimeout(send, wait).unref();
   }
 
   phase(phase: JobPhase | string, message = ""): void {
@@ -236,6 +257,15 @@ export class JobManager {
     this.wake?.();
   }
 
+  /** Cancel every job of this kind, and give the running one time to put its
+   *  files in order. */
+  async cancelAll(kind: Job["kind"], waitMs: number): Promise<void> {
+    const jobs = [...this.jobs.values()].map((h) => h.job).filter((j) => j.kind === kind);
+    for (const job of jobs) this.cancel(job.id);
+    const until = Date.now() + waitMs;
+    while (jobs.some((j) => j.status === "running") && Date.now() < until) await new Promise((r) => setTimeout(r, 20));
+  }
+
   // ----------------------------------------------------------- submission
 
   /** Generations currently waiting to start. */
@@ -302,7 +332,7 @@ export class JobManager {
       .map((h) => h.job)
       .find((j) => j.status === "running" && usesModel(j.kind, j.request));
     if (running) {
-      const avg = this.avgDuration(running.kind, running.request.model as string | undefined);
+      const avg = this.expected(running);
       const left = avg === null ? null : Math.max(1, Math.ceil(avg * (1 - (running.progress || 0))));
       throw new GpuBusy(`A ${running.kind} job is using the GPU.`, left);
     }
@@ -340,7 +370,10 @@ export class JobManager {
     const out: Job[] = [];
     for (const id of this.order.slice(0, limit)) {
       const handle = this.jobs.get(id);
-      if (handle) out.push(this.enrich(handle.job));
+      if (!handle) continue;
+      // A batch's has a row for each of up to 500 files: ask for that job.
+      const { job } = handle;
+      out.push(this.enrich(job.kind === "batch" ? { ...job, result: null } : job));
     }
     return out;
   }
@@ -395,12 +428,12 @@ export class JobManager {
     const pos = this.queuePosition(jobId);
     if (pos === null) return null;
     const job = handle.job;
-    const avg = this.avgDuration(job.kind, job.request.model as string | undefined);
+    const avg = this.expected(job);
     let remainingCurrent = 0;
     let haveRunningEstimate = false;
     const running = [...this.jobs.values()].map((h) => h.job).find((j) => j.status === "running");
     if (running) {
-      const runningAvg = this.avgDuration(running.kind, running.request.model as string | undefined);
+      const runningAvg = this.expected(running);
       if (runningAvg !== null) {
         remainingCurrent = Math.max(0, runningAvg * (1 - (running.progress || 0)));
         haveRunningEstimate = true;
@@ -430,9 +463,14 @@ export class JobManager {
     if (dur === null || dur <= 0) return;
     const key = this.durationKey(job.kind, job.request.model as string | undefined);
     const history = this.durations.get(key) ?? [];
-    history.push(dur);
+    history.push(dur / sizeOf(job));
     if (history.length > DURATION_HISTORY) history.splice(0, history.length - DURATION_HISTORY);
     this.durations.set(key, history);
+  }
+
+  private expected(job: Job): number | null {
+    const avg = this.avgDuration(job.kind, job.request.model as string | undefined);
+    return avg === null ? null : avg * sizeOf(job);
   }
 
   /** Rough average wall time for recent successful jobs of this kind+model,

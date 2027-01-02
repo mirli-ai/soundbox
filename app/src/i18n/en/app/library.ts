@@ -226,11 +226,17 @@ export const libraryText = area("library", {
     stop: "Stop",
     stopped: "Stopped",
     done: { one: "{count} done", other: "{count} done" } as Plural,
+    /** Screen reader words for the icon in a sound's row. */
+    rowRunning: "In progress",
+    rowDone: "Done",
     unchangedCount: { one: "{count} unchanged", other: "{count} unchanged" } as Plural,
     failedCount: { one: "{count} failed", other: "{count} failed" } as Plural,
     another: "New batch",
     failed: "The batch failed",
     gone: "This batch is gone",
+    tooMany: "Up to {max} sounds",
+    /** Button in the "Batch: done" toast. */
+    open: "Open",
     /** Screen reader name of the list, a row for each sound. */
     results: "Results",
     /** In a sound's row: what was done to it. */

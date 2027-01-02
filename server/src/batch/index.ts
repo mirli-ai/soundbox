@@ -7,7 +7,7 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import { basename, extname, join } from "node:path";
 
 import { z } from "zod";
@@ -135,14 +135,17 @@ export async function submitBatch(svc: MirliService, req: BatchRequest): Promise
   }
   const separator = req.split ? await svc.separatorFor(req.split.model) : null;
   const { sound_ids: _, settings: __, ...rest } = req;
-  return svc.jobs.submit("batch", { ...rest, count: sources.length, model: separator }, (handle) =>
-    new Batch(svc, handle, req, sources, preset, separator).run(),
+  const result: BatchResult = { items: sources.map((s) => s.item), sounds: [], export: null };
+  const job = svc.jobs.submit("batch", { ...rest, count: sources.length, model: separator }, (handle) =>
+    new Batch(svc, handle, req, sources, result, preset, separator).run(),
   );
+  // From the start, so that whoever follows the job sees each file finish.
+  job.result = result as unknown as Record<string, unknown>;
+  return job;
 }
 
 class Batch {
   private readonly worker: BatchWorker;
-  private readonly result: BatchResult;
   private folder: ExportFolder | null = null;
   private readonly temp = new Set<string>();
 
@@ -151,16 +154,17 @@ class Batch {
     private readonly handle: JobHandle,
     private readonly req: BatchRequest,
     private readonly sources: Source[],
+    private readonly result: BatchResult,
     private readonly preset: (PresetSettings & { name?: string }) | null,
     private readonly separator: string | null,
   ) {
     this.worker = new BatchWorker(handle.signal);
-    this.result = { items: sources.map((s) => s.item), sounds: [], export: null };
+    // Every event carries every item.
+    handle.publishGapMs = 250;
   }
 
   async run(): Promise<Record<string, unknown>> {
-    // From the start, so that whoever follows the job sees each file finish.
-    this.handle.job.result = this.result as unknown as Record<string, unknown>;
+    this.clearOld();
     try {
       for (const [i, source] of this.sources.entries()) {
         const part = this.handle.part(i, this.sources.length);
@@ -229,7 +233,14 @@ class Batch {
           })
         : this.svc.addImported(id, written, stem(item.name));
       // Trimming moves them.
-      if (sound?.loop_points && !changes.trimmed_s) this.svc.setLoopPoints(made.id, sound.loop_points);
+      if (sound?.loop_points && !changes.trimmed_s) {
+        try {
+          this.svc.setLoopPoints(made.id, sound.loop_points);
+        } catch (exc) {
+          await this.svc.deleteSound(made.id);
+          throw exc;
+        }
+      }
       this.keep(item, made.id);
     } catch (exc) {
       rmSync(target, { force: true });
@@ -244,11 +255,17 @@ class Batch {
     if (this.preset) {
       const { write } = await this.svc.separateFile(part, model, path, stems);
       const name = source.sound?.name ?? stem(item.name);
-      for (const s of write) {
-        this.handle.checkCancelled();
-        const wav = this.tempPath();
-        dsp.writeWav(wav, s.audio.audio, s.audio.sampleRate);
-        item.files.push(await this.writeFile(source, `${name} (${s.stemName})`, wav));
+      try {
+        for (const s of write) {
+          this.handle.checkCancelled();
+          const wav = this.tempPath();
+          dsp.writeWav(wav, s.audio.audio, s.audio.sampleRate);
+          item.files.push(await this.writeFile(source, `${name} (${s.stemName})`, wav));
+        }
+      } catch (exc) {
+        // All of its stems, or none.
+        for (const file of item.files.splice(0)) this.folder?.remove(file);
+        throw exc;
       }
       return;
     }
@@ -287,7 +304,7 @@ class Batch {
       const wav = preset.format === "wav" ? dst : this.tempPath();
       const { written, qa: _, ...changes } = await this.worker.run({ source: path, target: wav, steps, preset });
       Object.assign(source.item, changes);
-      if (preset.format !== "wav") await encodeFile(preset.format, wav, dst, preset.sample_rate);
+      if (preset.format !== "wav") await encodeFile(preset.format, wav, dst, preset.sample_rate, this.handle.signal);
       this.handle.checkCancelled();
       return { frames: written!.frames, channels: written!.channels, size_bytes: statSync(dst).size };
     });
@@ -315,6 +332,7 @@ class Batch {
       ["-v", "error", "-nostdin", "-y", "-protocol_whitelist", "file", "-i", path, "-map", "0:a:0", "-vn",
         "-fs", String(MAX_DECODED), "-c:a", "pcm_f32le", "-f", "wav", target],
       DECODE_TIMEOUT_MS,
+      this.handle.signal,
     );
     this.handle.checkCancelled();
     if (code !== 0) throw new ModelError(`This file can't be read: ${out.trim().split(/\r?\n/).at(-1) || "no audio in it"}`);
@@ -327,6 +345,18 @@ class Batch {
     const path = join(this.svc.config.paths.cache, `batch-${randomUUID()}.wav`);
     this.temp.add(path);
     return path;
+  }
+
+  /** What a crash left. A day old, in case another server shares the folder. */
+  private clearOld(): void {
+    const { cache } = this.svc.config.paths;
+    if (!existsSync(cache)) return;
+    for (const name of readdirSync(cache)) {
+      if (!/^batch-.*\.wav$/.test(name)) continue;
+      const path = join(cache, name);
+      const age = Date.now() - (statSync(path, { throwIfNoEntry: false })?.mtimeMs ?? Date.now());
+      if (age > 24 * 3600_000) rmSync(path, { force: true });
+    }
   }
 
   private clean(): void {
