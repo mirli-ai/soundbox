@@ -12,6 +12,7 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Every page in the app has the same size of title. A book in **Listen** shows its name in the breadcrumb, the Console's example text can be read, and the copy button no longer covers the command on a phone.
 - **Show file** says so when the computer Mirli runs on has no file manager.
 - A video exported from the studio is saved in Mirli's `exports/videos` folder, with its location and **Show file** in the studio. On another computer, or with Mirli in Docker, it still downloads.
 - The studio timeline's tools fit any width, phones included: those without room are under **More tools**. Clip names no longer sit under the fade handle.

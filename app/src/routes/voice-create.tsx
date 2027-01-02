@@ -40,6 +40,7 @@ import {
 } from "@/lib/icons";
 import { toast } from "sonner";
 
+import { PageHeading } from "@/components/page-heading";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -226,10 +227,7 @@ export function VoiceCreatePage() {
           <ArrowLeftIcon className="size-4" />
           {text.voiceLab}
         </Link>
-        <h1 className="font-heading mt-2 text-3xl">{t.title}</h1>
-        <p className="text-muted-foreground max-w-2xl text-sm">
-          {t.intro}
-        </p>
+        <PageHeading className="mt-2" title={t.title}>{t.intro}</PageHeading>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -611,10 +609,7 @@ export function VoiceCloneCreatePage() {
     <div className="space-y-5">
       <div>
         <BackLink />
-        <h1 className="font-heading mt-2 text-3xl">{t.title}</h1>
-        <p className="text-muted-foreground max-w-2xl text-sm">
-          {t.intro}
-        </p>
+        <PageHeading className="mt-2" title={t.title}>{t.intro}</PageHeading>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
@@ -928,7 +923,7 @@ export function VoiceBuiltinCreatePage() {
     <div className="space-y-5">
       <div>
         <BackLink />
-        <h1 className="font-heading mt-2 text-3xl">{t.title}</h1>
+        <PageHeading className="mt-2" title={t.title} />
       </div>
       <div className="bg-card border-border max-w-xl space-y-4 rounded-xl border p-5">
         {builtins.length === 0 ? (

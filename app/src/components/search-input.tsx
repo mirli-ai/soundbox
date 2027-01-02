@@ -24,14 +24,14 @@ export function SearchInput({
   value,
   onChange,
   placeholder,
+  label = placeholder,
   className,
 }: {
   value: string;
   onChange: (next: string) => void;
-  /** Doubles as the accessible name — every caller's placeholder already
-   *  reads as one ("Search voices…"), and a separate label would only be a
-   *  chance for the two to disagree. */
   placeholder: string;
+  /** The accessible name, where the placeholder doesn't read as one. */
+  label?: string;
   className?: string;
 }) {
   const t = useText(sharedText);
@@ -46,7 +46,7 @@ export function SearchInput({
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         className="h-8 pl-8"
-        aria-label={placeholder}
+        aria-label={label}
       />
       {value && (
         <button

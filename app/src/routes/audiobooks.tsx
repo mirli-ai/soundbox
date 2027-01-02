@@ -11,6 +11,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { keepDetail } from "@/lib/dock";
 import { BookOpenIcon, FileUpIcon, FolderIcon, LibraryIcon, PlusIcon, SearchIcon, XIcon } from "@/lib/icons";
 
+import { PageHeading } from "@/components/page-heading";
 import { ImportWizard } from "@/components/audiobook/import";
 import { importApi } from "@/components/audiobook/import/api";
 import { BookCard } from "@/components/audiobook/shelf/book-card";
@@ -107,44 +108,42 @@ export function AudiobooksPage() {
       />
 
       {!projectId && <ListenTabs />}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 data-tour="abs-header" className="font-heading text-2xl font-semibold tracking-tight">
-            {project ? project.name : pageTitle}
-          </h1>
-          {projectId && (
-            <span className="bg-muted text-foreground mt-2 inline-flex h-7 items-center gap-1 rounded-full pr-1 pl-2.5 text-xs">
-              <FolderIcon className="size-3" />
-              {fmt(t.project, { name: project?.name ?? "…" })}
-              <button
-                type="button"
-                onClick={() => setParam("project", null)}
-                aria-label={t.everyProject}
-                className="text-muted-foreground hover:text-foreground hover:bg-background/60 rounded-full p-0.5"
-              >
-                <XIcon className="size-3" />
-              </button>
-            </span>
-          )}
-          <p className="text-muted-foreground mt-1 text-sm">
-            {totalVoiced > 0 ? fmt(t.introVoiced, { duration: formatDuration(totalVoiced) }) : t.intro}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button data-tour="abs-classics" variant="outline" onClick={openClassics}>
-            <LibraryIcon />
-            {t.classics}
-          </Button>
-          <Button data-tour="abs-import" variant="outline" onClick={() => setImporting(true)}>
-            <FileUpIcon />
-            {t.importManuscript}
-          </Button>
-          <Button onClick={newBook} disabled={create.isPending}>
-            <PlusIcon />
-            {t.newBook}
-          </Button>
-        </div>
-      </div>
+      <PageHeading
+        title={project ? project.name : pageTitle}
+        tour="abs-header"
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <Button data-tour="abs-classics" variant="outline" onClick={openClassics}>
+              <LibraryIcon />
+              {t.classics}
+            </Button>
+            <Button data-tour="abs-import" variant="outline" onClick={() => setImporting(true)}>
+              <FileUpIcon />
+              {t.importManuscript}
+            </Button>
+            <Button onClick={newBook} disabled={create.isPending}>
+              <PlusIcon />
+              {t.newBook}
+            </Button>
+          </div>
+        }
+      >
+        {projectId && (
+          <span className="bg-muted text-foreground mb-1 inline-flex h-7 items-center gap-1 rounded-full pr-1 pl-2.5 text-xs">
+            <FolderIcon className="size-3" />
+            {fmt(t.project, { name: project?.name ?? "…" })}
+            <button
+              type="button"
+              onClick={() => setParam("project", null)}
+              aria-label={t.everyProject}
+              className="text-muted-foreground hover:text-foreground hover:bg-background/60 rounded-full p-0.5"
+            >
+              <XIcon className="size-3" />
+            </button>
+          </span>
+        )}
+        <p>{totalVoiced > 0 ? fmt(t.introVoiced, { duration: formatDuration(totalVoiced) }) : t.intro}</p>
+      </PageHeading>
 
       {all.length >= FILTER_THRESHOLD && (
         <div data-tour="abs-filters" className="flex flex-wrap items-center gap-2" role="group" aria-label={t.filters}>

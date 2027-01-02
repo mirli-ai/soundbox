@@ -18,6 +18,7 @@ import { count, getText, useText } from "@/i18n/app";
 import { libraryText } from "@/i18n/en/app/library";
 import { sharedText } from "@/i18n/en/app/shared";
 import { fmt } from "@/i18n/format";
+import { PageHeading } from "@/components/page-heading";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -151,25 +152,25 @@ export function TrashPage() {
   const days = trash.data?.days ?? 30;
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div data-tour="trash-header">
-          <h1 className="font-heading text-2xl font-semibold tracking-tight">{t.title}</h1>
-          <p className="text-muted-foreground text-sm">
-            {count(t.about, days)}
-          </p>
-        </div>
-        {items.length > 0 && (
-          <InlineConfirm
-            size="default"
-            label={t.emptyTrash}
-            question={count(t.emptyQuestion, items.length)}
-            confirmLabel={t.emptyTrash}
-            busy={empty.isPending}
-            onConfirm={() => empty.mutate()}
-          />
-        )}
-      </div>
+    <div className="space-y-5">
+      <PageHeading
+        title={t.title}
+        tour="trash-header"
+        actions={
+          items.length > 0 && (
+            <InlineConfirm
+              size="default"
+              label={t.emptyTrash}
+              question={count(t.emptyQuestion, items.length)}
+              confirmLabel={t.emptyTrash}
+              busy={empty.isPending}
+              onConfirm={() => empty.mutate()}
+            />
+          )
+        }
+      >
+        {count(t.about, days)}
+      </PageHeading>
 
       {trash.isLoading ? (
         <div className="space-y-2">

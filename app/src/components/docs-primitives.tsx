@@ -99,9 +99,9 @@ export function CopyBlock({
   className?: string;
 }) {
   return (
-    <div className={cn("group relative min-w-0", className)}>
+    <div className={cn("group bg-muted/60 flex min-w-0 items-start rounded-lg border", className)}>
       <pre
-        className="bg-muted/60 min-w-0 overflow-x-auto rounded-lg border p-3 pr-11 font-mono text-xs leading-relaxed"
+        className="min-w-0 flex-1 overflow-x-auto rounded-lg p-3 font-mono text-xs leading-relaxed"
         data-language={language}
         tabIndex={0}
       >
@@ -110,7 +110,7 @@ export function CopyBlock({
       <CopyButton
         value={code}
         label={label ?? `Copy ${language} snippet`}
-        className="absolute top-1.5 right-1.5"
+        className="m-1.5 shrink-0"
       />
     </div>
   );

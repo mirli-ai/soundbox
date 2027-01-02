@@ -7,6 +7,7 @@ import { useText } from "@/i18n/app";
 import { callsText } from "@/i18n/en/app/calls";
 import { fmt, rich } from "@/i18n/format";
 import { sharedText } from "@/i18n/en/app/shared";
+import { PageHeading } from "@/components/page-heading";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -104,8 +105,8 @@ export function CharacterEditorPage() {
       <header className="flex flex-wrap items-center gap-3">
         <Button asChild variant="ghost" size="icon-sm" aria-label={text.backToCalls}><Link to="/calls"><ArrowLeft /></Link></Button>
         <div className="grid">
-          <span className="font-log text-xs text-muted-foreground">{editing ? t.characterTag : t.newCharacterTag}</span>
-          <h1 className="font-display text-4xl font-extrabold uppercase tracking-wide">{editing ? c?.name ?? "…" : text.newCharacter}</h1>
+          {editing && <span className="font-log text-xs text-muted-foreground">{t.characterTag}</span>}
+          <PageHeading title={editing ? c?.name ?? "…" : text.newCharacter} />
         </div>
         {c ? (
           <div className="ml-auto flex gap-2">

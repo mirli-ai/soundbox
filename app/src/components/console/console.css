@@ -26,6 +26,8 @@
   --cx-lamp-off: oklch(0.32 0.03 195);
   --cx-seg-bg: oklch(0.11 0.01 60);
   --cx-seg-ghost: oklch(0.68 0.13 195 / 10%);
+  /* Example text in the boxes: read, unlike the ghost segments. */
+  --cx-hint: oklch(0.65 0.02 195);
   --cx-knob: oklch(0.34 0.004 60);
   --cx-knob-hi: oklch(0.44 0.004 60);
   --cx-knob-lo: oklch(0.2 0.004 60);
@@ -566,7 +568,7 @@
   display: block;
 }
 .cx-tape textarea::placeholder {
-  color: var(--cx-seg-ghost);
+  color: var(--cx-hint);
   text-shadow: none;
 }
 .cx-tape:has(textarea:focus-visible) {

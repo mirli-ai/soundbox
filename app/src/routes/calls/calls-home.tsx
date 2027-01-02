@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { appIntl, useText } from "@/i18n/app";
 import { callsText } from "@/i18n/en/app/calls";
 import { fmt } from "@/i18n/format";
+import { PageHeading } from "@/components/page-heading";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -21,22 +22,22 @@ export function CallsHomePage() {
   const history = useCallHistory();
   const nav = useNavigate();
   const voiceUp = !!status.data?.voice;
+  const down = !status.isLoading && !canCall(status.data);
   const byId = new Map((chars.data ?? []).map((c) => [c.id, c]));
 
   return (
     <div className="grid gap-10">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="grid gap-1">
-          <span className="font-log text-xs text-muted-foreground">{t.eyebrow}</span>
-          <h1 className="font-display text-5xl font-extrabold uppercase tracking-wide">{t.title}</h1>
-          <p className="max-w-[60ch] text-muted-foreground">
-            {t.intro}
-          </p>
-        </div>
-        <ServiceLine loading={status.isLoading} unreachable={status.isError} voice={voiceUp} ready={canCall(status.data)} />
-      </header>
+      <PageHeading
+        title={t.title}
+        actions={
+          // What's wrong is said once, in the notice below.
+          !down && <ServiceLine loading={status.isLoading} unreachable={status.isError} voice={voiceUp} ready={canCall(status.data)} />
+        }
+      >
+        {t.intro}
+      </PageHeading>
 
-      {!status.isLoading && !canCall(status.data) ? (
+      {down ? (
         <div className="rounded-lg border border-border bg-card px-4 py-3 font-log text-sm text-muted-foreground" role="status" data-testid="worker-down">
           {status.isError ? fmt(t.unreachable, { error: (status.error as Error).message }) : <WorkerDown />}
         </div>

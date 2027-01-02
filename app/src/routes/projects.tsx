@@ -9,6 +9,7 @@ import { libraryText } from "@/i18n/en/app/library";
 import { sharedText } from "@/i18n/en/app/shared";
 import { fmt } from "@/i18n/format";
 
+import { PageHeading } from "@/components/page-heading";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -58,18 +59,17 @@ export function ProjectsPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-heading text-2xl font-semibold tracking-tight">{t.title}</h1>
-          <p className="text-muted-foreground text-sm">
-            {projects ? count(t.total, total) : " "}
-          </p>
-        </div>
-        <Button ref={newButton} onClick={() => setCreating(true)}>
-          <FolderPlusIcon />
-          {t.newProject}
-        </Button>
-      </div>
+      <PageHeading
+        title={t.title}
+        actions={
+          <Button ref={newButton} onClick={() => setCreating(true)}>
+            <FolderPlusIcon />
+            {t.newProject}
+          </Button>
+        }
+      >
+        {projects ? count(t.total, total) : " "}
+      </PageHeading>
 
       {/* Only once there are enough to be worth filtering — a search box over
           three projects is chrome. */}

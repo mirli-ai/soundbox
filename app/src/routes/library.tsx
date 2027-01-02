@@ -7,6 +7,7 @@
  *  out of the others' lists entirely, not just out of the model dropdown, so
  *  a music generation never shows up while browsing SFX. */
 
+import { PageHeading } from "@/components/page-heading";
 import { LibrarySource } from "@/components/library-source";
 import { count, useText } from "@/i18n/app";
 import { libraryText } from "@/i18n/en/app/library";
@@ -647,14 +648,9 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
       {project ? (
         <CollectionHeader project={project} sounds={items} whole={!hasMore && !loadingMore && !moreFailed} />
       ) : (
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="max-w-2xl" data-tour="lib-header">
-            <h1 className="font-heading text-3xl font-semibold tracking-tight">{title}</h1>
-            {!Source && data && (
-              <p className="text-muted-foreground mt-1 text-base">{count(t.total, total)}</p>
-            )}
-          </div>
-        </div>
+        <PageHeading title={title} tour="lib-header">
+          {!Source && data ? count(t.total, total) : null}
+        </PageHeading>
       )}
 
       {/* Kinds as tabs, the way a music app's library splits Songs from the

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 
+import { PageHeading } from "@/components/page-heading";
 import { EmptyState } from "@/components/empty-state";
 import { SoundCard } from "@/components/sound-card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -32,13 +33,15 @@ function Similar({ id }: { id: string }) {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-heading text-3xl font-semibold tracking-tight">{t.title}</h1>
-        <label className="flex items-center gap-2 text-sm">
-          <Switch checked={related} onCheckedChange={setRelated} />
-          {t.includeVersions}
-        </label>
-      </div>
+      <PageHeading
+        title={t.title}
+        actions={
+          <label className="flex items-center gap-2 text-sm">
+            <Switch checked={related} onCheckedChange={setRelated} />
+            {t.includeVersions}
+          </label>
+        }
+      />
       {source && <ul className="border-border @container -mx-2 border-b pb-3">{row(source)}</ul>}
       <p role="status" className="text-muted-foreground text-sm empty:hidden">
         {found?.pending ? count(t.pending, found.pending) : null}

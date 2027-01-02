@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 
+import { PageHeading } from "@/components/page-heading";
 import { EmptyState } from "@/components/empty-state";
 import { LibraryKindChips, ShelfTile } from "@/components/library-shelves";
 import { RichPicker } from "@/components/rich-picker";
@@ -47,7 +48,7 @@ export function VariationSetsPage() {
   const remove = useDeleteSet();
   return (
     <div className="space-y-5">
-      <h1 className="font-heading text-3xl font-semibold tracking-tight">{t.title}</h1>
+      <PageHeading title={t.title} />
       <LibraryKindChips value="sets" onChange={(kind) => navigate(kind === "all" ? "/library" : `/library?kind=${kind}`)} />
       {isError ? (
         <EmptyState tone="error" title={t.loadFailed}>

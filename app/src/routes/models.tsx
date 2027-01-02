@@ -23,6 +23,7 @@ import { count, useText } from "@/i18n/app";
 import { modelsText } from "@/i18n/en/app/models";
 import { sharedText } from "@/i18n/en/app/shared";
 import { fmt, rich } from "@/i18n/format";
+import { PageHeading } from "@/components/page-heading";
 import { EmptyState } from "@/components/empty-state";
 import { LicenseChip } from "@/components/license-badge";
 import { UnverifiedTag } from "@/components/model-detail-panel";
@@ -376,14 +377,7 @@ export function ModelsPage() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="font-heading text-2xl font-semibold tracking-tight">{t.title}</h1>
-        <p className="text-muted-foreground text-sm">
-          {can.local_models
-            ? t.introLocal
-            : t.introRemote}
-        </p>
-      </div>
+      <PageHeading title={t.title}>{can.local_models ? t.introLocal : t.introRemote}</PageHeading>
 
       {/* Every local model needs it, and nothing else on the page says so. */}
       <AudioCppRuntimeNotice />

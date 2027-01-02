@@ -28,6 +28,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CheckIcon, RotateCcwIcon, SearchIcon, XIcon } from "@/lib/icons";
 import { toast } from "sonner";
 
+import { PageHeading } from "@/components/page-heading";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
@@ -257,12 +258,7 @@ export function SettingsLayout({ children }: { children: ReactNode }) {
 
         <div className="w-full min-w-0 max-w-3xl space-y-6">
           <header className="space-y-3">
-            <div>
-              <h1 className="font-display text-3xl uppercase">{t.page.title}</h1>
-              <p className="text-muted-foreground text-sm">
-                {t.page.subtitle}
-              </p>
-            </div>
+            <PageHeading title={t.page.title}>{t.page.subtitle}</PageHeading>
             <div className="bg-background/90 sticky top-14 z-10 -mx-1 space-y-2 px-1 py-2 backdrop-blur lg:top-16">
               <div className="relative">
                 <SearchIcon

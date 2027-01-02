@@ -11,11 +11,13 @@
 
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeftIcon, CompassIcon, SearchIcon, XIcon } from "@/lib/icons";
+import { ArrowLeftIcon, CompassIcon, XIcon } from "@/lib/icons";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { count, useText } from "@/i18n/app";
 import { listenText } from "@/i18n/en/app/listen";
+import { PageHeading } from "@/components/page-heading";
+import { SearchInput } from "@/components/search-input";
 import { importApi } from "@/components/audiobook/import/api";
 import { CoverRow } from "@/components/cover-row";
 import { EmptyState } from "@/components/empty-state";
@@ -26,7 +28,6 @@ import { useAddClassic } from "@/components/listen/use-add-classic";
 import { ExploreCarousel } from "@/components/listen/explore-carousel";
 import { ListenTabs } from "@/components/listen/listen-tabs";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   ANY,
@@ -89,19 +90,19 @@ export function ListenExplorePage() {
   return (
     <div className="space-y-6">
       <ListenTabs />
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 data-tour="ex-header" className="font-heading mr-auto text-2xl font-semibold tracking-tight">{t.explore.title}</h1>
-        <div className="relative w-full sm:w-64">
-          <SearchIcon className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
-          <Input
-            className="pl-8"
+      <PageHeading
+        title={t.explore.title}
+        tour="ex-header"
+        actions={
+          <SearchInput
             value={f.search}
+            onChange={(next) => set("search", next)}
             placeholder={t.explore.searchPlaceholder}
-            aria-label={t.explore.searchLabel}
-            onChange={(e) => set("search", e.target.value)}
+            label={t.explore.searchLabel}
+            className="w-full flex-none sm:w-64"
           />
-        </div>
-      </div>
+        }
+      />
 
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t.filters.label}>
         {facets.tags.length > 0 && (

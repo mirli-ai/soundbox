@@ -18,6 +18,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
+import { PageHeading } from "@/components/page-heading";
 import { EmptyState } from "@/components/empty-state";
 import { SearchInput } from "@/components/search-input";
 import { Button } from "@/components/ui/button";
@@ -64,17 +65,17 @@ export function ToolsPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="font-display text-4xl leading-none font-extrabold tracking-[0.01em] uppercase">
-          {t.pages.tools}
-        </h1>
-        <SearchInput
-          value={search}
-          onChange={setSearch}
-          placeholder={t.tools.search}
-          className="w-full flex-none sm:w-60"
-        />
-      </div>
+      <PageHeading
+        title={t.pages.tools}
+        actions={
+          <SearchInput
+            value={search}
+            onChange={setSearch}
+            placeholder={t.tools.search}
+            className="w-full flex-none sm:w-60"
+          />
+        }
+      />
 
       {tools.length > 0 ? (
         <ul aria-label={t.pages.tools} className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(13rem,1fr))]">
