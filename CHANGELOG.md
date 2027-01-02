@@ -87,6 +87,8 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- A sound that takes more than five minutes to make no longer fails on a slow computer. The card used to blame Hugging Face. The limit is 30 minutes.
+- When a model runs out of memory, the card says whether it was the graphics card or the computer, for more models. Some showed only the engine's own error.
 - Vevo2 is no longer picked to read text with no voice chosen. It needs a voice recording to copy.
 - Cancelling a read before it starts no longer leaves an empty session in the library.
 - Speech to text from ElevenLabs' Python SDK no longer fails with `entity_detection is not supported`.

@@ -47,6 +47,21 @@ interface Rule {
   terminal: boolean;
 }
 
+/** ggml and audio.cpp word a failed allocation in many ways: "cudaMalloc
+ *  failed: out of memory", "failed to allocate CUDA0 buffer of size …",
+ *  "Mimi transformer graph allocation failed". */
+const NO_MEMORY =
+  /out of memory|OutOfMemory|cudaMalloc|CUDA_ERROR_OUT_OF_MEMORY|OutOfDeviceMemory|alloc_buffer|failed to allocate|allocation failed|insufficient memory/i;
+
+const HOST_MEMORY = {
+  title: "The machine ran out of system memory",
+  hint:
+    "This is RAM, not the GPU. Close other programs or pick a smaller model; on " +
+    "Windows a larger paging file also helps. The request itself was fine.",
+  fixes: [FIX.smallerModel],
+  terminal: false,
+};
+
 const RULES: Rule[] = [
   {
     // First: the text around it also says "exited with code" or "could not
@@ -73,9 +88,15 @@ const RULES: Rule[] = [
     terminal: true,
   },
   {
+    // Before the GPU rule: ggml's names are in the processor's lines too.
+    topic: "host_memory",
+    all: [/Running on the processor\.|ggml_aligned_malloc|cpu_buffer|CPU buffer/, NO_MEMORY],
+    ...HOST_MEMORY,
+  },
+  {
     topic: "gpu_oom",
     all: [
-      /out of memory|OutOfMemory|cudaMalloc|CUDA_ERROR_OUT_OF_MEMORY|OutOfDeviceMemory|alloc_buffer/i,
+      NO_MEMORY,
       /cuda|gpu|vram|vk::|vulkan|device|ggml/i,
     ],
     title: "The GPU ran out of memory",
@@ -89,13 +110,21 @@ const RULES: Rule[] = [
   {
     topic: "host_memory",
     all: [
-      /bad_alloc|ERR_MEMORY_ALLOCATION_FAILED|Cannot allocate memory|ENOMEM|not enough memory|WinError 8\b|out of memory/i,
+      // SIGKILL: what Linux sends a program when the computer has no memory left.
+      /bad_alloc|ERR_MEMORY_ALLOCATION_FAILED|Cannot allocate memory|ENOMEM|not enough memory|WinError 8\b|out of memory|signal SIGKILL/i,
     ],
-    title: "The machine ran out of system memory",
+    ...HOST_MEMORY,
+  },
+  {
+    // Before the Hugging Face rules, which would read its "ECONNRESET" as a
+    // failed download.
+    topic: "no_audio",
+    all: [/audio\.cpp (exited with|stopped answering)[^\n]* while it was working/i],
+    title: "audio.cpp stopped before it finished",
     hint:
-      "This is RAM, not the GPU. Close other programs or pick a smaller model; on " +
-      "Windows a larger paging file also helps. The request itself was fine.",
-    fixes: [FIX.smallerModel],
+      "The end of its output is under Details. Running out of memory can look like " +
+      "this, so if it happens again, try a shorter duration or a smaller model.",
+    fixes: [FIX.smallerModel, FIX.activity],
     terminal: false,
   },
   {

@@ -18,6 +18,9 @@ export class ModelError extends Error {
   }
 }
 
+/** A render that used up its time limit. Trying it again would take as long. */
+export class RenderTimeout extends ModelError {}
+
 /**
  * Thrown by `JobHandle.checkCancelled()` to unwind a runner the user cancelled;
  * the job worker treats it as a clean stop rather than a failure.

@@ -30,6 +30,7 @@ import { fileURLToPath } from "node:url";
 import { applyFades, decodeWav, frameCount, readWav, type Audio } from "../audio/dsp.js";
 import { getLogger } from "../logging.js";
 import {
+  GENERATE_TIMEOUT_S,
   speechBody,
   type StreamSpeechEvent,
   type StreamTaskEvent,
@@ -45,7 +46,8 @@ import {
   TransferRate,
 } from "../download.js";
 import { checkArgs, checkExecutable } from "../childProcess.js";
-import { CancelledJob, ModelError, StreamUnsupported } from "../errors.js";
+import { CancelledJob, ModelError, RenderTimeout, StreamUnsupported } from "../errors.js";
+import { classify } from "../failure.js";
 import {
   envProxyInForce,
   explainInstallerError,
@@ -88,9 +90,6 @@ export { BIN_ENV, findBinary };
 export const EXTRA = "audio-cpp";
 
 export const BACKEND_ENV = "MIRLI_AUDIOCPP_BACKEND";
-
-/** How long one generate may run before we assume the child is wedged. */
-export const GENERATE_TIMEOUT_S = 1800.0;
 
 /** The job a progress callback belongs to, so a running child can be killed
  *  when the job is cancelled. Same contract the Python side exposed by hanging
@@ -1702,6 +1701,8 @@ export class AudioCppModel {
       // not start fresh answers that it never heard of this id. A cancel kills
       // the process too, but that is the user's answer, not a fault.
       if (exc instanceof CancelledJob) throw exc;
+      // Running it again would take as long, or run out of the same memory.
+      if (exc instanceof RenderTimeout || /^(gpu_oom|host_memory)$/.test(classify(exc) ?? "")) throw exc;
       const lost =
         /unknown model id/i.test(String(exc)) ||
         (installer.isResident !== undefined && !installer.isResident(this.residentId));

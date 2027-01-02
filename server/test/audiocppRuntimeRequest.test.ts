@@ -1,5 +1,8 @@
-import { createServer, type Server } from "node:http";
+import { createServer, type RequestListener, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ModelError, RenderTimeout } from "../src/errors.js";
+import { classify } from "../src/failure.js";
 import { AudioCppRuntime } from "../src/models/audiocppRuntime.js";
 
 let server: Server | undefined;
@@ -50,5 +53,47 @@ describe("audio.cpp task HTTP serialization", () => {
     const separation = { model: "demucs", task: "sep", audio: "C:/source.wav" };
     await runtime.runTask(separation, "/models", "cpu");
     expect(bodies[1]).toEqual(separation);
+  });
+});
+
+describe("a render that goes wrong", () => {
+  async function serve(handler: RequestListener) {
+    server = createServer(handler);
+    await new Promise<void>((resolve) => server!.listen(0, "127.0.0.1", resolve));
+    const { port } = server.address() as AddressInfo;
+    const runtime = new AudioCppRuntime();
+    vi.spyOn(runtime, "ensureRunning").mockResolvedValue(`http://127.0.0.1:${port}`);
+    return runtime;
+  }
+
+  it("is stopped at its own time limit, and says so", async () => {
+    const runtime = await serve(() => {}); // never answers
+    runtime.runTimeoutS = 0.1;
+    const stop = vi.spyOn(runtime, "stop").mockResolvedValue();
+    const failed = runtime.runTask({ model: "x" }, "/models", "cpu");
+    await expect(failed).rejects.toThrow(RenderTimeout);
+    await expect(failed).rejects.toThrow("did not finish within 0.1s");
+    expect(stop).toHaveBeenCalledOnce();
+  });
+
+  it("isn't blamed on Hugging Face when audio.cpp dies", async () => {
+    const runtime = await serve((req) => void req.socket.destroy());
+    const error = await runtime.runTask({ model: "x" }, "/models", "cpu").catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ModelError);
+    expect(classify(error)).toBe("no_audio");
+  });
+
+  it("names the memory that ran out", async () => {
+    const runtime = await serve((_req, res) =>
+      res.writeHead(500).end(JSON.stringify({ error: { message: "failed to allocate VibeVoice decoder prefill graph" } })));
+    Object.assign(runtime, { running: { backend: "cuda", stderrTail: [], exited: null } });
+    const error = await runtime.runTask({ model: "x" }, "/models", "cuda").catch((e: unknown) => e);
+    expect(classify(error)).toBe("gpu_oom");
+  });
+
+  it("does not use Node's fetch, which gives up after five minutes", async () => {
+    const runtime = await serve((_req, res) => res.end(JSON.stringify({ audio: "wav" })));
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("fetch failed"));
+    await expect(runtime.runTask({ model: "x" }, "/models", "cpu")).resolves.toHaveProperty("audio");
   });
 });
