@@ -12,6 +12,9 @@
  * - What the sound pass does is server/skills/soundbox-sound-pass/SKILL.md,
  *   including what it leaves out (speech and music).
  *
+ * Roblox's import limits are from https://create.roblox.com/docs/audio/assets,
+ * read January 1, 2027.
+ *
  * A link to a page that stops existing throws, which fails the site build.
  */
 
@@ -312,7 +315,7 @@ export const GAME_LANDERS: Lander[] = [
     imageAlt: "Free music for your indie game, made with Mirli",
     licence: {
       title: "Can I use it in a game I sell?",
-      body: "Yes, with the right model. ACE-Step 1.5 is MIT licensed: commercial use is allowed with no revenue limit. Stable Audio 3.0 Small Music is free for commercial use while you make under US$1 million a year.",
+      body: "Yes, with the right model. ACE-Step 1.5 is MIT licensed: commercial use is allowed with no revenue limit. Stable Audio 3.0 Small Music is free for commercial use while you make under US$1 million a year, and Stability AI asks commercial users to register with it.",
       link: { to: "/models", label: "Every model's licence" },
     },
     listen: {

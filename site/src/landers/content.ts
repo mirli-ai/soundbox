@@ -19,6 +19,7 @@
  * - https://elevenlabs.io/docs/overview/capabilities/sound-effects (length, loops)
  * - https://elevenlabs.io/docs/help-center/legal/can-i-publish-the-content-i-generate-on-the-platform
  *   (commercial use and credit on the free plan)
+ * - https://elevenlabs.io/sound-effects (ready-made sounds, "royalty free", paid plans for commercial use)
  */
 
 import type { ExampleId } from "@/content/examples";
@@ -141,11 +142,11 @@ export interface Lander {
 const TOTAL = LIBRARY.count.toLocaleString("en-US");
 
 /** When the ElevenLabs facts were last read at their source. */
-const ELEVENLABS_CHECKED = "December 25, 2026";
+const ELEVENLABS_CHECKED = "January 1, 2027";
 
 const FREE_PLAN: Faq = {
   question: "Can I use ElevenLabs' free plan for commercial work?",
-  answer: `No. ElevenLabs says its free plan has no commercial licence, and that you must credit it when you publish. Paid plans start at $6 a month and include a commercial licence. Checked ${ELEVENLABS_CHECKED}.`,
+  answer: `No. ElevenLabs says its free plan has no commercial licence, and that you must credit it when you publish. Paid plans start at $6 a month, billed monthly, and include a commercial licence. Checked ${ELEVENLABS_CHECKED}.`,
 };
 
 /** The browser creator's sound effects model, from mirli.js/audio. */
@@ -242,7 +243,7 @@ export const LANDERS: Lander[] = [
         ["Price", "$0 for 10,000 credits a month", "$0, with no credits"],
         [
           "Use in work you sell",
-          "No. Paid plans start at $6 a month",
+          "No. Paid plans start at $6 a month, billed monthly",
           "Library sounds: yes. Sounds you make: the model's licence decides",
         ],
         ["Credit", "Required when you publish", "Not needed for library sounds"],
@@ -297,8 +298,7 @@ export const LANDERS: Lander[] = [
     faq: [
       {
         question: "Can I use ElevenLabs' free sound effects in a game I sell?",
-        answer:
-          "ElevenLabs says its free plan can't be used for any commercial purpose, and that paid plans include a commercial licence. It also has collections of ready-made sounds that it calls royalty-free, so check the terms on the page you download from.",
+        answer: `ElevenLabs says its free plan can't be used for any commercial purpose, and that paid plans include a commercial licence. It also has collections of ready-made sounds that it calls royalty-free, so check the terms on the page you download from. Checked ${ELEVENLABS_CHECKED}.`,
       },
       {
         question: "What about sounds I make myself?",
@@ -413,8 +413,9 @@ export const LANDERS: Lander[] = [
         ordered: true,
         items: [
           { body: "Open the generator. It starts on sound effects." },
+          { body: "Open the model menu and press Load. Read the model's terms and agree to them, and the one-time download starts." },
           { body: "Type what you'd hear, such as “wooden crate smashing on concrete, warehouse echo”." },
-          { body: "Press Generate and read the model's terms. The one-time download starts when you agree." },
+          { body: "When the model has loaded, press Generate." },
           { body: "Play it and save the file." },
         ],
       },
