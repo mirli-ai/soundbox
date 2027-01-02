@@ -28,6 +28,7 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { assistantText } from "../i18n/en/app/assistant";
 import type { AgentCall, AgentRisk, AssistantLink, AssistantTurn } from "./api";
 import type { StudioAction, StudioContext } from "./studio-command";
 
@@ -51,10 +52,22 @@ export function bookThread(bookId: string): string {
 const MAX_THREADS = 24;
 const MAX_MESSAGES = 100;
 
+/** What the app says for a planner that sent work and no words. */
+export type StockReply = "wouldDo" | "wouldDelete" | "ready" | "done";
+
+/** The planner's own words, or the app's line in their place. */
+export function replyOr(words: string | null | undefined, stock: StockReply): { content: string; stock?: StockReply } {
+  return words ? { content: words } : { content: assistantText.en.chat[stock], stock };
+}
+
 /** One message on screen. Assistant turns can carry the proposal they came
  *  with, which is what the thread renders as a card under the reply. */
 export interface AssistantMessage extends AssistantTurn {
   id: string;
+  /** Set when the reply is one of the app's own lines rather than the
+   *  model's. `content` then holds the English, which is what the model reads
+   *  back as history, and the screen shows the line in the app's language. */
+  stock?: StockReply;
   /** Places this answer pointed at, and the documentation it came from. The
    *  guide proposes no work, so a turn carries directions rather than a
    *  request to run. */
@@ -123,6 +136,7 @@ interface AssistantState {
     result:
       | {
           content: string;
+          stock?: StockReply;
           links?: AssistantLink[];
           sources?: string[];
           edits?: AssistantMessage["edits"];
@@ -197,6 +211,7 @@ export const useAssistantStore = create<AssistantState>()(
                   : {
                       ...m,
                       content: result.content,
+                      stock: result.stock,
                       links: result.links ?? [],
                       sources: result.sources ?? [],
                       edits: result.edits ?? null,

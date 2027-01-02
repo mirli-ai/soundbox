@@ -2133,6 +2133,19 @@ export interface MirliApi {
   deleteTrack(storyId: string, trackIndex: number): Promise<{ removed_clips: number }>;
   /** Mix the whole timeline down to one sound. Async: returns a job. */
   exportStory(storyId: string, mastering?: MasterSettings | null): Promise<JobRef>;
+  getStoryPicture(storyId: string): Promise<StoryPicture>;
+  /** Put a video behind a story, replacing the one there. */
+  attachVideo(storyId: string, file: File, onProgress?: (fraction: number) => void): Promise<StoryPicture>;
+  detachVideo(storyId: string): Promise<void>;
+  /** Put back a video that was removed or replaced. */
+  restoreVideo(storyId: string, videoId: string): Promise<StoryPicture>;
+  /** The video's own sound, decoded here: a WAV starting at the picture's
+   *  0:00, or null when there is nothing to decode. */
+  addVideoSound(storyId: string, videoId: string, wav: Blob | null): Promise<StoryPicture>;
+  addMarker(storyId: string, marker: { id?: string; at_s: number; name?: string }): Promise<StoryMarker>;
+  updateMarker(storyId: string, markerId: string, patch: { at_s?: number; name?: string }): Promise<StoryMarker>;
+  deleteMarker(storyId: string, markerId: string): Promise<void>;
+  exportVideo(storyId: string, req: VideoExportRequest): Promise<JobRef>;
   /** The story's spoken lines as a caption file's text, timed to its export. */
   storyCaptions(
     storyId: string,
@@ -2303,6 +2316,63 @@ export interface AuthStatus {
  *  expired, or the token was changed. The sign-in gate listens for it. */
 export const AUTH_REQUIRED_EVENT = "soundbox:auth-required";
 
+/* ----------------------------------------------------------- story video */
+
+/** The video a story is scored to. Story time is video time. */
+export interface StoryVideo {
+  id: string;
+  story_id: string;
+  name: string;
+  url: string;
+  mime: string;
+  size_bytes: number;
+  duration_s: number;
+  width: number;
+  height: number;
+  fps: number | null;
+  codec: string | null;
+  /** The video's own sound: none, waiting for a studio to decode it, or on
+   *  its lane as `audio_sound_id`. */
+  audio: "none" | "pending" | "ready";
+  audio_sound_id: string | null;
+  created_at: string;
+}
+
+export interface StoryMarker {
+  id: string;
+  story_id: string;
+  at_s: number;
+  name: string;
+}
+
+export interface StoryPicture {
+  video: StoryVideo | null;
+  markers: StoryMarker[];
+}
+
+export interface VideoExportRequest {
+  mastering?: MasterSettings | null;
+  /** Mixes the sound of this part only; the studio cuts the picture. */
+  region?: { from_s: number; to_s: number } | null;
+  /** Export although the video's own sound is not on the timeline yet. */
+  without_original?: boolean;
+}
+
+/** A video export job's `result.export`. Null for a region nobody hears. */
+export interface VideoExport {
+  id: string;
+  kind: "video" | "mix";
+  url: string;
+  file_name: string;
+  size_bytes: number;
+  duration_s: number;
+  path: string;
+}
+
+/** The server's limits, checked here before an upload starts. */
+export const MAX_VIDEO_BYTES = 2 * 1024 ** 3;
+export const MAX_VIDEO_S = 15 * 60;
+
 /* ------------------------------------------------------------- transport */
 
 /** The Mirli Cloud waitlist's optional questions; the values are the server's
@@ -2389,6 +2459,49 @@ function qs(query: object | undefined): string {
   }
   const s = params.toString();
   return s ? `?${s}` : "";
+}
+
+const storyPath = (storyId: string, rest: string): string =>
+  `/api/stories/${encodeURIComponent(storyId)}/${rest}`;
+
+/** `fetch` can't report upload progress, and a video is the one body big
+ *  enough to need it. */
+function uploadVideo(
+  storyId: string,
+  file: File,
+  onProgress?: (fraction: number) => void,
+): Promise<StoryPicture> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", storyPath(storyId, `video${qs({ name: file.name })}`));
+    xhr.setRequestHeader("X-Soundbox", "1");
+    xhr.setRequestHeader("Accept", "application/json");
+    // Windows gives an MKV or a MOV no type at all.
+    xhr.setRequestHeader("Content-Type", file.type.startsWith("video/") ? file.type : "video/mp4");
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable && e.total > 0) onProgress?.(e.loaded / e.total);
+    };
+    xhr.onerror = () =>
+      reject(new ApiError("Could not reach the Mirli backend. Is the server running?", 0));
+    xhr.onload = () => {
+      if (xhr.status === 401) window.dispatchEvent(new Event(AUTH_REQUIRED_EVENT));
+      let body: unknown = null;
+      try {
+        body = JSON.parse(xhr.responseText);
+      } catch {
+        /* non-JSON error body */
+      }
+      if (xhr.status >= 200 && xhr.status < 300 && body) {
+        resolve(body as StoryPicture);
+        return;
+      }
+      const detail = (body as { detail?: unknown } | null)?.detail;
+      reject(
+        new ApiError(typeof detail === "string" ? detail : `${xhr.status} ${xhr.statusText}`, xhr.status),
+      );
+    };
+    xhr.send(file);
+  });
 }
 
 /* ------------------------------------------------------------ http impl */
@@ -2740,6 +2853,28 @@ export const httpApi: MirliApi = {
       `/api/stories/${encodeURIComponent(storyId)}/tracks/${trackIndex}`,
       { method: "DELETE" },
     ),
+
+  getStoryPicture: (storyId) => request<StoryPicture>(storyPath(storyId, "video")),
+  attachVideo: (storyId, file, onProgress) => uploadVideo(storyId, file, onProgress),
+  detachVideo: (storyId) => request<void>(storyPath(storyId, "video"), { method: "DELETE" }),
+  restoreVideo: (storyId, videoId) =>
+    request<StoryPicture>(storyPath(storyId, `video/${encodeURIComponent(videoId)}/restore`), { method: "POST" }),
+  addVideoSound: (storyId, videoId, wav) =>
+    request<StoryPicture>(
+      storyPath(storyId, `video/${encodeURIComponent(videoId)}/audio${wav ? "" : "?none=1"}`),
+      wav ? { method: "POST", body: wav, headers: { "Content-Type": "audio/wav" } } : { method: "POST" },
+    ),
+  addMarker: (storyId, marker) =>
+    request<StoryMarker>(storyPath(storyId, "markers"), { method: "POST", body: JSON.stringify(marker) }),
+  updateMarker: (storyId, markerId, patch) =>
+    request<StoryMarker>(storyPath(storyId, `markers/${encodeURIComponent(markerId)}`), {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    }),
+  deleteMarker: (storyId, markerId) =>
+    request<void>(storyPath(storyId, `markers/${encodeURIComponent(markerId)}`), { method: "DELETE" }),
+  exportVideo: (storyId, req) =>
+    request<JobRef>(storyPath(storyId, "video/export"), { method: "POST", body: JSON.stringify(req) }),
 
   exportStory: (storyId, mastering = null) =>
     request<JobRef>(`/api/stories/${encodeURIComponent(storyId)}/export`, {

@@ -14,6 +14,7 @@
  */
 
 import { isDesktop } from "@/lib/desktop";
+import { guardFileDrops } from "@/lib/file-drop-guard";
 
 /** Where the new window goes and how big it is, in screen pixels. A missing
  *  position lets the browser or the OS choose. */
@@ -44,7 +45,9 @@ export function openPopoutWindow(id: string, at: PopOutAt): Window | null {
   ].join(",");
   // A name per panel, so a second "pop out" of the same panel reuses the
   // window it already has rather than stacking another one on top of it.
-  return window.open("", `soundbox-panel-${id}`, features);
+  const win = window.open("", `soundbox-panel-${id}`, features);
+  if (win) guardFileDrops(win);
+  return win;
 }
 
 /** Must match `POPOUT_CLOSE_TITLE` in src-tauri/src/lib.rs. */
