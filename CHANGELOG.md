@@ -38,8 +38,6 @@ to follow [Semantic Versioning](https://semver.org/).
 - The website has pages for describing a voice and for seamless loops, each with real takes to play, in all 13 languages.
 - Studio stories export captions of their spoken lines as SRT or VTT, with speaker names on or off. `mirli.export_story` takes `captions` too.
 - Download models where huggingface.co is blocked: set **Download mirror** in Settings, or `HF_ENDPOINT`. Files from a mirror are checked against checksums that ship with Mirli, and your Hugging Face token is never sent to one.
-- **Variation sets for games.** **Make variants…** in a sound's menu makes up to 16 copies with small random changes of pitch, volume and tone, without a model. Group them or your own takes in **Library > Sets**, hear them as a game would play them, and export the set with a random-playback file for Godot, Unity or Unreal. Also over HTTP, and as `mirli.make_variants`, `mirli.list_variation_sets` and `mirli.save_variation_set`. See [Vary a sound for a game](docs/VARIATION-SETS.md).
-- **Select** in the library ticks several sounds to export or group at once.
 - The create panel and the assistant chat are in Simplified Chinese too.
 - Mix a split track's stems on its own page: volume, mute and solo for each stem as it plays, **Save this mix**, and **Download stems** as a zip. **Open stems in Studio** carries the balance across. New stems keep the level they had in the track instead of each being evened to the same loudness.
 - Repair a clipped or clicky sound without generating it again. The Library shows **Repair** next to the quality label, and it is available as the `declip`, `declick` and `repair` edits and the `mirli.repair_sound` MCP tool.
@@ -49,6 +47,9 @@ to follow [Semantic Versioning](https://semver.org/).
 - Restored the Star on GitHub link in the website header on desktop and mobile.
 
 - Make seamless loops: a **Loop** setting for sound effects, `loop` in the API and `mirli.generate`, and loop points you can set from a waveform selection. Loops repeat in the player and in studio clips, and their WAV files carry the points for game engines.
+
+- **Variation sets for games.** **Make variants…** in a sound's menu makes up to 16 copies with small random changes of pitch, volume and tone, without a model. Group them or your own takes in **Library > Sets**, hear them as a game would play them, and export the set with a random-playback file for Godot, Unity or Unreal. Also over HTTP, and as `mirli.make_variants`, `mirli.list_variation_sets` and `mirli.save_variation_set`. See [Vary a sound for a game](docs/VARIATION-SETS.md).
+- **Select** in the library ticks several sounds to export or group at once.
 
 - Mirli Web offers optional Google Analytics for repeat visits and audio creation, with controls in Privacy.
 
