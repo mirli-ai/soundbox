@@ -51,7 +51,7 @@ wires the files in. The bundled `soundbox-sound-pass` skill teaches the same met
 
    The call blocks until the files exist. Each of the result's `sounds` has an absolute `path`.
 
-2. Pick one take per event, or keep all of them as variants if the game plays a random one.
+2. Pick one variation per event, or keep all of them if the game plays a random one.
 
    Mirli renders one job at a time, so call `generate` once per event rather than in parallel.
 

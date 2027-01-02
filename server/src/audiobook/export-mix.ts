@@ -267,18 +267,28 @@ export function clipAudio(
 }
 
 /**
- * Read, trim, fade and place every planned clip. Everything mixes at the
- * first clip's rate, as `exportStory` always has.
+ * Read, trim, fade and place every planned clip. Everything mixes at the rate
+ * of the first clip with sound in it: a silent one has only the rate its model
+ * is listed with.
  */
 export function renderMixLanes(
   plan: Pick<MixPlan, "clips">,
   read: (path: string) => { audio: dsp.Audio; sampleRate: number } = readWavFast,
 ): { lanes: Map<number, dsp.Audio>; sampleRate: number } {
   const placed: { audio: dsp.Audio; startS: number; lane: number }[] = [];
+  const opening = new Map<PlannedClip, ReturnType<typeof read>>();
   let sampleRate = 0;
   for (const c of plan.clips) {
     const clip = read(c.path);
-    if (sampleRate === 0) sampleRate = clip.sampleRate;
+    opening.set(c, clip);
+    sampleRate ||= clip.sampleRate;
+    if (!clip.audio.some((ch) => ch.some((v) => v !== 0))) continue;
+    sampleRate = clip.sampleRate;
+    break;
+  }
+  for (const c of plan.clips) {
+    const clip = opening.get(c) ?? read(c.path);
+    opening.delete(c);
     // What plays is `length_s` of the source from `trim_start_s`; a trim
     // that leaves nothing drops the clip.
     const audio = clipAudio(clip, sampleRate, c.trim_start_s, c.length_s, c.loop);

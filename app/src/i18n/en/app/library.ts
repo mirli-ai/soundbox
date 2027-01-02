@@ -10,7 +10,7 @@ export const libraryText = area("library", {
     sfx: "SFX",
     music: "Music",
     voice: "Speech",
-    /** Groups of takes of one sound; see `sets`. */
+    /** Groups of variations of one sound; see `sets`. */
     sets: "Sets",
   },
 
@@ -60,6 +60,12 @@ export const libraryText = area("library", {
     doneSelecting: "Done",
     selected: { one: "{count} selected", other: "{count} selected" } as Plural,
     selectAll: "Select all",
+    /** In place of Select all and Export when the list is longer than one export takes. */
+    selectFirst: "Select first {n}",
+    exportFirst: "Export first {n}",
+    /** Beside the number selected: why Add to set, or Export and Batch, are off. */
+    exportLimit: "Up to {n} in an export or batch",
+    setLimit: "Up to {n} sounds in a set",
     /** Button: change many sounds at once. */
     batch: "Batch",
     loadFailed: "Could not load the library",
@@ -67,12 +73,20 @@ export const libraryText = area("library", {
     noMatches: "No sounds match these filters. <clear>Clear them</clear>.",
     empty: "Nothing here yet",
     emptyBrowser: "Create a sound to save it here.",
-    emptyAll: "Generated sounds are saved automatically — head to Generate and describe something.",
-    emptyKind: {
-      sfx: "Generated sound effects are saved automatically — start one in the Music Builder.",
-      music: "Generated tracks are saved automatically — start one in the Music Builder.",
-      voice: "Spoken reads are saved automatically — write one in the Script Builder.",
+    /** An example for the form on the same page. */
+    emptyExample: {
+      sfx: "For example: gravel footsteps, slow walk, close mic",
+      music: "For example: slow piano waltz, soft strings, rainy evening",
+      voice: "For example: Welcome back. The kettle is still warm.",
     },
+    /** Button: goes to that form's text box. */
+    emptyStart: {
+      sfx: "Describe a sound",
+      music: "Describe a track",
+      voice: "Write a line",
+    },
+    /** Button: opens the page where sounds are made. */
+    create: "Create",
     /** Stands for a sound being made that has no prompt. */
     newSound: "New sound",
     /** Screen reader name of the list. */
@@ -251,7 +265,7 @@ export const libraryText = area("library", {
     notDone: "Not done",
   },
 
-  /** Variation sets: takes of one sound (six footsteps, say) that a game plays
+  /** Variation sets: variations of one sound (six footsteps, say) that a game plays
    *  at random so that it never sounds the same twice. */
   sets: {
     title: "Sets",
@@ -270,17 +284,17 @@ export const libraryText = area("library", {
     /** Under "deleted" in the Undo toast. */
     soundsStay: "Its sounds stay in the library.",
     /** Screen reader name of the list of sounds in a set. */
-    takes: "Takes",
+    takes: "Variations",
     remove: "Remove from set",
     removeFromSet: "Remove {name} from the set",
     export: "Export",
-    /** Button: play one take, as the game would. */
+    /** Button: play one variation, as the game would. */
     playNext: "Play next",
     playFailed: "That audio could not be played.",
-    /** How the next take is picked. */
+    /** How the next one is picked. */
     order: "Order",
     modes: {
-      /** Random, but never the same take twice in a row. */
+      /** Random, but never the same one twice in a row. */
       shuffle: "Random, no repeats",
       random: "Random",
       sequence: "In order",
@@ -288,16 +302,15 @@ export const libraryText = area("library", {
     randomPitch: "Random pitch",
     randomVolume: "Random volume",
     /** Window title: copies of a sound with small random changes. */
-    makeVariants: "Make variants",
-    variants: "Variants",
+    makeVariants: "Make variations",
+    variants: "Variations",
     /** Button. */
-    makeCount: { one: "Make {count} variant", other: "Make {count} variants" } as Plural,
+    makeCount: { one: "Make {count} variation", other: "Make {count} variations" } as Plural,
     pitch: "Pitch",
     volume: "Volume",
     /** Brighter or darker. */
     tone: "Tone",
-    /** st: semitones. */
-    semitones: "±{amount} st",
+    semitones: { one: "±{count} semitone", other: "±{count} semitones" } as Plural,
     decibels: "±{amount} dB",
   },
 
@@ -306,7 +319,7 @@ export const libraryText = area("library", {
     /** Checkbox on a row. */
     select: "Select {name}",
     /** Menu items. */
-    makeVariants: "Make variants…",
+    makeVariants: "Make variations…",
     addToSet: "Add to set…",
     play: "Play {name}",
     detailsFor: "Details for {name}",
@@ -338,7 +351,12 @@ export const libraryText = area("library", {
     fullPage: "Open full page",
     sharePrompt: "Share prompt with Mirli…",
     export: "Export…",
-    openInFinder: "Open in Finder",
+    /** By the file manager of the computer Mirli runs on. */
+    openInFileManager: {
+      finder: "Open in Finder",
+      explorer: "Open in File Explorer",
+      other: "Open in file manager",
+    },
     addToStory: "Add to a story",
     /** Short buttons on the row. */
     splitStems: "Split stems",

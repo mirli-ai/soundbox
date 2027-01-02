@@ -681,7 +681,7 @@ const models: Model[] = [
       text: true, voice_reference: true, extend: false, cover: false, repaint: false,
     },
     defaults: { duration_s: 0 },
-    vram_estimate_mb: 3000,
+    vram_estimate_mb: 3100,
     extras: ["audio-cpp"],
     status: "installed",
     installed_deps: true,
@@ -734,7 +734,7 @@ const models: Model[] = [
       text: true, voice_reference: true, extend: false, cover: false, repaint: false,
     },
     defaults: { duration_s: 0 },
-    vram_estimate_mb: 5000,
+    vram_estimate_mb: 4400,
     extras: ["audio-cpp"],
     status: "installed",
     installed_deps: true,
@@ -806,7 +806,7 @@ const models: Model[] = [
       text: false, voice_reference: false, extend: false, cover: false, repaint: false,
     },
     defaults: { duration_s: 0 },
-    vram_estimate_mb: 2000,
+    vram_estimate_mb: 2900,
     extras: ["audio-cpp"],
     // Installed, so the clone page's auto-transcribe shows in a mock build.
     status: "installed",
@@ -2505,7 +2505,7 @@ async function runConvertJob(job: Job, req: ConvertRequest) {
   const voiceHz = voice?.kind === "trained" ? (voice.trained?.f0_median_hz ?? null) : null;
   const semitones =
     req.auto_octave && voiceHz ? Math.round(Math.log2(voiceHz / 220)) * 12 || 0 : (req.semitones ?? 0);
-  const shift = semitones ? ` ${semitones > 0 ? "+" : ""}${semitones} st` : "";
+  const shift = semitones ? ` ${semitones > 0 ? "+" : ""}${semitones} ${Math.abs(semitones) === 1 ? "semitone" : "semitones"}` : "";
   const seed = source._seed + 991;
   const peaks = synthPeaks(seed, source._shape);
   const id = nextId("snd");

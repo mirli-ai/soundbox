@@ -41,6 +41,16 @@ const LONG =
   "The dog would not stop barking at whoever was standing on the other side of it, and the rain kept on.";
 
 describe("storyCues", () => {
+  it("keeps captions out of a pause in the line", () => {
+    const cues = storyCues([clip("[pause 1s] One two. [pause 8s] [laugh] Three four.", 2, 13)]);
+    expect(cues.map((c) => c.text)).toEqual(["One two.", "Three four."]);
+    expect(cues[0]!.start_s).toBe(3);
+    expect(cues[1]!.start_s - cues[0]!.end_s).toBeCloseTo(8, 2);
+    expect(cues[1]!.end_s).toBe(15);
+    // The take is from before the pause was written.
+    expect(storyCues([clip("One. [pause 8s] Two.", 0, 2)]).map((c) => c.start_s)).toEqual([0, 1]);
+  });
+
   it("places each line at its clip's offset, in time order", () => {
     expect(storyCues([clip("Second.", 5.25, 1), clip("First.", 1.5, 2)])).toEqual([
       { start_s: 1.5, end_s: 3.5, text: "First." },

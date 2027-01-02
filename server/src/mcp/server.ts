@@ -542,15 +542,15 @@ export const MCP_TOOLS: McpToolInfo[] = [
       "List the sounds in the library most like one of them, nearest first. " +
       "It compares the audio itself (timbre, attack, decay, length, pulse), " +
       "not names or prompts, and needs no model. Check here before generating " +
-      "another take of something. `distance` is 0 for the same sound; nothing " +
+      "another variation of something. `distance` is 0 for the same sound; nothing " +
       "past 5 is listed. `pending` counts sounds not compared yet.",
     calls: 0,
   },
   {
     name: "mirli.make_variants",
-    title: "Make variants of a sound",
+    title: "Make variations of a sound",
     description:
-      "Make quick variants of a library sound (up to 60 s) with small random " +
+      "Make quick variations of a library sound (up to 60 s) with small random " +
       "changes of pitch, level and tone, without a model: five more footsteps " +
       "from one. Saves each as a new sound and puts them in a variation set " +
       "with the original. Export the set with mirli.export_sounds.",
@@ -560,7 +560,7 @@ export const MCP_TOOLS: McpToolInfo[] = [
     name: "mirli.list_variation_sets",
     title: "List variation sets",
     description:
-      "List the variation sets: takes of one sound that a game plays at " +
+      "List the variation sets: variations of one sound that a game plays at " +
       "random. Each has its sounds' ids in order, and how it plays.",
     calls: 0,
   },
@@ -1188,7 +1188,7 @@ const GENERATE_INPUT = {
     .min(1)
     .max(4)
     .default(1)
-    .describe("How many different takes to generate."),
+    .describe("How many variations to generate."),
   loop: z
     .boolean()
     .optional()
@@ -1517,6 +1517,10 @@ const SPEAK_INPUT = {
   gap_s: z.number().min(0).max(5).optional().describe("Silence between lines. Default 0.4."),
   name: z.string().max(200).optional(),
   delivery: DELIVERY_INPUT.optional(),
+  word_timings: z
+    .boolean()
+    .optional()
+    .describe("Also return when each word is said, as `words`. Needs the Qwen3 Forced Aligner model, and takes a few seconds a line."),
 };
 
 const ADD_LINES_INPUT = {
@@ -2257,9 +2261,10 @@ export function buildMcp(
       description: meta["mirli.speak"].description,
       inputSchema: SPEAK_INPUT,
     },
-    async ({ lines, model, gap_s, name, delivery }, extra) =>
-      await track(extra, "mirli.speak", { lines, model, gap_s, name, delivery }, async (rec) => {
+    async ({ lines, model, gap_s, name, delivery, word_timings }, extra) =>
+      await track(extra, "mirli.speak", { lines, model, gap_s, name, delivery, word_timings }, async (rec) => {
         const svc = getService();
+        if (word_timings) await svc.requireAligner();
         const resolve = await ttsResolver(svc, model);
         const choices = lines.map((l) => resolve(l.voice_id));
         // The job's own model is the first line's: it is what a one-voice read
@@ -2282,6 +2287,7 @@ export function buildMcp(
       request_options: delivery ?? {},
             tags: [],
             name: name ?? null,
+            word_timings,
             origin: { source: "mcp" },
           }).id,
           (j) => progress.job(j),
@@ -2296,6 +2302,7 @@ export function buildMcp(
             // `model` alone cannot say a dialogue was read on two families.
             models: Object.keys(models).length > 1 ? models : undefined,
             notes,
+            ...(word_timings ? svc.soundWords(id) : {}),
           })),
         );
       }),

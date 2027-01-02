@@ -75,7 +75,7 @@ const home: Messages["home"] = {
       gpu: {
         question: "需要 GPU 吗？",
         answer:
-          "8 GB 显存就能跑已验证的模型，MiniMax Music 3 需要约 10 GB。没有独立显卡也能用，只是很慢：在 GPU 上几秒钟的音频，在 CPU 上要几分钟。",
+          "8 GB 显存就能跑 ACE-Step 1.5 Turbo，MiniMax Music 3 需要约 10 GB。没有独立显卡也能用，只是很慢：在 GPU 上几秒钟的音频，在 CPU 上要几分钟。",
       },
       offline: {
         question: "能离线使用吗？",

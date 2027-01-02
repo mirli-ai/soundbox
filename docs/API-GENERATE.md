@@ -69,7 +69,7 @@ model is loaded first, in the `loading` phase.
 | `seed` | integer | No | 0 to 2³¹−1. Left out or `null`, random. Only the first variation uses it |
 | `steps` | integer | No | 1 to 500. Default: the model's. Ignored without `supports.steps` |
 | `cfg` | number | No | 0 to 30, and at most the model's `max_cfg`. Default: the model's |
-| `variations` | integer | No | 1 to 4 takes. Default 1 |
+| `variations` | integer | No | 1 to 4 variations. Default 1 |
 | `loop` | boolean | No | Makes a seamless loop of about `duration_s`, which must be at least 2. Sets the sound's `loop_points`. Refused with `edit` or `separate`. Default false |
 | `fit` | string | No | `start` returns exactly `duration_s`, beginning on the first sound. Mirli renders up to 1.5 s more and cuts it with a short fade; if the sound is still shorter, silence follows it. `end` returns exactly `duration_s`, with the music's ending at the end: Mirli renders 7 s more and takes the surplus off the front, in whole beats when the prompt names a tempo (`100 BPM`) and the ending still lands on the end. Within 7 s of `max_duration_s` there is less to spare, so the music can stop early. Music models only; with `supports.extend`, `duration_s` may pass `max_duration_s`. Both are refused with `loop`, with `edit` and for speech models |
 | `tags` | string[] | No | Trimmed, lower-cased and de-duplicated; first 20 kept |

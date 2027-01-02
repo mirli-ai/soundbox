@@ -168,7 +168,7 @@ The first load is slow. On the same RTX 5080 with audio.cpp 0.9.2, a
   marked unverified until someone reports back. Four of those have also been
   run end to end: VibeVoice 1.5B, MiDashengLM-Gen, HTDemucs 6-stem and
   Chatterbox Turbo.
-- **You want an NVIDIA GPU.** A few GB of VRAM covers the verified models,
+- **You want an NVIDIA GPU.** 8 GB of VRAM covers the verified models,
   apart from MiniMax Music 3 at about 10 GB. AMD and Intel GPUs use the CPU
   unless you opt into Vulkan, which nobody has confirmed on the verified
   models. There are Mac installers, but nobody has confirmed the verified

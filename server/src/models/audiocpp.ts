@@ -19,6 +19,7 @@
  *     MIRLI_AUDIOCPP_BACKEND=cuda     # optional; default auto-detects
  */
 
+import type { WordTime } from "../speech/words.js";
 import { spawn, type ChildProcessByStdio } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { mkdtemp, readdir, readFile, rm, stat, mkdir } from "node:fs/promises";
@@ -256,7 +257,7 @@ export interface ModelSpec {
    *  The gen/tts split matters beyond the flag name: a gen model reads --text
    *  as "what the sound is like" and needs a duration, while a tts model reads
    *  it as "the words", and its length falls out of the script. */
-  task: "gen" | "sep" | "tts" | "vc" | "asr";
+  task: "gen" | "sep" | "tts" | "vc" | "asr" | "align";
   /**
    * The literal `--task` value to send the binary, when it differs from
    * `task` above. `task` picks the Model *method* (speak() vs convert()) and
@@ -375,7 +376,7 @@ interface RawEntry {
   supports?: Partial<ModelSupports>;
   max_cfg?: number | null;
   gated?: boolean;
-  task?: "gen" | "sep" | "tts" | "vc" | "asr";
+  task?: "gen" | "sep" | "tts" | "vc" | "asr" | "align";
   cli_task?: string;
   voice_ids?: string[];
   requires_voice_reference?: boolean;
@@ -1929,7 +1930,7 @@ export class AudioCppModel {
     options: GenerateOptions = {},
   ): Promise<Awaited<ReturnType<typeof readWav>>> {
     if (this.spec.task !== "gen") {
-      const method = { sep: "separate()", tts: "speak()", vc: "convert()", asr: "transcribe()" }[this.spec.task];
+      const method = { sep: "separate()", tts: "speak()", vc: "convert()", asr: "transcribe()", align: "alignOnCpu()" }[this.spec.task];
       throw new ModelError(
         `${this.spec.name} is a --task ${this.spec.task} model; use ${method}, not generate().`,
       );
@@ -2443,7 +2444,7 @@ export class AudioCppModel {
     options: { progress?: ProgressFn } = {},
   ): Promise<{ stemName: string; audio: Awaited<ReturnType<typeof readWav>> }[]> {
     if (this.spec.task !== "sep") {
-      const method = { gen: "generate()", tts: "speak()", vc: "convert()", asr: "transcribe()" }[this.spec.task];
+      const method = { gen: "generate()", tts: "speak()", vc: "convert()", asr: "transcribe()", align: "alignOnCpu()" }[this.spec.task];
       throw new ModelError(
         `${this.spec.name} is a --task ${this.spec.task} model; use ${method}, not separate().`,
       );
@@ -2546,12 +2547,37 @@ export class AudioCppModel {
     }
   }
 
+  async alignOnCpu(wavPath: string, text: string, language: string, progress?: ProgressFn): Promise<WordTime[] | null> {
+    if (this.spec.task !== "align") return null;
+    const weights = await this.weightsFile();
+    const binary = await findBinary();
+    if (weights === null || binary === null) return null;
+    const tmp = await mkdtemp(join(tmpdir(), "soundbox-audiocpp-align-"));
+    try {
+      const wordsOut = join(tmp, "words.json");
+      await runChild(
+        binary,
+        programArgs(
+          binary,
+          [binary, "--task", "align", "--family", this.spec.family, "--model", weights,
+            "--backend", "cpu", "--audio", wavPath, "--text", text, "--language", language, "--words-out", wordsOut],
+          this.spec.session_options,
+        ),
+        progress,
+        600,
+      );
+      return alignedWords(await readFile(wordsOut, "utf8"));
+    } finally {
+      await rm(tmp, { recursive: true, force: true }).catch(() => {});
+    }
+  }
+
   async transcribe(
     wavPath: string,
     options: { language?: string | null; progress?: ProgressFn } = {},
   ): Promise<Transcript> {
     if (this.spec.task !== "asr") {
-      const method = { gen: "generate()", sep: "separate()", tts: "speak()", vc: "convert()" }[this.spec.task];
+      const method = { gen: "generate()", sep: "separate()", tts: "speak()", vc: "convert()", align: "alignOnCpu()" }[this.spec.task];
       throw new ModelError(
         `${this.spec.name} is a --task ${this.spec.task} model; use ${method}, not transcribe().`,
       );
@@ -2917,6 +2943,15 @@ const ASR_LANGUAGES: Readonly<Record<string, string>> = Object.freeze({
   fil: "fil", filipino: "fil", fa: "fa", persian: "fa", el: "el", greek: "el",
   hu: "hu", hungarian: "hu", mk: "mk", macedonian: "mk", ro: "ro", romanian: "ro",
 });
+
+/** audio.cpp's `--words-out` for a 16 kHz clip, in seconds. Exported for tests. */
+export function alignedWords(json: string): WordTime[] {
+  const list = JSON.parse(json) as { word?: unknown; start_sample?: unknown; end_sample?: unknown }[];
+  if (!Array.isArray(list)) throw new ModelError("audio.cpp wrote no word timings.");
+  return list
+    .filter((w) => typeof w.word === "string" && Number.isFinite(w.start_sample) && Number.isFinite(w.end_sample))
+    .map((w) => ({ word: w.word as string, start_s: (w.start_sample as number) / 16000, end_s: (w.end_sample as number) / 16000 }));
+}
 
 /** Every language code a transcription can be given. */
 export function asrLanguages(): string[] {

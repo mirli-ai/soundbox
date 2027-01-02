@@ -9,7 +9,7 @@ Put a video behind a story, place sounds against the picture, and export the vid
 
 ## Add a video
 
-1. Drag the video file onto the timeline.
+1. Drag the video file onto the timeline. On an empty timeline, you can also click **Add a video**.
 
 The frames appear in a strip above the lanes, and the **Video** panel opens. The video's own sound goes onto its own
 track, *Original sound*, at the start of the story. Mute the track, turn it down or delete the clip like any other.
@@ -31,7 +31,7 @@ the timeline.
 
 1. Put the playhead on the moment.
 2. Press <kbd>Shift</kbd>+<kbd>M</kbd>, or click the flag on the timeline toolbar.
-3. Double-click the marker, enter a name and press <kbd>Enter</kbd>.
+3. Enter a name and press <kbd>Enter</kbd>. To rename it later, double-click it.
 
 Clips, and the edges you trim, snap to markers. To move a marker, drag it. To place it without snapping, hold
 <kbd>Alt</kbd> (<kbd>Option</kbd> on macOS) while you drag. To delete it, point to it and click the bin.

@@ -101,7 +101,7 @@ export const consoleText = area("console", {
     /** Label: estimated time. */
     estimate: "Est.",
     /** Label: how many versions one press makes. */
-    takes: "Takes",
+    takes: "Variations",
     /** Label: length of the output. */
     out: "Out",
     queuePosition: "#{position} in queue",
@@ -113,7 +113,7 @@ export const consoleText = area("console", {
     hint: "{model} · double-click a control to reset",
     length: "Length",
     /** How many versions one press makes. */
-    takes: "Takes",
+    takes: "Variations",
     steps: "Steps",
     /** How closely the model follows the prompt (CFG). */
     guidance: "Guidance",
@@ -124,7 +124,7 @@ export const consoleText = area("console", {
     rollHint: "Roll a new seed and lock it",
     /** Switch: keep the same seed. */
     lock: "Lock",
-    lockHint: "Locked: the same seed every take. Unlocked: a fresh seed per generation.",
+    lockHint: "Locked: the same seed every time. Unlocked: a fresh seed per generation.",
   },
 
   /** Tooltips on the knobs and the fader. */
@@ -160,23 +160,22 @@ export const consoleText = area("console", {
   /** The panel the finished sounds land in. */
   monitor: {
     title: "Monitor",
-    takes: { one: "{count} take", other: "{count} takes" } as Plural,
+    sounds: { one: "{count} sound", other: "{count} sounds" } as Plural,
     /** In place of the count when there are none. */
     none: "empty",
     empty: "Output appears here. Everything you render is also in the Library.",
     lostContact: "Lost contact with the job stream: {error}",
-    /** Button: put this take's settings back on the panel. */
+    /** Button: put this sound's settings back on the panel. */
     recall: "Recall to panel",
     recallLabel: "Recall these settings to the panel",
     failed: "The job failed.",
     cancelled: "Cancelled",
   },
 
-  /** A take's settings on one line, e.g. "3.0s · seed 42 · 50 st · no “music”". */
+  /** A sound's settings on one line, e.g. "3.0s · seed 42 · 50 steps · no “music”". */
   summary: {
     seed: "seed {seed}",
-    /** Short for steps. */
-    steps: "{steps} st",
+    steps: "{steps} steps",
     /** {prompt} is the negative prompt. */
     without: "no “{prompt}”",
   },

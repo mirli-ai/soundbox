@@ -184,7 +184,7 @@ const developers: Messages["developers"] = {
     intro: "Được đọc từ bảng trong <link>trang biến môi trường</link> lúc build.",
   },
   limits: [
-    { label: "GPU NVIDIA", value: "CUDA. 8 GB VRAM là đủ cho các mô hình đã kiểm chứng; MiniMax Music 3 cần khoảng 10 GB." },
+    { label: "GPU NVIDIA", value: "CUDA. 8 GB VRAM là đủ cho ACE-Step 1.5 Turbo; MiniMax Music 3 cần khoảng 10 GB." },
     { label: "Apple silicon", value: "Metal, có bộ cài cho Apple silicon và Intel." },
     {
       label: "GPU AMD hoặc Intel",

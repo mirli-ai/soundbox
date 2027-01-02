@@ -184,7 +184,7 @@ const developers: Messages["developers"] = {
     intro: "ビルド時に<link>環境変数のページ</link>の表から読み込んでいます。",
   },
   limits: [
-    { label: "NVIDIA GPU", value: "CUDA。検証済みのモデルなら8 GB の VRAM で足ります。MiniMax Music 3 は約 10 GB 必要です。" },
+    { label: "NVIDIA GPU", value: "CUDA。ACE-Step 1.5 Turbo なら 8 GB の VRAM で足ります。MiniMax Music 3 は約 10 GB 必要です。" },
     { label: "Apple シリコン", value: "Metal。Apple シリコンと Intel 向けのインストーラーがあります。" },
     {
       label: "AMD または Intel の GPU",

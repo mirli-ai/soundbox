@@ -55,11 +55,13 @@ export interface Capabilities {
   setup: SetupMode;
   /** The server can't run models itself, so the setup is always "simple". */
   setup_locked: boolean;
+  /** The file manager `reveal` opens. Absent from an older server. */
+  file_manager?: "finder" | "explorer" | "other";
 }
 
 export type SetupMode = "full" | "simple";
 
-export type CapabilityKey = Exclude<keyof Capabilities, "sandboxed" | "settings_locked" | "setup" | "setup_locked">;
+export type CapabilityKey = Exclude<keyof Capabilities, "sandboxed" | "settings_locked" | "setup" | "setup_locked" | "file_manager">;
 
 export const DESKTOP_CAPABILITIES: Capabilities = {
   sandboxed: false,
@@ -192,7 +194,7 @@ export interface Model {
    *    "vc"  — existing audio re-voiced; the Voice studio's convert action.
    *
    *  Only "gen" appears in the Generate composer's model picker. */
-  task: "gen" | "sep" | "tts" | "vc" | "asr";
+  task: "gen" | "sep" | "tts" | "vc" | "asr" | "align";
   /** Built-in voice names this model ships (for a "tts" model that has them),
    *  or empty when a reference clip is the only way to pick a voice. */
   voice_ids: string[];

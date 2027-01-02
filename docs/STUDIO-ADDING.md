@@ -24,7 +24,7 @@ playing.
 ## Add a sound from your library
 
 1. Put the playhead where the sound should start.
-2. On the timeline toolbar, click **+**.
+2. On the timeline toolbar, click **+**. On an empty timeline, you can also click **Add a sound**.
 3. Search for the sound, and then click it. From the keyboard, use the arrow keys and <kbd>Enter</kbd>.
 
 The sound goes on the selected clip's track if that stretch is free, and onto a new track if not. Below the list,
@@ -41,8 +41,8 @@ The music starts where the region starts, and its ending lands on the region's e
 start, name a tempo in the prompt, such as *100 BPM*. At a slow tempo the ending comes first.
 Up to 7 seconds come off the front of the music, so a quiet intro can be lost.
 
-A region can be as long as the model's maximum, or 5 minutes with ACE-Step, which makes longer music in passes. With
-the other models, a region close to the maximum can end in a few seconds of silence.
+A region can be as long as the model's maximum, or 5 minutes with ACE-Step, which makes longer music in passes and can
+pause briefly where two meet. With the other models, a region close to the maximum can end in a few seconds of silence.
 
 ## Drag in a sound from your library
 

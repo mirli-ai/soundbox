@@ -198,7 +198,7 @@ transcript ([Voices endpoints](./API-VOICES.md)).
 | `seed`, `steps`, `cfg` | number or null | No | 0 to 2,147,483,647; 1 to 500; 0 to 30 |
 | `load_options` | object | No | Names to string values |
 | `request_options` | object | No | Delivery for this take only |
-| `read_numbers`, `use_dictionary` | | No | As on [`POST /api/speak`](./API-SPEECH.md) |
+| `read_numbers`, `use_dictionary`, `word_timings` | | No | As on [`POST /api/speak`](./API-SPEECH.md) |
 
 This request reads one line:
 

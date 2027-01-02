@@ -7,7 +7,7 @@ behaviour itself is specified in the [MCP server reference](./MCP.md); the call 
 ## One render at a time
 
 Mirli runs models on the user's own machine, which has one GPU, so the server runs jobs one after another. Five
-parallel `generate` calls do not finish faster than five sequential ones; they queue. Several takes of one idea belong
+parallel `generate` calls do not finish faster than five sequential ones; they queue. Several variations of one idea belong
 in one call as `variations`.
 
 The same reason makes long calls normal. A tool that renders blocks until the file exists, which is seconds for a short

@@ -143,7 +143,8 @@ import {
 import { StoryExportDialog } from "@/components/master-dialog";
 import { StoryFileRow } from "@/components/story-export";
 import type { ExportFormat, SoundExport } from "@/lib/sound-export";
-import { useText } from "@/i18n/app";
+import { count, useText } from "@/i18n/app";
+import { createText } from "@/i18n/en/app/create";
 import { exportText } from "@/i18n/en/app/export";
 import { shellText } from "@/i18n/en/app/shell";
 import { api } from "@/lib/api";
@@ -850,7 +851,7 @@ export function StudioEditor({
   // script and the chat, and a global one quietly started a generation from
   // whatever prompt the composer last held, which never landed anywhere.
   const musicSession = useGenerateSession({ hotkey: false });
-  const promptKind = usePromptKind(musicSession);
+  const promptKind = usePromptKind({ ...musicSession, shown: isShown("insert") });
   const soundModels = useMemo(
     () => (musicSession.models ?? []).filter((m) => m.category !== "voice" && isReady(m)),
     [musicSession.models],
@@ -885,6 +886,8 @@ export function StudioEditor({
   // one, same reasoning as the Music studio's own effect.
   useEffect(() => {
     if (!soundModels.length) return;
+    // A prompt being reused has just chosen its own.
+    if (useSessionStore.getState().settings.modelId !== musicSession.settings.modelId) return;
     if (musicSession.model && musicSession.model.category !== "voice") return;
     const preferred = preferredModel(soundModels)!;
     musicSession.patch({
@@ -894,7 +897,7 @@ export function StudioEditor({
       cfg: preferred.defaults.cfg ?? null,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only the model list or the selected model should retrigger this, not every settings patch
-  }, [soundModels, musicSession.model]);
+  }, [soundModels, musicSession.model, musicSession.settings.modelId]);
 
   /**
    * Submit, and drop the result straight onto the timeline once it resolves
@@ -2064,6 +2067,7 @@ export function StudioEditor({
   };
 
   const exportWords = useText(exportText);
+  const clipWords = useText(createText).clips;
   const kindWords = useText(shellText).createPanel;
   const qc = useQueryClient();
   const exportStatus = exportJob.job?.status;
@@ -2117,7 +2121,7 @@ export function StudioEditor({
           enhance={musicSession.enhance}
           enhancing={musicSession.enhancing}
           enhanceError={musicSession.enhanceError}
-          writeLyrics={musicSession.writeLyrics}
+          writeLyrics={() => musicSession.writeLyrics(promptKind.keepLyrics)}
           writingLyrics={musicSession.writingLyrics}
           lyricsError={musicSession.lyricsError}
           running={musicSession.running}
@@ -2136,6 +2140,7 @@ export function StudioEditor({
         <GenerateComposer
           panel
           embedded
+          kind="sfx"
           settings={musicSession.settings}
           onChange={musicSession.patch}
           models={promptKind.models}
@@ -2276,8 +2281,7 @@ export function StudioEditor({
                   <div className="flex min-w-0 items-baseline gap-2">
                     <span className="text-xs font-medium">Timeline</span>
                     <span className="text-muted-foreground truncate text-xs">
-                      {lines.length} line{lines.length === 1 ? "" : "s"}
-                      {generated < lines.length ? `, ${generated} voiced` : ""}
+                      {count(clipWords.count, lines.length)}
                     </span>
                   </div>
                 ),
@@ -2325,6 +2329,7 @@ export function StudioEditor({
             video={picture.video}
             onRemoveVideo={picture.remove}
             onVideoFile={picture.attach}
+            videoUploading={picture.uploading !== null}
             markers={picture.markers}
             markerEdits={{
               add: picture.addMarker,

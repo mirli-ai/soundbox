@@ -4,7 +4,7 @@
  * write it as a line.
  */
 
-import { useDeferredValue, useState } from "react";
+import { useDeferredValue, useState, type ReactNode } from "react";
 
 import { RichPicker } from "@/components/rich-picker";
 import { SoundOption } from "@/components/sound-option";
@@ -22,12 +22,15 @@ export function ClipPicker({
   onImport,
   onGenerate,
   onVoiceLine,
+  trigger,
 }: {
   disabled: boolean;
   onPick: (sound: Sound) => void;
   onImport: () => void;
   onGenerate?: () => void;
   onVoiceLine: () => void;
+  /** What opens it; the toolbar's + by default. */
+  trigger?: ReactNode;
 }) {
   const t = useText(createText).clips;
   const [query, setQuery] = useState("");
@@ -57,7 +60,7 @@ export function ClipPicker({
       }
       contentClassName="w-80"
       onSearch={setQuery}
-      trigger={
+      trigger={trigger ?? (
         <Button
           variant="ghost"
           size="icon-sm"
@@ -67,7 +70,7 @@ export function ClipPicker({
         >
           <PlusIcon />
         </Button>
-      }
+      )}
       footer={(close) => (
         <div
           className="border-border flex gap-1 border-t p-1"

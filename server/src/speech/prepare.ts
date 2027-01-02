@@ -6,7 +6,7 @@
  * check keep the text as it was written.
  */
 
-import { detectLanguage, likelyForeign, soundsEnglish } from "../audiobook/import/lang.js";
+import { detectLanguage, likeliestLanguage, likelyForeign, soundsEnglish } from "../audiobook/import/lang.js";
 import { applyPronunciations } from "../audiobook/pronounce.js";
 import type { PronunciationRule } from "../audiobook/types.js";
 import { readNumbers } from "./numbers.js";
@@ -68,6 +68,34 @@ export function isEnglish(text: string, ctx: Pick<SpokenContext, "language" | "t
   if (likelyForeign(text)) return false;
   if (ctx.voiceLanguage && !ENGLISH.test(ctx.voiceLanguage)) return false;
   return soundsEnglish(text, Boolean(ctx.voiceLanguage || marked));
+}
+
+/** The language a line is in, as a code or the name the request gave it, or
+ *  null when nothing says. The same order of belief as `isEnglish`. */
+export function spokenLanguage(text: string, ctx: Pick<SpokenContext, "language" | "textLanguage" | "voiceLanguage">): string | null {
+  const asked = ctx.language?.trim();
+  if (asked && asked.toLowerCase() !== "auto") return asked;
+  const marked = ctx.textLanguage?.trim();
+  if (marked && !ENGLISH.test(marked)) return marked;
+  if (/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text)) return "ja";
+  if (/\p{Script=Hangul}/u.test(text)) return "ko";
+  if (/\p{Script=Han}/u.test(text)) return ctx.voiceLanguage && /^(?:yue|cantonese)/i.test(ctx.voiceLanguage) ? "yue" : "zh";
+  const words = text.match(/\p{L}[\p{L}\p{M}]*/gu) ?? [];
+  const latin = words.filter((w) => /\p{Script=Latin}/u.test(w)).length;
+  // "مرحبا iPhone" is Arabic, and "the α particle" is not Greek.
+  if (words.length && latin * 2 <= words.length) {
+    const russian = /\p{Script=Cyrillic}/u.test(text) && !/[іїєґўјљњћђџѓќѕ]/iu.test(text);
+    return russian ? "ru" : null;
+  }
+  const found = detectLanguage(text) ?? likeliestLanguage(text);
+  if (found) return found;
+  // A voice says more than the accent in "jalapeño" does.
+  if (ctx.voiceLanguage) return ENGLISH.test(ctx.voiceLanguage) ? "en" : ctx.voiceLanguage;
+  if (/[ñ¿¡]/iu.test(text)) return "es";
+  if (/ß/u.test(text)) return "de";
+  if (/[ãõ]/iu.test(text)) return "pt";
+  // "Yes." says nothing either way, and English is the likeliest.
+  return (latin || /\d/.test(text)) && !likelyForeign(text) ? "en" : null;
 }
 
 /** `text` with the dictionary's rules, which keep out of stage directions, markup and links. */

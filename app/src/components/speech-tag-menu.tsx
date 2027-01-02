@@ -17,7 +17,7 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useText } from "@/i18n/app";
+import { appIntl, useText } from "@/i18n/app";
 import { voicesText } from "@/i18n/en/app/voices";
 import { fmt } from "@/i18n/format";
 import { BracketsIcon } from "@/lib/icons";
@@ -109,7 +109,7 @@ export function UnsupportedTags({ tags, className }: { tags: readonly Performanc
   if (!tags.length) return null;
   return (
     <p className={cn("text-warn text-xs", className)}>
-      {fmt(t.unsupported, { tags: tags.map((tag) => t.names[tag]).join(", ") })}
+      {fmt(t.unsupported, { tags: new Intl.ListFormat(appIntl(), { type: "conjunction" }).format(tags.map((tag) => t.names[tag])) })}
     </p>
   );
 }
