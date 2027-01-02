@@ -2,10 +2,9 @@ import type { Messages } from "../en";
 
 const home: Messages["home"] = {
   seo: {
-    title:
-      "Mirli: yapay zekâ ses efektleri, müzik ve sesler için ücretsiz, yerel ElevenLabs ve Suno alternatifi",
+    title: "Mirli | Ücretsiz yapay zekâ müzik, ses efekti ve konuşma",
     description:
-      "Kendi GPU'nuzda çalışan, ücretsiz ve açık kaynaklı bir ElevenLabs ve Suno alternatifi: yapay zekâ ses efektleri, sözlü müzik, metin okuma ve ses klonlama. Hesap yok, kredi yok, çevrimdışı çalışır; Claude Code ve Cursor için bir MCP sunucusu da var.",
+      "Tarayıcıda ya da uygulamada yapay zekâyla müzik, ses efekti ve konuşma üretin. ElevenLabs ve Suno'ya ücretsiz, açık kaynaklı alternatif. Hesap gerekmez.",
   },
   hero: {
     title: "Yapay zekâyla müzik, ses efektleri ve konuşma üretin",
