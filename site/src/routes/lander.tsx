@@ -36,7 +36,7 @@ import {
 import { COMPARISON, COMPARISON_HEAD } from "@/content/comparison";
 import { assetUrl } from "@/lib/asset-url";
 import { REPO_URL } from "@/lib/marketing-links";
-import { getLander, LANDERS, landerTrail, type Lander, type ListenLink } from "../landers/content";
+import { getLander, landerTrail, type Lander, type ListenLink } from "../landers/content";
 
 function Block({
   id,
@@ -479,5 +479,3 @@ export function landerComponent(path: string): () => React.JSX.Element {
   }
   return c;
 }
-
-export const LANDER_PATHS = LANDERS.map((l) => l.path);

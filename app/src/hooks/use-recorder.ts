@@ -18,6 +18,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { getText } from "@/i18n/app";
+import { voicesText } from "@/i18n/en/app/voices";
+import { fmt } from "@/i18n/format";
+
 export type RecorderState = "idle" | "recording" | "recorded";
 
 export interface Recorder {
@@ -131,13 +135,11 @@ export function useRecorder(): Recorder {
     // defined at all — visiting the dev server by LAN IP is the usual way to
     // land here, and "this browser can't record" would be a lie.
     if (!window.isSecureContext) {
-      setError(
-        "Recording needs a secure page. Open Mirli on localhost (or over https) and try again.",
-      );
+      setError(getText(voicesText).recorder.insecure);
       return;
     }
     if (typeof MediaRecorder === "undefined" || !navigator.mediaDevices) {
-      setError("This browser can't record audio.");
+      setError(getText(voicesText).recorder.unsupported);
       return;
     }
     // The browser's own processing is left on: a voice reference is cleaner
@@ -156,20 +158,21 @@ export function useRecorder(): Recorder {
       // user work out which entry went stale.
       if (name === "OverconstrainedError" && deviceId) {
         setDeviceId(null);
-        setError("That input is no longer available — switched back to the default.");
+        setError(getText(voicesText).recorder.inputGone);
         void refreshDevices();
         return;
       }
+      const t = getText(voicesText).recorder;
       setError(
         name === "NotAllowedError"
-          ? "Microphone access was denied. Allow it in your browser's site settings, then try again."
+          ? t.denied
           : name === "NotFoundError"
-            ? "No microphone was found."
+            ? t.none
             : name === "NotReadableError"
-              ? "The microphone is in use by another app."
+              ? t.inUse
               // The DOMException name is the only clue left worth having, and
               // hiding it behind "something went wrong" helps nobody.
-              : `Could not start recording${name ? ` (${name})` : ""}.`,
+              : name ? fmt(t.failedWith, { error: name }) : t.failed,
       );
       return;
     }
@@ -207,7 +210,7 @@ export function useRecorder(): Recorder {
       if (take.size === 0) {
         // Nothing to save and nothing to explain otherwise — silence here is
         // what "the recorder did nothing" feels like from the outside.
-        setError("That take came back empty. Check the input device and try again.");
+        setError(getText(voicesText).recorder.empty);
         setState("idle");
         return;
       }

@@ -29,7 +29,7 @@ import { SiteHeader } from "./site-header";
 if (typeof window !== "undefined") preferBackground("liquid");
 
 /** /sfx, /music and /voices: pages that draw their own panels and dock a player. */
-function drawsOwnPanel(pathname: string): boolean {
+export function drawsOwnPanel(pathname: string): boolean {
   return /^\/(sfx|music|voices)(\/|$)/.test(pathname);
 }
 
@@ -38,9 +38,10 @@ export function useBarePath(): string {
   return splitLocale(useLocation().pathname).path;
 }
 
-/** /music and its track pages: the dock is open (a track loaded) on arrival. */
+/** /music and its track pages: the dock is open (a track loaded) on arrival.
+ *  The feature pages under it have no dock. */
 function opensWithDock(pathname: string): boolean {
-  return /^\/music(\/|$)/.test(pathname);
+  return /^\/music(\/|$)/.test(pathname) && !/^\/music\/(mastering|stems)$/.test(pathname);
 }
 
 /** The routed page, in a panel unless it draws its own. */

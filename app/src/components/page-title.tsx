@@ -11,12 +11,14 @@ import { shellText } from "@/i18n/en/app/shell";
 import { useBook } from "@/lib/audiobook-queries";
 import { useListenManifest } from "@/lib/listen-queries";
 import { useSound, useTrainedVoices } from "@/lib/queries";
+import { useVariationSet } from "@/lib/variation-sets";
 
 export function PageTitle() {
   const { pathname } = useLocation();
   const pages = usePages();
   const [, section, id, more] = pathname.split("/");
   if (section === "sounds" && id) return <SoundTitle id={id} />;
+  if (section === "library" && id === "sets" && more) return <VariationSetTitle id={more} />;
   if (section === "audiobooks" && id && !more) return <BookTitle id={id} />;
   if (section === "listen" && id && id !== "explore") return <ListenTitle id={id} />;
   if (section === "voice" && id === "singing" && more) return <SingingVoiceTitle id={more} />;
@@ -39,6 +41,11 @@ function Title({ name }: { name: string }) {
 function SoundTitle({ id }: { id: string }) {
   const pages = usePages();
   return <Title name={useSound(id).data?.name || pages.library} />;
+}
+
+function VariationSetTitle({ id }: { id: string }) {
+  const pages = usePages();
+  return <Title name={useVariationSet(id).data?.name || pages.variationSets} />;
 }
 
 function BookTitle({ id }: { id: string }) {

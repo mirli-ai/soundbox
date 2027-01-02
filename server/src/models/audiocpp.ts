@@ -2979,6 +2979,11 @@ const ASR_LANGUAGES: Readonly<Record<string, string>> = Object.freeze({
   hu: "hu", hungarian: "hu", mk: "mk", macedonian: "mk", ro: "ro", romanian: "ro",
 });
 
+/** Every language code a transcription can be given. */
+export function asrLanguages(): string[] {
+  return [...new Set(Object.values(ASR_LANGUAGES))];
+}
+
 /** The audio.cpp language code for a caller's hint, or null for none.
  *  Throws for a hint that is not on the list. Exported for tests. */
 export function asrLanguage(hint: string | null | undefined): string | null {

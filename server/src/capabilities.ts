@@ -45,6 +45,8 @@ export const CAPABILITY_KEYS = [
   "logs",
   /** The first-run setup dialog (which models to download). */
   "setup_wizard",
+  /** Open a port for Home Assistant, which has no password (wyoming/). */
+  "wyoming",
 ] as const;
 
 export type CapabilityKey = (typeof CAPABILITY_KEYS)[number];
@@ -77,6 +79,7 @@ const HOST_CAPABILITIES: readonly CapabilityKey[] = [
   "skills_install",
   "logs",
   "setup_wizard",
+  "wyoming",
 ];
 
 /**
@@ -84,6 +87,7 @@ const HOST_CAPABILITIES: readonly CapabilityKey[] = [
  * it: a path on the host, a local engine, or a URL the server would fetch.
  */
 const SETTINGS_NEEDING: Partial<Record<CapabilityKey, readonly string[]>> = {
+  wyoming: ["wyoming_enabled", "wyoming_port", "wyoming_lan"],
   filesystem: ["sounds_dir", "audiocpp_models_dir"],
   downloads: ["hf_token", "hf_endpoint"],
   local_models: ["audiocpp_mode", "enabled_audiocpp_models", "device", "llm_mode", "llm_model", "image_mode", "image_model"],
@@ -329,6 +333,7 @@ export const UNGUARDED_ROUTES: readonly string[] = [
   "GET /api/audiobooks/:id/pronunciations/export.pls",
   "GET /api/audiobooks/:id/pronunciations/export.txt",
   "GET /api/pronunciations",
+  "POST /api/pronunciations/play",
   "POST /api/pronunciations",
   "POST /api/pronunciations/reorder",
   "POST /api/pronunciations/import",
@@ -357,6 +362,8 @@ export const UNGUARDED_ROUTES: readonly string[] = [
   "PUT /api/export-presets/:id",
   "DELETE /api/export-presets/:id",
   "POST /api/sound-exports",
+  // A folder is refused in the handler, which checks `filesystem`.
+  "POST /api/batch",
   "GET /api/sound-exports/:id/download",
   "GET /api/auth/status",
   "POST /api/auth/login",
@@ -398,11 +405,15 @@ export const UNGUARDED_ROUTES: readonly string[] = [
   "GET /api/sounds",
   "POST /api/sounds/upload",
   "GET /api/sounds/:sound_id",
+  "GET /api/sounds/:sound_id/similar",
   "PATCH /api/sounds/:sound_id",
   "DELETE /api/sounds/:sound_id",
   "POST /api/sounds/:sound_id/edit",
   "POST /api/sounds/:sound_id/master",
   "GET /api/master/presets",
+  // Only hum and echo without local models or downloads: see `submitClean`.
+  "POST /api/sounds/:sound_id/clean",
+  "GET /api/clean",
   "POST /api/sounds/:sound_id/stem-mix",
   "GET /api/sounds/:sound_id/stems.zip",
   "POST /api/sounds/:sound_id/artwork",
@@ -417,6 +428,20 @@ export const UNGUARDED_ROUTES: readonly string[] = [
   "POST /api/stories/:story_id/studio/replies/:request_id",
   "POST /api/stories/:story_id/export",
   "GET /api/stories/:story_id/captions",
+  // The video is uploaded and kept in the data directory. Attaching one by
+  // path is an agent tool, which checks `filesystem` itself.
+  "POST /api/stories/:story_id/video",
+  "GET /api/stories/:story_id/video",
+  "DELETE /api/stories/:story_id/video",
+  "GET /api/stories/:story_id/video/:video_id/file",
+  "POST /api/stories/:story_id/video/:video_id/restore",
+  "POST /api/stories/:story_id/video/:video_id/audio",
+  "POST /api/stories/:story_id/video/export",
+  "GET /api/stories/:story_id/video/exports/:file",
+  "POST /api/stories/:story_id/markers",
+  "POST /api/stories/:story_id/markers/delete",
+  "PATCH /api/stories/:story_id/markers/:marker_id",
+  "DELETE /api/stories/:story_id/markers/:marker_id",
   "GET /api/stories/:story_id/tracks",
   "PATCH /api/stories/:story_id/tracks/:track_index",
   "POST /api/stories/:story_id/tracks/:track_index",
@@ -440,6 +465,7 @@ export const UNGUARDED_ROUTES: readonly string[] = [
   "GET /api/conversations/:conversation_id/entries",
   "POST /api/conversations/:conversation_id/entries",
   "GET /api/capabilities",
+  "GET /api/wyoming",
   "GET /api/jobs",
   "GET /api/jobs/:job_id",
   "POST /api/jobs/:job_id/cancel",
@@ -480,6 +506,13 @@ export const UNGUARDED_ROUTES: readonly string[] = [
   "GET /api/voices/:voice_id/export",
   "POST /api/voices/:voice_id/artwork",
   "DELETE /api/voices/:voice_id/artwork",
+  "GET /api/variation-sets",
+  "POST /api/variation-sets",
+  "GET /api/variation-sets/:id",
+  "PATCH /api/variation-sets/:id",
+  "POST /api/variation-sets/:id/sounds",
+  "DELETE /api/variation-sets/:id",
+  "POST /api/sounds/:sound_id/variants",
   "GET /api/projects",
   "POST /api/projects",
   "DELETE /api/projects/:project_id",

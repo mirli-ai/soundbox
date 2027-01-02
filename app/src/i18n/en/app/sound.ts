@@ -9,10 +9,14 @@ export const soundText = area("sound", {
     /** Button in a toast: opens the thing just made. */
     open: "Open",
     details: "Details",
+    /** Menu item: opens the sounds in the library that sound most like this one. */
+    findSimilar: "Find similar",
     openInStudio: "Open in Studio",
     splitIntoStemsChoose: "Split into stems…",
     /** Menu item, a verb: master this sound (finish its loudness and tone). */
     master: "Master…",
+    /** Menu item: take noise, hum and echo out of a recording of speech. */
+    clean: "Clean up speech…",
     makeVoice: "Make a voice from this",
     reusePrompt: "Reuse prompt",
     addToProject: "Add to a project",
@@ -31,6 +35,25 @@ export const soundText = area("sound", {
     studioFailed: "Could not open this in the studio",
     /** Stands for the program that made a sound, when it gave no name. */
     agent: "agent",
+  },
+
+  /** The window that cleans up a recording of speech. */
+  clean: {
+    title: "Clean up speech",
+    noise: "Background noise",
+    /** Beside "Background noise" until its model is here. `{size}` is "11 MB". */
+    noiseDownload: "Downloads {size} once",
+    /** Beside "Background noise" when it is off, by what audio.cpp lacks. */
+    noiseNeeds: {
+      missing: "Needs audio.cpp",
+      outdated: "Needs audio.cpp 0.8.0",
+    },
+    hum: "Mains hum",
+    echo: "Room echo",
+    /** Button that starts it. */
+    start: "Clean up",
+    done: "Recording cleaned up",
+    failed: "Could not clean up the recording",
   },
 
   /** The sound's own page. */
@@ -270,8 +293,6 @@ export const soundText = area("sound", {
 
   /** A take is a performance played in on a MIDI keyboard, waiting to become a clip. */
   take: {
-    /** Name given to the clip. {instrument} is e.g. "Solo violin". */
-    clipName: "{instrument} take",
     /** Stands for an instrument whose own name is not known. */
     sampled: "Sampled",
     /** {error} is a full sentence without its full stop. */

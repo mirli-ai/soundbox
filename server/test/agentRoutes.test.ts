@@ -133,6 +133,16 @@ describe("POST /api/agent/run", () => {
     expect(svc.listTracks(storyId).find((t) => t.track_index === 1)).toMatchObject({ name: null, gain_db: 0 });
   });
 
+  it("undoes lowering a track under speech", async () => {
+    const story = svc.createStory("Ducked").id;
+    const body = (await run("mirli.mix_track", { story_id: story, track_index: 1, duck: {}, speech: false })).json();
+    expect(body.undo).toEqual([
+      { tool: "mirli.mix_track", arguments: { story_id: story, track_index: 1, duck: null, speech: null } },
+    ]);
+    await run(body.undo[0].tool, body.undo[0].arguments);
+    expect(svc.listTracks(story).find((t) => t.track_index === 1)).toMatchObject({ duck: null, speech: null });
+  });
+
   it("undoes a paragraph's text edit", async () => {
     const res = await run("mirli.update_line", { line_id: paragraphId, text: "Changed." });
     expect(res.statusCode).toBe(200);

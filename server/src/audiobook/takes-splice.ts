@@ -113,10 +113,11 @@ export function pauses(
 
 /**
  * Where character `index` is spoken, by weight: letters 1, a comma or dash
- * 4, sentence punctuation 8 (each roughly a pause).
+ * 4, sentence punctuation 8 (each roughly a pause), a digit 5 (it is read as
+ * a word: "1984" takes as long as "nineteen eighty-four").
  */
 export function charTime(text: string, index: number, voicedStartS: number, voicedEndS: number): number {
-  const weight = (c: string) => (/[.!?…;:]/.test(c) ? 8 : /[,—–]/.test(c) ? 4 : /\s/.test(c) ? 0.6 : 1);
+  const weight = (c: string) => (/[.!?…;:]/.test(c) ? 8 : /[,—–]/.test(c) ? 4 : /\s/.test(c) ? 0.6 : /\d/.test(c) ? 5 : 1);
   let total = 0;
   let before = 0;
   for (let i = 0; i < text.length; i++) {

@@ -9,14 +9,20 @@ absolute `path` to a WAV on the server's machine, a `url` under `/files/`, and i
 | [`mirli.generate`](#soundboxgenerate) | Render sounds from a text description |
 | [`mirli.separate`](#soundboxseparate) | Split a sound into stems |
 | [`mirli.master`](#soundboxmaster) | Master a song or mix |
+| [`mirli.clean_speech`](#soundboxclean_speech) | Take noise, hum and echo out of a recording |
 | [`mirli.repair_sound`](#soundboxrepair_sound) | Repair clipped peaks and clicks |
+| [`mirli.make_variants`](#mirlimake_variants) | Make variants of a sound without a model |
+| [`mirli.list_variation_sets`](#mirlilist_variation_sets) | List the sets a game plays at random |
+| [`mirli.save_variation_set`](#mirlisave_variation_set) | Make or change a set |
 | [`mirli.enhance_prompt`](#soundboxenhance_prompt) | Rewrite a prompt for a sound model |
 | [`mirli.list_models`](#soundboxlist_models) | List models with licence and capabilities |
 | [`mirli.list_sounds`](#soundboxlist_sounds) | Search the library |
 | [`mirli.get_sound`](#soundboxget_sound) | Get one sound |
+| [`mirli.find_similar_sounds`](#mirlifind_similar_sounds) | List the sounds most like one |
 | [`mirli.delete_sound`](#soundboxdelete_sound) | Move a sound to the trash |
 | [`mirli.list_export_presets`](#soundboxlist_export_presets) | List the export presets |
 | [`mirli.export_sounds`](#soundboxexport_sounds) | Write sounds to a folder in a preset's format |
+| [`mirli.batch_sounds`](#mirlibatch_sounds) | Repair, trim, level, convert or split many sounds |
 | [`mirli.list_trash`](#soundboxlist_trash) | List what is in the trash |
 | [`mirli.restore_from_trash`](#soundboxrestore_from_trash) | Bring a sound, session or audiobook back |
 | [`mirli.search_docs`](#soundboxsearch_docs) | Search Mirli's documentation |
@@ -102,6 +108,22 @@ Masters a song or mix in the library, saves it as a new sound, and blocks until 
 
 **Errors:** no sound with that id; the sound is silent or shorter than 0.4 seconds.
 
+### `mirli.clean_speech`
+
+Takes background noise, mains hum and room echo out of a recording of speech, saves it as a new sound, and blocks until
+the audio is on disk. Made for speech, not music.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `sound_id` | string | Yes | The recording, up to 30 minutes long, or less above 48 kHz |
+| `noise` | boolean | No | Background noise. Default `true` |
+| `hum` | boolean | No | 50 or 60 Hz mains hum. Default `true` |
+| `echo` | boolean | No | The echo of the room. Default `false` |
+
+**Result:** the new sound, with `hum_hz`: the hum that was removed, or null.
+
+**Errors:** no sound with that id; audio.cpp is missing or older than 0.8.0; `No hum found.` when only `hum` is on.
+
 ### `mirli.repair_sound`
 
 Rebuilds clipped peaks and removes clicks in a library sound, without generating it again. The repaired version is a new
@@ -115,6 +137,46 @@ sound with `parent_id` set to the original, and the quality check runs on it.
 **Result:** the new sound, with its `path` and `quality`.
 
 **Errors:** `No sound with id <SOUND_ID>`; `No clipped peaks or clicks found.` when there is nothing to repair.
+
+### `mirli.make_variants`
+
+Makes variants of a library sound with small random changes of pitch, level and tone. No model is used. Each is a new
+sound with `parent_id` set to the original, and they go into a [variation set](./VARIATION-SETS.md) with it.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `sound_id` | string | Yes | A sound up to 60 seconds long |
+| `count` | integer | No | 1–16. Default 4 |
+| `pitch_semitones` | number | No | The most each may move, 0–12. Default 1 |
+| `volume_db` | number | No | The most each may move, 0–12. Default 2 |
+| `tone_db` | number | No | Brighter or darker above 3 kHz by up to this much, 0–12. Default 3 |
+| `seed` | integer | No | The same seed makes the same variants |
+| `set_id` | string | No | Add them to this set rather than a new one |
+
+**Result:** the `set`, the `seed`, and `variants`, each a sound with its `change`.
+
+**Errors:** an unknown sound or set; a silent sound or one over 60 seconds; a set that would pass 200 sounds.
+
+### `mirli.list_variation_sets`
+
+Lists the variation sets, last changed first. Takes no arguments.
+
+**Result:** an array of sets, each with its `id`, `name`, `mode`, `pitch_semitones`, `volume_db` and `sound_ids`.
+
+### `mirli.save_variation_set`
+
+Makes a set, or with `set_id` changes one. Only what you send changes.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `set_id` | string | No | The set to change |
+| `name` | string | For a new set | Up to 120 characters |
+| `sound_ids` | string[] | No | Every sound in the set, in order. Replaces the list |
+| `mode` | `shuffle`, `random`, `sequence` | No | `shuffle`, the default, never plays one twice in a row |
+| `pitch_semitones` | number | No | Random pitch on each play, 0–12. Default 0 |
+| `volume_db` | number | No | Random volume on each play, 0–12. Default 0 |
+
+**Result:** the set.
 
 ### `mirli.enhance_prompt`
 
@@ -182,6 +244,22 @@ Gets one sound by id.
 
 **Errors:** `No sound with id <SOUND_ID>`.
 
+### `mirli.find_similar_sounds`
+
+Lists the sounds in the library [most like](./LIBRARY.md#find-similar-sounds) one of them, nearest first. It compares
+the audio, not names or prompts, and needs no model.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `sound_id` | string | Yes | The sound |
+| `limit` | integer | No | 1–100. Default 10 |
+| `related` | boolean | No | Also list its own versions. Default `false` |
+
+**Result:** `sounds`, each with its `distance`, 0 for the same sound and never over 5; and `pending`, how many sounds
+have not been measured yet.
+
+**Errors:** `No sound with id <SOUND_ID>`; a sound that is silent or can't be read.
+
 ### `mirli.delete_sound`
 
 Moves a sound to the trash. It leaves the library and is deleted for good, file included, after 30 days.
@@ -211,12 +289,37 @@ are untouched.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
-| `sound_ids` | string[] | Yes | 1–500 sounds, in order |
+| `sound_ids` | string[] | Without `set_id` | 1–500 sounds, in order |
 | `preset` | string | Yes | A preset's id, such as `godot` |
+| `set_id` | string | No | Export this [variation set](./VARIATION-SETS.md#export-a-set) |
+| `engine` | `godot`, `unity`, `unreal` | No | With `set_id`: the engine to write a random-playback file for. Default: the preset's own |
 
-**Result:** `folder`, `manifest_path` and `sounds`, each with its `id`, absolute `path` and `duration_s`.
+**Result:** `folder`, `manifest_path` and `sounds`, each with its `id`, absolute `path` and `duration_s`. With a set, also
+`helper_paths`, and `notes` on what is left to set up in the engine.
 
 **Errors:** an unknown sound or preset, or a format that needs ffmpeg when it is missing.
+
+### `mirli.batch_sounds`
+
+Does the same to many library sounds, or to the audio files in a folder, and blocks until all are done. The originals
+are untouched. See [Change many sounds at once](./BATCH.md).
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `sound_ids` | string[] | Without `folder` | 1–500 sounds |
+| `folder` | string | Without `sound_ids` | Absolute path. Folders inside it are not read |
+| `repair` | boolean | No | Repair clicks and clipped peaks |
+| `trim` | boolean | No | Cut silence from the start and end |
+| `loudness_lufs` | number | No | −40 to −5 |
+| `split` | boolean | No | Split into stems. Not with the three above |
+| `stems` | string[] | No | With `split`: which to keep, such as `["vocals"]` |
+| `preset` | string | No | Write files with this export preset, rather than new library sounds |
+
+**Result:** `status`, `folder` (or `null`) and `items`, each with its `name`, `status`, `error`, and the `sounds` (`id`
+and absolute `path`) or `files` (absolute paths) it made. Items also have `repaired`, `trimmed_s` and `lufs`.
+
+**Errors:** nothing to do, an unknown sound or preset, a folder that can't be read, or a format that needs ffmpeg when it
+is missing. A single file that fails is reported in its item.
 
 ### `mirli.list_trash`
 

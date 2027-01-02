@@ -465,7 +465,8 @@ function Cloud() {
 /* ---------------------------------------------------------------- footer */
 
 function Footer() {
-  const t = useMessages().home.footer;
+  const m = useMessages();
+  const t = m.home.footer;
   return (
     <footer className="border-border/60 border-t px-4 py-12">
       <div className="mx-auto grid w-full max-w-5xl gap-8 sm:grid-cols-[1.5fr_1fr]">
@@ -601,6 +602,46 @@ function Footer() {
                 className="hover:text-foreground focus-visible:ring-ring rounded focus-visible:ring-2 focus-visible:outline-none"
               >
                 {t.voiceovers}
+              </Link>
+            </li>
+            <li>
+              <Link
+                to="/voices/design"
+                className="hover:text-foreground focus-visible:ring-ring rounded focus-visible:ring-2 focus-visible:outline-none"
+              >
+                {m.features.voiceDesign.link}
+              </Link>
+            </li>
+            <li>
+              <Link
+                to="/sfx/loops"
+                className="hover:text-foreground focus-visible:ring-ring rounded focus-visible:ring-2 focus-visible:outline-none"
+              >
+                {m.features.loops.link}
+              </Link>
+            </li>
+            <li>
+              <Link
+                to="/music/mastering"
+                className="hover:text-foreground focus-visible:ring-ring rounded focus-visible:ring-2 focus-visible:outline-none"
+              >
+                {m.features.mastering.link}
+              </Link>
+            </li>
+            <li>
+              <Link
+                to="/music/stems"
+                className="hover:text-foreground focus-visible:ring-ring rounded focus-visible:ring-2 focus-visible:outline-none"
+              >
+                {m.features.stems.link}
+              </Link>
+            </li>
+            <li>
+              <Link
+                to="/games/export"
+                className="hover:text-foreground focus-visible:ring-ring rounded focus-visible:ring-2 focus-visible:outline-none"
+              >
+                {m.features.gameExport.link}
               </Link>
             </li>
           </ul>

@@ -42,6 +42,7 @@ const tracks: Messages["tracks"] = {
       "Một prompt ở đây được tạo trên nhiều mô hình. Chuyển ở bên dưới prompt để nghe cùng những từ đó trên mô hình khác.",
     comparedMany:
       "Có {count} prompt ở đây được tạo trên nhiều mô hình. Chuyển ở bên dưới prompt để nghe cùng những từ đó trên mô hình khác.",
+    showMore: "Hiện thêm {count}",
     none: "Không có mẫu nào trong bộ sưu tập này khớp. Mọi prompt trên trang chỉ là điểm khởi đầu: đổi một từ và tạo đúng âm thanh bạn cần.",
   },
 };

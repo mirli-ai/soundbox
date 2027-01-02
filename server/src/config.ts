@@ -24,6 +24,7 @@ import { envVar } from "./env.js";
 import { ModelError } from "./errors.js";
 import { checkHubEndpoint, type HubEndpoint } from "./models/hub.js";
 import { checkLocalDir } from "./safePath.js";
+import type { ReadNumbers } from "./speech/prepare.js";
 
 export const APP_NAME = "mirli";
 
@@ -95,6 +96,8 @@ export interface SettingsData {
   output_format: OutputFormat;
   normalize_lufs: number | null;
   trim_silence: boolean;
+  /** Write numbers out as words before a model speaks them. See speech/prepare.ts. */
+  read_numbers: ReadNumbers;
   auto_unload_minutes: number;
   hf_token: string | null;
   /** A Hugging Face mirror to download models from, as an origin. "" (the
@@ -167,6 +170,12 @@ export interface SettingsData {
   setup: SetupMode;
   /** In the simple setup, also offer the models already installed here. */
   setup_include_local: boolean;
+  /** Serve speech over the Wyoming protocol, for Home Assistant. Off by
+   *  default: the protocol has no password. See wyoming/server.ts. */
+  wyoming_enabled: boolean;
+  wyoming_port: number;
+  /** Also answer other devices on the network, not only this machine. */
+  wyoming_lan: boolean;
 }
 
 export type SetupMode = "full" | "simple";
@@ -175,6 +184,7 @@ const DEFAULT_SETTINGS: SettingsData = {
   output_format: "wav",
   normalize_lufs: -16.0,
   trim_silence: true,
+  read_numbers: "auto",
   auto_unload_minutes: 10,
   hf_token: null,
   hf_endpoint: "",
@@ -202,6 +212,9 @@ const DEFAULT_SETTINGS: SettingsData = {
   auto_update: false,
   setup: "full",
   setup_include_local: false,
+  wyoming_enabled: false,
+  wyoming_port: 10200,
+  wyoming_lan: false,
 };
 
 /** Every key a client is allowed to set, so an unknown field is ignored rather
@@ -224,6 +237,8 @@ export interface PublicSettings {
   output_format: OutputFormat;
   normalize_lufs: number | null;
   trim_silence: boolean;
+  /** Write numbers out as words before a model speaks them. See speech/prepare.ts. */
+  read_numbers: ReadNumbers;
   auto_unload_minutes: number;
   device: DeviceChoice;
   otel_endpoint: string;
@@ -252,12 +267,16 @@ export interface PublicSettings {
   auto_update: boolean;
   setup: SetupMode;
   setup_include_local: boolean;
+  wyoming_enabled: boolean;
+  wyoming_port: number;
+  wyoming_lan: boolean;
 }
 
 export class Settings {
   output_format: OutputFormat = DEFAULT_SETTINGS.output_format;
   normalize_lufs: number | null = DEFAULT_SETTINGS.normalize_lufs;
   trim_silence: boolean = DEFAULT_SETTINGS.trim_silence;
+  read_numbers: ReadNumbers = DEFAULT_SETTINGS.read_numbers;
   auto_unload_minutes: number = DEFAULT_SETTINGS.auto_unload_minutes;
   hf_token: string | null = DEFAULT_SETTINGS.hf_token;
   hf_endpoint: string = DEFAULT_SETTINGS.hf_endpoint;
@@ -285,6 +304,9 @@ export class Settings {
   auto_update: boolean = DEFAULT_SETTINGS.auto_update;
   setup: SetupMode = DEFAULT_SETTINGS.setup;
   setup_include_local: boolean = DEFAULT_SETTINGS.setup_include_local;
+  wyoming_enabled: boolean = DEFAULT_SETTINGS.wyoming_enabled;
+  wyoming_port: number = DEFAULT_SETTINGS.wyoming_port;
+  wyoming_lan: boolean = DEFAULT_SETTINGS.wyoming_lan;
 
   constructor(data: Partial<SettingsData> = {}) {
     Object.assign(this, DEFAULT_SETTINGS, {
@@ -316,6 +338,7 @@ export class Settings {
       output_format: this.output_format,
       normalize_lufs: this.normalize_lufs,
       trim_silence: this.trim_silence,
+      read_numbers: this.read_numbers,
       auto_unload_minutes: this.auto_unload_minutes,
       device: this.device,
       otel_endpoint: this.otel_endpoint,
@@ -342,6 +365,9 @@ export class Settings {
       auto_update: this.auto_update,
       setup: this.setup,
       setup_include_local: this.setup_include_local,
+      wyoming_enabled: this.wyoming_enabled,
+      wyoming_port: this.wyoming_port,
+      wyoming_lan: this.wyoming_lan,
     };
   }
 
@@ -393,6 +419,7 @@ export class Settings {
       output_format: this.output_format,
       normalize_lufs: this.normalize_lufs,
       trim_silence: this.trim_silence,
+      read_numbers: this.read_numbers,
       auto_unload_minutes: this.auto_unload_minutes,
       hf_token: this.hf_token,
       hf_endpoint: this.hf_endpoint,
@@ -420,6 +447,9 @@ export class Settings {
       auto_update: this.auto_update,
       setup: this.setup,
       setup_include_local: this.setup_include_local,
+      wyoming_enabled: this.wyoming_enabled,
+      wyoming_port: this.wyoming_port,
+      wyoming_lan: this.wyoming_lan,
     };
   }
 }
@@ -457,6 +487,8 @@ export class Paths {
    *  corner of `sounds/`: these are derived, disposable, and a user clearing
    *  artwork should never risk the audio it was made for. */
   readonly artwork: string;
+  /** Videos that stories are scored to. */
+  readonly videos: string;
   /** Trained singing voices' model files, one folder per voice
    *  (`<id>/model.pth`, `<id>/model.index`). Per profile, like the voices. */
   readonly voiceModels: string;
@@ -479,6 +511,7 @@ export class Paths {
     // or send the next generation off to download them again.
     this.models = join(base, "models");
     this.artwork = join(root, "artwork");
+    this.videos = join(root, "videos");
     this.voiceModels = join(root, "voice-models");
     this.runtimes = join(base, "runtimes");
     this.settingsFile = join(root, "settings.json");

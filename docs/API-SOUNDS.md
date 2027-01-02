@@ -147,6 +147,37 @@ A successful response is `200 OK` with the [sound object](#sound-object).
 |---|---|
 | `404` | No sound has this id |
 
+## Find similar sounds
+
+`GET /api/sounds/<SOUND_ID>/similar`
+
+Lists the sounds in the library that [sound most like](./LIBRARY.md#find-similar-sounds) one of them, nearest first.
+Sounds in the trash are left out.
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `limit` | integer | No | 1–100. Default 20 |
+| `related` | `true`, `false` | No | Also list its own versions: what it was made from, and what was made from it. Default `false` |
+
+```bash
+curl "http://127.0.0.1:17494/api/sounds/<SOUND_ID>/similar?limit=5"
+```
+
+A successful response is `200 OK`:
+
+| Field | Type | Description |
+|---|---|---|
+| `items` | object[] | Each has a `distance`, 0 for the same sound and never over 5, and the `sound` |
+| `pending` | integer | Sounds not measured yet, and so not in `items`. A sound whose file is missing is in neither |
+| `comparable` | boolean | `false` for a sound that is silent or can't be read |
+
+Of any two of the effects the scale was made from, 7% are closer than 5.
+
+| Status | Cause |
+|---|---|
+| `404` | No sound has this id, or it is in the trash |
+| `422` | A query value is out of range |
+
 ## Update a sound
 
 `PATCH /api/sounds/<SOUND_ID>`
@@ -350,6 +381,42 @@ A successful response is `200 OK` with `application/zip`.
 | `400` | `ids` is missing, a sound is not a stem of this one, or a stem's file is missing |
 | `404` | No sound has this id |
 
+## Clean up a recording
+
+`POST /api/sounds/<SOUND_ID>/clean`
+
+Starts a `clean` job that takes noise, hum and echo out of a recording of
+speech, as a new sound. The original is not changed, and the new sound's
+`parent_id` points at it. It keeps the length, sample rate and channels.
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `<SOUND_ID>` | string | Yes | The recording, up to 30 minutes long in stereo at 48 kHz, and less at a higher rate |
+| `noise` | boolean | No | Background noise. Needs audio.cpp 0.8.0 or newer. Default `true` |
+| `hum` | boolean | No | Mains hum at 50 or 60 Hz and its harmonics, in a recording of 3 seconds or more. Default `true` |
+| `echo` | boolean | No | The echo of the room, in a recording of 1 second or more. Default `false` |
+
+```bash
+curl -X POST "http://127.0.0.1:17494/api/sounds/<SOUND_ID>/clean" \
+  -H 'Content-Type: application/json' \
+  -d '{"echo": true}'
+```
+
+A successful response is `202 Accepted` with a `job_id`. The finished job's
+`result.sounds` holds the new sound's id, and `result.hum_hz` the hum that was
+removed, or null. A job that finds nothing to do, such as one with only `hum`
+on and no hum in the recording, fails and says why.
+
+Removing noise downloads an 11 MB model the first time. `GET /api/clean` says
+whether it is here, in `noise.installed` and `noise.size_bytes`, and whether
+audio.cpp can run it: `noise.runtime` is `ready`, `missing` or `outdated`.
+
+| Status | Cause |
+|---|---|
+| `400` | The recording is too long, or `noise` is on and this server does not allow local models or downloads |
+| `404` | No sound has this id |
+| `422` | `noise`, `hum` and `echo` are all false |
+
 ## Master a sound
 
 `POST /api/sounds/<SOUND_ID>/master`
@@ -474,6 +541,47 @@ missing, the response is the WAV with the header
 | `404` | No such file |
 | `416` | The requested range is outside the file |
 
+## Variation sets
+
+A [variation set](./VARIATION-SETS.md) is an ordered list of sounds and how a game plays them:
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | string | |
+| `name` | string | Up to 120 characters |
+| `mode` | `shuffle`, `random`, `sequence` | `shuffle`, the default, never plays one twice in a row |
+| `pitch_semitones` | number | Random pitch on each play, 0–12. Default 0 |
+| `volume_db` | number | Random volume on each play, 0–12. Default 0 |
+| `sounds` | object[] | In order, up to 200, without any in the trash. The list has `sound_ids` instead |
+| `created_at`, `updated_at` | string | |
+
+| Request | What it does |
+|---|---|
+| `GET /api/variation-sets` | Lists the sets, last changed first |
+| `POST /api/variation-sets` | Makes one from `name`, and optionally `sound_ids` and the settings |
+| `GET /api/variation-sets/<SET_ID>` | Gets one |
+| `PATCH /api/variation-sets/<SET_ID>` | Changes what you send. `sound_ids` replaces the list |
+| `POST /api/variation-sets/<SET_ID>/sounds` | Adds `sound_ids` at the end |
+| `DELETE /api/variation-sets/<SET_ID>` | Deletes the set and keeps its sounds |
+
+### Make variants
+
+`POST /api/sounds/<SOUND_ID>/variants`
+
+Makes variants of a sound up to 60 seconds long, without a model, and puts them in a set with it.
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `count` | integer | No | 1–16. Default 4 |
+| `pitch_semitones` | number | No | The most each may move, 0–12. Default 1 |
+| `volume_db` | number | No | The most each may move, 0–12. Default 2 |
+| `tone_db` | number | No | Brighter or darker above 3 kHz by up to this much, 0–12. Default 3 |
+| `seed` | integer | No | The same seed makes the same variants |
+| `set_id` | string | No | Add them to this set rather than a new one |
+
+A successful response is `201 Created` with the `set`, the `seed` and `variants`, each with its `sound` and the `change`
+it got.
+
 ## Export presets
 
 `GET /api/export-presets` · `POST /api/export-presets` ·
@@ -518,7 +626,9 @@ every file is written.
 
 | Name | Type | Required | Description |
 |---|---|---|---|
-| `sound_ids` | string[] | Yes | 1–500 sound ids, in order |
+| `sound_ids` | string[] | Without `set_id` | 1–500 sound ids, in order |
+| `set_id` | string | No | Export this [variation set](#variation-sets), or the `sound_ids` picked from it |
+| `engine` | `godot`, `unity`, `unreal` or `null` | No | With `set_id`: the engine to write a [random-playback file](./VARIATION-SETS.md#export-a-set) for. Default: the one the preset is for |
 | `preset_id` | string | One of the two | A preset to use |
 | `settings` | object | One of the two | A preset's settings, for this export only |
 
@@ -535,11 +645,65 @@ A successful response is `201 Created` with `id`, `folder` and `manifest_path`
 
 | Status | Cause |
 |---|---|
-| `400` | The format needs `ffmpeg` and it is missing or lacks the encoder. Nothing is written |
-| `404` | A sound or the preset doesn't exist |
+| `400` | The format needs `ffmpeg` and it is missing or lacks the encoder, the set is empty, or the engine can't take the format or that many sounds. Nothing is written |
+| `404` | A sound, the set or the preset doesn't exist |
 | `422` | Neither or both of `preset_id` and `settings`, or a setting is out of range |
 
 `GET /api/sound-exports/<EXPORT_ID>/download` returns the folder as a ZIP, or
 one file from it with `?file=<FILE>`.
 `POST /api/sound-exports/<EXPORT_ID>/reveal` opens it in the file manager on
 the server's machine, unless the server's capabilities turn `reveal` off.
+
+## Batch
+
+`POST /api/batch`
+
+Queues [the same changes to many sounds](./BATCH.md).
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `sound_ids` | string[] | One of the two | 1–500 sounds |
+| `folder` | string | One of the two | Full path of a folder on the server's machine. Takes the audio files directly in it, up to 500 |
+| `repair` | boolean | No | Repair clicks and clipped peaks. Default `false` |
+| `trim` | boolean | No | Cut silence from the start and end. Default `false` |
+| `loudness_lufs` | number or null | No | −40 to −5. Default `null`, which leaves the level alone |
+| `split` | object or null | No | Split into stems: `model` (default: an installed one) and `stems`, `{ "keep": ["vocals"], "rest": "discard" }` or with `"merge"`. Not with the three above |
+| `save` | `library`, `files` | No | New library sounds, or a new folder of files. Default `library` |
+| `preset_id` | string | With `files`, one of the two | An [export preset](#export-presets) |
+| `settings` | object | With `files`, one of the two | A preset's settings, for this batch only |
+
+```bash
+curl -X POST -H "Content-Type: application/json" \
+  -d '{"folder": "C:/game/raw", "trim": true, "loudness_lufs": -18, "save": "files", "preset_id": "godot"}' \
+  http://127.0.0.1:17494/api/batch
+```
+
+A successful response is `202 Accepted` with the [job](./API-JOBS.md#job-object). Its `result` is there from the start
+and fills in as the batch goes. It stays after a cancel. Get it from the job itself: the job list leaves it out.
+
+| Field | Type | Description |
+|---|---|---|
+| `items` | object[] | One for each sound, in order |
+| `sounds` | string[] | The ids of every new library sound |
+| `export` | object or null | `id` and `folder` of the files, which the [export](#export-sounds) download and reveal endpoints take |
+
+Each item has:
+
+| Field | Type | Description |
+|---|---|---|
+| `name`, `sound_id` | string | The sound, or the file's name and `null` |
+| `status` | string | `waiting`, `running`, `done`, `failed`, or `unchanged` when there was nothing to do |
+| `error` | string or null | Why it failed |
+| `sounds`, `files` | string[] | What it made: library ids, or file names in `folder` |
+| `repaired` | integer | Clicks and peaks repaired |
+| `trimmed_s` | number | Seconds cut |
+| `lufs` | number or null | Loudness afterwards, when `loudness_lufs` was set. `null` for a sound under half a second |
+
+The job ends as `done` even when some items failed.
+
+| Status | Cause |
+|---|---|
+| `400` | A sound doesn't exist, the folder can't be read, has no audio or has more than 500 files, no separation model is installed, or the format needs `ffmpeg` |
+| `403` | `folder` on a server whose `filesystem` capability is off |
+| `404` | The preset doesn't exist |
+| `422` | Nothing to do, or options that don't go together |

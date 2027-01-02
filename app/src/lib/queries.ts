@@ -2,6 +2,7 @@
 
 import { count, getText } from "@/i18n/app";
 import { requestsText } from "@/i18n/en/app/requests";
+import { soundText } from "@/i18n/en/app/sound";
 import { fmt } from "@/i18n/format";
 import {
   useMutation,
@@ -17,6 +18,7 @@ import { forgetStoryDevices } from "@/hooks/use-track-devices";
 import { followPlacement } from "@/lib/reading-order";
 import { followMasterJob } from "@/lib/master-jobs";
 import { useDock } from "@/lib/dock";
+import { useExportStore } from "@/lib/export-store";
 import { reversible, undoable, useHiddenFilter, useHiddenStore, type HiddenKind } from "@/lib/undo";
 import {
   api,
@@ -45,8 +47,10 @@ import {
   type GenerateRequest,
   type HealthStatus,
   type UpdateStatus,
+  type WyomingStatus,
   type Job,
   type JobRef,
+  type CleanSettings,
   type MasterSettings,
   type ImageStatus,
   type InstrumentInfo,
@@ -90,6 +94,7 @@ import {
 export const qk = {
   health: ["health"] as const,
   update: ["update"] as const,
+  wyoming: (...settings: unknown[]) => ["wyoming", ...settings] as const,
   jobs: ["jobs"] as const,
   models: ["models"] as const,
   audiocppCatalog: ["audiocpp-catalog"] as const,
@@ -105,6 +110,7 @@ export const qk = {
   story: (id: string) => ["story", id] as const,
   segments: (storyId: string) => ["story", storyId, "segments"] as const,
   tracks: (storyId: string) => ["story", storyId, "tracks"] as const,
+  picture: (storyId: string) => ["story", storyId, "picture"] as const,
   voices: ["voices"] as const,
   trainedVoices: ["voices", "trained"] as const,
   trainer: ["trainer"] as const,
@@ -118,6 +124,7 @@ export const qk = {
   historyEntries: (id: string) => ["conversation", id, "entries"] as const,
   imageStatus: ["image-status"] as const,
   instruments: ["instruments"] as const,
+  cleanInfo: ["clean"] as const,
   endpoints: ["endpoints"] as const,
   mcpStatus: ["mcp-status"] as const,
   mcpCalls: (query: McpCallQuery) => ["mcp-calls", query] as const,
@@ -157,6 +164,16 @@ export function useHealth(): UseQueryResult<HealthStatus> {
  * does the asking on its own schedule, so this polls only its answer, and
  * rarely.
  */
+/** Asked again whenever a setting that moves the server changes. */
+export function useWyomingStatus(s: Settings): UseQueryResult<WyomingStatus> {
+  return useQuery({
+    queryKey: qk.wyoming(s.wyoming_enabled, s.wyoming_port, s.wyoming_lan),
+    queryFn: () => api.getWyomingStatus(),
+    enabled: Boolean(s.wyoming_enabled),
+    retry: false,
+  });
+}
+
 export function useUpdateStatus(): UseQueryResult<UpdateStatus> {
   return useQuery({
     queryKey: qk.update,
@@ -763,6 +780,38 @@ export function useEditSound() {
       void qc.invalidateQueries({ queryKey: ["sounds"] });
     },
   });
+}
+
+/** Clean up a recording. The result is offered in a toast, wherever the app is by then. */
+export function useCleanSound() {
+  const qc = useQueryClient();
+  return useMutation<JobRef, Error, { id: string; settings: CleanSettings }>({
+    mutationFn: ({ id, settings }) => api.cleanSound(id, settings),
+    onSuccess: ({ job_id }) => {
+      const t = getText(soundText);
+      const failed = (message?: string | null) => void toast.error(t.clean.failed, { description: message || undefined });
+      api.subscribeJob(
+        job_id,
+        (job) => {
+          if (job.status === "error") return failed(job.error);
+          const id = job.status === "done" ? job.result?.sounds?.[0] : undefined;
+          if (!id) return;
+          void qc.invalidateQueries({ queryKey: ["sounds"] });
+          void qc.invalidateQueries({ queryKey: qk.cleanInfo });
+          toast.success(t.clean.done, {
+            action: { label: t.actions.open, onClick: () => useDock.getState().open({ kind: "sound", id }) },
+          });
+        },
+        (error) => failed(errorMessage(error)),
+      );
+    },
+    onError: fail(getText(soundText).clean.failed),
+  });
+}
+
+/** Whether removing noise will download its model first. */
+export function useCleanInfo() {
+  return useQuery({ queryKey: qk.cleanInfo, queryFn: () => api.cleanInfo() });
 }
 
 /** Master a sound. The job is followed in `lib/master-jobs`. */
@@ -1448,7 +1497,7 @@ export function useUpdateTrack(storyId: string) {
           ...rows,
           {
             story_id: storyId, track_index: trackIndex,
-            name: null, muted: false, soloed: false, gain_db: 0, devices: [],
+            name: null, muted: false, soloed: false, gain_db: 0, devices: [], duck: null, speech: null,
             ...patch,
           },
         ];
@@ -1487,8 +1536,10 @@ export function useInsertTrack(storyId: string) {
 }
 
 export function useExportStory(storyId: string) {
-  return useMutation<JobRef, Error, MasterSettings | null>({
-    mutationFn: (mastering) => api.exportStory(storyId, mastering),
+  return useMutation<JobRef, Error, { mastering: MasterSettings | null; file?: string }>({
+    mutationFn: ({ mastering, file }) => api.exportStory(storyId, mastering, file),
+    // Here rather than at the call, which is forgotten when the studio closes.
+    onSuccess: (ref) => useExportStore.getState().track(storyId, ref.job_id),
     onError: fail(getText(requestsText).startExportFailed),
   });
 }
@@ -1504,7 +1555,7 @@ export function useDeleteSound() {
  * Delete with Undo instead of "Are you sure?": the item leaves every list at
  * once, and the request goes when the toast closes (see lib/undo.ts).
  */
-function useDeleteWithUndo(
+export function useDeleteWithUndo(
   kind: HiddenKind,
   del: (id: string) => Promise<unknown>,
   keys: QueryKey[],

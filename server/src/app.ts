@@ -40,6 +40,7 @@ import { crossSiteRefusal, isOpenAiPath, openAiError, registerOpenAi } from "./r
 import { registerAgent } from "./routes/agent.js";
 import { registerTrash } from "./routes/trash.js";
 import { startTrashPurge } from "./trash.js";
+import { storyVideos } from "./story-video/service.js";
 import { registerLlm } from "./routes/llm.js";
 import { registerImage } from "./routes/image.js";
 import { registerEndpoints } from "./routes/endpoints.js";
@@ -55,6 +56,7 @@ import { registerHistory } from "./routes/history.js";
 import { registerSessions } from "./routes/sessions.js";
 import { registerStemMix } from "./routes/stem-mix.js";
 import { registerStories } from "./routes/stories.js";
+import { registerStoryVideo } from "./routes/story-video.js";
 import { registerProfiles } from "./routes/profiles.js";
 import { registerSettings } from "./routes/settings.js";
 import { registerCloud } from "./routes/cloud.js";
@@ -68,11 +70,15 @@ import { registerAudiobookListen } from "./routes/audiobook-listen.js"; // [audi
 import { registerAudiobookBeds } from "./routes/audiobook-beds.js"; // [audiobooks:soundscape]
 import { registerAudiobookExport } from "./routes/audiobook-export.js"; // [audiobooks:export]
 import { registerAudiobookVoice } from "./routes/audiobook-voice.js"; // [audiobooks:voice]
+import { registerSimilar } from "./routes/similar.js";
 import { registerSoundExport } from "./routes/sound-export.js";
+import { registerBatch } from "./routes/batch.js";
+import { registerVariationSets } from "./routes/variation-sets.js";
 import { registerCalls } from "./routes/calls.js";
 import { registerDubs } from "./routes/dubs.js";
 import { envVar } from "./env.js";
 import { MirliService } from "./service.js";
+import { WyomingServer } from "./wyoming/server.js";
 
 declare module "fastify" {
   interface FastifyInstance {
@@ -268,11 +274,16 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
     },
   });
 
+  // Speech for Home Assistant, on its own port and off by default.
+  const wyoming = new WyomingServer(svc);
+  svc.onSettings.push(() => wyoming.sync());
+  app.get("/api/wyoming", async () => wyoming.status());
+
   registerAuth(app, guard);
   // After auth: refuse what this server has turned off (see capabilities.ts).
   registerCapabilityGuards(app, () => svc.capabilities);
   // MIRLI_IDLE_EXIT_MINUTES: exit when nobody has used it for that long.
-  registerIdleExit(app, { busy: () => svc.jobs.busy || sessions.size > 0 });
+  registerIdleExit(app, { busy: () => svc.jobs.busy || sessions.size > 0, usedAt: () => wyoming.usedAt });
   // Before the routes that are sockets.
   registerSockets(app);
   registerModels(app, svc);
@@ -293,7 +304,10 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
   registerElevenLabsSocket(app, svc);
   registerSounds(app, svc);
   registerStemMix(app, svc);
+  registerSimilar(app, svc);
   registerSoundExport(app, svc);
+  registerVariationSets(app, svc);
+  registerBatch(app, svc);
   registerVoices(app, svc);
   // Singing is pulled from releases until it is ready: the
   // trainer API and text to vocals (sing.ts) only exist with MIRLI_SING=1.
@@ -307,6 +321,7 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
   registerSessions(app, svc);
   registerHistory(app, svc);
   registerStories(app, svc);
+  registerStoryVideo(app, svc);
   registerSettings(app, svc);
   registerCloud(app);
   registerProfiles(app, svc);
@@ -409,6 +424,7 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
   }, 30_000);
   idle.unref();
   let stopTrashPurge: (() => void) | null = null;
+  let stopVideoSweep: (() => void) | null = null;
 
   app.addHook("onReady", async () => {
     // Before anything asks whether a model is downloaded: weights installed
@@ -422,16 +438,25 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
     // Delete what has been in the trash past its time, now and every few
     // hours (see trash.ts).
     stopTrashPurge = startTrashPurge(svc);
+    stopVideoSweep = storyVideos(svc).startSweeping();
     console.info(
       `Mirli ${VERSION} ready — profile ${config.profile}, data dir ${config.paths.root}`,
     );
   });
+  // After Mirli has its own port, so Wyoming can never take it.
+  app.addHook("onListen", async () => {
+    const address = app.server.address();
+    if (address && typeof address === "object") wyoming.ownPort = address.port;
+    await wyoming.sync();
+  });
   app.addHook("onClose", async () => {
     clearInterval(idle);
     stopTrashPurge?.();
+    stopVideoSweep?.();
     // MCP sessions first: their transports hold open streams, and a tool call
     // still in flight should end before the service it calls is torn down.
     await mcpEndpoint.close();
+    await wyoming.close();
     await svc.close();
   });
 

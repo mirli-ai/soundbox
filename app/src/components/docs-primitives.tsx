@@ -20,6 +20,8 @@
  */
 
 import { useState, type ReactNode } from "react";
+import { useText } from "@/i18n/app";
+import { agentsText } from "@/i18n/en/app/agents";
 import { CheckIcon, CopyIcon } from "@/lib/icons";
 
 import { Button } from "@/components/ui/button";
@@ -42,6 +44,7 @@ export function CopyButton({
   className?: string;
   children?: ReactNode;
 }) {
+  const t = useText(agentsText);
   const [copied, setCopied] = useState(false);
   return (
     <Button
@@ -70,7 +73,7 @@ export function CopyButton({
       )}
       {children}
       <span className="sr-only" role="status">
-        {copied ? "Copied" : ""}
+        {copied ? t.copied : ""}
       </span>
     </Button>
   );

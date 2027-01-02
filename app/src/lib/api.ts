@@ -48,6 +48,8 @@ export interface Capabilities {
   skills_install: boolean;
   logs: boolean;
   setup_wizard: boolean;
+  /** Open a Wyoming port. Absent from a server older than this flag. */
+  wyoming?: boolean;
   /** Which path is in force: models on this computer ("full"), or only
    *  models that run elsewhere ("simple"). See Settings → Setup. */
   setup: SetupMode;
@@ -73,6 +75,7 @@ export const DESKTOP_CAPABILITIES: Capabilities = {
   skills_install: true,
   logs: true,
   setup_wizard: true,
+  wyoming: true,
   setup: "full",
   setup_locked: false,
 };
@@ -886,6 +889,27 @@ export interface TrashList {
   items: TrashItem[];
 }
 
+/** What to take out of a speech recording. */
+export interface CleanSettings {
+  noise: boolean;
+  hum: boolean;
+  echo: boolean;
+}
+
+/** Generated music and effects are not recordings of speech. */
+export const canCleanSound = (model: Pick<Model, "category"> | undefined): boolean =>
+  model?.category !== "music" && model?.category !== "sfx";
+
+/** Whether noise can be removed here, and whether that downloads its model first. */
+export interface CleanInfo {
+  noise: {
+    installed: boolean;
+    size_bytes: number;
+    /** audio.cpp on this computer. */
+    runtime: "ready" | "missing" | "outdated";
+  };
+}
+
 export type MasterCharacter = "warm" | "balanced" | "bright";
 export type MasterLoudness = "low" | "medium" | "high";
 export interface MasterSettings {
@@ -1250,6 +1274,9 @@ export interface Story {
    *  story has no clips to guess from. Stories written before the split fall
    *  back to whatever `studio` guessed, server-side. */
   builder: StoryBuilder;
+  /** An audiobook chapter, whose music follows the book's own settings. Only
+   *  on a story read by itself. */
+  is_chapter?: boolean;
   /** Every clip's placement, for drawing the arrangement as a thumbnail. Only
    *  the list fills this in: a story you have opened has the real timeline
    *  beside it. Capped server-side, so a very long story previews its
@@ -1351,6 +1378,20 @@ export interface StoryTrack {
    *  an agent's change over MCP reaches the studio; heard on the timeline,
    *  not in the export mixdown. */
   devices: DeviceSpec[];
+  /** Turned down under speech, or null. */
+  duck: TrackDuck | null;
+  /** Whether tracks with `duck` go down under this one. Null: when its clips
+   *  are written lines or recordings. */
+  speech: boolean | null;
+}
+
+export interface TrackDuck {
+  /** How far the track drops. */
+  depth_db: number;
+  /** Pauses in the speech shorter than this keep it down. */
+  hold_ms: number;
+  /** Speech quieter than this is ignored. */
+  threshold_db: number;
 }
 
 export interface TrackPatch {
@@ -1360,6 +1401,8 @@ export interface TrackPatch {
   gain_db?: number;
   /** Replaces the whole chain; [] empties it. */
   devices?: DeviceSpec[];
+  duck?: TrackDuck | null;
+  speech?: boolean | null;
 }
 
 export interface SegmentCreate {
@@ -1436,6 +1479,8 @@ export type JobKind =
   | "segment"
   | "export"
   | "master"
+  /** Noise, hum and echo taken out of a recording. */
+  | "clean"
   /** A model self-test: one short render, timed, nothing saved. */
   | "selftest"
   /** Speech to text for a voice clip's transcript. */
@@ -1448,7 +1493,9 @@ export type JobKind =
   /** A step of a video dub: transcribe, translate or speak. */
   | "dub"
   /** Takes of a voice from a written description. */
-  | "design";
+  | "design"
+  /** One set of changes to many sounds: see lib/batch.ts. */
+  | "batch";
 /** One unsaved take of a described voice, in a "design" job's `result.takes`. */
 export interface VoiceDesignTake {
   id: string;
@@ -1590,6 +1637,7 @@ export interface Settings {
   output_format: DownloadFormat;
   normalize_lufs: number | null;
   trim_silence: boolean;
+  read_numbers: "auto" | "on" | "off";
   auto_unload_minutes: number;
   /** "auto" autodetects cuda/mps/cpu; an unavailable forced choice falls back. */
   device: "auto" | "cuda" | "mps" | "cpu";
@@ -1645,6 +1693,21 @@ export interface Settings {
   /** Absent from an older server, which only had the full setup. */
   setup?: SetupMode;
   setup_include_local?: boolean;
+  /** The Wyoming server, for Home Assistant. Absent from a server older than
+   *  these fields. */
+  wyoming_enabled?: boolean;
+  wyoming_port?: number;
+  /** Answer other devices on the network, not just this computer. */
+  wyoming_lan?: boolean;
+}
+
+/** Whether the Wyoming server is running, and where. */
+export interface WyomingStatus {
+  enabled: boolean;
+  listening: boolean;
+  /** `host:port` values to type into Home Assistant. */
+  addresses: string[];
+  error: string | null;
 }
 
 /** What the daily update check knows. See Settings → Updates. */
@@ -1672,6 +1735,7 @@ export interface SettingsPatch {
   output_format?: DownloadFormat;
   normalize_lufs?: number | null;
   trim_silence?: boolean;
+  read_numbers?: "auto" | "on" | "off";
   auto_unload_minutes?: number;
   hf_token?: string;
   /** "" goes back to huggingface.co. */
@@ -1709,6 +1773,9 @@ export interface SettingsPatch {
   auto_update?: boolean;
   setup?: SetupMode;
   setup_include_local?: boolean;
+  wyoming_enabled?: boolean;
+  wyoming_port?: number;
+  wyoming_lan?: boolean;
 }
 
 /**
@@ -2045,6 +2112,9 @@ export interface MirliApi {
   /** Non-destructive: always returns a new derived sound rather than
    *  modifying `id`'s audio in place. */
   editSound(id: string, req: SoundEditRequest): Promise<Sound>;
+  /** Clean up a speech recording into a new sound. Async: returns a job. */
+  cleanSound(id: string, settings: CleanSettings): Promise<JobRef>;
+  cleanInfo(): Promise<CleanInfo>;
   /** Master a sound into a new one. Async: returns a job. */
   masterSound(id: string, settings: MasterSettings): Promise<JobRef>;
   /** Reveal the sound's WAV on disk in the OS file manager. Local-only, like
@@ -2132,7 +2202,23 @@ export interface MirliApi {
   insertTrack(storyId: string, trackIndex: number, patch: TrackPatch): Promise<StoryTrack>;
   deleteTrack(storyId: string, trackIndex: number): Promise<{ removed_clips: number }>;
   /** Mix the whole timeline down to one sound. Async: returns a job. */
-  exportStory(storyId: string, mastering?: MasterSettings | null): Promise<JobRef>;
+  /** `file` writes it out in that format too: the job's `result.file`. */
+  exportStory(storyId: string, mastering?: MasterSettings | null, file?: string): Promise<JobRef>;
+  getStoryPicture(storyId: string): Promise<StoryPicture>;
+  /** Put a video behind a story, replacing the one there. */
+  attachVideo(storyId: string, file: File, onProgress?: (fraction: number) => void): Promise<StoryPicture>;
+  detachVideo(storyId: string): Promise<void>;
+  /** Put back a video that was removed or replaced. */
+  restoreVideo(storyId: string, videoId: string): Promise<StoryPicture>;
+  /** The video's own sound, decoded here: a WAV starting at the picture's
+   *  0:00, or null when there is nothing to decode. */
+  addVideoSound(storyId: string, videoId: string, wav: Blob | null): Promise<StoryPicture>;
+  addMarker(storyId: string, marker: { id?: string; at_s: number; name?: string }): Promise<StoryMarker>;
+  addMarkers(storyId: string, markers: { id?: string; at_s: number; name?: string }[]): Promise<StoryMarker[]>;
+  updateMarker(storyId: string, markerId: string, patch: { at_s?: number; name?: string }): Promise<StoryMarker>;
+  deleteMarker(storyId: string, markerId: string): Promise<void>;
+  deleteMarkers(storyId: string, markerIds: string[]): Promise<void>;
+  exportVideo(storyId: string, req: VideoExportRequest): Promise<JobRef>;
   /** The story's spoken lines as a caption file's text, timed to its export. */
   storyCaptions(
     storyId: string,
@@ -2225,6 +2311,7 @@ export interface MirliApi {
   /** What this server lets its user do. See `Capabilities`. */
   getCapabilities(): Promise<Capabilities>;
   updateSettings(patch: SettingsPatch): Promise<Settings>;
+  getWyomingStatus(): Promise<WyomingStatus>;
   getUpdateStatus(): Promise<UpdateStatus>;
   /** Ask now, whatever the once-a-day throttle says. A no-op when the check is off. */
   checkForUpdate(): Promise<UpdateStatus>;
@@ -2302,6 +2389,66 @@ export interface AuthStatus {
 /** Fired on `window` when any request comes back 401: the session cookie has
  *  expired, or the token was changed. The sign-in gate listens for it. */
 export const AUTH_REQUIRED_EVENT = "soundbox:auth-required";
+
+/* ----------------------------------------------------------- story video */
+
+/** The video a story is scored to. Story time is video time. */
+export interface StoryVideo {
+  id: string;
+  story_id: string;
+  name: string;
+  url: string;
+  mime: string;
+  size_bytes: number;
+  duration_s: number;
+  width: number;
+  height: number;
+  fps: number | null;
+  codec: string | null;
+  /** The video's own sound: none, waiting for a studio to decode it, or on
+   *  its lane as `audio_sound_id`. */
+  audio: "none" | "pending" | "ready";
+  audio_sound_id: string | null;
+  created_at: string;
+}
+
+/** The most markers a story can have. */
+export const MAX_MARKERS = 500;
+
+export interface StoryMarker {
+  id: string;
+  story_id: string;
+  at_s: number;
+  name: string;
+}
+
+export interface StoryPicture {
+  video: StoryVideo | null;
+  markers: StoryMarker[];
+}
+
+export interface VideoExportRequest {
+  mastering?: MasterSettings | null;
+  /** Mixes the sound of this part only; the studio cuts the picture. */
+  region?: { from_s: number; to_s: number } | null;
+  /** Export although the video's own sound is not on the timeline yet. */
+  without_original?: boolean;
+}
+
+/** A video export job's `result.export`. Null for a region nobody hears. */
+export interface VideoExport {
+  id: string;
+  kind: "video" | "mix";
+  url: string;
+  file_name: string;
+  size_bytes: number;
+  duration_s: number;
+  path: string;
+}
+
+/** The server's limits, checked here before an upload starts. */
+export const MAX_VIDEO_BYTES = 2 * 1024 ** 3;
+export const MAX_VIDEO_S = 15 * 60;
 
 /* ------------------------------------------------------------- transport */
 
@@ -2391,6 +2538,49 @@ function qs(query: object | undefined): string {
   return s ? `?${s}` : "";
 }
 
+const storyPath = (storyId: string, rest: string): string =>
+  `/api/stories/${encodeURIComponent(storyId)}/${rest}`;
+
+/** `fetch` can't report upload progress, and a video is the one body big
+ *  enough to need it. */
+function uploadVideo(
+  storyId: string,
+  file: File,
+  onProgress?: (fraction: number) => void,
+): Promise<StoryPicture> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", storyPath(storyId, `video${qs({ name: file.name })}`));
+    xhr.setRequestHeader("X-Soundbox", "1");
+    xhr.setRequestHeader("Accept", "application/json");
+    // Windows gives an MKV or a MOV no type at all.
+    xhr.setRequestHeader("Content-Type", file.type.startsWith("video/") ? file.type : "video/mp4");
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable && e.total > 0) onProgress?.(e.loaded / e.total);
+    };
+    xhr.onerror = () =>
+      reject(new ApiError("Could not reach the Mirli backend. Is the server running?", 0));
+    xhr.onload = () => {
+      if (xhr.status === 401) window.dispatchEvent(new Event(AUTH_REQUIRED_EVENT));
+      let body: unknown = null;
+      try {
+        body = JSON.parse(xhr.responseText);
+      } catch {
+        /* non-JSON error body */
+      }
+      if (xhr.status >= 200 && xhr.status < 300 && body) {
+        resolve(body as StoryPicture);
+        return;
+      }
+      const detail = (body as { detail?: unknown } | null)?.detail;
+      reject(
+        new ApiError(typeof detail === "string" ? detail : `${xhr.status} ${xhr.statusText}`, xhr.status),
+      );
+    };
+    xhr.send(file);
+  });
+}
+
 /* ------------------------------------------------------------ http impl */
 
 const POLL_INTERVAL_MS = 750;
@@ -2456,7 +2646,7 @@ export const httpApi: MirliApi = {
   /**
    * SSE first; on any EventSource error we tear it down and fall back to
    * polling `GET /api/jobs/{id}` every 750ms until the job reaches a terminal
-   * status.
+   * status. `onError` means that the server has no such job.
    */
   subscribeJob(id, onJob, onError) {
     let closed = false;
@@ -2483,7 +2673,10 @@ export const httpApi: MirliApi = {
           onJob(job);
           if (terminal(job)) stop();
         } catch (err) {
-          onError?.(err as Error);
+          // Out of reach for a moment is not over: ask again. A server that has
+          // restarted answers, and no longer knows the job.
+          if (closed || !(err instanceof ApiError) || err.status !== 404) return;
+          onError?.(err);
           stop();
         }
       };
@@ -2536,6 +2729,14 @@ export const httpApi: MirliApi = {
       method: "POST",
       body: JSON.stringify(req),
     }),
+
+  cleanSound: (id, settings) =>
+    request<JobRef>(`/api/sounds/${encodeURIComponent(id)}/clean`, {
+      method: "POST",
+      body: JSON.stringify(settings),
+    }),
+
+  cleanInfo: () => request<CleanInfo>("/api/clean"),
 
   masterSound: (id, settings) =>
     request<JobRef>(`/api/sounds/${encodeURIComponent(id)}/master`, {
@@ -2741,10 +2942,41 @@ export const httpApi: MirliApi = {
       { method: "DELETE" },
     ),
 
-  exportStory: (storyId, mastering = null) =>
+  getStoryPicture: (storyId) => request<StoryPicture>(storyPath(storyId, "video")),
+  attachVideo: (storyId, file, onProgress) => uploadVideo(storyId, file, onProgress),
+  detachVideo: (storyId) => request<void>(storyPath(storyId, "video"), { method: "DELETE" }),
+  restoreVideo: (storyId, videoId) =>
+    request<StoryPicture>(storyPath(storyId, `video/${encodeURIComponent(videoId)}/restore`), { method: "POST" }),
+  addVideoSound: (storyId, videoId, wav) =>
+    request<StoryPicture>(
+      storyPath(storyId, `video/${encodeURIComponent(videoId)}/audio${wav ? "" : "?none=1"}`),
+      wav ? { method: "POST", body: wav, headers: { "Content-Type": "audio/wav" } } : { method: "POST" },
+    ),
+  addMarker: (storyId, marker) =>
+    request<StoryMarker>(storyPath(storyId, "markers"), { method: "POST", body: JSON.stringify(marker) }),
+  addMarkers: async (storyId, markers) =>
+    (
+      await request<{ markers: StoryMarker[] }>(storyPath(storyId, "markers"), {
+        method: "POST",
+        body: JSON.stringify({ markers }),
+      })
+    ).markers,
+  updateMarker: (storyId, markerId, patch) =>
+    request<StoryMarker>(storyPath(storyId, `markers/${encodeURIComponent(markerId)}`), {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    }),
+  deleteMarkers: (storyId, ids) =>
+    request<void>(storyPath(storyId, "markers/delete"), { method: "POST", body: JSON.stringify({ ids }) }),
+  deleteMarker: (storyId, markerId) =>
+    request<void>(storyPath(storyId, `markers/${encodeURIComponent(markerId)}`), { method: "DELETE" }),
+  exportVideo: (storyId, req) =>
+    request<JobRef>(storyPath(storyId, "video/export"), { method: "POST", body: JSON.stringify(req) }),
+
+  exportStory: (storyId, mastering = null, file) =>
     request<JobRef>(`/api/stories/${encodeURIComponent(storyId)}/export`, {
       method: "POST",
-      body: JSON.stringify({ mastering }),
+      body: JSON.stringify({ mastering, file }),
     }),
 
   storyCaptions: async (storyId, options) =>
@@ -2912,6 +3144,8 @@ export const httpApi: MirliApi = {
       method: "PATCH",
       body: JSON.stringify(patch),
     }),
+
+  getWyomingStatus: () => request<WyomingStatus>("/api/wyoming"),
 
   getUpdateStatus: () => request<UpdateStatus>("/api/update"),
 

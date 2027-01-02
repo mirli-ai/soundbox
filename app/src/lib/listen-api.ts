@@ -3,6 +3,10 @@
  * Under `VITE_MOCK=1` the same interface is served by `listen-mock.ts`.
  */
 
+import { count, getText } from "@/i18n/app";
+import { listenText } from "@/i18n/en/app/listen";
+import { fmt } from "@/i18n/format";
+
 import { IS_MOCK, request } from "./api";
 import { mockListenApi } from "./listen-mock";
 import type {
@@ -70,9 +74,11 @@ export function formatLength(seconds: number): string {
   const s = Math.max(0, Math.round(seconds));
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
-  if (h > 0) return `${h} hr${h === 1 ? "" : "s"}${m ? ` ${m} min${m === 1 ? "" : "s"}` : ""}`;
-  if (m > 0) return `${m} min${m === 1 ? "" : "s"}`;
-  return `${s} sec${s === 1 ? "" : "s"}`;
+  const t = getText(listenText).length;
+  if (h > 0 && m > 0) return fmt(t.hoursMinutes, { hours: count(t.hours, h), minutes: count(t.minutes, m) });
+  if (h > 0) return count(t.hours, h);
+  if (m > 0) return count(t.minutes, m);
+  return count(t.seconds, s);
 }
 
 /** "10h 9m" / "42m" / "35s": the compact card length. */
@@ -80,9 +86,10 @@ export function formatShort(seconds: number): string {
   const s = Math.max(0, Math.round(seconds));
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
-  if (h > 0) return `${h}h ${m}m`;
-  if (m > 0) return `${m}m`;
-  return `${s}s`;
+  const t = getText(listenText).short;
+  if (h > 0) return fmt(t.hours, { h, m });
+  if (m > 0) return fmt(t.minutes, { m });
+  return fmt(t.seconds, { s });
 }
 
 /** h:mm:ss / m:ss for player clocks. */

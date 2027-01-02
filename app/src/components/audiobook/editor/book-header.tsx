@@ -43,6 +43,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
+import { count, useText } from "@/i18n/app";
+import { audiobookEditorText } from "@/i18n/en/app/audiobook-editor";
+import { sharedText } from "@/i18n/en/app/shared";
+import { fmt } from "@/i18n/format";
 import { bookProgress, type BookDetail, type BookPatch } from "@/lib/audiobook-api";
 import { useUpdateBook, useUploadCover } from "@/lib/audiobook-queries";
 import type { PacingSettings } from "@/lib/audiobook-types";
@@ -54,12 +58,12 @@ import { runTour } from "@/tours/run";
 import { NO_VOICE, useTts, voiceOptions } from "./use-tts";
 import { VersionsDialog } from "./versions-dialog";
 
-const PACING_FIELDS: { key: keyof PacingSettings; label: string; hint: string; max: number }[] = [
-  { key: "paragraph_gap_s", label: "Between paragraphs", hint: "Silence after each paragraph.", max: 5 },
-  { key: "heading_gap_s", label: "After a heading", hint: "Extra pause after a chapter title.", max: 10 },
-  { key: "head_room_tone_s", label: "Room tone at start", hint: "ACX asks for 0.5–1 s.", max: 5 },
-  { key: "tail_room_tone_s", label: "Room tone at end", hint: "ACX asks for 1–5 s.", max: 10 },
-  { key: "scene_break_s", label: "Scene break", hint: "Pause at a scene break (* * *) on import.", max: 30 },
+const PACING_FIELDS: { key: keyof PacingSettings; max: number }[] = [
+  { key: "paragraph_gap_s", max: 5 },
+  { key: "heading_gap_s", max: 10 },
+  { key: "head_room_tone_s", max: 5 },
+  { key: "tail_room_tone_s", max: 10 },
+  { key: "scene_break_s", max: 30 },
 ];
 
 function DetailsDialog({
@@ -71,10 +75,12 @@ function DetailsDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const t = useText(audiobookEditorText).details;
+  const shared = useText(sharedText);
   const update = useUpdateBook(book.id);
   const [draft, setDraft] = useState<BookPatch>({});
   const value = <K extends keyof BookPatch>(k: K) => (k in draft ? draft[k] : book[k as keyof BookDetail]);
-  const text = (k: keyof BookPatch, label: string, opts: { area?: boolean; placeholder?: string } = {}) => {
+  const text = (k: keyof typeof t.fields, opts: { area?: boolean; placeholder?: string } = {}) => {
     const v = value(k);
     const str = Array.isArray(v) ? v.join(", ") : v == null ? "" : String(v);
     const set = (s: string) =>
@@ -90,7 +96,7 @@ function DetailsDialog({
     return (
       <div className={cn("space-y-1.5", opts.area && "col-span-2")}>
         <Label htmlFor={`book-${k}`} className="text-xs">
-          {label}
+          {t.fields[k]}
         </Label>
         {opts.area ? (
           <Textarea id={`book-${k}`} value={str} rows={4} onChange={(e) => set(e.target.value)} />
@@ -110,26 +116,26 @@ function DetailsDialog({
     >
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Book details</DialogTitle>
-          <DialogDescription>Used in credits, file metadata and the listening shelf.</DialogDescription>
+          <DialogTitle>{t.title}</DialogTitle>
+          <DialogDescription>{t.about}</DialogDescription>
         </DialogHeader>
         <div className="grid max-h-[60vh] grid-cols-2 gap-3 overflow-y-auto pr-1">
-          {text("title", "Title")}
-          {text("subtitle", "Subtitle")}
-          {text("author", "Author")}
-          {text("narrator", "Narrated by")}
-          {text("series", "Series")}
-          {text("series_index", "Number in series")}
-          {text("genres", "Genres", { placeholder: "Mystery, Coastal" })}
-          {text("language", "Language", { placeholder: "en" })}
-          {text("publisher", "Publisher")}
-          {text("publication_date", "Published", { placeholder: "2026-11-20" })}
-          {text("isbn", "ISBN")}
-          {text("description", "Description", { area: true })}
+          {text("title")}
+          {text("subtitle")}
+          {text("author")}
+          {text("narrator")}
+          {text("series")}
+          {text("series_index")}
+          {text("genres", { placeholder: t.genresExample })}
+          {text("language", { placeholder: "en" })}
+          {text("publisher")}
+          {text("publication_date", { placeholder: "2026-11-20" })}
+          {text("isbn")}
+          {text("description", { area: true })}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
+            {shared.cancel}
           </Button>
           <Button
             disabled={Object.keys(draft).length === 0 || update.isPending || draft.title === ""}
@@ -142,7 +148,7 @@ function DetailsDialog({
               })
             }
           >
-            Save
+            {shared.save}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -162,6 +168,8 @@ function BookHeaderView({
   /** A version was restored. */
   onRestored: () => void;
 }) {
+  const all = useText(audiobookEditorText);
+  const t = all.header;
   const update = useUpdateBook(book.id);
   const cover = useUploadCover(book.id);
   const tts = useTts();
@@ -180,8 +188,8 @@ function BookHeaderView({
         type="button"
         className="group relative w-9 shrink-0"
         onClick={() => file.current?.click()}
-        aria-label="Change cover"
-        title="Change cover"
+        aria-label={t.changeCover}
+        title={t.changeCover}
       >
         <BookCover book={book} size="sm" />
         <span className="bg-background/70 absolute inset-0 hidden items-center justify-center rounded-md group-hover:flex">
@@ -203,22 +211,22 @@ function BookHeaderView({
         <InlineEdit
           as="h1"
           value={book.title}
-          label="Title"
+          label={t.title}
           onCommit={(title) => update.mutateAsync({ title })}
           className="font-heading truncate text-lg leading-tight font-semibold"
         />
         <p className="text-muted-foreground flex min-w-0 items-baseline truncate text-xs">
           <InlineEdit
             value={book.author ?? ""}
-            label="Author"
-            placeholder="Add author"
+            label={t.author}
+            placeholder={t.addAuthor}
             allowEmpty
             onCommit={(author) => update.mutateAsync({ author: author || null })}
             className="min-w-0 shrink truncate"
           />
           <span className="shrink-0 whitespace-pre">
-            {" "}· {book.stats.chapters} chapters · {pct}% voiced
-            {book.stats.stale ? ` · ${book.stats.stale} stale` : ""}
+            {" "}· {count(t.chapters, book.stats.chapters)} · {fmt(t.voiced, { percent: pct })}
+            {book.stats.stale ? ` · ${count(t.stale, book.stats.stale)}` : ""}
             {book.stats.duration_s > 0 ? ` · ${formatDuration(book.stats.duration_s)}` : ""}
           </span>
         </p>
@@ -233,34 +241,34 @@ function BookHeaderView({
               size="sm"
               variant="ghost"
               className="max-w-64"
-              title="Narrator, cast and pacing for the whole book"
+              title={t.voicesHint}
               data-tour="ab-voices"
             >
               <MicIcon />
               <span className="truncate">
-                {narrator?.name ?? (settings.narrator_voice_id ? "Voice not installed" : "No narrator")} · {settings.cast_mode === "multi" ? "multi cast" : "single cast"}
+                {narrator?.name ?? (settings.narrator_voice_id ? t.voiceNotInstalled : t.noNarrator)} · {settings.cast_mode === "multi" ? t.multiCast : t.singleCast}
               </span>
             </Button>
           </PopoverTrigger>
           <PopoverContent align="end" className="w-80 space-y-4 p-4">
             <div className="space-y-1.5">
-              <p className="text-muted-foreground text-xs">Narrator</p>
+              <p className="text-muted-foreground text-xs">{all.narrator}</p>
               {/* The model comes with the voice: a voice reads on the model it was made on. */}
               <VoiceCombobox
                 voices={tts.allVoices}
-                aria-label="Narrator voice"
+                aria-label={t.narratorVoice}
                 value={settings.narrator_voice_id ?? NO_VOICE}
                 onChange={(v) => setSettings({ narrator_voice_id: v === NO_VOICE ? null : v })}
-                searchPlaceholder="Search voices and models"
+                searchPlaceholder={t.searchVoices}
                 options={voiceOptions(tts.allVoices, tts.allModels, {
-                  none: "No narrator voice",
+                  none: t.noNarratorVoice,
                   current: settings.narrator_voice_id,
                 })}
               />
             </div>
             <div className="space-y-1.5">
-              <p className="text-muted-foreground text-xs">Cast</p>
-              <div className="bg-muted grid grid-cols-2 rounded-md p-0.5" role="radiogroup" aria-label="Cast">
+              <p className="text-muted-foreground text-xs">{t.cast}</p>
+              <div className="bg-muted grid grid-cols-2 rounded-md p-0.5" role="radiogroup" aria-label={t.cast}>
                 {(["single", "multi"] as const).map((mode) => (
                   <button
                     key={mode}
@@ -273,20 +281,20 @@ function BookHeaderView({
                       settings.cast_mode === mode ? "bg-card text-foreground" : "text-muted-foreground hover:text-foreground",
                     )}
                   >
-                    {mode === "single" ? "Single" : "Multi"}
+                    {mode === "single" ? t.single : t.multi}
                   </button>
                 ))}
               </div>
               <p className="text-muted-foreground text-xs">
-                {settings.cast_mode === "single" ? "The narrator reads everything." : "Each character reads in their own voice."}
+                {settings.cast_mode === "single" ? t.singleHint : t.multiHint}
               </p>
             </div>
             <div className="border-border/60 space-y-2 border-t pt-4">
-              <p className="text-muted-foreground text-xs">Pacing, in seconds</p>
+              <p className="text-muted-foreground text-xs">{t.pacing}</p>
               {PACING_FIELDS.map((f) => (
                 <div key={f.key} className="grid grid-cols-[1fr_4.5rem] items-center gap-3">
-                  <Label htmlFor={`pace-${f.key}`} className="text-sm font-normal" title={f.hint}>
-                    {f.label}
+                  <Label htmlFor={`pace-${f.key}`} className="text-sm font-normal" title={t.pacingFields[f.key].hint}>
+                    {t.pacingFields[f.key].label}
                   </Label>
                   <Input
                     id={`pace-${f.key}`}
@@ -311,42 +319,42 @@ function BookHeaderView({
         <Button
           size="icon-sm"
           variant={findOpen ? "secondary" : "ghost"}
-          aria-label="Find and replace"
+          aria-label={t.find}
           aria-pressed={findOpen}
-          title="Find and replace (Ctrl+F)"
+          title={t.findHint}
           onClick={onToggleFind}
         >
           <SearchIcon />
         </Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button size="icon-sm" variant="ghost" aria-label="More for this book" title="More">
+            <Button size="icon-sm" variant="ghost" aria-label={t.moreForBook} title={all.more}>
               <MoreHorizontalIcon />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem onSelect={() => setDetails(true)}>
               <InfoIcon />
-              Book details
+              {t.bookDetails}
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setVersions(true)}>
               <HistoryIcon />
-              Versions
+              {t.versions}
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => file.current?.click()}>
               <ImageIcon />
-              Change cover
+              {t.changeCover}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={() => void runTour(audiobookEditorTour)}>
               <SparklesIcon />
-              Take the tour
+              {t.tour}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
         <Button size="sm" variant="outline" onClick={() => setExporting(true)} data-tour="ab-export">
           <DownloadIcon />
-          Export
+          {t.export}
         </Button>
         <RenderBar bookId={book.id} />
       </div>

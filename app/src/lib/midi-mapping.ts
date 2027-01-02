@@ -25,6 +25,9 @@
 import { useCallback, useEffect, useState } from "react";
 
 import type { MidiMessage } from "@/hooks/use-midi-input";
+import { getText } from "@/i18n/app";
+import { midiText } from "@/i18n/en/app/midi";
+import { fmt } from "@/i18n/format";
 
 /* --------------------------------------------------------------- targets */
 
@@ -58,35 +61,29 @@ export interface MidiTarget {
   hint: string;
 }
 
+function target(id: MidiTargetId, kind: MidiTargetKind): MidiTarget {
+  return {
+    id,
+    kind,
+    get label() { return getText(midiText).targets[id].label; },
+    get hint() { return getText(midiText).targets[id].hint; },
+  };
+}
+
 /** In the order they are shown. Performance controls first: those are the
  *  ones worth reaching for without looking away from the keys. */
 export const MIDI_TARGETS: MidiTarget[] = [
-  {
-    id: "sustain",
-    label: "Sustain",
-    kind: "hold",
-    hint: "Hold notes after the key is released, like a piano pedal",
-  },
-  { id: "record", label: "Record", kind: "trigger", hint: "Start or stop the take" },
-  { id: "preview", label: "Preview", kind: "trigger", hint: "Play the take back" },
-  { id: "clear", label: "Clear", kind: "trigger", hint: "Throw the take away" },
-  { id: "quantise", label: "Quantise", kind: "trigger", hint: "Snap the take to the grid" },
-  { id: "octaveDown", label: "Octave −", kind: "trigger", hint: "Shift the on-screen keyboard down" },
-  { id: "octaveUp", label: "Octave +", kind: "trigger", hint: "Shift the on-screen keyboard up" },
-  { id: "placeDry", label: "Place dry", kind: "trigger", hint: "Put the take on a lane as it is" },
-  {
-    id: "generate",
-    label: "Generate instrument",
-    kind: "trigger",
-    hint: "Place the take and cover it with the model",
-  },
-  {
-    id: "strength",
-    label: "Cover strength",
-    kind: "range",
-    hint: "How closely the cover follows the take",
-  },
-  { id: "bpm", label: "Roll tempo", kind: "range", hint: "The piano roll's grid, 20-240 BPM" },
+  target("sustain", "hold"),
+  target("record", "trigger"),
+  target("preview", "trigger"),
+  target("clear", "trigger"),
+  target("quantise", "trigger"),
+  target("octaveDown", "trigger"),
+  target("octaveUp", "trigger"),
+  target("placeDry", "trigger"),
+  target("generate", "trigger"),
+  target("strength", "range"),
+  target("bpm", "range"),
 ];
 
 export const MIDI_TARGET_BY_ID: Record<MidiTargetId, MidiTarget> = Object.fromEntries(
@@ -131,14 +128,18 @@ export function bindingMatches(binding: MidiBinding, message: MidiMessage): bool
 }
 
 export function bindingLabel(binding: MidiBinding): string {
-  const channel = "channel" in binding && binding.channel !== null ? ` ch${binding.channel}` : "";
+  const t = getText(midiText).mapping;
   switch (binding.type) {
     case "cc":
-      return `CC ${binding.control}${channel}`;
+      return binding.channel === null
+        ? fmt(t.cc, { number: binding.control })
+        : fmt(t.ccOnChannel, { number: binding.control, channel: binding.channel });
     case "note":
-      return `Note ${binding.note}${channel}`;
+      return binding.channel === null
+        ? fmt(t.note, { number: binding.note })
+        : fmt(t.noteOnChannel, { number: binding.note, channel: binding.channel });
     case "bend":
-      return "Pitch bend";
+      return t.pitchBend;
   }
 }
 
@@ -193,7 +194,7 @@ export const MIDI_LAYOUTS: MidiLayout[] = [
   {
     id: "general",
     name: "General MIDI",
-    note: "Only the three controllers the MIDI spec actually fixes: mod wheel, volume and the damper pedal. Works on any board; leaves the pads and the rest of the knobs for Learn.",
+    get note() { return getText(midiText).layouts.generalNote; },
     map: {
       sustain: { type: "cc", control: 64, channel: null },
       strength: { type: "cc", control: 1, channel: null },
@@ -203,7 +204,7 @@ export const MIDI_LAYOUTS: MidiLayout[] = [
   {
     id: "mvave25",
     name: "M-Vave SMK-25 / 25 II",
-    note: "Pedal and mod wheel are spec. The pads assume the usual 8-pad default of notes 36-43 from the bottom left, and the knobs assume the common CC 21-24 bank — both are re-assignable in M-Vave's own editor, so check the monitor below and hit Learn on anything that does not light up.",
+    get note() { return getText(midiText).layouts.mvave25Note; },
     map: {
       sustain: { type: "cc", control: 64, channel: null },
       strength: { type: "cc", control: 21, channel: null },
@@ -221,14 +222,14 @@ export const MIDI_LAYOUTS: MidiLayout[] = [
   },
   {
     id: "pedal",
-    name: "Sustain pedal only",
-    note: "Nothing but the damper pedal, for a board whose knobs you would rather leave alone.",
+    get name() { return getText(midiText).layouts.pedal; },
+    get note() { return getText(midiText).layouts.pedalNote; },
     map: { sustain: { type: "cc", control: 64, channel: null } },
   },
   {
     id: "none",
-    name: "Nothing mapped",
-    note: "Keys and wheels only. Start here and Learn what you want.",
+    get name() { return getText(midiText).layouts.none; },
+    get note() { return getText(midiText).layouts.noneNote; },
     map: {},
   },
 ];

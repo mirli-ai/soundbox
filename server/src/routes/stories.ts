@@ -64,7 +64,7 @@ export function registerStories(app: FastifyInstance, svc: MirliService): void {
   app.get<StoryParams>("/api/stories/:story_id", async (request) => {
     const story = svc.getStory(request.params.story_id);
     if (story === null) throw new HttpError(404, "Story not found");
-    return story;
+    return { ...story, is_chapter: svc.isChapter(story.id) };
   });
 
   app.patch<StoryParams>("/api/stories/:story_id", async (request) => {
@@ -289,8 +289,8 @@ export function registerStories(app: FastifyInstance, svc: MirliService): void {
   );
 
   app.post<StoryParams>("/api/stories/:story_id/export", async (request, reply) => {
-    const { mastering } = storyExportSchema.parse(request.body ?? {});
-    const job = svc.submitStoryExport(request.params.story_id, mastering ?? null);
+    const { mastering, file } = storyExportSchema.parse(request.body ?? {});
+    const job = svc.submitStoryExport(request.params.story_id, mastering ?? null, file ?? null);
     return reply.code(202).send({ job_id: job.id });
   });
 

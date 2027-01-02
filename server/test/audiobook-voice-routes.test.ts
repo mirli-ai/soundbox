@@ -99,11 +99,12 @@ describe("audiobook voice routes", { timeout: 30_000 }, () => {
     const imp = await call({
       method: "POST",
       url: `/api/pronunciations/import?filename=d.txt`,
-      payload: "Mara = MAH-rah\n",
+      payload: `Mara = MAH-rah\n${"a".repeat(201)} = x\nOk = ${"b".repeat(501)}\n`,
       headers: { "content-type": "text/plain" },
     });
     expect(imp.statusCode).toBe(200);
     expect(imp.json().added).toBe(1);
+    expect(imp.json().warnings[0]).toMatch(/^Left out 2:/);
     expect((await json<any[]>("GET", "/api/pronunciations")).map((r) => r.term)).toEqual(["Mara"]);
   });
 

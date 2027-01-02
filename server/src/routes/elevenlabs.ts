@@ -21,6 +21,7 @@
  * otherwise. docs/API-ELEVENLABS.md lists which is which.
  */
 
+import { READ_NUMBERS, type ReadNumbers } from "../speech/prepare.js";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -362,6 +363,7 @@ const speechSchema = z.object({
   language_code: z.string().max(40).nullish(),
   voice_settings: voiceSettingsSchema.nullish(),
   seed: z.number().int().min(0).max(4_294_967_295).nullish(),
+  apply_text_normalization: z.enum(READ_NUMBERS).nullish(),
 });
 
 /** Mirli's seeds are 31-bit. A larger one is folded, so the same seed still
@@ -369,7 +371,7 @@ const speechSchema = z.object({
 export const foldSeed = (seed: number | null | undefined): number | null => (seed == null ? null : seed % 2 ** 31);
 
 /** The model's own language setting: its option name and choices. */
-function languageParam(model: ModelInfo): { name: string; choices: string[] } | null {
+export function languageParam(model: ModelInfo): { name: string; choices: string[] } | null {
   const param = model.params.find((p) => p.name === "language" || p.name === "lang");
   const choices = (param?.choices ?? []).map(String).filter((c) => c !== "auto");
   return param && choices.length ? { name: param.name, choices } : null;
@@ -386,6 +388,15 @@ export function languageOption(model: ModelInfo, code: string | null | undefined
   const regional = param.choices.filter((c) => c.toLowerCase().startsWith(`${wanted}-`));
   const choice = exact ?? (regional.length === 1 ? regional[0] : undefined);
   return choice ? { [param.name]: choice } : {};
+}
+
+/** Whether a model can speak in a saved voice, or in none. */
+export function voiceFits(model: ModelInfo, saved: Voice | undefined): boolean {
+  if (!saved) return true;
+  if (saved.kind === "builtin") return saved.model_id === model.id || model.voice_ids.includes(saved.voice_id ?? "");
+  // A clone needs a model that takes a clip, even the one it was made on: a
+  // custom endpoint's template can change afterwards.
+  return model.supports.voice_reference;
 }
 
 /** Model and voice for a request. The voice must be one the model can really
@@ -419,14 +430,7 @@ export async function chooseSpeech(svc: MirliService, voiceId: string, modelId: 
       "voice_id",
     );
   }
-  // A clone needs a model that takes a clip, even the one it was made on: a
-  // custom endpoint's template can change afterwards.
-  const spoken =
-    !saved ||
-    (saved.kind === "builtin"
-      ? saved.model_id === model.id || model.voice_ids.includes(saved.voice_id ?? "")
-      : model.supports.voice_reference);
-  if (!spoken) {
+  if (saved && !voiceFits(model, saved)) {
     throw new ElevenLabsHttpError(
       400,
       `${saved.name} can't be read on ${model.name}.` +
@@ -437,6 +441,11 @@ export async function chooseSpeech(svc: MirliService, voiceId: string, modelId: 
   }
   return choice;
 }
+
+/** "auto" is what their SDK sends for "no preference", so the setting decides:
+ *  someone who turned it off here keeps it off. */
+export const normalizationOf = (mode: ReadNumbers | null | undefined): ReadNumbers | null =>
+  mode === "on" || mode === "off" ? mode : null;
 
 function registerSpeech(app: FastifyInstance, svc: MirliService): void {
   const prepare = async (request: FastifyRequest, reply: FastifyReply, formats: Map<string, OutputFormat>) => {
@@ -452,6 +461,7 @@ function registerSpeech(app: FastifyInstance, svc: MirliService): void {
         ...languageOption(choice.model, body.language_code),
       },
       seed: foldSeed(body.seed),
+      readNumbers: normalizationOf(body.apply_text_normalization),
       keep: false,
       client: CLIENT,
     };
@@ -696,7 +706,7 @@ function voiceEntry(
  * models' own, and the default voice. Each id appears once. A metered model's
  * own voices are left out because such a model is used only when named.
  */
-async function listVoices(svc: MirliService): Promise<ListedVoice[]> {
+export async function listVoices(svc: MirliService): Promise<ListedVoice[]> {
   const ready = (await svc.listModels()).filter((m) => m.task === "tts" && READY.has(m.status) && !m.metered);
   const saved = svc.listVoices();
   const out = saved.map((v) => voiceEntry(v.id, v.name, v.model_id ? [v.model_id] : [], v.attributes, v));
