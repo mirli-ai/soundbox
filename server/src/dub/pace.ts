@@ -28,6 +28,8 @@ export interface History {
 const KEPT = 12;
 /** A part this many times bigger than any seen isn't guessed at: what a short one took is mostly getting started. */
 const REACH = 3;
+/** A first part over sooner than this was mostly loading the model, and says nothing about the ones after it. */
+const LOADING_S = 30;
 
 export function readHistory(path: string): History {
   try {
@@ -100,7 +102,8 @@ export class Pace {
     const own = this.own.get(step) ?? [];
     const seen = this.history.steps[step];
     if (first) return guess(seen?.first ?? [], units) ?? this.expect(step, units, false);
-    return guess(own.slice(1), units) ?? guess(seen?.rest ?? [], units) ?? guess(own, units) ?? guess(seen?.first ?? [], units);
+    const long = (parts: readonly Part[] = []) => parts.filter(([, seconds]) => seconds >= LOADING_S);
+    return guess(own.slice(1), units) ?? guess(seen?.rest ?? [], units) ?? guess(long(own), units) ?? guess(long(seen?.first), units);
   }
 
   /** Seconds left, or null. */

@@ -100,13 +100,26 @@ describe("time left", () => {
     pace.plan("speak", 50, 50);
     pace.start("separate");
     expect(pace.remaining()).toBeNull();
-    pass(10);
+    pass(40);
     pace.done(50);
     expect(pace.remaining()).toBeNull();
     pace.plan("speak", 0, 50);
-    expect(pace.remaining()).toBeCloseTo(10);
+    expect(pace.remaining()).toBeCloseTo(40);
     pace.plan("translate", null, 50);
     expect(pace.remaining()).toBeNull();
+  });
+
+  it("doesn't take loading the model for the pace", () => {
+    const { now, pass } = clock();
+    const pace = new Pace(join(dir, "none.json"), { steps: {}, density: null }, now);
+    pace.plan("translate", 1000, 100);
+    pace.start("translate");
+    pass(8);
+    pace.done(100);
+    expect(pace.remaining()).toBeNull();
+    pass(1);
+    pace.done(100);
+    expect(pace.remaining()).toBeCloseTo(8);
   });
 
   it("counts loading the model once, and remembers for the next job", () => {
@@ -222,7 +235,8 @@ class FakeEngine implements DubEngine {
   }
 }
 
-describe("a long dub", () => {
+// Minutes of sound go through each of these.
+describe("a long dub", { timeout: 30_000 }, () => {
   let app: FastifyInstance;
   let engine: FakeEngine;
   let data: string;

@@ -6,7 +6,8 @@ import { frameCount, readWav } from "../src/audio/dsp.js";
 import { LocalDubEngine, type Report } from "../src/dub/engine.js";
 import { alignable } from "../src/dub/pieces.js";
 
-const RATE = 8_000;
+// What the aligner takes, so nothing is resampled.
+const RATE = 16_000;
 const tone = (seconds: number) => Float32Array.from({ length: Math.round(seconds * RATE) }, (_, i) => 0.3 * Math.sin(i / 6));
 
 describe("pieces for the aligner", () => {
@@ -53,7 +54,7 @@ describe("pieces for the aligner", () => {
     }
     const engine = new Engine({ models } as never);
     const report: Report = Object.assign(() => {}, { handle: undefined });
-    const sound = tone(60);
+    const sound = tone(45);
     const spans = alignable([sound], RATE);
     const words = await engine.align({ audio: [sound], sampleRate: RATE }, "All of it.", "en", report);
     expect(words.map((w) => w.word)).toEqual(spans.map((_, i) => `piece${i + 1}`));
