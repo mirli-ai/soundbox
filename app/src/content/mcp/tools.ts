@@ -549,7 +549,9 @@ export const MCP_TOOLS: McpToolDoc[] = [
     group: "stories",
     args: [
       { name: "story_id", type: "string", required: true },
-      { name: "markers", type: "object[]", required: true, note: "`at_s`, and optionally `name`." },
+      { name: "markers", type: "object[]", note: "`at_s`, and optionally `name`." },
+      { name: "at_cuts", type: "boolean", note: "Mark every cut in the story's video." },
+      { name: "sensitivity", type: "number", note: "With `at_cuts`, 0 to 100. Default 50." },
     ],
   },
   {

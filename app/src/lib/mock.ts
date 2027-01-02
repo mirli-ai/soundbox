@@ -4109,12 +4109,20 @@ export const mockApi: MirliApi = {
     return { ...marker };
   },
 
+  async addMarkers(storyId, list): Promise<StoryMarker[]> {
+    return await Promise.all(list.map((marker) => this.addMarker(storyId, marker)));
+  },
+
   async updateMarker(storyId, markerId, patch): Promise<StoryMarker> {
     await wait(40);
     const marker = markers.find((m) => m.story_id === storyId && m.id === markerId);
     if (!marker) throw new ApiError("Marker not found", 404);
     Object.assign(marker, patch);
     return { ...marker };
+  },
+
+  async deleteMarkers(storyId, ids) {
+    await Promise.all(ids.map((id) => this.deleteMarker(storyId, id)));
   },
 
   async deleteMarker(storyId, markerId) {

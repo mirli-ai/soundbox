@@ -37,6 +37,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const DISK_RESERVE_BYTES = 512 * 1024 * 1024;
 export const MAX_MARKERS = 500;
 export const MAX_FRAMES = 12;
+/** Reading every frame of 15 minutes of video. */
+const SCAN_TIMEOUT_MS = 10 * 60_000;
 /** The highest lane the segment schema allows. */
 const MAX_LANE = 16;
 
@@ -337,6 +339,8 @@ export class StoryVideoService {
     this.requireStory(storyId);
     const existing = this.store.markers(storyId);
     if (existing.length + markers.length > MAX_MARKERS) throw new ModelError(`A story can have up to ${MAX_MARKERS} markers.`);
+    const given = markers.flatMap((m) => m.id ?? []);
+    if (new Set(given).size < given.length) throw new ModelError("Two markers have the same id.");
     const ids = new Set(existing.map((m) => m.id));
     let n = existing.length;
     const added = markers.map((m) => ({
@@ -355,10 +359,38 @@ export class StoryVideoService {
     return marker;
   }
 
-  removeMarker(storyId: string, markerId: string): boolean {
-    const gone = this.store.removeMarker(storyId, markerId);
+  /** True when any of them was there to remove. */
+  removeMarkers(storyId: string, markerIds: string[]): boolean {
+    const gone = this.store.removeMarkers(storyId, markerIds) > 0;
     if (gone) this.svc.stories.changed(storyId);
     return gone;
+  }
+
+  /**
+   * Put a marker on every cut in the picture. The studio reads the frames, so
+   * it has to be open. Cuts that already have a marker are left alone.
+   */
+  async markCuts(storyId: string, sensitivity = 50): Promise<StoryMarker[]> {
+    this.requireStory(storyId);
+    const row = this.store.current(storyId);
+    if (row === null) throw new ModelError("This story has no video.");
+    let reply: unknown;
+    try {
+      reply = await this.svc.stories.ask(storyId, "cuts", { video_id: row.id, sensitivity }, SCAN_TIMEOUT_MS);
+    } catch (exc) {
+      if (exc instanceof StudioNotOpenError) throw new ModelError("Finding cuts needs the story open in the studio.");
+      throw exc;
+    }
+    if (this.store.current(storyId)?.id !== row.id) throw new ModelError("The video changed meanwhile. Try again.");
+    const near = 0.5 / (row.fps ?? 25);
+    const marked = this.store.markers(storyId);
+    const cuts = (Array.isArray(reply) ? reply : []).filter(
+      (at): at is number =>
+        typeof at === "number" && at >= 0 && at <= row.duration_s && !marked.some((m) => Math.abs(m.at_s - at) <= near),
+    );
+    if (cuts.length === 0) return [];
+    const first = Math.max(0, ...marked.map((m) => Number(/^Cut (\d+)$/.exec(m.name)?.[1] ?? 0))) + 1;
+    return this.addMarkers(storyId, cuts.map((at, i) => ({ at_s: Math.round(at * 1000) / 1000, name: `Cut ${first + i}` })));
   }
 
   /* ---------------------------------------------------------------- frames */

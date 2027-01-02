@@ -2191,8 +2191,10 @@ export interface MirliApi {
    *  0:00, or null when there is nothing to decode. */
   addVideoSound(storyId: string, videoId: string, wav: Blob | null): Promise<StoryPicture>;
   addMarker(storyId: string, marker: { id?: string; at_s: number; name?: string }): Promise<StoryMarker>;
+  addMarkers(storyId: string, markers: { id?: string; at_s: number; name?: string }[]): Promise<StoryMarker[]>;
   updateMarker(storyId: string, markerId: string, patch: { at_s?: number; name?: string }): Promise<StoryMarker>;
   deleteMarker(storyId: string, markerId: string): Promise<void>;
+  deleteMarkers(storyId: string, markerIds: string[]): Promise<void>;
   exportVideo(storyId: string, req: VideoExportRequest): Promise<JobRef>;
   /** The story's spoken lines as a caption file's text, timed to its export. */
   storyCaptions(
@@ -2386,6 +2388,9 @@ export interface StoryVideo {
   audio_sound_id: string | null;
   created_at: string;
 }
+
+/** The most markers a story can have. */
+export const MAX_MARKERS = 500;
 
 export interface StoryMarker {
   id: string;
@@ -2923,11 +2928,20 @@ export const httpApi: MirliApi = {
     ),
   addMarker: (storyId, marker) =>
     request<StoryMarker>(storyPath(storyId, "markers"), { method: "POST", body: JSON.stringify(marker) }),
+  addMarkers: async (storyId, markers) =>
+    (
+      await request<{ markers: StoryMarker[] }>(storyPath(storyId, "markers"), {
+        method: "POST",
+        body: JSON.stringify({ markers }),
+      })
+    ).markers,
   updateMarker: (storyId, markerId, patch) =>
     request<StoryMarker>(storyPath(storyId, `markers/${encodeURIComponent(markerId)}`), {
       method: "PATCH",
       body: JSON.stringify(patch),
     }),
+  deleteMarkers: (storyId, ids) =>
+    request<void>(storyPath(storyId, "markers/delete"), { method: "POST", body: JSON.stringify({ ids }) }),
   deleteMarker: (storyId, markerId) =>
     request<void>(storyPath(storyId, `markers/${encodeURIComponent(markerId)}`), { method: "DELETE" }),
   exportVideo: (storyId, req) =>
