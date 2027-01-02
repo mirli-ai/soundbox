@@ -381,7 +381,7 @@ export const shellText = area("shell", {
     },
     music: {
       label: "Music & SFX",
-      hint: "Describe a track or an effect, then arrange the takes.",
+      hint: "Describe a track or an effect, then arrange the results.",
     },
   },
 
@@ -454,7 +454,7 @@ export const shellText = area("shell", {
       sfx: { name: "Sound Effects", blurb: "Effects, foley and ambience from a prompt" },
       speech: { name: "Text to Speech", blurb: "Text read in any voice" },
       "script-builder": { name: "Script Builder", blurb: "Cast a script and lay it on a timeline" },
-      "music-builder": { name: "Music Builder", blurb: "Arrange takes, stems and effects on a timeline" },
+      "music-builder": { name: "Music Builder", blurb: "Arrange sounds, stems and effects on a timeline" },
       "clone-voice": { name: "Clone a Voice", blurb: "A new voice from a short recording" },
       audiobooks: { name: "Audiobooks", blurb: "A manuscript narrated chapter by chapter" },
       "convert-vocals": { name: "Convert Vocals", blurb: "A vocal re-sung in another voice" },

@@ -92,7 +92,7 @@ const consoleDesk: TranslationOf<typeof consoleText> = {
     roll: "随机生成新种子",
     rollHint: "随机生成新种子并锁定",
     lock: "锁定",
-    lockHint: "锁定：每个版本使用相同的种子。未锁定：每次生成使用新的种子。",
+    lockHint: "锁定：每次生成使用相同的种子。未锁定：每次生成使用新的种子。",
   },
 
   controls: {

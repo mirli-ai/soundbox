@@ -266,7 +266,7 @@ function SemitoneControl({ value, onChange }: { value: number; onChange: (n: num
         <Label htmlFor="cv-semitones">Pitch</Label>
         <span className="readout text-sm tabular-nums" aria-live="polite">
           {value > 0 ? "+" : ""}
-          {value} st
+          {value} {Math.abs(value) === 1 ? "semitone" : "semitones"}
         </span>
       </div>
       <div className="flex items-center gap-2">
@@ -489,7 +489,7 @@ export function ConvertVocalsPage() {
     const shift = req.auto_octave
       ? ", octave matched"
       : req.semitones
-        ? `, ${req.semitones > 0 ? "+" : ""}${req.semitones} st`
+        ? `, ${req.semitones > 0 ? "+" : ""}${req.semitones} ${Math.abs(req.semitones) === 1 ? "semitone" : "semitones"}`
         : "";
     convert.mutate(req, {
       onSuccess: (ref) =>

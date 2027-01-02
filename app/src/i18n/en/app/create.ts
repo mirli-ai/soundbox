@@ -276,7 +276,7 @@ export const createText = area("create", {
     /** Tracks here are stems: vocals, drums, bass and so on. */
     split: "Split into tracks",
     splitHint:
-      "Runs the track through the separator before it comes back. You get the stems you pick, not the mix — the mix stays in your library behind them.",
+      "Runs the track through the separator before it comes back. You get the stems you pick, not the mix. The mix stays in your library.",
 
     hideSettings: "Hide settings",
     moreSettings: "More settings",

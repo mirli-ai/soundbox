@@ -828,7 +828,7 @@ export class MirliService {
         `${info.name} is tuned for a guidance scale of ` +
           `${g(info.defaults.cfg ?? 1.0)} and degrades into noise above ` +
           `${g(info.max_cfg)}; cfg ${g(request.cfg)} was requested. ` +
-          `Lower the CFG scale to ${g(info.max_cfg)} or less.`,
+          `Lower Guidance (cfg) to ${g(info.max_cfg)} or less.`,
       );
     }
 
@@ -4647,7 +4647,7 @@ export class MirliService {
       { raw: dsp.toChannelsFirst(converted.audio) },
     );
 
-    const shift = semitones ? ` ${semitones > 0 ? "+" : ""}${semitones} st` : "";
+    const shift = semitones ? ` ${semitones > 0 ? "+" : ""}${semitones} ${Math.abs(semitones) === 1 ? "semitone" : "semitones"}` : "";
     const origin = req.origin ?? null;
     const sound: Sound = {
       id: soundId,

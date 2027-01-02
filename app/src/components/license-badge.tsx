@@ -41,14 +41,15 @@ export function LicenseChip({
 }: {
   license: LicenseInfo;
   className?: string;
-  /** A "conditional" badge opens its conditions. Not for a badge inside a
-   *  button or a link, which can't hold another button. */
+  /** A "conditional" badge opens its conditions, when they are known: a custom
+   *  endpoint has no note and no link. Not for a badge inside a button or a
+   *  link, which can't hold another button. */
   explain?: boolean;
 }) {
   const t = useText(licenseText);
   const words = t[license.commercial];
   const tone = TONE[license.commercial];
-  if (explain && license.commercial === "conditional") {
+  if (explain && license.commercial === "conditional" && (license.note || license.url)) {
     return (
       <Popover>
         <PopoverTrigger asChild>
