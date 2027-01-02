@@ -184,7 +184,7 @@ const developers: Messages["developers"] = {
     intro: "Beim Build aus der Tabelle auf <link>der Seite zu den Umgebungsvariablen</link> gelesen.",
   },
   limits: [
-    { label: "NVIDIA-GPU", value: "CUDA. Für die verifizierten Modelle reichen ein paar GB VRAM; MiniMax Music 3 will etwa 10 GB." },
+    { label: "NVIDIA-GPU", value: "CUDA. Für die verifizierten Modelle reichen 8 GB VRAM; MiniMax Music 3 will etwa 10 GB." },
     { label: "Apple Silicon", value: "Metal, mit Installern für Apple Silicon und Intel." },
     {
       label: "AMD- oder Intel-GPU",

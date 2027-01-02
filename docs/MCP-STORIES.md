@@ -6,23 +6,23 @@ time and, once read, a sound. For the order an agent calls them in, see
 
 | Tool | Description |
 |---|---|
-| [`mirli.list_voices`](#soundboxlist_voices) | List saved voices |
-| [`mirli.design_voice`](#soundboxdesign_voice) | Make a voice from a description |
-| [`mirli.speak`](#soundboxspeak) | Read a line or a dialogue into one sound |
-| [`mirli.create_story`](#soundboxcreate_story) | Start a story |
-| [`mirli.list_stories`](#soundboxlist_stories) | List stories |
-| [`mirli.get_story`](#soundboxget_story) | Read a story |
-| [`mirli.add_lines`](#soundboxadd_lines) | Add lines, pauses or sounds |
-| [`mirli.update_line`](#soundboxupdate_line) | Edit or move a line |
-| [`mirli.speak_story`](#soundboxspeak_story) | Read every silent line |
-| [`mirli.delete_line`](#soundboxdelete_line) | Delete a line |
-| [`mirli.split_line`](#soundboxsplit_line) | Split a voiced line in two |
-| [`mirli.export_story`](#soundboxexport_story) | Mix a story to one sound |
-| [`mirli.attach_video`](#soundboxattach_video) | Put a video behind a story |
-| [`mirli.get_video_frames`](#soundboxget_video_frames) | Look at the video |
-| [`mirli.add_markers`](#soundboxadd_markers) | Mark moments on the timeline |
-| [`mirli.remove_marker`](#soundboxremove_marker) | Remove a marker |
-| [`mirli.export_video`](#soundboxexport_video) | Write the video with the story as its sound |
+| [`mirli.list_voices`](#mirlilist_voices) | List saved voices |
+| [`mirli.design_voice`](#mirlidesign_voice) | Make a voice from a description |
+| [`mirli.speak`](#mirlispeak) | Read a line or a dialogue into one sound |
+| [`mirli.create_story`](#mirlicreate_story) | Start a story |
+| [`mirli.list_stories`](#mirlilist_stories) | List stories |
+| [`mirli.get_story`](#mirliget_story) | Read a story |
+| [`mirli.add_lines`](#mirliadd_lines) | Add lines, pauses or sounds |
+| [`mirli.update_line`](#mirliupdate_line) | Edit or move a line |
+| [`mirli.speak_story`](#mirlispeak_story) | Read every silent line |
+| [`mirli.delete_line`](#mirlidelete_line) | Delete a line |
+| [`mirli.split_line`](#mirlisplit_line) | Split a voiced line in two |
+| [`mirli.export_story`](#mirliexport_story) | Mix a story to one sound |
+| [`mirli.attach_video`](#mirliattach_video) | Put a video behind a story |
+| [`mirli.get_video_frames`](#mirliget_video_frames) | Look at the video |
+| [`mirli.add_markers`](#mirliadd_markers) | Mark moments on the timeline |
+| [`mirli.remove_marker`](#mirliremove_marker) | Remove a marker |
+| [`mirli.export_video`](#mirliexport_video) | Write the video with the story as its sound |
 
 ## Shared behaviour
 
@@ -47,6 +47,10 @@ A line that falls to order 3 although its voice has a model gets an entry in the
 | `speak` | The whole read |
 
 Changing a delivery does not re-read a line.
+
+**Performance tags.** A line's `text` can hold `[pause]`, `[pause 1.5s]` and the tags in the model's
+`performance_tags` list, such as `[laugh]` or `[sigh]`. Tags the model cannot perform are taken out, never read
+aloud, and named in the result's `notes`. See [Add pauses and sounds to a line](./PERFORMANCE-TAGS.md).
 
 **Story summary.** `create_story`, `add_lines`, `speak_story`, `delete_line`, `split_line`, `remove_track` and
 `open_in_studio` return `story_id`, `title`, `lines`, `pauses`, `voiced`, `tracks` (when more than one), `duration_s`,
@@ -275,7 +279,7 @@ disk. Devices on the lanes are applied, except bypassed ones.
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `story_id` | string | Yes | The story |
-| `mastering` | object | No | `character` and `loudness`, as in [`mirli.master`](./MCP-SOUNDS.md#soundboxmaster). Masters the mix too |
+| `mastering` | object | No | `character` and `loudness`, as in [`mirli.master`](./MCP-SOUNDS.md#mirlimaster). Masters the mix too |
 | `captions` | string | No | `srt` or `vtt`: also return the spoken lines as captions, timed to the new sound |
 | `speaker_names` | boolean | No | Put speaker names in the captions. Default `true` |
 
@@ -348,7 +352,7 @@ keeps its length.
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `story_id` | string | Yes | The story |
-| `mastering` | object | No | `character` and `loudness`, as in [`mirli.master`](./MCP-SOUNDS.md#soundboxmaster) |
+| `mastering` | object | No | `character` and `loudness`, as in [`mirli.master`](./MCP-SOUNDS.md#mirlimaster) |
 | `without_original` | boolean | No | Export although the video's own sound is not on the timeline yet. Default `false` |
 
 **Result:** the file's `path`, `duration_s`, `size_bytes` and `open_in_studio`.

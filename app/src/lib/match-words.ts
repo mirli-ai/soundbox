@@ -28,6 +28,39 @@ export function startsWords(text: string, words: string[]): boolean {
   return words.every((w) => starts.some((s) => s.startsWith(w)));
 }
 
+/** `startsWords`, where a plural also finds the one word: "doors" finds Door.
+ *  The singular has to be the whole word, or "cars" would find Cartoon. */
+function namesWords(text: string, words: string[]): boolean {
+  const own = new Set(queryWords(text));
+  return words.every((w) =>
+    startsWords(text, [w]) || (w.endsWith("s") && own.has(w.slice(0, -1))) || (w.endsWith("es") && own.has(w.slice(0, -2))));
+}
+
+/**
+ * The collections a search is about. `texts` is the collection's own names,
+ * then one text per sample that starts with those names.
+ *
+ * The name has to start with one of the words, and the rest have to be there
+ * too: "heavy rain" finds Rain, but "door slam" does not find Wind for having
+ * a gust that slams a door. The end of a name is enough when nothing starts
+ * that way, so "steps" finds Footsteps, but "cat" does not find Notification.
+ * Scripts that do not put spaces between words match anywhere. With `anySample`, for when the sound list
+ * has no real match, a sample with every word is enough.
+ */
+export function matchCollections<T extends { texts: string[] }>(rows: T[], words: string[], anySample: boolean): T[] {
+  const inSample = (row: T) => row.texts.slice(1).some((text) => namesWords(text, words));
+  const named = rows.filter((row) =>
+    namesWords(row.texts[0], words) || (words.some((w) => namesWords(row.texts[0], [w])) && inSample(row)));
+  if (named.length) return named;
+  const partly = rows.filter((row) => {
+    const own = queryWords(row.texts[0]);
+    return words.every((w) => own.some((o) => (/^[a-z0-9]+$/.test(w) ? o.endsWith(w) || o.endsWith(`${w}s`) : o.includes(w))));
+  });
+  if (partly.length || !anySample) return partly;
+  const close = rows.filter(inSample);
+  return close.length ? close : rows.filter((row) => row.texts.some((text) => matchesWords(text, words)));
+}
+
 /** The words left once a section's name is taken out: "ambience rain" looks for
  *  "rain" under Ambience, and "one shot" keeps everything under One-shots. A
  *  name still being typed counts from its start, so "amb" keeps Ambience but

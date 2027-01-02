@@ -27,6 +27,7 @@ import { settingsText } from "./settings";
 import { sharedText } from "./shared";
 import { shellText } from "./shell";
 import { siteTracksText } from "./site-tracks";
+import { singingText } from "./singing";
 import { soundText } from "./sound";
 import { studioText } from "./studio";
 import { themeText } from "./theme";
@@ -59,6 +60,7 @@ export const appAreas = [
   sharedText,
   shellText,
   siteTracksText,
+  singingText,
   soundText,
   studioText,
   themeText,

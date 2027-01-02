@@ -81,7 +81,7 @@ const music: Messages["music"] = {
       hardware: {
         question: "需要什么硬件？",
         answer:
-          "Stable Audio 3.0 Small Music 需要约 2.4 GB 显存，ACE-Step 1.5 Turbo 约 3.9 GB，XL 模型约 14 GB。所有模型也都能在 CPU 上运行，只是更慢。",
+          "Stable Audio 3.0 Small Music 需要约 2.4 GB 显存，ACE-Step 1.5 Turbo 约 7.1 GB，XL 模型约 14 GB。所有模型也都能在 CPU 上运行，只是更慢。",
       },
     },
   },

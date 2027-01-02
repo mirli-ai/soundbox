@@ -181,6 +181,9 @@ export interface Model {
    *  `model_params.json`. Empty is a real answer: it means the words and the
    *  voice are the only controls this model has. */
   params: ModelParam[];
+  /** The tags a line for this model can hold: "pause", "laugh", "whisper".
+   *  Absent on an older server. */
+  performance_tags?: string[];
   /** Which surface drives this model:
    *
    *    "gen" — prompt → audio; the Generate composer.

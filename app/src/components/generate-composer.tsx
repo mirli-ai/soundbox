@@ -25,11 +25,9 @@
  */
 
 import { BrowserLoadButton, BrowserModelPicker, needsBrowserLoad } from "@/components/model-shared";
-import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUpIcon,
-  ArrowUpRightIcon,
   ClockIcon,
   CpuIcon,
   DicesIcon,
@@ -67,12 +65,15 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 
 import { ModelStatusPill } from "@/components/model-status";
 import { LicenseChip } from "@/components/license-badge";
+import { SpeechTagMenu, UnsupportedTags } from "@/components/speech-tag-menu";
+import { unsupportedTags } from "@/lib/speech-tags";
 import { VoiceAvatar } from "@/components/voice-avatar";
 import { VoiceFilterBar } from "@/components/voice-filters";
 import { matchesFacets, type AttributeFilter } from "@/lib/voice-attributes";
 import { PHASE_LABEL } from "@/components/pending-sound-row";
 import { formatDuration } from "@/lib/format";
 import type { Job, Model, Project, Voice } from "@/lib/api";
+import { BlockerNote } from "@/components/blocker-note";
 import type { ComposerBlocker } from "@/lib/composer-blocker";
 import { NOT_READY } from "@/lib/model-ready";
 import { canLoop } from "@/lib/loops";
@@ -169,17 +170,23 @@ interface ComposerProps {
    * the Generate page use.
    */
   panel?: boolean;
+  /** Part of a page with its own keys, such as the studio: it doesn't take the
+   *  focus, and Ctrl+Enter isn't offered. */
+  embedded?: boolean;
+  /** The button's word, where a take does more than land in the library. */
+  submitLabel?: string;
   onCancel: () => void;
   /** Estimated wall time for this request, or null when we genuinely do not
    *  know. Never guessed — see `estimateDurationS` in the Generate route. */
   estimateS: number | null;
   estimateNote: string | null;
   /** For the project picker — same list `app-sidebar.tsx` shows. */
-  projects: Project[] | undefined;
+  projects?: Project[];
   /** The project the current session is filed in (or will be, once it
    *  exists), or null for "no project". */
-  projectId: string | null;
-  onChangeProject: (id: string | null) => void;
+  projectId?: string | null;
+  /** Omit to hide the picker, where a take already has a place to go. */
+  onChangeProject?: (id: string | null) => void;
   /** Saved voices this model can actually be driven with — already filtered
    *  by the session hook, since the builtin/clone rule is a backend constraint
    *  rather than a presentation choice. Empty for a non-tts model. */
@@ -212,6 +219,8 @@ interface ComposerProps {
 
 export function GenerateComposer({
   panel = false,
+  embedded = false,
+  submitLabel,
   settings,
   onChange,
   models,
@@ -225,7 +234,7 @@ export function GenerateComposer({
   estimateS,
   estimateNote,
   projects,
-  projectId,
+  projectId = null,
   onChangeProject,
   voices,
   voiceId,
@@ -242,6 +251,7 @@ export function GenerateComposer({
 
   /** A read, not a generation. Drives the wording and which pills exist. */
   const isTts = model?.task === "tts";
+  const promptRef = useRef<HTMLTextAreaElement>(null);
   const isSynth = model?.id === "mirli-synth-fx";
   const stableAudio = isSynth ? models?.find(m => m.id === "webgpu-stable-audio-open-small") : undefined;
 
@@ -309,7 +319,7 @@ export function GenerateComposer({
    *  the button and the row above it never disagree about what is going on.
    *  The button keeps a fixed width so none of these changes shifts the
    *  pills beside it. */
-  const verb = isTts ? t.speak : t.generate;
+  const verb = submitLabel ?? (isTts ? t.speak : t.generate);
   const stageLabel = (() => {
     if (!running) return verb;
     if (!job) return t.queued;
@@ -425,7 +435,7 @@ export function GenerateComposer({
     <div
       className={cn(
         panel
-          ? "relative flex min-h-full flex-col gap-3"
+          ? cn("relative flex flex-col gap-3", embedded ? "flex-1" : "min-h-full")
           : "bg-card ring-foreground/10 relative rounded-2xl p-2 shadow-lg ring-1 focus-within:ring-ring/40 transition-shadow",
       )}
     >
@@ -460,6 +470,7 @@ export function GenerateComposer({
       <div className={cn("relative", panel && "bg-field ring-border focus-within:ring-ring/40 rounded-lg ring-1")}>
         <Textarea
           id="prompt"
+          ref={promptRef}
           value={settings.prompt}
           onChange={(e) => onChange({ prompt: e.target.value })}
           placeholder={
@@ -470,14 +481,21 @@ export function GenerateComposer({
                 : t.promptPlaceholder
           }
           rows={2}
-          autoFocus
-          aria-describedby={isSynth ? "synth-scope composer-hint" : "composer-hint"}
+          autoFocus={!embedded}
+          aria-describedby={[isSynth && "synth-scope", !embedded && "composer-hint"].filter(Boolean).join(" ") || undefined}
           className={cn(
             "max-h-44 min-h-[3.25rem] resize-none overflow-y-auto border-transparent bg-transparent px-2.5 pt-10 pb-2 text-base leading-relaxed shadow-none placeholder:text-muted-foreground focus-visible:border-transparent focus-visible:ring-0 dark:bg-transparent",
             enhance.enabled && !isTts && "pr-16",
+            isTts && "pr-10",
             panel && "min-h-44 max-h-80",
           )}
         />
+        {isTts && !model?.browser_bytes && (
+          <UnsupportedTags
+            tags={unsupportedTags(settings.prompt, model?.performance_tags, model?.family)}
+            className="px-2.5 pb-1.5"
+          />
+        )}
 
         {/* --------------------------------------------- model / voice */}
         {/* Pinned to the textarea's own top-left corner — whatever this slot
@@ -599,6 +617,16 @@ export function GenerateComposer({
         )}
         </div>
 
+        {isTts && !model?.browser_bytes && (
+          <SpeechTagMenu
+            area={promptRef}
+            value={settings.prompt}
+            onInsert={(prompt) => onChange({ prompt })}
+            supported={model?.performance_tags}
+            className="absolute top-2 right-2"
+          />
+        )}
+
         {/* ---------------------------------------------------- enhance */}
         {/* A script to speak isn't a description to rewrite, so this is
             hidden entirely for a tts model — same rule Duration/Variations
@@ -705,21 +733,7 @@ export function GenerateComposer({
           says something is wrong and nothing about what. Hidden while a job
           runs, when the stage label already has the floor. */}
       {blocker && !running && !(needsBrowserLoad(model) && model.status !== "error") && (
-        <p
-          role="status"
-          className="text-muted-foreground mx-1 mt-0.5 mb-1 flex flex-wrap items-center gap-x-1.5 text-xs leading-relaxed"
-        >
-          <span>{blocker.sentence}</span>
-          {blocker.link && (
-            <Link
-              to={blocker.link.to}
-              className="text-foreground inline-flex items-center gap-0.5 font-medium underline underline-offset-4"
-            >
-              {blocker.link.label}
-              <ArrowUpRightIcon className="size-3" aria-hidden="true" />
-            </Link>
-          )}
-        </p>
+        <BlockerNote blocker={blocker} className="mx-1 mt-0.5 mb-1" />
       )}
 
       {/* ---------------------------------------------------------- controls */}
@@ -737,7 +751,7 @@ export function GenerateComposer({
           )}
         >
         {/* ------------------------------------------------------ project */}
-        {(() => {
+        {onChangeProject && (() => {
           const project = projects?.find((p) => p.id === projectId);
           const label = project ? project.name : t.noProject;
           return (
@@ -1188,7 +1202,10 @@ export function GenerateComposer({
         <div
           className={cn(
             panel
-              ? "bg-background sticky bottom-0 z-10 mt-auto flex items-center gap-2 pt-2 pb-3 [&>button:last-child]:h-10 [&>button:last-child]:flex-1 [&>button:last-child]:justify-center [&>button:last-child]:text-sm"
+              ? cn(
+                  "sticky bottom-0 z-10 mt-auto flex items-center gap-2 pt-2 pb-3 [&>button:last-child]:h-10 [&>button:last-child]:flex-1 [&>button:last-child]:justify-center [&>button:last-child]:text-sm",
+                  embedded ? "bg-card" : "bg-background",
+                )
               : "flex shrink-0 items-center gap-2 pl-1",
           )}
         >
@@ -1337,11 +1354,13 @@ export function GenerateComposer({
         </div>
       )}
 
-      <p id="composer-hint" className="sr-only">
-        {isTts
-          ? t.speakHint
-          : t.generateHint}
-      </p>
+      {!embedded && (
+        <p id="composer-hint" className="sr-only">
+          {isTts
+            ? t.speakHint
+            : t.generateHint}
+        </p>
+      )}
     </div>
   );
 }

@@ -642,7 +642,7 @@ const models: Model[] = [
     // invisible in a mock build for no reason but staleness.
     supports: { negative_prompt: false, seed: true, steps: true, cfg: true, lyrics: true, text: false, voice_reference: false, extend: true, cover: true, repaint: true },
     defaults: { duration_s: 10, steps: 8, cfg: 1.0 },
-    vram_estimate_mb: 4000,
+    vram_estimate_mb: 7300,
     max_cfg: 3.0,
     extras: ["audio-cpp"],
     // Installed in the fixture: it is the only model that can extend, cover
@@ -657,6 +657,7 @@ const models: Model[] = [
     id: "audiocpp-chatterbox",
     family: "chatterbox",
     name: "Chatterbox (audio.cpp)",
+    performance_tags: ["pause"],
     vendor: "Resemble AI",
     description:
       "Voice cloning from a reference clip. Its `exaggeration` knob is the one control here that measurably changes how a line is read.",
@@ -707,6 +708,7 @@ const models: Model[] = [
     id: "audiocpp-voxcpm2",
     family: "voxcpm2",
     name: "VoxCPM2 (audio.cpp)",
+    performance_tags: ["pause"],
     vendor: "OpenBMB",
     description: "Clones from a clip, and designs a voice from a written description.",
     license: {

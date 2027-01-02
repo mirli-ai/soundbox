@@ -14,6 +14,14 @@ import { fakeSpeech, harness, SR, type Harness } from "./audiobook-voice-helpers
 const LINE = "The fox ran home through the long grass, and the hens all watched it go.";
 
 describe("qcClip", () => {
+  it("passes a silent line only when nothing in it was to be heard", () => {
+    const failed = (text: string, family: string, seconds = 2) => qcClip([new Float32Array(SR * seconds)], SR, text, { family }).failed;
+    expect(failed("[pause 2s]", "chatterbox_turbo")).toEqual([]);
+    expect(failed("[laugh]", "kokoro_tts", 0.1)).toEqual([]);
+    expect(failed("[laugh]", "chatterbox_turbo")).toContain("silence");
+    expect(failed("[pause 2s] Hello there.", "kokoro_tts")).toContain("silence");
+  });
+
   it("passes ordinary speech", () => {
     const r = qcClip([fakeSpeech(LINE)], SR, LINE);
     expect(r.failed).toEqual([]);
@@ -146,6 +154,15 @@ describe("RenderService", { timeout: 30_000 }, () => {
     // Core was told what each take was voiced from (unpronounced text).
     expect(h.book.voiced.map((v) => v.text)).toContain("Tamsin climbed aboard.");
     expect(h.book.events.some((e) => e.event.type === "render")).toBe(true);
+  });
+
+  it("learns no reading speed from takes with no words", () => {
+    const takes = voiceStores(h.svc.db).takes;
+    const segment_id = paras()[1]!.id;
+    for (const [i, spoken_text] of ["[pause 2s]", "[laugh]", "[pause 1s]", "Ten chars.", "Ten chars."].entries()) {
+      takes.record({ segment_id, sound_id: `s${i}`, spoken_text, voice_id: null, model_id: "m", request_options: {}, seed: null, gen_ms: 500, audio_s: 1 });
+    }
+    expect(takes.realTimeFactors().get("m")).toEqual({ rtf: 0.5, chars_per_s: 10, samples: 2 });
   });
 
   it("skips voiced paragraphs unless overwrite is set", async () => {

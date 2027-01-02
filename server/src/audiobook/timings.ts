@@ -10,6 +10,7 @@
  */
 
 import { roundMs } from "../captions.js";
+import { stripTags } from "../speech/tags.js";
 import type { ParagraphTiming } from "./types.js";
 
 /** The fields of a paragraph (core's `Paragraph`) that timing needs. */
@@ -32,7 +33,7 @@ export function paragraphTimings(paragraphs: TimedParagraph[], offsetS = 0, file
       segment_id: p.id,
       start_s: roundMs(Math.max(0, p.start_s + offsetS)),
       end_s: roundMs(Math.max(0, p.start_s + (p.duration_s ?? 0) + offsetS)),
-      text: p.text.trim(),
+      text: stripTags(p.text).trim(),
       character_id: p.character_id,
     }))
     .sort((a, b) => a.start_s - b.start_s);

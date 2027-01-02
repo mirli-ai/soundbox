@@ -35,6 +35,45 @@ export const timelineText = area("timeline", {
     undoOthersFirst: "Undo the edits after it first (Ctrl+Z).",
   },
 
+  /** The story's video: its panel, and adding or removing it. */
+  video: {
+    none: "No video",
+    formats: "MP4, MOV, WebM or MKV, up to 15 minutes",
+    choose: "Choose a video",
+    replace: "Replace",
+    replaceVideo: "Replace the video",
+    remove: "Remove",
+    removeVideo: "Remove the video",
+    /** Before a progress bar, while the file uploads. */
+    adding: "Adding video",
+    /** While the video's own sound is taken out of the file. */
+    readingSound: "Reading sound",
+    playOrStop: "Play or stop",
+    cannotPlay: "This browser can't play this video",
+    cannotPlayFile: "This browser can't play that video. Try an H.264 MP4.",
+    tooBig: "Videos can be up to 2 GB.",
+    addFailed: "Could not add the video",
+    removeFailed: "Could not remove the video",
+    restoreFailed: "Could not put the video back",
+    soundFailed: "Could not read the video's sound",
+    cannotReadSound: "This browser can't read the video's sound.",
+  },
+
+  videoExport: {
+    startFailed: "Could not start the export",
+    exported: "Video exported",
+    failed: "Could not export the video",
+    /** Over a progress bar. */
+    encoding: "Encoding video",
+    download: "Download",
+    dismiss: "Dismiss",
+    /** The mix: the story's tracks as one sound. */
+    mixFailed: "The mix could not be read.",
+    cannotRead: "This browser can't read the video.",
+    cannotWrite: "This browser can't write video.",
+    cannotExport: "This video's picture can't be exported here.",
+  },
+
   /** The device rack: the audio effects on one track, in order (a "chain"). */
   rack: {
     title: "Devices",

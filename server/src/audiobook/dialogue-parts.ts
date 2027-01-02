@@ -27,6 +27,7 @@
  */
 
 import { splitDialogue } from "../llm/characters.js";
+import { aroundTags, MASKED } from "../speech/tags.js";
 
 /** One piece of a paragraph, spoken by one voice on one model. */
 export interface SpokenPart {
@@ -95,28 +96,47 @@ function joinSpeech(a: string, b: string): string {
  * punctuation. Bare speech tags are dropped and the quotes either side joined
  * unless `keepTags` is set; a paragraph that was only quotes and tags comes
  * back as quote pieces alone, so the character never reads "said X".
+ *
+ * A performance tag with no words of its own goes with the piece after it:
+ * `[whisper] "Come in," she said.` is a whispered quote.
  */
 export function dialogueParts(text: string, opts: { keepTags?: boolean } = {}): DialoguePiece[] | null {
+  const parts = aroundTags(text, (masked) => partsOf(masked, opts) ?? [], (p) => p.text, (p, t) => ({ ...p, text: t }));
+  return parts.length ? parts : null;
+}
+
+/** `text` with each performance tag as `aroundTags` masks it. */
+function partsOf(text: string, opts: { keepTags?: boolean }): DialoguePiece[] | null {
   const raw = splitDialogue(text);
   if (!raw.some((p) => p.quote) || !raw.some((p) => !p.quote)) return null;
   const out: DialoguePiece[] = [];
   let dropped = false;
   let joinNext = false;
+  /** Performance tags waiting for words to go with. */
+  let held = "";
   for (const p of raw) {
-    const t = p.quote ? p.text.replace(OPEN, "").replace(CLOSE, "").trim() : p.text.replace(LEADING_GLUE, "").trim();
+    let t = p.quote ? p.text.replace(OPEN, "").replace(CLOSE, "").trim() : p.text.replace(LEADING_GLUE, "").trim();
     // A narration piece of punctuation only (a lone "." after a quote) adds nothing to read.
-    if (!/[\p{L}\p{N}]/u.test(t)) continue;
-    if (!p.quote && !opts.keepTags && isBareTag(t)) {
+    const marks = (t.match(MASKED) ?? []).join(" ");
+    if (!/[\p{L}\p{N}]/u.test(t)) {
+      if (marks) held = `${held}${marks} `;
+      continue;
+    }
+    if (!p.quote && !opts.keepTags && isBareTag(marks ? t.replace(MASKED, "").replace(/\s+/g, " ") : t)) {
+      if (marks) held = `${held}${marks} `;
       dropped = true;
       joinNext = true;
       continue;
     }
+    t = held + t;
+    held = "";
     const prev = out[out.length - 1];
     // The quotes either side of a dropped tag are one speech: one piece, one take.
     if (p.quote && joinNext && prev?.quote) prev.text = joinSpeech(prev.text, t);
     else out.push({ text: t, quote: p.quote });
     joinNext = false;
   }
+  if (held && out.length) out[out.length - 1]!.text += ` ${held.trim()}`;
   if (!out.some((p) => p.quote)) return null;
   // Only quotes left: nothing to split, unless a tag was taken out of them.
   if (!out.some((p) => !p.quote)) return dropped ? out : null;

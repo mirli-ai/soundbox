@@ -214,7 +214,7 @@ export default {
   },
   /** `LIMITS` in content.ts. */
   limits: [
-    { label: "NVIDIA GPU", value: "CUDA. A few GB of VRAM covers the verified models; MiniMax Music 3 wants about 10 GB." },
+    { label: "NVIDIA GPU", value: "CUDA. 8 GB of VRAM covers the verified models; MiniMax Music 3 wants about 10 GB." },
     { label: "Apple silicon", value: "Metal, with installers for Apple silicon and Intel." },
     {
       label: "AMD or Intel GPU",
