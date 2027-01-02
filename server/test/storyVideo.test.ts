@@ -459,7 +459,7 @@ describe("agent tools", () => {
 
     if (attached.video.audio === "pending") {
       await expect(call("mirli.export_video", { story_id: id })).rejects.toThrow("sound isn't on the timeline");
-      await addSound(id, attached.video.id);
+      expect((await addSound(id, storyVideos(svc).picture(id).video!.id)).statusCode).toBe(201);
     }
     const made = data(await call("mirli.export_video", { story_id: id }));
     expect(made.path).toContain(join("exports", "videos", "Agent cut"));
