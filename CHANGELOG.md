@@ -77,6 +77,7 @@ to follow [Semantic Versioning](https://semver.org/).
 - An engine or model that isn't installed is no longer reported as a download that stopped.
 - A gated model refused by Hugging Face no longer shows the card for a download mirror.
 - The Linux `.deb` installs alongside the `nodejs` package. Both contained `/usr/bin/node`, so whichever came second failed to install. Mirli's own copy of Node is now `mirli-node`, and updating removes the old one. If you used Mirli's `node` command yourself, or forced the old package over `nodejs`, run `sudo apt install --reinstall nodejs` after updating.
+- Closing a dialog with the keyboard puts you back on the button that opened it, instead of at the top of the page. Popovers and a few unlabelled fields now have names for screen readers.
 - `/v1/audio/speech` with no voice named no longer picks a model that only clones when another speech model is ready.
 - Cancelling a job while its model loads shows it as cancelled, not failed.
 - VoxCPM2 no longer reserves about 10 GB of memory it never uses. On Windows that could run the PC out of memory and fail the read.
