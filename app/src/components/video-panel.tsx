@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { VIDEO_ACCEPT, describeVideo } from "@/hooks/use-story-video";
 import type { StoryMarker, StoryVideo } from "@/lib/api";
+import { useText } from "@/i18n/app";
+import { timelineText } from "@/i18n/en/app/timeline";
 import { FilmIcon, Loader2Icon, Trash2Icon, UploadIcon } from "@/lib/icons";
 import { followStory } from "@/lib/story-clock";
 import { cn } from "@/lib/utils";
@@ -25,6 +27,7 @@ export function ChooseVideo({
   /** An icon that replaces the video, for the panel's header. */
   compact?: boolean;
 }) {
+  const t = useText(timelineText).video;
   const input = useRef<HTMLInputElement>(null);
   return (
     <>
@@ -44,8 +47,8 @@ export function ChooseVideo({
           variant="ghost"
           size="icon-sm"
           className="text-muted-foreground"
-          aria-label="Replace the video"
-          title="Replace"
+          aria-label={t.replaceVideo}
+          title={t.replace}
           disabled={disabled}
           onClick={() => input.current?.click()}
         >
@@ -54,7 +57,7 @@ export function ChooseVideo({
       ) : (
         <Button variant="outline" size="sm" disabled={disabled} onClick={() => input.current?.click()}>
           <UploadIcon />
-          Choose a video
+          {t.choose}
         </Button>
       )}
     </>
@@ -76,6 +79,7 @@ export function VideoPanelTools({
   onRemove: () => void;
   disabled?: boolean;
 }) {
+  const t = useText(timelineText).video;
   return (
     <div className="ml-auto flex items-center">
       <FindCuts video={video} markers={markers} disabled={disabled} onAdd={onMarkCuts} />
@@ -84,8 +88,8 @@ export function VideoPanelTools({
         variant="ghost"
         size="icon-sm"
         className="text-muted-foreground"
-        aria-label="Remove the video"
-        title="Remove"
+        aria-label={t.removeVideo}
+        title={t.remove}
         disabled={disabled}
         onClick={onRemove}
       >
@@ -110,6 +114,7 @@ export function VideoPanel({
   onFile: (file: File) => void;
   onTogglePlay: () => void;
 }) {
+  const t = useText(timelineText).video;
   const [over, setOver] = useState(false);
   const locked = readOnly || uploading !== null;
 
@@ -145,17 +150,17 @@ export function VideoPanel({
           <EmptyState
             size="sm"
             icon={FilmIcon}
-            title="No video"
+            title={t.none}
             className="min-h-0 flex-1 justify-center"
             action={<ChooseVideo onFile={onFile} disabled={readOnly} />}
           >
-            MP4, MOV, WebM or MKV, up to 15 minutes
+            {t.formats}
           </EmptyState>
         )
       )}
       {uploading !== null && (
         <div className="flex shrink-0 items-center gap-2 px-1 text-xs">
-          <span className="text-muted-foreground">Adding video</span>
+          <span className="text-muted-foreground">{t.adding}</span>
           <Progress value={uploading * 100} className="flex-1 transition-[width]" />
           <span className="readout text-muted-foreground">{Math.round(uploading * 100)}%</span>
         </div>
@@ -169,7 +174,7 @@ export function VideoPanel({
           {unpacking && (
             <>
               <Loader2Icon className="size-3 animate-spin" aria-hidden="true" />
-              Reading sound
+              {t.readingSound}
             </>
           )}
         </p>
@@ -179,6 +184,7 @@ export function VideoPanel({
 }
 
 function Picture({ video, onTogglePlay }: { video: StoryVideo; onTogglePlay: () => void }) {
+  const t = useText(timelineText).video;
   const ref = useRef<HTMLVideoElement>(null);
   const [broken, setBroken] = useState(false);
   useEffect(() => (ref.current ? followStory(ref.current) : undefined), []);
@@ -186,7 +192,7 @@ function Picture({ video, onTogglePlay }: { video: StoryVideo; onTogglePlay: () 
   return (
     <button
       type="button"
-      aria-label="Play or stop"
+      aria-label={t.playOrStop}
       className="bg-muted focus-visible:ring-ring/50 relative min-h-0 flex-1 overflow-hidden rounded-lg outline-none focus-visible:ring-3"
       onClick={onTogglePlay}
     >
@@ -203,7 +209,7 @@ function Picture({ video, onTogglePlay }: { video: StoryVideo; onTogglePlay: () 
       />
       {broken && (
         <span className="text-muted-foreground absolute inset-0 flex items-center justify-center p-4 text-sm">
-          This browser can't play this video
+          {t.cannotPlay}
         </span>
       )}
     </button>

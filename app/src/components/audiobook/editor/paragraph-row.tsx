@@ -36,6 +36,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Textarea } from "@/components/ui/textarea";
+import { SpeechTagMenu, UnsupportedTags } from "@/components/speech-tag-menu";
+import type { Model } from "@/lib/api";
 import { getText, useText } from "@/i18n/app";
 import { audiobookEditorText } from "@/i18n/en/app/audiobook-editor";
 import { sharedText } from "@/i18n/en/app/shared";
@@ -43,6 +45,7 @@ import { fmt } from "@/i18n/format";
 import type { Paragraph, ParagraphStatus } from "@/lib/audiobook-api";
 import type { Character } from "@/lib/audiobook-types";
 import { formatDuration } from "@/lib/format";
+import { unsupportedTags } from "@/lib/speech-tags";
 import { cn } from "@/lib/utils";
 
 import { NARRATOR_COLOR, castColor } from "./cast-colors";
@@ -89,6 +92,8 @@ export interface RowActions {
   dragEnd: () => void;
   /** Move a paragraph up (-1) or down (1): the keyboard alternative to drag. */
   move: (id: string, by: -1 | 1) => void;
+  /** The model that reads a paragraph: it decides which tags work. */
+  reader?: (paragraph: Paragraph) => Model | undefined;
   /** Extra controls for a row, from other features (notes). */
   extra?: (paragraph: Paragraph) => React.ReactNode;
 }
@@ -137,27 +142,37 @@ function Highlighted({ text, pattern }: { text: string; pattern: RegExp | null }
  *  cancels; Alt+Enter splits at the cursor. */
 function EditBox({
   text,
+  reader,
   onDone,
   onSplit,
 }: {
   text: string;
+  reader: Model | undefined;
   onDone: (text: string | null) => void;
   onSplit: (text: string, at: number) => void;
 }) {
   const t = useText(audiobookEditorText).row;
   const [draft, setDraft] = useState(text);
   const splitting = useRef(false);
+  const area = useRef<HTMLTextAreaElement>(null);
+  /** Opening the tag menu takes the focus, and is not the end of the edit. */
+  const inMenu = useRef(false);
   return (
+    <div
+      className="relative"
+      onBlur={(e) => {
+        // Going to the tag button, or into its menu, is not leaving.
+        if (!splitting.current && !inMenu.current && !e.currentTarget.contains(e.relatedTarget)) onDone(draft);
+      }}
+    >
     <Textarea
+      ref={area}
       autoFocus
       value={draft}
       aria-label={t.text}
       aria-description={t.textHint}
       onClick={(e) => e.stopPropagation()}
       onChange={(e) => setDraft(e.target.value)}
-      onBlur={() => {
-        if (!splitting.current) onDone(draft);
-      }}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
           e.preventDefault();
@@ -171,8 +186,20 @@ function EditBox({
           onDone(draft);
         }
       }}
-      className="min-h-16 text-[0.95rem] leading-relaxed"
+      className="min-h-16 pr-9 text-[0.95rem] leading-relaxed"
     />
+      <SpeechTagMenu
+        area={area}
+        value={draft}
+        onInsert={setDraft}
+        supported={reader?.performance_tags}
+        onOpenChange={(open) => {
+          inMenu.current = open;
+        }}
+        className="absolute top-1.5 right-1.5"
+      />
+      <UnsupportedTags tags={unsupportedTags(draft, reader?.performance_tags, reader?.family)} className="mt-1" />
+    </div>
   );
 }
 
@@ -448,6 +475,7 @@ export const ParagraphRow = memo(function ParagraphRow({
         {editing ? (
           <EditBox
             text={p.text}
+            reader={actions.reader?.(p)}
             onDone={(text) => {
               if (text !== null && text !== p.text) actions.commit(p.id, text);
               actions.edit(null);

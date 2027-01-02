@@ -6,26 +6,26 @@ absolute `path` to a WAV on the server's machine, a `url` under `/files/`, and i
 
 | Tool | Description |
 |---|---|
-| [`mirli.generate`](#soundboxgenerate) | Render sounds from a text description |
-| [`mirli.separate`](#soundboxseparate) | Split a sound into stems |
-| [`mirli.master`](#soundboxmaster) | Master a song or mix |
-| [`mirli.clean_speech`](#soundboxclean_speech) | Take noise, hum and echo out of a recording |
-| [`mirli.repair_sound`](#soundboxrepair_sound) | Repair clipped peaks and clicks |
-| [`mirli.make_variants`](#mirlimake_variants) | Make variants of a sound without a model |
+| [`mirli.generate`](#mirligenerate) | Render sounds from a text description |
+| [`mirli.separate`](#mirliseparate) | Split a sound into stems |
+| [`mirli.master`](#mirlimaster) | Master a song or mix |
+| [`mirli.clean_speech`](#mirliclean_speech) | Take noise, hum and echo out of a recording |
+| [`mirli.repair_sound`](#mirlirepair_sound) | Repair clipped peaks and clicks |
+| [`mirli.make_variants`](#mirlimake_variants) | Make variations of a sound without a model |
 | [`mirli.list_variation_sets`](#mirlilist_variation_sets) | List the sets a game plays at random |
 | [`mirli.save_variation_set`](#mirlisave_variation_set) | Make or change a set |
-| [`mirli.enhance_prompt`](#soundboxenhance_prompt) | Rewrite a prompt for a sound model |
-| [`mirli.list_models`](#soundboxlist_models) | List models with licence and capabilities |
-| [`mirli.list_sounds`](#soundboxlist_sounds) | Search the library |
-| [`mirli.get_sound`](#soundboxget_sound) | Get one sound |
+| [`mirli.enhance_prompt`](#mirlienhance_prompt) | Rewrite a prompt for a sound model |
+| [`mirli.list_models`](#mirlilist_models) | List models with licence and capabilities |
+| [`mirli.list_sounds`](#mirlilist_sounds) | Search the library |
+| [`mirli.get_sound`](#mirliget_sound) | Get one sound |
 | [`mirli.find_similar_sounds`](#mirlifind_similar_sounds) | List the sounds most like one |
-| [`mirli.delete_sound`](#soundboxdelete_sound) | Move a sound to the trash |
-| [`mirli.list_export_presets`](#soundboxlist_export_presets) | List the export presets |
-| [`mirli.export_sounds`](#soundboxexport_sounds) | Write sounds to a folder in a preset's format |
+| [`mirli.delete_sound`](#mirlidelete_sound) | Move a sound to the trash |
+| [`mirli.list_export_presets`](#mirlilist_export_presets) | List the export presets |
+| [`mirli.export_sounds`](#mirliexport_sounds) | Write sounds to a folder in a preset's format |
 | [`mirli.batch_sounds`](#mirlibatch_sounds) | Repair, trim, level, convert or split many sounds |
-| [`mirli.list_trash`](#soundboxlist_trash) | List what is in the trash |
-| [`mirli.restore_from_trash`](#soundboxrestore_from_trash) | Bring a sound, session or audiobook back |
-| [`mirli.search_docs`](#soundboxsearch_docs) | Search Mirli's documentation |
+| [`mirli.list_trash`](#mirlilist_trash) | List what is in the trash |
+| [`mirli.restore_from_trash`](#mirlirestore_from_trash) | Bring a sound, session or audiobook back |
+| [`mirli.search_docs`](#mirlisearch_docs) | Search Mirli's documentation |
 
 ## Sounds
 
@@ -40,7 +40,7 @@ Renders one or more sounds from a text description, saves them to the library, a
 | `model` | string | No | Model id. Default: the loaded model, else the first installed one. A model that bills per render is used only when named |
 | `negative_prompt` | string | No | What to avoid. Ignored by models without `supports.negative_prompt` |
 | `seed` | integer | No | ≥ 0. Default random |
-| `variations` | integer | No | 1–4 takes. Default `1` |
+| `variations` | integer | No | 1–4 variations. Default `1` |
 | `loop` | boolean | No | Make a seamless loop. `duration_s` must be at least 2. Not with `edit`. The result carries `loop_points`, and so does the WAV |
 | `tags` | string[] | No | Library tags |
 | `lyrics` | string | No | Up to 4,000 characters to sing, e.g. `[verse]\nGame over`. Ignored by models without `supports.lyrics` |
@@ -140,7 +140,7 @@ sound with `parent_id` set to the original, and the quality check runs on it.
 
 ### `mirli.make_variants`
 
-Makes variants of a library sound with small random changes of pitch, level and tone. No model is used. Each is a new
+Makes variations of a library sound with small random changes of pitch, level and tone. No model is used. Each is a new
 sound with `parent_id` set to the original, and they go into a [variation set](./VARIATION-SETS.md) with it.
 
 | Argument | Type | Required | Description |
@@ -150,7 +150,7 @@ sound with `parent_id` set to the original, and they go into a [variation set](.
 | `pitch_semitones` | number | No | The most each may move, 0–12. Default 1 |
 | `volume_db` | number | No | The most each may move, 0–12. Default 2 |
 | `tone_db` | number | No | Brighter or darker above 3 kHz by up to this much, 0–12. Default 3 |
-| `seed` | integer | No | The same seed makes the same variants |
+| `seed` | integer | No | The same seed makes the same variations |
 | `set_id` | string | No | Add them to this set rather than a new one |
 
 **Result:** the `set`, the `seed`, and `variants`, each a sound with its `change`.
@@ -211,6 +211,7 @@ Lists every model, generation and otherwise, with its status and licence. Takes 
 | `gated` | Whether the download needs an access token |
 | `supports` | Booleans: `negative_prompt`, `seed`, `lyrics`, `extend`, `cover`, `repaint` |
 | `delivery` | Text-to-speech models only: each parameter's name, group, default, range or choices |
+| `performance_tags` | Text-to-speech models only: the [performance tags](./PERFORMANCE-TAGS.md) a line can hold, such as `pause` or `laugh` |
 
 `delivery` is read from audio.cpp's own parameter table. audio.cpp accepts unknown options without an error, so only
 these names have an effect. The stdio bridge returns `supports` but not `task`, `description`, `gated` or `delivery`.

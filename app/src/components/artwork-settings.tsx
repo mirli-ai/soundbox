@@ -390,7 +390,7 @@ function ImageModelRow({ spec, active }: { spec: ImageModelEntry; active: boolea
           {/* The licence is shown before the download, not after: one of these
               is non-commercial, and that is worth knowing before you build a
               release cover with it. */}
-          <LicenseChip license={spec.license} />
+          <LicenseChip explain license={spec.license} />
         </div>
         <p className="text-muted-foreground text-xs">
           {spec.description} · {sizeLabel(spec)}

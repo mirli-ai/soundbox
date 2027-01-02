@@ -76,7 +76,7 @@ export function VoiceDesignPage() {
     <FeaturePage
       path="/voices/design"
       copy={t}
-      docs="/docs/voice-lab"
+      docs="/docs/voice-lab-describe"
       links={[
         { to: "/voices", label: t.links.voices },
         { to: "/models/voxcpm2", label: "VoxCPM2" },

@@ -24,6 +24,8 @@
  * that all match.
  */
 
+import { pauseSeconds, stripTags } from "@/lib/speech-tags";
+
 // 75, not the evenly spaced 55: 55 is the beak yellow, which is reserved
 // for "sound is happening here".
 const LANE_HUES = [225, 17, 263, 75, 301, 93, 339, 131];
@@ -106,8 +108,8 @@ export function lanesFor(
  *  Speech runs about 0.4s/word; close enough to hold a place. */
 export function estimateDuration(clip: { text: string; duration_s?: number | null }): number {
   if (clip.duration_s) return clip.duration_s;
-  const words = clip.text.trim().split(/\s+/).filter(Boolean).length;
-  return Math.max(0.8, words * 0.4);
+  const words = stripTags(clip.text).trim().split(/\s+/).filter(Boolean).length;
+  return Math.max(0.8, words * 0.4 + pauseSeconds(clip.text));
 }
 
 /** Whether anything already occupies `[startS, startS + lengthS)` on a lane. */

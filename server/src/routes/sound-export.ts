@@ -17,7 +17,7 @@ import { ENGINES, engineOfPreset } from "../soundExport/engines.js";
 import { SOUND_MIME } from "../soundExport/encode.js";
 import { NoSuchPreset, presetNameSchema, presetSettingsSchema } from "../soundExport/presets.js";
 import { HttpError, strQuery } from "./helpers.js";
-import { revealInFileManager } from "./sounds.js";
+import { revealInFileManager } from "../file-manager.js";
 
 type IdParams = { Params: { id: string } };
 
@@ -137,7 +137,7 @@ export function registerSoundExport(app: FastifyInstance, svc: MirliService): vo
   app.post<IdParams>("/api/sound-exports/:id/reveal", async (request, reply) => {
     const found = findExport(svc, request.params.id);
     if (!found) throw new HttpError(404, "Export not found");
-    revealInFileManager(join(found.folder, MANIFEST_NAME));
+    await revealInFileManager(join(found.folder, MANIFEST_NAME));
     return reply.code(204).send();
   });
 }

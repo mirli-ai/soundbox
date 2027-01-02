@@ -172,7 +172,7 @@ function OpenSet({ set }: { set: VariationSet }) {
         </div>
         <AmountSlider
           label={t.randomPitch}
-          text={fmt(t.semitones, { amount: pitch })}
+          text={count(t.semitones, pitch)}
           value={pitch}
           max={6}
           step={0.5}

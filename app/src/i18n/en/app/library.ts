@@ -10,7 +10,7 @@ export const libraryText = area("library", {
     sfx: "SFX",
     music: "Music",
     voice: "Speech",
-    /** Groups of takes of one sound; see `sets`. */
+    /** Groups of variations of one sound; see `sets`. */
     sets: "Sets",
   },
 
@@ -39,6 +39,8 @@ export const libraryText = area("library", {
     /** Filter buttons above the list. */
     /** On a phone: one button that opens the filters below. */
     filters: "Filters",
+    /** For a screen reader, after "Filters". */
+    filtersOn: { one: "{count} on", other: "{count} on" } as Plural,
     tag: "Tag",
     anyTag: "Any tag",
     model: "Model",
@@ -249,7 +251,7 @@ export const libraryText = area("library", {
     notDone: "Not done",
   },
 
-  /** Variation sets: takes of one sound (six footsteps, say) that a game plays
+  /** Variation sets: variations of one sound (six footsteps, say) that a game plays
    *  at random so that it never sounds the same twice. */
   sets: {
     title: "Sets",
@@ -268,17 +270,17 @@ export const libraryText = area("library", {
     /** Under "deleted" in the Undo toast. */
     soundsStay: "Its sounds stay in the library.",
     /** Screen reader name of the list of sounds in a set. */
-    takes: "Takes",
+    takes: "Variations",
     remove: "Remove from set",
     removeFromSet: "Remove {name} from the set",
     export: "Export",
-    /** Button: play one take, as the game would. */
+    /** Button: play one variation, as the game would. */
     playNext: "Play next",
     playFailed: "That audio could not be played.",
-    /** How the next take is picked. */
+    /** How the next one is picked. */
     order: "Order",
     modes: {
-      /** Random, but never the same take twice in a row. */
+      /** Random, but never the same one twice in a row. */
       shuffle: "Random, no repeats",
       random: "Random",
       sequence: "In order",
@@ -286,16 +288,15 @@ export const libraryText = area("library", {
     randomPitch: "Random pitch",
     randomVolume: "Random volume",
     /** Window title: copies of a sound with small random changes. */
-    makeVariants: "Make variants",
-    variants: "Variants",
+    makeVariants: "Make variations",
+    variants: "Variations",
     /** Button. */
-    makeCount: { one: "Make {count} variant", other: "Make {count} variants" } as Plural,
+    makeCount: { one: "Make {count} variation", other: "Make {count} variations" } as Plural,
     pitch: "Pitch",
     volume: "Volume",
     /** Brighter or darker. */
     tone: "Tone",
-    /** st: semitones. */
-    semitones: "±{amount} st",
+    semitones: { one: "±{count} semitone", other: "±{count} semitones" } as Plural,
     decibels: "±{amount} dB",
   },
 
@@ -304,7 +305,7 @@ export const libraryText = area("library", {
     /** Checkbox on a row. */
     select: "Select {name}",
     /** Menu items. */
-    makeVariants: "Make variants…",
+    makeVariants: "Make variations…",
     addToSet: "Add to set…",
     play: "Play {name}",
     detailsFor: "Details for {name}",
@@ -336,7 +337,12 @@ export const libraryText = area("library", {
     fullPage: "Open full page",
     sharePrompt: "Share prompt with Mirli…",
     export: "Export…",
-    openInFinder: "Open in Finder",
+    /** By the file manager of the computer Mirli runs on. */
+    openInFileManager: {
+      finder: "Open in Finder",
+      explorer: "Open in File Explorer",
+      other: "Open in file manager",
+    },
     addToStory: "Add to a story",
     /** Short buttons on the row. */
     splitStems: "Split stems",

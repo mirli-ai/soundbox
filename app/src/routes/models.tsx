@@ -256,7 +256,7 @@ function ModelRowBody({ model, entry }: { model: Model; entry?: AudioCppCatalogE
         </>
       }
       vram={vram}
-      license={<LicenseChip license={model.license} />}
+      license={<LicenseChip explain license={model.license} />}
       status={<ModelStatusPill status={model.status} runtimeOutdated={model.runtime_outdated} />}
       action={<ModelPrimaryAction model={model} downloading={downloading} />}
       below={
@@ -304,7 +304,7 @@ function CatalogRowBody({ entry }: { entry: AudioCppCatalogEntry }) {
         </>
       }
       vram=""
-      license={<LicenseChip license={entry.license} />}
+      license={<LicenseChip explain license={entry.license} />}
       status={<span className="text-muted-foreground text-xs">{t.notInList}</span>}
       action={
         <EnableAction
@@ -711,11 +711,9 @@ function ModelPacks({ models, hfTokenSet }: { models: Model[]; hfTokenSet: boole
                   ))}
                 </ul>
                 <div className="mt-auto space-y-1.5">
-                  <p className="text-muted-foreground text-xs">
-                    {allHere
-                      ? t.allHere
-                      : fmt(pack.overBudget ? t.downloadSizeOverBudget : t.downloadSize, { size: pack.downloadGb })}
-                  </p>
+                  {(allHere || pack.overBudget) && (
+                    <p className="text-muted-foreground text-xs">{allHere ? t.allHere : t.overBudget}</p>
+                  )}
                   <Button
                     size="sm"
                     className="w-full"

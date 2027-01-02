@@ -80,7 +80,8 @@ full setup every flag is `true`:
   "setup_wizard": true,
   "wyoming": true,
   "setup": "full",
-  "setup_locked": false
+  "setup_locked": false,
+  "file_manager": "explorer"
 }
 ```
 
@@ -101,6 +102,7 @@ full setup every flag is `true`:
 | `sandboxed` | boolean | `true` when the server runs with `MIRLI_SANDBOXED=1` |
 | `settings_locked` | string[] | Settings that need a capability the server has turned off (a path on the host, a local engine, or a URL the server would fetch). [Update settings](./API-SETTINGS.md#update-settings) ignores them |
 | `setup` | string | `full` (models on this machine plus any from elsewhere) or `simple` (only models that run elsewhere) |
+| `file_manager` | string | What `reveal` opens on the server's machine: `finder`, `explorer` or `other` |
 | `setup_locked` | boolean | `true` when the server cannot run models itself, which makes `setup` always `simple` |
 
 The flags change with how the server runs:

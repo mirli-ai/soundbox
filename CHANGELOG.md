@@ -12,6 +12,8 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Show file** says so when the computer Mirli runs on has no file manager.
+- A video exported from the studio is saved in Mirli's `exports/videos` folder, with its location and **Show file** in the studio. On another computer, or with Mirli in Docker, it still downloads.
 - Searching the website's sound effects matches each word, so "door slam" finds door slams, and it covers the titles and prompts of the whole sound library.
 - Search results for the translated home pages show a short title in full, and the download page's title says it's free, in every language.
 - In Mirli Web, the button says **Load model** and its download size until the model is in the browser, then **Generate** or **Create**.
@@ -36,6 +38,7 @@ to follow [Semantic Versioning](https://semver.org/).
 - Describe a sound effect in the studio: the **Prompt** panel has **Music** and **SFX**, each with its own form and models.
 - Mark every cut in a studio video: **Find cuts** in the **Video** panel shows the first frame of each shot, with a sensitivity slider, and adds a marker to the ones you keep. **Find a tempo** on the **Markers** row lists the tempos whose beats come closest to your markers, in frames. Agents can pass `at_cuts` to `mirli.add_markers`.
 - **The app in Simplified Chinese.** It follows your system's language, or pick one under **Settings → Interface → Language**. Navigation, first-run setup, Settings, Models, the Library and a sound's own page are translated; the remaining pages still show in English.
+- **Pauses, laughs and sighs in a line.** Write `[pause 1s]` or `[laugh]` in Speech, a script, an audiobook or the API, or pick one from the **[ ]** menu. Pauses work with every model and the sounds with Chatterbox Turbo. A tag the model can't perform is left out, never read aloud. See [Add pauses and sounds to a line](docs/PERFORMANCE-TAGS.md).
 - **Describe a voice.** Write what a voice sounds like, hear three takes and save one as a voice you can use anywhere. Works with VoxCPM2, Qwen3 TTS VoiceDesign and the Irodori VoiceDesign models. Also `POST /api/voices/design` and `mirli.design_voice`.
 - Apps written for ElevenLabs can use Mirli by changing their base URL to `http://127.0.0.1:17494/elevenlabs`. Text to speech (whole or streamed), sound effects, speech to text, voices and models are covered, with the access token as `xi-api-key`. See [ElevenLabs-compatible endpoints](docs/API-ELEVENLABS.md).
 - **Master a song or a studio mix.** **Master…** in a sound's menu, and **Export** in the studio, offer three characters (Warm, Balanced, Bright) at three loudness levels. The master is a new sound that lists its integrated loudness, true peak (never above -1 dBTP) and loudness range, and it plays against the original at matched loudness. Also `POST /api/sounds/<SOUND_ID>/master` and `mirli.master`.
@@ -48,7 +51,8 @@ to follow [Semantic Versioning](https://semver.org/).
 - The website has a page for exporting sounds to Godot, Unity, Unreal, the web and mobile, with packs to download. The speech API page shows how to point an app written for ElevenLabs at Mirli.
 - Studio stories export captions of their spoken lines as SRT or VTT, with speaker names on or off. `mirli.export_story` takes `captions` too.
 - Download models where huggingface.co is blocked: set **Download mirror** in Settings, or `HF_ENDPOINT`. Files from a mirror are checked against checksums that ship with Mirli, and your Hugging Face token is never sent to one.
-- The create panel, the assistant chat, Voice Lab, Agents, audiobooks, Listen, Calls, the Console and the Studio's MIDI, effects and history panels are in Simplified Chinese too. **Settings > Interface** says when a language is only partly translated.
+- The create panel, the assistant chat, Voice Lab, Agents, audiobooks, Listen, Calls, the Console and the Studio's script, MIDI, effects, history and video panels are in Simplified Chinese too. **Settings > Interface** says when a language is only partly translated.
+- Pasted Chinese scripts split at 。！？, keep to the length limit, and give lines like 小红：你好。 to their speaker.
 - Mix a split track's stems on its own page: volume, mute and solo for each stem as it plays, **Save this mix**, and **Download stems** as a zip. **Open stems in Studio** carries the balance across. New stems keep the level they had in the track instead of each being evened to the same loudness.
 - Repair a clipped or clicky sound without generating it again. The Library shows **Repair** next to the quality label, and it is available as the `declip`, `declick` and `repair` edits and the `mirli.repair_sound` MCP tool.
 - **Numbers are read the way you would say them.** English prices, dates, times, years, phone numbers, fractions and units are written as words before a speech model reads them: in Speech, the studio, audiobooks, the API and MCP. **Settings > Sound & files > Numbers in speech** has Auto, On and Off. Also `read_numbers` in the API and `apply_text_normalization` on the ElevenLabs-compatible routes.
@@ -59,7 +63,7 @@ to follow [Semantic Versioning](https://semver.org/).
 
 - Make seamless loops: a **Loop** setting for sound effects, `loop` in the API and `mirli.generate`, and loop points you can set from a waveform selection. Loops repeat in the player and in studio clips, and their WAV files carry the points for game engines.
 
-- **Variation sets for games.** **Make variants…** in a sound's menu makes up to 16 copies with small random changes of pitch, volume and tone, without a model. Group them or your own takes in **Library > Sets**, hear them as a game would play them, and export the set with a random-playback file for Godot, Unity or Unreal. Also over HTTP, and as `mirli.make_variants`, `mirli.list_variation_sets` and `mirli.save_variation_set`. See [Vary a sound for a game](docs/VARIATION-SETS.md).
+- **Variation sets for games.** **Make variations…** in a sound's menu makes up to 16 copies with small random changes of pitch, volume and tone, without a model. Group them or your own sounds in **Library > Sets**, hear them as a game would play them, and export the set with a random-playback file for Godot, Unity or Unreal. Also over HTTP, and as `mirli.make_variants`, `mirli.list_variation_sets` and `mirli.save_variation_set`. See [Vary a sound for a game](docs/VARIATION-SETS.md).
 - **Select** in the library ticks several sounds to export or group at once.
 
 - Mirli Web offers optional Google Analytics for repeat visits and audio creation, with controls in Privacy.
@@ -98,19 +102,23 @@ to follow [Semantic Versioning](https://semver.org/).
 - Cancelling a read before it starts no longer leaves an empty session in the library.
 - Speech to text from ElevenLabs' Python SDK no longer fails with `entity_detection is not supported`.
 - New sounds no longer land on a muted track in the studio.
-- Searching the website's sound effects lists matching sounds first, and a collection only when its name fits the search.
+- Searching the website's sound effects lists matching sounds first, and a collection only when its name fits the search. Sounds named for what you searched come first, so "doors" opens with doors, not a stairwell.
 - When the prompt assistant can't be reached, takes too long, refuses the request or returns an error, the message says so instead of blaming Hugging Face.
 - In Mirli Web, the analytics notice is at the top of the page and no longer covers the **Load model** button.
 - Access checks are applied consistently to every route.
+- Models show how much video memory they need, measured on a graphics card: ACE-Step 1.5 Turbo said 4 GB and needed over 9, VibeVoice said 3 GB and needs 4.8, and Kokoro said 600 MB and needs 1.7 GB. First-run setup no longer picks ACE-Step for a 6 GB card.
+- ACE-Step uses about 2.5 GB less video memory, and sounds the same.
 - The studio works on a phone: one panel at a time at full width, with a tab for each, and **Export** no longer sits under the profile button.
 - **Generate & insert** no longer runs out of the studio's **Prompt** panel in a small window.
 - When Windows Smart App Control blocks the audio.cpp runtime, Mirli says so instead of showing "spawn UNKNOWN" or "The download stopped receiving data". The runtime still needs a signed build to run on those PCs.
 - Screen readers say what each slider is and its value in the units on screen, in the create panel, the sound editor, speech settings and the audiobook player.
 - An engine or model that isn't installed is no longer reported as a download that stopped.
 - A gated model refused by Hugging Face no longer shows the card for a download mirror.
+- Versions of one sound are called variations everywhere, not also variants and takes. On a phone, the create form names **Guidance** (it was CFG), **Seed**, **Negative prompt** and **Tags**. A sound's menu names your computer's own file manager, and a **Conditional** licence badge opens its conditions.
 - The Linux `.deb` installs alongside the `nodejs` package. Both contained `/usr/bin/node`, so whichever came second failed to install. Mirli's own copy of Node is now `mirli-node`, and updating removes the old one. If you used Mirli's `node` command yourself, or forced the old package over `nodejs`, run `sudo apt install --reinstall nodejs` after updating.
 - Closing a dialog with the keyboard puts you back on the button that opened it, instead of at the top of the page. Popovers and a few unlabelled fields now have names for screen readers.
 - `/v1/audio/speech` with no voice named no longer picks a model that only clones when another speech model is ready.
+- A good read of a line with numbers, such as "$5 at 3:30", is no longer marked as garbled and read again.
 - Cancelling a job while its model loads shows it as cancelled, not failed.
 - Cancelling a job that is waiting on a custom endpoint no longer risks closing Mirli.
 - VoxCPM2 no longer reserves about 10 GB of memory it never uses. On Windows that could run the PC out of memory and fail the read.

@@ -50,7 +50,7 @@ export function recipeFacts(sound: Sound, modelName?: string | null): RecipeFact
   return facts;
 }
 
-/** "Stable Audio Open Small · 5.0s · seed 1000 · 8 steps · CFG 3". */
+/** "Stable Audio Open Small · 5.0s · seed 1000 · 8 steps · guidance 3". */
 export function recipeLine(sound: Sound, modelName?: string | null): string {
   const t = getText(soundText).recipe;
   return recipeFacts(sound, modelName)
@@ -65,7 +65,7 @@ export function recipeLine(sound: Sound, modelName?: string | null): string {
         case "steps":
           return fmt(t.stepsValue, { value });
         case "cfg":
-          return `CFG ${value}`;
+          return fmt(t.guidanceValue, { value });
         case "lyrics":
           return t.withLyrics;
         case "by":

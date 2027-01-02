@@ -8,6 +8,7 @@
  * Auto-Regenerate, research §4). Pure, tested on synthetic audio.
  */
 
+import { hasWords, pauseSeconds, planSpeech, stripTags } from "../speech/tags.js";
 import type { Audio } from "../audio/dsp.js";
 
 export interface QcResult {
@@ -106,9 +107,15 @@ export interface QcOptions {
   charsPerS?: number;
   /** What an ASR model heard, when the word check ran. */
   transcript?: string | null;
+  /** The model's family, which says what tags it performs. */
+  family?: string;
 }
 
-export function qcClip(audio: Audio, sampleRate: number, text: string, opts: QcOptions = {}): QcResult {
+export function qcClip(audio: Audio, sampleRate: number, written: string, opts: QcOptions = {}): QcResult {
+  // Tags are not words, and a pause that was asked for is not a slow read.
+  const text = stripTags(written);
+  // A line of pauses, or of tags this model can't do, is meant to be silent.
+  const quiet = opts.family !== undefined && !hasWords(planSpeech(written, opts.family));
   const n = audio[0]?.length ?? 0;
   const duration = n / sampleRate;
   let peak = 0;
@@ -120,7 +127,8 @@ export function qcClip(audio: Audio, sampleRate: number, text: string, opts: QcO
   const warnings: string[] = [];
   const notes: string[] = [];
 
-  if (voiced < Math.min(0.25, expected * 0.3) || dbfs(peak) < -40) {
+  if (quiet) notes.push("nothing to hear in this line");
+  else if (voiced < Math.min(0.25, expected * 0.3) || dbfs(peak) < -40) {
     failed.push("silence");
     notes.push(`almost no speech (${voiced.toFixed(2)} s above -45 dBFS)`);
   }
@@ -130,8 +138,8 @@ export function qcClip(audio: Audio, sampleRate: number, text: string, opts: QcO
   }
   // Short lines vary a lot, so they get an absolute allowance too.
   const lo = Math.min(expected * 0.4, expected - 1.5);
-  const hi = Math.max(expected * 2.5, expected + 3);
-  if (!failed.includes("silence") && (voiced < lo || duration > hi)) {
+  const hi = Math.max(expected * 2.5, expected + 3) + pauseSeconds(written);
+  if (!quiet && !failed.includes("silence") && (voiced < lo || duration > hi)) {
     failed.push("length");
     notes.push(`${duration.toFixed(1)} s where about ${expected.toFixed(1)} s was expected`);
   }
@@ -227,16 +235,17 @@ export function estimate(
       c.audio_s += p.duration_s ?? 0;
       continue;
     }
-    const chars = p.text.trim().length;
+    const chars = stripTags(p.text).trim().length;
     c.characters += chars;
     const r = rate(p.model_id);
     const predicted = chars / Math.max(1, r.chars_per_s);
+    const paused = pauseSeconds(p.text);
     if (p.to_voice) {
       c.to_voice++;
       c.render_s += predicted * r.rtf;
-      c.audio_s += predicted;
+      c.audio_s += predicted + paused;
     } else {
-      c.audio_s += p.duration_s ?? predicted;
+      c.audio_s += p.duration_s ?? predicted + paused;
     }
     c.audio_s += pacing.paragraph_gap_s;
   }
@@ -278,8 +287,8 @@ export interface PlacedSegment {
  * the clip the timeline draws for it.
  */
 export function placeholderSeconds(text: string): number {
-  const words = text.trim().split(/\s+/).filter(Boolean).length;
-  return Math.max(0.8, words * 0.4);
+  const words = stripTags(text).trim().split(/\s+/).filter(Boolean).length;
+  return Math.max(0.8, words * 0.4 + pauseSeconds(text));
 }
 
 /**

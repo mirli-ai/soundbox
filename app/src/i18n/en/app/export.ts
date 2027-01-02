@@ -102,6 +102,8 @@ export const exportText = area("export", {
     download: "Download",
     /** Opens the folder the exported file is in. */
     showFile: "Show file",
+    /** Where the browser put a file: its downloads folder. */
+    downloads: "Downloads folder",
     dismiss: "Dismiss",
     fileFailed: "In the library, but the file could not be written",
     folderFailed: "Could not open the folder",

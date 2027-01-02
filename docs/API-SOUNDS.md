@@ -484,6 +484,7 @@ A successful response is `204 No Content`.
 |---|---|
 | `403` | The server's capabilities turn `reveal` off |
 | `404` | No sound has this id |
+| `501` | The machine has no file manager |
 
 ## List tags
 
@@ -564,11 +565,11 @@ A [variation set](./VARIATION-SETS.md) is an ordered list of sounds and how a ga
 | `POST /api/variation-sets/<SET_ID>/sounds` | Adds `sound_ids` at the end |
 | `DELETE /api/variation-sets/<SET_ID>` | Deletes the set and keeps its sounds |
 
-### Make variants
+### Make variations
 
 `POST /api/sounds/<SOUND_ID>/variants`
 
-Makes variants of a sound up to 60 seconds long, without a model, and puts them in a set with it.
+Makes variations of a sound up to 60 seconds long, without a model, and puts them in a set with it.
 
 | Name | Type | Required | Description |
 |---|---|---|---|
@@ -576,7 +577,7 @@ Makes variants of a sound up to 60 seconds long, without a model, and puts them 
 | `pitch_semitones` | number | No | The most each may move, 0–12. Default 1 |
 | `volume_db` | number | No | The most each may move, 0–12. Default 2 |
 | `tone_db` | number | No | Brighter or darker above 3 kHz by up to this much, 0–12. Default 3 |
-| `seed` | integer | No | The same seed makes the same variants |
+| `seed` | integer | No | The same seed makes the same variations |
 | `set_id` | string | No | Add them to this set rather than a new one |
 
 A successful response is `201 Created` with the `set`, the `seed` and `variants`, each with its `sound` and the `change`

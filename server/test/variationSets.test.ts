@@ -142,7 +142,7 @@ describe("over HTTP", () => {
     expect(body.seed).toBe(5);
     expect(body.set.name).toBe("Step one");
     expect(body.set.sounds.map((s: { name: string }) => s.name)).toEqual([
-      "Step one", "Step one (variant 1)", "Step one (variant 2)", "Step one (variant 3)",
+      "Step one", "Step one (variation 1)", "Step one (variation 2)", "Step one (variation 3)",
     ]);
     for (const { sound, change } of body.variants) {
       expect(sound.parent_id).toBe(ids[0]);

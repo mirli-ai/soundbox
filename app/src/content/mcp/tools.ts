@@ -105,7 +105,7 @@ export const MCP_TOOLS: McpToolDoc[] = [
       { name: "model", type: "string", note: "Defaults to whichever model is already loaded." },
       { name: "negative_prompt", type: "string", note: "Ignored by models that lack it." },
       { name: "seed", type: "integer", note: "For reproducibility." },
-      { name: "variations", type: "integer", note: "1–4 takes of the same idea, default 1." },
+      { name: "variations", type: "integer", note: "1–4 variations of the same idea, default 1." },
       { name: "loop", type: "boolean", note: "Make a seamless loop: rain, wind, room tone. Needs duration_s of at least 2." },
       { name: "tags", type: "string[]", note: "Library tags." },
       {
@@ -243,7 +243,7 @@ export const MCP_TOOLS: McpToolDoc[] = [
   },
   {
     name: "mirli.make_variants",
-    title: "Make variants of a sound",
+    title: "Make variations of a sound",
     blurb:
       "Copies of a sound with small random changes of pitch, level and tone, made without a model. Each is a new sound, and they go into a variation set with the original.",
     group: "sounds",
@@ -253,14 +253,14 @@ export const MCP_TOOLS: McpToolDoc[] = [
       { name: "pitch_semitones", type: "number", note: "The most each may move, up or down. Default 1." },
       { name: "volume_db", type: "number", note: "The most each may move, up or down. Default 2." },
       { name: "tone_db", type: "number", note: "Brighter or darker by up to this much. Default 3." },
-      { name: "seed", type: "number", note: "The same seed makes the same variants." },
+      { name: "seed", type: "number", note: "The same seed makes the same variations." },
       { name: "set_id", type: "string", note: "Add them to this set rather than a new one." },
     ],
   },
   {
     name: "mirli.list_variation_sets",
     title: "List variation sets",
-    blurb: "Groups of takes that a game plays at random, each with its sounds in order and how it plays.",
+    blurb: "Groups of variations that a game plays at random, each with its sounds in order and how it plays.",
     group: "sounds",
     args: [],
   },
@@ -401,7 +401,7 @@ export const MCP_TOOLS: McpToolDoc[] = [
       {
         name: "delivery",
         type: "Record<string, string>",
-        note: "How to read it, by this model's own option names. Never write stage directions into the text; they get read aloud.",
+        note: "How to read it, by this model's own option names. A pause or a laugh inside the line is a tag in the text, such as [pause 1s] or [laugh]; list_models says which each model performs.",
       },
     ],
   },
