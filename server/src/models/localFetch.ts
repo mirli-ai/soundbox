@@ -15,6 +15,8 @@ export interface LocalRequest {
   headers?: Record<string, string>;
   body?: string;
   signal?: AbortSignal;
+  /** Give up once nothing has arrived for this long. */
+  quietMs?: number;
 }
 
 export async function localFetch(url: string, init: LocalRequest = {}): Promise<Response> {
@@ -42,6 +44,11 @@ export async function localFetch(url: string, init: LocalRequest = {}): Promise<
       },
     );
     req.on("error", reject);
+    if (init.quietMs) {
+      req.setTimeout(init.quietMs, () =>
+        req.destroy(new Error(`The model server sent nothing for ${Math.round(init.quietMs! / 1000)}s.`)),
+      );
+    }
     req.end(body ?? undefined);
   });
 }

@@ -45,6 +45,7 @@ import {
   CATALOG_EXTRA,
   MODELS,
   backend,
+  setComputeDevice,
   catalog,
   catalogById,
   userModelSpecs,
@@ -509,6 +510,7 @@ export class MirliService {
     const endpointSource = new EndpointSource(
       this.serverCapabilities.custom_endpoints ? config.settings.audio_endpoints : [],
     );
+    setComputeDevice(config.settings.device);
     this.models = new ModelManager(
       config.paths.models,
       config.settings.effectiveHfToken(),
@@ -4697,6 +4699,12 @@ export class MirliService {
       // The simple setup hides local models and refuses to load or unload
       // them, so one left resident would hold VRAM nobody can free from here.
       await this.unloadResidentLocal();
+    }
+    if ("device" in patch) {
+      // Free the memory it held where it ran before. A render under way
+      // finishes there, and the next one moves.
+      if (!this.jobs.hasActive() && !this.models.runtime.busy) await this.unloadResidentLocal();
+      setComputeDevice(this.config.settings.device);
     }
     if ("hf_token" in patch) this.models.setHfToken(this.config.settings.effectiveHfToken());
     if ("hf_endpoint" in patch) this.models.setHubEndpoint(this.config.settings.effectiveHubEndpoint());

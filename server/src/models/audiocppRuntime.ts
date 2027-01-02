@@ -250,6 +250,9 @@ export class AudioCppRuntime {
   /** Cached negative result, so a machine without management doesn't pay a
    *  spawn-and-time-out on every status refresh. Cleared by `reconfigure()`. */
   private unavailable: UnavailableReason | null = null;
+  /** Renders, reads and downloads the running process is working on. While
+   *  there are any it is not stopped as idle, nor replaced. */
+  private working = 0;
   /** Set by `binaryChanged()`: the running process is an older binary. */
   private stale = false;
 
@@ -313,16 +316,18 @@ export class AudioCppRuntime {
     modelsRoot: string,
     backend: string | null,
   ): Promise<RunningServer | null> {
+    // Model status asks for a server too, and must not end a render under way.
+    if (this.running && this.working > 0) return this.running;
     if (this.stale) {
       this.stale = false;
       if (this.running) await this.stop();
     }
-    if (this.running && this.running.modelsRoot === modelsRoot) {
+    if (this.running && this.running.modelsRoot === modelsRoot && this.running.backend === backend) {
       this.lastUsed = Date.now();
       return this.running;
     }
-    // Pointed somewhere else since it started — the models root is set once,
-    // at startup, so a new root means a new process.
+    // Pointed somewhere else since it started: the models root and the backend
+    // are set once, at startup, so a new one means a new process.
     if (this.running) await this.stop();
 
     if (this.starting) {
@@ -536,6 +541,7 @@ export class AudioCppRuntime {
     });
     if (started === null) return false;
 
+    this.working++;
     try {
       await this.pollInstall(packageId, modelsRoot, backend, progress, signal);
     } catch (exc) {
@@ -545,6 +551,8 @@ export class AudioCppRuntime {
       // staging files behind. Stopping is cheap and safe if it already ended.
       await this.stopInstall(packageId, modelsRoot, backend);
       throw exc;
+    } finally {
+      this.working--;
     }
     return true;
   }
@@ -681,6 +689,10 @@ export class AudioCppRuntime {
   }
 
   async unloadModel(id: string, modelsRoot: string, backend: string | null): Promise<void> {
+    if (this.running && this.running.backend !== backend && this.working === 0) {
+      await this.stop(); // It goes with its process, which the next request replaces.
+      return;
+    }
     this.running?.resident.delete(id);
     await this
       .request(modelsRoot, backend, "/v1/models/unload", { method: "POST", body: { id } })
@@ -694,10 +706,17 @@ export class AudioCppRuntime {
    * loaded into: a cancel, the idle stop, or a settings change pointing at a
    * different models folder all replace or end the process, and the next
    * request then reaches a server that answers "unknown model id". This is
-   * how a model notices and loads itself again.
+   * how a model notices and loads itself again. So does a process on another
+   * `backend`, unless it is busy: it is then kept, and takes the request.
    */
-  isResident(id: string): boolean {
-    return this.running?.resident.has(id) ?? false;
+  isResident(id: string, backend: string | null): boolean {
+    const r = this.running;
+    return r !== null && r.resident.has(id) && (r.backend === backend || this.busy);
+  }
+
+  /** Whether the process is rendering, reading aloud or downloading. */
+  get busy(): boolean {
+    return this.working > 0;
   }
 
   /**
@@ -746,6 +765,7 @@ export class AudioCppRuntime {
         }, CANCEL_POLL_MS)
       : null;
 
+    this.working++;
     try {
       // Mirli calls these request_options (matching --request-option).
       // audio.cpp's generic task JSON parser reads them from `options`.
@@ -776,6 +796,8 @@ export class AudioCppRuntime {
       throw await lostContact(server, exc);
     } finally {
       clearTimeout(limit);
+      this.working--;
+      this.lastUsed = Date.now();
       if (watch) clearInterval(watch);
     }
   }
@@ -807,8 +829,21 @@ export class AudioCppRuntime {
     this.lastUsed = Date.now();
 
     const abort = new AbortController();
-    const onAbort = () => abort.abort();
-    if (signal.aborted) abort.abort();
+    // Counted from here, not from the first event: some builds send nothing
+    // until the whole read is done. Leaving before then counts it out too.
+    let counted = true;
+    this.working++;
+    const release = () => {
+      signal.removeEventListener("abort", onAbort);
+      if (counted) this.working--;
+      counted = false;
+      this.lastUsed = Date.now();
+    };
+    const onAbort = () => {
+      abort.abort();
+      release();
+    };
+    if (signal.aborted) onAbort();
     else signal.addEventListener("abort", onAbort, { once: true });
 
     let resp: Response;
@@ -820,14 +855,15 @@ export class AudioCppRuntime {
         // the task fields under `request` (see audio.cpp app/server/api.md).
         body: JSON.stringify(streamBody(body)),
         signal: abort.signal,
+        quietMs: this.runTimeoutS * 1000,
       });
     } catch (exc) {
-      signal.removeEventListener("abort", onAbort);
+      release();
       if (signal.aborted) throw new CancelledJob();
       throw exc;
     }
     if (!resp.ok || resp.body === null) {
-      signal.removeEventListener("abort", onAbort);
+      release();
       const text = await resp.text().catch(() => "");
       throw new ModelError(
         `audio.cpp could not stream this request (HTTP ${resp.status})` +
@@ -868,7 +904,7 @@ export class AudioCppRuntime {
         if (signal.aborted) throw new CancelledJob();
         throw exc;
       } finally {
-        signal.removeEventListener("abort", onAbort);
+        release();
         if (!finished) {
           abort.abort();
           // Only kill the runtime if the listener actually left mid-read: a
@@ -901,8 +937,21 @@ export class AudioCppRuntime {
     if (baseUrl === null) return null;
     this.lastUsed = Date.now();
     const abort = new AbortController();
-    const onAbort = () => abort.abort();
-    if (signal.aborted) abort.abort();
+    // Counted from here, not from the first event: some builds send nothing
+    // until the whole read is done. Leaving before then counts it out too.
+    let counted = true;
+    this.working++;
+    const release = () => {
+      signal.removeEventListener("abort", onAbort);
+      if (counted) this.working--;
+      counted = false;
+      this.lastUsed = Date.now();
+    };
+    const onAbort = () => {
+      abort.abort();
+      release();
+    };
+    if (signal.aborted) onAbort();
     else signal.addEventListener("abort", onAbort, { once: true });
 
     let resp: Response;
@@ -912,14 +961,15 @@ export class AudioCppRuntime {
         headers: { "content-type": "application/json", accept: "text/event-stream" },
         body: JSON.stringify({ ...body, response_format: "pcm", stream_format: "sse" }),
         signal: abort.signal,
+        quietMs: this.runTimeoutS * 1000,
       });
     } catch (exc) {
-      signal.removeEventListener("abort", onAbort);
+      release();
       if (signal.aborted) throw new CancelledJob();
       throw exc;
     }
     if (!resp.ok || resp.body === null) {
-      signal.removeEventListener("abort", onAbort);
+      release();
       const text = await resp.text().catch(() => "");
       throw new ModelError(
         `audio.cpp could not stream this request (HTTP ${resp.status})` +
@@ -950,7 +1000,7 @@ export class AudioCppRuntime {
         if (signal.aborted) throw new CancelledJob();
         throw exc;
       } finally {
-        signal.removeEventListener("abort", onAbort);
+        release();
         if (!finished) {
           abort.abort();
           if (signal.aborted) await runtime.stop();
@@ -963,7 +1013,7 @@ export class AudioCppRuntime {
 
   /** Called by the same 30s tick that drives `ModelManager.maybeAutoUnload`. */
   async maybeAutoStop(idleMinutes: number): Promise<boolean> {
-    if (idleMinutes <= 0 || this.running === null) return false;
+    if (idleMinutes <= 0 || this.running === null || this.busy) return false;
     if (Date.now() - this.lastUsed < idleMinutes * 60_000) return false;
     await this.stop();
     return true;

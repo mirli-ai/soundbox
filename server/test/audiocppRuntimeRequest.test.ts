@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ModelError, RenderTimeout } from "../src/errors.js";
 import { classify } from "../src/failure.js";
 import { AudioCppRuntime } from "../src/models/audiocppRuntime.js";
+import { ModelManager } from "../src/models/manager.js";
 
 let server: Server | undefined;
 afterEach(async () => {
@@ -95,5 +96,81 @@ describe("a render that goes wrong", () => {
     const runtime = await serve((_req, res) => res.end(JSON.stringify({ audio: "wav" })));
     vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("fetch failed"));
     await expect(runtime.runTask({ model: "x" }, "/models", "cpu")).resolves.toHaveProperty("audio");
+  });
+
+  it("isn't stopped as idle while it works, however long that takes", async () => {
+    let answer = () => {};
+    const runtime = await serve((_req, res) => void (answer = () => res.end(JSON.stringify({ audio: "wav" }))));
+    Object.assign(runtime, { running: { backend: "cpu", stderrTail: [], exited: null, resident: new Set() } });
+    const stop = vi.spyOn(runtime, "stop").mockResolvedValue();
+    const done = runtime.runTask({ model: "x" }, "/models", "cpu");
+    await vi.waitFor(() => expect(runtime.busy).toBe(true));
+    Object.assign(runtime, { lastUsed: 0 });
+    expect(await runtime.maybeAutoStop(10)).toBe(false);
+    answer();
+    await done;
+    expect(runtime.busy).toBe(false);
+    expect(await runtime.maybeAutoStop(10)).toBe(false); // ten minutes from the end, not the start
+    Object.assign(runtime, { lastUsed: 0 });
+    expect(await runtime.maybeAutoStop(10)).toBe(true);
+    expect(stop).toHaveBeenCalledOnce();
+  });
+
+  it("keeps its model loaded while it works", async () => {
+    const models = new ModelManager("/models", null);
+    const unload = vi.spyOn(models, "unload").mockResolvedValue(null);
+    Object.assign(models, { _resident: "x", lastUsed: 0 });
+    Object.assign(models.runtime, { working: 1 });
+    expect(await models.maybeAutoUnload(10)).toBe(false);
+    expect(unload).not.toHaveBeenCalled();
+    Object.assign(models.runtime, { working: 0 });
+    Object.assign(models, { lastUsed: 0 });
+    expect(await models.maybeAutoUnload(10)).toBe(true);
+  });
+});
+
+describe.each(["streamTask", "streamSpeech"] as const)("%s", (route) => {
+  async function serve(handler: RequestListener) {
+    server = createServer(handler);
+    await new Promise<void>((resolve) => server!.listen(0, "127.0.0.1", resolve));
+    const { port } = server.address() as AddressInfo;
+    const runtime = new AudioCppRuntime();
+    vi.spyOn(runtime, "ensureRunning").mockResolvedValue(`http://127.0.0.1:${port}`);
+    vi.spyOn(runtime, "stop").mockResolvedValue();
+    return runtime;
+  }
+  const start = (runtime: AudioCppRuntime, signal = new AbortController().signal) =>
+    runtime[route]({ model: "x", family: "f", text: "Hi" }, "/models", "cpu", signal);
+
+  it("counts as work before the first answer, until the last", async () => {
+    let answer = () => {};
+    const runtime = await serve((_req, res) => void (answer = () => res.setHeader("content-type", "text/event-stream").end("")));
+    const opening = start(runtime);
+    await vi.waitFor(() => expect(runtime.busy).toBe(true));
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    answer();
+    for await (const _ of (await opening)!) void _;
+    expect(runtime.busy).toBe(false);
+  });
+
+  it("is let go when it is refused, or left before it is heard", async () => {
+    const refused = await serve((_req, res) => res.writeHead(500).end("no"));
+    await expect(start(refused)).rejects.toThrow("HTTP 500");
+    expect(refused.busy).toBe(false);
+    await new Promise((resolve) => server!.close(resolve));
+
+    const left = new AbortController();
+    const runtime = await serve((_req, res) => res.setHeader("content-type", "text/event-stream").flushHeaders());
+    await start(runtime, left.signal);
+    expect(runtime.busy).toBe(true);
+    left.abort();
+    expect(runtime.busy).toBe(false);
+  });
+
+  it("gives up when the server goes quiet", async () => {
+    const runtime = await serve(() => {});
+    runtime.runTimeoutS = 0.1;
+    await expect(start(runtime)).rejects.toThrow("sent nothing");
+    expect(runtime.busy).toBe(false);
   });
 });

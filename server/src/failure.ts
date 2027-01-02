@@ -26,6 +26,7 @@ const FIX = {
   models: { label: "Open Models", to: "/models" },
   settings: { label: "Open Settings", to: "/settings" },
   smallerModel: { label: "Pick a smaller model", to: "/models" },
+  processor: { label: "Use the processor", to: "/settings?s=device" },
   downloadModel: { label: "Download it in Models", to: "/models" },
   installRuntime: { label: "Install the runtime in Models", to: "/models" },
   updateRuntime: { label: "Update the runtime in Models", to: "/models" },
@@ -90,7 +91,7 @@ const RULES: Rule[] = [
   {
     // Before the GPU rule: ggml's names are in the processor's lines too.
     topic: "host_memory",
-    all: [/Running on the processor\.|ggml_aligned_malloc|cpu_buffer|CPU buffer/, NO_MEMORY],
+    all: [/^(?![\s\S]*Running on the GPU)[\s\S]*(?:Running on the processor\.|ggml_aligned_malloc|cpu_buffer|CPU buffer)/, NO_MEMORY],
     ...HOST_MEMORY,
   },
   {
@@ -104,7 +105,7 @@ const RULES: Rule[] = [
       "This is video memory, not system RAM. A shorter duration, fewer steps or " +
       "variations, or a smaller model fits; closing other programs that use the GPU " +
       "frees some. Everything already in the library is kept.",
-    fixes: [FIX.smallerModel],
+    fixes: [FIX.smallerModel, FIX.processor],
     terminal: false,
   },
   {
@@ -341,7 +342,7 @@ const RULES: Rule[] = [
   },
   {
     topic: "no_audio",
-    all: [/wrote no audio|produced no stems|wrote no stems|exited with code/i],
+    all: [/wrote no audio|produced no stems|wrote no stems|exited with (?:code|signal)/i],
     title: "audio.cpp ran but produced nothing",
     hint:
       "The runtime exited without writing a file. The tail of its output is under " +

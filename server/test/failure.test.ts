@@ -13,6 +13,8 @@ describe("classify", () => {
     ["ggml_aligned_malloc: insufficient memory (attempted to allocate 9000.00 MB)", "host_memory"],
     ["audio.cpp exited with signal SIGKILL while it was working (socket hang up).", "host_memory"],
     ["audio.cpp exited with code 3221226505 while it was working (read ECONNRESET).", "no_audio"],
+    ["failed to allocate graph\n\nRunning on the GPU (cuda).\nCPU buffer size = 12 MiB", "gpu_oom"],
+    ["audio.cpp exited with signal SIGKILL.\n\nloading", "host_memory"],
     ["audio.cpp stopped answering while it was working (fetch failed).", "no_audio"],
     ["std::bad_alloc", "host_memory"],
     ["Error: spawn ENOMEM", "host_memory"],

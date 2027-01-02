@@ -36,7 +36,7 @@ import {
   type StreamTaskEvent,
   type TaskResult,
 } from "./audiocppRuntime.js";
-import { defaultDataDir, getConfig } from "../config.js";
+import { defaultDataDir, getConfig, type DeviceChoice } from "../config.js";
 import {
   assertDiskSpace,
   DownloadError,
@@ -797,16 +797,32 @@ async function isFile(path: string): Promise<boolean> {
   }
 }
 
+let computeDevice: DeviceChoice = "auto";
+
+/** Apply the Compute device setting. A model already loaded moves with its next request. */
+export function setComputeDevice(choice: DeviceChoice): void {
+  computeDevice = choice;
+}
+
 /**
- * Which ggml backend to ask for. An explicit override wins; otherwise
- * best-effort detection (see audiocppBinary.detectBackend, which documents the
- * deviation from the Python's torch-based probe). Never fails: a wrong guess
- * costs speed, an exception costs the generation.
+ * Which ggml backend to ask for. `MIRLI_AUDIOCPP_BACKEND` wins, then the
+ * Compute device setting; otherwise best-effort detection (see
+ * audiocppBinary.detectBackend, which documents the deviation from the
+ * Python's torch-based probe). Never fails: a wrong guess costs speed, an
+ * exception costs the generation. A GPU this machine doesn't have falls back
+ * to what it does.
  */
 export function backend(): string {
-  const override = (envVar(BACKEND_ENV) ?? "").trim();
-  if (override) return override;
-  return detectBackend();
+  return computeDevice === "cpu" && !envBackend() ? "cpu" : gpuBackend();
+}
+
+/** The best backend this machine has, whatever Compute device says. For calls, which need a GPU. */
+export function gpuBackend(): string {
+  return envBackend() || detectBackend();
+}
+
+function envBackend(): string {
+  return (envVar(BACKEND_ENV) ?? "").trim();
 }
 
 /* -------------------------------------------------------------- progress */
@@ -1034,7 +1050,7 @@ export interface PackageInstaller {
   ): Promise<AsyncGenerator<StreamSpeechEvent> | null>;
   /** Whether `id` is loaded in the server process running now. False once
    *  the process it was loaded into has exited or been replaced. */
-  isResident?(id: string): boolean;
+  isResident?(id: string, backend: string | null): boolean;
 }
 
 /**
@@ -1677,7 +1693,7 @@ export class AudioCppModel {
     // cancelled, idle-stopped, or replaced because the models folder changed —
     // and a fresh one knows nothing of it. Load again rather than send a
     // request that can only come back "unknown model id".
-    if (installer.isResident && !installer.isResident(this.residentId)) {
+    if (installer.isResident && !installer.isResident(this.residentId, backend())) {
       progress?.(0.02, `Reloading ${this.spec.name}`);
       await this.makeResident(this.model);
       if (!this.residentId) return null;
@@ -1705,7 +1721,7 @@ export class AudioCppModel {
       if (exc instanceof RenderTimeout || /^(gpu_oom|host_memory)$/.test(classify(exc) ?? "")) throw exc;
       const lost =
         /unknown model id/i.test(String(exc)) ||
-        (installer.isResident !== undefined && !installer.isResident(this.residentId));
+        (installer.isResident !== undefined && !installer.isResident(this.residentId, backend()));
       if (!lost) throw exc;
       process.stderr.write(`${this.spec.id}: audio.cpp lost the model, reloading — ${String(exc)}
 `);
@@ -2123,7 +2139,7 @@ export class AudioCppModel {
     if (!this.loaded) await this.load();
     const weights = this.model!;
     const streamId = `${this.spec.id}::stream`;
-    if (this.streamResidentId === null || (installer.isResident && !installer.isResident(streamId))) {
+    if (this.streamResidentId === null || (installer.isResident && !installer.isResident(streamId, backend()))) {
       try {
         const ok = await installer.loadModel(
           {
@@ -2785,7 +2801,7 @@ export function runChild(
       rejectStart(`Could not run audio.cpp: ${exc}`, { error: exc });
     });
 
-    child.on("close", (code) => {
+    child.on("close", (code, signal) => {
       stopTimers();
       if (buffer) onLine(buffer);
       const tail = recent.slice(-20).join("\n");
@@ -2793,7 +2809,7 @@ export function runChild(
       if (code !== 0) {
         const espeak = explainEspeakFailure(tail);
         if (espeak !== null) return reject(new ModelError(`${espeak}\n\n${tail}`));
-        return rejectStart(`audio.cpp exited with code ${code}.\n\n${tail}`, { code });
+        return rejectStart(`audio.cpp exited with ${signal ? `signal ${signal}` : `code ${code}`}.\n\n${tail}`, { code });
       }
       resolve(tail);
     });
