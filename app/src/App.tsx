@@ -35,6 +35,7 @@ import { Button } from "@/components/ui/button";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { PLAYER_DOCK_HEIGHT_PX } from "@/components/player-dock";
 import { usePlayerStore } from "@/lib/player-store";
+import { useSidebarOpen } from "@/hooks/use-sidebar-open";
 import { useCapabilities } from "@/lib/queries";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
@@ -145,6 +146,7 @@ function AppShell() {
 function AppShellReady() {
   const { pathname } = useLocation();
   const fullBleed = isFullBleed(pathname);
+  const sidebar = useSidebarOpen(pathname);
   const nowPlaying = usePlayerStore((s) => s.sound !== null);
   // The desktop app has no native title bar: it draws its own across the top
   // of the window, and every panel starts below it.
@@ -158,7 +160,7 @@ function AppShellReady() {
     // along the bottom under both, outside either panel. `--dock-h` is how
     // much room that strip takes, so both panels stop above it.
     <SidebarProvider
-      defaultOpen={false}
+      {...sidebar}
       // --top-h: the slim header bar above every panel. --panel-h: what is
       // left for a panel between that bar and the player, less the panels'
       // own 8px margins. Every panel's height reads it.

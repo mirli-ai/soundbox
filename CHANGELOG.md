@@ -86,6 +86,9 @@ to follow [Semantic Versioning](https://semver.org/).
 - 32-bit float WAV files above 48 kHz or with more than two channels, as ffmpeg writes them, no longer load as noise.
 - Opening web.mirli.app takes you to the same browser library as the website’s Create link. Breadcrumbs now sit inside the page panel below the navigation.
 - With reduced motion turned on, jumping to a section or following along in a book no longer scrolls smoothly.
+- A new install no longer shows What's new over the setup window, and its sidebar starts open with labels. Folding or unfolding the sidebar is remembered.
+- On a phone, the sound form shows every setting above Generate. Duration was cut off and the rest were out of sight.
+- An open sidebar stays open after the update that starts remembering it, and the last smooth scrolls in the chat, the API reference and the website follow reduced motion.
 - Small grey text, log errors and warning labels are easier to read in both themes, and models you haven't installed are no longer faded in the model picker.
 - Library pages no longer repeat the same help text under every title. The number of sounds stays.
 
