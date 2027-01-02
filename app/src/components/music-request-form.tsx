@@ -55,22 +55,13 @@ import { LicenseChip } from "@/components/license-badge";
 import { LoadingVerb } from "@/components/loading-verb";
 import { StemChoice } from "@/components/stem-picker";
 import { COMMON_STEM_NAMES } from "@/lib/api";
-import type { EditKind, Model, Project } from "@/lib/api";
+import type { Model, Project } from "@/lib/api";
 import { formatDuration } from "@/lib/format";
 import { MAX_EXTEND_TOTAL_S, preferredModel } from "@/lib/session-store";
 import type { ComposerSettings } from "@/lib/session-store";
-
-/** What the form calls each edit, in the chip and on the button. */
-const EDIT_VERB: Record<EditKind, string> = {
-  extend: "Extend",
-  cover: "Cover",
-  repaint: "Repaint",
-};
-const EDIT_GERUND: Record<EditKind, string> = {
-  extend: "Extending",
-  cover: "Covering",
-  repaint: "Repainting",
-};
+import { appIntl, useText } from "@/i18n/app";
+import { createText } from "@/i18n/en/app/create";
+import { fmt } from "@/i18n/format";
 
 const NO_PROJECT = "__none__";
 
@@ -83,8 +74,10 @@ const PROMPT_MAX = 2000;
  * instrument, a production technique or a decade's timbre, which is what
  * these models actually respond to. Five show at a time and the dice
  * re-deals, because a fixed five would only ever teach the same five words.
+ * These go into the prompt as written; `styleNames` is what the button says.
  */
-const STYLE_POOL = [
+type Style = keyof typeof createText.en.music.styleNames;
+const STYLE_POOL: Style[] = [
   "Brass Section",
   "Atmospheric",
   "80s Pop",
@@ -117,9 +110,9 @@ const STYLE_POOL = [
   "Vinyl Crackle",
 ];
 
-function dealStyles(): string[] {
+function dealStyles(): Style[] {
   const pool = [...STYLE_POOL];
-  const out: string[] = [];
+  const out: Style[] = [];
   for (let i = 0; i < 5 && pool.length; i++) {
     out.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
   }
@@ -128,7 +121,7 @@ function dealStyles(): string[] {
 
 /** Common keys, major first then relative minor — the pairing a musician
  *  would actually reach for, not an exhaustive circle of fifths. */
-const KEYS = [
+const KEYS: (keyof typeof createText.en.music.keys)[] = [
   "C major",
   "A minor",
   "G major",
@@ -199,9 +192,10 @@ export function MusicRequestForm({
   projects,
   projectId,
   onChangeProject,
-  submitLabel = "Create",
+  submitLabel,
   canSeparate = false,
 }: MusicRequestFormProps) {
+  const t = useText(createText).music;
   const canSing = Boolean(model?.supports.lyrics);
   // An edit of an existing take. The source rides on the settings so the
   // chip can name it; `editable` is whether *this* model can run it, and
@@ -279,7 +273,7 @@ export function MusicRequestForm({
     <div className="flex min-w-0 flex-col gap-3">
       <div>
         <Label htmlFor="music-model" className="sr-only">
-          Model
+          {t.model}
         </Label>
         {model?.browser_bytes ? (
           <BrowserModelPicker id="music-model" models={models} model={model} onSelect={id => patch({ modelId: id })} />
@@ -294,8 +288,8 @@ export function MusicRequestForm({
           disabled={!models.length}
         >
           <SelectTrigger id="music-model" className="w-full">
-            <span className="text-muted-foreground mr-1 text-xs">Model</span>
-            <SelectValue placeholder={modelsLoading ? "Loading…" : "No model"} />
+            <span className="text-muted-foreground mr-1 text-xs">{t.model}</span>
+            <SelectValue placeholder={modelsLoading ? t.loading : t.noModel} />
           </SelectTrigger>
           <SelectContent>
             {models.map((m: Model) => (
@@ -319,7 +313,7 @@ export function MusicRequestForm({
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <p className="label-caps opacity-70">
-                {EDIT_GERUND[edit]}
+                {t.editing[edit]}
               </p>
               <p className="truncate text-sm font-medium" title={source.name}>
                 {source.name}
@@ -327,13 +321,13 @@ export function MusicRequestForm({
               <p className="text-muted-foreground text-xs">
                 {formatDuration(source.duration_s)}
                 {edit === "extend" && ` → ${formatDuration(settings.duration)}`}
-                {edit === "cover" && " · same length as the original"}
+                {edit === "cover" && ` · ${t.sameLength}`}
               </p>
             </div>
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label="Stop editing this take"
+              aria-label={t.stopEditing}
               onClick={clearEdit}
             >
               <XIcon />
@@ -343,7 +337,7 @@ export function MusicRequestForm({
           {!editable && (
             <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
               <span className="text-destructive">
-                {model ? `${model.name} can't ${edit.toLowerCase()} an existing track.` : "Pick a model first."}
+                {model ? fmt(t.cannotEdit[edit], { model: model.name }) : t.pickModel}
               </span>
               {editCapable && editCapable.id !== model?.id && (
                 <Button
@@ -351,7 +345,7 @@ export function MusicRequestForm({
                   size="sm"
                   onClick={() => patch({ modelId: editCapable.id })}
                 >
-                  Switch to {editCapable.name}
+                  {fmt(t.switchTo, { model: editCapable.name })}
                 </Button>
               )}
             </div>
@@ -361,7 +355,7 @@ export function MusicRequestForm({
             <div className="mt-3 space-y-2">
               <div className="flex items-baseline justify-between">
                 <Label id="cover-strength-label" className="text-xs">
-                  Stay close to the original
+                  {t.coverStrength}
                 </Label>
                 <span className="text-muted-foreground font-(family-name:--font-log) text-xs tabular-nums">
                   {Math.round((settings.editOptions.cover_strength ?? 1) * 100)}%
@@ -387,7 +381,7 @@ export function MusicRequestForm({
       {/* ---------------------------------------------------------- lyrics */}
       <div className="border-border/60 bg-card rounded-2xl border p-4">
         <div className="flex items-center justify-between gap-3">
-          <span className="text-sm font-medium">{vocal ? "Lyrics" : "Lyrics disabled"}</span>
+          <span className="text-sm font-medium">{vocal ? t.lyrics : t.lyricsDisabled}</span>
           <div className="flex items-center gap-2">
             {canSing ? (
               <Switch id="instrumental" checked={instrumental} onCheckedChange={toggleInstrumental} />
@@ -400,13 +394,13 @@ export function MusicRequestForm({
                 </TooltipTrigger>
                 <TooltipContent>
                   {model
-                    ? `${model.name} has no vocal path — it cannot sing words.`
-                    : "This model cannot sing words."}
+                    ? fmt(t.cannotSing, { model: model.name })
+                    : t.cannotSingUnknown}
                 </TooltipContent>
               </Tooltip>
             )}
             <Label htmlFor="instrumental" className="text-muted-foreground text-sm">
-              Instrumental
+              {t.instrumental}
             </Label>
           </div>
         </div>
@@ -418,19 +412,18 @@ export function MusicRequestForm({
               aria-label="Lyrics"
               value={settings.lyrics}
               onChange={(e) => patch({ lyrics: e.target.value })}
-              placeholder={"[verse]\nWords to sing, one line at a time"}
+              placeholder={t.lyricsPlaceholder}
               className="min-h-24 resize-y text-sm"
             />
             {llmEnabled && (
               <Button variant="outline" size="sm" onClick={writeLyrics} disabled={writingLyrics}>
                 {writingLyrics ? <LoaderCircleIcon className="animate-spin" /> : <MicVocalIcon />}
-                {writingLyrics ? <LoadingVerb /> : "Write lyrics"}
+                {writingLyrics ? <LoadingVerb /> : t.writeLyrics}
               </Button>
             )}
             {lyricsError && <p className="text-destructive text-xs">{lyricsError}</p>}
             <p className="text-muted-foreground text-xs leading-relaxed">
-              Sung verbatim. A short render only has room for a few lines — two or four,
-              tagged [verse] or [chorus], is what fits.
+              {t.lyricsHint}
             </p>
           </div>
         )}
@@ -440,7 +433,7 @@ export function MusicRequestForm({
       <div className="border-border/60 bg-card flex min-h-64 flex-1 flex-col rounded-2xl border p-4">
         <div className="flex items-center justify-between gap-2">
           <Label htmlFor="prompt" className="text-sm font-medium">
-            Styles
+            {t.styles}
           </Label>
           {llmEnabled && (
             <Tooltip>
@@ -448,7 +441,7 @@ export function MusicRequestForm({
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  aria-label="Rewrite this into a prompt the model responds to"
+                  aria-label={t.rewrite}
                   disabled={enhancing || !settings.prompt.trim()}
                   onClick={() => enhance()}
                 >
@@ -456,7 +449,7 @@ export function MusicRequestForm({
                 </Button>
               </TooltipTrigger>
               <TooltipContent>
-                {enhancing ? <LoadingVerb /> : "Enhance the prompt"}
+                {enhancing ? <LoadingVerb /> : t.enhance}
               </TooltipContent>
             </Tooltip>
           )}
@@ -467,21 +460,24 @@ export function MusicRequestForm({
           value={settings.prompt}
           maxLength={PROMPT_MAX}
           onChange={(e) => patch({ prompt: e.target.value })}
-          placeholder="Name instruments, tempo and production — 90 BPM boom bap, dusty Rhodes chords, upright bass, vinyl crackle"
+          placeholder={t.stylesPlaceholder}
           className="mt-2 min-h-40 flex-1 resize-none border-0 bg-transparent p-0 text-sm shadow-none focus-visible:ring-0 dark:bg-transparent"
         />
 
         {enhanceError && <p className="text-destructive text-xs">{enhanceError}</p>}
 
         <p className="text-muted-foreground mt-2 text-right text-xs tabular-nums">
-          {settings.prompt.length.toLocaleString()} / {PROMPT_MAX.toLocaleString()} characters
+          {fmt(t.characters, {
+            used: settings.prompt.length.toLocaleString(appIntl()),
+            max: PROMPT_MAX.toLocaleString(appIntl()),
+          })}
         </p>
 
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
           <Button
             variant="outline"
             size="icon-sm"
-            aria-label="Deal five different styles"
+            aria-label={t.dealStyles}
             onClick={() => setStyles(dealStyles())}
           >
             <DicesIcon />
@@ -495,7 +491,7 @@ export function MusicRequestForm({
               onClick={() => addStyle(style)}
             >
               <PlusIcon />
-              {style}
+              {t.styleNames[style]}
             </Button>
           ))}
         </div>
@@ -510,7 +506,7 @@ export function MusicRequestForm({
         <div className="mt-3 flex flex-wrap items-end gap-2 border-t pt-3">
           <div className="min-w-0">
             <Label htmlFor="quick-bpm" className="text-muted-foreground text-xs">
-              Tempo
+              {t.tempo}
             </Label>
             <div className="mt-1 flex items-center gap-1">
               <Input
@@ -526,7 +522,7 @@ export function MusicRequestForm({
               <Button
                 variant="outline"
                 size="icon-sm"
-                aria-label="Add tempo to the styles"
+                aria-label={t.addTempo}
                 disabled={!bpm}
                 onClick={addBpm}
               >
@@ -536,7 +532,7 @@ export function MusicRequestForm({
           </div>
           <div className="min-w-0">
             <Label htmlFor="quick-hz" className="text-muted-foreground text-xs">
-              Frequency
+              {t.frequency}
             </Label>
             <div className="mt-1 flex items-center gap-1">
               <Input
@@ -544,13 +540,13 @@ export function MusicRequestForm({
                 value={hz}
                 onChange={(e) => setHz(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && addHz()}
-                placeholder="80Hz sub-bass"
+                placeholder={t.frequencyPlaceholder}
                 className="h-8 w-32 text-xs"
               />
               <Button
                 variant="outline"
                 size="icon-sm"
-                aria-label="Add frequency to the styles"
+                aria-label={t.addFrequency}
                 disabled={!hz.trim()}
                 onClick={addHz}
               >
@@ -560,17 +556,17 @@ export function MusicRequestForm({
           </div>
           <div className="min-w-0">
             <Label htmlFor="quick-key" className="text-muted-foreground text-xs">
-              Key
+              {t.key}
             </Label>
             <div className="mt-1 flex items-center gap-1">
               <Select value={key} onValueChange={setKey}>
                 <SelectTrigger id="quick-key" className="h-8 w-28 text-xs" size="sm">
-                  <SelectValue placeholder="C minor" />
+                  <SelectValue placeholder={t.keys["C minor"]} />
                 </SelectTrigger>
                 <SelectContent>
                   {KEYS.map((k) => (
                     <SelectItem key={k} value={k}>
-                      {k}
+                      {t.keys[k]}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -578,7 +574,7 @@ export function MusicRequestForm({
               <Button
                 variant="outline"
                 size="icon-sm"
-                aria-label="Add key to the styles"
+                aria-label={t.addKey}
                 disabled={!key}
                 onClick={addKey}
               >
@@ -596,13 +592,13 @@ export function MusicRequestForm({
       {canSing && (
         <div>
           <Label htmlFor="track-name" className="sr-only">
-            Song name
+            {t.songName}
           </Label>
           <Input
             id="track-name"
             value={settings.trackName}
             onChange={(e) => patch({ trackName: e.target.value })}
-            placeholder="Song name (optional)"
+            placeholder={t.songNamePlaceholder}
           />
         </div>
       )}
@@ -619,7 +615,7 @@ export function MusicRequestForm({
       {edit !== "cover" && (
         <div className="space-y-2">
           <div className="flex items-baseline justify-between">
-            <Label id="duration-label">{edit === "extend" ? "Extend to" : "Length"}</Label>
+            <Label id="duration-label">{edit === "extend" ? t.extendTo : t.length}</Label>
             <span className="text-muted-foreground font-(family-name:--font-log) text-xs tabular-nums">
               {settings.duration.toFixed(1)}s
             </span>
@@ -646,10 +642,9 @@ export function MusicRequestForm({
         <div className="border-border/60 bg-card space-y-3 rounded-2xl border p-3">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <Label htmlFor="split-stems">Split into tracks</Label>
+              <Label htmlFor="split-stems">{t.split}</Label>
               <p className="text-muted-foreground text-xs">
-                Runs the take through the separator before it comes back. You get the
-                stems you pick, not the mix — the mix stays in your library behind them.
+                {t.splitHint}
               </p>
             </div>
             <Switch
@@ -680,14 +675,14 @@ export function MusicRequestForm({
         <CollapsibleTrigger asChild>
           <Button variant="ghost" size="sm" className="w-full justify-start">
             <SlidersHorizontalIcon />
-            {advancedOpen ? "Hide settings" : "More settings"}
+            {advancedOpen ? t.hideSettings : t.moreSettings}
           </Button>
         </CollapsibleTrigger>
         <CollapsibleContent className="border-border/60 bg-card mt-2 space-y-4 rounded-2xl border p-4">
           {model?.supports.steps && (
             <div className="space-y-2">
               <div className="flex items-baseline justify-between">
-                <Label id="steps-label">Steps</Label>
+                <Label id="steps-label">{t.steps}</Label>
                 <span className="text-muted-foreground font-(family-name:--font-log) text-xs tabular-nums">
                   {settings.steps ?? model.defaults.steps ?? 0}
                 </span>
@@ -707,7 +702,7 @@ export function MusicRequestForm({
           {model?.supports.cfg && (
             <div className="space-y-2">
               <div className="flex items-baseline justify-between">
-                <Label id="cfg-label">Guidance</Label>
+                <Label id="cfg-label">{t.guidance}</Label>
                 <span className="text-muted-foreground font-(family-name:--font-log) text-xs tabular-nums">
                   {(settings.cfg ?? model.defaults.cfg ?? 0).toFixed(1)}
                 </span>
@@ -725,13 +720,13 @@ export function MusicRequestForm({
           )}
 
           <div className="flex items-center justify-between gap-3">
-            <Label htmlFor="seed">Seed</Label>
+            <Label htmlFor="seed">{t.seed}</Label>
             <div className="flex items-center gap-1.5">
               <Input
                 id="seed"
                 inputMode="numeric"
                 value={settings.seed ?? ""}
-                placeholder="Random"
+                placeholder={t.random}
                 onChange={(e) => {
                   const raw = e.target.value.trim();
                   const n = Number(raw);
@@ -743,7 +738,7 @@ export function MusicRequestForm({
                 variant="ghost"
                 size="icon-sm"
                 aria-pressed={settings.seedLocked}
-                aria-label={settings.seedLocked ? "Unlock the seed" : "Lock the seed"}
+                aria-label={settings.seedLocked ? t.unlockSeed : t.lockSeed}
                 onClick={() => patch({ seedLocked: !settings.seedLocked })}
               >
                 {settings.seedLocked ? <LockIcon /> : <LockOpenIcon />}
@@ -752,15 +747,15 @@ export function MusicRequestForm({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="tags">Tags</Label>
+            <Label htmlFor="tags">{t.tags}</Label>
             <Input
               id="tags"
               value={settings.tags.join(", ")}
-              placeholder="Comma separated"
+              placeholder={t.tagsPlaceholder}
               onChange={(e) =>
                 patch({
                   tags: e.target.value
-                    .split(",")
+                    .split(/[,，]/)
                     .map((t) => t.trim())
                     .filter(Boolean),
                 })
@@ -771,16 +766,16 @@ export function MusicRequestForm({
 
           {projects && onChangeProject && (
             <div className="space-y-1.5">
-              <Label htmlFor="project">Project</Label>
+              <Label htmlFor="project">{t.project}</Label>
               <Select
                 value={projectId ?? NO_PROJECT}
                 onValueChange={(v) => onChangeProject(v === NO_PROJECT ? null : v)}
               >
                 <SelectTrigger id="project" className="w-full">
-                  <SelectValue placeholder="No project" />
+                  <SelectValue placeholder={t.noProject} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={NO_PROJECT}>No project</SelectItem>
+                  <SelectItem value={NO_PROJECT}>{t.noProject}</SelectItem>
                   {projects.map((p) => (
                     <SelectItem key={p.id} value={p.id}>
                       {p.name}
@@ -800,11 +795,11 @@ export function MusicRequestForm({
           it without a hard edge. */}
       <div className="bg-background before:from-background sticky bottom-0 z-10 flex items-center gap-2 pt-2 pb-3 before:pointer-events-none before:absolute before:inset-x-0 before:-top-4 before:h-4 before:bg-gradient-to-t before:to-transparent">
         <div className="border-border/60 flex shrink-0 items-center gap-1 rounded-md border px-2 py-1">
-          <span className="text-muted-foreground text-xs">Quantity:</span>
+          <span className="text-muted-foreground text-xs">{t.quantity}</span>
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label="One fewer take"
+            aria-label={t.fewer}
             disabled={settings.variations <= 1}
             onClick={() => patch({ variations: settings.variations - 1 })}
           >
@@ -814,7 +809,7 @@ export function MusicRequestForm({
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label="One more take"
+            aria-label={t.more}
             disabled={settings.variations >= 4}
             onClick={() => patch({ variations: settings.variations + 1 })}
           >
@@ -835,12 +830,12 @@ export function MusicRequestForm({
             {running ? (
               <>
                 <PlusIcon />
-                Queue another
+                {t.queueAnother}
               </>
-            ) : edit && submitLabel === "Create" ? (
-              EDIT_VERB[edit]
+            ) : edit && submitLabel === undefined ? (
+              t.edit[edit]
             ) : (
-              submitLabel
+              submitLabel ?? t.create
             )}
           </Button>
         )}
@@ -849,7 +844,7 @@ export function MusicRequestForm({
             variant="outline"
             size="icon"
             className="rounded-full"
-            aria-label="Cancel this render"
+            aria-label={t.cancel}
             onClick={cancelCurrent}
           >
             <SquareIcon />
@@ -859,7 +854,7 @@ export function MusicRequestForm({
 
       {estimateS != null && !running && (
         <p className="text-muted-foreground text-center text-xs" title={estimateNote ?? undefined}>
-          About {Math.round(estimateS)}s on this machine
+          {fmt(t.estimate, { seconds: Math.round(estimateS) })}
         </p>
       )}
     </div>

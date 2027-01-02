@@ -71,6 +71,12 @@ const models: TranslationOf<typeof modelsText> = {
     deleteNamed: "删除 {model}",
   },
 
+  browserLoad: {
+    load: "加载模型",
+    loading: "正在加载 {percent}%",
+    resume: "继续加载",
+    retry: "重试",
+  },
   downloadingWeights: "正在下载权重",
 
   picker: {
