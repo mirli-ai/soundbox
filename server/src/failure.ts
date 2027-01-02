@@ -89,9 +89,10 @@ const RULES: Rule[] = [
     terminal: true,
   },
   {
-    // Before the GPU rule: ggml's names are in the processor's lines too.
+    // Before the GPU rule: ggml's names are in the processor's lines too. A
+    // "CPU buffer" line alone says nothing: a GPU load prints one as well.
     topic: "host_memory",
-    all: [/^(?![\s\S]*Running on the GPU)[\s\S]*(?:Running on the processor\.|ggml_aligned_malloc|cpu_buffer|CPU buffer)/, NO_MEMORY],
+    all: [/Running on the processor\.|ggml_aligned_malloc|cpu_buffer_type_alloc_buffer|failed to allocate CPU/, NO_MEMORY],
     ...HOST_MEMORY,
   },
   {

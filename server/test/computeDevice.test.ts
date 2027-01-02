@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { buildApp } from "../src/app.js";
 import { Config } from "../src/config.js";
+import { LostConnection, ModelError } from "../src/errors.js";
 import { buildFailure } from "../src/failure.js";
 import { backend, BACKEND_ENV, gpuBackend, setComputeDevice } from "../src/models/audiocpp.js";
 import { AudioCppRuntime } from "../src/models/audiocppRuntime.js";
@@ -43,6 +44,26 @@ describe("the Compute device setting", () => {
     await app.close();
     app = await buildApp(new Config(dir));
     expect(await device()).toBe("cpu");
+  });
+
+  it("follows the profile", async () => {
+    app = buildApp(new Config(dir));
+    const call = (method: "POST" | "PATCH", url: string, payload: object = {}) =>
+      app.inject({ method, url, headers: { "x-soundbox": "1" }, payload });
+    const other = (await call("POST", "/api/profiles", { name: "Other" })).json().id;
+    await call("PATCH", "/api/settings", { device: "cpu" });
+    expect((await call("POST", `/api/profiles/${other}/activate`)).statusCode).toBe(200);
+    expect(await device()).toBe("cuda");
+    await call("POST", "/api/profiles/default/activate");
+    expect(await device()).toBe("cpu");
+  });
+
+  it("an engine that stopped is a server error, which clients may try again", async () => {
+    app = buildApp(new Config(dir));
+    app.get("/api/test-stopped", () => Promise.reject(new LostConnection("audio.cpp stopped answering while it was working.")));
+    app.get("/api/test-refused", () => Promise.reject(new ModelError("No such voice.")));
+    expect((await app.inject("/api/test-stopped")).statusCode).toBe(500);
+    expect((await app.inject("/api/test-refused")).statusCode).toBe(400);
   });
 });
 

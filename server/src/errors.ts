@@ -18,8 +18,14 @@ export class ModelError extends Error {
   }
 }
 
+/** The engine failed at a request that was fine. A server error, so a client may try again. */
+export class EngineFault extends ModelError {}
+
 /** A render that used up its time limit. Trying it again would take as long. */
-export class RenderTimeout extends ModelError {}
+export class RenderTimeout extends EngineFault {}
+
+/** The engine stopped, or stopped answering, in the middle of a request. */
+export class LostConnection extends EngineFault {}
 
 /** The text was only tags the model cannot perform, so there is nothing to read. */
 export class NothingToRead extends ModelError {}

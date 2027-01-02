@@ -32,7 +32,7 @@ import { z, ZodError } from "zod";
 
 import * as dsp from "../audio/dsp.js";
 import { decodeAudio } from "../endpoints/client.js";
-import { CancelledJob, GpuBusy, ModelError, QueueFull, StreamUnsupported } from "../errors.js";
+import { EngineFault, CancelledJob, GpuBusy, ModelError, QueueFull, StreamUnsupported } from "../errors.js";
 import { buildFailure, classify } from "../failure.js";
 import { getLogger } from "../logging.js";
 import {
@@ -149,7 +149,8 @@ export function errorResponse(exc: unknown): { status: number; body: OpenAiError
   }
   if (exc instanceof ModelError) {
     const failure = buildFailure(exc);
-    return { status: 400, body: openAiError(400, failureMessage(failure), failure.topic ?? "model_error") };
+    const status = exc instanceof EngineFault ? 500 : 400;
+    return { status, body: openAiError(status, failureMessage(failure), failure.topic ?? "model_error") };
   }
   if (exc instanceof HttpError) {
     return { status: exc.status, body: openAiError(exc.status, exc.message) };

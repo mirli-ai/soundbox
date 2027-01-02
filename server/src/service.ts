@@ -4798,10 +4798,7 @@ export class MirliService {
       await this.unloadResidentLocal();
     }
     if ("device" in patch) {
-      // Free the memory it held where it ran before. A render under way
-      // finishes there, and the next one moves.
-      if (!this.jobs.hasActive() && !this.models.runtime.busy) await this.unloadResidentLocal();
-      setComputeDevice(this.config.settings.device);
+      await this.applyComputeDevice();
     }
     if ("hf_token" in patch) this.models.setHfToken(this.config.settings.effectiveHfToken());
     if ("hf_endpoint" in patch) this.models.setHubEndpoint(this.config.settings.effectiveHubEndpoint());
@@ -5031,6 +5028,14 @@ export class MirliService {
     return true;
   }
 
+  private async applyComputeDevice(): Promise<void> {
+    const before = backend();
+    setComputeDevice(this.config.settings.device);
+    // Free the memory it held where it ran before. A render under way
+    // finishes there, and the next one moves.
+    if (backend() !== before && !this.jobs.hasActive() && !this.models.runtime.rendering) await this.unloadResidentLocal();
+  }
+
   /**
    * Open another profile's library, in place, without restarting the server.
    *
@@ -5070,6 +5075,7 @@ export class MirliService {
     // Settings are per-profile, so the ones that describe the shared model
     // pool have to be re-applied: which audio.cpp models are on and the token
     // used to fetch gated weights.
+    await this.applyComputeDevice();
     this.models.setHfToken(this.config.settings.effectiveHfToken());
     this.models.setHubEndpoint(this.config.settings.effectiveHubEndpoint());
     await this.models.setAudiocppEnabled(this.config.settings.enabled_audiocpp_models);

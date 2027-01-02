@@ -19,7 +19,7 @@ The settings endpoints return this object, one per profile:
 | `trim_silence` | boolean | Trim silence from new sounds. Default `true` |
 | `read_numbers` | string | `auto` (the default), `on` or `off`. See [Numbers, dates and units](./GENERATING-SPEECH.md#numbers-dates-and-units) |
 | `auto_unload_minutes` | integer | Idle minutes before the loaded model and engines stop, 0 to 600 (0: never). Default 10 |
-| `device` | string | Where models run: `auto`, `cuda`, `mps` or `cpu`. Default `auto`. A graphics card the computer does not have falls back to `auto`. `MIRLI_AUDIOCPP_BACKEND` overrides it |
+| `device` | string | Where sound, music and speech models run: `auto`, `cuda`, `mps` or `cpu`. Default `auto`. A graphics card the computer does not have falls back to `auto`. `MIRLI_AUDIOCPP_BACKEND` overrides it |
 | `hf_token_set` | boolean | A Hugging Face token is stored, or `HF_TOKEN` is set |
 | `hf_endpoint` | string | The Hugging Face mirror models download from. Default `""`: huggingface.co, or `HF_ENDPOINT` if set |
 | `enabled_audiocpp_models` | string[] | The audio.cpp model ids that are on |

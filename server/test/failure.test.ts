@@ -13,6 +13,8 @@ describe("classify", () => {
     ["ggml_aligned_malloc: insufficient memory (attempted to allocate 9000.00 MB)", "host_memory"],
     ["audio.cpp exited with signal SIGKILL while it was working (socket hang up).", "host_memory"],
     ["audio.cpp exited with code 3221226505 while it was working (read ECONNRESET).", "no_audio"],
+    ["audio.cpp exited with code 1.\n\nCPU buffer size = 12 MiB\ncudaMalloc failed: out of memory", "gpu_oom"],
+    ["audio.cpp exited with code 1.\n\nggml_backend_cpu_buffer_type_alloc_buffer: failed to allocate buffer of size 900", "host_memory"],
     ["failed to allocate graph\n\nRunning on the GPU (cuda).\nCPU buffer size = 12 MiB", "gpu_oom"],
     ["audio.cpp exited with signal SIGKILL.\n\nloading", "host_memory"],
     ["audio.cpp stopped answering while it was working (fetch failed).", "no_audio"],

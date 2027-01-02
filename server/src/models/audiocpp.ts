@@ -46,7 +46,7 @@ import {
   TransferRate,
 } from "../download.js";
 import { checkArgs, checkExecutable } from "../childProcess.js";
-import { CancelledJob, ModelError, RenderTimeout, StreamUnsupported } from "../errors.js";
+import { CancelledJob, ModelError, LostConnection, RenderTimeout, StreamUnsupported } from "../errors.js";
 import { classify } from "../failure.js";
 import {
   envProxyInForce,
@@ -1722,8 +1722,10 @@ export class AudioCppModel {
       // Running it again would take as long, or run out of the same memory.
       if (exc instanceof RenderTimeout || /^(gpu_oom|host_memory)$/.test(classify(exc) ?? "")) throw exc;
       const lost =
+        exc instanceof LostConnection ||
         /unknown model id/i.test(String(exc)) ||
-        (installer.isResident !== undefined && !installer.isResident(this.residentId, backend()));
+        // An answer is no sign of it, even if the device was changed since.
+        (!(exc instanceof ModelError) && installer.isResident !== undefined && !installer.isResident(this.residentId, backend()));
       if (!lost) throw exc;
       process.stderr.write(`${this.spec.id}: audio.cpp lost the model, reloading — ${String(exc)}
 `);
@@ -2407,7 +2409,7 @@ export class AudioCppModel {
         // connection is the runtime dying under the request: audiocpp_server
         // 0.6.1 crashes (0xC0000005) on a 200 s RVC conversion that 100 s
         // and the CLI both handle, so the CLI gets the job.
-        if (exc instanceof CancelledJob || exc instanceof ModelError) throw exc;
+        if (exc instanceof CancelledJob || (exc instanceof ModelError && !(exc instanceof LostConnection))) throw exc;
         log.warning(`${this.spec.id}: audio.cpp server failed (${String(exc)}); converting with the CLI`);
       }
       if (served?.audio) return decodeAudio(served.audio);
