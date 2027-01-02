@@ -20,10 +20,12 @@ function decide(enabled: boolean) {
 
 const disclosure = "Google Analytics uses cookies to measure repeat visits, traffic sources, country, model loads, generations and exports. We exclude prompts, lyrics and audio.";
 
+/** At the top of the page, not over it: the create form and its button hold the
+ *  bottom of the screen. */
 export function AnalyticsNotice() {
   const choice = useAnalytics(s => s.choice);
   if (choice !== null || !countsAllowed()) return null;
-  return <aside aria-label="Optional analytics" className="bg-popover text-popover-foreground fixed inset-x-3 bottom-3 z-40 mx-auto max-w-md rounded-xl border p-4 shadow-lg">
+  return <aside aria-label="Optional analytics" className="bg-popover text-popover-foreground mx-3 mt-3 rounded-xl border p-4">
     <p className="text-sm">{disclosure} Change this anytime in Privacy.</p>
     <div className="mt-3 flex gap-2">
       <Button className="flex-1" variant="outline" onClick={() => decide(false)}>No thanks</Button>

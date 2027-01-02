@@ -16,6 +16,10 @@
 
 import { CheckIcon, RadioIcon, RotateCcwIcon, XIcon } from "@/lib/icons";
 
+import { useText } from "@/i18n/app";
+import { midiText } from "@/i18n/en/app/midi";
+import { sharedText } from "@/i18n/en/app/shared";
+import { fmt, rich } from "@/i18n/format";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
@@ -45,41 +49,43 @@ import { cn } from "@/lib/utils";
  * line of text does.
  */
 function MidiMonitor({ connected }: { connected: boolean }): React.JSX.Element {
+  const text = useText(midiText);
+  const t = text.mapping;
   const last = useMidiMonitor();
 
   if (!connected) {
     return (
       <p className="text-muted-foreground bg-muted/40 rounded-md px-2 py-1.5 font-mono text-xs">
-        Not connected — the monitor starts once MIDI is allowed.
+        {t.notConnected}
       </p>
     );
   }
   if (last === null) {
     return (
       <p className="text-muted-foreground bg-muted/40 rounded-md px-2 py-1.5 font-mono text-xs">
-        Waiting — press a key, turn a knob, hit a pad.
+        {t.waitingForInput}
       </p>
     );
   }
 
   const detail =
     last.kind === "cc"
-      ? `CC ${last.data1}`
+      ? fmt(t.cc, { number: last.data1 })
       : last.kind === "bend"
-        ? "Pitch bend"
+        ? t.pitchBend
         : last.kind === "other"
-          ? `Other (${last.data1})`
-          : `Note ${last.data1}`;
+          ? fmt(t.other, { number: last.data1 })
+          : fmt(t.note, { number: last.data1 });
 
   return (
     <p className="bg-muted/40 flex flex-wrap items-baseline gap-x-2 rounded-md px-2 py-1.5 font-mono text-xs">
-      <span className="text-muted-foreground truncate">{last.portName}</span>
+      <span className="text-muted-foreground truncate">{last.portName || text.unnamedInput}</span>
       <span className="text-foreground font-medium">{detail}</span>
-      <span className="text-muted-foreground">ch{last.channel}</span>
+      <span className="text-muted-foreground">{fmt(t.channel, { channel: last.channel })}</span>
       <span className="text-foreground tabular-nums">
         {last.kind === "bend" ? last.value.toFixed(2) : last.data2}
       </span>
-      <span className="text-muted-foreground">{last.kind}</span>
+      <span className="text-muted-foreground">{t.kinds[last.kind]}</span>
     </p>
   );
 }
@@ -101,6 +107,8 @@ export function MidiMappingPanel({
   onLearn,
   connected,
 }: MidiMappingPanelProps): React.JSX.Element {
+  const t = useText(midiText).mapping;
+  const shared = useText(sharedText);
   const layout = MIDI_LAYOUTS.find((l) => l.id === mapping.layoutId);
 
   return (
@@ -109,7 +117,7 @@ export function MidiMappingPanel({
 
       <div className="flex flex-wrap items-end gap-2">
         <div className="grid gap-1">
-          <Label className="text-muted-foreground text-[0.7rem]">Controller layout</Label>
+          <Label className="text-muted-foreground text-[0.7rem]">{t.controllerLayout}</Label>
           <Select value={mapping.layoutId} onValueChange={mapping.chooseLayout}>
             <SelectTrigger size="sm" className="w-56">
               <SelectValue />
@@ -127,7 +135,7 @@ export function MidiMappingPanel({
         {mapping.customised && (
           <Button size="sm" variant="ghost" onClick={mapping.reset}>
             <RotateCcwIcon />
-            Reset to layout
+            {t.reset}
           </Button>
         )}
       </div>
@@ -137,13 +145,13 @@ export function MidiMappingPanel({
       {learning !== null && (
         <p className="border-primary/40 bg-primary/10 text-foreground flex items-center gap-2 rounded-md border px-2 py-1.5 text-xs">
           <RadioIcon className="text-primary size-3.5 shrink-0 animate-pulse" aria-hidden="true" />
-          Move the control you want for{" "}
-          <span className="font-medium">
-            {MIDI_TARGETS.find((t) => t.id === learning)?.label}
-          </span>
-          . Notes are not sounded while this is armed.
+          {rich(
+            t.learning,
+            { name: (c) => <span className="font-medium">{c}</span> },
+            { target: MIDI_TARGETS.find((target) => target.id === learning)?.label ?? "" },
+          )}
           <Button size="sm" variant="ghost" className="ml-auto" onClick={() => onLearn(null)}>
-            Cancel
+            {shared.cancel}
           </Button>
         </p>
       )}
@@ -181,14 +189,14 @@ export function MidiMappingPanel({
                 onClick={() => onLearn(arming ? null : target.id)}
               >
                 {arming ? <CheckIcon /> : <RadioIcon />}
-                {arming ? "Waiting…" : "Learn"}
+                {arming ? t.waiting : t.learn}
               </Button>
 
               <Button
                 size="icon-xs"
                 variant="ghost"
                 className="shrink-0"
-                aria-label={`Clear the binding for ${target.label}`}
+                aria-label={fmt(t.clearBinding, { target: target.label })}
                 disabled={binding === undefined}
                 onClick={() => mapping.unbind(target.id)}
               >

@@ -20,9 +20,10 @@ import { BrowserModelUnavailable } from "@/components/create-panel";
 import { useCan } from "@/lib/queries";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
-import { FilterChip, FilterMenu, SortMenu, TogglePill } from "@/components/filter-pills";
+import { FilterButton, FilterChip, FilterMenu, SortMenu, TogglePill } from "@/components/filter-pills";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
 
 import { GenerateComposer } from "@/components/generate-composer";
@@ -69,7 +70,9 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
   // The "now playing" dock pins to the same viewport-bottom spot the
   // category composer does — see the matching hook in routes/generate.tsx.
   const nowPlaying = usePlayerStore((s) => s.sound !== null);
-  const isDesktop = useSizeClass() === "expanded";
+  const sizeClass = useSizeClass();
+  const isDesktop = sizeClass === "expanded";
+  const compact = sizeClass === "compact";
   const [searchParams, setSearchParams] = useSearchParams();
   const projectId = searchParams.get("project");
   // The combined Library filters by kind in place; a kind page is one kind.
@@ -281,6 +284,8 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
   const filtered =
     q || tag !== ALL || modelId !== ALL || favoritesOnly || agentsOnly || Boolean(projectId);
 
+  const filterCount = [tag !== ALL, modelId !== ALL, favoritesOnly, agentsOnly, project].filter(Boolean).length;
+
   const clear = () => {
     setQ("");
     setTag(ALL);
@@ -296,6 +301,53 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
 
   const title = project ? project.name : category ? t.titles[category] : t.title;
 
+  const filters = (
+    <>
+      <FilterMenu
+        label={t.tag}
+        value={tag === ALL ? null : tag}
+        anyLabel={t.anyTag}
+        options={(tags ?? []).map((t) => ({ value: t.tag, label: t.tag, hint: String(t.count) }))}
+        onChange={(v) => setTag(v ?? ALL)}
+      />
+      <FilterMenu
+        label={t.model}
+        value={modelId === ALL ? null : modelId}
+        valueLabel={categoryModels.find((m: Model) => m.id === modelId)?.name}
+        anyLabel={t.anyModel}
+        options={categoryModels.map((m: Model) => ({ value: m.id, label: m.name }))}
+        onChange={(v) => setModelId(v ?? ALL)}
+      />
+      <TogglePill
+        pressed={favoritesOnly}
+        onToggle={() => setFavoritesOnly((f) => !f)}
+        icon={<StarIcon className={favoritesOnly ? "fill-current" : ""} />}
+        label={t.favourites}
+      />
+      {!browser && <TogglePill
+        pressed={agentsOnly}
+        onToggle={() => setAgentsOnly((a) => !a)}
+        icon={<BotIcon />}
+        label={t.byAgents}
+      />}
+      {project && (
+        <FilterChip
+          label={fmt(t.projectFilter, { name: project.name })}
+          onClear={() => {
+            const params = new URLSearchParams(searchParams);
+            params.delete("project");
+            setSearchParams(params, { replace: true });
+          }}
+        />
+      )}
+      {filtered && (
+        <Button variant="ghost" size="sm" onClick={clear} aria-label={t.clearFilters} className="h-9">
+          {t.clear}
+        </Button>
+      )}
+    </>
+  );
+
   const created = (
     <>
       {Source && !projectId && data && (
@@ -304,9 +356,9 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
       {/* ------------------------------------------------------------ filters */}
       {/* One row: search, then each filter as a small pill. A dropdown pill
           names its choice once one is made ("Tag · door"); a toggle pill is
-          filled when on. No panel to open first. */}
+          filled when on. A phone has room for one button, which opens them. */}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-56 flex-1">
+        <div className="relative min-w-40 flex-1 medium:min-w-56">
           <SearchIcon
             className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
             aria-hidden="true"
@@ -322,47 +374,17 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
             className="h-10 pl-9 text-base md:text-base"
           />
         </div>
-        <FilterMenu
-          label={t.tag}
-          value={tag === ALL ? null : tag}
-          anyLabel={t.anyTag}
-          options={(tags ?? []).map((t) => ({ value: t.tag, label: t.tag, hint: String(t.count) }))}
-          onChange={(v) => setTag(v ?? ALL)}
-        />
-        <FilterMenu
-          label={t.model}
-          value={modelId === ALL ? null : modelId}
-          valueLabel={categoryModels.find((m: Model) => m.id === modelId)?.name}
-          anyLabel={t.anyModel}
-          options={categoryModels.map((m: Model) => ({ value: m.id, label: m.name }))}
-          onChange={(v) => setModelId(v ?? ALL)}
-        />
-        <TogglePill
-          pressed={favoritesOnly}
-          onToggle={() => setFavoritesOnly((f) => !f)}
-          icon={<StarIcon className={favoritesOnly ? "fill-current" : ""} />}
-          label={t.favourites}
-        />
-        {!browser && <TogglePill
-          pressed={agentsOnly}
-          onToggle={() => setAgentsOnly((a) => !a)}
-          icon={<BotIcon />}
-          label={t.byAgents}
-        />}
-        {project && (
-          <FilterChip
-            label={fmt(t.projectFilter, { name: project.name })}
-            onClear={() => {
-              const params = new URLSearchParams(searchParams);
-              params.delete("project");
-              setSearchParams(params, { replace: true });
-            }}
-          />
-        )}
-        {filtered && (
-          <Button variant="ghost" size="sm" onClick={clear} aria-label={t.clearFilters} className="h-9">
-            {t.clear}
-          </Button>
+        {compact ? (
+          <Popover>
+            <PopoverTrigger asChild>
+              <FilterButton label={t.filters} count={filterCount} />
+            </PopoverTrigger>
+            <PopoverContent side="bottom" align="end" className="flex w-64 flex-col items-start gap-2">
+              {filters}
+            </PopoverContent>
+          </Popover>
+        ) : (
+          filters
         )}
         <div className="ml-auto flex items-center gap-2">
           {!browser && items.length > 0 && (
@@ -467,7 +489,7 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
           )}
         </EmptyState>
       ) : (
-        <div className="grid gap-2">
+        <div className="grid grid-cols-1 gap-2">
           {failed.map((turn) => (
             <FailureCard
               key={turn.id}

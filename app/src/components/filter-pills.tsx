@@ -8,8 +8,8 @@
 import { getText } from "@/i18n/app";
 import { sharedText } from "@/i18n/en/app/shared";
 import { fmt } from "@/i18n/format";
-import type { ReactNode } from "react";
-import { ArrowUpDownIcon, ChevronDownIcon, XIcon } from "@/lib/icons";
+import type { ComponentProps, ReactNode } from "react";
+import { ArrowUpDownIcon, ChevronDownIcon, SlidersHorizontalIcon, XIcon } from "@/lib/icons";
 
 import {
   DropdownMenu,
@@ -106,6 +106,18 @@ export function SortMenu<T extends string>({
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/** One button for a whole row of filters, where a phone has no room for them.
+ *  It is filled, with their number, while any is on. */
+export function FilterButton({ label, count, ...props }: { label: string; count: number } & ComponentProps<"button">) {
+  return (
+    <button type="button" className={cn(PILL, count > 0 ? PILL_ON : PILL_OFF)} {...props}>
+      <SlidersHorizontalIcon aria-hidden="true" />
+      {label}
+      {count > 0 && <span className="readout">{count}</span>}
+    </button>
   );
 }
 

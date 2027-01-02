@@ -28,6 +28,7 @@ const library: TranslationOf<typeof libraryText> = {
       shortest: "最短优先",
       name: "名称 A–Z",
     },
+    filters: "筛选",
     tag: "标签",
     anyTag: "任意标签",
     model: "模型",
