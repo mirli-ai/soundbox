@@ -19,6 +19,8 @@
  * with the rest of the UI instead of carrying baked-in light-mode pixels.
  */
 
+import { getText } from "@/i18n/app";
+import { consoleText } from "@/i18n/en/app/console";
 import {
   AudioLinesIcon,
   DiscIcon,
@@ -39,13 +41,13 @@ import {
  * general ones. "bass" before "bass drum" would be wrong for a drum kit, which
  * is why "drum" is checked first.
  */
-const MATCHERS: { patterns: string[]; icon: LucideIcon; label: string }[] = [
-  { patterns: ["drum", "percussion", "kick", "snare"], icon: DiscIcon, label: "Drums" },
-  { patterns: ["vocal", "voice", "vox", "sing"], icon: MicVocalIcon, label: "Vocals" },
-  { patterns: ["bass"], icon: AudioLinesIcon, label: "Bass" },
-  { patterns: ["guitar", "gtr"], icon: GuitarIcon, label: "Guitar" },
-  { patterns: ["piano", "keys", "keyboard", "synth"], icon: PianoIcon, label: "Keys" },
-  { patterns: ["other", "residual", "accompaniment"], icon: RadioIcon, label: "Other" },
+const MATCHERS: { patterns: string[]; icon: LucideIcon; label: keyof typeof consoleText.en.instruments }[] = [
+  { patterns: ["drum", "percussion", "kick", "snare"], icon: DiscIcon, label: "drums" },
+  { patterns: ["vocal", "voice", "vox", "sing"], icon: MicVocalIcon, label: "vocals" },
+  { patterns: ["bass"], icon: AudioLinesIcon, label: "bass" },
+  { patterns: ["guitar", "gtr"], icon: GuitarIcon, label: "guitar" },
+  { patterns: ["piano", "keys", "keyboard", "synth"], icon: PianoIcon, label: "keys" },
+  { patterns: ["other", "residual", "accompaniment"], icon: RadioIcon, label: "other" },
 ];
 
 export interface InstrumentIcon {
@@ -63,7 +65,7 @@ export function instrumentIcon(stemName: string): InstrumentIcon {
   const name = stemName.toLowerCase();
   for (const entry of MATCHERS) {
     if (entry.patterns.some((p) => name.includes(p))) {
-      return { Icon: entry.icon, label: entry.label, matched: true };
+      return { Icon: entry.icon, label: getText(consoleText).instruments[entry.label], matched: true };
     }
   }
   return { Icon: MusicIcon, label: stemName, matched: false };
