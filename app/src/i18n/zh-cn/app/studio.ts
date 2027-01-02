@@ -61,7 +61,7 @@ const studio: TranslationOf<typeof studioText> = {
   paste: {
     title: "粘贴剧本",
     placeholder:
-      "MARA: 你说过门会开着。\nTHEO: 我说的是可能会开着。\n\n也可以粘贴一段叙述文字：它会被拆成一句句台词。英文引号内、带有“said Mara”的对话会分配给 Mara。",
+      "小红：你说过门会开着。\n小明：我说的是可能会开着。\n\n也可以粘贴一段叙述文字：它会被拆成一句句台词。英文引号内、带有“said Mara”的对话会分配给 Mara。",
     field: "要转换成台词的剧本或段落",
     into: "拆分方式",
     modes: {

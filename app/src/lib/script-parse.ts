@@ -34,14 +34,45 @@ export interface AutoCastResult {
 export const DEFAULT_MAX_CHARS = 280;
 
 const CHAPTER_HEADING = /^\s*(chapter|part|act|scene)\b[^\n]*$/im;
+/** 第一章 / 第3幕 雨夜: short, and not a sentence. */
+const CJK_HEADING = /^\s*第[\d零〇一二三四五六七八九十百千两]+[章节節幕场場部回卷][^。！？，]{0,24}$/;
+
+/**
+ * Chinese and Japanese put no space after a full stop or between words, so
+ * the rules for them look at the characters. Text with none of these in it
+ * parses exactly as it would without them.
+ */
+const CJK = "\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}ー々";
+/** Marks only these scripts use. */
+const CJK_MARK = "。！？，、；：「」『』（）【】《》";
+/** Marks English uses too, where a space beside them may be meant. */
+const SHARED_MARK = "…“”‘’";
+/** The space a line break leaves between two characters, at least one of them
+ *  Chinese or Japanese. */
+const CJK_GAP = new RegExp(
+  `(?<=[${CJK}${CJK_MARK}])\\s+(?=[${CJK}${CJK_MARK}${SHARED_MARK}])|(?<=[${SHARED_MARK}])\\s+(?=[${CJK}${CJK_MARK}])`,
+  "gu",
+);
+
+/** White space down to single spaces, and none where the script has none. */
+function tidy(text: string): string {
+  return text.replace(CJK_GAP, "").replace(/\s+/g, " ").trim();
+}
+
+/** What goes on with the sentence before it: 小明问。 after “你听到了吗？”, and
+ *  whatever follows a …… in the middle of a sentence. */
+const CJK_SAID = new RegExp(`^[${CJK}]{1,10}?(?:说|說|问|問|道|喊|叫|答)(?:[，。！？：]|$)`, "u");
+const CJK_ANY = new RegExp(`[${CJK}]`, "u");
+const CJK_START = new RegExp(`^[${CJK}，、；]`, "u");
 
 /** Prose into sentences. Abbreviations and decimals are left alone; a
  *  sentence ends at . ! ? or … followed by whitespace and a capital, a
- *  quote, or the end. */
+ *  quote, or the end, and at 。！？ wherever they are. */
 export function splitSentences(text: string): string[] {
   const out: string[] = [];
-  const re = /[^.!?…]+(?:[.!?…]+["'”’)\]]*|$)/g;
-  const normalised = text.replace(/\s+/g, " ").trim();
+  const re = /[^.!?…。！？]+(?:[.!?…。！？]+["'”’)\]」』）】》]*|$)/g;
+  const normalised = tidy(text);
+  const cjk = CJK_ANY.test(normalised);
   if (!normalised) return out;
   let m: RegExpExecArray | null;
   while ((m = re.exec(normalised)) !== null) {
@@ -52,7 +83,9 @@ export function splitSentences(text: string): string[] {
     // the attribution still to come ("Did you hear that?" asked Theo.): a
     // piece starting in lower case belongs to the sentence before it.
     const last = out[out.length - 1];
-    if (
+    if (last && ((/[。！？…][”’」』]+$/.test(last) && CJK_SAID.test(s)) || (/…$/.test(last) && CJK_START.test(s)) || (cjk && /\d\.$/.test(last) && /^\d/.test(s)))) {
+      out[out.length - 1] = `${last}${s}`;
+    } else if (
       last &&
       (/\b(?:[A-Z][a-z]?|Mr|Mrs|Ms|Dr|St|No|vs|etc)\.$/.test(last) ||
         /\d\.$/.test(last) ||
@@ -67,24 +100,35 @@ export function splitSentences(text: string): string[] {
   return out;
 }
 
+/** The place nearest `target` between two Chinese or Japanese characters. */
+function cjkBreak(line: string, target: number): number {
+  const pair = new RegExp(`(?<=[${CJK}])(?=[${CJK}])`, "gu");
+  let best = -1;
+  for (const m of line.matchAll(pair)) {
+    if (best === -1 || Math.abs(m.index - target) < Math.abs(best - target)) best = m.index;
+  }
+  return best;
+}
+
 /** Cut a line longer than `maxChars` at the clause boundary (comma,
  *  semicolon, dash) nearest the middle, repeatedly, so a long sentence
  *  becomes two readable breaths rather than one truncated one. */
 export function limitLength(line: string, maxChars: number): string[] {
   if (line.length <= maxChars) return [line];
-  const cut = /[,;:—–-]\s/g;
+  const cut = /[,;:—–-]\s|[，；：、。！？]+[”’」』）】》]*/g;
   let best = -1;
   let m: RegExpExecArray | null;
   const target = line.length / 2;
   while ((m = cut.exec(line)) !== null) {
-    const at = m.index + 1;
+    const at = m.index + (/\s$/.test(m[0]) ? 1 : m[0].length);
+    if (at >= line.length) continue;
     if (best === -1 || Math.abs(at - target) < Math.abs(best - target)) best = at;
   }
   if (best <= 0) {
     // No clause boundary: fall back to the space nearest the middle.
     const space = line.lastIndexOf(" ", Math.floor(target));
-    if (space <= 0) return [line];
-    best = space;
+    best = space > 0 ? space : cjkBreak(line, target);
+    if (best <= 0) return [line];
   }
   const head = line.slice(0, best).trim();
   const tail = line.slice(best).trim();
@@ -108,7 +152,7 @@ export function splitIntoLines(
   } else if (mode === "paragraph") {
     units = cleaned
       .split(/\n\s*\n/)
-      .map((p) => p.replace(/\s+/g, " ").trim())
+      .map(tidy)
       .filter(Boolean);
   } else {
     units = [];
@@ -116,15 +160,15 @@ export function splitIntoLines(
     for (const raw of cleaned.split("\n")) {
       const line = raw.trim();
       if (!line) continue;
-      if (CHAPTER_HEADING.test(line)) {
-        if (current.length) units.push(current.join(" "));
+      if (CHAPTER_HEADING.test(line) || CJK_HEADING.test(line)) {
+        if (current.length) units.push(current.join(" ").replace(CJK_GAP, ""));
         current = [];
         units.push(line);
       } else {
         current.push(line);
       }
     }
-    if (current.length) units.push(current.join(" "));
+    if (current.length) units.push(current.join(" ").replace(CJK_GAP, ""));
   }
   return units.flatMap((u) => limitLength(u, maxChars));
 }
@@ -138,7 +182,32 @@ const CUE_INLINE = /^\s*(?:\[([^\]]{1,40})\]|([A-Z][A-Za-z.' -]{0,39}?)(?:\s*\([
  *  punctuation. The dialogue follows on the next lines. */
 const CUE_ALONE = /^\s*([A-Z][A-Z0-9.' -]{1,30})(?:\s*\([^)]*\))?\s*$/;
 /** Stage directions and parentheticals are not spoken. */
-const DIRECTION = /^\s*[([].*[)\]]\s*$/;
+const DIRECTION = /^\s*(?:[([].*[)\]]|（[^）]*）|【[^】]*】)\s*$/;
+/** 小红：… / 小红（低声）：… / 服务员A: … / 【小红】… and, before the full-width
+ *  colon only, MARA：… Up to eight characters, so a clause is not a name. */
+const CUE_CJK = new RegExp(
+  `^\\s*(?:【([^】]{1,20})】|([${CJK}][${CJK}A-Za-z0-9·]{0,7}|[A-Za-z][A-Za-z.' -]{0,39}(?=\\s*(?:[（(][^）)]*[）)])?\\s*：))\\s*(?:[（(][^）)]*[）)])?\\s*[：:])\\s*(.+)$`,
+  "u",
+);
+/** 小红说：“…” names 小红; 他说：“…” names nobody. */
+const CJK_VERB = /(?:低声|低聲|小声|小聲|大声|大聲|轻声|輕聲|笑着|笑著)?(?:说道|說道|问道|問道|喊道|笑道|答道|回答|说|說|问|問|喊)$/;
+const CJK_PRONOUN = /^(?:我|你|您|他|她|它|谁|誰|大家|有人)们?們?$/;
+
+/** The speaker and words of a Chinese or Japanese cue, or null if `row` has none. */
+function cjkCue(row: string): { speaker: string; text: string } | null {
+  const m = CUE_CJK.exec(row);
+  if (!m) return null;
+  const text = m[3] ?? "";
+  const written = (m[1] ?? m[2] ?? "").trim();
+  // 下午3:30 is a time.
+  if (/\d$/.test(written) && /^\d/.test(text)) return null;
+  const speaker = written.replace(CJK_VERB, "");
+  if (!speaker || CJK_PRONOUN.test(speaker)) return null;
+  if (speaker === written) return { speaker: /^[A-Za-z]/.test(written) ? titleCase(written) : written, text };
+  // With a verb it is a sentence: only the quoted words are spoken.
+  const quoted = /^[“「『"]([^”」』"]+)[”」』"]\s*$/.exec(text);
+  return quoted ? { speaker, text: quoted[1]! } : null;
+}
 /** "…," said Mara. / Mara said, "…" / "…" Mara asked. */
 const ATTRIB_AFTER = /^[“"']([^”"']+)[”"'],?\s+(?:said|asked|replied|whispered|shouted|muttered|called|answered|cried|added|went on)\s+([A-Z][a-z]+(?:\s[A-Z][a-z]+)?)[^“"']*$/;
 const ATTRIB_BEFORE = /^([A-Z][a-z]+(?:\s[A-Z][a-z]+)?)\s+(?:said|asked|replied|whispered|shouted|muttered|called|answered|cried|added|went on),?\s*[“"']([^”"']+)[”"']/;
@@ -168,7 +237,7 @@ export function autoCast(text: string, maxChars = DEFAULT_MAX_CHARS): AutoCastRe
     if (speaker && !characters.includes(speaker)) characters.push(speaker);
   };
   const push = (speaker: string | null, body: string) => {
-    const t = body.replace(/\s+/g, " ").trim();
+    const t = tidy(body);
     if (!t) return;
     note(speaker);
     for (const piece of limitLength(t, maxChars)) lines.push({ speaker, text: piece });
@@ -189,6 +258,13 @@ export function autoCast(text: string, maxChars = DEFAULT_MAX_CHARS): AutoCastRe
     const inline = CUE_INLINE.exec(row);
     if (inline) {
       push(titleCase(inline[1] ?? inline[2] ?? ""), inline[3] ?? "");
+      cueLines++;
+      pendingCue = null;
+      continue;
+    }
+    const cjk = cjkCue(row);
+    if (cjk) {
+      push(cjk.speaker, cjk.text);
       cueLines++;
       pendingCue = null;
       continue;
