@@ -179,9 +179,9 @@ import { envVar } from "./env.js";
 import { InstrumentLibrary, instrumentManifest } from "./instruments/index.js";
 import { newVoiceLabels } from "./voices/attributes.js";
 import { DesignTakes, designRequest } from "./voices/design.js";
-import { speakPlan, streamPlan } from "./speech/perform.js";
+import { speakPlan, streamPlan, type Spoken } from "./speech/perform.js";
 import { prepareSpeech, type ReadNumbers } from "./speech/prepare.js";
-import { hasWords, leftOut, noWords, planSpeech, stripTags, TagError, type SpeechPlan } from "./speech/tags.js";
+import { hasWords, leftOut, MAX_READ_PAUSE_S, noWords, pauseSeconds, planSpeech, stripTags, TagError, type SpeechPlan } from "./speech/tags.js";
 import { seedStarterVoices } from "./voices/starters.js";
 
 const log = getLogger("mirli.service");
@@ -290,19 +290,19 @@ function g(value: number): string {
  * the first was thrown away, and what the kept take still has wrong.
  */
 async function speakChecked(
-  speak: () => Promise<{ audio: dsp.Audio; sampleRate: number }>,
+  speak: () => Promise<Spoken>,
   pinned: boolean,
   onRetry: (faults: string[]) => void,
   listen?: (clip: { audio: dsp.Audio; sampleRate: number }) => Promise<qa.SpeechCheck | null>,
 ): Promise<{
-  clip: { audio: dsp.Audio; sampleRate: number };
+  clip: Spoken;
   retryReasons: string[] | null;
   faults: string[];
   speech: qa.SpeechCheck | null;
 }> {
   const take = async () => {
     const clip = await speak();
-    const faults = qa.modelFaults(clip.audio, clip.sampleRate);
+    const faults = clip.faults ? [...clip.faults] : qa.modelFaults(clip.audio, clip.sampleRate);
     // Only listen to a take that made sound: a silent one is already a fault.
     const speech = !faults.length && listen ? await listen(clip) : null;
     if (speech?.fault) faults.push(speech.fault);
@@ -326,6 +326,8 @@ interface RenderFindings {
   failures?: string[];
   warnings?: string[];
   speech?: qa.AudioQa["speech"];
+  /** Silence the text asked for. */
+  pausedS?: number;
 }
 
 /**
@@ -341,7 +343,7 @@ function writeChecked(
 ): dsp.ProcessResult & { qa: qa.AudioQa } {
   const processed = dsp.processAudio(raw, sampleRate, options);
   let report = qa.withFindings(
-    qa.analyseRender(findings.raw ?? raw, processed, sampleRate),
+    qa.analyseRender(findings.raw ?? raw, processed, sampleRate, findings.pausedS),
     findings.failures ?? [],
     findings.warnings ?? [],
   );
@@ -1411,7 +1413,7 @@ export class MirliService {
     handle?.phase("generating", "Speaking");
     const listener = await this.qaListener();
     const budget = { seconds: SPEECH_CHECK_BUDGET_S };
-    const { clip, retryReasons, speech } = await speakChecked(
+    const { clip, retryReasons, faults, speech } = await speakChecked(
       () =>
         parts?.length // [audiobooks:voice] dialogue in the character's voice, the rest narrated
           ? this.speakParts(segment, parts, req, handle)
@@ -1447,9 +1449,10 @@ export class MirliService {
       normalize: true,
       check: {
         retryReasons,
-        // Silence and clipping are in the file's own check already; only
-        // what the listener heard is news to it.
-        failures: speech?.fault ? [speech.fault] : [],
+        // Silence and clipping are in the file's own check already, unless
+        // it was read in parts; what the listener heard is news to it.
+        failures: clip.faults ? faults : speech?.fault ? [speech.fault] : [],
+        pausedS: clip.paused_s,
         warnings: speech?.warning ? [speech.warning] : [],
         speech: speechSummary(speech ? [speech] : [], listener?.id ?? null),
       },
@@ -1515,6 +1518,7 @@ export class MirliService {
     }
     const info = this.models.get(request.model).describe();
     this.resolveVoice(segment.voice_id ?? null, info.family);
+    this.linePlan(request.text ?? segment.text, info, segment.voice_id, {}, "off");
     return this.jobs.submit("segment", { ...request, segment_id: segmentId }, async (handle) => {
       const segment = await this.generateSegment(segmentId, request, handle);
       const left = leftOut(request.text ?? segment?.text ?? "", info.family);
@@ -2009,7 +2013,9 @@ export class MirliService {
     parts: SpokenPart[],
     req: SegmentGenerate,
     handle?: JobHandle,
-  ): Promise<{ audio: dsp.Audio; sampleRate: number }> {
+  ): Promise<Spoken> {
+    const faults = new Set<string>();
+    let paused = 0;
     const pieces: { audio: dsp.Audio; text: string; before_s: number }[] = [];
     let rate = 0;
     /** Silence from a part that was only a pause, put before the next one. */
@@ -2026,8 +2032,10 @@ export class MirliService {
       this.models.touch();
       const v = this.resolveVoice(part.voice_id, info.family, this.deliveryFor(segment, info.family, req.request_options));
       const plan = this.speechPlan(part.text, info, part.voice_id, { ...req.load_options, ...v.requestOptions }, req.read_numbers, segment.language);
+      const silent = plan.pieces.reduce((s, p) => s + ("pause_s" in p ? p.pause_s : 0), 0);
+      paused += silent;
       if (!hasWords(plan)) {
-        owed += plan.pieces.reduce((s, p) => s + ("pause_s" in p ? p.pause_s : 0), 0);
+        owed += silent;
         continue;
       }
       const clip = await speakPlan(m, plan, {
@@ -2040,6 +2048,7 @@ export class MirliService {
         requestOptions: v.requestOptions,
       }, () => handle?.checkCancelled());
       handle?.progress(0.2 + (0.7 * (i + 1)) / parts.length, "Speaking", "generating");
+      for (const fault of clip.faults ?? qa.modelFaults(clip.audio, clip.sampleRate)) faults.add(fault);
       if (!rate) rate = clip.sampleRate;
       const audio = clip.sampleRate === rate ? clip.audio : dsp.resampleAudio(clip.audio, clip.sampleRate, rate);
       // A plan with pauses is trimmed inside: trimming it here would cut a
@@ -2056,7 +2065,7 @@ export class MirliService {
       }
       joined.push(p.audio);
     });
-    return { audio: dsp.concatAudio(joined, rate), sampleRate: rate };
+    return { audio: dsp.concatAudio(joined, rate), sampleRate: rate, faults: [...faults], paused_s: paused };
   }
 
   /** The plan for a whole line, which has to have something to say. */
@@ -3964,6 +3973,10 @@ export class MirliService {
       this.resolveVoice(line.voice_id ?? null, info.family);
       this.linePlan(line.text, info, line.voice_id, {}, "off");
     }
+    const silent = request.lines.reduce((s, l) => s + pauseSeconds(l.text), 0);
+    if (silent > MAX_READ_PAUSE_S) {
+      throw new ModelError(`The pauses add up to ${Math.round(silent)} seconds, and ${MAX_READ_PAUSE_S} is the most in one read.`);
+    }
 
     // Same session handling as generate, for the same reason: a read started
     // from the composer is part of a thread, and the session has to exist by
@@ -4029,7 +4042,7 @@ export class MirliService {
       return { line, plan, ...voice };
     });
 
-    const clips: { audio: dsp.Audio; sampleRate: number }[] = [];
+    const clips: Spoken[] = [];
     const retryReasons: string[] = [];
     const lineFaults: string[] = [];
     const lineWarnings: string[] = [];
@@ -4092,7 +4105,7 @@ export class MirliService {
       // multi-line read carries them over; a single line's are the file's own.
       // What the listener heard is never in the file check, so it always is.
       const heard = spoken.speech?.fault ?? null;
-      const carried = n > 1 ? spoken.faults : spoken.faults.filter((f) => f === heard);
+      const carried = n > 1 || spoken.clip.faults ? spoken.faults : spoken.faults.filter((f) => f === heard);
       lineFaults.push(...carried.map((r) => where + r));
       if (spoken.speech?.warning) lineWarnings.push(where + spoken.speech.warning);
       if (spoken.speech) speechChecks.push(spoken.speech);
@@ -4124,6 +4137,7 @@ export class MirliService {
         failures: lineFaults,
         warnings: lineWarnings,
         speech: speechSummary(speechChecks, listener?.id ?? null),
+        pausedS: clips.reduce((s, c) => s + (c.paused_s ?? 0), 0),
       },
     );
 

@@ -1,8 +1,10 @@
 /** Performance tags in the editors. The list and the reader are the server's. */
 
-import { parseTags, SOUND_TAGS, STYLE_TAGS, type PerformanceTag } from "../../../server/src/speech/tags";
+import {
+  parseTags, passedAsTyped, pauseSeconds, SOUND_TAGS, STYLE_TAGS, stripTags, type PerformanceTag,
+} from "../../../server/src/speech/tags";
 
-export { SOUND_TAGS, STYLE_TAGS, type PerformanceTag };
+export { pauseSeconds, SOUND_TAGS, STYLE_TAGS, stripTags, type PerformanceTag };
 
 /** The pauses the menu offers, in seconds. Any length can be typed. */
 export const PAUSES = [0.5, 1, 2] as const;
@@ -18,9 +20,10 @@ export function insertTag(text: string, start: number, end: number, tag: string)
 /** The tags in a line its model cannot perform. Empty when the model is not
  *  known, or is an older server's that does not say. */
 export function unsupportedTags(text: string, supported: readonly string[] | undefined, family?: string): PerformanceTag[] {
-  // A custom endpoint is sent every tag as typed.
-  if (!supported || family === "endpoint" || !text.includes("[") && !text.includes("<")) return [];
+  if (!supported || !text.includes("[") && !text.includes("<")) return [];
   const out = new Set<PerformanceTag>();
-  for (const p of parseTags(text)) if (p.kind === "tag" && p.tag !== "normal" && !supported.includes(p.tag)) out.add(p.tag);
+  for (const p of parseTags(text)) {
+    if (p.kind === "tag" && p.tag !== "normal" && !supported.includes(p.tag) && !passedAsTyped(p.raw, family)) out.add(p.tag);
+  }
   return [...out];
 }

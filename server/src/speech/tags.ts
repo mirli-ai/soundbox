@@ -17,6 +17,8 @@ export const PAUSE_S = 0.5;
 /** Longest single pause, and the most silence one line can ask for. */
 export const MAX_PAUSE_S = 10;
 export const MAX_TOTAL_PAUSE_S = 60;
+/** The most in a read of many lines. */
+export const MAX_READ_PAUSE_S = 600;
 /** Each part of a split line is its own run of the model. */
 export const MAX_PARTS = 40;
 
@@ -50,7 +52,17 @@ interface FamilyTags {
  * Only what real renders showed: the sound or the style is there and the tag
  * is not spoken. The measurements are in docs/PERFORMANCE-TAGS.md.
  */
-const FAMILIES: Record<string, FamilyTags> = {};
+const FAMILIES: Record<string, FamilyTags> = {
+  // Its names for the styles ("[whispering]", "[angry]") changed nothing that
+  // could be measured.
+  chatterbox_turbo: {
+    sounds: {
+      laugh: "[laugh]", chuckle: "[chuckle]", sigh: "[sigh]", gasp: "[gasp]", cough: "[cough]",
+      groan: "[groan]", sniff: "[sniff]", "clear throat": "[clear throat]", shush: "[shush]",
+    },
+    styles: {},
+  },
+};
 
 /**
  * Tags these families document for themselves. Mirli has not tested them, so
@@ -66,37 +78,52 @@ const OWN_TAGS: Record<string, RegExp> = {
   fish_audio: /^\[[^\]]+\]$/,
 };
 
+/** Whether a family is sent this tag just as it was written. */
+export function passedAsTyped(raw: string, family: string | undefined): boolean {
+  return family !== undefined && Object.hasOwn(OWN_TAGS, family) && OWN_TAGS[family]!.test(raw);
+}
+
 export type Piece =
   | { kind: "text"; text: string }
   | { kind: "pause"; seconds: number }
   | { kind: "tag"; tag: PerformanceTag | "normal"; raw: string };
 
 /**
- * "[name]", "<name>", a pause with a length, or SSML's break. "[word](/wɜːd/)"
- * is how Kokoro takes a pronunciation, so a bracket followed by "(/" is not one.
+ * A pause with anything after it, "[name]", SSML's break, or "<name>". A
+ * bracket followed by "(link)" or "(/wɜːd/)", which is how Kokoro takes a
+ * pronunciation, is not a tag.
  */
 const TAG =
-  /\[\s{0,3}(\/?[a-z][a-z_ ]{1,20}?)(?:[\s:]{1,3}(\d{1,5}(?:\.\d{1,3})?)\s?(ms|s|sec|seconds?)?)?\s{0,3}\](?!\(\/)|<break\b([^<>]{0,100})>(?:<\/break>)?|<(\/?[a-z][a-z_]{2,20})\s?\/?>/gi;
+  /\[\s{0,3}((?:short |long )?pause|silence)\b([^[\]]{0,40})\](?!\(\/|\([^\s()]{1,300}\))|\[\s{0,3}(\/?[a-z][a-z_ ]{1,20}?)\s{0,3}\](?!\(\/|\([^\s()]{1,300}\))|<break\b([^<>]{0,100})>(?:<\/break>)?|<(\/?[a-z][a-z_]{2,20})\s?\/?>/gi;
 
 const PAUSES: Record<string, number> = { pause: PAUSE_S, "short pause": 0.25, "long pause": 1, silence: PAUSE_S };
+/** "1.5s", ".5", "1,5 s", "300 ms", "1 minute". Seconds when it does not say. */
+const LENGTH = /(\d{0,9}[.,]?\d{1,9})\s{0,3}(ms|msecs?|milliseconds?|m|mins?|minutes?)?(?![a-z\d])/i;
 /** SSML's break strengths. */
 const STRENGTHS: Record<string, number> = { none: 0, "x-weak": 0.1, weak: 0.25, medium: 0.5, strong: 0.75, "x-strong": 1 };
 
 const pause = (n: number): Piece => ({ kind: "pause", seconds: Math.min(MAX_PAUSE_S, n) });
 
+/** The length written in a pause, or null when there is none to read. */
+function seconds(written: string): number | null {
+  const m = LENGTH.exec(written.replace(/(\d)\s{0,3}s(?:ec(?:ond)?s?)?\b/gi, "$1"));
+  if (!m) return null;
+  const unit = m[2]?.toLowerCase() ?? "";
+  return Number(m[1]!.replace(",", ".")) * (!unit ? 1 : unit.startsWith("ms") || unit.startsWith("mil") ? 0.001 : 60);
+}
+
 function readTag(m: RegExpMatchArray): Piece | null {
-  const [raw, bracket, amount, unit, ssml, angle] = m;
+  const [raw, rest, amount, bracket, ssml, angle] = m;
+  if (rest !== undefined) return pause(seconds(amount!) ?? PAUSES[rest.toLowerCase()]!);
   if (ssml !== undefined) {
-    const time = /\btime\s?=\s?["']?(\d{0,5}(?:\.\d{1,3})?)(ms|s)\b/i.exec(ssml);
-    if (time?.[1]) return pause(Number(time[1]) / (time[2]!.toLowerCase() === "ms" ? 1000 : 1));
+    const time = /\btime\s?=\s?["']?([^"'>]{1,30})/i.exec(ssml);
+    const length = time && seconds(time[1]!);
+    if (length !== null) return pause(length);
     const strength = /\bstrength\s?=\s?["']?([a-z-]{1,10})/i.exec(ssml)?.[1]?.toLowerCase() ?? "";
     return pause(Object.hasOwn(STRENGTHS, strength) ? STRENGTHS[strength]! : PAUSE_S);
   }
   const name = (bracket ?? angle)!.toLowerCase().replace(/\s+/g, " ").trim();
-  if (Object.hasOwn(PAUSES, name) && bracket !== undefined) {
-    return pause(amount === undefined ? PAUSES[name]! : Number(amount) / (unit?.toLowerCase() === "ms" ? 1000 : 1));
-  }
-  if (amount !== undefined) return null;
+  if (Object.hasOwn(PAUSES, name)) return pause(PAUSES[name]!);
   // "[/whisper]" goes back to the plain read.
   const closes = name.startsWith("/");
   const known = closes ? name.slice(1) : name;
@@ -132,6 +159,30 @@ function join(a: string, b: string): string {
   if (/\s$/.test(a)) return a + b.replace(/^[ \t]+/, "");
   return /[\p{L}\p{N}]$/u.test(a) && /^[\p{L}\p{N}]/u.test(b) ? `${a} ${b}` : a + b;
 }
+
+/**
+ * Cut or split text without cutting a tag in two: `split` gets each tag as
+ * one unbroken run of the same length, and its pieces get the tags back. It
+ * has to keep every character of the runs, in order.
+ */
+export function aroundTags<T>(text: string, split: (masked: string) => T[], read: (piece: T) => string, write: (piece: T, text: string) => T): T[] {
+  const raws: string[] = [];
+  const masked = /[[<]/.test(text) && !/[\uE000\uE001]/.test(text)
+    ? text.replace(TAG, (...m) => {
+        const raw = m[0] as string;
+        if (!readTag(m.slice(0, 6) as unknown as RegExpMatchArray)) return raw;
+        raws.push(raw);
+        return `\uE000${"\uE001".repeat(raw.length - 1)}`;
+      })
+    : text;
+  const pieces = split(masked);
+  if (!raws.length) return pieces;
+  let next = 0;
+  return pieces.map((p) => write(p, read(p).replace(MASKED, () => raws[next++] ?? "")));
+}
+
+/** One tag while `aroundTags` is splitting. */
+export const MASKED = /\uE000\uE001*/g;
 
 /** The words alone, for captions and for telling the language. */
 export function stripTags(text: string): string {
@@ -178,28 +229,33 @@ export function planSpeech(text: string, family: string): SpeechPlan {
   let style = "";
   let silence = 0;
 
+  /** A server Mirli does not run gets its tags where they were written. */
+  const raw = family === "endpoint";
+
   const flush = () => {
     if (WORDS.test(stripTags(words)) || sounds) pieces.push({ text: style + words.trim() });
     words = "";
     sounds = false;
   };
 
-  for (const p of parsed) {
+  for (const [i, p] of parsed.entries()) {
     if (p.kind === "text") {
-      words = words ? join(words, p.text) : pieces.length || style ? join("", p.text) : p.text;
+      // "Ha [laugh]there": the model's own spelling can end in a bracket.
+      const gap = parsed[i - 1]?.kind === "tag" && /[^\s\p{L}\p{N}]$/u.test(words) && /^[\p{L}\p{N}]/u.test(p.text) ? " " : "";
+      words = words ? join(words, gap + p.text) : i ? join("", p.text) : p.text;
     } else if (p.kind === "pause") {
       flush();
       const s = Math.min(p.seconds, MAX_TOTAL_PAUSE_S - silence);
       silence += s;
       if (s > 0) pieces.push({ pause_s: s });
-    } else if (own?.test(p.raw)) {
+    } else if (raw || own?.test(p.raw) && (SOUND_TAGS as readonly string[]).includes(p.tag)) {
       words += p.raw;
       sounds = true;
     } else if (p.tag === "normal") {
       if (style) flush();
       style = "";
     } else if ((STYLE_TAGS as readonly string[]).includes(p.tag)) {
-      const prefix = f.styles[p.tag as StyleTag];
+      const prefix = f.styles[p.tag as StyleTag] ?? (own?.test(p.raw) ? `${p.raw} ` : undefined);
       if (!prefix) {
         left.add(p.tag);
         continue;
@@ -247,26 +303,28 @@ export function leftOut(text: string, family: string): PerformanceTag[] {
  * its own waits for the sentence after it.
  */
 export class TagCarry {
-  private style: StyleTag | null = null;
-  private held = "";
+  /** As it was written, for a family that reads its own spelling. */
+  private style = "";
+  private held_s = 0;
 
-  /** The sentence to read, or null when there is nothing in it to read yet. */
-  next(sentence: string): string | null {
+  /** The sentence to read on a model of `family`, or null when there is
+   *  nothing in it to read yet. */
+  next(sentence: string, family: string): string | null {
     const pieces = parseTags(sentence);
-    const text = `${this.held}${this.style ? `[${this.style}] ` : ""}${sentence}`;
+    let text = this.style ? `${this.style} ${sentence}` : sentence;
+    for (let s = this.held_s; s > 0; s -= MAX_PAUSE_S) text = `[pause ${Number(Math.min(MAX_PAUSE_S, s).toFixed(3))}s] ${text}`;
     for (const p of pieces) {
-      if (p.kind !== "tag") continue;
-      if (p.tag === "normal") this.style = null;
-      else if ((STYLE_TAGS as readonly string[]).includes(p.tag)) this.style = p.tag as StyleTag;
+      // A server Mirli does not run decides for itself how long a style lasts.
+      if (p.kind !== "tag" || family === "endpoint") continue;
+      if (p.tag === "normal") this.style = "";
+      else if ((STYLE_TAGS as readonly string[]).includes(p.tag)) this.style = p.raw;
     }
-    const sound = pieces.some((p) => p.kind === "tag" && (SOUND_TAGS as readonly string[]).includes(p.tag));
-    if (sound || WORDS.test(stripTags(sentence))) {
-      this.held = "";
+    if (hasWords(planSpeech(sentence, family))) {
+      this.held_s = 0;
       return text;
     }
     // The style is added again in front of the next one.
-    const silent = pieces.reduce((s, p) => s + (p.kind === "pause" ? p.seconds : 0), 0);
-    if (silent) this.held = `${this.held}[pause ${Math.min(MAX_PAUSE_S, silent)}s] `.slice(-200);
+    this.held_s = Math.min(MAX_TOTAL_PAUSE_S, pieces.reduce((s, p) => s + (p.kind === "pause" ? p.seconds : 0), this.held_s));
     return null;
   }
 }

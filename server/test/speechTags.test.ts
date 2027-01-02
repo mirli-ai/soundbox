@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { speakPlan, streamPlan } from "../src/speech/perform.js";
+import { analyseRender } from "../src/audio/qa.js";
+import { SentenceBuffer } from "../src/audio/sentences.js";
+import { dialogueParts } from "../src/audiobook/dialogue-parts.js";
+import { limitLength, splitLongParagraph, splitSentences } from "../src/audiobook/import/text.js";
+import { CancelledJob } from "../src/errors.js";
 import {
   hasWords, leftOut, MAX_TOTAL_PAUSE_S, parseTags, pauseSeconds, planSpeech, stripTags, TagCarry,
 } from "../src/speech/tags.js";
@@ -21,6 +26,16 @@ describe("reading tags", () => {
     ["<break time='2s' />", 2],
     ['<break strength="strong"/>', 0.75],
     ["<break/>", 0.5],
+    ["[pause .5s]", 0.5],
+    ["[pause 1,5s]", 1.5],
+    ["[pause 500msec]", 0.5],
+    ["[pause 0.1 minute]", 6],
+    ["[pause 1.5555s]", 1.5555],
+    ["[pause 100000ms]", 10],
+    ["[pause for effect]", 0.5],
+    ["<pause>", 0.5],
+    ['<break time="1 s"/>', 1],
+    ['<break time="1.5000s"/>', 1.5],
   ])("%s is %s s of silence", (tag, seconds) => {
     expect(parseTags(tag)).toEqual([{ kind: "pause", seconds }]);
   });
@@ -126,12 +141,12 @@ it("stays quick on hostile text", () => {
 describe("sentence by sentence", () => {
   it("carries a style on, and a pause to the next words", () => {
     const tags = new TagCarry();
-    expect(tags.next("[whisper] Come in.")).toBe("[whisper] Come in.");
-    expect(tags.next("Sit.")).toBe("[whisper] Sit.");
-    expect(tags.next("[pause 2s]")).toBeNull();
-    expect(tags.next("Now.")).toBe("[pause 2s] [whisper] Now.");
-    expect(tags.next("[normal] Done.")).toBe("[whisper] [normal] Done.");
-    expect(tags.next("Bye.")).toBe("Bye.");
+    expect(tags.next("[whisper] Come in.", PLAIN)).toBe("[whisper] Come in.");
+    expect(tags.next("Sit.", PLAIN)).toBe("[whisper] Sit.");
+    expect(tags.next("[pause 2s]", PLAIN)).toBeNull();
+    expect(tags.next("Now.", PLAIN)).toBe("[pause 2s] [whisper] Now.");
+    expect(tags.next("[normal] Done.", PLAIN)).toBe("[whisper] [normal] Done.");
+    expect(tags.next("Bye.", PLAIN)).toBe("Bye.");
   });
 });
 
@@ -181,5 +196,110 @@ describe("reading a plan", () => {
     }
     expect(silent).toBe(2000);
     expect(ends).toEqual([{ kind: "done", ttftMs: 5 }]);
+  });
+});
+
+describe("text that is cut up", () => {
+  const long = "word ".repeat(40);
+
+  it("keeps a tag whole in every splitter", () => {
+    const text = `${long}[pause 1.5s] and [clears throat] then <break time="1.5s"/> on. ${long}[pause: 2s] ${long}`;
+    for (const pieces of [splitSentences(text), splitLongParagraph(text, 100), limitLength(text, 60)]) {
+      for (const tag of ["[pause 1.5s]", "[clears throat]", '<break time="1.5s"/>', "[pause: 2s]"]) {
+        expect(pieces.filter((p) => p.includes(tag))).toHaveLength(1);
+      }
+      expect(pieces.join(" ").replace(/\s+/g, " ")).toBe(text.replace(/\s+/g, " ").trim());
+    }
+    const buffer = new SentenceBuffer(210);
+    const out = [...buffer.push(`${long}a b [clears throat] ${long}`), buffer.flush()];
+    expect(out.filter((p) => p?.includes("[clears throat]"))).toHaveLength(1);
+  });
+
+  it("holds any pause between sentences as one that can be read", () => {
+    const tags = new TagCarry();
+    expect(tags.next('<break time="100ms"/> <break time="200ms"/>', PLAIN)).toBeNull();
+    expect(tags.next("[pause 1.5ms]", PLAIN)).toBeNull();
+    const text = tags.next("Now then.", PLAIN)!;
+    expect(stripTags(text)).toBe("Now then.");
+    expect(pauseSeconds(text)).toBeCloseTo(0.302, 3);
+    for (let i = 0; i < 50; i++) expect(tags.next("[pause 10s]", PLAIN)).toBeNull();
+    const capped = tags.next("Go.", PLAIN)!;
+    expect(stripTags(capped)).toBe("Go.");
+    expect(pauseSeconds(capped)).toBe(MAX_TOTAL_PAUSE_S);
+  });
+
+  it("holds a pause past a tag the model cannot do", () => {
+    const tags = new TagCarry();
+    expect(tags.next("[pause 2s] [laugh]", PLAIN)).toBeNull();
+    expect(tags.next("Yes.", PLAIN)).toBe("[pause 2s] Yes.");
+  });
+
+  it("carries a style as its model spells it, and not to a custom endpoint", () => {
+    const maya = new TagCarry();
+    expect(maya.next("<whisper> One.", "maya1")).toBe("<whisper> One.");
+    expect(maya.next("Two.", "maya1")).toBe("<whisper> Two.");
+    const other = new TagCarry();
+    expect(other.next("[whisper] One.", "endpoint")).toBe("[whisper] One.");
+    expect(other.next("Two.", "endpoint")).toBe("Two.");
+  });
+
+  it("gives a style again after a pause, and never runs a model on it alone", () => {
+    expect(planSpeech("[whisper] [pause 1s] Come in. [pause] Sit. [/whisper] Go.", "fish_audio").pieces).toEqual([
+      { pause_s: 1 }, { text: "[whisper] Come in." }, { pause_s: 0.5 }, { text: "[whisper] Sit." }, { text: "Go." },
+    ]);
+  });
+});
+
+describe("dialogue in a paragraph", () => {
+  const parts = (text: string) => dialogueParts(text)?.map((p) => `${p.quote ? "Q" : "N"} ${p.text}`);
+
+  it("does not take the quotes in a break as speech", () => {
+    expect(parts('"Stop <break time="1s"/> now," he said, turning to the door.')).toEqual([
+      'Q Stop <break time="1s"/> now,', "N he said, turning to the door.",
+    ]);
+  });
+
+  it("keeps a tag with the words it was written for", () => {
+    expect(parts('[whisper] "Come in," she said.')).toEqual(["Q [whisper] Come in,"]);
+    expect(parts('"Hello," she said. [pause 2s]')).toEqual(["Q Hello, [pause 2s]"]);
+    expect(parts('"One," she said. [pause 1s] "Two."')?.join(" ")).toContain("[pause 1s]");
+  });
+});
+
+it("leaves the label of a link alone", () => {
+  expect(stripTags("[Laugh](https://example.com/x) here.")).toBe("[Laugh](https://example.com/x) here.");
+});
+
+it("leaves no stray comma behind a tag", () => {
+  expect(planSpeech("[sigh], fine.", PLAIN).pieces).toEqual([{ text: "fine." }]);
+});
+
+describe("checking a read in parts", () => {
+  it("finds a silent part, which would pass for a pause", async () => {
+    const { model } = fake();
+    const speak = model.speak.bind(model);
+    model.speak = async (text, options) => (text.startsWith("Three")
+      ? { audio: [new Float32Array(400)], sampleRate: 1000 }
+      : speak(text, options));
+    const spoken = await speakPlan(model, planSpeech("One two. [pause] Three four.", PLAIN), {} as never);
+    expect(spoken.faults).toEqual(["silent"]);
+    expect(spoken.paused_s).toBe(0.5);
+  });
+
+  it("does not hold a pause that was asked for against the file", () => {
+    const rate = 8000;
+    const audio = [Float32Array.from({ length: rate * 60 }, (_, i) => (i < rate * 0.5 ? 0.2 * Math.sin(i / 5) : 0))];
+    const verdict = (paused?: number) => analyseRender(audio, audio, rate, paused).reasons.join();
+    expect(verdict()).toMatch(/silent|silence/);
+    expect(verdict(59.5)).not.toMatch(/silent|silence/);
+  });
+
+  it("a cancelled stream is not a finished one", async () => {
+    const { model } = fake();
+    const stop = new AbortController();
+    const read = async () => {
+      for await (const _ of streamPlan(model, planSpeech("One. [pause 1s] Two.", PLAIN), { signal: stop.signal } as never)) stop.abort();
+    };
+    await expect(read()).rejects.toBeInstanceOf(CancelledJob);
   });
 });

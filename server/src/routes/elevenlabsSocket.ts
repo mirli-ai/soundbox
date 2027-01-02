@@ -246,16 +246,19 @@ class StreamInputSession extends SpeechSession {
     }
     this.ready = [];
     for (const sentences of reads) {
-      const text = this.tags.next(sentences);
-      if (text === null) continue;
-      this.queued += text.length;
+      this.queued += sentences.length;
       this.enqueue(async () => {
+        const text = this.choice ? this.tags.next(sentences, this.choice.model.family) : sentences;
+        if (text === null) {
+          this.queued -= sentences.length;
+          return;
+        }
         await this.drained();
         await reading.run(this.signal, () => this.read(text, speed)).catch((exc: unknown) => {
           // "[laugh]" on its own, and this model cannot: nothing to hear.
           if (!(exc instanceof NothingToRead)) throw exc;
         });
-        this.queued -= text.length;
+        this.queued -= sentences.length;
       });
     }
   }

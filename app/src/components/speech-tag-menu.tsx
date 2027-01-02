@@ -69,8 +69,10 @@ export function SpeechTagMenu({ area, value, onInsert, supported, onOpenChange, 
           title={t.insert}
           disabled={disabled}
           className={cn("size-6", className)}
-          // The line keeps its focus, and with it the cursor.
-          onPointerDown={() => onOpenChange?.(true)}
+          // Before the line loses its focus. Only for the click that opens it.
+          onPointerDown={(e) => {
+            if (e.button === 0 && !e.ctrlKey) onOpenChange?.(true);
+          }}
           onClick={(e) => e.stopPropagation()}
         >
           <BracketsIcon />

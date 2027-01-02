@@ -336,8 +336,7 @@ export class WyomingConnection {
     const out = new AudioOut((...args) => this.send(...args));
     const tags = new TagCarry();
     for (const part of wanted ? splitLongParagraph(wanted, MAX_READ_CHARS) : []) {
-      const text = tags.next(part);
-      if (text !== null) this.run(() => this.speak(text, voice, out));
+      this.run(() => this.speak(part, tags, voice, out));
     }
     this.run(async () => out.stop());
   }
@@ -361,8 +360,7 @@ export class WyomingConnection {
   /** Not held to `MAX_WAITING`: the text limit bounds these. */
   private say(stream: SpeechStream, sentences: string[]): void {
     for (const sentence of sentences) {
-      const text = stream.tags.next(sentence);
-      if (text !== null) this.run(() => this.speak(text, stream.voice, stream.out));
+      this.run(() => this.speak(sentence, stream.tags, stream.voice, stream.out));
     }
   }
 
@@ -384,11 +382,13 @@ export class WyomingConnection {
     return choice;
   }
 
-  private async speak(sentence: string, voice: VoiceRequest, out: AudioOut): Promise<void> {
+  private async speak(sentence: string, tags: TagCarry, voice: VoiceRequest, out: AudioOut): Promise<void> {
     const choice = await this.choose(voice);
+    const text = tags.next(sentence, choice.model.family);
+    if (text === null) return;
     const read = {
       choice,
-      text: sentence,
+      text,
       requestOptions: languageOption(choice.model, voice.language),
       keep: false,
       client: CLIENT,

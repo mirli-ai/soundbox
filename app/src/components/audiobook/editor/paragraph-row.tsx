@@ -159,7 +159,13 @@ function EditBox({
   /** Opening the tag menu takes the focus, and is not the end of the edit. */
   const inMenu = useRef(false);
   return (
-    <div className="relative">
+    <div
+      className="relative"
+      onBlur={(e) => {
+        // Going to the tag button, or into its menu, is not leaving.
+        if (!splitting.current && !inMenu.current && !e.currentTarget.contains(e.relatedTarget)) onDone(draft);
+      }}
+    >
     <Textarea
       ref={area}
       autoFocus
@@ -168,9 +174,6 @@ function EditBox({
       aria-description="Alt+Enter splits at the cursor"
       onClick={(e) => e.stopPropagation()}
       onChange={(e) => setDraft(e.target.value)}
-      onBlur={() => {
-        if (!splitting.current && !inMenu.current) onDone(draft);
-      }}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
           e.preventDefault();

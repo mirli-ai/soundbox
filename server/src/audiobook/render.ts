@@ -45,6 +45,7 @@ import {
 import type { RenderOptions, RenderRunDetail } from "./render-store.js";
 import type { TakeOrigin } from "./takes-store.js";
 import type { RenderScope } from "./types.js";
+import { leftOut } from "../speech/tags.js";
 
 export interface VoiceChoice {
   model: string;
@@ -190,6 +191,11 @@ export class RenderService {
         pr.warnings.push(...said.warnings.filter((w) => !pr.warnings.includes(w)));
         return { text: said.text, voice_id: c.voice_id, model: c.model };
       });
+    }
+    for (const said of parts ?? [{ text: pr.text, model: choice.model }]) {
+      const info = this.svc.models.get(said.model).describe();
+      const left = leftOut(said.text, info.family);
+      if (left.length) pr.warnings.push(`${info.name} can't do ${left.map((t) => `[${t}]`).join(", ")}, so it was left out.`);
     }
     const spokenText = parts ? parts.map((x) => x.text).join(" ") : pr.text;
     const seed = opts.seed === undefined ? randomInt(0, 2 ** 31 - 1) : opts.seed;

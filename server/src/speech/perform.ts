@@ -5,24 +5,37 @@
  */
 
 import * as dsp from "../audio/dsp.js";
+import { modelFaults } from "../audio/qa.js";
 import { partGapS } from "../audiobook/dialogue-parts.js";
+import { CancelledJob } from "../errors.js";
 import type { GenerationModel, SpeakOptions, StreamChunk } from "../models/types.js";
 import type { SpeechPlan } from "./tags.js";
 
 const silence = (channels: number, seconds: number, rate: number): dsp.Audio =>
   Array.from({ length: channels }, () => new Float32Array(Math.round(seconds * rate)));
 
+/** A read, and for one in parts what the joined audio would hide. */
+export interface Spoken {
+  audio: dsp.Audio;
+  sampleRate: number;
+  /** Faults in any part of it: a silent part looks like a pause. */
+  faults?: string[];
+  /** Silence that was asked for. */
+  paused_s?: number;
+}
+
 export async function speakPlan(
   model: GenerationModel,
   plan: SpeechPlan,
   options: SpeakOptions,
   between?: () => void,
-): Promise<{ audio: dsp.Audio; sampleRate: number }> {
+): Promise<Spoken> {
   const only = plan.pieces.length === 1 ? plan.pieces[0]! : null;
   if (only && "text" in only) return model.speak(only.text, options);
 
   const total = plan.pieces.filter((p) => "text" in p).length;
   const clips = new Map<number, dsp.Audio>();
+  const faults = new Set<string>();
   let rate = 0;
   let done = 0;
   for (const [i, p] of plan.pieces.entries()) {
@@ -37,6 +50,7 @@ export async function speakPlan(
         ? Object.assign((f: number, message: string) => progress(base + f / total, message), { handle: progress.handle })
         : undefined,
     });
+    for (const fault of modelFaults(clip.audio, clip.sampleRate)) faults.add(fault);
     if (!rate) rate = clip.sampleRate;
     const audio = clip.sampleRate === rate ? clip.audio : dsp.resampleAudio(clip.audio, clip.sampleRate, rate);
     // The model's own silence at the edges would make every pause longer than asked.
@@ -55,7 +69,12 @@ export async function speakPlan(
     if (before && "text" in before) joined.push(silence(channels, partGapS(before.text), rate));
     joined.push(clips.get(i)!);
   });
-  return { audio: dsp.concatAudio(joined, rate), sampleRate: rate };
+  return {
+    audio: dsp.concatAudio(joined, rate),
+    sampleRate: rate,
+    faults: [...faults],
+    paused_s: plan.pieces.reduce((s, p) => s + ("pause_s" in p ? p.pause_s : 0), 0),
+  };
 }
 
 /** The same for a streamed read: one stretch after another, silence as chunks. */
@@ -68,7 +87,7 @@ export async function* streamPlan(
   let owed = 0;
   let ttftMs: number | null = null;
   for (const p of plan.pieces) {
-    if (options.signal.aborted) return;
+    if (options.signal.aborted) throw new CancelledJob();
     if ("pause_s" in p) {
       // The format is only known once the model has spoken.
       if (format) yield { kind: "audio", audio: silence(format.channels, p.pause_s, format.sampleRate), sampleRate: format.sampleRate };

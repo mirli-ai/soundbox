@@ -230,16 +230,17 @@ export function estimate(
       c.audio_s += p.duration_s ?? 0;
       continue;
     }
-    const chars = p.text.trim().length;
+    const chars = stripTags(p.text).trim().length;
     c.characters += chars;
     const r = rate(p.model_id);
     const predicted = chars / Math.max(1, r.chars_per_s);
+    const paused = pauseSeconds(p.text);
     if (p.to_voice) {
       c.to_voice++;
       c.render_s += predicted * r.rtf;
-      c.audio_s += predicted;
+      c.audio_s += predicted + paused;
     } else {
-      c.audio_s += p.duration_s ?? predicted;
+      c.audio_s += p.duration_s ?? predicted + paused;
     }
     c.audio_s += pacing.paragraph_gap_s;
   }
@@ -281,8 +282,8 @@ export interface PlacedSegment {
  * the clip the timeline draws for it.
  */
 export function placeholderSeconds(text: string): number {
-  const words = text.trim().split(/\s+/).filter(Boolean).length;
-  return Math.max(0.8, words * 0.4);
+  const words = stripTags(text).trim().split(/\s+/).filter(Boolean).length;
+  return Math.max(0.8, words * 0.4 + pauseSeconds(text));
 }
 
 /**

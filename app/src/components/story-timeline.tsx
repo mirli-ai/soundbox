@@ -90,6 +90,7 @@ import type {
 } from "@/lib/api";
 import { useStoryClock } from "@/lib/story-clock";
 import { ambientTap } from "@/lib/ambient/audio-bus";
+import { pauseSeconds, stripTags } from "@/lib/speech-tags";
 
 /** The story transport's handle in the global one-thing-plays-at-a-time
  *  store, so a clip's own player yields to it and vice versa. */
@@ -152,8 +153,8 @@ function laneGain(tracks: StoryTrack[], lane: number): number {
  *  0.4s/word; close enough to hold a place. */
 function estimateDuration(segment: StorySegment): number {
   if (segment.duration_s) return segment.duration_s;
-  const words = segment.text.trim().split(/\s+/).filter(Boolean).length;
-  return Math.max(0.8, words * 0.4);
+  const words = stripTags(segment.text).trim().split(/\s+/).filter(Boolean).length;
+  return Math.max(0.8, words * 0.4 + pauseSeconds(segment.text));
 }
 
 /** Ruler tick spacing that keeps labels ~80px apart at any zoom, chosen from

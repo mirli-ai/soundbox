@@ -182,17 +182,21 @@ class SpeakSession extends SpeechSession {
   }
 
   private say(utterance: Utterance, sentence: string): void {
-    const text = utterance.tags.next(sentence);
-    if (text === null) return;
-    utterance.askedAt ||= Date.now();
+    const askedAt = Date.now();
     utterance.queued += sentence.length;
     this.enqueue(async () => {
       if (utterance.stopper.signal.aborted) return;
       try {
-        await this.read(utterance, text).catch((exc: unknown) => {
-          // "[laugh]" on its own, and this model cannot: nothing to hear.
-          if (!(exc instanceof NothingToRead)) throw exc;
-        });
+        // Here and not above, because a config is only known once it is accepted.
+        const config = utterance.setup.config;
+        const text = config ? utterance.tags.next(sentence, this.svc.models.get(config.model).describe().family) : sentence;
+        if (text !== null) {
+          utterance.askedAt ||= askedAt;
+          await this.read(utterance, text).catch((exc: unknown) => {
+            // "[laugh]" on its own, and this model cannot: nothing to hear.
+            if (!(exc instanceof NothingToRead)) throw exc;
+          });
+        }
         utterance.queued -= sentence.length;
       } catch (exc) {
         if (utterance.stopper.signal.aborted || !this.open) return;
