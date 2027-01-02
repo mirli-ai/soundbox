@@ -71,6 +71,7 @@ describe("Chinese scripts", () => {
     const early = `我用 ${"雨".repeat(60)}`;
     expect(splitIntoLines(early, "paragraph", 40)[0]!.length).toBeGreaterThan(20);
     expect(splitIntoLines(`${"雨".repeat(20)}10：30${"雨".repeat(20)}`, "paragraph", 30).some((l) => l.includes("10：30"))).toBe(true);
+    expect(splitIntoLines(`${"雨".repeat(20)}１０：３０${"雨".repeat(20)}`, "paragraph", 30).some((l) => l.includes("１０：３０"))).toBe(true);
   });
 
   it("keeps an ellipsis a line opens with", () => {
@@ -123,6 +124,13 @@ describe("Chinese scripts", () => {
       "他想了想：算了。",
       "门上写着：请勿入内。",
       "注意：小心。",
+      "请看：这里。",
+      "理由如下：太贵。",
+      "温馨提示：带伞。",
+      "小明忙道：“快。”",
+      "小明忙说：“快。”",
+      "大家齐声道：“快。”",
+      "小明道：“快。”",
       "彼は言った：行こう。",
       "【第一章】",
       "【第一章】雨夜",
@@ -132,18 +140,23 @@ describe("Chinese scripts", () => {
   });
 
   it("leaves the verb out of the name", () => {
-    expect(cast("小红轻声道：“快。”\n妈妈叫道：“快。”\n老王低声道：“快。”\n小明道：“快。”")).toEqual([
+    expect(cast("小红轻声道：“快。”\n妈妈叫道：“快。”\n老王低声道：“快。”\n小明皱眉道：“快。”\n老王冷笑道：“快。”\n小明点头说：“快。”\n小明柔声道：“快。”\n小明问：“快？”")).toEqual([
       ["小红", "快。"],
       ["妈妈", "快。"],
       ["老王", "快。"],
       ["小明", "快。"],
+      ["老王", "快。"],
+      ["小明", "快。"],
+      ["小明", "快。"],
+      ["小明", "快？"],
     ]);
   });
 
   it("knows names that look like words", () => {
-    for (const name of ["李想", "李有才", "向阳", "圆圆", "欧阳修", "服务员", "出租车司机", "さくら", "田中"]) {
+    for (const name of ["李想", "李有才", "向阳", "圆圆", "欧阳修", "服务员", "出租车司机", "さくら", "田中", "叶问", "小道", "王明道", "王大喊", "我妈", "张三的妈妈", "阿尔伯特·爱因斯坦", "マリー・キュリー"]) {
       expect(cast(`${name}：好。`)).toEqual([[name, "好。"]]);
     }
+    expect(cast("叶问：“好。”")).toEqual([["叶问", "“好。”"]]);
   });
 
   it("splits at chapter headings", () => {
@@ -154,4 +167,54 @@ describe("Chinese scripts", () => {
       "天晴了。",
     ]);
   });
+});
+
+describe("performance tags", () => {
+  it("is not a speaker or a direction", () => {
+    expect(cast("[whisper] Hello.\nMARA\n[sigh] Fine.\n[pause 2s]\n\n[Mara] Go.\n[door slams]\n[pause 1.5s]")).toEqual([
+      [null, "[whisper] Hello."],
+      ["Mara", "[sigh] Fine."],
+      ["Mara", "[pause 2s]"],
+      ["Mara", "Go."],
+      [null, "[pause 1.5s]"],
+    ]);
+  });
+
+  it("leaves the speaker behind it, and no direction", () => {
+    expect(cast("[laugh] MARA: I know.\n[pause] 小红：好。\n[laugh] [Theo] Hi.\n[laugh] [door opens]\n[sigh] (quietly) Hello [laugh]")).toEqual([
+      ["Mara", "[laugh] I know."],
+      ["小红", "[pause] 好。"],
+      ["Theo", "[laugh] Hi."],
+      [null, "[laugh]"],
+      [null, "[sigh] (quietly) Hello [laugh]"],
+    ]);
+  });
+
+  it("is not in the way of a quote", () => {
+    for (const line of ["小红道：[pause]“走。”", "王明道：[sigh]“走。”"]) expect(cast(line)).toEqual([[null, line]]);
+  });
+
+  it("can have Chinese brackets", () => {
+    expect(cast("【laugh】你好。\n【pause 2s】\n小红：【sigh】好。\n【旁白】门开了。")).toEqual([
+      [null, "[laugh]你好。"],
+      [null, "[pause 2s]"],
+      ["小红", "[sigh]好。"],
+      ["旁白", "门开了。"],
+    ]);
+    expect(splitIntoLines("你好【pause 1s】小红。", "sentence")).toEqual(["你好[pause 1s]小红。"]);
+  });
+
+  it("is never cut", () => {
+    expect(splitIntoLines("Wait [pause 1.5s] here. Go.", "sentence")).toEqual(["Wait [pause 1.5s] here.", "Go."]);
+    for (let max = 5; max < 40; max++) {
+      const lines = splitIntoLines("He waited by the door [pause 2s] and went in [laugh] again", "paragraph", max);
+      expect(lines.filter((l) => l.includes("[pause 2s]"))).toHaveLength(1);
+      expect(lines.join(" ")).toBe("He waited by the door [pause 2s] and went in [laugh] again");
+    }
+    expect(splitIntoLines("雨下了一整夜[pause 2s]街上没有人".repeat(4), "paragraph", 15).join("").match(/\[pause 2s\]/g)).toHaveLength(4);
+  });
+});
+
+it("takes a very long script", () => {
+  expect(splitIntoLines("雨下了一整夜。\n".repeat(200_000), "paragraph").length).toBeGreaterThan(1000);
 });
