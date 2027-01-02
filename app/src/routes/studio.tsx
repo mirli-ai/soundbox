@@ -1236,10 +1236,8 @@ export function StudioEditor({
         // see `nextFreeTrack` — and two quick generations at the same
         // playhead would otherwise crossfade into each other.
         const rows = tracks.data ?? [];
-        const lane = Math.min(
-          16,
-          i === 0 ? openLane(occupied, rows, insert.trackIndex, insert.startS, length) : nextFreeTrack(occupied, rows),
-        );
+        const lane =
+          i === 0 ? openLane(occupied, rows, insert.trackIndex, insert.startS, length) : nextFreeTrack(occupied, rows);
         const landing = { track_index: lane, start_s: insert.startS, duration_s: length };
         occupied.push(landing);
         landingRef.current.push(landing);
@@ -1661,9 +1659,20 @@ export function StudioEditor({
         const { video } = bridgeRef.current;
         if (video?.id !== videoId) throw new Error("The studio hasn't loaded this video yet. Try again in a moment.");
         const [{ scanVideo }, { findCuts }] = await Promise.all([import("@/lib/video-scan"), import("@/lib/scene-cuts")]);
-        // Nobody is waiting once the server has given up.
-        const signal = AbortSignal.any([scanStop.current.signal, AbortSignal.timeout(CUTS_TIMEOUT_MS)]);
-        return findCuts(await scanVideo(video, () => {}, signal), sensitivity);
+        // Ends with the studio, or once the server has given up. By hand:
+        // AbortSignal.any is missing from older macOS web views.
+        const studio = scanStop.current.signal;
+        const stop = new AbortController();
+        const end = (): void => stop.abort(studio.reason);
+        studio.addEventListener("abort", end);
+        const timer = window.setTimeout(() => stop.abort(new Error("Reading the video took too long.")), CUTS_TIMEOUT_MS);
+        if (studio.aborted) end();
+        try {
+          return findCuts(await scanVideo(video, () => {}, stop.signal), sensitivity);
+        } finally {
+          studio.removeEventListener("abort", end);
+          window.clearTimeout(timer);
+        }
       },
     });
     return () => reclaimStudio(storyId);
@@ -2256,6 +2265,7 @@ export function StudioEditor({
               },
             }}
             onRegionChange={setRegion}
+            canDuck={!story.data.is_chapter}
             onOpenPanel={openPanelFocused}
             canPrompt
             onSelectionChange={setSelectedIds}

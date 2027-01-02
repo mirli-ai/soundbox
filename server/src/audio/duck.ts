@@ -15,8 +15,9 @@
  *
  * `duckAutomation` is the same idea for a player that only knows where the
  * narration clips sit (the app's Web Audio playback): it returns gain
- * breakpoints for an AudioParam. `app/src/components/audiobook/beds/duck.ts`
- * mirrors it. Change both together.
+ * breakpoints for an AudioParam. `app/src/components/audiobook/beds/layout.ts`
+ * mirrors it, and `app/src/lib/duck.ts` mirrors `duckingEnvelope`. Change them
+ * together.
  */
 
 import type { Audio } from "./dsp.js";

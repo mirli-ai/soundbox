@@ -34,7 +34,7 @@ describe("findCuts", () => {
   });
 
   it("finds the cut behind a flash, on the new shot's first frame", () => {
-    for (const [a, b] of [[40, 130], [130, 40], [40, 90], [200, 20], [20, 160]] as const) {
+    for (const [a, b] of [[40, 130], [130, 40], [40, 90], [200, 20], [20, 160], [10, 180], [30, 220], [0, 230]] as const) {
       for (const flash of [1, 2, 3, 4]) {
         const levels = [...shot(a), ...shot(255, flash), ...shot(b)];
         expect([a, b, flash, findCuts(changesOf(levels))]).toEqual([a, b, flash, [(20 + flash) / FPS]]);
@@ -43,6 +43,26 @@ describe("findCuts", () => {
     // To black rather than white, and a flash just after the cut.
     expect(findCuts(changesOf([...shot(200), 0, 0, ...shot(100)]))).toEqual([22 / FPS]);
     expect(findCuts(changesOf([...shot(40), 130, 130, 255, ...shot(130)]))).toEqual([20 / FPS]);
+  });
+
+  it("does not take a flash that fades for a cut", () => {
+    for (const fade of [[255, 190, 130, 80], [255, 190, 140, 105, 85, 70, 60], [255, 210, 172, 141, 115, 95, 80, 65, 55], [255, 200, 160, 130, 107, 90, 75, 62, 52]]) {
+      expect(findCuts(changesOf([...shot(40), ...fade, ...shot(40)]))).toEqual([]);
+    }
+    // From any shot, at any sensitivity, as long as most of it is gone after
+    // four frames: light that stays longer reads as a shot of its own.
+    for (const from of [10, 40, 100, 160]) {
+      for (const keep of [0.2, 0.35, 0.5, 0.65, 0.8]) {
+        const fade = Array.from({ length: 40 }, (_, i) => Math.round(from + (255 - from) * keep ** i));
+        for (const sensitivity of [25, 50, 75]) {
+          expect([from, keep, sensitivity, findCuts(changesOf([...shot(from), ...fade]), sensitivity)]).toEqual([from, keep, sensitivity, []]);
+        }
+      }
+    }
+    // A flash, and then a shot that gets darker itself.
+    expect(findCuts(changesOf([...shot(0), 255, 255, 160, 148, 136, 124, 112, 100, ...shot(100)]))).toEqual([22 / FPS]);
+    // The fade ends in another shot.
+    expect(findCuts(changesOf([...shot(40), 255, 190, ...shot(130)]))).toEqual([22 / FPS]);
   });
 
   it("does not take a double flash, a strobe or a whip of the camera for a cut", () => {
