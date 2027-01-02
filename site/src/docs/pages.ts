@@ -11,6 +11,7 @@ import * as getStarted from "../../../docs/GET-STARTED.md?doc";
 import * as models from "../../../docs/MODELS.md?doc";
 import * as troubleshooting from "../../../docs/TROUBLESHOOTING.md?doc";
 import * as privacy from "../../../docs/PRIVACY.md?doc";
+import * as appLanguage from "../../../docs/APP-LANGUAGE.md?doc";
 import * as requirements from "../../../docs/REQUIREMENTS.md?doc";
 import * as modelsByTask from "../../../docs/MODELS-BY-TASK.md?doc";
 import * as modelsLicences from "../../../docs/MODELS-LICENCES.md?doc";
@@ -21,6 +22,7 @@ import * as generatingSpeech from "../../../docs/GENERATING-SPEECH.md?doc";
 import * as generatingExtend from "../../../docs/GENERATING-EXTEND.md?doc";
 import * as generatingPrompts from "../../../docs/GENERATING-PROMPTS.md?doc";
 import * as voiceLab from "../../../docs/VOICE-LAB.md?doc";
+import * as voiceLabDescribe from "../../../docs/VOICE-LAB-DESCRIBE.md?doc";
 import * as voiceLabClone from "../../../docs/VOICE-LAB-CLONE.md?doc";
 import * as voiceLabSample from "../../../docs/VOICE-LAB-SAMPLE.md?doc";
 import * as voiceLabConsent from "../../../docs/VOICE-LAB-CONSENT.md?doc";
@@ -45,6 +47,8 @@ import * as studioEffects from "../../../docs/STUDIO-EFFECTS.md?doc";
 import * as audiobooks from "../../../docs/AUDIOBOOKS.md?doc"; // [audiobooks:soundscape]
 import * as library from "../../../docs/LIBRARY.md?doc";
 import * as libraryEditing from "../../../docs/LIBRARY-EDITING.md?doc";
+import * as libraryCleanUp from "../../../docs/LIBRARY-CLEAN-UP.md?doc";
+import * as libraryMaster from "../../../docs/LIBRARY-MASTER.md?doc";
 import * as exportPresets from "../../../docs/EXPORT-PRESETS.md?doc";
 import * as batch from "../../../docs/BATCH.md?doc";
 import * as variationSets from "../../../docs/VARIATION-SETS.md?doc";
@@ -158,6 +162,14 @@ export const DOC_PAGES: DocPage[] = [
     ...requirements,
   },
   {
+    slug: "app-language",
+    label: "App language",
+    section: "Get started",
+    kind: "how-to",
+    blurb: "Use Mirli in English or Simplified Chinese.",
+    ...appLanguage,
+  },
+  {
     slug: "models",
     label: "Install a model",
     section: "Models",
@@ -269,6 +281,15 @@ export const DOC_PAGES: DocPage[] = [
     kind: "how-to",
     blurb: "Try and compare your voices, save a built-in one, move a voice between computers, or convert one.",
     ...voiceLab,
+  },
+  {
+    slug: "voice-lab-describe",
+    label: "Describe a voice",
+    section: "Voice Lab",
+    parent: "voice-lab",
+    kind: "how-to",
+    blurb: "Make a voice from a few words: write what it sounds like, hear three takes and keep one.",
+    ...voiceLabDescribe,
   },
   {
     slug: "voice-lab-clone",
@@ -484,6 +505,24 @@ export const DOC_PAGES: DocPage[] = [
     kind: "how-to",
     blurb: "Trim, reverse, change volume, EQ, pitch or speed, and split a track into stems, without losing the original.",
     ...libraryEditing,
+  },
+  {
+    slug: "library-clean-up",
+    label: "Clean up and repair",
+    section: "Your library",
+    parent: "library",
+    kind: "how-to",
+    blurb: "Take noise, hum and echo out of a recording of speech, or mend a sound that clips or clicks.",
+    ...libraryCleanUp,
+  },
+  {
+    slug: "library-master",
+    label: "Master a song",
+    section: "Your library",
+    parent: "library",
+    kind: "how-to",
+    blurb: "Pick a character and a loudness, then compare the master with the original at the same level.",
+    ...libraryMaster,
   },
   {
     slug: "export-presets",

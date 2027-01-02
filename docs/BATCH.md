@@ -11,7 +11,7 @@ takes sounds from your library or the audio files in a folder. Your originals ar
 
    | Option | What it does |
    |---|---|
-   | **Repair clicks and clipping** | [Repairs](./LIBRARY-EDITING.md#edit-a-sound) clicks and flattened peaks |
+   | **Repair clicks and clipping** | [Repairs](./LIBRARY-CLEAN-UP.md#repair-clipping-and-clicks) clicks and flattened peaks |
    | **Trim silence** | Cuts the start and end where the sound is under −50 dB, and keeps 10 ms on each side |
    | **Loudness** | Brings each sound to the level you set, in LUFS |
    | **Split into stems** | Separates a mix with an [installed model](./LIBRARY-EDITING.md#split-a-track-into-stems). Runs on its own, without the other three |
