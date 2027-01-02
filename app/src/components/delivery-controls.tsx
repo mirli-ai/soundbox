@@ -226,7 +226,7 @@ function ParamRow({
             <span
               className={cn(
                 "font-(family-name:--font-log) text-[11px] tabular-nums",
-                set ? "text-foreground" : "text-muted-foreground/70",
+                set ? "text-foreground" : "text-muted-foreground",
               )}
             >
               {current}

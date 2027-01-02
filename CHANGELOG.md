@@ -64,6 +64,7 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Access checks are applied consistently to every route.
 - When Windows Smart App Control blocks the audio.cpp runtime, Mirli says so instead of showing "spawn UNKNOWN" or "The download stopped receiving data". The runtime still needs a signed build to run on those PCs.
 - An engine or model that isn't installed is no longer reported as a download that stopped.
 - A gated model refused by Hugging Face no longer shows the card for a download mirror.
@@ -74,6 +75,7 @@ to follow [Semantic Versioning](https://semver.org/).
 - 32-bit float WAV files above 48 kHz or with more than two channels, as ffmpeg writes them, no longer load as noise.
 - Opening web.mirli.app takes you to the same browser library as the website’s Create link. Breadcrumbs now sit inside the page panel below the navigation.
 - Screen readers say what each slider is and its value in the units on screen, in the create panel, the sound editor, speech settings and the audiobook player.
+- Small grey text, log errors and warning labels are easier to read in both themes, and models you haven't installed are no longer faded in the model picker.
 
 ## [0.11.1] - 2026-12-28
 
