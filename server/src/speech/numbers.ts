@@ -419,13 +419,18 @@ function readPlain(text: string, british: boolean): string {
   return out;
 }
 
-/** `text` with its numbers, dates, times, money and units written as English words. */
-export function readNumbers(text: string, options: ReadOptions = {}): string {
+/** Rewrite the words to be said, and leave stage directions, markup and links as they are. */
+export function outsideMarkup(text: string, rewrite: (words: string) => string): string {
   let out = "";
   let from = 0;
   for (const m of text.matchAll(PROTECTED)) {
-    out += readPlain(text.slice(from, m.index), options.british ?? false) + m[0];
+    out += rewrite(text.slice(from, m.index)) + m[0];
     from = m.index + m[0].length;
   }
-  return out + readPlain(text.slice(from), options.british ?? false);
+  return out + rewrite(text.slice(from));
+}
+
+/** `text` with its numbers, dates, times, money and units written as English words. */
+export function readNumbers(text: string, options: ReadOptions = {}): string {
+  return outsideMarkup(text, (words) => readPlain(words, options.british ?? false));
 }

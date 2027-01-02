@@ -295,18 +295,22 @@ function routes(app: FastifyInstance, svc: MirliService): void {
     return s().pronounce.suggest(req.params.id);
   });
 
-  /** Read a term in context. Body: {rule_id} or a draft rule, optional text. */
-  app.post<BookParams>("/api/audiobooks/:id/pronunciations/play", async (req) => {
-    requireBook(req.params.id);
+  /** Read a term, in context when there is a book. Body: {rule_id} or a draft rule, optional text. */
+  const playTerm = (bookId: string | null, raw: unknown) => {
     const body = z
       .object({
         rule_id: z.string().optional(),
         draft: ruleSchema.extend({ case_sensitive: z.boolean().default(true), whole_word: z.boolean().default(true) }).optional(),
         text: z.string().max(2000).optional(),
       })
-      .parse(req.body ?? {});
-    return s().pronounce.play(req.params.id, { ruleId: body.rule_id, draft: body.draft, text: body.text });
+      .parse(raw ?? {});
+    return s().pronounce.play(bookId, { ruleId: body.rule_id, draft: body.draft, text: body.text });
+  };
+  app.post<BookParams>("/api/audiobooks/:id/pronunciations/play", async (req) => {
+    requireBook(req.params.id);
+    return playTerm(req.params.id, req.body);
   });
+  app.post("/api/pronunciations/play", async (req) => playTerm(null, req.body));
 
   /* ---------------------------------------------------------------- layout */
 

@@ -118,11 +118,11 @@ export class RenderService {
 
   /* --------------------------------------------------------- one paragraph */
 
-  async chooseVoice(p: BookParagraph, bookId: string): Promise<VoiceChoice> {
+  async chooseVoice(p: BookParagraph, bookId: string | null): Promise<VoiceChoice> {
     const notes: string[] = [];
-    const book = this.book.getBook(bookId);
+    const book = bookId === null ? null : this.book.getBook(bookId);
     const character = p.character_id ? this.book.getCharacter(p.character_id) : null;
-    const voiceId = p.voice_id ?? this.book.voiceFor(bookId, p.character_id) ?? null;
+    const voiceId = p.voice_id ?? (bookId === null ? null : this.book.voiceFor(bookId, p.character_id)) ?? null;
     const voice = voiceId ? this.svc.getVoice(voiceId) : null;
     const models = await this.svc.listModels();
     const ready = models.filter((m) => m.task === "tts" && (m.status === "loaded" || m.status === "installed"));
@@ -208,7 +208,7 @@ export class RenderService {
         const t0 = performance.now();
         const seg = await this.svc.generateSegment(
           segmentId,
-          { model: choice.model, seed, load_options: {}, text: spokenText },
+          { model: choice.model, seed, load_options: {}, text: spokenText, use_dictionary: false },
           handle,
           parts,
         );

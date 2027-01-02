@@ -130,7 +130,7 @@ export interface VoiceApi {
   importRules(bookId: string | null, file: File): Promise<{ added: number; updated: number; warnings: string[]; stale: number }>;
   exportUrl(bookId: string | null, format: "pls" | "txt"): string;
   suggestTerms(bookId: string): Promise<TermSuggestion[]>;
-  playTerm(bookId: string, opts: { rule_id?: string; draft?: RuleInput }): Promise<PlayResult>;
+  playTerm(bookId: string | null, opts: { rule_id?: string; draft?: RuleInput }): Promise<PlayResult>;
 
   /** Voice one paragraph: pronunciation applied, model and voice from the
    *  cast, recorded as a take. Answers with the queued job, like
@@ -179,7 +179,7 @@ const httpVoiceApi: VoiceApi = {
     }),
   exportUrl: (b, format) => `${rules(b)}/export.${format}`,
   suggestTerms: (b) => request(`${base(b)}/pronunciations/suggest`, { method: "POST" }),
-  playTerm: (b, o) => request(`${base(b)}/pronunciations/play`, { method: "POST", ...json(o) }),
+  playTerm: (b, o) => request(`${rules(b)}/play`, { method: "POST", ...json(o) }),
 
   generateParagraph: (b, s) => request(`${base(b)}/paragraphs/${enc(s)}/generate`, { method: "POST", ...json({}) }),
   listTakes: (b, s) => request(`${base(b)}/paragraphs/${enc(s)}/takes`),

@@ -128,6 +128,13 @@ export const SETTINGS: SettingMeta[] = [
     description: "Say numbers, dates, money and units as English words. Auto skips models that do it themselves.",
     keywords: ["numbers", "dates", "currency", "units", "speech", "normalize", "pronunciation"],
   },
+  {
+    id: "pronunciation",
+    group: "sound",
+    label: "Pronunciation",
+    description: "How names and words are said in all speech. A book's own rules come first.",
+    keywords: ["dictionary", "lexicon", "names", "respelling", "ipa", "cmu", "arpabet", "pls", "speech"],
+  },
   // Performance
   {
     id: "device",

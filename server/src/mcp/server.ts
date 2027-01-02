@@ -747,8 +747,8 @@ export const MCP_TOOLS: McpToolInfo[] = [
     description:
       "Say how a word should be read: an alias (respelling), or IPA or CMU " +
       "phonemes where the model supports them. Rules apply top to bottom and " +
-      "the first match wins. Paragraphs it changes are marked stale. Omit " +
-      "`book_id` for a rule every book uses.",
+      "the first match wins. Omit `book_id` for a rule all speech uses: reads, " +
+      "stories and every book. Book paragraphs it changes are marked stale.",
     calls: 0,
   },
   {
@@ -2718,7 +2718,7 @@ export function buildMcp(
       annotations: TOOL_ANNOTATIONS["mirli.add_pronunciation"],
       description: meta["mirli.add_pronunciation"].description,
       inputSchema: {
-        book_id: z.string().optional().describe("Omit for a rule shared by every book."),
+        book_id: z.string().optional().describe("Omit for a rule all speech uses."),
         term: z.string().min(1).max(200).describe("The word or phrase as written."),
         replacement: z.string().min(1).max(500).describe("The respelling, or the phoneme string for ipa/cmu."),
         kind: z.enum(["alias", "ipa", "cmu"]).default("alias"),

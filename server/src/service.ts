@@ -179,6 +179,7 @@ import { InstrumentLibrary, instrumentManifest } from "./instruments/index.js";
 import { newVoiceLabels } from "./voices/attributes.js";
 import { DesignTakes, designRequest } from "./voices/design.js";
 import { prepareSpeech, type ReadNumbers } from "./speech/prepare.js";
+import { voiceStores } from "./audiobook/render-access.js";
 import { seedStarterVoices } from "./voices/starters.js";
 
 const log = getLogger("mirli.service");
@@ -1407,7 +1408,7 @@ export class MirliService {
       () =>
         parts?.length // [audiobooks:voice] dialogue in the character's voice, the rest narrated
           ? this.speakParts(segment, parts, req, handle)
-          : model.speak(this.spokenText(spoken, info, segment.voice_id, requestOptions, req.read_numbers), { // [audiobooks:voice]
+          : model.speak(this.spokenText(spoken, info, segment.voice_id, requestOptions, req), { // [audiobooks:voice]
               voiceRefPath: refPath,
               voiceId: builtinId,
               seed: req.seed ?? null,
@@ -1988,7 +1989,7 @@ export class MirliService {
       }
       this.models.touch();
       const v = this.resolveVoice(part.voice_id, info.family, this.deliveryFor(segment, info.family, req.request_options));
-      const clip = await m.speak(this.spokenText(part.text, info, part.voice_id, v.requestOptions, req.read_numbers), {
+      const clip = await m.speak(this.spokenText(part.text, info, part.voice_id, v.requestOptions, req), {
         voiceRefPath: v.refPath,
         voiceId: v.builtinId,
         seed: req.seed ?? null,
@@ -2019,7 +2020,7 @@ export class MirliService {
     info: ModelInfo,
     voiceId: string | null | undefined,
     options: Record<string, string>,
-    readNumbers: ReadNumbers | null | undefined,
+    how: { read_numbers?: ReadNumbers | null; use_dictionary?: boolean | null },
   ): string {
     const builtin = voiceId?.startsWith(BUILTIN_VOICE_PREFIX) ? voiceId.slice(BUILTIN_VOICE_PREFIX.length) : null;
     const saved = voiceId && !builtin ? this.db.getVoice(voiceId) : null;
@@ -2029,7 +2030,8 @@ export class MirliService {
       language: options.language ?? options.lang,
       voiceLanguage: about?.language,
       voiceAccent: about?.accent,
-      readNumbers: readNumbers ?? this.config.settings.read_numbers,
+      readNumbers: how.read_numbers ?? this.config.settings.read_numbers,
+      rules: how.use_dictionary === false ? undefined : voiceStores(this.db).pronunciations.list(null),
     });
   }
 
@@ -3961,7 +3963,7 @@ export class MirliService {
       handle.phase("generating", label);
 
       const said = this.spokenText(line.text, lineInfo, line.voice_id,
-        { ...req.load_options, ...requestOptions }, req.read_numbers);
+        { ...req.load_options, ...requestOptions }, req);
       // Each line is checked on its own: one silent line in a dialogue would
       // never show in a whole-file check, and re-speaking one line is cheaper
       // than re-speaking the read.
@@ -4115,7 +4117,7 @@ export class MirliService {
     try {
       if (!model.loaded) await this.models.load(req.model, () => {});
       this.models.touch();
-      const said = this.spokenText(req.text, info, req.voice_id, requestOptions, req.read_numbers);
+      const said = this.spokenText(req.text, info, req.voice_id, requestOptions, req);
       const chunks = model.speakStream(said, {
         voiceRefPath: refPath,
         voiceId: builtinId,

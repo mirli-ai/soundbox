@@ -1,6 +1,7 @@
 /**
- * The pronunciation dictionary: this book's rules and the global dictionary
- * every book shares. Rules apply top to bottom, first match wins; book rules
+ * The pronunciation dictionary: this book's rules and the shared dictionary
+ * all speech uses. Settings mounts it with no book, for the shared one alone.
+ * Rules apply top to bottom, first match wins; book rules
  * come before global ones. Play a term in its sentence, take suggestions
  * from the text, and import or export PLS (W3C) and TXT. Every change marks
  * the voiced paragraphs it affects stale. Mounted by core's inspector.
@@ -53,8 +54,8 @@ const PLACEHOLDER: Record<PronunciationKind, string> = {
   cmu: "CMU, e.g. HH ER0 M AY1 AH0 N IY0",
 };
 
-export function PronunciationPanel({ bookId }: { bookId: string }) {
-  const [scope, setScope] = useState<"book" | "global">("book");
+export function PronunciationPanel({ bookId }: { bookId: string | null }) {
+  const [scope, setScope] = useState<"book" | "global">(bookId ? "book" : "global");
   const dict = scope === "book" ? bookId : null;
   const qc = useQueryClient();
   const key = ["audiobook-voice", "rules", dict ?? "global"] as const;
@@ -64,8 +65,8 @@ export function PronunciationPanel({ bookId }: { bookId: string }) {
   const [showSuggest, setShowSuggest] = useState(false);
   const suggestions = useQuery({
     queryKey: ["audiobook-voice", "suggest", bookId],
-    queryFn: () => voiceApi.suggestTerms(bookId),
-    enabled: showSuggest,
+    queryFn: () => voiceApi.suggestTerms(bookId!),
+    enabled: showSuggest && bookId !== null,
   });
   const file = useRef<HTMLInputElement>(null);
 
@@ -73,8 +74,10 @@ export function PronunciationPanel({ bookId }: { bookId: string }) {
     void qc.invalidateQueries({ queryKey: key });
     void qc.invalidateQueries({ queryKey: ["audiobook-voice", "suggest", bookId] });
     if (stale > 0) {
-      void qc.invalidateQueries({ queryKey: abk.book(bookId) });
-      void qc.invalidateQueries({ queryKey: abk.allParagraphs(bookId) });
+      if (bookId) {
+        void qc.invalidateQueries({ queryKey: abk.book(bookId) });
+        void qc.invalidateQueries({ queryKey: abk.allParagraphs(bookId) });
+      }
       toast.message(`${stale} voiced paragraph${stale === 1 ? "" : "s"} marked stale.`);
     }
   };
@@ -138,7 +141,7 @@ export function PronunciationPanel({ bookId }: { bookId: string }) {
       <PanelSection
         title={
           <span className="flex items-center gap-2">
-            {(["book", "global"] as const).map((s) => (
+            {(bookId ? (["book", "global"] as const) : (["global"] as const)).map((s) => (
               <button
                 key={s}
                 type="button"
@@ -146,7 +149,7 @@ export function PronunciationPanel({ bookId }: { bookId: string }) {
                 onClick={() => setScope(s)}
                 className={cn("transition-colors", scope === s ? "text-foreground" : "hover:text-foreground")}
               >
-                {s === "book" ? "This book" : "All books"}
+                {s === "book" ? "This book" : "All speech"}
               </button>
             ))}
           </span>
@@ -199,8 +202,7 @@ export function PronunciationPanel({ bookId }: { bookId: string }) {
         />
         {list.length === 0 && !rules.isLoading ? (
           <p className="text-muted-foreground text-sm">
-            No rules yet. Add a name or word and how to say it; the first rule that matches a word wins, and this book's
-            rules come before the shared ones.
+            No rules yet
           </p>
         ) : (
           <ul className="divide-border/60 -my-1 divide-y" aria-label="Pronunciation rules">
@@ -247,18 +249,16 @@ export function PronunciationPanel({ bookId }: { bookId: string }) {
                 onChange={(e) => setDraft({ ...draft, replacement: e.target.value })}
               />
               <KindSelect value={draft.kind ?? "alias"} onChange={(kind) => setDraft({ ...draft, kind })} />
-              {scope === "book" ? (
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  type="button"
-                  aria-label="Play the draft rule in context"
-                  disabled={!draft.replacement.trim()}
-                  onClick={() => play("draft", { draft })}
-                >
-                  {playIcon("draft")}
-                </Button>
-              ) : null}
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                type="button"
+                aria-label="Play the draft rule in context"
+                disabled={!draft.replacement.trim()}
+                onClick={() => play("draft", { draft })}
+              >
+                {playIcon("draft")}
+              </Button>
               <Button size="sm" type="submit" disabled={!draft.replacement.trim() || create.isPending}>
                 Add
               </Button>
