@@ -65,6 +65,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 
 import { ModelStatusPill } from "@/components/model-status";
 import { focusPrompt } from "@/lib/focus-prompt";
+import { FitRegionSwitch } from "@/components/fit-region-switch";
+import { type RegionFit, fitLength } from "@/lib/fit-region";
 import { LicenseChip } from "@/components/license-badge";
 import { SpeechTagMenu, UnsupportedTags } from "@/components/speech-tag-menu";
 import { unsupportedTags } from "@/lib/speech-tags";
@@ -181,6 +183,8 @@ interface ComposerProps {
   embedded?: boolean;
   /** The button's word, where a take does more than land in the library. */
   submitLabel?: string;
+  /** Offer to make the sound fit a region marked on the timeline. */
+  fit?: RegionFit;
   onCancel: () => void;
   /** Estimated wall time for this request, or null when we genuinely do not
    *  know. Never guessed — see `estimateDurationS` in the Generate route. */
@@ -228,6 +232,7 @@ export function GenerateComposer({
   kind,
   embedded = false,
   submitLabel,
+  fit,
   settings,
   onChange,
   models,
@@ -305,6 +310,9 @@ export function GenerateComposer({
     });
 
   const durationMax = model?.max_duration_s ?? 30;
+  /** The region's length, when the sound is made to fit it. */
+  const fitS = fitLength(settings, model, fit);
+  const duration = (fitS ?? settings.duration).toFixed(1);
 
   /** Model id → name, for the voice rows' subtitles. */
   const modelNames = useMemo(
@@ -850,8 +858,8 @@ export function GenerateComposer({
               <Pill
                 icon={ClockIcon}
                 label={t.duration}
-                value={`${settings.duration.toFixed(1)}s`}
-                ariaLabel={fmt(t.durationNamed, { seconds: settings.duration.toFixed(1) })}
+                value={`${duration}s`}
+                ariaLabel={fmt(t.durationNamed, { seconds: duration })}
               />
             </PopoverTrigger>
           <PopoverContent>
@@ -861,7 +869,7 @@ export function GenerateComposer({
                 {fmt(t.maxOnModel, { seconds: durationMax })}
               </span>
               <span className="font-(family-name:--font-log) text-xs tabular-nums">
-                {settings.duration.toFixed(1)}s
+                {duration}s
               </span>
             </div>
             <Slider
@@ -869,7 +877,8 @@ export function GenerateComposer({
               min={0.5}
               max={durationMax}
               step={0.5}
-              value={[settings.duration]}
+              disabled={fitS !== null}
+              value={[fitS ?? settings.duration]}
               onValueChange={([v]) => onChange({ duration: clampDuration(v, model) })}
               aria-label={t.durationSeconds}
             />
@@ -911,7 +920,7 @@ export function GenerateComposer({
         </Popover>
 
         {/* --------------------------------------------------------- loop */}
-        {canLoop(settings, model) && (
+        {canLoop(settings, model) && fitS === null && (
           <Pill
             icon={RepeatIcon}
             label={t.loop}
@@ -1210,6 +1219,8 @@ export function GenerateComposer({
         )}
 
         </div>
+
+        {fit && <FitRegionSwitch fit={fit} settings={settings} model={model} />}
 
         {/* -------------------------------------------- estimate + submit */}
         <div

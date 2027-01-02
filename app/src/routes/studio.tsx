@@ -86,6 +86,7 @@ import { CaptionsMenu } from "@/components/captions-menu";
 import { StoryScript } from "@/components/story-script";
 import { LibraryPane } from "@/components/library-pane";
 import { PageHeader } from "@/components/header-slot";
+import { fitLength } from "@/lib/fit-region";
 import { formatDuration } from "@/lib/format";
 import { StoryTimeline, type PendingClip } from "@/components/story-timeline";
 import { StoryHistory, useHistoryCount } from "@/components/story-history";
@@ -413,6 +414,9 @@ export function StudioEditor({
   const videoExport = useVideoExport(storyId, story.data?.title ?? "", picture.video);
   /** The span marked on the timeline's ruler, for exporting just that. */
   const [region, setRegion] = useState<Region | null>(null);
+  /** New sound effects are made to fit the region and land on it. */
+  const [fitRegion, setFitRegion] = useState(false);
+  const fit = { region, on: fitRegion, onChange: setFitRegion };
 
   /**
    * Follow a job to its end, once.
@@ -906,6 +910,11 @@ export function StudioEditor({
    */
   const insertSubmit = (): void => {
     if (promptKind.blocker) return;
+    const fitS = fitLength(musicSession.settings, promptKind.model, fit);
+    if (region && fitS !== null) {
+      const target = { startS: region.start, trackIndex: rackLane, durationS: fitS };
+      return musicSession.submitWith(undefined, { insert: insertTarget(target), fitS });
+    }
     musicSession.submitWith(undefined, { insert: insertTarget() });
   };
 
@@ -2140,6 +2149,7 @@ export function StudioEditor({
           blocker={promptKind.blocker}
           onSubmit={insertSubmit}
           submitLabel="Generate & insert"
+          fit={fit}
           onCancel={musicSession.cancelCurrent}
           estimateS={musicSession.estimateS}
           estimateNote={musicSession.estimateNote}

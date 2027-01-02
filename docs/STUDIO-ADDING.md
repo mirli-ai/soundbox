@@ -21,6 +21,18 @@
 The sound starts at the start of the selected clip, or at the playhead when nothing is selected or the story is
 playing.
 
+## Fit a sound effect to a moment
+
+1. Hold <kbd>Shift</kbd> and drag along the ruler to mark the moment.
+2. In the **Prompt** panel, open **SFX** and describe the sound.
+3. Turn on **Fit to marked region**.
+4. Click **Generate & insert**.
+
+The sound starts where the region starts and is exactly as long. If the model makes a shorter one, silence follows it.
+With more than one variation, the first goes on the timeline and the rest are in your library.
+
+A region can be from half a second to the longest sound the model makes.
+
 ## Add a sound from your library
 
 1. Put the playhead where the sound should start.
