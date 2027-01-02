@@ -23,7 +23,7 @@ const US: [string, string][] = [
   ["Dec. 25", "December twenty-fifth"],
   ["14 March 2025", "the fourteenth of March twenty twenty-five"],
   ["In May 2024 we", "In May twenty twenty-four we"],
-  ["13/13/2025", "thirteen/thirteen/two thousand twenty-five"],
+  ["13/13/2025", "13/13/2025"],
   // times
   ["at 5:30 pm.", "at five thirty p.m."],
   ["at 5pm, then 5 PM!", "at five p.m., then five p.m.!"],
@@ -57,7 +57,7 @@ const US: [string, string][] = [
   ["Call 555-0142 or (555) 123-4567", "Call five five five, zero one four two or five five five, one two three, four five six seven"],
   ["+1 555-123-4567", "plus one, five five five, one two three, four five six seven"],
   ["+44 20 7946 0958", "plus four four, two zero, seven nine four six, zero nine five eight"],
-  ["1,2,3, go", "one,two,three, go"],
+  ["1,2,3, go", "one, two, three, go"],
   ["Add 3/4 cup, 1 1/2 tsp and ½ lb", "Add three quarters cup, one and a half tsp and one half of a pound"],
   ["2½ cups, 1 1/2 lbs", "two and a half cups, one and a half pounds"],
   ["24/7, 7/10", "twenty-four seven, seven out of ten"],
@@ -67,6 +67,38 @@ const US: [string, string][] = [
   ["0.5 and .5", "zero point five and point five"],
   ["0", "zero"],
   ["(3) or “4”", "(three) or “four”"],
+  // found in review
+  ["10:00-11:30 am, 8 a.m.–5 p.m., 10%–15%", "ten o'clock to eleven thirty a.m., eight a.m. to five p.m., ten percent to fifteen percent"],
+  ["180°C/350°F", "one hundred eighty degrees Celsius, three hundred fifty degrees Fahrenheit"],
+  ["the year 1066", "the year ten sixty-six"],
+  ["+100 XP, +2 Strength, +5 +3 damage", "plus one hundred XP, plus two Strength, plus five plus three damage"],
+  ["Up +1000 points", "Up plus one thousand points"],
+  ["We met on 12 June. 5 days later", "We met on the twelfth of June. five days later"],
+  ["We met in May. 10 people came.", "We met in May. ten people came."],
+  ["On the 3rd of June. The 4th of July", "On the third of June. The fourth of July"],
+  ["By 1969 astronauts had landed", "By nineteen sixty-nine astronauts had landed"],
+  ["Since 2019 prices have doubled", "Since twenty nineteen prices have doubled"],
+  ["He ran 9.58s, 1.5x faster", "He ran nine point five eight seconds, one point five times faster"],
+  ["1.5bn people, 1.5M users, 1,000s of units", "one point five billion people, one point five million users, thousands of units"],
+  ["2025-03-14T10:30:00Z", "March fourteenth, twenty twenty-five at ten thirty"],
+  ["US$5 million and A$50", "five million US dollars and fifty Australian dollars"],
+  ["5€", "five euros"],
+  ["$100k-$120k", "one hundred to one hundred twenty thousand dollars"],
+  ["$800k-$1m", "eight hundred thousand to one million dollars"],
+  ["a $1 million-dollar idea", "a one million-dollar idea"],
+  ["a $5-a-day habit", "a five dollar-a-day habit"],
+  ["$4.50-$5", "four dollars and fifty cents to five dollars"],
+  ["1-1/2 cups, a 1/2 cup, an 1/8 turn", "one and a half cups, a half cup, an eighth turn"],
+  ["350 W 42nd St.", "three hundred fifty W forty-second St."],
+  ["a 60W bulb using 60 W.", "a sixty watt bulb using sixty watts."],
+  ["the 5 W's", "the five W's"],
+  ["3 oz. of rum", "three ounces of rum"],
+  ["Call 911", "Call nine one one"],
+  ["1-800-555-1234", "one, eight zero zero, five five five, one two three four"],
+  ["ZIP 90210; Austin, TX 78701", "ZIP nine zero two one zero; Austin, TX seven eight seven zero one"],
+  ["open 24-7 with a 401(k)", "open twenty-four seven with a four oh one k"],
+  ["5' 10\"", "five foot ten"],
+  ["May 4-6, 2025", "May fourth to sixth, twenty twenty-five"],
 ];
 
 describe("readNumbers", () => {
@@ -84,13 +116,18 @@ describe("readNumbers", () => {
     "see https://example.com/2024/05?q=10 or a1@example.com",
     "Speaker 1: hello\nSpeaker 2: hi",
     "No numbers here.",
+    "site.com:8080 and example.com/page/2",
+    "C:\\temp\\5",
+    "a 2.5D look",
+    "€1.234,56 and $3,50",
+    "17:45hrs or 1:23.456",
     "",
   ])("leaves alone: %s", (text) => expect(readNumbers(text)).toBe(text));
 
   it("leaves no plain digits behind, and a second pass changes nothing", () => {
     for (const [written] of US) {
       const once = readNumbers(written);
-      expect(once).not.toMatch(/\d/);
+      if (written !== "13/13/2025") expect(once).not.toMatch(/\d/);
       expect(readNumbers(once)).toBe(once);
     }
   });

@@ -35,6 +35,9 @@ export interface SpokenContext {
   family: string;
   /** What the request says the language is: "en", "en-GB", "pt-BR", "auto". */
   language?: string | null;
+  /** What the line or its book is marked as. Another language is believed; "en"
+   *  is often only a default, so the text can overrule it. */
+  textLanguage?: string | null;
   /** What is known about the voice, used when the text itself does not say. */
   voiceLanguage?: string | null;
   voiceAccent?: string | null;
@@ -46,14 +49,18 @@ export interface SpokenContext {
 /** Countries that write the day first in English, as an accent or a region. */
 const BRITISH = /british|english accent|scottish|welsh|irish|australian|new zealand|indian|south african|[-_](?:gb|uk|au|nz|ie|in|za)$/i;
 
+const ENGLISH = /^en(?:$|[-_]|glish)/i;
+
 /** Is this text English? The request decides, then the text, then the voice. */
-export function isEnglish(text: string, ctx: Pick<SpokenContext, "language" | "voiceLanguage">): boolean {
+export function isEnglish(text: string, ctx: Pick<SpokenContext, "language" | "textLanguage" | "voiceLanguage">): boolean {
   const asked = ctx.language?.trim().toLowerCase();
-  if (asked && asked !== "auto") return /^en(?:$|[-_]|glish)/.test(asked);
+  if (asked && asked !== "auto") return ENGLISH.test(asked);
+  const marked = ctx.textLanguage?.trim();
+  if (marked && !ENGLISH.test(marked)) return false;
   const found = detectLanguage(text);
   if (found) return found === "en";
   if (likelyForeign(text)) return false;
-  return !ctx.voiceLanguage || ctx.voiceLanguage === "en";
+  return Boolean(marked) || !ctx.voiceLanguage || ctx.voiceLanguage === "en";
 }
 
 /** The dictionary first, so a rule for "3M" or "1984" beats the number reader. */
@@ -70,5 +77,5 @@ function writeNumbers(text: string, original: string, ctx: SpokenContext): strin
   if (ctx.readNumbers === "off") return text;
   if (ctx.readNumbers !== "on" && READS_NUMBERS_ITSELF.has(ctx.family)) return text;
   if (!isEnglish(original, ctx)) return text;
-  return readNumbers(text, { british: BRITISH.test(ctx.voiceAccent ?? "") || BRITISH.test(ctx.language ?? "") });
+  return readNumbers(text, { british: [ctx.voiceAccent, ctx.language, ctx.textLanguage].some((s) => BRITISH.test(s ?? "")) });
 }

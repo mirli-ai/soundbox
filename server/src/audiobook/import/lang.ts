@@ -261,10 +261,16 @@ const STOP_SETS = Object.fromEntries(Object.entries(STOPWORDS).map(([k, v]) => [
 /** More small words, for short text only: English ones, and ones English
  *  shares with a language above, which say nothing either way. */
 const MORE_ENGLISH = new Set([
-  "my", "they", "are", "be", "been", "have", "has", "this", "from", "by", "or", "but", "at", "our", "your", "there",
+  "my", "we", "they", "are", "be", "been", "have", "has", "this", "from", "by", "or", "but", "at", "our", "your", "there",
   "were", "its", "will", "can", "about", "please", "than",
 ]);
-const SHARED = new Set(["i", "a", "as", "o", "no", "do", "is", "was", "die", "war", "in", "on", "me", "we"]);
+const SHARED = new Set(["i", "a", "as", "o", "no", "do", "is", "was", "die", "war", "in", "on", "me", "met", "den", "van"]);
+/** "Chapitre 5" is a whole heading, and its one word says which language. */
+const OTHER_HEADINGS = new Set(
+  Object.entries(DIVISION_WORDS)
+    .flatMap(([lang, words]) => (lang === "en" ? [] : words))
+    .filter((w) => !DIVISION_WORDS.en.includes(w) && !["brief", "band", "tom", "list", "carta", "parte"].includes(w)),
+);
 
 /**
  * For text too short for `detectLanguage`: does it look like something other
@@ -280,6 +286,7 @@ export function likelyForeign(text: string): boolean {
   const hits = (lang: keyof typeof STOP_SETS): number =>
     words.filter((w) => STOP_SETS[lang].has(w) && !SHARED.has(w)).length;
   const english = hits("en") + words.filter((w) => MORE_ENGLISH.has(w)).length;
+  if (english === 0 && words.some((w) => OTHER_HEADINGS.has(w))) return true;
   if ((Object.keys(STOP_SETS) as (keyof typeof STOP_SETS)[]).some((lang) => lang !== "en" && hits(lang) > english)) return true;
   return english === 0 && /[äöüßñçãõàèéêëîïôûœæåøąęłńśźż¿¡]/iu.test(s);
 }
