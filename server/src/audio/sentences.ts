@@ -9,14 +9,15 @@
  * buffer, because the text comes straight from a client.
  */
 
-const ENDERS = new Set([".", "!", "?", "…"]);
+const ENDERS = new Set([".", "!", "?", "…", "।", "॥", "؟", "۔"]);
 /** These end a sentence with no space after them. */
 const CJK_ENDERS = new Set(["。", "！", "？"]);
 const CLOSERS = new Set(['"', "'", "”", "’", ")", "]", "」", "』", "）"]);
-const CLAUSE = new Set([",", ";", ":", "，", "、", "；", "：", "—"]);
+const CLAUSE = new Set([",", ";", ":", "，", "、", "；", "：", "—", "،", "؛"]);
 const ABBREVIATION = /(?:^|[\s("'“‘])(?:\p{Lu}|Mr|Mrs|Ms|Dr|St|Prof|Gen|Col|Capt|Lt|Sgt|Rev|Jr|Sr|vs|etc|e\.g|i\.e)\.$/u;
 /** A list marker such as "1." on its own. */
 const LIST_MARKER = /^\s*\d{1,3}\.$/;
+const DIGIT = /\p{Nd}/u;
 const SPEAKABLE = /[\p{L}\p{N}]/u;
 
 /** A sentence longer than this is cut at a clause mark or a space. */
@@ -49,7 +50,7 @@ export class SentenceBuffer {
       if (end !== null && SPEAKABLE.test(this.text.slice(start, end))) {
         out.push(this.text.slice(start, end).trim());
         start = i = end;
-      } else if (i - start + 1 >= this.maxChars) {
+      } else if ((end ?? i + 1) - start >= this.maxChars) {
         const cut = this.cut(start);
         const piece = this.text.slice(start, cut).trim();
         if (SPEAKABLE.test(piece)) out.push(piece);
@@ -83,8 +84,10 @@ export class SentenceBuffer {
     let end = i + 1;
     while (end < t.length && end - start < this.maxChars && (ENDERS.has(t[end]!) || CJK_ENDERS.has(t[end]!))) end++;
     while (end < t.length && end - start < this.maxChars && CLOSERS.has(t[end]!)) end++;
+    // Marks up to the limit: it ends here, whatever follows.
+    if (end - start >= this.maxChars) return end;
     // The next character may be another mark or a closing quote.
-    if (end >= t.length) return end - start >= this.maxChars ? null : "wait";
+    if (end >= t.length) return "wait";
     if (cjk) return end;
     if (!isSpace(t[end]!)) return null;
     if (c === "." && end === i + 1) {
@@ -94,12 +97,22 @@ export class SentenceBuffer {
     return end + 1;
   }
 
+  /** Whether the character at `i` is a comma or colon inside a number, as in
+   *  1,000,000 or 10:30. */
+  private inNumber(i: number): boolean {
+    return DIGIT.test(this.text[i - 1] ?? "") && DIGIT.test(this.text[i + 1] ?? "");
+  }
+
   /** Where to cut a sentence that has run past the limit. */
   private cut(start: number): number {
     const limit = start + this.maxChars;
-    for (const wanted of [(c: string) => CLAUSE.has(c), isSpace]) {
+    // The character after the limit may not have arrived, so a mark that is
+    // last and follows a digit is not trusted.
+    const clause = (c: string, i: number) =>
+      CLAUSE.has(c) && !this.inNumber(i) && !(i === this.text.length - 1 && DIGIT.test(this.text[i - 1] ?? ""));
+    for (const wanted of [clause, isSpace]) {
       for (let i = limit - 1; i > start + this.maxChars / 2; i--) {
-        if (wanted(this.text[i]!)) return i + 1;
+        if (wanted(this.text[i]!, i)) return i + 1;
       }
     }
     // Never between the halves of a surrogate pair.

@@ -22,7 +22,7 @@ import { registerIdleExit } from "../src/idle.js";
 import type { ModelInfo, SpeakStreamRequest } from "../src/schemas.js";
 import type { SpeakStreamEvent } from "../src/service.js";
 import { shouldUpgrade } from "../src/sockets/server.js";
-import { MAX_SESSIONS, sessions } from "../src/sockets/session.js";
+import { MAX_READING, MAX_SESSIONS, sessions } from "../src/sockets/session.js";
 
 const MODEL = "endpoint:talk";
 const TOKEN = "test-token-for-sockets";
@@ -442,6 +442,36 @@ describe("speech sockets", () => {
     const client = (await open(`${ELEVEN}?${PCM}`)).send({ text: " " }, { text: "" });
     expect((await client.untilClosed()).code).toBe(1000);
     expect(client.json()).toEqual([{ audio: null, isFinal: true }]);
+  });
+
+  it("leaves places in the queue for the app", async () => {
+    const svc = app.soundbox;
+    vi.mocked(svc.listModels).mockRestore();
+    let waiting = 0;
+    let free!: () => void;
+    const held = new Promise<void>((resolve) => (free = resolve));
+    vi.spyOn(svc, "submitSpeak").mockImplementation(() => {
+      waiting++;
+      return svc.jobs.submit("speak", { model: MODEL }, async () => {
+        await held;
+        return {};
+      });
+    });
+    const gone = [];
+    for (let i = 0; i < 12; i++) gone.push((await open(`${ELEVEN}?${PCM}`)).send({ text: " " }, { text: "Hello there. ", flush: true }));
+    await vi.waitFor(() => expect(waiting).toBe(MAX_READING));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(waiting).toBe(MAX_READING);
+    expect(svc.jobs.queuedGenerations).toBeLessThan(MAX_READING);
+    // Hanging up gives the places back, and the ones in line never start.
+    for (const client of gone) client.ws.terminate();
+    await vi.waitFor(() => expect(sessions.size).toBe(0));
+    free();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(waiting).toBe(MAX_READING);
+    const after = (await open(`${ELEVEN}?${PCM}`)).send({ text: " " }, { text: "Hello there. ", flush: true });
+    await vi.waitFor(() => expect(waiting).toBe(MAX_READING + 1));
+    after.ws.terminate();
   });
 
   it("collects text by the schedule, and reads at once on flush or in auto mode", async () => {

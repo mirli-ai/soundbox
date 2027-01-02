@@ -5,10 +5,16 @@
 
 import type { RawData, WebSocket } from "ws";
 
+import { Turns } from "../turns.js";
+
 /** Every open socket. */
 export const sessions = new Set<SpeechSession>();
 
 export const MAX_SESSIONS = 16;
+/** Reads from every socket together that may be in Mirli's queue, so they
+ *  cannot fill it. */
+export const MAX_READING = 4;
+export const reading = new Turns(MAX_READING);
 /** Text received and not yet read aloud, on one socket. */
 export const MAX_PENDING_CHARS = 20_000;
 /** Audio queued for the client before the next sentence is started. */

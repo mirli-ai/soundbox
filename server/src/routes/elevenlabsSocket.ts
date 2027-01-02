@@ -22,7 +22,7 @@ import { z } from "zod";
 import { SentenceBuffer } from "../audio/sentences.js";
 import { ELEVENLABS_PREFIX } from "../auth.js";
 import type { MirliService } from "../service.js";
-import { MAX_PENDING_CHARS, SpeechSession } from "../sockets/session.js";
+import { MAX_PENDING_CHARS, SpeechSession, reading } from "../sockets/session.js";
 import { refuseForeignPage, upgradeRequired } from "../sockets/server.js";
 import {
   CLIENT,
@@ -232,14 +232,14 @@ class StreamInputSession extends SpeechSession {
     for (const text of reads) {
       this.queued += text.length;
       this.enqueue(async () => {
-        await this.read(text, speed);
+        await this.drained();
+        await reading.run(this.signal, () => this.read(text, speed));
         this.queued -= text.length;
       });
     }
   }
 
   private async read(text: string, speed: number): Promise<void> {
-    await this.drained();
     const { format, language, seed } = this.options;
     const choice = this.choice!;
     const read = {

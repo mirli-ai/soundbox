@@ -249,7 +249,12 @@ decided, and why:
   browsers apply no CORS to a WebSocket (`server/src/sockets/server.ts`).
 - **Limits** (`server/src/sockets/session.ts`): 64 KB a message, 20,000
   characters waiting, 16 sockets, 5 minutes idle, 60 seconds for a client that
-  stops reading, and no new sentence while 4 MB of audio is unsent.
+  stops reading, and no new sentence while 4 MB of audio is unsent. Four reads
+  from all `stream-input` sockets together can be in the job queue; the rest
+  wait, so the app always has places left.
+- **Node before 22.21 cannot decline an upgrade**, so there a request to any
+  other route that offers one, such as `Upgrade: h2c`, gets `400`. The desktop
+  app and the Docker image use newer versions.
 
 ElevenLabs' `stream-input` runs on the same session
 (`server/src/routes/elevenlabsSocket.ts`), with their messages and encodings.

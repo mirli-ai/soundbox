@@ -250,6 +250,9 @@ followed by a close with the same code:
 | `1011` | `internal_error` |
 | `1013` | No message: 16 connections are open |
 
+Four reads from all connections together are worked on at once. The rest wait
+their turn, and the connection stays open.
+
 ## Create a sound effect
 
 `POST /elevenlabs/v1/sound-generation`
