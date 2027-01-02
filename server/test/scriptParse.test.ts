@@ -180,6 +180,30 @@ describe("performance tags", () => {
     ]);
   });
 
+  it("leaves the speaker behind it, and no direction", () => {
+    expect(cast("[laugh] MARA: I know.\n[pause] 小红：好。\n[laugh] [Theo] Hi.\n[laugh] [door opens]\n[sigh] (quietly) Hello [laugh]")).toEqual([
+      ["Mara", "[laugh] I know."],
+      ["小红", "[pause] 好。"],
+      ["Theo", "[laugh] Hi."],
+      [null, "[laugh]"],
+      [null, "[sigh] (quietly) Hello [laugh]"],
+    ]);
+  });
+
+  it("is not in the way of a quote", () => {
+    for (const line of ["小红道：[pause]“走。”", "王明道：[sigh]“走。”"]) expect(cast(line)).toEqual([[null, line]]);
+  });
+
+  it("can have Chinese brackets", () => {
+    expect(cast("【laugh】你好。\n【pause 2s】\n小红：【sigh】好。\n【旁白】门开了。")).toEqual([
+      [null, "[laugh]你好。"],
+      [null, "[pause 2s]"],
+      ["小红", "[sigh]好。"],
+      ["旁白", "门开了。"],
+    ]);
+    expect(splitIntoLines("你好【pause 1s】小红。", "sentence")).toEqual(["你好[pause 1s]小红。"]);
+  });
+
   it("is never cut", () => {
     expect(splitIntoLines("Wait [pause 1.5s] here. Go.", "sentence")).toEqual(["Wait [pause 1.5s] here.", "Go."]);
     for (let max = 5; max < 40; max++) {

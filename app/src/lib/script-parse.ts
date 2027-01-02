@@ -74,6 +74,27 @@ function joinWraps(text: string): string {
   return out;
 }
 
+/** The performance tags a text opens with, and what comes after them. */
+function leadingTags(text: string): [tags: string, rest: string] {
+  if (!/^\s*[[<]/.test(text)) return ["", text];
+  let at = 0;
+  let end = 0;
+  for (const p of parseTags(text)) {
+    if (p.kind === "text" && p.text.trim()) break;
+    at += p.kind === "text" ? p.text.length : p.raw.length;
+    if (p.kind !== "text") end = at;
+  }
+  return [text.slice(0, end).trim(), text.slice(end).trim()];
+}
+
+/** 【laugh】, as a Chinese keyboard types it, is the tag "[laugh]". */
+function plainTags(text: string): string {
+  return text.replace(/【([^【】]{1,40})】/g, (raw, name: string) => {
+    const [tag, rest] = leadingTags(`[${name}]`);
+    return tag && !rest ? tag : raw;
+  });
+}
+
 /** White space down to single spaces, and none where a Chinese line wrapped. */
 function tidy(text: string): string {
   return joinWraps(text).replace(/\s+/g, " ").trim();
@@ -178,7 +199,7 @@ export function splitIntoLines(
   mode: SplitMode,
   maxChars = DEFAULT_MAX_CHARS,
 ): string[] {
-  const cleaned = text.replace(/\r\n?/g, "\n").trim();
+  const cleaned = plainTags(text.replace(/\r\n?/g, "\n").trim());
   if (!cleaned) return [];
   let units: string[];
   if (mode === "sentence") {
@@ -217,6 +238,8 @@ const CUE_INLINE = /^\s*(?:\[([^\]]{1,40})\]|([A-Z][A-Za-z.' -]{0,39}?)(?:\s*\([
 const CUE_ALONE = /^\s*([A-Z][A-Z0-9.' -]{1,30})(?:\s*\([^)]*\))?\s*$/;
 /** Stage directions and parentheticals are not spoken. */
 const DIRECTION = /^\s*(?:[([].*[)\]]|（[^）]*）)\s*$/;
+/** Directions and nothing else, after a tag. */
+const ONLY_DIRECTIONS = /^(?:\[[^[\]]*\]|\([^()]*\)|（[^（）]*）|\s)*$/;
 /** 【第一章】 on its own may be a heading, so it is read rather than dropped. */
 const BRACKETED = /^\s*【[^】]*】\s*$/;
 /** 小红：… / 小红（低声）：… / 服务员A: … / 【小红】… and, before the full-width
@@ -274,7 +297,7 @@ function cjkCue(row: string): { speaker: string; text: string } | null {
   // A name in Latin letters, or one the writer put in brackets.
   if (/^[A-Za-z]/.test(written)) return { speaker: titleCase(written), text };
   if (m[1]) return LABEL.test(written) ? null : { speaker: written, text };
-  const quote = /^[“「『"]/.test(text);
+  const quote = /^[“「『"]/.test(leadingTags(text)[1]);
   let speaker = written.replace(CJK_VERB, "");
   // 叶问 is a name; 叶 with a verb after it is not.
   if (speaker.length < 2 && VERB_IN_NAME.test(written)) speaker = written;
@@ -311,7 +334,7 @@ function titleCase(name: string): string {
  * narration. Long lines are still cut at `maxChars`.
  */
 export function autoCast(text: string, maxChars = DEFAULT_MAX_CHARS): AutoCastResult {
-  const cleaned = text.replace(/\r\n?/g, "\n").trim();
+  const cleaned = plainTags(text.replace(/\r\n?/g, "\n").trim());
   const lines: ParsedLine[] = [];
   const characters: string[] = [];
   const note = (speaker: string | null) => {
@@ -335,24 +358,28 @@ export function autoCast(text: string, maxChars = DEFAULT_MAX_CHARS): AutoCastRe
       pendingCue = null;
       continue;
     }
-    // "[whisper] Come in" and "[pause 2s]" are performed, not a cue or a direction.
-    const tagged = /^[[<]/.test(row) && parseTags(row)[0]!.kind !== "text";
-    if (!tagged && DIRECTION.test(row)) continue;
+    // "[whisper] Come in" and "[pause 2s]" are performed, not a cue or a
+    // direction. Behind the tags there may be either.
+    const [tags, rest] = leadingTags(row);
+    if (tags ? ONLY_DIRECTIONS.test(rest) : DIRECTION.test(row)) {
+      if (tags) push(pendingCue, tags);
+      continue;
+    }
     if (BRACKETED.test(row)) {
       push(null, row);
       pendingCue = null;
       continue;
     }
-    const inline = tagged ? null : CUE_INLINE.exec(row);
+    const inline = CUE_INLINE.exec(rest);
     if (inline) {
-      push(titleCase(inline[1] ?? inline[2] ?? ""), inline[3] ?? "");
+      push(titleCase(inline[1] ?? inline[2] ?? ""), `${tags} ${inline[3] ?? ""}`);
       cueLines++;
       pendingCue = null;
       continue;
     }
-    const cjk = cjkCue(row);
+    const cjk = cjkCue(rest);
     if (cjk) {
-      push(cjk.speaker, cjk.text);
+      push(cjk.speaker, `${tags} ${cjk.text}`);
       cueLines++;
       pendingCue = null;
       continue;
