@@ -144,7 +144,7 @@ export const settingsText = area("settings", {
     },
     "update-check": {
       label: "Check for updates",
-      description: "Ask once a day whether a newer version is out. Never downloads anything.",
+      description: "Ask once a day whether a newer version is out.",
     },
     "otel-endpoint": {
       label: "MCP telemetry",
@@ -478,8 +478,8 @@ export const settingsText = area("settings", {
   /** The "Check for updates" panel. */
   updates: {
     title: "Updates",
-    description:
-      "Mirli can ask once a day whether a newer version is out. It never downloads or installs anything by itself.",
+    /** Switch, desktop app only. */
+    automatic: "Install updates automatically",
     forcedOff: "Turned off by MIRLI_UPDATE_CHECK=0 in this server's environment.",
     onByDefault: "On by default. Turn it off and Mirli sends nothing at all.",
     /** {host} is mirli.app. */

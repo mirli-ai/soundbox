@@ -442,6 +442,28 @@ export const shellText = area("shell", {
       chat: { name: "Chat", blurb: "Describe a sound and refine it in a thread" },
     },
   },
+
+  /** The toast and window for a new version of the app. */
+  update: {
+    toast: "Mirli {version} is out",
+    /** Button on the toast. */
+    action: "Update",
+    /** Read by screen readers under the version number. */
+    whatsNew: "What's new in this version",
+    checkFailed: "Update check failed.",
+    notHereYet: "Not available to install here yet.",
+    downloading: "Downloading… {percent}%",
+    installing: "Installing…",
+    progress: "Update progress",
+    failed: "The update did not install. Try again, or get it from the release page.",
+    stopsJobs: {
+      one: "Restarting stops {count} job in progress.",
+      other: "Restarting stops {count} jobs in progress.",
+    } as Plural,
+    releasePage: "Release page",
+    downloadAndRestart: "Download and restart",
+    tryAgain: "Try again",
+  },
 });
 
 /** A page's name, by key: what the navigation tables hold in place of the words. */

@@ -8,13 +8,15 @@
  */
 
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useText } from "@/i18n/app";
 import { settingsText } from "@/i18n/en/app/settings";
 import { fmt, rich } from "@/i18n/format";
 import { useCheckForUpdate, useSettings, useUpdateSettings, useUpdateStatus } from "@/lib/queries";
+import { UpdateLink } from "@/components/update-dialog";
+import { isDesktop } from "@/lib/desktop";
 import { formatRelative } from "@/lib/format";
 
 export function UpdateSettingsCard() {
@@ -37,9 +39,6 @@ export function UpdateSettingsCard() {
     <Card>
       <CardHeader>
         <CardTitle className="text-base">{t.title}</CardTitle>
-        <CardDescription>
-          {t.description}
-        </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -58,6 +57,18 @@ export function UpdateSettingsCard() {
             onCheckedChange={(checked) => update.mutate({ update_check: checked })}
           />
         </div>
+        {/* Only the desktop app can replace itself. */}
+        {isDesktop() && (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Label htmlFor="auto-update">{t.automatic}</Label>
+            <Switch
+              id="auto-update"
+              checked={Boolean(settings.auto_update) && settings.update_check && !forcedOff}
+              disabled={forcedOff || !settings.update_check}
+              onCheckedChange={(checked) => update.mutate({ auto_update: checked })}
+            />
+          </div>
+        )}
 
         <div className="text-muted-foreground space-y-2 border-t pt-4 text-xs leading-relaxed">
           <p>{rich(t.sends, tags, { host, version: status?.current ?? "…" })}</p>
@@ -70,16 +81,7 @@ export function UpdateSettingsCard() {
               {status.available ? (
                 <>
                   {fmt(t.available, { latest: status.latest ?? "", current: status.current })}{" "}
-                  {status.url && (
-                    <a
-                      href={status.url}
-                      target="_blank"
-                      rel="noreferrer noopener"
-                      className="underline underline-offset-4"
-                    >
-                      {t.seeChanges}
-                    </a>
-                  )}
+                  <UpdateLink className="underline underline-offset-4">{t.seeChanges}</UpdateLink>
                 </>
               ) : status.latest ? (
                 fmt(t.latest, { current: status.current })

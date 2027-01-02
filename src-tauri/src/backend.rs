@@ -203,30 +203,34 @@ fn free_port_after(taken: u16) -> Option<u16> {
         .find(|p| std::net::TcpListener::bind(("127.0.0.1", *p)).is_ok())
 }
 
-/// Has the person left "Check for updates" on? Asked of the server rather than
-/// read from its settings file, because the server knows which profile is open
-/// and whether `SOUNDBOX_UPDATE_CHECK=0` overrides the setting.
+/// Has the person turned "Install updates automatically" on? Asked of the
+/// server rather than read from its settings file, because the server knows
+/// which profile is open and whether `MIRLI_UPDATE_CHECK=0` overrides it.
 ///
-/// Any failure to find out answers `true`: that is what the app did before the
-/// switch existed, and this only gates a prompt, not a request of ours.
-pub fn update_check_enabled(port: u16) -> bool {
+/// Any failure to find out answers `false`, as does an older server that does
+/// not know the setting: installing without being asked is the one wrong guess.
+pub fn auto_install_enabled(port: u16) -> bool {
     let Ok(addr) = format!("127.0.0.1:{port}").parse::<SocketAddr>() else {
-        return true;
+        return false;
     };
     let Ok(mut stream) = TcpStream::connect_timeout(&addr, Duration::from_millis(400)) else {
-        return true;
+        return false;
     };
     let _ = stream.set_read_timeout(Some(Duration::from_millis(1500)));
     let request = format!(
         "GET /api/update HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n"
     );
     if stream.write_all(request.as_bytes()).is_err() {
-        return true;
+        return false;
     }
-    let mut body = String::new();
-    let _ = stream.read_to_string(&mut body);
-    // The reply is a small JSON object; the one field we need is a boolean.
-    !body.contains("\"enabled\":false")
+    let mut reply = String::new();
+    let _ = stream.read_to_string(&mut reply);
+    says_auto_install(&reply)
+}
+
+/// The reply is a small JSON object; the one field we need is a boolean.
+fn says_auto_install(reply: &str) -> bool {
+    reply.contains("\"auto_install\":true")
 }
 
 /// Block until the server answers, or give up.
@@ -511,6 +515,16 @@ fn node_friendly(path: &Path) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn installs_by_itself_only_on_a_clear_yes() {
+        assert!(says_auto_install(r#"{"enabled":true,"auto_install":true,"current":"0.12.0"}"#));
+        assert!(!says_auto_install(r#"{"enabled":true,"auto_install":false}"#));
+        // A server from before the setting, an error page, and no answer.
+        assert!(!says_auto_install(r#"{"enabled":true,"current":"0.11.1"}"#));
+        assert!(!says_auto_install("HTTP/1.1 500 Internal Server Error"));
+        assert!(!says_auto_install(""));
+    }
     use std::net::TcpListener;
 
     /// Answer one request on a fresh port with `reply`, and return the port.

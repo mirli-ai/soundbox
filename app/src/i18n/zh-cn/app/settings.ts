@@ -133,7 +133,7 @@ const settings: TranslationOf<typeof settingsText> = {
     },
     "update-check": {
       label: "检查更新",
-      description: "每天查询一次是否有新版本。不会下载任何内容。",
+      description: "每天查询一次是否有新版本。",
     },
     "otel-endpoint": {
       label: "MCP 遥测",
@@ -395,7 +395,7 @@ const settings: TranslationOf<typeof settingsText> = {
 
   updates: {
     title: "更新",
-    description: "Mirli 可以每天查询一次是否有新版本。它不会自行下载或安装任何内容。",
+    automatic: "自动安装更新",
     forcedOff: "已由此服务器环境中的 MIRLI_UPDATE_CHECK=0 关闭。",
     onByDefault: "默认开启。关闭后，Mirli 不会发送任何内容。",
     sends:

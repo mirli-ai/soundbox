@@ -86,8 +86,15 @@ async function apply(next: LanguageChoice): Promise<void> {
   for (const listener of listeners) listener();
 }
 
+let started = false;
+
+/** False on the website, which shares some of the app's helpers but takes its
+ *  language from the address. */
+export const hasAppLanguage = (): boolean => started;
+
 /** Before the first render (main.tsx), so the app never flashes English. */
 export async function startLanguage(): Promise<void> {
+  started = true;
   let saved: string | null = null;
   try {
     saved = localStorage.getItem(KEY);

@@ -307,7 +307,15 @@ pub fn run() {
         .manage(AppState {
             backend: Mutex::new(None),
         })
-        .invoke_handler(tauri::generate_handler![backend_health, restart_backend, open_in_browser])
+        .manage(updater::Downloaded::default())
+        .invoke_handler(tauri::generate_handler![
+            backend_health,
+            restart_backend,
+            open_in_browser,
+            updater::check_app_update,
+            updater::download_app_update,
+            updater::install_app_update,
+        ])
         .setup(|app| {
             let window = WebviewWindowBuilder::new(
                 app,
@@ -384,13 +392,13 @@ pub fn run() {
                     return;
                 }
 
-                // Updates install here, on the splash, before the app opens:
-                // never as a dialog over it later. Only an installed copy
-                // updates itself (a checkout run with `npm run desktop` is
-                // updated with git), and only when "Check for updates" is on
-                // in Settings → Updates: off means the app asks nobody,
-                // GitHub included.
-                if home.bundled && backend::update_check_enabled(port) {
+                // With "Install updates automatically" on in Settings →
+                // Updates, an update installs here, on the splash, before the
+                // app opens. It is off by default: the app then says a new
+                // version is out, and installs it only when asked to. Only an
+                // installed copy updates itself (a checkout run with
+                // `npm run desktop` is updated with git).
+                if home.bundled && backend::auto_install_enabled(port) {
                     updater::update_at_launch(&handle, &notify);
                 }
 
@@ -408,12 +416,9 @@ pub fn run() {
 
                 // The installer started this launch, not a click, so the window
                 // would otherwise come up behind whatever the person has open
-                // and the update looks like the app closed for good.
-                if updater::just_updated() {
-                    backend::log_line("reopened after an update; bringing the window forward");
-                    bring_to_front(&handle);
-                }
-
+                // and the update looks like the app closed for good. Also says
+                // so if the install failed.
+                updater::after_install(&handle);
             });
 
             let _ = window;

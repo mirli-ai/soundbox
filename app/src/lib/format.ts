@@ -1,4 +1,4 @@
-import { appIntl, getText } from "@/i18n/app";
+import { appIntl, getText, hasAppLanguage } from "@/i18n/app";
 import { sharedText } from "@/i18n/en/app/shared";
 import { fmt } from "@/i18n/format";
 import { webEvents } from "@/lib/web-events";
@@ -130,10 +130,10 @@ export function saveBlob(blob: Blob, fileName: string): void {
   }
 }
 
-/** "en" → "English", in the app's language. */
+/** "en" → "English", in the app's language, or the reader's own on the website. */
 export function languageName(code: string): string {
   try {
-    return new Intl.DisplayNames(appIntl(), { type: "language" }).of(code) ?? code;
+    return new Intl.DisplayNames(hasAppLanguage() ? appIntl() : undefined, { type: "language" }).of(code) ?? code;
   } catch {
     return code;
   }

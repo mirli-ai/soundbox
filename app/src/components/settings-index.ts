@@ -161,7 +161,7 @@ export const SETTINGS: SettingMeta[] = [
   {
     id: "update-check",
     group: "privacy",
-    keywords: ["version", "upgrade", "privacy", "network"],
+    keywords: ["version", "upgrade", "privacy", "network", "install", "automatic"],
   },
   {
     id: "otel-endpoint",

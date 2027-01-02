@@ -365,6 +365,22 @@ const shell: TranslationOf<typeof shellText> = {
       chat: { name: "聊天", blurb: "描述一个音频，在对话中逐步完善" },
     },
   },
+
+  update: {
+    toast: "Mirli {version} 已发布",
+    action: "更新",
+    whatsNew: "此版本的新内容",
+    checkFailed: "检查更新失败。",
+    notHereYet: "此处暂时无法安装。",
+    downloading: "正在下载… {percent}%",
+    installing: "正在安装…",
+    progress: "更新进度",
+    failed: "更新未能安装。请重试，或从发布页面下载。",
+    stopsJobs: { other: "重新启动会中断 {count} 个正在进行的任务。" },
+    releasePage: "发布页面",
+    downloadAndRestart: "下载并重新启动",
+    tryAgain: "重试",
+  },
 };
 
 export default shell;
