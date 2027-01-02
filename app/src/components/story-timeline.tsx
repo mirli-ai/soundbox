@@ -1630,6 +1630,10 @@ export function StoryTimeline({
       if (typing) return;
 
       const mod = e.metaKey || e.ctrlKey;
+      // Folded away or behind another tab: playing still works, but nothing
+      // is edited out of sight.
+      const hidden = rootRef.current?.getClientRects().length === 0;
+      if (hidden && e.code !== "Space") return;
       const current = segments.find((x) => x.id === selectedId) ?? null;
 
       // Space is play/stop everywhere audio is the subject, and it has to beat
