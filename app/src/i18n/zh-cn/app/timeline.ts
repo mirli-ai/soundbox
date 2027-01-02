@@ -45,8 +45,6 @@ const timeline: TranslationOf<typeof timelineText> = {
     exported: "视频已导出",
     failed: "无法导出视频",
     encoding: "正在编码视频",
-    download: "下载",
-    dismiss: "关闭",
     mixFailed: "无法读取混音。",
     cannotRead: "此浏览器无法读取该视频。",
     cannotWrite: "此浏览器无法写入视频。",

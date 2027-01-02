@@ -65,8 +65,6 @@ export const timelineText = area("timeline", {
     failed: "Could not export the video",
     /** Over a progress bar. */
     encoding: "Encoding video",
-    download: "Download",
-    dismiss: "Dismiss",
     /** The mix: the story's tracks as one sound. */
     mixFailed: "The mix could not be read.",
     cannotRead: "This browser can't read the video.",
