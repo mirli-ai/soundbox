@@ -492,7 +492,8 @@ export function useGenerateSession({ hotkey = true, kind }: GenerateSessionOptio
    * inputs of is not reproducible.
    */
   const submitWith = useCallback(
-    (overrides?: Partial<ComposerSettings>, options?: { insert?: TurnInsert }) => {
+    /** `fitS` renders a sound of exactly that length, whatever Duration says. */
+    (overrides?: Partial<ComposerSettings>, options?: { insert?: TurnInsert; fitS?: number }) => {
       const current = useSessionStore.getState().settings;
       const settings = overrides ? { ...current, ...overrides } : current;
       // No longer gated on `running`: several turns can be in flight at
@@ -521,9 +522,11 @@ export function useGenerateSession({ hotkey = true, kind }: GenerateSessionOptio
       const speakReq = isTts
         ? buildSpeakRequest(settings, model, effectiveVoiceId, sessionId, projectId)
         : null;
-      const req = speakReq
-        ? speakTurnRequest(speakReq)
-        : buildRequest(settings, model, sessionId, projectId);
+      const build = (sid: string | null): GenerateRequest => {
+        const plain = buildRequest(settings, model, sid, projectId);
+        return options?.fitS ? { ...plain, duration_s: options.fitS, fit: "start", loop: false } : plain;
+      };
+      const req = speakReq ? speakTurnRequest(speakReq) : build(sessionId);
 
       // The same gate the Generate button uses, applied here because the
       // button is not the only way in: Ctrl/Cmd+Enter, the assistant and the
@@ -562,7 +565,7 @@ export function useGenerateSession({ hotkey = true, kind }: GenerateSessionOptio
       const send = (sid: string | null) =>
         isTts
           ? speak.mutateAsync(buildSpeakRequest(settings, model, effectiveVoiceId, sid, projectId))
-          : generate.mutateAsync(buildRequest(settings, model, sid, projectId));
+          : generate.mutateAsync(build(sid));
       // A thread with no session yet gets one from its first submission. A
       // second submission before the first has come back would get a second
       // session — two entries in Recent for one thread — so it waits to learn
@@ -745,7 +748,11 @@ export function useGenerateSession({ hotkey = true, kind }: GenerateSessionOptio
       if (turn.request.edit) return;
       reuseTurn(turn);
       removeTurn(turn.id);
-      submitWith();
+      // A fitted sound goes back to the region it was made for.
+      const { fit, duration_s } = turn.request;
+      // `placed` is the failed turn's: this one has yet to land.
+      const insert = turn.insert && { ...turn.insert, placed: false };
+      submitWith(undefined, fit ? { insert, fitS: duration_s } : undefined);
     },
     [reuseTurn, removeTurn, submitWith],
   );

@@ -98,5 +98,6 @@ the video and its sound back.
 
 ## What's next
 
+- [Fit a sound effect to a moment](./STUDIO-ADDING.md#fit-a-sound-effect-to-a-moment) to put a sound on what you see.
 - [Arrange clips on the timeline](./STUDIO-TIMELINE.md) to place, trim and fade sounds.
 - [Mix the tracks](./STUDIO-MIXING.md) to balance the new sound with the original.

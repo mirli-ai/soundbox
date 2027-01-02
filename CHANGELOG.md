@@ -37,6 +37,7 @@ to follow [Semantic Versioning](https://semver.org/).
 - **Word timings for speech.** Send `word_timings: true` with a read, over the API or MCP, to learn when each word is said. ElevenLabs' `with-timestamps` works too. Needs the new **Qwen3 Forced Aligner** model (1.1 GB, Apache 2.0). See [Word timings](docs/API-SPEECH.md#word-timings).
 - **Speak text while it is being written.** `GET /api/speak/socket` is a WebSocket that takes text a few words at a time, reads each sentence as soon as it is complete, and stops when you cancel. See [Stream text into speech](docs/API-SPEECH.md#stream-text-into-speech).
 - Apps that use ElevenLabs' `stream-input` WebSocket, including the Python SDK's `convert_realtime`, can use Mirli. See [ElevenLabs-compatible endpoints](docs/API-ELEVENLABS.md#stream-text-into-speech).
+- Fit a sound effect to a moment: mark a region in the studio and turn on **Fit to marked region** in the **Prompt** panel's **SFX** tab. Each variation is exactly as long as the region, and the first one lands on it.
 - `fit: "start"` in `POST /api/generate` and `mirli.generate`: a sound of exactly the length you ask for, beginning on its first sound.
 - An empty studio timeline offers **Add a sound** and **Add a video**.
 - A new marker's name is ready to type. Adding one where there already is one renames it instead.
