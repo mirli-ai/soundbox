@@ -11,8 +11,9 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { JobResult } from "@/components/voice-shared";
 import { useJobStream } from "@/hooks/use-job-stream";
-import { useText } from "@/i18n/app";
+import { getText, useText } from "@/i18n/app";
 import { exportText } from "@/i18n/en/app/export";
+import { timelineText } from "@/i18n/en/app/timeline";
 import { api, type Job, type MasterSettings, type StoryVideo, type VideoExport } from "@/lib/api";
 import { onServersComputer } from "@/lib/desktop";
 import { formatBytes, formatDuration } from "@/lib/format";
@@ -88,7 +89,7 @@ export function useVideoExport(storyId: string, title: string, video: StoryVideo
       })
       .then(
         ({ job_id }) => setJobId(job_id),
-        (error: Error) => toast.error(error.message || "Could not start the export"),
+        (error: Error) => toast.error(error.message || getText(timelineText).videoExport.startFailed),
       )
       .finally(() => setStarting(false));
   };
@@ -101,7 +102,7 @@ export function useVideoExport(storyId: string, title: string, video: StoryVideo
   const finish = useCallback((file: Finished): void => {
     setFinished(file);
     if (!file.path) download(file);
-    toast.success("Video exported");
+    toast.success(getText(timelineText).videoExport.exported);
   }, []);
   useEffect(() => {
     const ask = asked.current;
@@ -144,7 +145,7 @@ export function useVideoExport(storyId: string, title: string, video: StoryVideo
         });
       } catch (error) {
         if (signal.aborted) return;
-        toast.error(error instanceof Error ? error.message : "Could not export the video");
+        toast.error(error instanceof Error ? error.message : getText(timelineText).videoExport.failed);
         setJobId(null);
       } finally {
         setEncoding(null);
@@ -172,6 +173,7 @@ const stamp = (seconds: number): string => formatDuration(seconds).replace(/:/g,
 /** The export's row under the studio's bar: progress, then the file. */
 export function VideoExportRow({ run }: { run: VideoExportRun }) {
   const t = useText(exportText).master;
+  const encoding = useText(timelineText).videoExport.encoding;
   if (run.finished) {
     const file = run.finished;
     return (
@@ -214,7 +216,7 @@ export function VideoExportRow({ run }: { run: VideoExportRun }) {
     return (
       <div className="border-border/60 space-y-2.5 rounded-xl border px-3 py-3">
         <div className="flex items-center justify-between gap-3 text-sm">
-          <span className="font-medium">Encoding video</span>
+          <span className="font-medium">{encoding}</span>
           <span className="text-muted-foreground readout shrink-0">{Math.round(run.encoding * 100)}%</span>
         </div>
         <Progress value={run.encoding * 100} className="transition-[width]" />

@@ -7,6 +7,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { FindTempo } from "@/components/video-cues";
+import { useText } from "@/i18n/app";
+import { timelineText } from "@/i18n/en/app/timeline";
+import { fmt } from "@/i18n/format";
 import type { StoryMarker, StoryVideo } from "@/lib/api";
 import { FilmIcon, FlagIcon, PlusIcon, Trash2Icon } from "@/lib/icons";
 import { lruSet, lruTouch, stillTimes } from "@/lib/filmstrip";
@@ -56,6 +59,7 @@ export function Filmstrip({
   onPointerMove: (event: React.PointerEvent<HTMLDivElement>) => void;
   onPointerUp: (event: React.PointerEvent<HTMLDivElement>) => void;
 }) {
+  const t = useText(timelineText).video;
   const [from, to] = useVisibleSpan(scroller, gutter);
   const tile = Math.min(240, Math.max(20, Math.round((FILMSTRIP_HEIGHT * video.width) / video.height) || 85));
   const tiles = useMemo(
@@ -121,7 +125,7 @@ export function Filmstrip({
           variant="ghost"
           size="icon-sm"
           className="size-5 opacity-0 group-hover/film:opacity-100 focus-visible:opacity-100 no-hover:opacity-100"
-          aria-label="Remove the video"
+          aria-label={t.removeVideo}
           disabled={readOnly}
           onClick={onRemove}
         >
@@ -201,6 +205,7 @@ export function MarkerRow({
   onNaming: (id: string | null) => void;
 }) {
   const [beat, setBeat] = useState<{ bpm: number; start_s: number } | null>(null);
+  const t = useText(timelineText).markers;
   const drag = useRef<{ id: string; pointerId: number; x: number; from: number; at: number; moved: boolean } | null>(null);
   const [dragging, setDragging] = useState<{ id: string; at: number } | null>(null);
 
@@ -221,7 +226,7 @@ export function MarkerRow({
         style={{ width: gutter }}
       >
         <FlagIcon className="text-muted-foreground size-3.5 shrink-0" aria-hidden="true" />
-        <span className="text-muted-foreground min-w-0 flex-1 truncate text-[11px]">Markers</span>
+        <span className="text-muted-foreground min-w-0 flex-1 truncate text-[11px]">{t.title}</span>
         {onTempo && markers.length > 0 && (
           <FindTempo markers={markers} fps={fps} onPreview={setBeat} onUse={onTempo} />
         )}
@@ -230,7 +235,7 @@ export function MarkerRow({
           size="icon-sm"
           // Its touch area stops short of Find a tempo's.
           className="size-4 pointer-coarse:after:-left-0.5!"
-          aria-label="Add a marker at the playhead"
+          aria-label={t.add}
           disabled={readOnly}
           onClick={() => onAdd(null)}
         >
@@ -268,7 +273,7 @@ export function MarkerRow({
               {naming === marker.id ? (
                 <input
                   autoFocus
-                  aria-label="Marker name"
+                  aria-label={t.name}
                   defaultValue={marker.name}
                   maxLength={80}
                   className="bg-background border-input h-4 w-28 rounded-r border px-1 text-[11px] outline-none"
@@ -337,8 +342,8 @@ export function MarkerRow({
               {!readOnly && naming !== marker.id && (
                 <button
                   type="button"
-                  aria-label={`Delete ${marker.name}`}
-                  title="Delete"
+                  aria-label={fmt(t.deleteNamed, { name: marker.name })}
+                  title={t.delete}
                   className="text-muted-foreground hover:text-foreground hidden h-4 items-center px-0.5 group-hover/marker:flex no-hover:flex"
                   onClick={() => onRemove(marker.id)}
                 >
