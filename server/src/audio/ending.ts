@@ -26,6 +26,9 @@ const SHORT_ENDED_DB = 12;
 const TAIL_S = 0.3;
 /** Quiet for this long and then not: that's something new. */
 const NEW_START_S = 0.8;
+/** Cut this long before the music winds down. Cut where a phrase ends, the next
+ *  pass began with a second and a half of silence. */
+const MID_PHRASE_S = 2;
 /** A second of music this far under the usual level is winding down. */
 const WOUND_DOWN_DB = 8;
 /** Rendered on top of what was asked: the earliest stop measured, and a bit.
@@ -74,7 +77,7 @@ export function beforeEnding(audio: Audio, sampleRate: number, latest: number): 
   const levels = blockLevels(audio, sampleRate); // a second each: music has gaps
   const body = median(levels);
   const last = levels.slice(0, Math.floor(latest)).findLastIndex((db) => db > body - WOUND_DOWN_DB) + 1;
-  return last >= latest - 1 ? latest : Math.max(last, latest / 2);
+  return last >= latest - 1 ? latest : Math.max(last - MID_PHRASE_S, latest / 2);
 }
 
 /** Exactly `seconds` of `audio`, ending where the music does. */

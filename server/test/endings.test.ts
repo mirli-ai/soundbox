@@ -106,11 +106,11 @@ describe("a take with more to come", () => {
   const loud = (n: number) => Array<number>(n).fill(-18);
   it("goes on from before the model wound down", () => {
     const early = levels([...loud(42), ...Array<number>(18).fill(-33)]);
-    expect(beforeEnding(early, SR, 54)).toBe(42);
+    expect(beforeEnding(early, SR, 54)).toBe(40);
     expect(beforeEnding(levels(loud(60)), SR, 54)).toBe(54);
     // A quiet passage inside the music is no ending.
     expect(beforeEnding(levels([...loud(18), -31, -31, -30, -35, ...loud(38)]), SR, 54)).toBe(54);
-    expect(beforeEnding(levels([...loud(31), ...Array<number>(29).fill(-60)]), SR, 40)).toBe(31);
+    expect(beforeEnding(levels([...loud(31), ...Array<number>(29).fill(-60)]), SR, 40)).toBe(29);
   });
   it("leaves out what a model starts after its ending", () => {
     const fitted = fitEnding(levels([...loud(24), -35, -70, -70, -30, -25]), SR, 20);
