@@ -35,7 +35,7 @@ export function kindLabel(kind: ModelKind): string {
 export function modelKind(m: { category: Model["category"]; task?: Model["task"] }): ModelKind {
   if (m.task === "sep") return "separation";
   if (m.task === "vc") return "voice-change";
-  if (m.task === "tts") return "speech";
+  if (m.task === "tts" || m.task === "asr" || m.task === "align") return "speech";
   switch (m.category) {
     case "sfx":
       return "sfx";

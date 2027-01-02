@@ -41,6 +41,7 @@ import type {
   Session,
   LoopPoints,
   Sound,
+  SoundWords,
   Source,
   Story,
   StoryBuilder,
@@ -620,6 +621,9 @@ export class Database {
       "ALTER TABLE sounds ADD COLUMN split_id TEXT",
       // Where a loop repeats, as JSON. Null for everything that is not one.
       "ALTER TABLE sounds ADD COLUMN loop_points TEXT",
+      // When each word is said, as JSON (SoundWords). Asked for on its own: a
+      // long read has thousands, and lists of sounds have no use for them.
+      "ALTER TABLE sounds ADD COLUMN words TEXT",
       "ALTER TABLE voices ADD COLUMN artwork TEXT",
       // A trained singing voice's state, as JSON (TrainedVoiceInfo). Null for
       // every other kind.
@@ -1949,6 +1953,15 @@ export class Database {
   }
 
   /* ------------------------------------------------------------ sound writes */
+
+  setWords(soundId: string, words: SoundWords): void {
+    this.prep("UPDATE sounds SET words=? WHERE id=?").run(JSON.stringify(words), soundId);
+  }
+
+  getWords(soundId: string): SoundWords | null {
+    const row = this.prep("SELECT words FROM sounds WHERE id=?").get(soundId) as { words: string | null } | undefined;
+    return row?.words ? (JSON.parse(row.words) as SoundWords) : null;
+  }
 
   /** The loop lives in the file as well, so its size changes with it. */
   setLoopPoints(soundId: string, loop: LoopPoints | null, sizeBytes: number): void {

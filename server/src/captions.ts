@@ -4,6 +4,8 @@
  * (`audiobook/timings.ts`) and studio stories (`story-captions.ts`) share it.
  */
 
+import { parseTags, stripTags } from "./speech/tags.js";
+
 export interface Cue {
   start_s: number;
   end_s: number;
@@ -46,6 +48,35 @@ export function timePieces(line: Cue, maxChars = CUE_CHARS): Cue[] {
     const start_s = at;
     at += ((line.end_s - line.start_s) * columns(text)) / total;
     return { start_s, end_s: at, text };
+  });
+}
+
+/** A line as written, cut at its pause tags: each stretch of words has its
+ *  share of the time that is not a pause. */
+export function aroundPauses(line: Cue): Cue[] {
+  const stretches = [{ raw: "", before_s: 0 }];
+  let paused_s = 0;
+  for (const piece of parseTags(line.text)) {
+    const last = stretches.at(-1)!;
+    if (piece.kind !== "pause") last.raw += piece.kind === "text" ? piece.text : piece.raw;
+    else {
+      paused_s += piece.seconds;
+      // The pause stays in front, so its own full stop goes with it.
+      if (stripTags(last.raw).trim()) stretches.push({ raw: piece.raw, before_s: piece.seconds });
+      else last.before_s += piece.seconds;
+    }
+  }
+  const length = line.end_s - line.start_s;
+  // Audio shorter than its pauses was made before they were written.
+  const paused = length > paused_s;
+  const spoken_s = paused ? length - paused_s : length;
+  const said = stretches.map((s) => ({ text: oneLine(stripTags(s.raw)), before_s: paused ? s.before_s : 0 }));
+  const total = said.reduce((n, s) => n + columns(s.text), 0) || 1;
+  let at = line.start_s;
+  return said.flatMap(({ text, before_s }) => {
+    const start_s = at + before_s;
+    at = start_s + (spoken_s * columns(text)) / total;
+    return text ? [{ start_s, end_s: at, text }] : [];
   });
 }
 

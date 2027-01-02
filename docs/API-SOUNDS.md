@@ -147,6 +147,13 @@ A successful response is `200 OK` with the [sound object](#sound-object).
 |---|---|
 | `404` | No sound has this id |
 
+## Get a sound's word timings
+
+`GET /api/sounds/<SOUND_ID>/words`
+
+Returns when each word of a read is said. See
+[Word timings](./API-SPEECH.md#word-timings).
+
 ## Find similar sounds
 
 `GET /api/sounds/<SOUND_ID>/similar`

@@ -243,6 +243,10 @@ export function planSpeech(text: string, family: string): SpeechPlan {
   return { pieces, left_out: [...left] };
 }
 
+/** The text with each tag as a run of the same length that is in no word, so a
+ *  place in it is the same place in the text. */
+export const maskTags = (text: string): string => aroundTags(text, (m) => [m], () => "", (p) => p)[0]!;
+
 export const hasWords = (plan: SpeechPlan): boolean => plan.pieces.some((p) => "text" in p);
 
 /** Why a plan with no words cannot be read. */

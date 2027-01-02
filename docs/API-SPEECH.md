@@ -46,6 +46,8 @@ other transcript, over HTTP and over MCP alike.
 | `request_options` | object | No | How the lines are read. Keys are names from the model's `params` on the [model object](./API-MODELS.md#model-object), up to 60 characters; values are strings up to 2,000 characters. Unknown keys are accepted |
 | `read_numbers` | string | No | `auto`, `on` or `off`: whether English numbers, dates, money and units are written as words before the model reads them. Default: the [`read_numbers` setting](./API-SETTINGS.md#settings-object) |
 | `use_dictionary` | boolean | No | Apply the shared [pronunciation dictionary](./GENERATING-SPEECH.md#pronunciation). Default `true` |
+| `word_timings` | boolean | No | Also find [when each word is said](#word-timings). Default `false` |
+| `text_language` | string | No | The language of the lines, for their word timings. Omit it and Mirli works it out |
 | `load_options` | object | No | Load-time settings as string values, such as PocketTTS' `language` |
 | `name` | string | No | Name for the sound, up to 200 characters. Default: from the first line |
 | `tags` | string[] | No | Normalised as on [Generate a sound](./API-GENERATE.md#generate-a-sound) |
@@ -89,7 +91,55 @@ Performance tags that the model can't perform are taken out of the text, and
 
 | Status | Cause |
 |---|---|
-| `400` | A model is unknown or not `tts`, nothing is left to read in any line once its tags are out, a `voice_id` names no voice, a clone has no clip on disk, or, for Fish Audio, a clip has no transcript (`detail` names the voice and clips) |
+| `400` | A model is unknown or not `tts`, nothing is left to read in any line once its tags are out, a `voice_id` names no voice, a clone has no clip on disk, or, for Fish Audio, a clip has no transcript (`detail` names the voice and clips), or `word_timings` is set and the aligner is not installed |
+
+### Word timings
+
+To get them, install **Qwen3 Forced Aligner** (1.1 GB) from the **Models** page
+and send `word_timings: true`, here or when you
+[read a script line](./API-SEGMENTS.md). When the job is done, ask for the
+sound's words:
+
+```bash
+curl "http://127.0.0.1:17494/api/sounds/<SOUND_ID>/words"
+```
+
+```json
+{
+  "words": [
+    { "word": "It", "start_s": 0, "end_s": 0.08, "line": 1 },
+    { "word": "cost", "start_s": 0.08, "end_s": 0.4, "line": 1 },
+    { "word": "$5", "start_s": 0.4, "end_s": 1.2, "line": 1 }
+  ],
+  "untimed_lines": []
+}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `words[].word` | string | The word as you wrote it, with its punctuation. In Chinese and Japanese, one character |
+| `words[].start_s`, `end_s` | number | Seconds from the start of the sound |
+| `words[].line` | integer | The line it is in, from 1 |
+| `untimed_lines` | integer[] | Lines with no timings. The job's `result.untimed_lines` lists them too |
+
+- **Languages:** Chinese, English, Cantonese, French, German, Italian, Japanese,
+  Korean, Portuguese, Russian and Spanish. A line in another language is not
+  timed. Mirli works out the language from the line and the voice. To name it,
+  send `text_language`, for example `de`.
+- **Length:** a stretch of more than 115 seconds with no pause tag in it is not
+  timed. Split the line or add a [pause](./PERFORMANCE-TAGS.md).
+- **Time:** the aligner runs on the processor. It took about 5 seconds for a
+  short line and 25 seconds for a two-minute one on the test PC. It is part of
+  the read's job, so a long script with many pauses can hold up the jobs after
+  it for minutes.
+- **Accuracy:** times come in steps of 0.08 seconds. In test reads the first
+  word after each silence was within about 0.1 seconds of the sound. Words that
+  are read differently from how they are written share the time of what was said.
+- Editing a sound makes a new one without timings. A streamed read has none.
+
+| Status | Cause |
+|---|---|
+| `404` | No sound has this id, or it was made without `word_timings` |
 
 ## Stream speech
 
