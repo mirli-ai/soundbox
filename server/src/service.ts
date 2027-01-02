@@ -1407,7 +1407,7 @@ export class MirliService {
       () =>
         parts?.length // [audiobooks:voice] dialogue in the character's voice, the rest narrated
           ? this.speakParts(segment, parts, req, handle)
-          : model.speak(this.spokenText(spoken, info, segment.voice_id, requestOptions, req.read_numbers), { // [audiobooks:voice]
+          : model.speak(this.spokenText(spoken, info, segment.voice_id, { ...req.load_options, ...requestOptions }, req.read_numbers, segment.language), { // [audiobooks:voice]
               voiceRefPath: refPath,
               voiceId: builtinId,
               seed: req.seed ?? null,
@@ -1988,7 +1988,7 @@ export class MirliService {
       }
       this.models.touch();
       const v = this.resolveVoice(part.voice_id, info.family, this.deliveryFor(segment, info.family, req.request_options));
-      const clip = await m.speak(this.spokenText(part.text, info, part.voice_id, v.requestOptions, req.read_numbers), {
+      const clip = await m.speak(this.spokenText(part.text, info, part.voice_id, { ...req.load_options, ...v.requestOptions }, req.read_numbers, segment.language), {
         voiceRefPath: v.refPath,
         voiceId: v.builtinId,
         seed: req.seed ?? null,
@@ -2020,6 +2020,7 @@ export class MirliService {
     voiceId: string | null | undefined,
     options: Record<string, string>,
     readNumbers: ReadNumbers | null | undefined,
+    textLanguage?: string | null,
   ): string {
     const builtin = voiceId?.startsWith(BUILTIN_VOICE_PREFIX) ? voiceId.slice(BUILTIN_VOICE_PREFIX.length) : null;
     const saved = voiceId && !builtin ? this.db.getVoice(voiceId) : null;
@@ -2027,6 +2028,7 @@ export class MirliService {
     return prepareSpeech(text, {
       family: info.family,
       language: options.language ?? options.lang,
+      textLanguage,
       voiceLanguage: about?.language,
       voiceAccent: about?.accent,
       readNumbers: readNumbers ?? this.config.settings.read_numbers,

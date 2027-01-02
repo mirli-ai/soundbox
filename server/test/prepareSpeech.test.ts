@@ -37,11 +37,15 @@ describe("prepareSpeech", () => {
     "我有3只猫。",
     "У меня 3 кошки.",
     "Mañana 5",
+    "Chapitre 5",
+    "Kapitel 3",
+    "Hoofdstuk 4",
+    "Capítulo 12",
   ])("leaves another language alone, even on: %s", (text) => {
     expect(prepare(text, { readNumbers: "on" })).toBe(text);
   });
 
-  it.each(["I have 3 cats.", "No 5 do.", "A 5 a.m. start", "Los Angeles has 4 million people.", "5", "Café opens at 5"])(
+  it.each(["I have 3 cats.", "No 5 do.", "A 5 a.m. start", "Los Angeles has 4 million people.", "5", "Café opens at 5", "We met 3 people.", "I was in a van in 1984."])(
     "takes short English for English: %s",
     (text) => expect(prepare(text)).not.toMatch(/\d/),
   );
@@ -52,6 +56,9 @@ describe("prepareSpeech", () => {
     expect(isEnglish("Ich habe 3 Katzen und einen Hund.", { voiceLanguage: "en" })).toBe(false);
     expect(isEnglish("Room 5", { voiceLanguage: "de" })).toBe(false);
     expect(isEnglish("Room 5", { language: "auto" })).toBe(true);
+    expect(isEnglish("Ha 2 figli.", { voiceLanguage: "it" })).toBe(false);
+    expect(isEnglish("Ha 2 figli.", { textLanguage: "it", voiceLanguage: "en" })).toBe(false);
+    expect(isEnglish("Ich habe 3 Katzen und einen Hund.", { textLanguage: "en" })).toBe(false);
     expect(isEnglish("Room 5", { language: "english" })).toBe(true);
   });
 
