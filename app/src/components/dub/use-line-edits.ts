@@ -9,6 +9,9 @@ import { useEffect, useState } from "react";
 import { dubApi, type Dub } from "@/lib/dub-api";
 import type { SaveQueue } from "@/lib/save-queue";
 
+const FIRST_RETRY_MS = 3_000;
+const MAX_RETRY_MS = 60_000;
+
 interface Edit {
   text: string;
   /** What was stored when it was typed. */
@@ -45,6 +48,27 @@ export function useLineEdits(
     }
   }, [dub, edits, saves]);
 
+  // The server may only be restarting: try again by itself, less and less often.
+  const [retry] = useState(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const later = (wait: number) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        void saves.settled().then((ok) => {
+          if (!ok && timer !== undefined) later(Math.min(wait * 2, MAX_RETRY_MS));
+        });
+      }, wait);
+    };
+    return {
+      start: () => later(FIRST_RETRY_MS),
+      stop: () => {
+        clearTimeout(timer);
+        timer = undefined;
+      },
+    };
+  });
+  useEffect(() => retry.stop, [retry]);
+
   const keyOf = (lineId: string, code: string | null) => `${lineId} ${code ?? "source"}`;
   return {
     pending: (lineId, code, value) => {
@@ -70,6 +94,7 @@ export function useLineEdits(
         }, key)
         .catch((error: unknown) => {
           edit.failed = true;
+          retry.start();
           onError(error);
         });
     },
