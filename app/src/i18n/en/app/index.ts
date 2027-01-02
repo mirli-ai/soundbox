@@ -22,6 +22,7 @@ import { siteTracksText } from "./site-tracks";
 import { soundText } from "./sound";
 import { themeText } from "./theme";
 import { toursText } from "./tours";
+import { voicesText } from "./voices";
 
 export const appAreas = [
   assistantText,
@@ -43,4 +44,5 @@ export const appAreas = [
   soundText,
   themeText,
   toursText,
+  voicesText,
 ];

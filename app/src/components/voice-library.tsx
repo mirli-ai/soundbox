@@ -12,6 +12,9 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { count, getText, useText } from "@/i18n/app";
+import { voicesText } from "@/i18n/en/app/voices";
+import { fmt } from "@/i18n/format";
 import { LayoutGridIcon, ListIcon, PauseIcon, PlayIcon } from "@/lib/icons";
 
 import { Badge } from "@/components/ui/badge";
@@ -40,8 +43,9 @@ export function VoiceKindTabs({
   value: string;
   onChange: (v: string) => void;
 }) {
+  const t = useText(voicesText).list;
   return (
-    <div role="tablist" aria-label="Kind" className="border-border flex gap-5 border-b">
+    <div role="tablist" aria-label={t.kind} className="border-border flex gap-5 border-b">
       {tabs.map((t) => (
         <button
           key={t.value}
@@ -72,6 +76,7 @@ export function VoiceViewSwitch({
   value: VoiceView;
   onChange: (v: VoiceView) => void;
 }) {
+  const t = useText(voicesText).list;
   const option = (v: VoiceView, label: string, icon: ReactNode) => (
     <button
       type="button"
@@ -88,9 +93,9 @@ export function VoiceViewSwitch({
     </button>
   );
   return (
-    <div role="group" aria-label="View" className="border-border flex h-8 items-center rounded-full border p-0.5">
-      {option("grid", "Cast grid", <LayoutGridIcon />)}
-      {option("list", "List", <ListIcon />)}
+    <div role="group" aria-label={t.view} className="border-border flex h-8 items-center rounded-full border p-0.5">
+      {option("grid", t.grid, <LayoutGridIcon />)}
+      {option("list", t.list, <ListIcon />)}
     </div>
   );
 }
@@ -139,12 +144,13 @@ function AvatarButton({
   className: string;
   onOpen: () => void;
 }) {
+  const t = useText(voicesText).list;
   const ref = useReferencePlay(voice);
   return (
     <button
       type="button"
       onClick={ref ? ref.toggle : onOpen}
-      aria-label={ref ? `${ref.playing ? "Pause" : "Play"} ${voice.name}'s reference clip` : `Try ${voice.name}`}
+      aria-label={fmt(ref ? (ref.playing ? t.pause : t.play) : t.tryNamed, { name: voice.name })}
       className={cn(
         "group/tile focus-visible:ring-ring/50 ring-border relative shrink-0 overflow-hidden ring-1 ring-inset outline-none focus-visible:ring-3",
         className,
@@ -168,32 +174,33 @@ function AvatarButton({
 const isStarter = (voice: Voice) => voice.id.startsWith("starter-");
 
 function KindPill({ voice }: { voice: Voice }) {
+  const t = useText(voicesText).kinds;
   return (
     <Badge variant="outline" className="readout">
-      {isStarter(voice) ? "Starter" : voice.kind === "clone" ? "Clone" : "Built-in"}
+      {isStarter(voice) ? t.starter : voice.kind === "clone" ? t.clone : t.builtin}
     </Badge>
   );
 }
 
 /** The model a voice reads on, or where to get it when it isn't installed. */
 function ModelLabel({ voice, modelName, missing }: { voice: Voice; modelName: string | null; missing?: boolean }) {
-  const name = modelName ?? voice.model_id ?? "any model";
+  const t = useText(voicesText);
+  const name = modelName ?? voice.model_id ?? t.anyModel;
   if (!missing) return <>{name}</>;
   return (
     <Link
       to="/models"
       onClick={(e) => e.stopPropagation()}
       className="relative z-10 text-warn underline-offset-4 hover:underline"
-      title={`${name} isn't installed`}
+      title={fmt(t.list.notInstalled, { name })}
     >
-      Install {name}
+      {fmt(t.list.install, { name })}
     </Link>
   );
 }
 
 function readsLabel(voice: Voice): string {
-  const n = voice.read_count ?? 0;
-  return `${n} read${n === 1 ? "" : "s"}`;
+  return count(getText(voicesText).reads, voice.read_count ?? 0);
 }
 
 /* ------------------------------------------------------------------- grid */
@@ -216,6 +223,7 @@ export function VoiceTile({
   onOpen: () => void;
   menu: ReactNode;
 }) {
+  const t = useText(voicesText);
   const ref = useReferencePlay(voice);
   const art = Boolean(voice.artwork);
   return (
@@ -237,7 +245,7 @@ export function VoiceTile({
         <button
           type="button"
           onClick={onOpen}
-          aria-label={`Details for ${voice.name}`}
+          aria-label={fmt(t.detailsFor, { name: voice.name })}
           className="focus-visible:ring-ring/50 absolute inset-0 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-inset"
         />
         <span className={cn("pointer-events-none absolute top-2 left-2 rounded-md", art && "bg-background/85")}>
@@ -257,7 +265,7 @@ export function VoiceTile({
           <button
             type="button"
             onClick={ref.toggle}
-            aria-label={`${ref.playing ? "Pause" : "Play"} ${voice.name}'s reference clip`}
+            aria-label={fmt(ref.playing ? t.list.pause : t.list.play, { name: voice.name })}
             className={cn(
               "focus-visible:ring-ring/50 absolute right-2 bottom-2 flex size-10 items-center justify-center rounded-full outline-none transition-colors focus-visible:ring-3 [&_svg]:size-4 [&_svg]:fill-current",
               ref.playing ? "bg-primary text-primary-foreground" : "bg-background/80 text-foreground hover:bg-background",
@@ -298,13 +306,14 @@ const ROW_GRID =
   "grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-3 @2xl:grid-cols-[2.5rem_minmax(0,1fr)_5.5rem_10rem_4rem_auto]";
 
 export function VoiceTableHeader() {
+  const t = useText(voicesText);
   return (
     <div className={cn(ROW_GRID, "label-caps text-muted-foreground hidden border-b border-border px-2 pb-2 @2xl:grid")}>
       <span />
-      <span>Voice</span>
-      <span>Kind</span>
-      <span>Model</span>
-      <span className="text-right">Reads</span>
+      <span>{t.voice}</span>
+      <span>{t.list.kind}</span>
+      <span>{t.model}</span>
+      <span className="text-right">{t.list.reads}</span>
       <span className="w-[4.75rem]" />
     </div>
   );
@@ -327,7 +336,8 @@ export function VoiceRow({
   onOpen: () => void;
   actions: ReactNode;
 }) {
-  const sub = voice.notes || (voice.kind === "builtin" ? voice.voice_id : null) || "No notes";
+  const t = useText(voicesText);
+  const sub = voice.notes || (voice.kind === "builtin" ? voice.voice_id : null) || t.list.noNotes;
   return (
     <div
       data-voice-row
@@ -349,7 +359,7 @@ export function VoiceRow({
         <button
           type="button"
           onClick={onOpen}
-          aria-label={`Details for ${voice.name}`}
+          aria-label={fmt(t.detailsFor, { name: voice.name })}
           className="focus-visible:ring-ring/50 block max-w-full truncate rounded text-left font-display text-base leading-tight font-bold tracking-[0.01em] uppercase outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
         >
           {voice.name}
@@ -359,7 +369,7 @@ export function VoiceRow({
           {/* On narrow screens the columns fold into this line. */}
           <span className="readout @2xl:hidden">
             {" · "}
-            {isStarter(voice) ? "starter" : voice.kind === "clone" ? "clone" : "built-in"} · {readsLabel(voice)}
+            {isStarter(voice) ? t.kinds.starterInline : voice.kind === "clone" ? t.kinds.cloneInline : t.kinds.builtinInline} · {readsLabel(voice)}
           </span>
         </p>
       </div>

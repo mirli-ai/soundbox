@@ -21,6 +21,10 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { useText } from "@/i18n/app";
+import { sharedText } from "@/i18n/en/app/shared";
+import { voicesText } from "@/i18n/en/app/voices";
+import { fmt, rich } from "@/i18n/format";
 import {
   MicIcon,
   RotateCcwIcon,
@@ -58,6 +62,7 @@ import { FailureCard } from "@/components/failure-card";
 import { LoadingVerb } from "@/components/loading-verb";
 import { TidySwitch, clipsSummary } from "@/components/voice-clips";
 import { MasterCompare } from "@/components/master-compare";
+import { PHASE_LABEL } from "@/components/pending-sound-row";
 import { SoundCard } from "@/components/sound-card";
 // Re-exported: the avatar moved to its own leaf module so the composer and
 // the script can import it without this file's dialog/recorder chain, and
@@ -76,12 +81,13 @@ export { VoiceAvatar };
 /** Same trick for "whatever the OS picked" in the recording input picker. */
 const SYSTEM_INPUT = "__system__";
 
-export const PHASE_LABEL: Record<string, string> = {
-  queued: "Queued",
-  loading: "Loading model",
-  generating: "Generating",
-  encoding: "Encoding",
-  done: "Done",
+/** `<models>` in a message: a link to the Models page. */
+const modelsLink = {
+  models: (c: string) => (
+    <Link to="/models" className="text-foreground underline underline-offset-4">
+      {c}
+    </Link>
+  ),
 };
 
 /** A model can only be driven from here once its weights are on disk. */
@@ -90,25 +96,27 @@ export function isReady(model: Model): boolean {
 }
 
 export function ErrorPanel({ title, error }: { title: string; error: unknown }) {
+  const s = useText(sharedText);
   return (
     <EmptyState tone="error" title={title}>
-      {error instanceof Error ? error.message : "Unknown error"}
+      {error instanceof Error ? error.message : s.unknownError}
     </EmptyState>
   );
 }
 
 /** Progress + result for a job started from either voice page. */
 export function JobResult({ job }: { job: Job | null }) {
+  const t = useText(voicesText).job;
   const soundId = job?.status === "done" ? (job.result?.sounds?.[0] ?? null) : null;
   const sound = useSound(soundId);
 
   if (!job) return null;
 
   if (job.status === "error") {
-    return <FailureCard compact failure={job.failure} error={job.error ?? "The job failed."} />;
+    return <FailureCard compact failure={job.failure} error={job.error ?? t.failed} />;
   }
   if (job.status === "cancelled") {
-    return <p className="text-muted-foreground text-sm">Cancelled.</p>;
+    return <p className="text-muted-foreground text-sm">{t.cancelled}</p>;
   }
   if (job.status !== "done") {
     const phase = PHASE_LABEL[job.phase] ?? job.phase;
@@ -168,6 +176,7 @@ export function VoiceCard({
   footer?: ReactNode;
   className?: string;
 }) {
+  const t = useText(voicesText).kinds;
   return (
     <div
       className={cn("bg-card border-border flex flex-col gap-2 rounded-xl border p-3", className)}
@@ -181,13 +190,13 @@ export function VoiceCard({
           )}
         </div>
         <Badge variant={voice.kind === "clone" ? "secondary" : "outline"}>
-          {voice.kind === "clone" ? "Clone" : "Built-in"}
+          {voice.kind === "clone" ? t.clone : t.builtin}
         </Badge>
       </div>
 
       {voice.kind === "builtin" && voice.model_id && (
         <p className="text-muted-foreground text-xs">
-          {voice.voice_id} · only with {voice.model_id}
+          {fmt(t.onlyWith, { id: voice.voice_id ?? "", model: voice.model_id })}
         </p>
       )}
 
@@ -249,6 +258,8 @@ export function AddVoiceDialog({
    *  "Make a voice from this" on a sound's menu lands here. */
   sourceSound?: Sound | null;
 }) {
+  const text = useText(voicesText);
+  const t = text.add;
   const upload = useUploadVoice();
   const create = useCreateVoice();
 
@@ -333,42 +344,37 @@ export function AddVoiceDialog({
         { onSuccess: close },
       );
     } catch (exc) {
-      toast.error(exc instanceof Error ? exc.message : "Could not read that audio.");
+      toast.error(exc instanceof Error ? exc.message : text.couldNotReadAudio);
     } finally {
       setPreparing(false);
     }
   };
 
   const busy = preparing || upload.isPending;
-  const saveLabel = preparing ? "Converting…" : upload.isPending ? "Uploading…" : "Save voice";
+  const saveLabel = preparing ? text.converting : upload.isPending ? text.uploading : text.saveVoice;
 
   /** Name, model and notes, shared by the upload and record tabs. */
   const clipFields = (
     <>
       <div className="space-y-1.5">
-        <Label htmlFor="voice-upload-name">Name</Label>
+        <Label htmlFor="voice-upload-name">{text.name}</Label>
         <Input
           id="voice-upload-name"
           value={uploadName}
           onChange={(e) => setUploadName(e.target.value)}
-          placeholder="Narrator"
+          placeholder={text.namePlaceholder}
         />
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="voice-clone-model">Model</Label>
+        <Label htmlFor="voice-clone-model">{text.model}</Label>
         {cloneModels.length === 0 ? (
           <p className="text-muted-foreground text-sm">
-            None of your installed text-to-speech models can read from a
-            reference clip.{" "}
-            <Link to="/models" className="text-foreground underline underline-offset-4">
-              Browse models
-            </Link>
-            .
+            {rich(text.make.noCloneModels, modelsLink)}
           </p>
         ) : (
           <Select value={cloneModelId} onValueChange={setCloneModelId}>
             <SelectTrigger id="voice-clone-model" className="w-full">
-              <SelectValue placeholder="Pick a model" />
+              <SelectValue placeholder={text.pickModel} />
             </SelectTrigger>
             <SelectContent>
               {cloneModels.map((m) => (
@@ -380,42 +386,37 @@ export function AddVoiceDialog({
           </Select>
         )}
         <p className="text-muted-foreground text-xs">
-          The voice speaks through this model wherever it is used, so nothing
-          else has to ask which one.
+          {t.modelHint}
         </p>
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="voice-upload-notes">Notes</Label>
+        <Label htmlFor="voice-upload-notes">{text.notes}</Label>
         <Input
           id="voice-upload-notes"
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
-          placeholder="optional — accent, tone, where it came from"
+          placeholder={text.make.notesPlaceholder}
         />
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="voice-reference-text">Reference Transcript</Label>
+        <Label htmlFor="voice-reference-text">{t.transcript}</Label>
         <Textarea
           id="voice-reference-text"
           value={referenceText}
           maxLength={20000}
           onChange={(e) => setReferenceText(e.target.value)}
-          placeholder="The exact words spoken in this reference clip"
+          placeholder={t.transcriptPlaceholder}
         />
         <p className="text-muted-foreground text-xs">
-          Required to generate with Fish Audio. Transcribe this audio exactly;
-          this is separate from the new text you want the voice to say.
+          {t.transcriptHint}
         </p>
       </div>
       <TidySwitch id="voice-upload-tidy" checked={tidy} onCheckedChange={setTidy} />
       <p className="text-muted-foreground text-xs">
-        A few seconds of clean, single-speaker speech clones best. Music and
-        room noise end up in the clone. You can add more clips of the same
-        speaker once it is saved.
+        {t.cleanHint}
       </p>
       <p className="text-muted-foreground text-xs">
-        Clone your own voice, or someone who has said yes. Most of these
-        models&apos; licences do not ask for consent, so getting it is on you.
+        {text.make.consent}
       </p>
     </>
   );
@@ -424,11 +425,11 @@ export function AddVoiceDialog({
     <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : close())}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{sourceSound ? "Make a voice from this sound" : "Add a voice"}</DialogTitle>
+          <DialogTitle>{sourceSound ? t.titleFromSound : t.title}</DialogTitle>
           <DialogDescription>
             {sourceSound
-              ? `“${sourceSound.name}” becomes the reference clip. The sound itself is kept as it is.`
-              : "Clone one from a clip you upload or record, or save a voice a model already ships."}
+              ? fmt(t.aboutFromSound, { name: sourceSound.name })
+              : t.about}
           </DialogDescription>
         </DialogHeader>
 
@@ -453,16 +454,16 @@ export function AddVoiceDialog({
                   )
                 }
               >
-                {create.isPending ? "Saving…" : "Save voice"}
+                {create.isPending ? text.saving : text.saveVoice}
               </Button>
             </DialogFooter>
           </div>
         ) : (
         <Tabs defaultValue="upload">
           <TabsList>
-            <TabsTrigger value="upload">Upload clip</TabsTrigger>
-            <TabsTrigger value="record">Record</TabsTrigger>
-            <TabsTrigger value="builtin">Built-in</TabsTrigger>
+            <TabsTrigger value="upload">{t.tabs.upload}</TabsTrigger>
+            <TabsTrigger value="record">{t.tabs.record}</TabsTrigger>
+            <TabsTrigger value="builtin">{t.tabs.builtin}</TabsTrigger>
           </TabsList>
 
           <TabsContent value="upload" className="mt-4 space-y-3">
@@ -481,7 +482,7 @@ export function AddVoiceDialog({
             />
             <Button variant="outline" onClick={() => fileInput.current?.click()}>
               <UploadIcon />
-              {file ? "Choose a different file" : "Choose an audio file"}
+              {file ? t.chooseAnother : t.chooseFile}
             </Button>
             {file && (
               <p className="text-muted-foreground truncate text-xs">{file.name}</p>
@@ -508,12 +509,12 @@ export function AddVoiceDialog({
               {recorder.state === "recording" ? (
                 <Button variant="destructive" onClick={recorder.stop}>
                   <SquareIcon />
-                  Stop
+                  {text.stop}
                 </Button>
               ) : (
                 <Button variant="outline" onClick={() => void recorder.start()}>
                   <MicIcon />
-                  {recorder.state === "recorded" ? "Record again" : "Start recording"}
+                  {recorder.state === "recorded" ? t.recordAgain : t.startRecording}
                 </Button>
               )}
               {recorder.state === "recording" && (
@@ -531,7 +532,7 @@ export function AddVoiceDialog({
                   <span
                     className="bg-muted h-1.5 flex-1 overflow-hidden rounded-full"
                     role="meter"
-                    aria-label="Input level"
+                    aria-label={text.make.inputLevel}
                   >
                     <span
                       className="bg-primary block h-full rounded-full transition-[width] duration-75"
@@ -545,10 +546,10 @@ export function AddVoiceDialog({
                   variant="ghost"
                   size="sm"
                   onClick={recorder.reset}
-                  aria-label="Discard this take"
+                  aria-label={t.discardTake}
                 >
                   <RotateCcwIcon />
-                  Discard
+                  {t.discard}
                 </Button>
               )}
             </div>
@@ -564,7 +565,7 @@ export function AddVoiceDialog({
                 device names until then, and recording once fills them in. */}
             {recorder.devices.length > 0 && (
               <div className="space-y-1.5">
-                <Label htmlFor="voice-record-device">Input</Label>
+                <Label htmlFor="voice-record-device">{text.make.input}</Label>
                 <Select
                   value={recorder.deviceId ?? SYSTEM_INPUT}
                   onValueChange={(v) =>
@@ -576,10 +577,10 @@ export function AddVoiceDialog({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value={SYSTEM_INPUT}>System default</SelectItem>
+                    <SelectItem value={SYSTEM_INPUT}>{text.make.systemDefault}</SelectItem>
                     {recorder.devices.map((d, i) => (
                       <SelectItem key={d.deviceId} value={d.deviceId}>
-                        {d.label || `Microphone ${i + 1}`}
+                        {d.label || fmt(text.make.microphone, { n: i + 1 })}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -610,18 +611,14 @@ export function AddVoiceDialog({
           <TabsContent value="builtin" className="mt-4 space-y-3">
             {builtins.length === 0 ? (
               <p className="text-muted-foreground text-sm">
-                None of your installed text-to-speech models ship named voices.{" "}
-                <Link to="/models" className="text-foreground underline underline-offset-4">
-                  Browse models
-                </Link>
-                , or upload a clip instead.
+                {rich(t.noBuiltins, modelsLink)}
               </p>
             ) : (
               <>
                 <div className="space-y-1.5">
-                  <Label>Voice</Label>
+                  <Label>{text.voice}</Label>
                   <VoiceCombobox
-                    aria-label="Voice"
+                    aria-label={text.voice}
                     voices={builtins.map((b) => ({ id: b.key, attributes: b.model.voice_attributes?.[b.voiceId] }))}
                     options={builtins.map((b) => ({
                       value: b.key,
@@ -631,14 +628,14 @@ export function AddVoiceDialog({
                     }))}
                     value={builtinKey || null}
                     onChange={setBuiltinKey}
-                    placeholder="Pick a voice"
+                    placeholder={text.pickVoice}
                   />
                 </div>
 
                 <p className="text-muted-foreground text-xs">
                   {chosenBuiltin
-                    ? `Saved built-ins stay tied to ${chosenBuiltin.model.name} and can't be used with another model, or as a conversion target.`
-                    : "Built-ins stay tied to the model that ships them, and can't be used with another one, or as a conversion target."}
+                    ? fmt(text.make.builtinTied, { model: chosenBuiltin.model.name })
+                    : text.make.builtinsTied}
                 </p>
 
                 <DialogFooter>
@@ -658,7 +655,7 @@ export function AddVoiceDialog({
                       );
                     }}
                   >
-                    {create.isPending ? "Saving…" : "Save voice"}
+                    {create.isPending ? text.saving : text.saveVoice}
                   </Button>
                 </DialogFooter>
               </>
