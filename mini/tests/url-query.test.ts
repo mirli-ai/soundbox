@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { createBrowserRouter, Link, RouterProvider } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { SitePanel } from "../../app/src/components/site/site-frame";
+import { LanguageLinks } from "../../app/src/i18n/language-links";
 import { useUrlText } from "../../app/src/lib/url-query";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -20,7 +21,9 @@ function Search() {
     h("button", { onClick: () => setText("") }, "Clear"),
     h("a", { href: "#collections" }, "Browse"),
     h("div", { id: "collections" }),
-    h(Link, { to: "/sound" }, "Result"));
+    h(Link, { to: "/sound" }, "Result"),
+    h(Link, { to: "/sfx" }, "Header"),
+    h(LanguageLinks));
 }
 
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
@@ -33,11 +36,11 @@ const type = (text: string) => act(async () => {
   box.dispatchEvent(new Event("input", { bubbles: true }));
 });
 
-async function open(path: string) {
+async function open(path: string, basename = "/") {
   history.replaceState(null, "", path);
   document.body.innerHTML = "<div id=root></div>";
   Element.prototype.scrollIntoView = () => {};
-  router = createBrowserRouter([{ path: "/sfx", loader, Component: Search }, { path: "/sound", Component: () => h("p", null, "Sound") }]);
+  router = createBrowserRouter([{ path: "/sfx", loader, Component: Search }, { path: "/sound", Component: () => h("p", null, "Sound") }], { basename });
   root = createRoot($("#root"));
   await act(async () => root.render(h(RouterProvider, { router })));
   await settle();
@@ -102,4 +105,34 @@ it("leaves another page's address alone when Back takes the box away", async () 
   await act(async () => history.back());
   await settle();
   expect(address()).toBe("/sound");
+});
+
+it("brings the search back after the header's link to the same page", async () => {
+  await type("door slam");
+  await act(async () => [...document.querySelectorAll("a")].find((a) => a.textContent === "Header")!.click());
+  await settle();
+  expect(address()).toBe("/sfx");
+  expect($<HTMLInputElement>("input").value).toBe("");
+  await act(async () => history.back());
+  await settle();
+  expect(address()).toBe("/sfx?q=door+slam");
+  expect($<HTMLInputElement>("input").value).toBe("door slam");
+});
+
+it("writes the search on a site with a base path", async () => {
+  await act(async () => root.unmount());
+  router.dispose();
+  await open("/soundbox/sfx", "/soundbox");
+  await type("door");
+  await act(async () => $("input").blur());
+  expect(address()).toBe("/soundbox/sfx?q=door");
+});
+
+it("takes the search along to another language", async () => {
+  await type("door");
+  const spanish = $<HTMLAnchorElement>('a[hreflang="es"]');
+  // jsdom can't load another page.
+  spanish.addEventListener("click", (event) => event.preventDefault());
+  await act(async () => spanish.click());
+  expect(spanish.getAttribute("href")).toMatch(/\/es\/sfx\/\?q=door$/);
 });

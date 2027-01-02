@@ -17,7 +17,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useLocale, useMessages } from "@/i18n/context";
-import { useLanguageHref } from "@/i18n/language-links";
+import { keepSearch, useLanguageHref } from "@/i18n/language-links";
 import { LOCALES, splitLocale } from "@/i18n/locales";
 
 import { cn } from "@/lib/utils";
@@ -141,6 +141,7 @@ function LanguageButton() {
               hrefLang={l.tag}
               lang={l.tag}
               aria-current={l.code === current ? "true" : undefined}
+              onClick={keepSearch}
               className={cn(l.code === current && "font-semibold")}
             >
               {l.name}

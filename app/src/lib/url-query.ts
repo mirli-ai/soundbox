@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { useHref, useLocation, useNavigate } from "react-router-dom";
 
 const TEXT_BOX = 'input:not([type="checkbox"], [type="radio"], [type="button"]), textarea';
 
@@ -18,6 +18,9 @@ const TEXT_BOX = 'input:not([type="checkbox"], [type="radio"], [type="button"]),
 export function useUrlQuery<K extends string>(keys: readonly K[]) {
   type Values = Partial<Record<K, string>>;
   const location = useLocation();
+  // With the site's base path, which the router leaves out of `location`.
+  const here = useHref(location.pathname);
+  const navigate = useNavigate();
   const [values, setValues] = useState<Values>({});
   // The prerendered page has the full list, so the first render has to as well.
   const [ready, setReady] = useState(false);
@@ -41,7 +44,7 @@ export function useUrlQuery<K extends string>(keys: readonly K[]) {
     if (!ready) return;
     const write = () => {
       // Back has already changed the address by the time the box loses focus.
-      if (window.location.pathname !== location.pathname) return;
+      if (window.location.pathname !== here) return;
       const params = new URLSearchParams(window.location.search);
       const before = params.toString();
       for (const key of keys) {
@@ -58,7 +61,16 @@ export function useUrlQuery<K extends string>(keys: readonly K[]) {
     if (!document.activeElement?.matches(TEXT_BOX)) write();
     // A tap on a link can leave the focus in the box, so links count as leaving it.
     const onClick = (event: MouseEvent) => {
-      if (event.target instanceof Element && event.target.closest("a")) write();
+      const link = event.target instanceof Element && event.target.closest("a");
+      if (!link) return;
+      write();
+      // The router hasn't heard of the search, so it takes a link to this page
+      // for the address it is on and replaces it. Back should return to the search.
+      const plain = event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+      if (!plain || link.target || link.origin !== window.location.origin) return;
+      if (link.pathname !== here || link.search || link.hash || !window.location.search || location.search) return;
+      event.preventDefault();
+      navigate(location.pathname);
     };
     document.addEventListener("focusout", write);
     document.addEventListener("click", onClick, true);
@@ -66,7 +78,7 @@ export function useUrlQuery<K extends string>(keys: readonly K[]) {
       document.removeEventListener("focusout", write);
       document.removeEventListener("click", onClick, true);
     };
-  }, [ready, values, location, keys]);
+  }, [ready, values, location, here, navigate, keys]);
 
   return {
     values,
