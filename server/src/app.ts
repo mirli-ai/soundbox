@@ -40,6 +40,7 @@ import { crossSiteRefusal, isOpenAiPath, openAiError, registerOpenAi } from "./r
 import { registerAgent } from "./routes/agent.js";
 import { registerTrash } from "./routes/trash.js";
 import { startTrashPurge } from "./trash.js";
+import { storyVideos } from "./story-video/service.js";
 import { registerLlm } from "./routes/llm.js";
 import { registerImage } from "./routes/image.js";
 import { registerEndpoints } from "./routes/endpoints.js";
@@ -55,6 +56,7 @@ import { registerHistory } from "./routes/history.js";
 import { registerSessions } from "./routes/sessions.js";
 import { registerStemMix } from "./routes/stem-mix.js";
 import { registerStories } from "./routes/stories.js";
+import { registerStoryVideo } from "./routes/story-video.js";
 import { registerProfiles } from "./routes/profiles.js";
 import { registerSettings } from "./routes/settings.js";
 import { registerCloud } from "./routes/cloud.js";
@@ -311,6 +313,7 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
   registerSessions(app, svc);
   registerHistory(app, svc);
   registerStories(app, svc);
+  registerStoryVideo(app, svc);
   registerSettings(app, svc);
   registerCloud(app);
   registerProfiles(app, svc);
@@ -413,6 +416,7 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
   }, 30_000);
   idle.unref();
   let stopTrashPurge: (() => void) | null = null;
+  let stopVideoSweep: (() => void) | null = null;
 
   app.addHook("onReady", async () => {
     // Before anything asks whether a model is downloaded: weights installed
@@ -426,6 +430,7 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
     // Delete what has been in the trash past its time, now and every few
     // hours (see trash.ts).
     stopTrashPurge = startTrashPurge(svc);
+    stopVideoSweep = storyVideos(svc).startSweeping();
     console.info(
       `Mirli ${VERSION} ready — profile ${config.profile}, data dir ${config.paths.root}`,
     );
@@ -439,6 +444,7 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
   app.addHook("onClose", async () => {
     clearInterval(idle);
     stopTrashPurge?.();
+    stopVideoSweep?.();
     // MCP sessions first: their transports hold open streams, and a tool call
     // still in flight should end before the service it calls is torn down.
     await mcpEndpoint.close();

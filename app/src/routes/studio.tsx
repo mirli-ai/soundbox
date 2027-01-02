@@ -47,6 +47,7 @@ import {
   Columns3Icon,
   DownloadIcon,
   ExternalLinkIcon,
+  FilmIcon,
   Grid3x3Icon,
   HistoryIcon,
   LayoutDashboardIcon,
@@ -168,6 +169,9 @@ import type {
 } from "@/lib/api";
 import { StemPickerDialog } from "@/components/stem-picker";
 import { restorable, timelineEdits } from "@/lib/timeline-edits";
+import { useStoryVideo } from "@/hooks/use-story-video";
+import { VideoPanel, VideoPanelTools } from "@/components/video-panel";
+import { VideoExportRow, useVideoExport, type Region } from "@/components/video-export";
 import {
   DEFAULT_REPAINT,
   RepaintDialog,
@@ -240,6 +244,7 @@ const PANELS: {
   { id: "chat", label: "Chat", key: "t", icon: MessageSquareIcon },
   { id: "script", label: "Script", key: "r", icon: ScrollTextIcon, builders: ["script"] },
   { id: "insert", label: "Prompt", key: "p", icon: SparklesIcon },
+  { id: "video", label: "Video", key: "u", icon: FilmIcon },
   { id: "library", label: "Library", key: "b", icon: LibraryBigIcon },
   { id: "history", label: "History", key: "i", icon: HistoryIcon },
   { id: "sample", label: "Sample", key: "e", icon: AudioWaveformIcon },
@@ -389,6 +394,10 @@ export function StudioEditor({
   const agent = useStoryEvents(storyId, { answer: true });
   const history = useEditHistory();
   const clearHistory = history.clear;
+  const picture = useStoryVideo(storyId, history);
+  const videoExport = useVideoExport(storyId, story.data?.title ?? "", picture.video);
+  /** The span marked on the timeline's ruler, for exporting just that. */
+  const [region, setRegion] = useState<Region | null>(null);
 
   /**
    * Follow a job to its end, once.
@@ -592,6 +601,16 @@ export function StudioEditor({
       return next;
     });
   };
+
+  // A video that turns up, dropped here or added by an agent, is worth seeing.
+  // By id, so closing the panel keeps it closed until there is another one.
+  const videoId = picture.video?.id ?? null;
+  useEffect(() => {
+    if (videoId === null) return;
+    showPanel("video", true);
+    showPanel("timeline", true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per video
+  }, [videoId]);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -1304,7 +1323,7 @@ export function StudioEditor({
    */
   const centreOpen =
     scriptOpen || timelineOpen || ["devices", "midi", "roll"].some((id) => inPage(id));
-  const panelsOpen = ["library", "sample", "history", "logs"].some((id) => inPage(id));
+  const panelsOpen = ["video", "library", "sample", "history", "logs"].some((id) => inPage(id));
   /**
    * Nothing open but the conversation.
    *
@@ -1540,8 +1559,14 @@ export function StudioEditor({
     context: studioContext,
     apply: applyStudioActions,
     showPanel,
+    videoUrl: picture.video?.url ?? null,
   });
-  bridgeRef.current = { context: studioContext, apply: applyStudioActions, showPanel };
+  bridgeRef.current = {
+    context: studioContext,
+    apply: applyStudioActions,
+    showPanel,
+    videoUrl: picture.video?.url ?? null,
+  };
   const lendStudio = useStudioBridge((s) => s.lend);
   const reclaimStudio = useStudioBridge((s) => s.reclaim);
   useEffect(() => {
@@ -1550,6 +1575,16 @@ export function StudioEditor({
       context: () => bridgeRef.current.context(),
       apply: (actions, summary) => bridgeRef.current.apply(actions, summary),
       showPanel: (id) => bridgeRef.current.showPanel(id, true),
+      frames: async (times, width) => {
+        const url = bridgeRef.current.videoUrl;
+        if (!url) return [];
+        const { toBase64, videoStills } = await import("@/lib/video-file");
+        const out: { at_s: number; jpeg: string }[] = [];
+        for await (const still of videoStills(url, times, { width })) {
+          out.push({ at_s: still.at_s, jpeg: await toBase64(still.jpeg) });
+        }
+        return out;
+      },
     });
     return () => reclaimStudio(storyId);
   }, [storyId, lendStudio, reclaimStudio]);
@@ -1913,7 +1948,14 @@ export function StudioEditor({
     );
   };
 
-  const runExport = (mastering: MasterSettings | null): void => {
+  const runExport = (mastering: MasterSettings | null, what: "audio" | "video" | "region"): void => {
+    // One result under the bar at a time.
+    setExportJobId(null);
+    videoExport.dismiss();
+    if (what !== "audio") {
+      videoExport.start(mastering, what === "region" ? region : null);
+      return;
+    }
     exportStory.mutate(mastering, { onSuccess: (ref) => setExportJobId(ref.job_id) });
   };
 
@@ -2108,6 +2150,17 @@ export function StudioEditor({
                 );
               }
             }}
+            video={picture.video}
+            onRemoveVideo={picture.remove}
+            onVideoFile={picture.attach}
+            markers={picture.markers}
+            markerEdits={{
+              add: picture.addMarker,
+              move: picture.moveMarker,
+              rename: picture.renameMarker,
+              remove: picture.removeMarker,
+            }}
+            onRegionChange={setRegion}
             onOpenPanel={openPanelFocused}
             onSelectionChange={setSelectedIds}
             recordRequest={recordRequest}
@@ -2301,6 +2354,32 @@ export function StudioEditor({
               },
   ];
   const rightArtifacts: Artifact[] = [
+              // First, so the picture is at eye level beside the timeline.
+              {
+                id: "video",
+                icon: panelIcon("video"),
+                label: "Video",
+                minOpenPx: 200,
+                title: <span className="text-xs font-medium">Video</span>,
+                trailing: picture.video && (
+                  <VideoPanelTools
+                    onFile={(file) => void picture.attach(file)}
+                    onRemove={picture.remove}
+                    disabled={agent.active || picture.uploading !== null}
+                  />
+                ),
+                body: (
+                  <VideoPanel
+                    video={picture.video}
+                    uploading={picture.uploading}
+                    unpacking={picture.unpacking}
+                    readOnly={agent.active}
+                    onFile={(file) => void picture.attach(file)}
+                    onTogglePlay={() => (playing ? transport?.stop() : transport?.play())}
+                  />
+                ),
+                onClose: () => showPanel("video", false),
+              },
               // Where the next thing on this timeline comes from. On the
               // right with everything else you drag onto a lane, rather than
               // in a tab on the far side of the script: a sound you are
@@ -2359,7 +2438,10 @@ export function StudioEditor({
                       }
                       transport?.play();
                     }}
-                    canPlay={Boolean(selected?.sound) || (transport !== null && generated > 0)}
+                    canPlay={
+                      Boolean(selected?.sound) ||
+                      (transport !== null && (generated > 0 || picture.video !== null))
+                    }
                     playsClip={!playing && Boolean(selected?.sound)}
                   />
                 ),
@@ -2515,14 +2597,27 @@ export function StudioEditor({
           <Button
             size="sm"
             disabled={
-              agent.active || generated === 0 || exportStory.isPending || exportJob.active
+              agent.active ||
+              (generated === 0 && !picture.video) ||
+              exportStory.isPending ||
+              exportJob.active ||
+              videoExport.active
             }
             onClick={() => setExportOpen(true)}
           >
             <DownloadIcon />
             Export
           </Button>
-          <StoryExportDialog open={exportOpen} onOpenChange={setExportOpen} onExport={runExport} />
+          <StoryExportDialog
+            open={exportOpen}
+            onOpenChange={setExportOpen}
+            video={picture.video !== null}
+            audio={generated > 0}
+            // Past the end of the video there is no picture to export.
+            region={region && picture.video && region.start < picture.video.duration_s - 0.1 ? region : null}
+            originalSound={picture.video?.audio !== "pending" ? null : picture.unpacking ? "reading" : "missing"}
+            onExport={runExport}
+          />
           {lines.some((s) => s.sound_id && s.text.trim()) && (
             <CaptionsMenu storyId={storyId} title={story.data.title} disabled={agent.active} />
           )}
@@ -2636,6 +2731,11 @@ export function StudioEditor({
       {exportJobId && (
         <div className="shrink-0 pb-3">
           <JobResult job={exportJob.job} />
+        </div>
+      )}
+      {(videoExport.active || videoExport.job || videoExport.finished) && (
+        <div className="shrink-0 pb-3">
+          <VideoExportRow run={videoExport} />
         </div>
       )}
       {layoutMode === "canvas" ? (

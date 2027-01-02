@@ -66,6 +66,14 @@ Deleting a clip takes it off the timeline only; its sound stays in your library.
 
 ![A region marked on the ruler with a Shift-drag, shaded across the lanes, over two dialogue clips](../site/public/docs/studio/ruler-region.webp)
 
+## Mark a moment
+
+1. Click the ruler to put the playhead on the moment.
+2. On the timeline toolbar, click the flag, or press <kbd>Shift</kbd>+<kbd>M</kbd>.
+3. Optional: double-click the marker to name it.
+
+Clips snap to markers as you drag them. See [Score a video](./STUDIO-VIDEO.md#mark-a-moment).
+
 ## Zoom in and out
 
 1. On the timeline toolbar, click **Zoom in** or **Zoom out**.

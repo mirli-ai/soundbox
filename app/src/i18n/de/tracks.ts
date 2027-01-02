@@ -42,6 +42,7 @@ const tracks: Messages["tracks"] = {
       "Ein Prompt hier ist auf mehr als einem Modell gerendert. Schalte unter dem Prompt um, um dieselben Worte auf einem anderen Modell zu hören.",
     comparedMany:
       "Prompts, die hier auf mehr als einem Modell gerendert sind: {count}. Schalte unter dem Prompt um, um dieselben Worte auf einem anderen Modell zu hören.",
+    showMore: "{count} weitere anzeigen",
     none: "Kein Sample in dieser Sammlung passt dazu. Jeder Prompt auf der Seite ist ein Ausgangspunkt: Ändere ein Wort und generier genau den Sound, den du brauchst.",
   },
 };
