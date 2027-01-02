@@ -74,6 +74,12 @@ Rules apply from top to bottom, and the first match wins. A rule's menu has
 An audiobook can have rules of its own, which come before these. See
 [Make an audiobook](./AUDIOBOOKS.md).
 
+## Pauses and sounds
+
+To add one to the line, click the **[ ]** button in the text box, or type it:
+`[pause 1s]`, `[laugh]`, `[sigh]`. The menu shows which ones the selected
+model supports. See [Add pauses and sounds to a line](./PERFORMANCE-TAGS.md).
+
 ## Narrate a longer text
 
 For a narration, a scene with several characters or a trailer, use a script in

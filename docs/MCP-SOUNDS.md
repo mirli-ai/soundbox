@@ -211,6 +211,7 @@ Lists every model, generation and otherwise, with its status and licence. Takes 
 | `gated` | Whether the download needs an access token |
 | `supports` | Booleans: `negative_prompt`, `seed`, `lyrics`, `extend`, `cover`, `repaint` |
 | `delivery` | Text-to-speech models only: each parameter's name, group, default, range or choices |
+| `performance_tags` | Text-to-speech models only: the [performance tags](./PERFORMANCE-TAGS.md) a line can hold, such as `pause` or `laugh` |
 
 `delivery` is read from audio.cpp's own parameter table. audio.cpp accepts unknown options without an error, so only
 these names have an effect. The stdio bridge returns `supports` but not `task`, `description`, `gated` or `delivery`.

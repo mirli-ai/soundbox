@@ -331,6 +331,14 @@ describe("speech sockets", () => {
     client.ws.terminate();
   });
 
+  it("adds a pause that ends the text", async () => {
+    const client = (await configured()).send({ type: "text", id: "a", text: "Hello there. [pause 1.5s]", flush: true });
+    expect((await client.type("done", "a"))["duration_s"]).toBeCloseTo(1.6, 3);
+    expect(spoken.map((r) => r.text)).toEqual(["Hello there."]);
+    client.send({ type: "text", id: "b", text: "[pause 1s]", flush: true });
+    expect((await client.type("done", "b"))["ttft_ms"]).toBeLessThan(5000);
+  });
+
   it("reads an utterance with the config that came before it", async () => {
     const client = (await configured()).send(
       { type: "text", id: "a", text: "Hello wor" },

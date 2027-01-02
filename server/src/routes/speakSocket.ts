@@ -14,7 +14,8 @@ import type { WebSocket } from "ws";
 import { z, ZodError } from "zod";
 
 import { SentenceBuffer } from "../audio/sentences.js";
-import { CancelledJob, GpuBusy, StreamUnsupported } from "../errors.js";
+import { TagCarry } from "../speech/tags.js";
+import { CancelledJob, GpuBusy, NothingToRead, StreamUnsupported } from "../errors.js";
 import { speakStreamRequestSchema } from "../schemas.js";
 import type { MirliService } from "../service.js";
 import { MAX_PENDING_CHARS, SpeechSession } from "../sockets/session.js";
@@ -63,6 +64,7 @@ interface Setup {
 class Utterance {
   readonly stopper = new AbortController();
   readonly buffer = new SentenceBuffer();
+  readonly tags = new TagCarry();
   /** Characters of the sentences that are queued or being read. */
   queued = 0;
   rate: number | null = null;
@@ -180,12 +182,21 @@ class SpeakSession extends SpeechSession {
   }
 
   private say(utterance: Utterance, sentence: string): void {
-    utterance.askedAt ||= Date.now();
+    const askedAt = Date.now();
     utterance.queued += sentence.length;
     this.enqueue(async () => {
       if (utterance.stopper.signal.aborted) return;
       try {
-        await this.read(utterance, sentence);
+        // Here and not above, because a config is only known once it is accepted.
+        const config = utterance.setup.config;
+        const text = config ? utterance.tags.next(sentence, this.svc.models.get(config.model).describe().family) : sentence;
+        if (text !== null) {
+          utterance.askedAt ||= askedAt;
+          await this.read(utterance, text).catch((exc: unknown) => {
+            // "[laugh]" on its own, and this model cannot: nothing to hear.
+            if (!(exc instanceof NothingToRead)) throw exc;
+          });
+        }
         utterance.queued -= sentence.length;
       } catch (exc) {
         if (utterance.stopper.signal.aborted || !this.open) return;
@@ -199,6 +210,7 @@ class SpeakSession extends SpeechSession {
     if (this.current === utterance) this.current = null;
     const rest = utterance.buffer.flush();
     if (rest) this.say(utterance, rest);
+    this.enqueue(() => this.lastPause(utterance));
     this.enqueue(async () => {
       if (utterance.stopper.signal.aborted) return;
       this.end(utterance, "done");
@@ -209,6 +221,28 @@ class SpeakSession extends SpeechSession {
         ttft_ms: utterance.ttftMs,
       });
     });
+  }
+
+  /** A pause at the very end, which no sentence comes to carry. */
+  private async lastPause(utterance: Utterance): Promise<void> {
+    if (utterance.stopper.signal.aborted) return;
+    try {
+      if (utterance.rate === null) {
+        const text = utterance.tags.end();
+        utterance.askedAt ||= Date.now();
+        if (text) await this.read(utterance, text);
+        return;
+      }
+      for (let left = utterance.tags.take(); left > 0; left--) {
+        const frames = Math.round(Math.min(1, left) * utterance.rate);
+        utterance.frames += frames;
+        this.send(Buffer.alloc(frames * utterance.channels * 2));
+      }
+    } catch (exc) {
+      if (utterance.stopper.signal.aborted || !this.open) return;
+      this.drop(utterance);
+      this.report(utterance.id, exc);
+    }
   }
 
   private cancel(id: string): void {
