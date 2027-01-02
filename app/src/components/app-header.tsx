@@ -17,6 +17,7 @@ import { SidebarButton } from "@/components/sidebar-peek";
 import { YouButton } from "@/components/you-sheet";
 import { useSound, useTrainedVoices } from "@/lib/queries";
 import { BookCrumb } from "@/components/audiobook/shelf/book-crumb"; // [audiobooks:core]
+import { useDocumentTitle } from "@/hooks/use-document-title";
 import { cn } from "@/lib/utils";
 
 const TITLES: Record<string, string> = {
@@ -51,10 +52,13 @@ const TITLES: Record<string, string> = {
   "/settings": "Settings",
 };
 
+const BUILDER_TITLES = { script: "Script Builder", music: "Music Builder" };
+
 /** `/sounds/:id` isn't a top-level page — it drills into the Library — so
  *  its crumb extends "Mirli / Library" instead of replacing it. */
 function SoundCrumb({ id }: { id: string }) {
   const { data: sound } = useSound(id);
+  useDocumentTitle(sound?.name);
   return (
     <>
       <span aria-hidden="true">/</span>
@@ -92,6 +96,11 @@ export function Breadcrumb({ className, home }: { className?: string; home?: str
   // the voice's name.
   const singingId = /^\/voice\/singing\/([^/]+)/.exec(pathname)?.[1] ?? null;
 
+  const title = TITLES[pathname] ?? (inCalls ? "Calls" : "Mirli");
+  // The crumbs that load a name set the title themselves.
+  const named = soundId !== null || bookId !== null || singingId !== null;
+  useDocumentTitle(named ? undefined : builder ? BUILDER_TITLES[builder as keyof typeof BUILDER_TITLES] : title);
+
   return (
     <nav
       aria-label="Breadcrumb"
@@ -115,7 +124,7 @@ export function Breadcrumb({ className, home }: { className?: string; home?: str
         <>
           <span aria-hidden="true">/</span>
           <Link to={`/studio?builder=${builder}`} className="hover:text-foreground">
-            {builder === "script" ? "Script Builder" : "Music Builder"}
+            {BUILDER_TITLES[builder as keyof typeof BUILDER_TITLES]}
           </Link>
           <span aria-hidden="true">/</span>
         </>
@@ -131,7 +140,7 @@ export function Breadcrumb({ className, home }: { className?: string; home?: str
             </>
           )}
           <span className="text-foreground font-medium">
-            {TITLES[pathname] ?? (inCalls ? "Calls" : "Mirli")}
+            {title}
           </span>
         </>
       )}
@@ -143,6 +152,7 @@ export function Breadcrumb({ className, home }: { className?: string; home?: str
 function SingingVoiceCrumb({ id }: { id: string }) {
   const voices = useTrainedVoices();
   const name = voices.data?.find((v) => v.id === id)?.name;
+  useDocumentTitle(name);
   return <span className="text-foreground truncate font-medium">{name ?? "…"}</span>;
 }
 

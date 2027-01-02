@@ -133,6 +133,7 @@ export function UpdateToast() {
   return (
     <>
       <Toaster
+        containerAriaLabel="Updates"
         id={TOAST_ID}
         position="bottom-left"
         closeButton

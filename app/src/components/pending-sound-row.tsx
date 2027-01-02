@@ -87,7 +87,7 @@ export function PendingSoundRow({
             <p className="text-muted-foreground truncate text-xs">{sublabel}</p>
           )}
         </div>
-        <span className="text-muted-foreground shrink-0 text-xs tabular-nums" aria-live="polite">
+        <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
           {cycling ? <LoadingVerb /> : phase}
           {job && job.progress > 0 ? ` · ${percent}%` : ""}
         </span>
@@ -102,7 +102,7 @@ export function PendingSoundRow({
           </Button>
         )}
       </div>
-      <Progress value={percent} className="mt-2 h-1" />
+      <Progress value={percent} aria-label={label} className="mt-2 h-1" />
       {job?.status === "queued" && job.queue_position != null && (
         <p className="text-muted-foreground mt-1.5 text-xs">
           {ordinal(job.queue_position)} in queue

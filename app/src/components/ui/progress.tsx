@@ -13,6 +13,9 @@ function Progress({
   return (
     <ProgressPrimitive.Root
       data-slot="progress"
+      // Without it the bar is read out as busy, never as a percentage.
+      value={value}
+      aria-label="Progress"
       className={cn(
         "relative flex h-1 w-full items-center overflow-x-hidden rounded-full bg-muted",
         className

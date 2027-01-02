@@ -60,11 +60,10 @@ export function StarPill({ className }: { className?: string }) {
       target="_blank"
       rel="noreferrer noopener"
       title="Mirli is free and open source. A star on GitHub helps other people find it."
-      aria-label={stars === null ? "Star Mirli on GitHub" : `Star Mirli on GitHub, ${stars} stars`}
       className={cn(pill, "h-7 px-3", className)}
     >
       <StarIcon className="size-3.5" aria-hidden="true" />
-      Star
+      Star<span className="sr-only"> Mirli on GitHub</span>
       {stars !== null && (
         <>
           <span aria-hidden="true" className="bg-border-strong/60 -my-1 h-3.5 w-px" />

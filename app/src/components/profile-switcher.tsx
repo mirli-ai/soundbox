@@ -42,9 +42,9 @@ export function ProfileSwitcher() {
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <SidebarMenuButton size="lg" tooltip={`Profile: ${active.name}`} aria-label={`Profile: ${active.name}`}>
+          <SidebarMenuButton size="lg" tooltip={`Profile: ${active.name}`}>
             {/* An avatar: the profile's initials on a tile, like an account. */}
-            <span className="bg-muted text-foreground flex size-8 shrink-0 items-center justify-center rounded-md text-xs font-semibold uppercase">
+            <span aria-hidden="true" className="bg-muted text-foreground flex size-8 shrink-0 items-center justify-center rounded-md text-xs font-semibold uppercase">
               {activate.isPending ? (
                 <Loader2 className="size-3.5 animate-spin" />
               ) : (

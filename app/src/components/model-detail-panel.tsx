@@ -240,7 +240,7 @@ function ModelBody({ model, entry }: { model: Model; entry?: AudioCppCatalogEntr
             <span className="truncate">{job?.message ?? busyLabel}</span>
             <span className="readout">{progressPct}%</span>
           </div>
-          <Progress value={progressPct} />
+          <Progress value={progressPct} aria-label={model.name} />
         </div>
       )}
 

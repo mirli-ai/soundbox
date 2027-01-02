@@ -251,7 +251,7 @@ function ModelRowBody({ model, entry }: { model: Model; entry?: AudioCppCatalogE
               <span className="truncate">{job?.message ?? busyLabel}</span>
               <span className="readout">{progressPct}%</span>
             </div>
-            <Progress value={progressPct} />
+            <Progress value={progressPct} aria-label={model.name} />
           </div>
         ) : (
           // The reason the last download stopped, kept by the server. The row

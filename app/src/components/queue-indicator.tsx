@@ -29,7 +29,7 @@ import type { Job } from "@/lib/api";
 /** Kinds that run on the generation worker — the ones that queue behind each
  *  other. A model download is not one: it does not compete for the worker, and
  *  listing it here would put "downloading Chatterbox" in a render queue. */
-const GENERATION_KINDS = new Set(["generate", "speak", "convert", "separate", "design"]);
+export const GENERATION_KINDS = new Set(["generate", "speak", "convert", "separate", "design"]);
 
 /** Readable names for a job with nothing quotable in its request. */
 const KIND_LABEL: Record<string, string> = {
@@ -54,7 +54,7 @@ function isActive(job: Job): boolean {
  * recognise it by), and everything else falls back to whatever name it was
  * given.
  */
-function describe(job: Job): string {
+export function describeJob(job: Job): string {
   const req = job.request as Record<string, unknown>;
   const direct = req.prompt ?? req.name ?? (job.kind === "design" ? req.description : undefined);
   if (typeof direct === "string" && direct.trim()) return direct.trim();
@@ -86,8 +86,8 @@ function QueueRow({ job }: { job: Job }) {
         )}
       </span>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-xs" title={describe(job)}>
-          {describe(job)}
+        <p className="truncate text-xs" title={describeJob(job)}>
+          {describeJob(job)}
         </p>
         <p className="text-muted-foreground text-[11px]">
           {running
@@ -105,7 +105,7 @@ function QueueRow({ job }: { job: Job }) {
         // "Remove" for something that has not started, "Stop" for the one that
         // has: cancelling a queued job throws nothing away, and stopping a
         // render at 80% does.
-        aria-label={running ? `Stop ${describe(job)}` : `Remove ${describe(job)} from the queue`}
+        aria-label={running ? `Stop ${describeJob(job)}` : `Remove ${describeJob(job)} from the queue`}
         title={running ? "Stop this render" : "Remove from the queue"}
         onClick={() => cancel.mutate(job.id)}
       >

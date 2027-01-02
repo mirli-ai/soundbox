@@ -798,7 +798,7 @@ function SoundDetail() {
                   )}
                 </div>
                 {splitting && (
-                  <div className="bg-muted/40 mt-3 rounded-lg p-3" role="status">
+                  <div className="bg-muted/40 mt-3 rounded-lg p-3">
                     <div className="flex items-center justify-between gap-3 text-sm">
                       <span className="inline-flex items-center gap-2">
                         <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
