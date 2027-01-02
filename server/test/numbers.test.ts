@@ -102,6 +102,36 @@ const US: [string, string][] = [
 ];
 
 describe("readNumbers", () => {
+  it.each([
+    // "m" and "g" right after a number mean too many things.
+    ["5m downloads", "5m downloads"],
+    ["a 30m deal", "a 30m deal"],
+    ["A 5g network", "A 5g network"],
+    ["the 100m sprint", "the one hundred meter sprint"],
+    ["It is 30m tall", "It is thirty meters tall"],
+    ["5 m of rope", "five meters of rope"],
+    ["1h 30m", "one hour thirty minutes"],
+    ["It took 1h30m 20s.", "It took one hour thirty minutes twenty seconds."],
+    // The currency once, in its place.
+    ["$5 billion dollars", "five billion dollars"],
+    ["$10-$20 dollars", "ten to twenty dollars"],
+    ["a $100 bill and a $5.00 fee", "a one hundred dollar bill and a five dollar fee"],
+    ["$100 bill", "one hundred dollar bill"],
+    ["$5.00 fee", "five dollar fee"],
+    ["$100 went missing", "one hundred dollars went missing"],
+    ["$-5", "minus five dollars"],
+    ["1.234.567 people", "one million two hundred thirty-four thousand five hundred sixty-seven people"],
+    ["In March 30 people died", "In March thirty people died"],
+    ["On March 30 people gathered", "On March thirtieth people gathered"],
+    ["5:00 o'clock", "five o'clock"],
+    ["wait...5", "wait...five"],
+    ["00:30", "twelve thirty a.m."],
+    ["node 18.x", "node 18.x"],
+    ["192.168.1.1", "one nine two dot one six eight dot one dot one"],
+    ["id 123e4567-e89b-12d3-a456-426614174000", "id 123e4567-e89b-12d3-a456-426614174000"],
+    ['<say-as interpret-as="digits">123</say-as> and 4', '<say-as interpret-as="digits">123</say-as> and four'],
+  ])("%s", (written, said) => expect(readNumbers(written)).toBe(said));
+
   it.each(US)("%s", (written, said) => expect(readNumbers(written)).toBe(said));
 
   it("follows British habits when asked", () => {

@@ -6,7 +6,7 @@
  * check keep the text as it was written.
  */
 
-import { detectLanguage, likelyForeign } from "../audiobook/import/lang.js";
+import { detectLanguage, likelyForeign, soundsEnglish } from "../audiobook/import/lang.js";
 import { readNumbers } from "./numbers.js";
 
 export const READ_NUMBERS = ["auto", "on", "off"] as const;
@@ -47,7 +47,12 @@ const BRITISH = /british|english accent|scottish|welsh|irish|australian|new zeal
 
 const ENGLISH = /^en(?:$|[-_]|glish)/i;
 
-/** Is this text English? The request decides, then the text, then the voice. */
+/**
+ * Is this text English? The request decides, then the text, then the voice,
+ * then what it is marked as. With none of them to go by, text with no English
+ * word in it is left alone: a digit in another language is better than an
+ * English word in it.
+ */
 export function isEnglish(text: string, ctx: Pick<SpokenContext, "language" | "textLanguage" | "voiceLanguage">): boolean {
   const asked = ctx.language?.trim().toLowerCase();
   if (asked && asked !== "auto") return ENGLISH.test(asked);
@@ -56,7 +61,8 @@ export function isEnglish(text: string, ctx: Pick<SpokenContext, "language" | "t
   const found = detectLanguage(text);
   if (found) return found === "en";
   if (likelyForeign(text)) return false;
-  return Boolean(marked) || !ctx.voiceLanguage || ctx.voiceLanguage === "en";
+  if (ctx.voiceLanguage) return ENGLISH.test(ctx.voiceLanguage);
+  return Boolean(marked) || soundsEnglish(text);
 }
 
 export function prepareSpeech(text: string, ctx: SpokenContext): string {

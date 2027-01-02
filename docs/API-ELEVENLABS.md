@@ -450,7 +450,7 @@ deleting voices, history, timestamps and the other WebSocket endpoints, returns
 | `seed` | **Partly**: for models that take a seed. Seeds from 2147483648 up repeat the lower ones |
 | `output_format` | **Partly**: see [Output formats](#output-formats) |
 | `previous_text`, `next_text`, `previous_request_ids`, `next_request_ids` | **Ignored** |
-| `apply_text_normalization` | **Supported**: `auto`, `on` or `off`. English only. Without it, the `read_numbers` setting applies |
+| `apply_text_normalization` | **Supported**: `on` or `off`. English only. With `auto`, or without it, the `read_numbers` setting applies |
 | `pronunciation_dictionary_locators`, `audio_effects`, `apply_language_text_normalization`, `use_pvc_as_ivc` | **Ignored** |
 | `optimize_streaming_latency`, `enable_logging` | **Ignored** |
 

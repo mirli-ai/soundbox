@@ -288,7 +288,33 @@ export function likelyForeign(text: string): boolean {
   const english = hits("en") + words.filter((w) => MORE_ENGLISH.has(w)).length;
   if (english === 0 && words.some((w) => OTHER_HEADINGS.has(w))) return true;
   if ((Object.keys(STOP_SETS) as (keyof typeof STOP_SETS)[]).some((lang) => lang !== "en" && hits(lang) > english)) return true;
-  return english === 0 && /[äöüßñçãõàèéêëîïôûœæåøąęłńśźż¿¡]/iu.test(s);
+  return english === 0 && /[äöüßñçãõàáèéêëíîïóôúûœæåøąęłńśźż¿¡]/iu.test(s);
+}
+
+/** Words English text has beside its numbers, and the languages above do not. */
+const ENGLISH_BESIDE_NUMBERS = new Set(
+  (
+    "chapter page room floor gate street road avenue level step track season episode version people person years year days day weeks week " +
+    "months month hours hour seconds miles mile pounds feet inches times percent cats dogs songs books words things children " +
+    "men women friends players points score goals dollars cents bucks price cost costs deal fee bill downloads users " +
+    "january february march june july monday tuesday wednesday thursday friday saturday sunday today tomorrow yesterday " +
+    "morning evening night tonight noon midnight clock early late around until since between during before after over under " +
+    "about only just more less most least than nearly almost half off each every some any all both few many much next " +
+    "what how who when where why if then so because while i'm we're he's she's it's don't " +
+    "add call dial open close turn take takes took make makes made get gets got give gave buy bought sell sold pay paid " +
+    "need needs want wants wait waited meet met go goes went gone come came leave left right start starts started end ends " +
+    "ended stop run ran won lost scored born died weighs weighed bake cook mix stir use used see saw say says tell told " +
+    "like new old good big small long tall high deep wide far fast up down out back here now again please thanks hello " +
+    "first second third number numbers"
+  ).split(" "),
+);
+
+/** Does text too short for `detectLanguage` have a word that says English? */
+export function soundsEnglish(text: string): boolean {
+  const words = text.slice(0, 2000).toLowerCase().match(/\p{L}+(?:['’]\p{L}+)?/gu) ?? [];
+  const known = (w: string) => (STOP_SETS.en.has(w) && !SHARED.has(w)) || MORE_ENGLISH.has(w) || ENGLISH_BESIDE_NUMBERS.has(w);
+  return words.some((w) => known(w.replace("’", "'")) || /^wh\p{L}|ght/u.test(w))
+    || /\bI (?:was|am|had|did|do|can|got|saw|\p{Ll}+ed)\b/u.test(text) || /\d(?:st|nd|rd|th)\b/i.test(text);
 }
 
 /**

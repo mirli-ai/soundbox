@@ -45,10 +45,25 @@ describe("prepareSpeech", () => {
     expect(prepare(text, { readNumbers: "on" })).toBe(text);
   });
 
-  it.each(["I have 3 cats.", "No 5 do.", "A 5 a.m. start", "Los Angeles has 4 million people.", "5", "Café opens at 5", "We met 3 people.", "I was in a van in 1984."])(
+  it.each(["I have 3 cats.", "A 5 a.m. start", "Los Angeles has 4 million people.", "Café opens at 5", "We met 3 people.", "I was in a van in 1984."])(
     "takes short English for English: %s",
     (text) => expect(prepare(text)).not.toMatch(/\d/),
   );
+
+  it.each(["No 5 do.", "5", "$20"])("reads what could be any language when the voice is English: %s", (text) => {
+    expect(prepare(text)).toBe(text);
+    expect(prepare(text, { voiceLanguage: "en" })).not.toMatch(/\d/);
+  });
+
+  it.each(["Merci beaucoup, 3 fois", "5 minutos", "Kocham 5 kotów", "Bravo, 7 volte"])("puts no English in text that may not be: %s", (text) => {
+    expect(prepare(text)).toBe(text);
+  });
+
+  it("believes a voice over a line that is only marked English", () => {
+    expect(prepare("Mam 5 kotów", { textLanguage: "en", voiceLanguage: "pl" })).toBe("Mam 5 kotów");
+    expect(prepare("Tengo 5 años", { textLanguage: "en" })).toBe("Tengo 5 años");
+    expect(prepare("Bed 5", { textLanguage: "en" })).toBe("Bed five");
+  });
 
   it("decides the language by the request, then the text, then the voice", () => {
     expect(isEnglish("Room 5", { language: "de" })).toBe(false);
@@ -63,8 +78,8 @@ describe("prepareSpeech", () => {
   });
 
   it("puts the day first for a voice or language that does", () => {
-    expect(prepare("On 3/4/2025")).toMatch(/March fourth/);
-    expect(prepare("On 3/4/2025", { voiceAccent: "British" })).toMatch(/the third of April/);
+    expect(prepare("On 3/4/2025", { voiceLanguage: "en" })).toMatch(/March fourth/);
+    expect(prepare("On 3/4/2025", { voiceLanguage: "en", voiceAccent: "British" })).toMatch(/the third of April/);
     expect(prepare("On 3/4/2025", { language: "en-GB" })).toMatch(/the third of April/);
   });
 });
@@ -164,6 +179,11 @@ describe("every read goes through it", () => {
     }
     expect(spoken()).toEqual(["Room five.", "Room 5."]);
     expect((await say("loud")).statusCode).toBe(400);
+    // Their SDK sends "auto" for no preference: off in Settings stays off.
+    await app.inject({ method: "PATCH", url: "/api/settings", payload: { read_numbers: "off" } });
+    for (const mode of ["auto", "on"]) await say(mode);
+    await app.inject({ method: "PATCH", url: "/api/settings", payload: { read_numbers: "auto" } });
+    expect(spoken().slice(-2)).toEqual(["Room 5.", "Room five."]);
   });
 
   it("refuses an unknown mode", async () => {

@@ -21,7 +21,7 @@
  * otherwise. docs/API-ELEVENLABS.md lists which is which.
  */
 
-import { READ_NUMBERS } from "../speech/prepare.js";
+import { READ_NUMBERS, type ReadNumbers } from "../speech/prepare.js";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -440,6 +440,11 @@ export async function chooseSpeech(svc: MirliService, voiceId: string, modelId: 
   return choice;
 }
 
+/** "auto" is what their SDK sends for "no preference", so the setting decides:
+ *  someone who turned it off here keeps it off. */
+export const normalizationOf = (mode: ReadNumbers | null | undefined): ReadNumbers | null =>
+  mode === "on" || mode === "off" ? mode : null;
+
 function registerSpeech(app: FastifyInstance, svc: MirliService): void {
   const prepare = async (request: FastifyRequest, reply: FastifyReply, formats: Map<string, OutputFormat>) => {
     const body = speechSchema.parse(request.body ?? {});
@@ -454,7 +459,7 @@ function registerSpeech(app: FastifyInstance, svc: MirliService): void {
         ...languageOption(choice.model, body.language_code),
       },
       seed: foldSeed(body.seed),
-      readNumbers: body.apply_text_normalization,
+      readNumbers: normalizationOf(body.apply_text_normalization),
       keep: false,
       client: CLIENT,
     };
