@@ -42,6 +42,7 @@ const tracks: Messages["tracks"] = {
       "Buradaki bir istem birden fazla modelde üretildi. Aynı kelimeleri başka bir modelde dinlemek için istemin altından geçiş yapın.",
     comparedMany:
       "Buradaki istemlerden {count} tanesi birden fazla modelde üretildi. Aynı kelimeleri başka bir modelde dinlemek için istemin altından geçiş yapın.",
+    showMore: "{count} tane daha göster",
     none: "Bu koleksiyonda buna uyan bir örnek yok. Sayfadaki her istem bir başlangıç noktasıdır: bir kelimeyi değiştirin ve gerçekten ihtiyacınız olanı üretin.",
   },
 };

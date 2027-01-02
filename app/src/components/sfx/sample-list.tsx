@@ -21,6 +21,7 @@ import { TryPrompt } from "@/components/site/try-prompt";
 
 import { useMemo, useState } from "react";
 import { DownloadIcon, FlaskConicalIcon, SearchIcon } from "@/lib/icons";
+import { matchesWords, queryWords } from "@/lib/match-words";
 import sampleFacts from "virtual:sfx-sample-facts";
 
 import { Button } from "@/components/ui/button";
@@ -263,14 +264,14 @@ export function SampleList({
   const compared = samples.filter((s) => (s.compare?.length ?? 0) > 0).length;
   // The search box appears when a list is long enough that scanning stops
   // beating searching, and stays out of the way otherwise.
-  const needle = query.trim().toLowerCase();
+  const words = useMemo(() => queryWords(query), [query]);
   const shown = useMemo(
     () =>
       samples
         .map((s, i) => ({ s, i }))
-        .filter(({ s }) => !needle || `${s.title} ${s.prompt}`.toLowerCase().includes(needle))
+        .filter(({ s }) => matchesWords(`${s.title} ${s.prompt}`, words))
         .filter(({ s }) => !model || sampleTakes(s).some((t) => t.model === model)),
-    [samples, needle, model],
+    [samples, words, model],
   );
 
   return (
