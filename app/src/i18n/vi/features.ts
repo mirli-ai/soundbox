@@ -168,7 +168,7 @@ export default {
     questions: [
       {
         question: "Phiên bản hiện tại làm được gì?",
-        answer: "Bạn có thể tách bài hát và sắp xếp các stem trong studio. Điểm mới là bộ trộn ngay trên trang của bài hát.",
+        answer: "Nó tách bài hát và phát các stem cùng nhau, mỗi stem có nút tắt tiếng. Điểm mới là âm lượng, solo, lưu bản mix và tải zip.",
       },
       {
         question: "Tôi sẽ có bao nhiêu stem?",
@@ -180,6 +180,6 @@ export default {
         answer: "Hãy dùng bài của bạn, hoặc bài bạn được phép chỉnh sửa. Tách một bài hát không cho bạn quyền gì đối với nó.",
       },
     ],
-    links: { splitter: "Tách stem miễn phí trên trình duyệt", mastering: "Master một bài hát" },
+    links: { splitter: "Tách kênh giữa và hai bên miễn phí trên trình duyệt", mastering: "Master một bài hát" },
   },
 };

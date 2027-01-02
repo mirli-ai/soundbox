@@ -79,6 +79,7 @@ export function StemMixerPage() {
                   <Button
                     size="sm"
                     variant={muted ? "default" : "outline"}
+                    aria-label={`${t.demo.mute}, ${name}`}
                     aria-pressed={muted}
                     onClick={() => set(stem, { muted: !muted })}
                   >
@@ -87,6 +88,7 @@ export function StemMixerPage() {
                   <Button
                     size="sm"
                     variant={soloed ? "default" : "outline"}
+                    aria-label={`${t.demo.solo}, ${name}`}
                     aria-pressed={soloed}
                     onClick={() => set(stem, { soloed: !soloed })}
                   >

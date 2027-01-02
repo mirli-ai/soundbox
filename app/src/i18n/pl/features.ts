@@ -168,7 +168,7 @@ export default {
     questions: [
       {
         question: "Co mogę zrobić w obecnej wersji?",
-        answer: "Możesz rozdzielić utwór i ułożyć stemy w studiu. Nowością jest mikser na stronie samego utworu.",
+        answer: "Rozdziela utwór i odtwarza stemy razem, a każdy można wyciszyć. Nowe są głośność, solo, zapisywanie miksu i pobieranie pliku zip.",
       },
       {
         question: "Ile stemów dostanę?",
@@ -180,6 +180,6 @@ export default {
         answer: "Użyj własnego albo takiego, na który masz zgodę. Rozdzielenie utworu nie daje ci do niego żadnych praw.",
       },
     ],
-    links: { splitter: "Darmowy rozdzielacz stemów w przeglądarce", mastering: "Zrób mastering utworu" },
+    links: { splitter: "Darmowy podział na środek i boki w przeglądarce", mastering: "Zrób mastering utworu" },
   },
 };

@@ -168,7 +168,7 @@ export default {
     questions: [
       {
         question: "¿Qué puedo hacer con la versión actual?",
-        answer: "Puedes separar una canción y colocar las pistas en el estudio. Lo nuevo es el mezclador en la página de la canción.",
+        answer: "Separa una canción y reproduce las pistas juntas, con un botón para silenciar cada una. Lo nuevo es el volumen, el solo, guardar la mezcla y descargar el zip.",
       },
       {
         question: "¿Cuántas pistas obtendré?",
@@ -180,6 +180,6 @@ export default {
         answer: "Usa una tuya o una con la que tengas permiso para trabajar. Separar una canción no te da ningún derecho sobre ella.",
       },
     ],
-    links: { splitter: "Separador de stems gratis en tu navegador", mastering: "Masteriza una canción" },
+    links: { splitter: "Separador de centro y lados gratis en tu navegador", mastering: "Masteriza una canción" },
   },
 };

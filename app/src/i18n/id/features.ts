@@ -168,7 +168,7 @@ export default {
     questions: [
       {
         question: "Apa yang bisa dilakukan di versi sekarang?",
-        answer: "Anda bisa memisahkan lagu dan menyusun stem-nya di studio. Yang baru adalah mixer di halaman lagu itu sendiri.",
+        answer: "Versi ini memisahkan lagu dan memutar semua stem bersamaan, dan masing-masing bisa dibisukan. Yang baru adalah volume, solo, menyimpan mix, dan unduhan zip.",
       },
       {
         question: "Berapa stem yang saya dapat?",
@@ -180,6 +180,6 @@ export default {
         answer: "Pakai lagu Anda sendiri, atau lagu yang Anda punya izin untuk mengolahnya. Memisahkan lagu tidak memberi Anda hak apa pun atasnya.",
       },
     ],
-    links: { splitter: "Pemisah stem gratis di browser", mastering: "Master lagu" },
+    links: { splitter: "Pemisah tengah dan samping gratis di browser", mastering: "Master lagu" },
   },
 };

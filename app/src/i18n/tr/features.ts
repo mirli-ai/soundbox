@@ -168,7 +168,7 @@ export default {
     questions: [
       {
         question: "Şu anki sürümde neler yapabilirim?",
-        answer: "Bir şarkıyı ayırıp stemleri stüdyoda düzenleyebilirsiniz. Yeni olan, şarkının kendi sayfasındaki mikser.",
+        answer: "Bir şarkıyı ayırır ve stemleri birlikte çalar, her biri susturulabilir. Yeni olanlar ses düzeyi, solo, miksi kaydetme ve zip indirme.",
       },
       {
         question: "Kaç stem alırım?",
@@ -180,6 +180,6 @@ export default {
         answer: "Kendi şarkınızı ya da üzerinde çalışma izniniz olan birini kullanın. Bir şarkıyı ayırmak size onun üzerinde hak vermez.",
       },
     ],
-    links: { splitter: "Tarayıcıda ücretsiz stem ayırıcı", mastering: "Şarkı masterlayın" },
+    links: { splitter: "Tarayıcıda ücretsiz orta ve yan ayırıcı", mastering: "Şarkı masterlayın" },
   },
 };

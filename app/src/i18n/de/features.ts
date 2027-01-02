@@ -168,7 +168,7 @@ export default {
     questions: [
       {
         question: "Was geht schon mit der aktuellen Version?",
-        answer: "Du kannst einen Song zerlegen und die Stems im Studio anordnen. Neu ist der Mixer auf der Seite des Songs.",
+        answer: "Sie zerlegt einen Song und spielt die Stems zusammen ab, jeder lässt sich stumm schalten. Neu sind Lautstärke, Solo, das Speichern des Mixes und der Zip-Download.",
       },
       {
         question: "Wie viele Stems bekomme ich?",
@@ -180,6 +180,6 @@ export default {
         answer: "Nimm deinen eigenen oder einen, für den du eine Erlaubnis hast. Durch das Zerlegen bekommst du keine Rechte an einem Song.",
       },
     ],
-    links: { splitter: "Kostenloser Stem-Splitter im Browser", mastering: "Song mastern" },
+    links: { splitter: "Kostenloser Mitte-Seiten-Splitter im Browser", mastering: "Song mastern" },
   },
 };

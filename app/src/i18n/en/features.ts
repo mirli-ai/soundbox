@@ -174,7 +174,7 @@ export default {
     questions: [
       {
         question: "What can I do with the current version?",
-        answer: "You can split a song and arrange the stems in the studio. The mixer on the song's own page is what's new.",
+        answer: "It splits a song and plays the stems together, with a mute for each. New here are volume, solo, saving the mix and the zip download.",
       },
       {
         question: "How many stems will I get?",
@@ -186,6 +186,6 @@ export default {
         answer: "Use your own, or one you have permission to work on. Splitting a song doesn't give you any rights to it.",
       },
     ],
-    links: { splitter: "Free stem splitter in your browser", mastering: "Master a song" },
+    links: { splitter: "Free centre and side splitter in your browser", mastering: "Master a song" },
   },
 };

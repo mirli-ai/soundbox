@@ -168,7 +168,7 @@ export default {
     questions: [
       {
         question: "O que dá para fazer na versão atual?",
-        answer: "Você pode separar uma música e organizar os stems no estúdio. A novidade é o mixer na página da própria música.",
+        answer: "Ela separa uma música e toca os stems juntos, com um botão de mudo para cada um. As novidades são volume, solo, salvar a mix e baixar o zip.",
       },
       {
         question: "Quantos stems eu recebo?",
@@ -180,6 +180,6 @@ export default {
         answer: "Use uma sua ou uma que você tenha permissão para trabalhar. Separar uma música não dá nenhum direito sobre ela.",
       },
     ],
-    links: { splitter: "Separador de stems grátis no navegador", mastering: "Masterizar uma música" },
+    links: { splitter: "Separador de centro e lados grátis no navegador", mastering: "Masterizar uma música" },
   },
 };

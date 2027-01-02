@@ -168,7 +168,7 @@ export default {
     questions: [
       {
         question: "Que peut-on faire avec la version actuelle ?",
-        answer: "Vous pouvez séparer un morceau et placer les stems dans le studio. La nouveauté, c'est le mixeur sur la page du morceau.",
+        answer: "Elle sépare un morceau et lit les stems ensemble, avec un bouton pour couper chacun. Les nouveautés : le volume, le solo, l'enregistrement du mix et le téléchargement du zip.",
       },
       {
         question: "Combien de stems vais-je obtenir ?",
@@ -180,6 +180,6 @@ export default {
         answer: "Prenez un morceau à vous, ou un morceau que vous avez le droit de retravailler. Séparer un morceau ne vous donne aucun droit dessus.",
       },
     ],
-    links: { splitter: "Séparateur de stems gratuit dans le navigateur", mastering: "Masteriser un morceau" },
+    links: { splitter: "Séparateur centre et côtés gratuit dans le navigateur", mastering: "Masteriser un morceau" },
   },
 };

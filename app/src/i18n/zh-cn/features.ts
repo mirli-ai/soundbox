@@ -168,7 +168,7 @@ export default {
     questions: [
       {
         question: "现在的版本能做什么？",
-        answer: "你可以拆分歌曲，并在工作室里编排分轨。新增的是歌曲页面上的混音器。",
+        answer: "它可以拆分歌曲，并同时播放各条分轨，每条都能静音。新增的是音量、独奏、保存混音和下载 zip。",
       },
       {
         question: "会得到几条分轨？",
@@ -180,6 +180,6 @@ export default {
         answer: "请使用你自己的歌，或你获准处理的歌。拆分一首歌不会让你获得它的任何权利。",
       },
     ],
-    links: { splitter: "浏览器里的免费分轨工具", mastering: "给歌曲做母带" },
+    links: { splitter: "浏览器里的免费中置与两侧分离工具", mastering: "给歌曲做母带" },
   },
 };
