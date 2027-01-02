@@ -8,6 +8,7 @@
  * page fresh, so the new language's strings and `<html lang>` come with it.
  */
 
+import type { MouseEvent } from "react";
 import { useLocation } from "react-router-dom";
 
 import { assetUrl, pagePath } from "@/lib/asset-url";
@@ -29,6 +30,19 @@ export function useLanguageHref(): (target: Locale) => string {
     return assetUrl(pagePath(to));
   };
 }
+
+/** Takes the page's search along to the other language. */
+function addSearch(event: MouseEvent<HTMLAnchorElement>) {
+  const { path } = splitLocale(new URL(event.currentTarget.href).pathname.replace(assetUrl("/"), "/"));
+  if (path !== "/") event.currentTarget.search = window.location.search;
+}
+
+/**
+ * For a link to another language. The search is read when the link is used, as
+ * a search box writes its text to the address without telling the router. A
+ * middle click and the browser's own menu count too.
+ */
+export const keepSearch = { onClick: addSearch, onAuxClick: addSearch, onContextMenu: addSearch };
 
 export function LanguageLinks({
   className,
@@ -52,7 +66,11 @@ export function LanguageLinks({
               hrefLang={l.tag}
               lang={l.tag}
               aria-current={active ? "true" : undefined}
-              onClick={onPick}
+              {...keepSearch}
+              onClick={(event) => {
+                addSearch(event);
+                onPick?.();
+              }}
               className={cn(
                 "hover:text-foreground focus-visible:ring-ring rounded focus-visible:ring-2 focus-visible:outline-none",
                 active && "text-foreground font-medium",
