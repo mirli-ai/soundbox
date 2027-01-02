@@ -233,7 +233,8 @@ export function MarkerRow({
         <Button
           variant="ghost"
           size="icon-sm"
-          className="size-4"
+          // Its touch area stops short of Find a tempo's.
+          className="size-4 pointer-coarse:after:-left-0.5!"
           aria-label={t.add}
           disabled={readOnly}
           onClick={() => onAdd(null)}

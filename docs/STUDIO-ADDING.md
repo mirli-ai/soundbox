@@ -42,6 +42,20 @@ A region can be from half a second to the longest sound the model makes.
 The sound goes on the selected clip's track if that stretch is free, and onto a new track if not. Below the list,
 **Import** adds a file from your computer, **Generate** opens the **Prompt** panel, and **Voice line** writes a line.
 
+## Fit music to a scene
+
+1. Hold <kbd>Shift</kbd> and drag along the ruler to mark the scene.
+2. In the **Prompt** panel, select **Music**, choose a model and describe the music.
+3. Turn on **Fit to marked region**.
+4. Click **Generate & insert**.
+
+The music starts where the region starts, and its ending lands on the region's end. To keep the first beat on the
+start, name a tempo in the prompt, such as *100 BPM*. At a slow tempo the ending comes first.
+Up to 7 seconds come off the front of the music, so a quiet intro can be lost.
+
+A region can be as long as the longest music the model makes at once: 60 seconds with ACE-Step. Close to that, the music
+can end in a few seconds of silence.
+
 ## Drag in a sound from your library
 
 1. In the **Panels** menu, select **Library**.

@@ -45,6 +45,7 @@ import { ApiError,
 } from "@/lib/api";
 import { usePrefillStore } from "@/lib/generate-store";
 import { composerBlocker } from "@/lib/composer-blocker";
+import { type Fit, type RegionFit, fitLength } from "@/lib/fit-region";
 import { focusPrompt } from "@/lib/focus-prompt";
 import { canLoop } from "@/lib/loops";
 import { isNotReady, notReadyReason } from "@/lib/model-ready";
@@ -242,6 +243,8 @@ export interface GenerateSessionOptions {
    *  elsewhere, counts as none: with no speech model installed, the Speech page
    *  would otherwise make a sound effect out of the words. */
   kind?: Model["category"];
+  /** A region the next sound may be made to fit, which Loop doesn't apply to. */
+  fit?: RegionFit;
 }
 
 /** The first submission of a thread that has no session yet, while it finds
@@ -254,7 +257,7 @@ let openingSession: Promise<string | null> | null = null;
  *  mounted with its hotkey on, same as Ctrl+Enter would be. */
 export const GENERATE_EVENT = "soundbox:generate";
 
-export function useGenerateSession({ hotkey = true, kind }: GenerateSessionOptions = {}) {
+export function useGenerateSession({ hotkey = true, kind, fit: regionFit }: GenerateSessionOptions = {}) {
   const qc = useQueryClient();
   const { data: allModels, isLoading: modelsLoading } = useModels();
   // "gen" and "tts" belong in this composer, because both are driven by text
@@ -393,6 +396,7 @@ export function useGenerateSession({ hotkey = true, kind }: GenerateSessionOptio
 
   // The server refuses an extend that wouldn't add anything, and a model
   // that can't run the edit at all — fail here, with the reason, instead.
+  const fitting = fitLength(settings, model, regionFit) !== null;
   const composerError = useMemo(
     () =>
       composerBlocker({
@@ -402,13 +406,14 @@ export function useGenerateSession({ hotkey = true, kind }: GenerateSessionOptio
         modelsLoading,
         edit: settings.edit,
         duration: settings.duration,
-        loop: settings.loop && canLoop(settings, model),
+        loop: settings.loop && canLoop(settings, model) && !fitting,
         sourceDurationS: settings.sourceSound?.duration_s ?? null,
       }),
     [
       settings,
       model,
       modelsLoading,
+      fitting,
     ],
   );
 
@@ -492,8 +497,8 @@ export function useGenerateSession({ hotkey = true, kind }: GenerateSessionOptio
    * inputs of is not reproducible.
    */
   const submitWith = useCallback(
-    /** `fitS` renders a sound of exactly that length, whatever Duration says. */
-    (overrides?: Partial<ComposerSettings>, options?: { insert?: TurnInsert; fitS?: number }) => {
+    /** `fit` renders a sound of exactly that length, whatever Duration says. */
+    (overrides?: Partial<ComposerSettings>, options?: { insert?: TurnInsert; fit?: Fit }) => {
       const current = useSessionStore.getState().settings;
       const settings = overrides ? { ...current, ...overrides } : current;
       // No longer gated on `running`: several turns can be in flight at
@@ -524,7 +529,8 @@ export function useGenerateSession({ hotkey = true, kind }: GenerateSessionOptio
         : null;
       const build = (sid: string | null): GenerateRequest => {
         const plain = buildRequest(settings, model, sid, projectId);
-        return options?.fitS ? { ...plain, duration_s: options.fitS, fit: "start", loop: false } : plain;
+        const fit = options?.fit;
+        return fit ? { ...plain, duration_s: fit.seconds, fit: fit.kind, loop: false } : plain;
       };
       const req = speakReq ? speakTurnRequest(speakReq) : build(sessionId);
 
@@ -732,7 +738,7 @@ export function useGenerateSession({ hotkey = true, kind }: GenerateSessionOptio
       });
       focusPrompt();
     },
-    [setSettings],
+    [setSettings, models],
   );
 
   const removeTurn = useSessionStore((s) => s.removeTurn);
@@ -752,7 +758,7 @@ export function useGenerateSession({ hotkey = true, kind }: GenerateSessionOptio
       const { fit, duration_s } = turn.request;
       // `placed` is the failed turn's: this one has yet to land.
       const insert = turn.insert && { ...turn.insert, placed: false };
-      submitWith(undefined, fit ? { insert, fitS: duration_s } : undefined);
+      submitWith(undefined, fit ? { insert, fit: { kind: fit, seconds: duration_s } } : undefined);
     },
     [reuseTurn, removeTurn, submitWith],
   );

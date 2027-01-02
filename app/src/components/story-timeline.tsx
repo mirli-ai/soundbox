@@ -1027,6 +1027,8 @@ export function StoryTimeline({
   useEffect(() => {
     regionRef.current?.(loop !== null && loop.end - loop.start >= MIN_CLIP_S ? loop : null);
   }, [loop]);
+  // The region goes with the panel.
+  useEffect(() => () => regionRef.current?.(null), []);
 
   /**
    * Everything a dragged clip can line up against, except itself.

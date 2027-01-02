@@ -59,6 +59,8 @@ import { BlockerNote } from "@/components/blocker-note";
 import type { ComposerBlocker } from "@/lib/composer-blocker";
 import type { Model, Project } from "@/lib/api";
 import { formatDuration } from "@/lib/format";
+import { FitRegionSwitch } from "@/components/fit-region-switch";
+import { type RegionFit, fitLength } from "@/lib/fit-region";
 import { MAX_EXTEND_TOTAL_S, preferredModel } from "@/lib/session-store";
 import type { ComposerSettings } from "@/lib/session-store";
 import { appIntl, useText } from "@/i18n/app";
@@ -169,6 +171,8 @@ export interface MusicRequestFormProps {
    *  "generate and do something other than just save to the library" with
    *  its result. */
   submitLabel?: string;
+  /** Offer to make the music fit a region marked on the timeline. */
+  fit?: RegionFit;
   /** Whether a stem-separation model is installed, which is what makes
    *  "split this into tracks" offerable at all. False hides the block rather
    *  than showing a switch that would fail on submit. */
@@ -199,6 +203,7 @@ export function MusicRequestForm({
   projectId,
   onChangeProject,
   submitLabel,
+  fit,
   canSeparate = false,
 }: MusicRequestFormProps) {
   const t = useText(createText).music;
@@ -273,6 +278,8 @@ export function MusicRequestForm({
   // Extending has to add something: the slider's floor is the source's own
   // length (the server refuses anything at or below it).
   const durationMin = edit === "extend" && source ? Math.min(Math.ceil(source.duration_s) + 1, durationMax) : 1;
+  /** The region's length, when the music is made to fit it. */
+  const fitS = fitLength(settings, model, fit);
   const [advancedOpen, setAdvancedOpen] = useState(false);
 
   return (
@@ -623,7 +630,7 @@ export function MusicRequestForm({
           <div className="flex items-baseline justify-between">
             <Label id="duration-label">{edit === "extend" ? t.extendTo : t.length}</Label>
             <span className="text-muted-foreground font-(family-name:--font-log) text-xs tabular-nums">
-              {settings.duration.toFixed(1)}s
+              {(fitS ?? settings.duration).toFixed(1)}s
             </span>
           </div>
           <Slider
@@ -633,9 +640,11 @@ export function MusicRequestForm({
             min={durationMin}
             max={durationMax}
             step={0.5}
-            value={[Math.min(Math.max(settings.duration, durationMin), durationMax)]}
+            disabled={fitS !== null}
+            value={[Math.min(Math.max(fitS ?? settings.duration, durationMin), durationMax)]}
             onValueChange={([v]) => patch({ duration: v })}
           />
+          {fit && <FitRegionSwitch fit={fit} settings={settings} model={model} />}
         </div>
       )}
 

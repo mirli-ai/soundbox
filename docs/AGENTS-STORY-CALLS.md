@@ -79,6 +79,8 @@ out.
    For music under a voice, call `mirli.mix_track` on the music's lane with `duck: {}`.
 5. Call `mirli.export_video`. It returns the path of the finished file.
 
+For music that ends with a scene, call `mirli.generate` with `fit: "end"` and the scene's length as `duration_s`.
+
 ## Edit the studio the user has open
 
 1. Call `mirli.studio_context`, and use only the lane numbers, clip ids and voice ids it returns.

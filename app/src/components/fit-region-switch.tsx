@@ -6,7 +6,7 @@ import { fmt } from "@/i18n/format";
 import { useText } from "@/i18n/app";
 import { createText } from "@/i18n/en/app/create";
 import type { Model } from "@/lib/api";
-import { canFit, fits, longestFit, type RegionFit } from "@/lib/fit-region";
+import { canFit, FIT_MIN_S, fits, longestFit, type RegionFit, spanLength } from "@/lib/fit-region";
 import { formatDuration } from "@/lib/format";
 import type { ComposerSettings } from "@/lib/session-store";
 
@@ -21,15 +21,18 @@ export function FitRegionSwitch({ fit, settings, model }: {
   const { region } = fit;
   if (!region || !fits(settings, model)) return null;
   const longest = longestFit(model);
+  const length = spanLength(region);
   const possible = canFit(settings, model, region);
   return (
     <div className="flex items-center justify-between gap-3">
       <Label htmlFor={id} className="flex min-w-0 flex-col items-start gap-0.5">
         {t.fitRegion}
         <span className="text-muted-foreground text-xs font-normal tabular-nums">
-          {region.end - region.start > longest
+          {length > longest
             ? fmt(t.fitLongest, { length: formatDuration(longest) })
-            : `${formatDuration(region.start)} – ${formatDuration(region.end)}`}
+            : length < FIT_MIN_S
+              ? fmt(t.fitShortest, { seconds: FIT_MIN_S })
+              : `${formatDuration(region.start)} – ${formatDuration(region.end)}`}
         </span>
       </Label>
       <Switch id={id} checked={possible && fit.on} disabled={!possible} onCheckedChange={fit.onChange} />
