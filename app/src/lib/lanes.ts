@@ -81,6 +81,15 @@ export function lanesFor(
   return Array.from({ length: max - min + 1 }, (_, i) => min + i);
 }
 
+/** How long a clip is. A line that has been written but not yet spoken still
+ *  needs a width, or the timeline rearranges itself the moment audio lands.
+ *  Speech runs about 0.4s/word; close enough to hold a place. */
+export function estimateDuration(clip: { text: string; duration_s?: number | null }): number {
+  if (clip.duration_s) return clip.duration_s;
+  const words = clip.text.trim().split(/\s+/).filter(Boolean).length;
+  return Math.max(0.8, words * 0.4);
+}
+
 /** Whether anything already occupies `[startS, startS + lengthS)` on a lane. */
 export function laneIsFree(
   clips: { track_index: number; start_s: number; duration_s?: number | null }[],

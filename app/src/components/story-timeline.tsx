@@ -74,7 +74,7 @@ import { cn } from "@/lib/utils";
 import { createLaneChain } from "@/lib/device-chain";
 import { currentSoundDrag, getSoundDrag, isSoundDrag } from "@/lib/dnd";
 import { ClipPicker } from "@/components/clip-picker";
-import { laneColor, laneIsFree, lanesFor, nextFreeTrack } from "@/lib/lanes";
+import { estimateDuration, laneColor, laneIsFree, lanesFor, nextFreeTrack } from "@/lib/lanes";
 import { computeFades, fadeCurve } from "@/lib/fades";
 import { chainShapeChanged } from "@/lib/devices";
 import type { LaneChain } from "@/lib/device-chain";
@@ -145,15 +145,6 @@ function laneGain(tracks: StoryTrack[], lane: number): number {
   const audible = soloing ? (track?.soloed ?? false) : !(track?.muted ?? false);
   if (!audible) return 0;
   return 10 ** ((track?.gain_db ?? 0) / 20);
-}
-
-/** A line that has been written but not yet spoken still needs a width, or the
- *  timeline rearranges itself the moment audio lands. Speech runs about
- *  0.4s/word; close enough to hold a place. */
-function estimateDuration(segment: StorySegment): number {
-  if (segment.duration_s) return segment.duration_s;
-  const words = segment.text.trim().split(/\s+/).filter(Boolean).length;
-  return Math.max(0.8, words * 0.4);
 }
 
 /** Ruler tick spacing that keeps labels ~80px apart at any zoom, chosen from
@@ -2100,7 +2091,9 @@ export function StoryTimeline({
             const lane = selected?.track_index ?? 0;
             // A line nobody has read yet takes the room it will need.
             const taken = segments.map((s) => ({ ...s, duration_s: s.duration_s ?? estimateDuration(s) }));
-            const free = laneIsFree(taken, lane, playhead, Math.max(sound.duration_s, 0.05));
+            const free =
+              !tracks.some((t) => t.track_index === lane && t.muted) &&
+              laneIsFree(taken, lane, playhead, Math.max(sound.duration_s, 0.05));
             onInsertSound(sound.id, {
               start_s: round3(playhead),
               track_index: free ? lane : nextFreeTrack(segments, tracks),
