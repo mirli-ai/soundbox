@@ -26,6 +26,8 @@ The model needed more video memory than your graphics card had free. This is not
 3. Click **Retry** on the card.
 4. If it fails again, click **Pick a smaller model** and install one that fits. On the **Models** page,
    **Fits my GPU** shows only those.
+5. To keep the model, click **Use the processor** and set **Compute device** to **CPU**. It is slower, and uses your
+   computer's memory instead.
 
 ## A generation fails
 
@@ -36,6 +38,7 @@ The model needed more video memory than your graphics card had free. This is not
 | **Windows could not map the model into memory** | Let Windows manage the paging file size in its virtual memory settings, then try again. |
 | **The model file could not be read** | Open the model's details on the **Models** page, click **Delete weights**, then download it again. |
 | **audio.cpp did not finish in time** | Make a shorter sound, use fewer steps, or use a lighter model. Without a graphics card, long sounds can take many minutes. |
+| **audio.cpp stopped before it finished** | Click **Retry**. If it happens again, make a shorter sound or use a smaller model: running out of memory can look like this. |
 | **audio.cpp ran but produced nothing** | Open **Details** on the card. Its last lines usually name the cause, such as a prompt the model cannot take. |
 | **The audio.cpp runtime is missing or cannot start** | Install the engine as in [A model does not download](#a-model-does-not-download). |
 | **Windows blocked the audio.cpp runtime** | See [Smart App Control blocks audio.cpp](#smart-app-control-blocks-audiocpp). |

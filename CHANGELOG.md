@@ -37,6 +37,7 @@ to follow [Semantic Versioning](https://semver.org/).
 - **Word timings for speech.** Send `word_timings: true` with a read, over the API or MCP, to learn when each word is said. ElevenLabs' `with-timestamps` works too. Needs the new **Qwen3 Forced Aligner** model (1.1 GB, Apache 2.0). See [Word timings](docs/API-SPEECH.md#word-timings).
 - **Speak text while it is being written.** `GET /api/speak/socket` is a WebSocket that takes text a few words at a time, reads each sentence as soon as it is complete, and stops when you cancel. See [Stream text into speech](docs/API-SPEECH.md#stream-text-into-speech).
 - Apps that use ElevenLabs' `stream-input` WebSocket, including the Python SDK's `convert_realtime`, can use Mirli. See [ElevenLabs-compatible endpoints](docs/API-ELEVENLABS.md#stream-text-into-speech).
+- `fit: "start"` in `POST /api/generate` and `mirli.generate`: a sound of exactly the length you ask for, beginning on its first sound.
 - An empty studio timeline offers **Add a sound** and **Add a video**.
 - A new marker's name is ready to type. Adding one where there already is one renames it instead.
 - Describe a sound effect in the studio: the **Prompt** panel has **Music** and **SFX**, each with its own form and models.
@@ -55,7 +56,7 @@ to follow [Semantic Versioning](https://semver.org/).
 - The website has a page for exporting sounds to Godot, Unity, Unreal, the web and mobile, with packs to download. The speech API page shows how to point an app written for ElevenLabs at Mirli.
 - Studio stories export captions of their spoken lines as SRT or VTT, with speaker names on or off. `mirli.export_story` takes `captions` too.
 - Download models where huggingface.co is blocked: set **Download mirror** in Settings, or `HF_ENDPOINT`. Files from a mirror are checked against checksums that ship with Mirli, and your Hugging Face token is never sent to one.
-- The create panel, the assistant chat, Voice Lab, Agents, audiobooks, Listen, Calls, the Console and the Studio's script, MIDI, effects, history and video panels are in Simplified Chinese too. **Settings > Interface** says when a language is only partly translated.
+- The create panel, the assistant chat, Voice Lab, Agents, audiobooks, Listen, Calls, the Console and the Studio's script, MIDI, timeline, effects, history and video panels are in Simplified Chinese too. **Settings > Interface** says when a language is only partly translated.
 - Pasted Chinese scripts split at 。！？, keep to the length limit, and give lines like 小红：你好。 to their speaker.
 - Mix a split track's stems on its own page: volume, mute and solo for each stem as it plays, **Save this mix**, and **Download stems** as a zip. **Open stems in Studio** carries the balance across. New stems keep the level they had in the track instead of each being evened to the same loudness.
 - Repair a clipped or clicky sound without generating it again. The Library shows **Repair** next to the quality label, and it is available as the `declip`, `declick` and `repair` edits and the `mirli.repair_sound` MCP tool.
@@ -105,11 +106,14 @@ to follow [Semantic Versioning](https://semver.org/).
 - Vevo2 is no longer picked to read text with no voice chosen. It needs a voice recording to copy.
 - On the website, going back from a sound's page keeps your search, and searching the sound library for "shot" no longer lists every one-shot group.
 - Cancelling a read before it starts no longer leaves an empty session in the library.
+- **Settings > Performance > Compute device** works. Models ran on the graphics card whatever you chose. If you set it to CPU before, it now applies. When the graphics card runs out of memory, the card offers **Use the processor**.
 - Speech to text from ElevenLabs' Python SDK no longer fails with `entity_detection is not supported`.
 - New sounds no longer land on a muted track in the studio.
 - Searching the website's sound effects lists matching sounds first, and a collection only when its name fits the search. Sounds named for what you searched come first, so "doors" opens with doors, not a stairwell. "Boxes" and "knives" find a box and a knife.
 - When the prompt assistant can't be reached, takes too long, refuses the request or returns an error, the message says so instead of blaming Hugging Face.
 - In Mirli Web, the analytics notice is at the top of the page and no longer covers the **Load model** button.
+- A sound that takes more than five minutes to make no longer fails on a slow computer. The card used to blame Hugging Face. The limit is 30 minutes.
+- When a model runs out of memory, the card says whether it was the graphics card or the computer, for more models. Some showed only the engine's own error.
 - Access checks are applied consistently to every route.
 - An empty Music, SFX or Speech page points to the form beside it, with an example of its own. SFX used to send you to the Music Builder, and Music on a phone suggested a door slam.
 - Models show how much video memory they need, measured on a graphics card: ACE-Step 1.5 Turbo said 4 GB and needed over 9, VibeVoice said 3 GB and needs 4.8, and Kokoro said 600 MB and needs 1.7 GB. First-run setup no longer picks ACE-Step for a 6 GB card.

@@ -145,6 +145,12 @@ export function silence(audio: Audio, sampleRate: number): { share: number; peak
 
 /* -------------------------------------------------------------- verdict */
 
+/** Says so when most of a sound is silence. */
+export function silenceWarnings(audio: Audio, sampleRate: number): string[] {
+  const { share } = silence(audio, sampleRate);
+  return share >= 0.6 ? [`${Math.round(share * 100)}% silence`] : [];
+}
+
 /**
  * Judge one render.
  *

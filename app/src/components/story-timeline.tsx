@@ -67,12 +67,16 @@ import {
 import { DuckCurve, TrackDuckButton } from "@/components/track-duck";
 import { useDucking } from "@/hooks/use-ducking";
 import { DUCK_BLOCK_S, carriesSpeech } from "@/lib/duck";
+import { PHASE_LABEL } from "@/components/pending-sound-row";
+import { count, getText, useText } from "@/i18n/app";
+import { createText } from "@/i18n/en/app/create";
+import { sharedText } from "@/i18n/en/app/shared";
+import { timelineText } from "@/i18n/en/app/timeline";
+import { fmt } from "@/i18n/format";
 import { usePlayerStore } from "@/lib/player-store";
 import { useRecorder } from "@/hooks/use-recorder";
 import { VIDEO_ACCEPT } from "@/hooks/use-story-video";
 import { useToolOverflow } from "@/hooks/use-tool-overflow";
-import { useText } from "@/i18n/app";
-import { createText } from "@/i18n/en/app/create";
 import { toast } from "sonner";
 
 import { AUDIO_ACCEPT, stemOf, toWav } from "@/lib/audio-file";
@@ -639,6 +643,7 @@ export function StoryTimeline({
   canDuck = false,
   onRegionChange,
 }: StoryTimelineProps) {
+  const t = useText(timelineText);
   // The rows above the lanes. Everything that turns a pointer's height into a
   // lane has to allow for them.
   const words = useText(createText).clips;
@@ -718,7 +723,7 @@ export function StoryTimeline({
       await onImported(wav, stemOf(file.name), at);
     } catch (error) {
       toast.error(
-        error instanceof Error ? error.message : `${file.name} could not be imported`,
+        error instanceof Error ? error.message : fmt(getText(timelineText).importFailed, { file: file.name }),
       );
     } finally {
       setImporting(false);
@@ -878,9 +883,9 @@ export function StoryTimeline({
         const clips = segments.filter((s) => s.track_index === lane);
         const track = tracks.find((t) => t.track_index === lane) ?? null;
         if (clips.length === 0 || track?.duck) return [];
-        return [{ lane, name: track?.name ?? `Track ${lane}`, on: carriesSpeech(track, clips) }];
+        return [{ lane, name: track?.name ?? fmt(t.track.unnamed, { n: lane }), on: carriesSpeech(track, clips) }];
       }),
-    [lanes, segments, tracks],
+    [lanes, segments, tracks, t],
   );
 
   const totalDuration = useMemo(
@@ -1433,15 +1438,18 @@ export function StoryTimeline({
           if (!response.ok) throw new Error(`HTTP ${response.status}`);
           buffersRef.current.set(key, await loopSafeDecoder(ctx, segment.sound!).decodeAudioData(await response.arrayBuffer()));
         } catch {
-          unplayable.push(segment.sound!.name || segment.speaker || "a clip");
+          unplayable.push(segment.sound!.name || segment.speaker || "");
         }
       }),
     );
     if (unplayable.length > 0) {
+      const words = getText(timelineText);
       toast.error(
-        unplayable.length === 1
-          ? `Couldn't load ${unplayable[0]} — playing without it`
-          : `Couldn't load ${unplayable.length} clips — playing without them`,
+        unplayable.length > 1
+          ? count(words.couldNotLoadMany, unplayable.length)
+          : unplayable[0]
+            ? fmt(words.couldNotLoad, { name: unplayable[0] })
+            : words.couldNotLoadUnnamed,
       );
     }
     // Stopped (or the segments changed) while we were decoding.
@@ -2104,8 +2112,8 @@ export function StoryTimeline({
   const timeTicks = Array.from(
     { length: Math.ceil(width / pxPerSecond / gridS) + 1 },
     (_, i) => {
-      const t = i * gridS;
-      return { t, label: formatDuration(t), major: true };
+      const at = i * gridS;
+      return { t: at, label: formatDuration(at), major: true };
     },
   );
 
@@ -2154,8 +2162,8 @@ export function StoryTimeline({
     {
       id: "split",
       label: selected?.sound_id
-        ? "Split the selected clip at the playhead"
-        : "Select a generated clip to split it",
+        ? t.toolbar.split
+        : t.toolbar.splitUnavailable,
       icon: <ScissorsIcon />,
       active: splitArmed,
       disabled: !selected?.sound_id,
@@ -2175,7 +2183,7 @@ export function StoryTimeline({
       ? [
           {
             id: "marker" as const,
-            label: "Add a marker at the playhead (Shift+M)",
+            label: t.toolbar.addMarker,
             icon: <FlagIcon />,
             tour: "studio-marker",
             disabled: readOnly,
@@ -2185,14 +2193,14 @@ export function StoryTimeline({
       : []),
     {
       id: "duplicate",
-      label: "Duplicate the selected clip",
+      label: t.toolbar.duplicate,
       icon: <CopyIcon />,
       disabled: !selected,
       onClick: () => selected && onDuplicate([selected]),
     },
     {
       id: "mute",
-      label: selected?.muted ? "Unmute the selected clip" : "Mute the selected clip",
+      label: selected?.muted ? t.toolbar.unmute : t.toolbar.mute,
       icon: selected?.muted ? <VolumeXIcon /> : <Volume2Icon />,
       active: Boolean(selected?.muted),
       disabled: !selected,
@@ -2208,11 +2216,11 @@ export function StoryTimeline({
       label:
         loop !== null
           ? looping
-            ? "Stop looping"
-            : "Loop the marked region"
+            ? t.toolbar.stopLooping
+            : t.toolbar.loopRegion
           : selected
-            ? "Loop the selected clip. Shift-drag the ruler for any other span."
-            : "Select a clip to loop it, or shift-drag the ruler to mark a span",
+            ? t.toolbar.loopClip
+            : t.toolbar.loopUnavailable,
       icon: <RepeatIcon />,
       active: looping && loop !== null,
       disabled: loop === null && !selected,
@@ -2229,21 +2237,25 @@ export function StoryTimeline({
     },
     {
       id: "undo",
-      label: canUndo ? `Undo ${undoLabel ?? "the last edit"}` : "Nothing to undo",
+      label: !canUndo
+        ? t.toolbar.nothingToUndo
+        : undoLabel
+          ? fmt(t.toolbar.undo, { edit: undoLabel })
+          : t.toolbar.undoLast,
       icon: <Undo2Icon />,
       disabled: !canUndo,
       onClick: undo,
     },
     {
       id: "redo",
-      label: canRedo ? "Redo" : "Nothing to redo",
+      label: canRedo ? t.toolbar.redo : t.toolbar.nothingToRedo,
       icon: <Redo2Icon />,
       disabled: !canRedo,
       onClick: redo,
     },
     {
       id: "delete",
-      label: "Delete the selected clip",
+      label: t.toolbar.delete,
       icon: <Trash2Icon />,
       disabled: !selected,
       onClick: () => selected && onDelete([selected.id]),
@@ -2251,7 +2263,7 @@ export function StoryTimeline({
     {
       id: "zoom-out",
       zoom: true,
-      label: "Zoom out",
+      label: t.toolbar.zoomOut,
       icon: <ZoomOutIcon />,
       disabled: pxPerSecond <= MIN_PPS,
       onClick: () => zoom(1 / 1.5),
@@ -2259,7 +2271,7 @@ export function StoryTimeline({
     {
       id: "zoom-in",
       zoom: true,
-      label: "Zoom in",
+      label: t.toolbar.zoomIn,
       icon: <ZoomInIcon />,
       disabled: pxPerSecond >= MAX_PPS,
       onClick: () => zoom(1.5),
@@ -2281,7 +2293,7 @@ export function StoryTimeline({
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label={playing ? "Stop" : "Play"}
+          aria-label={playing ? t.toolbar.stop : t.toolbar.play}
           onClick={() => (playing ? stop() : void play())}
         >
           {playing ? <SquareIcon /> : <PlayIcon />}
@@ -2303,10 +2315,10 @@ export function StoryTimeline({
             recorder.error
               ? recorder.error
               : recorder.state === "recording"
-                ? `Stop recording (${formatDuration(recorder.seconds)})`
+                ? fmt(t.toolbar.stopRecording, { time: formatDuration(recorder.seconds) })
                 : saving
-                  ? "Saving the take…"
-                  : "Record onto a new track at the playhead"
+                  ? t.toolbar.savingTake
+                  : t.toolbar.record
           }
           icon={
             saving ? (
@@ -2326,7 +2338,7 @@ export function StoryTimeline({
         {importing && (
           <span className="text-muted-foreground flex items-center gap-1.5 text-xs">
             <Loader2Icon className="size-3 animate-spin" />
-            Importing…
+            {t.toolbar.importing}
           </span>
         )}
 
@@ -2399,7 +2411,7 @@ export function StoryTimeline({
           </DropdownMenu>
         )}
         <div className="ml-auto flex shrink-0 items-center gap-1">
-          {shown.size === tools.length && <span className="text-muted-foreground mr-1 text-xs">Zoom</span>}
+          {shown.size === tools.length && <span className="text-muted-foreground mr-1 text-xs">{t.toolbar.zoom}</span>}
           {tools.filter((tool) => shown.has(tool.id) && tool.zoom).map(({ id, ...tool }) => (
             <ToolButton key={id} {...tool} />
           ))}
@@ -2419,7 +2431,7 @@ export function StoryTimeline({
 
       {splitArmed && (
         <p className="text-muted-foreground border-border border-t px-3 py-1.5 text-xs">
-          Click a generated clip where you want it cut. Press Escape to cancel.
+          {t.toolbar.splitArmed}
         </p>
       )}
 
@@ -2461,7 +2473,7 @@ export function StoryTimeline({
               playhead; shift-drag marks a loop. */}
           <TimelineRuler
             stick="top"
-            ariaLabel="Bar ruler"
+            ariaLabel={t.toolbar.barRuler}
             ticks={barMarks(width / pxPerSecond, pxPerSecond)}
             loop={loop}
             looping={looping}
@@ -2778,14 +2790,14 @@ export function StoryTimeline({
             style={{ width: GUTTER }}
           >
             <PlusIcon className="size-3.5" />
-            Add track
+            {t.track.add}
           </button>
 
           </div>
 
           <TimelineRuler
             stick="bottom"
-            ariaLabel="Time ruler"
+            ariaLabel={t.toolbar.timeRuler}
             ticks={timeTicks}
             loop={loop}
             looping={looping}
@@ -3044,6 +3056,7 @@ function ClipMenu({
     toStory: number;
   } | null;
 }) {
+  const t = useText(timelineText).clipMenu;
   if (segment === null) return null;
   const length = segment.duration_s ?? estimateDuration(segment);
   const inside = playhead > segment.start_s && playhead < segment.start_s + length;
@@ -3070,7 +3083,7 @@ function ClipMenu({
           onClick={run(onRegenerate)}
         >
           <MicIcon className="size-3.5" />
-          {segment.sound_id ? "Regenerate" : "Read this line"}
+          {segment.sound_id ? t.regenerate : t.read}
         </MenuRow>
         {/* A MIDI take kept its notes, so it can go back into the roll —
             which is the reason to keep them. First after Regenerate because
@@ -3078,7 +3091,7 @@ function ClipMenu({
         {onEditNotes && segment.midi && (
           <MenuRow onClick={run(() => onEditNotes(segment))}>
             <MusicIcon className="size-3.5" />
-            Edit notes
+            {t.editNotes}
           </MenuRow>
         )}
         <MenuRow
@@ -3086,7 +3099,7 @@ function ClipMenu({
           onClick={run(() => onSplit(playhead - segment.start_s))}
         >
           <ScissorsIcon className="size-3.5" />
-          Split at playhead
+          {t.split}
         </MenuRow>
         {/* The other cut. "Split at playhead" divides the clip in time; this
             divides it into what it is made of, and both belong on the gesture
@@ -3094,12 +3107,12 @@ function ClipMenu({
         {onSeparate && canSeparate && (
           <MenuRow disabled={!segment.sound_id} onClick={run(() => onSeparate(segment))}>
             <LayersIcon className="size-3.5" />
-            Split into stems…
+            {t.stems}
           </MenuRow>
         )}
         <MenuRow onClick={run(() => onDuplicate(segment))}>
           <CopyIcon className="size-3.5" />
-          Duplicate
+          {t.duplicate}
         </MenuRow>
         {onEditSound && segment.sound && (canExtend || canCover) && (
           <>
@@ -3107,13 +3120,13 @@ function ClipMenu({
             {canExtend && (
               <MenuRow onClick={run(() => onEditSound("extend", segment.sound!))}>
                 <ExpandIcon className="size-3.5" />
-                Extend this track
+                {t.extend}
               </MenuRow>
             )}
             {canCover && (
               <MenuRow onClick={run(() => onEditSound("cover", segment.sound!))}>
                 <RepeatIcon className="size-3.5" />
-                Cover in a new style
+                {t.cover}
               </MenuRow>
             )}
           </>
@@ -3129,18 +3142,21 @@ function ClipMenu({
           >
             <PaintbrushIcon className="size-3.5" />
             {repaintWindow && repaintWindow.toStory - repaintWindow.fromStory < (segment.duration_s ?? estimateDuration(segment)) - 0.05
-              ? `Repaint ${formatDuration(repaintWindow.fromStory)}–${formatDuration(repaintWindow.toStory)}`
-              : "Repaint this clip"}
+              ? fmt(t.repaintSpan, {
+                  from: formatDuration(repaintWindow.fromStory),
+                  to: formatDuration(repaintWindow.toStory),
+                })
+              : t.repaint}
           </MenuRow>
         )}
         <MenuRow onClick={run(() => onToggleMute(segment))}>
           {segment.muted ? <Volume2Icon className="size-3.5" /> : <VolumeXIcon className="size-3.5" />}
-          {segment.muted ? "Unmute" : "Mute"}
+          {segment.muted ? t.unmute : t.mute}
         </MenuRow>
         <div className="bg-border my-1 h-px" />
         <MenuRow destructive onClick={run(onDelete)}>
           <Trash2Icon className="size-3.5" />
-          Delete
+          {t.delete}
         </MenuRow>
       </div>
     </>
@@ -3258,6 +3274,7 @@ function LaneMenu({
   onPasteHere: () => void;
   onAddTrack: () => void;
 }) {
+  const t = useText(timelineText).laneMenu;
   const run = (fn: () => void) => () => {
     fn();
     onClose();
@@ -3275,13 +3292,13 @@ function LaneMenu({
         style={{ left: Math.max(8, at.x), top: Math.max(8, at.y) }}
       >
         <p className="text-muted-foreground px-2 py-1 font-(family-name:--font-log) text-[11px] tabular-nums">
-          {formatDuration(at.startS)} · track {at.track}
+          {fmt(t.place, { time: formatDuration(at.startS), track: at.track })}
         </p>
         <div className="bg-border my-1 h-px" />
 
         <MenuRow onClick={run(onVoiceLine)}>
           <MicIcon className="size-3.5" />
-          Create voice line
+          {t.voiceLine}
         </MenuRow>
         {/* Recording does not land here: a take goes onto a lane of its own at
             the playhead, because new audio on top of old audio is never what
@@ -3289,19 +3306,19 @@ function LaneMenu({
             for it. */}
         <MenuRow disabled={recording} onClick={run(onRecord)}>
           <CircleIcon className="size-3.5" />
-          {recording ? "Recording…" : "New recording"}
+          {recording ? t.recording : t.record}
         </MenuRow>
         <MenuRow onClick={run(onNewPrompt)}>
           <PlusIcon className="size-3.5" />
-          New prompt
+          {t.prompt}
         </MenuRow>
         <MenuRow onClick={run(onInsertSample)}>
           <CopyIcon className="size-3.5" />
-          Insert sample
+          {t.insert}
         </MenuRow>
         <MenuRow onClick={run(onImport)}>
           <UploadIcon className="size-3.5" />
-          Import from computer…
+          {t.import}
         </MenuRow>
 
         <div className="bg-border my-1 h-px" />
@@ -3309,16 +3326,16 @@ function LaneMenu({
         <MenuRow disabled={splittableCount === 0} onClick={run(onSplitAll)}>
           <ScissorsIcon className="size-3.5" />
           {splittableCount > 0
-            ? `Split all at playhead (${splittableCount})`
-            : "Split all at playhead"}
+            ? fmt(t.splitAllCount, { n: splittableCount })
+            : t.splitAll}
         </MenuRow>
         <MenuRow disabled={!canPaste} onClick={run(onPasteHere)}>
           <CopyIcon className="size-3.5" />
-          Paste here
+          {t.paste}
         </MenuRow>
         <MenuRow onClick={run(onAddTrack)}>
           <PlusIcon className="size-3.5" />
-          Add track
+          {t.addTrack}
         </MenuRow>
       </div>
     </>
@@ -3340,6 +3357,8 @@ function InsertPopover({
   onClose: () => void;
   onAdd: (text: string) => void;
 }) {
+  const t = useText(timelineText).laneMenu;
+  const shared = useText(sharedText);
   const [text, setText] = useState("");
 
   return (
@@ -3359,9 +3378,9 @@ function InsertPopover({
       >
         <div className="mb-2 flex items-center justify-between">
           <span className="text-muted-foreground font-(family-name:--font-log) text-[11px] tabular-nums">
-            {formatDuration(at.startS)} · track {at.track}
+            {fmt(t.place, { time: formatDuration(at.startS), track: at.track })}
           </span>
-          <Button variant="ghost" size="icon-sm" aria-label="Close" onClick={onClose}>
+          <Button variant="ghost" size="icon-sm" aria-label={shared.close} onClick={onClose}>
             <XIcon />
           </Button>
         </div>
@@ -3370,7 +3389,7 @@ function InsertPopover({
           autoFocus
           className="min-h-20"
           value={text}
-          placeholder="What does this line say?"
+          placeholder={t.linePlaceholder}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             // Enter commits, shift+Enter is a newline — this is a one-field
@@ -3383,7 +3402,7 @@ function InsertPopover({
         />
         <Button size="sm" className="mt-2 w-full" onClick={() => onAdd(text)}>
           <PlusIcon />
-          Add line here
+          {t.addLine}
         </Button>
       </div>
     </>
@@ -3424,6 +3443,7 @@ function TrackHead({
    *  right-click on the lane. Absent when the story is read-only. */
   onMenu?: (lane: number, anchor: HTMLElement) => void;
 }) {
+  const t = useText(timelineText).track;
   const [editing, setEditing] = useState(false);
   const muted = track?.muted ?? false;
   const soloed = track?.soloed ?? false;
@@ -3459,7 +3479,7 @@ function TrackHead({
           <Input
             autoFocus
             defaultValue={track?.name ?? ""}
-            placeholder={`Track ${lane}`}
+            placeholder={fmt(t.unnamed, { n: lane })}
             className="h-5 px-1 text-xs"
             onBlur={(e) => {
               const name = e.target.value.trim();
@@ -3476,11 +3496,11 @@ function TrackHead({
             type="button"
             onClick={() => setEditing(true)}
             className="hover:text-foreground min-w-0 flex-1 truncate text-left text-xs"
-            title="Rename this track"
+            title={t.rename}
           >
             {track?.name ?? (
               <span className="text-muted-foreground">
-                {clips ? `Track ${lane}` : "empty"}
+                {clips ? fmt(t.unnamed, { n: lane }) : t.empty}
               </span>
             )}
           </button>
@@ -3493,7 +3513,7 @@ function TrackHead({
           variant={muted ? "secondary" : "ghost"}
           size="icon-sm"
           className="size-5 text-[10px] font-semibold"
-          aria-label={muted ? `Unmute track ${lane}` : `Mute track ${lane}`}
+          aria-label={fmt(muted ? t.unmute : t.mute, { n: lane })}
           aria-pressed={muted}
           onClick={() => onTrack(lane, { muted: !muted })}
         >
@@ -3503,7 +3523,7 @@ function TrackHead({
           variant={soloed ? "secondary" : "ghost"}
           size="icon-sm"
           className={cn("size-5 text-[10px] font-semibold", soloed && "text-primary")}
-          aria-label={soloed ? `Unsolo track ${lane}` : `Solo track ${lane}`}
+          aria-label={fmt(soloed ? t.unsolo : t.solo, { n: lane })}
           aria-pressed={soloed}
           onClick={() => onTrack(lane, { soloed: !soloed })}
         >
@@ -3517,7 +3537,7 @@ function TrackHead({
           max={6}
           step={1}
           value={gain}
-          aria-label={`Volume for track ${lane}`}
+          aria-label={fmt(t.volume, { n: lane })}
           className="accent-primary h-1 min-w-0 flex-1 cursor-pointer"
           onChange={(e) => onTrack(lane, { gain_db: Number(e.target.value) })}
         />
@@ -3529,7 +3549,7 @@ function TrackHead({
             variant="ghost"
             size="icon-sm"
             className="hidden size-5 pointer-coarse:inline-flex"
-            aria-label={`Track ${lane} actions`}
+            aria-label={fmt(t.actions, { n: lane })}
             onClick={(e) => onMenu(lane, e.currentTarget)}
           >
             <EllipsisIcon className="size-3" />
@@ -3540,7 +3560,7 @@ function TrackHead({
             variant="ghost"
             size="icon-sm"
             className="size-5 opacity-0 group-hover/track:opacity-100 focus-visible:opacity-100 no-hover:opacity-100"
-            aria-label={`Remove track ${lane}`}
+            aria-label={fmt(t.remove, { n: lane })}
             disabled={readOnly}
             onClick={() => onRemove(lane, clips)}
           >
@@ -3651,6 +3671,7 @@ function Clip({
   onEdgeUp: (e: React.PointerEvent) => void;
   onContextMenu: (e: React.MouseEvent) => void;
 }) {
+  const t = useText(timelineText).clip;
   const duration = durationS ?? estimateDuration(segment);
   const width = Math.max(8, duration * pxPerSecond);
   const generated = Boolean(segment.sound_id);
@@ -3665,7 +3686,7 @@ function Clip({
     <div
       role="button"
       tabIndex={0}
-      aria-label={`${segment.speaker ?? "Line"}: ${segment.text.slice(0, 40) || "empty"}`}
+      aria-label={fmt(t.named, { speaker: segment.speaker ?? t.line, text: segment.text.slice(0, 40) || t.noText })}
       className={cn(
         "absolute top-1.5 bottom-1.5 overflow-hidden rounded-md border select-none",
         // A finger dragging a clip moves the clip, as a mouse does; without
@@ -3706,7 +3727,7 @@ function Clip({
       {selected && (
         <button
           type="button"
-          aria-label="Clip actions"
+          aria-label={t.actions}
           className="bg-background/85 border-border text-foreground absolute top-1/2 right-3 z-30 hidden size-8 -translate-y-1/2 items-center justify-center rounded-full border shadow-sm after:absolute after:-inset-1.5 pointer-coarse:flex"
           onPointerDown={(e) => e.stopPropagation()}
           onDoubleClick={(e) => e.stopPropagation()}
@@ -3747,7 +3768,7 @@ function Clip({
               key={edge}
               role="slider"
               tabIndex={-1}
-              aria-label={edge === "in" ? "Fade in" : "Fade out"}
+              aria-label={edge === "in" ? t.fadeIn : t.fadeOut}
               aria-valuemin={0}
               aria-valuenow={edge === "in" ? fadeInS : fadeOutS}
               aria-valuetext={`${(edge === "in" ? fadeInS : fadeOutS).toFixed(2)} s`}
@@ -3773,7 +3794,7 @@ function Clip({
             <div
               key={edge}
               role="separator"
-              aria-label={edge === "start" ? "Trim the start" : "Trim the end"}
+              aria-label={edge === "start" ? t.trimStart : t.trimEnd}
               className={cn(
                 "hover:bg-primary/60 absolute inset-y-0 z-10 w-1.5 cursor-ew-resize touch-none",
                 edge === "start" ? "left-0" : "right-0",
@@ -3804,7 +3825,7 @@ function Clip({
           <VoiceAvatar voice={voice} className="size-3 rounded-full" />
         )}
         <span className="truncate text-[10px] font-medium">
-          {segment.speaker || segment.text.slice(0, 24) || "Empty line"}
+          {segment.speaker || segment.text.slice(0, 24) || t.emptyLine}
         </span>
         {segment.muted && <VolumeXIcon className="size-2.5 shrink-0" aria-hidden="true" />}
       </div>
@@ -3838,12 +3859,14 @@ function PendingClipView({
   lane: number;
   pxPerSecond: number;
 }) {
+  const t = useText(timelineText).clip;
+  const prompt = clip.label.slice(0, 60);
   const width = Math.max(8, clip.duration_s * pxPerSecond);
   return (
     <div
       role="status"
       aria-busy="true"
-      aria-label={`Generating: ${clip.label.slice(0, 60) || "sound"}`}
+      aria-label={prompt ? fmt(t.generating, { prompt }) : t.generatingSound}
       className="pointer-events-none absolute top-1.5 bottom-1.5 overflow-hidden rounded-md border border-transparent select-none"
       style={{ left: clip.start_s * pxPerSecond, width, background: laneColor(lane, 0.12) }}
     >
@@ -3851,7 +3874,7 @@ function PendingClipView({
       <div className="flex h-full min-w-0 flex-col justify-between px-2 py-1">
         <p className="text-foreground/80 truncate text-[11px] leading-tight">{clip.label}</p>
         <p className="text-muted-foreground truncate text-[10px] tabular-nums">
-          {clip.phase && clip.phase !== "Queued" ? <LoadingVerb /> : (clip.phase ?? "Queued")}
+          {clip.phase && clip.phase !== PHASE_LABEL.queued ? <LoadingVerb /> : PHASE_LABEL.queued}
           {clip.progress > 0 ? ` · ${Math.round(clip.progress * 100)}%` : ""}
         </p>
       </div>

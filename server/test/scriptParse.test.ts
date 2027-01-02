@@ -190,6 +190,16 @@ describe("performance tags", () => {
     ]);
   });
 
+  it("keeps the words and every tag of a line that opens with a direction", () => {
+    expect(cast("(quietly) Hello [laugh]\n(beat) [pause 2s] (beat) [laugh]\n[laugh] [door opens] [sigh]\n(quietly) (beat)")).toEqual([
+      [null, "(quietly) Hello [laugh]"],
+      [null, "[pause 2s] [laugh]"],
+      [null, "[laugh] [sigh]"],
+    ]);
+    expect(cast("[door opens] Hello [laugh]")[0]![1]).toBe("Hello [laugh]");
+    expect(cast("【Sigh】：你好。")).toEqual([["Sigh", "你好。"]]);
+  });
+
   it("is not in the way of a quote", () => {
     for (const line of ["小红道：[pause]“走。”", "王明道：[sigh]“走。”"]) expect(cast(line)).toEqual([[null, line]]);
   });

@@ -21,6 +21,7 @@ import { partGapS, type SpokenPart } from "./audiobook/dialogue-parts.js"; // [a
 import { runMusicMaster } from "./audio/music-master-worker.js";
 import { runClean } from "./audio/clean-worker.js";
 import { NoiseRemover } from "./audio/noise-remover.js";
+import { fitRenderSeconds, fitStart } from "./audio/fitStart.js";
 import { extendWindowed as extendInPasses } from "./audio/extendWindowed.js";
 import * as reference from "./audio/reference.js";
 import {
@@ -45,6 +46,7 @@ import {
   CATALOG_EXTRA,
   MODELS,
   backend,
+  setComputeDevice,
   catalog,
   catalogById,
   userModelSpecs,
@@ -519,6 +521,7 @@ export class MirliService {
     const endpointSource = new EndpointSource(
       this.serverCapabilities.custom_endpoints ? config.settings.audio_endpoints : [],
     );
+    setComputeDevice(config.settings.device);
     this.models = new ModelManager(
       config.paths.models,
       config.settings.effectiveHfToken(),
@@ -856,6 +859,16 @@ export class MirliService {
       }
     }
 
+    if (request.fit === "start") {
+      if (request.loop || request.edit) {
+        throw new ModelError(
+          `Fit works on a new render, so it cannot be combined with ${request.loop ? "Loop" : `"${request.edit}"`}.`,
+        );
+      }
+      // Cutting speech to a length would end it in the middle of a word.
+      if (info.task !== "gen") throw new ModelError(`${info.name} cannot fit a length. Choose a sound or music model.`);
+    }
+
     // A named separator is checked on submit, like the edit source above, so a
     // wrong id fails now rather than after a full render.
     if (request.separate?.model) {
@@ -964,8 +977,13 @@ export class MirliService {
 
     const soundIds: string[] = [];
     const n = req.variations;
-    // A loop spends some of the take on its crossfade.
-    const renderS = req.loop ? loopRenderSeconds(req.duration_s, info.max_duration_s) : req.duration_s;
+    // A loop spends some of the take on its crossfade, and a fit some on the
+    // quiet before and after the sound.
+    const renderS = req.loop
+      ? loopRenderSeconds(req.duration_s, info.max_duration_s)
+      : req.fit === "start"
+        ? fitRenderSeconds(req.duration_s, info.max_duration_s)
+        : req.duration_s;
     try {
       for (let i = 0; i < n; i++) {
         handle.checkCancelled();
@@ -1013,7 +1031,10 @@ export class MirliService {
         // only make the same fault, and they asked for that exact render.
         let generated = await render(usedSeed);
         let retryReasons: string[] | null = null;
-        const faults = qa.modelFaults(generated.audio, generated.sampleRate);
+        // A fitted sound is judged on the part that is kept.
+        const fitTake = () => (req.fit === "start" ? fitStart(generated.audio, generated.sampleRate, req.duration_s) : null);
+        let fitted = fitTake();
+        const faults = qa.modelFaults(fitted?.sound ?? generated.audio, generated.sampleRate);
         if (faults.length && !pinned) {
           handle.checkCancelled();
           log.info(`render ${i + 1} of ${req.model} failed its check (${faults.join("; ")}); retrying with a new seed`);
@@ -1021,6 +1042,7 @@ export class MirliService {
           retryReasons = faults;
           usedSeed = chooseSeed(null);
           generated = await render(usedSeed);
+          fitted = fitTake();
         }
 
         handle.checkCancelled();
@@ -1038,14 +1060,22 @@ export class MirliService {
               req.duration_s,
             )
           : null;
+        // Judged on the sound alone, but a file that is mostly the silence after
+        // it still says so.
+        const padding =
+          fitted && !qa.silenceWarnings(fitted.sound, generated.sampleRate).length
+            ? qa.silenceWarnings(fitted.audio, generated.sampleRate)
+            : [];
         const written = writeChecked(
-          loop?.audio ?? generated.audio,
+          loop?.audio ?? fitted?.audio ?? generated.audio,
           generated.sampleRate,
           path,
-          { trim: loop ? false : settings.trim_silence, normalizeLufs: settings.normalize_lufs },
+          { trim: loop || fitted ? false : settings.trim_silence, normalizeLufs: settings.normalize_lufs },
           loop
             ? { retryReasons, raw: generated.audio, warnings: seamWarnings(loop.seam) }
-            : { retryReasons },
+            : fitted
+              ? { retryReasons, raw: fitted.sound, warnings: padding }
+              : { retryReasons },
         );
         const { durationS, peaks, channels, qa: report } = written;
         const sizeBytes = loop
@@ -4902,6 +4932,9 @@ export class MirliService {
       // them, so one left resident would hold VRAM nobody can free from here.
       await this.unloadResidentLocal();
     }
+    if ("device" in patch) {
+      await this.applyComputeDevice();
+    }
     if ("hf_token" in patch) this.models.setHfToken(this.config.settings.effectiveHfToken());
     if ("hf_endpoint" in patch) this.models.setHubEndpoint(this.config.settings.effectiveHubEndpoint());
     if ("otel_endpoint" in patch) this.telemetry.otel.reconfigure();
@@ -5130,6 +5163,14 @@ export class MirliService {
     return true;
   }
 
+  private async applyComputeDevice(): Promise<void> {
+    const before = backend();
+    setComputeDevice(this.config.settings.device);
+    // Free the memory it held where it ran before. A render under way
+    // finishes there, and the next one moves.
+    if (backend() !== before && !this.jobs.hasActive() && !this.models.runtime.rendering) await this.unloadResidentLocal();
+  }
+
   /**
    * Open another profile's library, in place, without restarting the server.
    *
@@ -5169,6 +5210,7 @@ export class MirliService {
     // Settings are per-profile, so the ones that describe the shared model
     // pool have to be re-applied: which audio.cpp models are on and the token
     // used to fetch gated weights.
+    await this.applyComputeDevice();
     this.models.setHfToken(this.config.settings.effectiveHfToken());
     this.models.setHubEndpoint(this.config.settings.effectiveHubEndpoint());
     await this.models.setAudiocppEnabled(this.config.settings.enabled_audiocpp_models);
