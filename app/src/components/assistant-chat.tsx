@@ -59,6 +59,7 @@ import {
   useThread,
   type AssistantMessage,
 } from "@/lib/assistant-store";
+import { scrollBehavior } from "@/lib/scroll-behavior";
 import { useAssistantChat, useAssistantEnabled, useAssistantOpeners } from "@/lib/queries";
 import { useStudioBridge } from "@/lib/studio-bridge";
 import {
@@ -185,7 +186,7 @@ export function AssistantChat({
   const lastKey = messages.length ? `${messages[messages.length - 1]!.id}:${pending}` : "";
   useEffect(() => {
     if (!lastKey) return;
-    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    endRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "end" });
   }, [lastKey]);
 
   // Arriving at a thread with history should show its end, not its beginning —

@@ -478,14 +478,9 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="max-w-2xl" data-tour="lib-header">
             <h1 className="font-heading text-3xl font-semibold tracking-tight">{title}</h1>
-            {!Source && <p className="text-muted-foreground mt-1 text-base leading-relaxed">
-              {data && (
-                <span className="text-foreground font-medium">
-                  {count(t.total, total)}{" "}
-                </span>
-              )}
-              {t.intro}
-            </p>}
+            {!Source && data && (
+              <p className="text-muted-foreground mt-1 text-base">{count(t.total, total)}</p>
+            )}
           </div>
         </div>
       )}

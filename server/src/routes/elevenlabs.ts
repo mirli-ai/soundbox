@@ -4,6 +4,7 @@
  *
  *   POST /v1/text-to-speech/:voice_id          text to speech
  *   POST /v1/text-to-speech/:voice_id/stream   the same, sent as it is made
+ *   GET  /v1/text-to-speech/:voice_id/stream-input   a WebSocket, in elevenlabsSocket.ts
  *   POST /v1/sound-generation                  text to sound effect
  *   POST /v1/speech-to-text                    speech to text
  *   GET  /v1/voices, /v1/voices/:voice_id, /v2/voices
@@ -58,8 +59,9 @@ import {
   type SpeechChoice,
   type SpeechRead,
 } from "./openai.js";
+import { hangUpSignal } from "./render.js";
 
-const CLIENT = "ElevenLabs-compatible API";
+export const CLIENT = "ElevenLabs-compatible API";
 const MAX_TEXT = 20_000;
 
 /* ------------------------------------------------------------------ errors */
@@ -78,7 +80,7 @@ export interface ElevenLabsError {
 }
 
 /** An error with one of ElevenLabs' own codes. */
-class ElevenLabsHttpError extends Error {
+export class ElevenLabsHttpError extends Error {
   constructor(
     readonly status: number,
     message: string,
@@ -188,7 +190,7 @@ export function elevenLabsNotFound(request: FastifyRequest, reply: FastifyReply)
 
 /* ----------------------------------------------------------------- formats */
 
-interface OutputFormat {
+export interface OutputFormat {
   name: string;
   codec: "mp3" | "pcm" | "ulaw" | "alaw" | "wav";
   rate: number;
@@ -217,7 +219,7 @@ function formatTable(wav: boolean): Map<string, OutputFormat> {
 
 const WHOLE_FORMATS = formatTable(true);
 /** Their streaming endpoint takes no WAV. */
-const STREAM_FORMATS = formatTable(false);
+export const STREAM_FORMATS = formatTable(false);
 
 const CONTENT_TYPES: Record<OutputFormat["codec"], string> = {
   mp3: "audio/mpeg",
@@ -229,7 +231,7 @@ const CONTENT_TYPES: Record<OutputFormat["codec"], string> = {
 
 type Query = Record<string, string | string[] | undefined>;
 
-function queryOne(request: FastifyRequest, name: string): string | null {
+export function queryOne(request: FastifyRequest, name: string): string | null {
   const raw = (request.query as Query)[name];
   const value = Array.isArray(raw) ? raw[raw.length - 1] : raw;
   return value === undefined || value === "" ? null : value;
@@ -241,7 +243,7 @@ function queryAll(request: FastifyRequest, name: string): string[] {
 }
 
 /** The `output_format` asked for, checked before any model runs. */
-async function outputFormat(request: FastifyRequest, formats: Map<string, OutputFormat>): Promise<OutputFormat> {
+export async function outputFormat(request: FastifyRequest, formats: Map<string, OutputFormat>): Promise<OutputFormat> {
   const asked = queryOne(request, "output_format") ?? DEFAULT_FORMAT;
   const format = formats.get(asked);
   if (!format) {
@@ -292,7 +294,7 @@ export function toAlaw(pcm: Buffer): Buffer {
   return out;
 }
 
-const ENCODERS: Partial<Record<OutputFormat["codec"], (pcm: Buffer) => Buffer>> = { ulaw: toMulaw, alaw: toAlaw };
+export const ENCODERS: Partial<Record<OutputFormat["codec"], (pcm: Buffer) => Buffer>> = { ulaw: toMulaw, alaw: toAlaw };
 
 /** A finished sound's WAV as the format asked for. */
 async function encodeSound(path: string, format: OutputFormat): Promise<Buffer> {
@@ -345,28 +347,28 @@ async function sendSound(
 
 /* ------------------------------------------------------------------ speech */
 
+/** `speed` is the one setting with a counterpart here. The others are typed
+ *  so a malformed request is caught, then ignored. */
+export const voiceSettingsSchema = z.object({
+  speed: z.number().min(0.25).max(4).nullish(),
+  stability: z.number().nullish(),
+  similarity_boost: z.number().nullish(),
+  style: z.number().nullish(),
+  use_speaker_boost: z.boolean().nullish(),
+});
+
 const speechSchema = z.object({
   text: z.string().min(1).max(MAX_TEXT),
   model_id: z.string().max(200).nullish(),
   language_code: z.string().max(40).nullish(),
-  // `speed` is the one setting with a counterpart here. The others are typed
-  // so a malformed request is caught, then ignored.
-  voice_settings: z
-    .object({
-      speed: z.number().min(0.25).max(4).nullish(),
-      stability: z.number().nullish(),
-      similarity_boost: z.number().nullish(),
-      style: z.number().nullish(),
-      use_speaker_boost: z.boolean().nullish(),
-    })
-    .nullish(),
+  voice_settings: voiceSettingsSchema.nullish(),
   seed: z.number().int().min(0).max(4_294_967_295).nullish(),
   apply_text_normalization: z.enum(READ_NUMBERS).nullish(),
 });
 
 /** Mirli's seeds are 31-bit. A larger one is folded, so the same seed still
  *  gives the same read. */
-const foldSeed = (seed: number | null | undefined): number | null => (seed == null ? null : seed % 2 ** 31);
+export const foldSeed = (seed: number | null | undefined): number | null => (seed == null ? null : seed % 2 ** 31);
 
 /** The model's own language setting: its option name and choices. */
 function languageParam(model: ModelInfo): { name: string; choices: string[] } | null {
@@ -391,7 +393,7 @@ export function languageOption(model: ModelInfo, code: string | null | undefined
 /** Model and voice for a request. The voice must be one the model can really
  *  speak in: an unknown id, or a saved voice tied to a model that is not the
  *  one reading, is refused instead of falling back to a default voice. */
-async function chooseSpeech(svc: MirliService, voiceId: string, modelId: string | null): Promise<SpeechChoice> {
+export async function chooseSpeech(svc: MirliService, voiceId: string, modelId: string | null): Promise<SpeechChoice> {
   if (!voiceId.trim()) {
     throw new ElevenLabsHttpError(400, "The path has no voice_id.", "invalid_voice_id", "voice_id");
   }
@@ -462,14 +464,15 @@ function registerSpeech(app: FastifyInstance, svc: MirliService): void {
 
   app.post("/v1/text-to-speech/:voice_id", async (request, reply) => {
     const { format, read } = await prepare(request, reply, WHOLE_FORMATS);
-    return sendSound(svc, reply, await queueSpeech(svc, reply, read), format);
+    return sendSound(svc, reply, await queueSpeech(svc, hangUpSignal(reply), read), format);
   });
 
   app.post("/v1/text-to-speech/:voice_id/stream", async (request, reply) => {
     const { format, read } = await prepare(request, reply, STREAM_FORMATS);
+    const gone = hangUpSignal(reply);
     // MP3 is encoded from the finished read, so it arrives whole.
     if (format.codec !== "mp3" && read.choice.model.supports.streaming && read.text.length <= STREAM_MAX_CHARS) {
-      const stream = await openSpeechStream(svc, reply, read);
+      const stream = await openSpeechStream(svc, gone, read);
       if (stream) {
         return sendStream(request, reply, stream, {
           sse: false,
@@ -480,7 +483,7 @@ function registerSpeech(app: FastifyInstance, svc: MirliService): void {
         });
       }
     }
-    return sendSound(svc, reply, await queueSpeech(svc, reply, read), format);
+    return sendSound(svc, reply, await queueSpeech(svc, gone, read), format);
   });
 }
 
@@ -540,7 +543,7 @@ function registerSoundGeneration(app: FastifyInstance, svc: MirliService): void 
         origin: { source: "api", client_name: CLIENT },
       }),
     );
-    return sendSound(svc, reply, await finishSound(svc, reply, job, "render"), format);
+    return sendSound(svc, reply, await finishSound(svc, hangUpSignal(reply), job, "render"), format);
   });
 }
 
@@ -587,18 +590,23 @@ const REFUSED_FLAGS = ["diarize", "webhook", "use_multi_channel"];
 const REFUSED_FIELDS = ["source_url", "cloud_storage_url", "entity_detection", "entity_redaction", "transcript_edit"];
 
 function refuseUnsupported(fields: Map<string, string>): void {
+  // ElevenLabs' Python SDK sends every field it was not given as `null`.
+  const asked = (name: string): string => {
+    const value = fields.get(name)?.trim() ?? "";
+    return value === "null" ? "" : value;
+  };
   const refuse = (name: string, why: string): never => {
     throw new ElevenLabsHttpError(400, `${name} is not supported by this server${why}.`, "invalid_parameters", name);
   };
   for (const name of REFUSED_FLAGS) {
-    if (["true", "1"].includes(fields.get(name)?.trim().toLowerCase() ?? "")) refuse(name, "");
+    if (["true", "1"].includes(asked(name).toLowerCase())) refuse(name, "");
   }
   for (const name of REFUSED_FIELDS) {
-    if (fields.get(name)?.trim()) refuse(name, name.endsWith("_url") ? ": send the audio as 'file'" : "");
+    if (asked(name)) refuse(name, name.endsWith("_url") ? ": send the audio as 'file'" : "");
   }
-  const extra = fields.get("additional_formats")?.trim();
+  const extra = asked("additional_formats");
   if (extra && extra !== "[]") refuse("additional_formats", "");
-  const granularity = fields.get("timestamps_granularity")?.trim();
+  const granularity = asked("timestamps_granularity");
   if (granularity && granularity !== "none") {
     refuse("timestamps_granularity", ": transcripts have no timings, so send 'none' or leave it out");
   }
@@ -631,7 +639,7 @@ function registerSpeechToText(app: FastifyInstance, svc: MirliService): void {
         "file",
       );
     }
-    const { modelId, result } = await transcribeClip(svc, reply, clip, fields.get("model_id")?.trim() || null, hint);
+    const { modelId, result } = await transcribeClip(svc, hangUpSignal(reply), clip, fields.get("model_id")?.trim() || null, hint);
     reply.header("X-Soundbox-Model", modelId);
     return {
       language_code: reportedLanguage(result["language"], hint),
@@ -848,6 +856,35 @@ function registerListings(app: FastifyInstance, svc: MirliService): void {
 
 /* ------------------------------------------------------------------ routes */
 
+/** Request ids and ElevenLabs' error shape, for the routes of one scope. */
+export function useElevenLabsShapes(scope: FastifyInstance): void {
+  scope.addHook("onRequest", async (_request, reply) => {
+    requestIdOf(reply);
+  });
+
+  scope.setErrorHandler((error, _request, reply) => {
+    const { status, body } = elevenLabsErrorResponse(error, requestIdOf(reply));
+    if (error instanceof GpuBusy && error.retryAfterS !== null) {
+      reply.header("Retry-After", String(error.retryAfterS));
+    }
+    return reply.code(status).send(body);
+  });
+
+  // The server-wide checks (Host, access token, capabilities) answer with a
+  // `detail` string; here `detail` is an object.
+  scope.addHook("preSerialization", async (request, reply, payload) => {
+    if (reply.statusCode < 400 || payload === null || typeof payload !== "object") return payload;
+    const detail = (payload as Record<string, unknown>)["detail"];
+    if (detail === undefined || (typeof detail === "object" && !Array.isArray(detail))) return payload;
+    const id = requestIdOf(reply);
+    if (reply.statusCode === 401) {
+      const code = request.headers["xi-api-key"] || request.headers.authorization ? "invalid_api_key" : "missing_api_key";
+      return elevenLabsError(401, "This Mirli needs its access token. Send it as xi-api-key.", id, code);
+    }
+    return elevenLabsError(reply.statusCode, detailText(detail), id);
+  });
+}
+
 export function registerElevenLabs(app: FastifyInstance, svc: MirliService): void {
   void app.register(
     async (scope) => {
@@ -855,32 +892,7 @@ export function registerElevenLabs(app: FastifyInstance, svc: MirliService): voi
         done(null, body);
       });
 
-      scope.addHook("onRequest", async (_request, reply) => {
-        requestIdOf(reply);
-      });
-
-      scope.setErrorHandler((error, _request, reply) => {
-        const { status, body } = elevenLabsErrorResponse(error, requestIdOf(reply));
-        if (error instanceof GpuBusy && error.retryAfterS !== null) {
-          reply.header("Retry-After", String(error.retryAfterS));
-        }
-        return reply.code(status).send(body);
-      });
-
-      // The server-wide checks (Host, access token, capabilities) answer with
-      // a `detail` string; here `detail` is an object.
-      scope.addHook("preSerialization", async (request, reply, payload) => {
-        if (reply.statusCode < 400 || payload === null || typeof payload !== "object") return payload;
-        const detail = (payload as Record<string, unknown>)["detail"];
-        if (detail === undefined || (typeof detail === "object" && !Array.isArray(detail))) return payload;
-        const id = requestIdOf(reply);
-        if (reply.statusCode === 401) {
-          const code = request.headers["xi-api-key"] || request.headers.authorization ? "invalid_api_key" : "missing_api_key";
-          return elevenLabsError(401, "This Mirli needs its access token. Send it as xi-api-key.", id, code);
-        }
-        return elevenLabsError(reply.statusCode, detailText(detail), id);
-      });
-
+      useElevenLabsShapes(scope);
       registerSpeech(scope, svc);
       registerSoundGeneration(scope, svc);
       registerSpeechToText(scope, svc);

@@ -3,6 +3,8 @@
 import * as React from "react"
 import { Progress as ProgressPrimitive } from "radix-ui"
 
+import { getText } from "@/i18n/app"
+import { sharedText } from "@/i18n/en/app/shared"
 import { cn } from "@/lib/utils"
 
 function Progress({
@@ -13,6 +15,9 @@ function Progress({
   return (
     <ProgressPrimitive.Root
       data-slot="progress"
+      // Without it the bar is read out as busy, never as a percentage.
+      value={value}
+      aria-label={getText(sharedText).progress}
       className={cn(
         "relative flex h-1 w-full items-center overflow-x-hidden rounded-full bg-muted",
         className

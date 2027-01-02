@@ -36,10 +36,11 @@ export function StageImage({ src }: { src: string }) {
 }
 
 export function CollectionSearch({
-  query, onChange, placeholder, label, clear,
+  query, onChange, onFocus, placeholder, label, clear,
 }: {
   query: string;
   onChange: (query: string) => void;
+  onFocus?: () => void;
   placeholder: string;
   label: string;
   clear: string;
@@ -51,6 +52,7 @@ export function CollectionSearch({
         type="search"
         value={query}
         onChange={(e) => onChange(e.target.value)}
+        onFocus={onFocus}
         placeholder={placeholder}
         aria-label={label}
         className="h-12 rounded-full px-12 text-base [&::-webkit-search-cancel-button]:hidden"

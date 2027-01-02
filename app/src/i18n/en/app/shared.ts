@@ -17,6 +17,8 @@ export const sharedText = area("shared", {
   tryAgain: "Try again",
   unknownError: "Unknown error",
   justNow: "just now",
+  /** A progress bar with no better name, for screen readers. */
+  progress: "Progress",
   /** A text field with nothing in it, read out by screen readers. */
   empty: "empty",
   clickToEdit: "Click to edit",
