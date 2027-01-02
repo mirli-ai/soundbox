@@ -46,6 +46,7 @@ import {
   CATALOG_EXTRA,
   MODELS,
   backend,
+  setComputeDevice,
   catalog,
   catalogById,
   userModelSpecs,
@@ -520,6 +521,7 @@ export class MirliService {
     const endpointSource = new EndpointSource(
       this.serverCapabilities.custom_endpoints ? config.settings.audio_endpoints : [],
     );
+    setComputeDevice(config.settings.device);
     this.models = new ModelManager(
       config.paths.models,
       config.settings.effectiveHfToken(),
@@ -4930,6 +4932,9 @@ export class MirliService {
       // them, so one left resident would hold VRAM nobody can free from here.
       await this.unloadResidentLocal();
     }
+    if ("device" in patch) {
+      await this.applyComputeDevice();
+    }
     if ("hf_token" in patch) this.models.setHfToken(this.config.settings.effectiveHfToken());
     if ("hf_endpoint" in patch) this.models.setHubEndpoint(this.config.settings.effectiveHubEndpoint());
     if ("otel_endpoint" in patch) this.telemetry.otel.reconfigure();
@@ -5158,6 +5163,14 @@ export class MirliService {
     return true;
   }
 
+  private async applyComputeDevice(): Promise<void> {
+    const before = backend();
+    setComputeDevice(this.config.settings.device);
+    // Free the memory it held where it ran before. A render under way
+    // finishes there, and the next one moves.
+    if (backend() !== before && !this.jobs.hasActive() && !this.models.runtime.rendering) await this.unloadResidentLocal();
+  }
+
   /**
    * Open another profile's library, in place, without restarting the server.
    *
@@ -5197,6 +5210,7 @@ export class MirliService {
     // Settings are per-profile, so the ones that describe the shared model
     // pool have to be re-applied: which audio.cpp models are on and the token
     // used to fetch gated weights.
+    await this.applyComputeDevice();
     this.models.setHfToken(this.config.settings.effectiveHfToken());
     this.models.setHubEndpoint(this.config.settings.effectiveHubEndpoint());
     await this.models.setAudiocppEnabled(this.config.settings.enabled_audiocpp_models);

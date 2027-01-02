@@ -296,11 +296,11 @@ export async function runSing(
   const words = lyricWords(req.lyrics);
   if (words.length === 0) throw new ModelError("Type some lyrics to sing.");
 
-  const free = await freeVramMb();
+  const free = backend() === "cpu" ? null : await freeVramMb();
   if (free !== null && free < NEEDS_VRAM_MB) {
     throw new ModelError(
       `The GPU has ${(free / 1024).toFixed(1)} GB free and singing needs about ${NEEDS_VRAM_MB / 1000} GB. ` +
-        "Something else is using it (a training run?). Try again when it finishes.",
+        "Close what else is using it, or set Compute device to CPU in Settings.",
     );
   }
 

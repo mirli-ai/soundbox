@@ -6,6 +6,18 @@ describe("classify", () => {
   it.each([
     ["ggml_backend_cuda_buffer_type_alloc_buffer: allocating 2048 MB on device 0: cudaMalloc failed: out of memory", "gpu_oom"],
     ["vk::Device::allocateMemory: ErrorOutOfDeviceMemory", "gpu_oom"],
+    // What a full card looks like through the model server: the reply, then its log.
+    ["audio.cpp could not run this request (HTTP 500): failed to allocate VibeVoice decoder prefill graph\n\nRunning on the GPU (cuda).", "gpu_oom"],
+    ["audio.cpp could not run this request (HTTP 500): failed to allocate graph\n\nRunning on the GPU (vulkan).", "gpu_oom"],
+    ["audio.cpp could not run this request (HTTP 500): Mimi conv1d graph allocation failed\n\nRunning on the processor.\nggml_backend_cpu_buffer_type_alloc_buffer: failed to allocate buffer of size 9", "host_memory"],
+    ["ggml_aligned_malloc: insufficient memory (attempted to allocate 9000.00 MB)", "host_memory"],
+    ["audio.cpp exited with signal SIGKILL while it was working (socket hang up).", "host_memory"],
+    ["audio.cpp exited with code 3221226505 while it was working (read ECONNRESET).", "no_audio"],
+    ["audio.cpp exited with code 1.\n\nCPU buffer size = 12 MiB\ncudaMalloc failed: out of memory", "gpu_oom"],
+    ["audio.cpp exited with code 1.\n\nggml_backend_cpu_buffer_type_alloc_buffer: failed to allocate buffer of size 900", "host_memory"],
+    ["failed to allocate graph\n\nRunning on the GPU (cuda).\nCPU buffer size = 12 MiB", "gpu_oom"],
+    ["audio.cpp exited with signal SIGKILL.\n\nloading", "host_memory"],
+    ["audio.cpp stopped answering while it was working (fetch failed).", "no_audio"],
     ["std::bad_alloc", "host_memory"],
     ["Error: spawn ENOMEM", "host_memory"],
     ["[WinError 1455] The paging file is too small for this operation to complete", "paging_file"],

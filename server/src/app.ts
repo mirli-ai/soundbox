@@ -18,7 +18,7 @@ import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
 import { ZodError } from "zod";
 
 import { VERSION, type Config } from "./config.js";
-import { ModelError, QueueFull, SoundInUse } from "./errors.js";
+import { EngineFault, ModelError, QueueFull, SoundInUse } from "./errors.js";
 import { buildFailure } from "./failure.js";
 import { registerModels } from "./routes/models.js";
 import { registerInstruments } from "./routes/instruments.js";
@@ -350,9 +350,10 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
 
   app.setErrorHandler((error, _request, reply) => {
     // Any ModelError that reaches the boundary is something the user can act
-    // on, so it is a 400 with its own message rather than a 500.
+    // on, so it is a 400 with its own message. An engine that
+    // stopped or ran out of time is a 500: clients may try those again.
     if (error instanceof ModelError) {
-      return reply.code(400).send({ detail: error.message, failure: buildFailure(error) });
+      return reply.code(error instanceof EngineFault ? 500 : 400).send({ detail: error.message, failure: buildFailure(error) });
     }
     // 429 rather than 400: nothing about the request was wrong, there is just
     // no room in the queue this second.
