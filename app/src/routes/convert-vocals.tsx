@@ -87,6 +87,18 @@ const MAX_VOCAL_S = 420;
 /** An octave each way covers every key change a song needs. */
 const SEMITONE_RANGE = 12;
 
+/** The time for a saved name: English, on the 12 or 24 hour clock this
+ *  computer uses. */
+function clock(): string {
+  const { hour12 } = new Intl.DateTimeFormat([], { hour: "numeric" }).resolvedOptions();
+  return new Date().toLocaleTimeString("en", {
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: hour12 ? "h12" : "h23",
+  });
+}
+
 /* ------------------------------------------------------------------ layout */
 
 
@@ -131,7 +143,7 @@ function VocalInput({
     if (recorder.state === "recorded" && recorder.blob) {
       const blob = recorder.blob;
       recorder.reset();
-      void take(blob, `Vocal take ${new Date().toLocaleTimeString("en")}`);
+      void take(blob, `Vocal take ${clock()}`);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recorder.state, recorder.blob]);
@@ -506,7 +518,7 @@ export function ConvertVocalsPage() {
       onSuccess: (ref) =>
         prefs.addOutput({
           jobId: ref.job_id,
-          label: fmt(label, { sound: sound.name, voice: voice.label, shift }),
+          label,
           startedAt: new Date().toISOString(),
         }),
     });

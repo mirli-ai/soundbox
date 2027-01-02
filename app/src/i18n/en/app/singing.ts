@@ -451,7 +451,6 @@ export const singingText = area("singing", {
     /** Where a voice comes from: groups in the voice picker. */
     sources: { trained: "Trained", clone: "Cloned", model: "Built in" },
     unreadable: "Could not read that audio.",
-    /** The library name of a vocal recorded here. */
     /** Button: picks a different vocal. */
     change: "Change",
     tooLong: "This is {length} long; the singing models take up to {max}. Trim it first.",
