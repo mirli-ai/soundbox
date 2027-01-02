@@ -86,8 +86,9 @@ function distance(word: string, subject: string[], variant: string[], group: str
   if (group.some(same) || subject.slice(0, LEAD).some(same)) return 0;
   if (subject.some(same)) return 1;
   if (variant.some(same)) return 2;
-  // "step" is Footsteps before it is a steppe.
-  if (group.some((own) => own.endsWith(word) || own.endsWith(`${word}s`))) return 3;
+  // "step" is Footsteps before it is a steppe, but "art" is not Farts.
+  const ends = (own: string, end: string) => own.endsWith(end) && own.length - end.length >= 3;
+  if (group.some((own) => ends(own, word) || ends(own, `${word}s`))) return 3;
   const starts = (own: string) => own.startsWith(word);
   if (subject.some(starts) || variant.some(starts) || group.some(starts)) return 4;
   return rest.some(starts) ? 5 : LOOSEST;

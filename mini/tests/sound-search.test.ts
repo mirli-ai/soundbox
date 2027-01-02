@@ -107,6 +107,8 @@ it("puts what a sound is before words that happen to be in it", () => {
   expect(first("step").every((h) => h.sub === "footsteps")).toBe(true);
   expect(first("rain").every((h) => h.sub === "rain" || /^(\w+ ){0,2}rain\b/i.test(h.title))).toBe(true);
   expect(first("cat", 3).every((h) => /^cat\b/i.test(h.title))).toBe(true);
+  expect(first("art", 3).some((h) => h.sub === "farts")).toBe(false);
+  expect(first("oat", 3).some((h) => h.sub === "boats")).toBe(false);
   // A word in the variant counts for less: this one is about rain, not wind.
   expect(first("heavy rain")[0].sub).toBe("rain");
 });
