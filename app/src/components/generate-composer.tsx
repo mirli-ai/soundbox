@@ -721,18 +721,17 @@ export function GenerateComposer({
       )}
 
       {/* ---------------------------------------------------------- controls */}
-      <div className={cn(panel ? "flex flex-1 flex-col gap-3" : "mt-1 flex items-center gap-2 px-0.5")}>
-        {/* At 375px seven pills wrap into five rows and the composer swallows a
-            third of the screen, so below `sm` they scroll sideways instead —
-            the same move the reference makes with its category strip. The
-            submit control is a sibling, never inside the scroller. */}
+      <div className={cn(panel ? "flex flex-1 flex-col gap-3" : "mt-1 flex items-center gap-2 px-0.5 max-sm:flex-wrap max-sm:justify-end")}>
+        {/* Below `sm` the pills take the full width and wrap, with Generate on
+            the row under them: in one scrolling row beside it, every setting
+            after the first was out of sight. */}
         <div
           className={cn(
             panel
               ? // Each pill becomes a labelled field: the label the bar keeps for
                 // screen readers is shown, the value under it.
                 "grid grid-cols-2 gap-1.5 [&_button]:h-auto [&_button]:w-full [&_button]:flex-wrap [&_button]:justify-start [&_button]:rounded-md [&_button]:border [&_button]:border-border [&_button]:bg-field [&_button]:px-2.5 [&_button]:py-1.5 [&_button]:text-foreground [&_button_.sr-only]:not-sr-only [&_button_.sr-only]:label-caps [&_button_.sr-only]:basis-full [&_button_.sr-only]:text-left [&_button_.sr-only]:text-muted-foreground [&_button>svg:first-child]:hidden"
-              : "no-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-0.5 sm:flex-wrap sm:gap-y-1.5 sm:overflow-visible",
+              : "flex min-w-0 flex-1 flex-wrap items-center gap-1 py-0.5 max-sm:basis-full sm:gap-y-1.5",
           )}
         >
         {/* ------------------------------------------------------ project */}

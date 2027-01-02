@@ -56,6 +56,7 @@ function SidebarProvider({
   defaultOpen = true,
   open: openProp,
   onOpenChange: setOpenProp,
+  onUserToggle,
   className,
   style,
   children,
@@ -64,6 +65,8 @@ function SidebarProvider({
   defaultOpen?: boolean
   open?: boolean
   onOpenChange?: (open: boolean) => void
+  /** Someone folded or unfolded it by hand, not the app. */
+  onUserToggle?: (open: boolean) => void
 }) {
   // Below the expanded size class the sidebar is a sheet; the tab bar (phone)
   // or the rail (tablet) is what stays on screen.
@@ -91,8 +94,10 @@ function SidebarProvider({
 
   // Helper to toggle the sidebar.
   const toggleSidebar = React.useCallback(() => {
-    return isMobile ? setOpenMobile((open) => !open) : setOpen((open) => !open)
-  }, [isMobile, setOpen, setOpenMobile])
+    if (isMobile) return setOpenMobile((open) => !open)
+    setOpen(!open)
+    onUserToggle?.(!open)
+  }, [isMobile, open, onUserToggle, setOpen, setOpenMobile])
 
   // Adds a keyboard shortcut to toggle the sidebar.
   React.useEffect(() => {
