@@ -33,7 +33,8 @@ at the beginning.
 2. Select **Import from computer…**.
 3. Choose the audio file. It is added to your library and placed exactly where you clicked.
 
-You can also drag an audio file from your desktop straight onto a lane.
+You can also drag an audio file from your desktop straight onto a lane. To add a video, see
+[Score a video](./STUDIO-VIDEO.md).
 
 ![The menu for an empty part of a lane, headed 26s · track 1, with Create voice line, New recording, New prompt, Insert sample, Import from computer, Split all at playhead, Paste here and Add track](../site/public/docs/studio/lane-menu.webp)
 

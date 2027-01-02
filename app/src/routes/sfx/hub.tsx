@@ -31,12 +31,14 @@ import {
 } from "@/lib/icons";
 
 import { Button } from "@/components/ui/button";
+import { LibraryResults, useLibrarySearch } from "@/components/sfx/library-results";
 import { SitePanel } from "@/components/site/site-frame";
 import { CollectionSearch, Stage, StageImage } from "./stage";
 import { sampleAudioUrl } from "@/lib/sfx-sample";
 import { MarketingLink } from "@/components/marketing-link";
 import { SeoHead } from "@/components/seo-head";
 import { creatorHref } from "@/lib/marketing-links";
+import { matchesWords, queryWords, startsWords } from "@/lib/match-words";
 import {
   GROUP_ORDER,
   SFX_CATEGORIES,
@@ -83,21 +85,16 @@ function categoryName(t: SfxMessages, category: SfxCategory): string {
  * for our name for the family that contains it. Someone after a door slam
  * should find the door collection by typing "slam", which means the sample
  * titles and prompts have to be searchable even though they are not rendered
- * here. It is a few hundred kilobytes of strings already in the bundle, so the
- * index costs nothing beyond the concatenation.
+ * here. The strings are already in the bundle, so the index costs nothing
+ * beyond the concatenation.
+ *
+ * One text per sample, each with the collection's names: "door slam" has to
+ * find both words on one sound, not "door" on one and "slam" on another.
  */
-function haystack(category: SfxCategory): string {
+function haystacks(category: SfxCategory, names: string[]): string[] {
+  const head = [category.name, category.slug, category.targetQuery, groupOf(category.slug), ...names].join(" ").toLowerCase();
   const samples = category.content?.samples ?? [];
-  return [
-    category.name,
-    category.slug,
-    category.targetQuery,
-    groupOf(category.slug),
-    ...samples.map((s) => s.title),
-    ...samples.map((s) => s.prompt),
-  ]
-    .join(" ")
-    .toLowerCase();
+  return [head, ...samples.map((s) => `${head} ${s.title} ${s.prompt}`.toLowerCase())];
 }
 
 function sampleCount(category: SfxCategory): number {
@@ -196,11 +193,7 @@ export function SfxHubPage() {
     () =>
       SFX_CATEGORIES.filter(isPublished).map((category) => ({
         category,
-        text: [
-          haystack(category),
-          categoryName(t, category).toLowerCase(),
-          t.groups[GROUP_KEYS[groupOf(category.slug)]].toLowerCase(),
-        ].join(" "),
+        texts: haystacks(category, [categoryName(t, category), t.groups[GROUP_KEYS[groupOf(category.slug)]]]),
       })),
     [t],
   );
@@ -217,9 +210,19 @@ export function SfxHubPage() {
     [indexed],
   );
 
-  const needle = query.trim().toLowerCase();
+  const needle = query.trim();
+  const sounds = useLibrarySearch(query);
   const matches = useMemo(
-    () => (needle ? indexed.filter((row) => row.text.includes(needle)) : indexed),
+    () => {
+      const words = queryWords(needle);
+      if (!words.length) return indexed;
+      // A sample has to start its words the same way, or "door" finds every
+      // sound recorded outdoors. Part of a collection's own name is enough:
+      // "steps" finds Footsteps. Looser only when that finds nothing.
+      const close = indexed.filter(({ texts: [head, ...samples] }) =>
+        matchesWords(head, words) || samples.some((text) => startsWords(text, words)));
+      return close.length ? close : indexed.filter((row) => row.texts.some((text) => matchesWords(text, words)));
+    },
     [indexed, needle],
   );
 
@@ -261,7 +264,7 @@ export function SfxHubPage() {
           <a className="px-2 text-sm underline underline-offset-4" href="#collections">{t.hero.browse}</a>
         </Stage>
         <div id="collections" className="sfx-discovery">
-          <CollectionSearch query={query} onChange={setQuery} placeholder={t.search.placeholder} label={t.search.label} clear={t.search.clear} />
+          <CollectionSearch query={query} onChange={setQuery} onFocus={sounds.warm} placeholder={t.search.placeholder} label={t.search.label} clear={t.search.clear} />
           <p className="readout text-muted-foreground break-all" aria-live="polite">
             {needle
               ? fmt(t.search.matches, {
@@ -283,7 +286,7 @@ export function SfxHubPage() {
           })}
         </nav>
 
-        {matches.length === 0 && (
+        {matches.length === 0 && !sounds.loading && !sounds.failed && sounds.hits.length === 0 && (
           <p className="border-border/60 text-muted-foreground border-t py-12 text-sm">
             {rich(t.search.none, {
               generate: (text) => (
@@ -325,6 +328,8 @@ export function SfxHubPage() {
             </div>
           );
         })}
+
+        <LibraryResults query={query} hits={sounds.hits} title={t.rail.soundLibrary} />
 
         <section className="border-border/60 mt-10 flex flex-wrap items-center justify-between gap-4 border-t pt-8">
           <p className="text-base">

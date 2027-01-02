@@ -12,6 +12,7 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Searching the website's sound effects matches each word, so "door slam" finds door slams, and it covers the titles and prompts of the whole sound library.
 - In Mirli Web, the button says **Load model** and its download size until the model is in the browser, then **Generate** or **Create**.
 - The download page says how to get past the Windows warning about the unsigned installer, and no longer says the installer files are named Soundbox.
 - The download button and the Windows or macOS install steps are on the first screen of the download page, which now lists Linux too.
@@ -38,8 +39,10 @@ to follow [Semantic Versioning](https://semver.org/).
 - Download models where huggingface.co is blocked: set **Download mirror** in Settings, or `HF_ENDPOINT`. Files from a mirror are checked against checksums that ship with Mirli, and your Hugging Face token is never sent to one.
 - **Variation sets for games.** **Make variants…** in a sound's menu makes up to 16 copies with small random changes of pitch, volume and tone, without a model. Group them or your own takes in **Library > Sets**, hear them as a game would play them, and export the set with a random-playback file for Godot, Unity or Unreal. Also over HTTP, and as `mirli.make_variants`, `mirli.list_variation_sets` and `mirli.save_variation_set`. See [Vary a sound for a game](docs/VARIATION-SETS.md).
 - **Select** in the library ticks several sounds to export or group at once.
+- The create panel and the assistant chat are in Simplified Chinese too.
 - Mix a split track's stems on its own page: volume, mute and solo for each stem as it plays, **Save this mix**, and **Download stems** as a zip. **Open stems in Studio** carries the balance across. New stems keep the level they had in the track instead of each being evened to the same loudness.
 - Repair a clipped or clicky sound without generating it again. The Library shows **Repair** next to the quality label, and it is available as the `declip`, `declick` and `repair` edits and the `mirli.repair_sound` MCP tool.
+- **Score a video in the studio.** Drop a video on the timeline to see its frames above the lanes and watch it in a **Video** panel that follows the playhead and opens in its own window. Its original sound gets its own track. Name moments with markers that clips snap to, and export the whole video without re-encoding the picture, or only a marked region. Agents can do the same with `mirli.attach_video`, `mirli.get_video_frames`, `mirli.add_markers`, `mirli.remove_marker` and `mirli.export_video`. See [Score a video](docs/STUDIO-VIDEO.md).
 - Export sounds with a preset for Godot, Unity, Unreal, web or mobile, or save your own. Many sounds go to one folder with a JSON manifest. Downloads can also be OGG Vorbis or Opus. Available in the library, over HTTP and over MCP.
 
 - Restored the Star on GitHub link in the website header on desktop and mobile.
@@ -82,11 +85,15 @@ to follow [Semantic Versioning](https://semver.org/).
 - Closing a dialog with the keyboard puts you back on the button that opened it, instead of at the top of the page. Popovers and a few unlabelled fields now have names for screen readers.
 - `/v1/audio/speech` with no voice named no longer picks a model that only clones when another speech model is ready.
 - Cancelling a job while its model loads shows it as cancelled, not failed.
+- Cancelling a job that is waiting on a custom endpoint no longer risks closing Mirli.
 - VoxCPM2 no longer reserves about 10 GB of memory it never uses. On Windows that could run the PC out of memory and fail the read.
 - Keyboard and screen readers: **Skip to content** is the first Tab stop, each page has its own title, and renders are announced when they start, finish or fail. Script lines and audiobook paragraphs are announced as one run, with a count at the end. Progress bars report their percentage.
 - 32-bit float WAV files above 48 kHz or with more than two channels, as ffmpeg writes them, no longer load as noise.
 - Opening web.mirli.app takes you to the same browser library as the website’s Create link. Breadcrumbs now sit inside the page panel below the navigation.
 - With reduced motion turned on, jumping to a section or following along in a book no longer scrolls smoothly.
+- A new install no longer shows What's new over the setup window, and its sidebar starts open with labels. Folding or unfolding the sidebar is remembered.
+- On a phone, the sound form shows every setting above Generate. Duration was cut off and the rest were out of sight.
+- An open sidebar stays open after the update that starts remembering it, and the last smooth scrolls in the chat, the API reference and the website follow reduced motion.
 - Small grey text, log errors and warning labels are easier to read in both themes, and models you haven't installed are no longer faded in the model picker.
 - Library pages no longer repeat the same help text under every title. The number of sounds stays.
 

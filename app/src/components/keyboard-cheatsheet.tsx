@@ -63,6 +63,8 @@ const groups = (t: Words): { title: string; where?: string; items: Shortcut[] }[
       { keys: ["mod", "O"], does: t.studio.pianoRoll },
       { keys: ["mod", "G"], does: t.studio.logs },
       { keys: ["mod", "L"], does: t.studio.timeline },
+      { keys: ["mod", "U"], does: t.studio.video },
+      { keys: ["Shift", "M"], does: t.studio.marker },
       { keys: ["Alt", t.drag], does: t.studio.noSnap },
     ],
   },

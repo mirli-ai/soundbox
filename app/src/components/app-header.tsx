@@ -119,7 +119,7 @@ export function Breadcrumb({ className, home }: { className?: string; home?: str
   return (
     <nav
       aria-label={t.header.breadcrumb}
-      className={cn("text-muted-foreground flex min-w-0 items-center gap-1.5 text-sm", className)}
+      className={cn("text-muted-foreground flex min-w-0 items-center gap-1.5 text-sm [&>a]:whitespace-nowrap", className)}
     >
       {home ? <a href={home} className="hover:text-foreground hover:underline" aria-label={t.header.website}>Mirli</a> : <span>Mirli</span>}
       {soundId ? (

@@ -27,6 +27,7 @@ import * as voiceLabConsent from "../../../docs/VOICE-LAB-CONSENT.md?doc";
 import * as voiceLabDelivery from "../../../docs/VOICE-LAB-DELIVERY.md?doc";
 import * as studio from "../../../docs/STUDIO.md?doc";
 import * as studioPanels from "../../../docs/STUDIO-PANELS.md?doc";
+import * as studioVideo from "../../../docs/STUDIO-VIDEO.md?doc";
 import * as studioTimeline from "../../../docs/STUDIO-TIMELINE.md?doc";
 import * as studioClipMenu from "../../../docs/STUDIO-CLIP-MENU.md?doc";
 import * as studioAdding from "../../../docs/STUDIO-ADDING.md?doc";
@@ -57,6 +58,7 @@ import * as apiVoices from "../../../docs/API-VOICES.md?doc";
 import * as apiSounds from "../../../docs/API-SOUNDS.md?doc";
 import * as apiSessions from "../../../docs/API-SESSIONS.md?doc";
 import * as apiTrash from "../../../docs/API-TRASH.md?doc";
+import * as apiStoryVideo from "../../../docs/API-STORY-VIDEO.md?doc";
 import * as apiStories from "../../../docs/API-STORIES.md?doc";
 import * as apiSegments from "../../../docs/API-SEGMENTS.md?doc";
 import * as apiTracks from "../../../docs/API-TRACKS.md?doc";
@@ -345,6 +347,15 @@ export const DOC_PAGES: DocPage[] = [
     kind: "how-to",
     blurb: "Select, move, trim, split, fade, loop and zoom clips on the timeline.",
     ...studioTimeline,
+  },
+  {
+    slug: "studio-video",
+    label: "Score a video",
+    section: "The studio",
+    parent: "studio",
+    kind: "how-to",
+    blurb: "Put a video behind a story, mark moments in it, and export it with its new sound.",
+    ...studioVideo,
   },
   {
     slug: "studio-clip-menu",
@@ -783,6 +794,15 @@ export const DOC_PAGES: DocPage[] = [
     kind: "reference",
     blurb: "Scripts and studio timelines: create, read, update, export and live events.",
     ...apiStories,
+  },
+  {
+    slug: "api-story-video",
+    label: "Story video",
+    section: "HTTP API",
+    parent: "api",
+    kind: "reference",
+    blurb: "A story's video, its markers, and the video export.",
+    ...apiStoryVideo,
   },
   {
     slug: "api-segments",

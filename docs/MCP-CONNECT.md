@@ -132,6 +132,6 @@ request carries `_meta.progressToken`, Mirli sends `notifications/progress` whil
 | Behaviour | Detail |
 |---|---|
 | Frequency | One when the job moves, at most once a second, plus one every 5 seconds while nothing moves, such as while weights load |
-| Tools | Every tool that waits on a job: `generate`, `speak`, `speak_story` (one bar across all the lines it reads), `separate`, `master`, `export_story`, `open_in_studio`. Also `render_audiobook` (one step per paragraph voiced), `master_and_export_audiobook`, and `add_bed` with a prompt. Over the stdio bridge, `generate` |
+| Tools | Every tool that waits on a job: `generate`, `speak`, `speak_story` (one bar across all the lines it reads), `separate`, `master`, `export_story`, `export_video`, `open_in_studio`. Also `render_audiobook` (one step per paragraph voiced), `master_and_export_audiobook`, and `add_bed` with a prompt. Over the stdio bridge, `generate` |
 | No token | No notifications. A client that neither sends a token nor resets its timeout on progress needs a longer tool timeout or a shorter `duration_s` |
 | Server limit | 15 minutes per job (per line, for `speak_story`). The job is then cancelled and the tool returns an error. `render_audiobook` and `master_and_export_audiobook` instead stop waiting after their `timeout_s` (default an hour) and return; the work carries on in the app |

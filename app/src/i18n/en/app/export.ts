@@ -86,6 +86,15 @@ export const exportText = area("export", {
       bright: "Bright",
     },
     loudness: "Loudness",
+    /** What a story with a video is exported as. */
+    format: "Format",
+    video: "Video",
+    /** The span of the video marked on the timeline's ruler. */
+    region: "Marked region",
+    audio: "Audio",
+    /** The video's own sound is still being read. */
+    readingSound: "Reading sound",
+    withoutOriginal: "Without the original sound",
     /** How loud the master is. */
     levels: {
       low: "Low",

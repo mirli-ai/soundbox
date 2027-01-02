@@ -32,6 +32,7 @@ The builder decides only which panels open first.
 - [Split a song into stems](./STUDIO-STEMS.md)
 - [Add sound to the timeline](./STUDIO-ADDING.md)
 - [Arrange clips on the timeline](./STUDIO-TIMELINE.md)
+- [Score a video](./STUDIO-VIDEO.md)
 - [Regenerate, extend or repaint a clip](./STUDIO-CLIP-MENU.md)
 - [Mix the tracks](./STUDIO-MIXING.md)
 - [Add effects with the device rack](./STUDIO-DEVICES.md)
