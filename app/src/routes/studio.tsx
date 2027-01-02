@@ -157,7 +157,7 @@ import { ttsVoices, useGenerateSession } from "@/hooks/use-generate-session";
 import { usePromptKind, type PromptKind } from "@/hooks/use-prompt-kind";
 import { GenerateComposer } from "@/components/generate-composer";
 import { MusicRequestForm } from "@/components/music-request-form";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { clampDuration, preferredModel, useSessionStore } from "@/lib/session-store";
 import type { ComposerSettings, TurnInsert } from "@/lib/session-store";
 import { usePrefillStore } from "@/lib/generate-store";
@@ -902,7 +902,7 @@ export function StudioEditor({
    * "what sound" — it goes where you were already looking.
    */
   const insertSubmit = (): void => {
-    if (!musicSession.canSubmit || musicSession.model?.category !== promptKind.kind) return;
+    if (promptKind.blocker) return;
     musicSession.submitWith(undefined, { insert: insertTarget() });
   };
 
@@ -2078,18 +2078,20 @@ export function StudioEditor({
   /** The Prompt panel's form. One element, drawn as the left column's tab,
    *  as a card on the canvas, or in a window of its own. */
   const insertForm = (
-    <div className="flex min-h-full flex-col gap-3">
-      <Tabs value={promptKind.kind} onValueChange={(kind) => promptKind.setKind(kind as PromptKind)}>
+      <Tabs
+        value={promptKind.kind}
+        onValueChange={(kind) => promptKind.setKind(kind as PromptKind)}
+        className="min-h-full gap-3"
+      >
         <TabsList aria-label={kindWords.kind} className="w-full">
           <TabsTrigger value="music">{kindWords.kinds.music}</TabsTrigger>
           <TabsTrigger value="sfx">{kindWords.kinds.sfx}</TabsTrigger>
         </TabsList>
-      </Tabs>
-      {promptKind.kind === "music" ? (
+      <TabsContent value="music" tabIndex={-1}>
         <MusicRequestForm
           settings={musicSession.settings}
           patch={musicSession.patch}
-          model={musicSession.model}
+          model={promptKind.model}
           models={promptKind.models}
           modelsLoading={musicSession.modelsLoading}
           llmEnabled={musicSession.llmEnabled}
@@ -2100,7 +2102,8 @@ export function StudioEditor({
           writingLyrics={musicSession.writingLyrics}
           lyricsError={musicSession.lyricsError}
           running={musicSession.running}
-          canSubmit={musicSession.canSubmit}
+          canSubmit={promptKind.blocker === null}
+          blocker={promptKind.blocker}
           submit={insertSubmit}
           cancelCurrent={musicSession.cancelCurrent}
           estimateS={musicSession.estimateS}
@@ -2108,7 +2111,8 @@ export function StudioEditor({
           submitLabel="Generate & insert"
           canSeparate={Boolean(models.data?.some((m) => m.task === "sep"))}
         />
-      ) : (
+      </TabsContent>
+      <TabsContent value="sfx" tabIndex={-1} className="flex flex-col data-[state=inactive]:hidden">
         <GenerateComposer
           panel
           embedded
@@ -2116,10 +2120,10 @@ export function StudioEditor({
           onChange={musicSession.patch}
           models={promptKind.models}
           modelsLoading={musicSession.modelsLoading}
-          model={musicSession.model?.category === "sfx" ? musicSession.model : undefined}
+          model={promptKind.model}
           running={musicSession.running}
           job={musicSession.job}
-          blocker={musicSession.blocker}
+          blocker={promptKind.blocker}
           onSubmit={insertSubmit}
           submitLabel="Generate & insert"
           onCancel={musicSession.cancelCurrent}
@@ -2145,8 +2149,8 @@ export function StudioEditor({
             write: musicSession.writeLyrics,
           }}
         />
-      )}
-    </div>
+      </TabsContent>
+    </Tabs>
   );
 
   /**
@@ -2304,8 +2308,7 @@ export function StudioEditor({
               rename: picture.renameMarker,
               remove: picture.removeMarker,
               setTempo: (bpm) => {
-                promptKind.setKind("music");
-                musicSession.patch({ prompt: withTempo(musicSession.settings.prompt, bpm) });
+                promptKind.setMusicPrompt((prompt) => withTempo(prompt, bpm));
                 openPanelFocused("insert");
               },
             }}
@@ -2361,7 +2364,11 @@ export function StudioEditor({
             // No confirm: the audio stays in the library and undo puts the
             // lane back with its clips (`timelineEdits.removeTrack`).
             onRemoveTrack={(trackIndex) => removeTrack(trackIndex)}
-            onEditSound={(kind, sound) => musicSession.startEdit(kind, sound)}
+            onEditSound={(kind, sound) => {
+              musicSession.startEdit(kind, sound);
+              // Again, for when the form came with it.
+              requestAnimationFrame(() => document.getElementById("prompt")?.focus());
+            }}
             canExtend={canExtendSound}
             canCover={canCoverSound}
             onSeparateClip={setStemTarget}

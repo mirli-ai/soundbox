@@ -26,10 +26,8 @@
 
 import { BrowserLoadButton, BrowserModelPicker, needsBrowserLoad } from "@/components/model-shared";
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 import {
   ArrowUpIcon,
-  ArrowUpRightIcon,
   ClockIcon,
   CpuIcon,
   DicesIcon,
@@ -73,6 +71,7 @@ import { matchesFacets, type AttributeFilter } from "@/lib/voice-attributes";
 import { PHASE_LABEL } from "@/components/pending-sound-row";
 import { formatDuration } from "@/lib/format";
 import type { Job, Model, Project, Voice } from "@/lib/api";
+import { BlockerNote } from "@/components/blocker-note";
 import type { ComposerBlocker } from "@/lib/composer-blocker";
 import { NOT_READY } from "@/lib/model-ready";
 import { canLoop } from "@/lib/loops";
@@ -713,21 +712,7 @@ export function GenerateComposer({
           says something is wrong and nothing about what. Hidden while a job
           runs, when the stage label already has the floor. */}
       {blocker && !running && !(needsBrowserLoad(model) && model.status !== "error") && (
-        <p
-          role="status"
-          className="text-muted-foreground mx-1 mt-0.5 mb-1 flex flex-wrap items-center gap-x-1.5 text-xs leading-relaxed"
-        >
-          <span>{blocker.sentence}</span>
-          {blocker.link && (
-            <Link
-              to={blocker.link.to}
-              className="text-foreground inline-flex items-center gap-0.5 font-medium underline underline-offset-4"
-            >
-              {blocker.link.label}
-              <ArrowUpRightIcon className="size-3" aria-hidden="true" />
-            </Link>
-          )}
-        </p>
+        <BlockerNote blocker={blocker} className="mx-1 mt-0.5 mb-1" />
       )}
 
       {/* ---------------------------------------------------------- controls */}
