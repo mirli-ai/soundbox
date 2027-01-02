@@ -4137,6 +4137,10 @@ export const mockApi: MirliApi = {
     throw new ApiError("Video export needs the Mirli app.", 501);
   },
 
+  async revealVideoExport(): Promise<void> {
+    throw new ApiError("Video export needs the Mirli app.", 501);
+  },
+
   async exportStory(storyId, mastering = null): Promise<JobRef> {
     await wait(80);
     const first = segments.find((s) => s.story_id === storyId && s.sound_id)?.sound_id;
