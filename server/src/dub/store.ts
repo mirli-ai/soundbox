@@ -1,7 +1,7 @@
 /**
  * Dubs on disk: `<profile>/dubs/<id>/`, one folder each, holding `dub.json`,
- * the video as it was dropped, its audio, the two halves it was split into and
- * one WAV per take. Deleting the folder deletes the dub.
+ * the video as it was dropped, its audio, the two halves it was split into, one
+ * WAV per take and the dubbed sounds. Deleting the folder deletes the dub.
  *
  * A dub is one video and any number of languages. What is said, when and by
  * whom is kept once; each language has its own translation, takes and mix.
@@ -53,10 +53,29 @@ export interface DubText {
 }
 
 export interface DubLanguage {
-  /** Which version of the mix is on disk (`DubService.mix`). */
-  mixed: string | null;
   /** By line id. A line that is missing has not been translated. */
   lines: Record<string, DubText>;
+}
+
+/** How subtitles look, in the player and burned into a video. */
+export interface SubtitleStyle {
+  size: "small" | "medium" | "large";
+  position: "bottom" | "top";
+  /** #rrggbb */
+  color: string;
+  background: "outline" | "box" | "none";
+  font: "sans" | "serif" | "mono";
+}
+
+export const PLAIN_STYLE: SubtitleStyle = { size: "medium", position: "bottom", color: "#ffffff", background: "outline", font: "sans" };
+
+/** One section of the video, on its way from sound to lines. */
+export interface TranscriptSection {
+  start_s: number;
+  end_s: number;
+  /** What was heard; null until it has been listened to. */
+  said: { text: string; language: string | null } | null;
+  lines: Omit<DubLine, "id" | "speaker">[] | null;
 }
 
 export interface Dub {
@@ -66,9 +85,16 @@ export interface Dub {
   created_at: string;
   updated_at: string;
   duration_s: number;
-  /** The dropped file's name and type, for the player and the export. */
-  video: { file: string; original_name: string; mime: string; ready: boolean };
+  /** The dropped file's name and type, for the player and the export.
+   *  Null for a dub made from a subtitle file alone, which has no sound of its own either. */
+  video: { file: string; original_name: string; mime: string; ready: boolean } | null;
   audio_ready: boolean;
+  origin: "speech" | "subtitles";
+  /** How much of the sound has been split into speech and the rest, from the start. */
+  separated_s: number;
+  /** The first transcription while it is not finished, and the language it was asked for in. */
+  transcript: { choice: string | null; sections: TranscriptSection[] } | null;
+  subtitle_style: SubtitleStyle;
   /** What the user said is spoken, or null to have it detected. */
   source_choice: string | null;
   /** What is spoken; null until it is known. */
@@ -85,8 +111,20 @@ export interface Dub {
   languages: Record<string, DubLanguage>;
 }
 
+/** What dubs had no need for while they were two minutes at most. */
+type Added = "origin" | "separated_s" | "transcript" | "subtitle_style";
+type Short = Omit<Dub, Added> & Partial<Pick<Dub, Added>>;
+
+const withAdded = (dub: Short): Dub => ({
+  origin: "speech",
+  separated_s: dub.lines.length ? dub.duration_s : 0,
+  transcript: null,
+  subtitle_style: PLAIN_STYLE,
+  ...dub,
+});
+
 /** The first version: English to Spanish, one speaker. */
-interface DubV1 extends Omit<Dub, "version" | "source_choice" | "speakers" | "speakers_made" | "lines" | "languages"> {
+interface DubV1 extends Omit<Dub, "version" | "source_choice" | "speakers" | "speakers_made" | "lines" | "languages" | Added> {
   target_language: string;
   voice_id: string | null;
   mixed: string | null;
@@ -137,11 +175,11 @@ export function voiceKey(dub: Dub, speaker: DubSpeaker): string {
 }
 
 /** A dub as this version stores it, whichever version wrote it. */
-export function upgrade(raw: Dub | DubV1): Dub {
-  if ("version" in raw) return raw;
-  const { target_language, voice_id, mixed, lines, ...rest } = raw;
+export function upgrade(raw: Short | DubV1): Dub {
+  if ("version" in raw) return withAdded(raw);
+  const { target_language, voice_id, mixed: _mixed, lines, ...rest } = raw;
   const speaker = { ...newSpeaker(1), voice_id };
-  const dub: Dub = {
+  const dub: Dub = withAdded({
     ...rest,
     version: 2,
     source_choice: raw.source_language,
@@ -149,10 +187,9 @@ export function upgrade(raw: Dub | DubV1): Dub {
     speakers_made: 1,
     lines: lines.map(({ id, start_s, end_s, source }) => ({ id, start_s, end_s, source, speaker: FIRST_SPEAKER })),
     languages: {},
-  };
+  });
   const own = voiceKey(dub, { ...speaker, voice_id: null });
   dub.languages[target_language] = {
-    mixed,
     lines: Object.fromEntries(
       lines.map(({ id, target, translated_from, take }) => {
         if (!take) return [id, { text: target, translated_from, take: null }];
@@ -169,7 +206,7 @@ const ID = /^[0-9a-f-]{36}$/;
 export class DubStore {
   constructor(private readonly config: Config) {}
 
-  private get root(): string {
+  get root(): string {
     return join(this.config.paths.root, "dubs");
   }
 
@@ -184,11 +221,15 @@ export class DubStore {
     return join(this.dir(id), file);
   }
 
+  has(id: string): boolean {
+    return existsSync(this.path(id, "dub.json"));
+  }
+
   get(id: string): Dub | null {
     if (!ID.test(id)) return null;
     const path = join(this.dir(id), "dub.json");
     if (!existsSync(path)) return null;
-    return upgrade(JSON.parse(readFileSync(path, "utf8")) as Dub | DubV1);
+    return upgrade(JSON.parse(readFileSync(path, "utf8")) as Short | DubV1);
   }
 
   list(): Dub[] {
@@ -208,9 +249,10 @@ export class DubStore {
   save(dub: Dub): Dub {
     mkdirSync(this.dir(dub.id), { recursive: true });
     const path = join(this.dir(dub.id), "dub.json");
-    writeFileSync(`${path}.tmp`, JSON.stringify({ ...dub, updated_at: new Date().toISOString() }, null, 2), "utf8");
+    const saved = { ...dub, updated_at: new Date().toISOString() };
+    writeFileSync(`${path}.tmp`, JSON.stringify(saved), "utf8");
     renameSync(`${path}.tmp`, path);
-    return this.get(dub.id)!;
+    return saved;
   }
 
   /**

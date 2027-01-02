@@ -13,14 +13,18 @@ import { toast } from "sonner";
 import { ConfirmDialog, type Confirmation } from "@/components/dub/confirm-dialog";
 import { ExportBar } from "@/components/dub/export-bar";
 import { LanguagesRow } from "@/components/dub/languages-row";
-import { LineRow } from "@/components/dub/line-row";
-import { exportKey, languageInfo, languageOption, lineCount, linesToTranslate, needsConsent, nextWork, rowsOf, workLeft, type Work } from "@/components/dub/model";
+import { LineRow, type LineActions } from "@/components/dub/line-row";
+import { exportKey, languageInfo, languageOption, lineCount, linesToTranslate, needsVoice, nextWork, rowsOf, timeLeft, voiceless, workLeft, type Work } from "@/components/dub/model";
 import { createNowPlaying } from "@/components/dub/now-playing";
 import { Player, type PlayerHandle } from "@/components/dub/player";
+import { useDubPrefs } from "@/components/dub/prefs";
 import { Speakers } from "@/components/dub/speakers";
+import { readSubtitles } from "@/components/dub/subtitle-file";
+import { UseSubtitles } from "@/components/dub/use-subtitles";
 import { useLineEdits } from "@/components/dub/use-line-edits";
 import { EmptyState } from "@/components/empty-state";
 import { FailureCard } from "@/components/failure-card";
+import { TogglePill } from "@/components/filter-pills";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { Label } from "@/components/ui/label";
@@ -30,8 +34,8 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { VoiceAvatar } from "@/components/voice-avatar";
 import { useJobStream } from "@/hooks/use-job-stream";
 import { errorMessage, type JobRef } from "@/lib/api";
-import { dubApi, type Dub, type DubPatch } from "@/lib/dub-api";
-import { AudioLinesIcon, LanguagesIcon } from "@/lib/icons";
+import { dubApi, type Dub, type DubPatch, type SubtitleStyle } from "@/lib/dub-api";
+import { AudioLinesIcon, CaptionsIcon, LanguagesIcon } from "@/lib/icons";
 import { qk, useCancelJob, useVoices } from "@/lib/queries";
 import { createSaveQueue } from "@/lib/save-queue";
 
@@ -39,6 +43,22 @@ import { createSaveQueue } from "@/lib/save-queue";
 const DETECT = "detect";
 
 type Side = "original" | "dub";
+
+/** Bring a line to the middle, and again once the rows around it have their real heights. */
+function showLine(row: HTMLElement) {
+  const center = () => row.scrollIntoView({ block: "center" });
+  center();
+  requestAnimationFrame(() => requestAnimationFrame(center));
+}
+
+/** A number that changes when the object does. */
+const versions = new WeakMap<object, number>();
+let lastVersion = 0;
+function versionOf(value: object): number {
+  const version = versions.get(value) ?? ++lastVersion;
+  versions.set(value, version);
+  return version;
+}
 
 export function DubPage() {
   const { id = "" } = useParams();
@@ -132,46 +152,37 @@ function DubEditor({ id }: { id: string }) {
     onError: fail,
   });
 
+  /** The style as it is being changed, until the server has it. */
+  const [style, setStyle] = useState<SubtitleStyle | null>(null);
+  const nextStyle = useRef<SubtitleStyle | null>(null);
+  const styleWaits = useRef(false);
+  const changeStyle = (next: SubtitleStyle) => {
+    setStyle(next);
+    nextStyle.current = next;
+    // Dragging through colours gives many: only the last one waiting is saved.
+    if (styleWaits.current) return;
+    styleWaits.current = true;
+    let sent: SubtitleStyle | null = null;
+    keep(() => {
+      styleWaits.current = false;
+      sent = nextStyle.current;
+      return dubApi.update(id, { subtitle_style: sent! });
+    })
+      .catch(fail)
+      .finally(() => {
+        if (nextStyle.current === sent) setStyle(null);
+      });
+  };
+
   const shown = dub?.languages.find((l) => l.code === picked) ?? dub?.languages[0] ?? null;
   const rows = useMemo(() => (dub ? rowsOf(dub, shown) : []), [dub, shown]);
-  const heard = side === "dub" && shown?.mix_version ? shown : null;
+  const heard = (side === "dub" || !dub?.video) && shown?.mix_version ? shown : null;
   const spans = useMemo(
     () => rows.map(({ line, text }) => ({ ...((heard && text?.place) || line), id: line.id })),
     [rows, heard],
   );
 
-  // A refetch that fails leaves the lines, and any unsaved edit, on screen.
-  if (query.isError && !dub) {
-    return (
-      <EmptyState title={errorMessage(query.error)} tone="error" action={<Link to="/dubs" className="underline underline-offset-4">All dubs</Link>} />
-    );
-  }
-  if (!dub) return <Skeleton className="h-96 w-full" />;
-
-  const info = (code: string) => languageInfo(setup.data, code);
-  const source = dub.source_language ? info(dub.source_language) : null;
-  const target = shown && info(shown.code);
-  const missing = setup.data?.needs.some((n) => !n.ready) ?? false;
-  const locked = busy || run.isPending || exporting;
-  const work = workLeft(dub, shown);
-  const left = [work.all, work.one].filter((w) => w !== null);
-  const redetect = redetectFrom !== null && redetectFrom === dub.lines[0]?.id;
-  const rechosen = dub.source_choice === null ? redetect : dub.source_choice !== dub.source_language;
-
-  const speakerOptions =
-    dub.speakers.length > 1
-      ? dub.speakers.map((s) => {
-          const voice = voices.data?.find((v) => v.id === s.voice_id);
-          return {
-            value: s.id,
-            label: s.name,
-            keywords: voice?.name,
-            icon: voice && <VoiceAvatar voice={voice} className="size-5 shrink-0 rounded-full" />,
-          };
-        })
-      : null;
-
-  const prepare = () => run.mutate(() => dubApi.prepare(id));
+  const prepare = (options?: { restart: boolean }) => run.mutate(() => dubApi.prepare(id, options));
   const translate = (languages: string[], line_ids?: string[]) =>
     run.mutate(() => dubApi.translate(id, { languages, line_ids }));
   const speak = (languages: string[], line_ids?: string[]) =>
@@ -185,6 +196,99 @@ function DubEditor({ id }: { id: string }) {
       toast(line_ids ? "Translate the changed line first." : "Translate the changed lines first.");
       return null;
     });
+
+  const { subtitles, setSubtitles } = useDubPrefs();
+  const [styling, setStyling] = useState(false);
+  const captioned = dub?.video && shown && (subtitles || styling) ? shown : null;
+  const cues = useQuery({
+    queryKey: ["dubs", "cues", id, captioned?.code, captioned && versionOf(captioned)],
+    queryFn: () => dubApi.cues(id, captioned!.code),
+    enabled: captioned !== null,
+    // While an edit's new ones load, the ones on screen stay; another language's don't.
+    placeholderData: (before, query) => (query?.queryKey[3] === captioned?.code ? before : undefined),
+    gcTime: 10_000,
+  });
+
+  const sourceCode = dub?.source_language;
+  const targetCode = shown?.code;
+  const source = useMemo(() => (sourceCode ? languageInfo(setup.data, sourceCode) : null), [setup.data, sourceCode]);
+  const target = useMemo(() => (targetCode ? languageInfo(setup.data, targetCode) : null), [setup.data, targetCode]);
+  const speakers = dub?.speakers;
+  const speakerOptions = useMemo(
+    () =>
+      speakers && speakers.length > 1
+        ? speakers.map((s) => {
+            const voice = voices.data?.find((v) => v.id === s.voice_id);
+            return {
+              value: s.id,
+              label: s.name,
+              keywords: voice?.name,
+              icon: voice && <VoiceAvatar voice={voice} className="size-5 shrink-0 rounded-full" />,
+            };
+          })
+        : null,
+    [speakers, voices.data],
+  );
+
+  // The rows get one object that never changes, and it asks for the latest.
+  const latest = useRef<LineActions>(null);
+  const [actions] = useState<LineActions>(() => ({
+    play: (...args) => latest.current?.play(...args),
+    setSpeaker: (...args) => latest.current?.setSpeaker(...args),
+    translate: (...args) => latest.current?.translate(...args),
+    speak: (...args) => latest.current?.speak(...args),
+  }));
+  useEffect(() => {
+    latest.current = {
+      play: (line) => {
+        const at = spans.find((s) => s.id === line);
+        if (at) player.current?.play(at.start_s, at.end_s);
+      },
+      setSpeaker: (line, speaker) => setSpeaker.mutate({ line, speaker }),
+      translate: (line) => shown && translate([shown.code], [line]),
+      speak: (line) => shown && speak([shown.code], [line]),
+    };
+  });
+
+  // A refetch that fails leaves the lines, and any unsaved edit, on screen.
+  if (query.isError && !dub) {
+    return (
+      <EmptyState title={errorMessage(query.error)} tone="error" action={<Link to="/dubs" className="underline underline-offset-4">All dubs</Link>} />
+    );
+  }
+  if (!dub) return <Skeleton className="h-96 w-full" />;
+
+  const info = (code: string) => languageInfo(setup.data, code);
+  const missing = setup.data?.needs.some((n) => !n.ready) ?? false;
+  const locked = busy || run.isPending || exporting;
+  const work = workLeft(dub, shown);
+  const left = [work.all, work.one].filter((w) => w !== null);
+  const redetect = redetectFrom !== null && redetectFrom === dub.lines[0]?.id;
+  const without = voiceless(dub);
+  const fromFile = dub.origin === "subtitles";
+  const rechosen = dub.source_choice === null ? redetect : dub.source_choice !== dub.source_language;
+
+  const transcribeAgain = () =>
+    setAsk({
+      title: fromFile ? "Transcribe the video?" : "Transcribe again?",
+      description: `Replaces ${lineCount(dub.lines.length)}, with every translation and take.`,
+      action: fromFile ? "Transcribe" : "Transcribe again",
+      onConfirm: () => prepare({ restart: true }),
+    });
+  const takeSubtitles = (file: File, language: string) => {
+    const go = () =>
+      run.mutate(async () => {
+        put(await dubApi.addSubtitles(id, { text: await readSubtitles(file, language), language }));
+        return missing ? null : await dubApi.prepare(id);
+      });
+    if (!dub.lines.length) return go();
+    setAsk({
+      title: "Use these subtitles?",
+      description: `Replaces ${lineCount(dub.lines.length)}, with every translation and take.`,
+      action: "Replace",
+      onConfirm: go,
+    });
+  };
 
   const workLabel = ({ kind, codes, texts }: Work) => {
     const where =
@@ -219,59 +323,72 @@ function DubEditor({ id }: { id: string }) {
           language={heard}
           spans={spans}
           playing={playing}
+          subtitles={
+            captioned && cues.data && target ? { cues: cues.data, style: style ?? dub.subtitle_style, language: target } : null
+          }
           className="max-lg:bg-background max-lg:sticky max-lg:top-0 max-lg:z-10 max-lg:-my-2 max-lg:py-2"
         />
-        {shown?.mix_version && target && (
-          <Tabs value={side} onValueChange={(v) => setSide(v as Side)}>
-            <TabsList className="w-full">
-              <TabsTrigger value="original">Original</TabsTrigger>
-              <TabsTrigger value="dub">{target.name}</TabsTrigger>
-            </TabsList>
-          </Tabs>
+        {dub.video && dub.lines.length > 0 && target && (
+          <div className="flex items-center gap-2 pointer-coarse:[&>button]:h-11">
+            {shown?.mix_version && (
+              <Tabs value={side} onValueChange={(v) => setSide(v as Side)} className="min-w-0 flex-1">
+                <TabsList className="w-full">
+                  <TabsTrigger value="original">Original</TabsTrigger>
+                  <TabsTrigger value="dub">{target.name}</TabsTrigger>
+                </TabsList>
+              </Tabs>
+            )}
+            <TogglePill
+              label="Subtitles"
+              icon={<CaptionsIcon aria-hidden="true" />}
+              pressed={subtitles}
+              onToggle={() => setSubtitles(!subtitles)}
+            />
+          </div>
         )}
 
         <div className="flex flex-wrap items-center gap-2">
           <Label>From</Label>
-          <Combobox
-            aria-label="From"
-            searchPlaceholder="Search languages"
-            className="w-52 pointer-coarse:h-11"
-            value={dub.source_choice ?? DETECT}
-            disabled={locked || !setup.data}
-            options={[
-              { value: DETECT, label: source && dub.source_choice === null && !redetect ? `Detect · ${source.name}` : "Detect" },
-              ...(setup.data?.inputs ?? []).map(languageOption),
-            ]}
-            onChange={(code) => {
-              const choice = code === DETECT ? null : code;
-              if (choice === dub.source_choice) return;
-              setRedetectFrom(choice === null ? (dub.lines[0]?.id ?? null) : null);
-              update.mutate(() => ({ source_language: choice }));
-            }}
-          />
-          {dub.lines.length > 0 && rechosen && !missing && (
-            <Button
-              variant="outline"
-              className="pointer-coarse:h-11"
-              disabled={locked}
-              onClick={() =>
-                setAsk({
-                  title: "Transcribe again?",
-                  description: `Replaces ${lineCount(dub.lines.length)}, with every translation and take.`,
-                  action: "Transcribe again",
-                  onConfirm: prepare,
-                })
-              }
-            >
-              Transcribe again
+          {fromFile ? (
+            <span className="text-sm">{source?.name}</span>
+          ) : (
+            <Combobox
+              aria-label="From"
+              searchPlaceholder="Search languages"
+              className="w-52 pointer-coarse:h-11"
+              value={dub.source_choice ?? DETECT}
+              disabled={locked || !setup.data}
+              options={[
+                { value: DETECT, label: source && dub.source_choice === null && !redetect ? `Detect · ${source.name}` : "Detect" },
+                ...(setup.data?.inputs ?? []).map(languageOption),
+              ]}
+              onChange={(code) => {
+                const choice = code === DETECT ? null : code;
+                if (choice === dub.source_choice) return;
+                setRedetectFrom(choice === null ? (dub.lines[0]?.id ?? null) : null);
+                update.mutate(() => ({ source_language: choice }));
+              }}
+            />
+          )}
+          {dub.video && dub.lines.length > 0 && (rechosen || fromFile) && !missing && (
+            <Button variant="outline" className="pointer-coarse:h-11" disabled={locked} onClick={transcribeAgain}>
+              {fromFile ? "Transcribe" : "Transcribe again"}
             </Button>
+          )}
+          {dub.video && setup.data && (
+            <UseSubtitles
+              languages={setup.data.text_languages}
+              spoken={dub.source_language ?? dub.source_choice}
+              disabled={locked}
+              onFile={takeSubtitles}
+            />
           )}
         </div>
 
         {dub.lines.length > 0 && (
           <Speakers
             dub={dub}
-            voices={voices.data ?? []}
+            voices={voices.data}
             max={setup.data?.max_speakers ?? dub.speakers.length}
             locked={locked}
             onChange={(change) => update.mutateAsync((now) => ({ speakers: change(now.speakers) }))}
@@ -291,9 +408,15 @@ function DubEditor({ id }: { id: string }) {
         )}
 
         {busy ? (
-          <div className="space-y-1.5" aria-live="polite">
+          <div className="space-y-1.5">
+            {/* Just the step: the line and the time change every few seconds. */}
+            <p className="sr-only" role="status">
+              {job?.message?.split(":")[0]}
+            </p>
             <div className="flex items-center justify-between gap-3">
-              <p className="text-muted-foreground text-xs">{job?.message || "Waiting to start"}</p>
+              <p className="text-muted-foreground text-xs">
+                {[job?.message || "Waiting to start", job?.status === "running" && timeLeft(job.eta_s)].filter(Boolean).join(" · ")}
+              </p>
               {jobId && (
                 <Button variant="ghost" size="sm" className="pointer-coarse:h-11" onClick={() => cancel.mutate(jobId)}>
                   Cancel
@@ -302,7 +425,7 @@ function DubEditor({ id }: { id: string }) {
             </div>
             <Progress value={(job?.progress ?? 0) * 100} className="h-1" />
           </div>
-        ) : !dub.audio_ready ? (
+        ) : dub.video && !dub.audio_ready ? (
           <EmptyState
             size="sm"
             title="No sound in this dub"
@@ -327,21 +450,32 @@ function DubEditor({ id }: { id: string }) {
           <Button size="lg" className="w-full" asChild>
             <Link to="/dubs">Install what dubbing needs</Link>
           </Button>
-        ) : dub.lines.length === 0 ? (
-          <Button size="lg" className="w-full pointer-coarse:h-11" disabled={locked} onClick={prepare}>
+        ) : dub.lines.length === 0 && !dub.unfinished ? (
+          <Button size="lg" className="w-full pointer-coarse:h-11" disabled={locked} onClick={() => prepare()}>
             <LanguagesIcon />
             Transcribe and translate
           </Button>
         ) : (
-          left.length > 0 && (
+          (dub.unfinished || left.length > 0) && (
             <div className="space-y-2">
+              {dub.unfinished && (
+                <div className="flex items-center gap-3">
+                  <Button size="lg" className="flex-1 pointer-coarse:h-11" disabled={locked} onClick={() => prepare()}>
+                    <LanguagesIcon />
+                    Continue
+                  </Button>
+                  <span className="readout text-muted-foreground">
+                    {dub.unfinished.done} of {dub.unfinished.total}
+                  </span>
+                </div>
+              )}
               {left.map((w, i) => (
                 <Button
                   key={i}
                   size="lg"
-                  variant={i === 0 ? "default" : "outline"}
+                  variant={i === 0 && !dub.unfinished ? "default" : "outline"}
                   className="w-full pointer-coarse:h-11"
-                  disabled={locked || (w.kind === "speak" && needsConsent(dub, w.texts.map((t) => t.line_id)))}
+                  disabled={locked || (w.kind === "speak" && (dub.unfinished !== null || needsVoice(dub, w.texts.map((t) => t.line_id))))}
                   onClick={() => (w.kind === "translate" ? translate : speak)(w.codes)}
                 >
                   {w.kind === "translate" ? <LanguagesIcon /> : <AudioLinesIcon />}
@@ -360,11 +494,15 @@ function DubEditor({ id }: { id: string }) {
           finished={!shown || nextWork([shown]) === null}
           busy={locked}
           saved={saved}
+          style={style ?? dub.subtitle_style}
+          onStyle={changeStyle}
+          onStyling={setStyling}
           onJump={(lineId) => {
             playing.setFollow(false);
             const row = list.current?.querySelector<HTMLElement>(`[data-line="${CSS.escape(lineId)}"]`);
-            row?.focus({ preventScroll: true, focusVisible: true });
-            row?.scrollIntoView({ block: "center" });
+            if (!row) return;
+            row.focus({ preventScroll: true, focusVisible: true });
+            showLine(row);
           }}
         />
       </div>
@@ -381,32 +519,24 @@ function DubEditor({ id }: { id: string }) {
         />
         {dub.lines.length > 0 ? (
           <ul ref={list} className="divide-border border-border mt-4 divide-y border-t" aria-label="Lines">
-            {rows.map((row) => {
-              const { line } = row;
-              return (
-                <LineRow
-                  key={line.id}
-                  row={row}
-                  source={source}
-                  target={target}
-                  speakers={speakerOptions}
-                  edits={edits}
-                  playing={playing}
-                  busy={locked}
-                  canSpeak={!missing && !needsConsent(dub, [line.id])}
-                  onPlay={() => {
-                    const at = spans.find((s) => s.id === line.id)!;
-                    player.current?.play(at.start_s, at.end_s);
-                  }}
-                  onSpeaker={(speaker) => setSpeaker.mutate({ line: line.id, speaker })}
-                  onTranslate={() => shown && translate([shown.code], [line.id])}
-                  onSpeak={() => shown && speak([shown.code], [line.id])}
-                />
-              );
-            })}
+            {rows.map((row) => (
+              <LineRow
+                key={row.line.id}
+                row={row}
+                source={source}
+                target={target}
+                speakers={speakerOptions}
+                edits={edits}
+                playing={playing}
+                busy={locked}
+                canPlay={dub.video !== null || heard !== null}
+                canSpeak={!missing && !dub.unfinished && !without.has(row.line.speaker)}
+                actions={actions}
+              />
+            ))}
           </ul>
         ) : (
-          !busy && dub.audio_ready && <EmptyState title="No lines yet" size="sm" className="mt-4" />
+          !busy && (dub.audio_ready || !dub.video) && <EmptyState title="No lines yet" size="sm" className="mt-4" />
         )}
       </div>
       <ConfirmDialog ask={ask} onClose={() => setAsk(null)} />

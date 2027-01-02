@@ -22,7 +22,8 @@ export type LanguageInfo = Pick<DubLanguageInfo, "code" | "name" | "iso" | "rtl"
 export function languageInfo(setup: DubSetup | undefined, code: string): LanguageInfo {
   return (
     setup?.outputs.find((l) => l.code === code) ??
-    setup?.inputs.find((l) => l.code === code) ?? { code, name: languageName(code), iso: "und" }
+    setup?.inputs.find((l) => l.code === code) ??
+    setup?.text_languages.find((l) => l.code === code) ?? { code, name: languageName(code), iso: "und" }
   );
 }
 
@@ -86,12 +87,23 @@ export function workLeft(dub: Dub, shown: DubLanguage | null): { all: Work | nul
   return { all, one: same ? null : one };
 }
 
-/** Whether speaking these lines would use a voice from the video without permission. */
-export function needsConsent(dub: Dub, lineIds: Iterable<string>): boolean {
-  if (dub.consent_at) return false;
-  const own = new Set(dub.speakers.filter((s) => s.voice_id === null).map((s) => s.id));
+/** Speakers who can't be spoken yet: their own voice isn't permitted, or there is no video to copy it from. */
+export function voiceless(dub: Dub): Set<string> {
+  if (dub.video && dub.consent_at) return new Set();
+  return new Set(dub.speakers.filter((s) => s.voice_id === null).map((s) => s.id));
+}
+
+/** Whether these lines can't be spoken before a voice is chosen or permitted. */
+export function needsVoice(dub: Dub, lineIds: Iterable<string>): boolean {
+  const without = voiceless(dub);
   const wanted = new Set(lineIds);
-  return dub.lines.some((l) => wanted.has(l.id) && own.has(l.speaker));
+  return dub.lines.some((l) => wanted.has(l.id) && without.has(l.speaker));
+}
+
+/** What a running job has left: "about 12 min left". Null while the server can't tell. */
+export function timeLeft(etaS: number | null | undefined): string | null {
+  if (etaS === null || etaS === undefined) return null;
+  return etaS < 60 ? "less than a minute left" : `about ${Math.ceil(etaS / 60)} min left`;
 }
 
 /* ---------------------------------------------------------------- marks */

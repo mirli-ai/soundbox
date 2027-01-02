@@ -1,12 +1,15 @@
 /**
  * The video, with its own sound or a dub. The dub is a separate audio element
- * kept in step with the picture, so a redone line can be heard at once.
+ * kept in step with the picture, so a redone line can be heard at once. A dub
+ * without a video is a plain audio player.
  */
 
 import { useCallback, useEffect, useImperativeHandle, useRef } from "react";
 
+import type { LanguageInfo } from "@/components/dub/model";
 import type { NowPlaying } from "@/components/dub/now-playing";
-import { dubMedia, type Dub, type DubLanguage } from "@/lib/dub-api";
+import { SubtitleOverlay } from "@/components/dub/subtitle-overlay";
+import { dubMedia, type Dub, type DubLanguage, type SubtitleCue, type SubtitleStyle } from "@/lib/dub-api";
 
 /** Seconds the dub may drift from the picture before it is pulled back. */
 const DRIFT_S = 0.12;
@@ -28,6 +31,7 @@ export function Player({
   language,
   spans,
   playing,
+  subtitles,
   className,
   ref,
 }: {
@@ -36,11 +40,17 @@ export function Player({
   language: DubLanguage | null;
   spans: Span[];
   playing: NowPlaying;
+  /** Drawn over the picture; null for none. */
+  subtitles: { cues: SubtitleCue[]; style: SubtitleStyle; language: LanguageInfo } | null;
   className?: string;
   ref: React.Ref<PlayerHandle>;
 }) {
   const video = useRef<HTMLVideoElement>(null);
   const audio = useRef<HTMLAudioElement>(null);
+  /** The only player there is when there is no video. */
+  const plain = useRef<HTMLAudioElement>(null);
+  /** Where that one was, for when a redone line or another language gives it a new file. */
+  const last = useRef(0);
   const gain = useRef<{ ctx: AudioContext; node: GainNode } | null>(null);
   /** Where the line being played on its own ends. Pausing or seeking by hand drops it. */
   const stopAt = useRef<number | null>(null);
@@ -71,9 +81,10 @@ export function Player({
 
   useImperativeHandle(ref, () => ({
     play: (fromS, toS) => {
-      const v = video.current;
+      const v = video.current ?? plain.current;
       if (!v) return;
       stopAt.current = toS;
+      last.current = fromS;
       jumping.current = true;
       v.currentTime = fromS;
       void v.play().catch(() => {});
@@ -96,7 +107,7 @@ export function Player({
   // `timeupdate` comes four times a second: too coarse to stop on a word.
   useEffect(() => {
     const timer = window.setInterval(() => {
-      const v = video.current;
+      const v = video.current ?? plain.current;
       if (!v || v.paused) {
         playing.set(null);
         return;
@@ -124,35 +135,72 @@ export function Player({
     };
   }, [playing]);
 
+  if (!dub.video) {
+    return src ? (
+      <div className={className}>
+        <audio
+          ref={plain}
+          src={src}
+          controls
+          preload="metadata"
+          aria-label={dub.name}
+          className="w-full"
+          onLoadedMetadata={(e) => {
+            if (Math.abs(e.currentTarget.currentTime - last.current) < 0.01) return;
+            jumping.current = true;
+            e.currentTarget.currentTime = last.current;
+          }}
+          onTimeUpdate={(e) => {
+            // Taking a new file sends one of these too, at 0:00.
+            if (e.currentTarget.readyState > 0) last.current = e.currentTarget.currentTime;
+          }}
+          onPlay={() => playing.setFollow(true)}
+          onPause={() => {
+            stopAt.current = null;
+          }}
+          onSeeking={() => {
+            if (!jumping.current) stopAt.current = null;
+          }}
+          onSeeked={() => {
+            jumping.current = false;
+          }}
+        />
+      </div>
+    ) : null;
+  }
+
   return (
     <div className={className}>
-      <video
-        ref={video}
-        src={dub.video.ready ? dubMedia.video(dub.id) : undefined}
-        controls
-        playsInline
-        preload="metadata"
-        className="bg-dusk max-h-[26svh] w-full rounded-lg lg:max-h-[45vh]"
-        onPlay={onPlay}
-        onPause={() => {
-          stopAt.current = null;
-          sync();
-        }}
-        onSeeking={() => {
-          if (!jumping.current) stopAt.current = null;
-          sync();
-        }}
-        onSeeked={() => {
-          jumping.current = false;
-          sync();
-        }}
-        onPlaying={sync}
-        onWaiting={() => audio.current?.pause()}
-        onRateChange={sync}
-        onVolumeChange={sync}
-        onTimeUpdate={sync}
-        onEnded={sync}
-      />
+      <div className="relative">
+        <video
+          ref={video}
+          src={dub.video.ready ? dubMedia.video(dub.id) : undefined}
+          controls
+          playsInline
+          preload="metadata"
+          className="bg-dusk max-h-[26svh] w-full rounded-lg lg:max-h-[45vh]"
+          onPlay={onPlay}
+          onPause={() => {
+            stopAt.current = null;
+            sync();
+          }}
+          onSeeking={() => {
+            if (!jumping.current) stopAt.current = null;
+            sync();
+          }}
+          onSeeked={() => {
+            jumping.current = false;
+            sync();
+          }}
+          onPlaying={sync}
+          onWaiting={() => audio.current?.pause()}
+          onRateChange={sync}
+          onVolumeChange={sync}
+          onTimeUpdate={sync}
+          onEnded={sync}
+        />
+        {subtitles && <SubtitleOverlay videoRef={video} {...subtitles} />}
+      </div>
       <audio ref={audio} src={src} preload="auto" />
     </div>
   );

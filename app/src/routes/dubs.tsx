@@ -1,4 +1,4 @@
-/** Video dubbing: the dubs made so far, and a place to drop a new video. */
+/** Video dubbing: the dubs made so far, and a place to drop a new video or a subtitle file. */
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -9,6 +9,7 @@ import { ConfirmDialog, type Confirmation } from "@/components/dub/confirm-dialo
 import { LanguagesSelect } from "@/components/dub/languages-select";
 import { languageInfo, languageOption } from "@/components/dub/model";
 import { useDubPrefs } from "@/components/dub/prefs";
+import { isSubtitles, languageOfFile, readSubtitles, SUBTITLE_ACCEPT } from "@/components/dub/subtitle-file";
 import { EmptyState } from "@/components/empty-state";
 import { FailureCard } from "@/components/failure-card";
 import { Button } from "@/components/ui/button";
@@ -18,9 +19,9 @@ import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useJobStream } from "@/hooks/use-job-stream";
 import { errorMessage } from "@/lib/api";
-import { dubApi, dubMedia, installNeed, videoType, type DubNeed, type DubSetup, type DubSummary } from "@/lib/dub-api";
+import { dubApi, dubMedia, installNeed, videoType, type Dub, type DubNeed, type DubSetup, type DubSummary } from "@/lib/dub-api";
 import { formatClock } from "@/lib/format";
-import { CheckIcon, DownloadIcon, Loader2Icon, Trash2Icon, UploadIcon } from "@/lib/icons";
+import { CaptionsIcon, CheckIcon, DownloadIcon, Loader2Icon, Trash2Icon, UploadIcon, XIcon } from "@/lib/icons";
 import { cn } from "@/lib/utils";
 
 const size = (bytes: number) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.round(bytes / 1e6)} MB`);
@@ -90,49 +91,105 @@ function Setup({ needs }: { needs: DubNeed[] }) {
 /** Value of "find out what is spoken" in the language picker. */
 const DETECT = "detect";
 
-/** Choose the languages, then add the video. */
-function AddVideo({ setup, canRun }: { setup: DubSetup; canRun: boolean }) {
+/** Choose the languages, then add the video. A subtitle file waits to be told its language. */
+function AddDub({ setup, canRun }: { setup: DubSetup; canRun: boolean }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const picker = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
+  const [subtitles, setSubtitles] = useState<{ file: File; language: string | null } | null>(null);
+  /** Of the video being read; null once it is being stored. */
+  const [read, setRead] = useState<number | null>(null);
+  const stop = useRef<AbortController | null>(null);
   const prefs = useDubPrefs();
   // What was remembered may no longer be offered.
   const from = setup.inputs.some((l) => l.code === prefs.from) ? prefs.from : null;
   const into = prefs.into.filter((code) => setup.outputs.some((l) => l.code === code));
+
+  const open = (dub: Dub) => {
+    void qc.invalidateQueries({ queryKey: ["dubs"] });
+    navigate(`/dubs/${dub.id}`);
+  };
+  /** The dub is there by now, so one that can't start is still opened. */
+  const start = async (dub: Dub) => {
+    if (canRun) await dubApi.prepare(dub.id).catch((error: unknown) => toast.error(errorMessage(error)));
+    return dub;
+  };
   const add = useMutation({
     mutationFn: async (file: File) => {
-      if (!videoType(file)) throw new Error("Use an MP4 or MOV video.");
+      if (!videoType(file)) throw new Error("Use an MP4 or MOV video, or an SRT or VTT file.");
       if (!into.length) throw new Error("Choose a language to dub into.");
+      const { signal } = (stop.current = new AbortController());
+      setRead(0);
       const { readVideo } = await import("@/lib/dub-video");
-      const sound = await readVideo(file, setup.max_duration_s);
-      const dub = await dubApi.create(file, sound, { languages: into, source_language: from });
-      if (canRun) await dubApi.prepare(dub.id);
-      return dub;
+      const sound = await readVideo(file, setup.max_duration_s, {
+        signal,
+        onProgress: (fraction) => setRead(Math.floor(fraction * 100)),
+      });
+      signal.throwIfAborted();
+      setRead(null);
+      return await start(await dubApi.create(file, sound, { languages: into, source_language: from }, signal));
     },
-    onSuccess: (dub) => {
-      void qc.invalidateQueries({ queryKey: ["dubs"] });
-      navigate(`/dubs/${dub.id}`);
+    onSuccess: open,
+    onError: (error) => {
+      if (!stop.current?.signal.aborted) toast.error(errorMessage(error));
     },
+    onSettled: () => {
+      stop.current = null;
+      setRead(null);
+    },
+  });
+  const voice = useMutation({
+    mutationFn: async ({ file, language }: { file: File; language: string }) =>
+      await start(
+        await dubApi.createFromSubtitles({
+          name: file.name.replace(/(\.[a-z]{2,3})?\.[^.]+$/i, "") || file.name,
+          file_name: file.name,
+          text: await readSubtitles(file, language),
+          language,
+          languages: into,
+        }),
+      ),
+    onSuccess: open,
     onError: (error) => toast.error(errorMessage(error)),
   });
+  const pending = add.isPending || voice.isPending;
+  // Leaving the page before the video is stored stops it.
+  useEffect(() => () => stop.current?.abort(), []);
+
   const take = (files: FileList | null) => {
-    if (files?.[0] && !add.isPending) add.mutate(files[0]);
+    const file = files?.[0];
+    if (!file || pending) return;
+    if (!isSubtitles(file)) return add.mutate(file);
+    const known = setup.text_languages.some((l) => l.code === prefs.from) ? prefs.from : null;
+    setSubtitles({ file, language: languageOfFile(file.name, setup.text_languages) ?? known });
   };
   return (
     <div className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="min-w-0 space-y-1.5">
           <Label>From</Label>
-          <Combobox
-            aria-label="From"
-            searchPlaceholder="Search languages"
-            className="pointer-coarse:h-11"
-            value={from ?? DETECT}
-            disabled={add.isPending}
-            options={[{ value: DETECT, label: "Detect" }, ...setup.inputs.map(languageOption)]}
-            onChange={(code) => prefs.setFrom(code === DETECT ? null : code)}
-          />
+          {subtitles ? (
+            <Combobox
+              aria-label="From"
+              searchPlaceholder="Search languages"
+              className="pointer-coarse:h-11"
+              value={subtitles.language}
+              disabled={pending}
+              options={setup.text_languages.map(languageOption)}
+              onChange={(language) => setSubtitles({ ...subtitles, language })}
+            />
+          ) : (
+            <Combobox
+              aria-label="From"
+              searchPlaceholder="Search languages"
+              className="pointer-coarse:h-11"
+              value={from ?? DETECT}
+              disabled={pending}
+              options={[{ value: DETECT, label: "Detect" }, ...setup.inputs.map(languageOption)]}
+              onChange={(code) => prefs.setFrom(code === DETECT ? null : code)}
+            />
+          )}
         </div>
         <div className="min-w-0 space-y-1.5">
           <Label htmlFor="dub-into">Into</Label>
@@ -141,7 +198,7 @@ function AddVideo({ setup, canRun }: { setup: DubSetup; canRun: boolean }) {
             aria-label="Into"
             languages={setup.outputs}
             value={into}
-            disabled={add.isPending}
+            disabled={pending}
             onChange={prefs.setInto}
           />
         </div>
@@ -165,22 +222,60 @@ function AddVideo({ setup, canRun }: { setup: DubSetup; canRun: boolean }) {
         <input
           ref={picker}
           type="file"
-          accept="video/mp4,video/quicktime,.mp4,.m4v,.mov"
+          accept={`video/mp4,video/quicktime,.mp4,.m4v,.mov,${SUBTITLE_ACCEPT}`}
           className="sr-only"
           tabIndex={-1}
-          aria-label="Video"
+          aria-label="Video or subtitles"
           onChange={(e) => {
             take(e.target.files);
             e.target.value = "";
           }}
         />
-        <Button size="lg" disabled={add.isPending || !into.length} onClick={() => picker.current?.click()}>
-          {add.isPending ? <Loader2Icon className="animate-spin" /> : <UploadIcon />}
-          {add.isPending ? "Reading the video…" : "Add a video"}
-        </Button>
-        <p className="text-muted-foreground text-xs">
-          MP4 or MOV, up to {Math.round(setup.max_duration_s / 60)} min
-        </p>
+        {subtitles ? (
+          <>
+            <div className="flex max-w-full items-center gap-2 text-sm">
+              <CaptionsIcon className="size-4 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 truncate">{subtitles.file.name}</span>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="pointer-coarse:size-11"
+                aria-label={`Remove ${subtitles.file.name}`}
+                disabled={pending}
+                onClick={() => setSubtitles(null)}
+              >
+                <XIcon />
+              </Button>
+            </div>
+            <Button
+              size="lg"
+              disabled={pending || !into.length || !subtitles.language}
+              onClick={() => voice.mutate({ file: subtitles.file, language: subtitles.language! })}
+            >
+              {voice.isPending && <Loader2Icon className="animate-spin" />}
+              Dub these subtitles
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button size="lg" disabled={pending || !into.length} onClick={() => picker.current?.click()}>
+              {add.isPending ? <Loader2Icon className="animate-spin" /> : <UploadIcon />}
+              {!add.isPending ? "Add a video or subtitles" : read === null ? "Saving the video…" : "Reading the video…"}
+            </Button>
+            {read !== null ? (
+              <div className="flex w-full max-w-xs items-center gap-3">
+                <Progress value={read} className="h-1" aria-label="Reading the video" />
+                <Button variant="ghost" size="sm" className="pointer-coarse:h-11" onClick={() => stop.current?.abort()}>
+                  Cancel
+                </Button>
+              </div>
+            ) : (
+              <p className="text-muted-foreground text-xs">
+                MP4, MOV, SRT or VTT, up to {Math.round(setup.max_duration_s / 60)} min
+              </p>
+            )}
+          </>
+        )}
       </div>
     </div>
   );
@@ -205,7 +300,9 @@ function DubRow({ dub, setup, onDelete }: { dub: DubSummary; setup: DubSetup | u
             className="bg-dusk pointer-events-none h-10 w-16 shrink-0 rounded-sm object-cover"
           />
         ) : (
-          <span className="bg-muted h-10 w-16 shrink-0 rounded-sm" />
+          <span className="bg-muted text-muted-foreground flex h-10 w-16 shrink-0 items-center justify-center rounded-sm">
+            {!dub.has_video && <CaptionsIcon className="size-4" aria-hidden="true" />}
+          </span>
         )}
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{dub.name}</span>
@@ -254,7 +351,7 @@ export function DubsPage() {
         <FailureCard error={errorMessage(setup.error)} onRetry={() => void setup.refetch()} />
       ) : setup.data ? (
         <>
-          <AddVideo setup={setup.data} canRun={!missing} />
+          <AddDub setup={setup.data} canRun={!missing} />
           {missing && <Setup needs={setup.data.needs} />}
         </>
       ) : (
@@ -272,7 +369,7 @@ export function DubsPage() {
               onDelete={() =>
                 setAsk({
                   title: `Delete ${d.name}?`,
-                  description: "Deletes the video, its lines and its takes.",
+                  description: d.has_video ? "Deletes the video, its lines and its takes." : "Deletes its lines and its takes.",
                   action: "Delete",
                   onConfirm: () => remove.mutate(d.id),
                 })

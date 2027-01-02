@@ -10,16 +10,18 @@ or a language the dub isn't in, is a `404`.
 
 | Endpoint | Does |
 |---|---|
-| `GET /api/dubs/setup` | The longest video accepted, each engine and model needed with `ready`, and the `inputs` and `outputs` languages |
+| `GET /api/dubs/setup` | The longest video accepted, each engine and model needed with `ready`, and the `inputs`, `outputs` and `text_languages` (for subtitle files) |
 | `GET /api/dubs` | Every dub, newest first |
 | `POST /api/dubs` | Creates a dub. Returns `201` with a [dub object](#dub-object) |
+| `POST /api/dubs/from-subtitles` | Creates a dub with no video from a [subtitle file](#use-a-subtitle-file). Returns `201` |
+| `PUT /api/dubs/<DUB_ID>/subtitles` | Makes the lines those of a [subtitle file](#use-a-subtitle-file). Replaces every line |
 | `GET /api/dubs/<DUB_ID>` | One dub |
 | `PATCH /api/dubs/<DUB_ID>` | Changes the [fields below](#change-a-dub) |
 | `DELETE /api/dubs/<DUB_ID>` | Deletes the dub and its files for good. Returns `204` |
 | `PUT /api/dubs/<DUB_ID>/video` | Stores the video, up to 2 GB. The `Content-Type` must be the dub's `mime` |
 | `PUT /api/dubs/<DUB_ID>/audio` | Stores the video's sound as a WAV, starting when the picture does. A `409` once `prepare` has started: start a new dub for other sound |
 | `GET /api/dubs/<DUB_ID>/video`, `/audio` | The files as they were sent |
-| `POST /api/dubs/<DUB_ID>/prepare` | Separates, transcribes, times and translates. Replaces every line, in every language |
+| `POST /api/dubs/<DUB_ID>/prepare` | Separates, transcribes, times and translates, from where the last job stopped. With `{"restart": true}` it transcribes again and replaces every line |
 | `POST /api/dubs/<DUB_ID>/translate` | Translates lines whose `source` changed, or those named |
 | `POST /api/dubs/<DUB_ID>/speak` | Speaks lines with no up-to-date take, or those named |
 | `PATCH /api/dubs/<DUB_ID>/lines/<LINE_ID>` | Changes `source` or `speaker` |
@@ -27,9 +29,11 @@ or a language the dub isn't in, is a `404`.
 | `GET /api/dubs/<DUB_ID>/languages/<CODE>/lines/<LINE_ID>/audio` | One line's take, as a WAV |
 | `GET /api/dubs/<DUB_ID>/languages/<CODE>/mix` | The dubbed sound, as a WAV as long as the original |
 | `GET /api/dubs/<DUB_ID>/languages/<CODE>/subtitles` | SRT, or VTT with `?format=vtt` |
+| `GET /api/dubs/<DUB_ID>/languages/<CODE>/cues` | The same subtitles as `cues`, each with `start_s`, `end_s` and `text` |
 
 `prepare`, `translate` and `speak` return `202` with a `job_id`; follow it with
-the [job endpoints](./API-JOBS.md). Its `kind` is `dub`. They are refused when
+the [job endpoints](./API-JOBS.md). Its `kind` is `dub`, and `eta_s` is the
+seconds left, or null while that can't be told. They are refused when
 the server can't run models itself.
 
 `translate` and `speak` cover every language and line unless the body names
@@ -42,9 +46,19 @@ some: `{"languages": ["fr", "ja"], "line_ids": ["<LINE_ID>"]}`.
 | `name` | string | Yes | 1 to 200 characters |
 | `file_name` | string | Yes | The video's own file name |
 | `mime` | string | Yes | `video/mp4` or `video/quicktime` |
-| `duration_s` | number | Yes | Up to 120 |
+| `duration_s` | number | Yes | Up to 1800 |
 | `languages` | array of strings | Yes | Codes from `outputs` in `GET /api/dubs/setup` |
 | `source_language` | string or null | No | A code from `inputs`. Null, the default, detects it |
+
+## Use a subtitle file
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `text` | string | Yes | The whole SRT or VTT file, up to 2 million characters and 3000 lines |
+| `language` | string | Yes | What it is written in: a code from `text_languages` |
+| `name`, `file_name`, `languages` | | For a new dub | As when you [create a dub](#create-a-dub) |
+
+Call `prepare` next. A dub with no video needs a library voice for each speaker.
 
 ## Change a dub
 
@@ -55,11 +69,15 @@ some: `{"languages": ["fr", "ja"], "line_ids": ["<LINE_ID>"]}`.
 | `source_language` | string or null | Used the next time the video is transcribed |
 | `speakers` | array | All of them, 1 to 8, each with `name`, `voice_id` and, unless it is new, `id`. The lines of one left out go to the first |
 | `consent` | boolean | Whether you may use the voices in the video |
+| `subtitle_style` | object | `size` (`small`, `medium`, `large`), `position` (`bottom`, `top`), `color` (`#rrggbb`), `background` (`outline`, `box`, `none`) and `font` (`sans`, `serif`, `mono`), all required |
 
 ## Dub object
 
 | Field | Type | Description |
 |---|---|---|
+| `video` | object or null | Null for a dub made from a subtitle file alone |
+| `origin` | string | `speech` or `subtitles`: where the lines came from |
+| `unfinished` | object or null | `done` and `total` steps of a transcription that stopped part way. `prepare` carries on |
 | `source_choice` | string or null | The language you said is spoken. Null detects it |
 | `source_language` | string or null | The language that was transcribed. Null until then |
 | `speakers[].voice_id` | string or null | A cloned voice from the Voice Lab, or null for the speaker's own |

@@ -28,7 +28,7 @@ import { buildApp } from "../src/app.js";
 import * as dsp from "../src/audio/dsp.js";
 import { Config } from "../src/config.js";
 import { LocalDubEngine, splitStems, type DubEngine, type Report } from "../src/dub/engine.js";
-import { MAX_SPEED, mixDub, placeTakes, referenceSpan, splitLines, timeText, type TimedWord } from "../src/dub/lines.js";
+import { addClip, fitTake, MAX_SPEED, placeTakes, referenceSpan, splitLines, timeText, type TimedWord } from "../src/dub/lines.js";
 import { dubs, judgeTake, type DubView } from "../src/dub/service.js";
 import { cleanTranslation, translateWith, translationPrompt } from "../src/dub/translate.js";
 import { alignedWords } from "../src/models/audiocpp.js";
@@ -173,13 +173,20 @@ describe("placing takes", () => {
     expect(placed[0]).toMatchObject({ id: "b", end_s: 10, long: true });
   });
 
-  it("mixes at the background's length and keeps the peak down", () => {
+  it("cuts a take to its place and adds only what falls inside a part", () => {
     const at = { id: "a", start_s: 0.5, end_s: 1.5, speed: 1, long: false };
-    const mixed = mixDub([tone(2, 0.8), tone(2, 0.8)], RATE, [{ audio: [tone(1, 0.9)], sampleRate: RATE, at }]);
-    expect(mixed).toHaveLength(2);
-    expect(mixed[0]).toHaveLength(2 * RATE);
-    // Under the -1 dBTP target, with room for what encoding adds.
-    expect(dsp.truePeak(mixed)).toBeLessThanOrEqual(10 ** (-1.5 / 20) + 0.001);
+    const take = fitTake([new Float32Array(2 * RATE).fill(0.5)], RATE, at, RATE);
+    expect(take[0]).toHaveLength(RATE);
+    expect(take[0]![0]).toBe(0);
+    const whole = [new Float32Array(2 * RATE), new Float32Array(2 * RATE)];
+    addClip(whole, 0, take, RATE / 2);
+    const halves = [0, RATE].flatMap((from) => {
+      const half = [new Float32Array(RATE)];
+      addClip(half, from, take, RATE / 2);
+      return [...half[0]!];
+    });
+    expect(halves).toEqual([...whole[1]!]);
+    expect(whole[0]!.findIndex((v) => v > 0)).toBe(RATE / 2 + 1);
   });
 });
 
@@ -229,20 +236,47 @@ describe("translation", () => {
     expect(cleanTranslation("Hello", "「こんにちは」")).toBe("こんにちは");
   });
 
-  it("sends one line at a time with the model card's prompt", async () => {
+  /** A model that answers each row with `answer`, and notes what it was asked. */
+  const model = (answer: (row: string, rows: string[]) => string | null) => {
     const asked: string[] = [];
-    const answer = (async (_url: unknown, init?: { body?: unknown }) => {
+    const reply = (async (_url: unknown, init?: { body?: unknown }) => {
       const body = JSON.parse(String(init?.body)) as { temperature: number; messages: { content: string }[] };
       expect(body.temperature).toBe(0);
       asked.push(body.messages[0]!.content);
-      return new Response(JSON.stringify({ choices: [{ message: { content: `es ${asked.length}` } }] }), {
-        headers: { "content-type": "application/json" },
-      });
+      const rows = body.messages[0]!.content.split(":\n\n")[1]!.split("\n");
+      const content = rows.map((r) => answer(r, rows)).filter((r) => r !== null).join("\n");
+      return new Response(JSON.stringify({ choices: [{ message: { content } }] }), { headers: { "content-type": "application/json" } });
     }) as typeof fetch;
+    return { asked, reply };
+  };
+  const script = ["L0", "L1", "L2", "L3", "L4", "L5", "L6", "L7"];
+  const every = (target: string) => script.map((_, line) => ({ line, target }));
+
+  it("sends lines with their neighbours, and keeps only the lines asked for", async () => {
+    const { asked, reply } = model((r) => r.toLowerCase());
     const got: string[] = [];
-    await translateWith("http://x", [{ text: "One.", target: "Spanish" }, { text: "Two.", target: "Greek" }], (i, t) => (got[i] = t), undefined, answer);
-    expect(asked).toEqual([translationPrompt("One.", "Spanish"), translationPrompt("Two.", "Greek")]);
-    expect(got).toEqual(["es 1", "es 2"]);
+    await translateWith("http://x", script, [...every("Spanish"), { line: 3, target: "Greek" }], (i, t) => (got[i] = t), undefined, reply);
+    expect(asked).toEqual([
+      translationPrompt("L0\nL1\nL2\nL3\nL4\nL5\nL6", "Spanish"),
+      translationPrompt("L3\nL4\nL5\nL6\nL7", "Spanish"),
+      translationPrompt("L1\nL2\nL3\nL4\nL5", "Greek"),
+    ]);
+    expect(got).toEqual([...script.map((l) => l.toLowerCase()), "l3"]);
+  });
+
+  it("falls back to less around a line when the rows don't match up", async () => {
+    // L2 is joined to its neighbour whenever both are sent.
+    const { asked, reply } = model((r, rows) => (r === "L2" && rows.length > 1 ? null : r.toLowerCase()));
+    const got: string[] = [];
+    await translateWith("http://x", script, every("Spanish"), (i, t) => (got[i] = t), (i) => i !== 1, reply);
+    expect(got).toEqual(["l0", undefined, ...script.slice(2).map((l) => l.toLowerCase())]);
+    expect(asked.filter((a) => a === translationPrompt("L2", "Spanish"))).toHaveLength(1);
+  });
+
+  it("says so when there is no answer at all", async () => {
+    const got: string[] = [];
+    await translateWith("http://x", ["Only"], [{ line: 0, target: "Lao" }], (i, t) => (got[i] = t), undefined, model(() => " ").reply);
+    expect(got).toEqual([""]);
   });
 });
 
@@ -293,15 +327,16 @@ class FakeEngine implements DubEngine {
   /** Languages the model has no answer in. */
   mute = new Set<string>();
   async translate(
-    tasks: readonly { text: string; target: string }[],
+    script: readonly string[],
+    tasks: readonly { line: number; target: string }[],
     onLine: (i: number, t: string) => void,
     wanted: (i: number) => boolean,
   ) {
     this.whileTranslating?.();
-    tasks.forEach(({ text, target }, i) => {
+    tasks.forEach(({ line, target }, i) => {
       if (!wanted(i)) return;
       this.translated++;
-      onLine(i, this.mute.has(target) ? "" : `${target}: ${text}`);
+      onLine(i, this.mute.has(target) ? "" : `${target}: ${script[line]}`);
     });
   }
   /** Run as each line starts to be spoken. */
@@ -513,7 +548,7 @@ describe("the dub routes", () => {
 
   it("refuses long videos, other types and unknown ids", async () => {
     const body = { name: "a", file_name: "a.mp4", mime: "video/mp4", duration_s: 6, languages: ["es"] };
-    expect((await call("POST", "/api/dubs", { ...body, duration_s: 121 })).statusCode).toBe(422);
+    expect((await call("POST", "/api/dubs", { ...body, duration_s: 1801 })).statusCode).toBe(422);
     expect((await call("POST", "/api/dubs", { ...body, mime: "video/webm" })).statusCode).toBe(422);
     expect((await call("POST", "/api/dubs", { ...body, languages: [] })).statusCode).toBe(422);
     expect((await call("POST", "/api/dubs", { ...body, languages: ["tlh"] })).statusCode).toBe(422);

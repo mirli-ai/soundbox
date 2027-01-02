@@ -92,6 +92,9 @@ export const INPUT_LANGUAGES: readonly Language[] = [
   ),
 ];
 
+/** What a subtitle file can be written in: everything Hy-MT3 reads that is listed here. */
+export const TEXT_LANGUAGES: readonly Language[] = [...OUTPUT_LANGUAGES, INPUT_LANGUAGES[0]!].sort((a, b) => a.name.localeCompare(b.name));
+
 const byCode = (code: string) => (l: Language) => l.code === code;
 
 export const outputLanguage = (code: string): OutputLanguage | null => OUTPUT_LANGUAGES.find(byCode(code)) ?? null;

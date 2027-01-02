@@ -461,7 +461,7 @@ export const shellText = area("shell", {
       audiobooks: { name: "Audiobooks", blurb: "A manuscript narrated chapter by chapter" },
       "convert-vocals": { name: "Convert Vocals", blurb: "A vocal re-sung in another voice" },
       "singing-voices": { name: "Singing Voices", blurb: "Train a voice that sings" },
-      dubbing: { name: "Video Dubbing", blurb: "A short video in 28 languages" },
+      dubbing: { name: "Video Dubbing", blurb: "A video or subtitles in 28 languages" },
       calls: { name: "Calls", blurb: "Live voice calls with characters" },
       console: { name: "Console", blurb: "Generate from a hardware-style front panel" },
       chat: { name: "Chat", blurb: "Describe a sound and refine it in a thread" },

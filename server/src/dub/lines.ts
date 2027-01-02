@@ -305,29 +305,29 @@ export function slice(audio: dsp.Audio, sampleRate: number, startS: number, seco
 
 const FADE_S = 0.008;
 /** Half a decibel under the -1 dBTP target: encoding to AAC raises peaks a little. */
-const MIX_PEAK_DB = dsp.TRUE_PEAK_CEILING_DB - 0.5;
+export const MIX_PEAK_DB = dsp.TRUE_PEAK_CEILING_DB - 0.5;
 
-/** The background with every take laid over it, exactly as long as the background. */
-export function mixDub(
-  background: dsp.Audio,
-  sampleRate: number,
-  takes: readonly { audio: dsp.Audio; sampleRate: number; at: Placement }[],
-): dsp.Audio {
-  const frames = dsp.frameCount(background);
-  const clips = takes.map(({ audio, sampleRate: rate, at }) => {
-    const sped = at.speed > 1.001 ? dsp.timeStretch(audio, at.speed) : audio;
-    const same = rate === sampleRate ? sped : dsp.resampleAudio(sped, rate, sampleRate);
-    const room = Math.max(0, Math.round((at.end_s - at.start_s) * sampleRate));
-    const cut = same.map((ch) => ch.slice(0, room));
-    const fade = Math.min(Math.round(FADE_S * sampleRate), Math.floor((cut[0]?.length ?? 0) / 2));
-    for (const ch of cut) {
-      for (let i = 0; i < fade; i++) {
-        ch[i]! *= i / fade;
-        ch[ch.length - 1 - i]! *= i / fade;
-      }
+/** A take as it is heard in the dub: at its speed, no longer than its place, and faded at both ends. */
+export function fitTake(audio: dsp.Audio, from: number, at: Placement, sampleRate: number): dsp.Audio {
+  const sped = at.speed > 1.001 ? dsp.timeStretch(audio, at.speed) : audio;
+  const same = from === sampleRate ? sped : dsp.resampleAudio(sped, from, sampleRate);
+  const cut = same.map((ch) => ch.slice(0, Math.max(0, Math.round((at.end_s - at.start_s) * sampleRate))));
+  const fade = Math.min(Math.round(FADE_S * sampleRate), Math.floor(dsp.frameCount(cut) / 2));
+  for (const ch of cut) {
+    for (let i = 0; i < fade; i++) {
+      ch[i]! *= i / fade;
+      ch[ch.length - 1 - i]! *= i / fade;
     }
-    return { audio: cut, startS: at.start_s };
+  }
+  return cut;
+}
+
+/** Add what falls inside `into`, which starts at `intoFrame` of the whole, of a clip that starts at `clipFrame`. */
+export function addClip(into: dsp.Audio, intoFrame: number, clip: dsp.Audio, clipFrame: number): void {
+  const offset = clipFrame - intoFrame;
+  const end = Math.min(dsp.frameCount(into), offset + dsp.frameCount(clip));
+  into.forEach((ch, c) => {
+    const from = clip[Math.min(c, clip.length - 1)]!;
+    for (let i = Math.max(0, offset); i < end; i++) ch[i]! += from[i - offset]!;
   });
-  const mixed = dsp.mixTimeline([{ audio: background, startS: 0 }, ...clips], sampleRate, { clipOutput: false });
-  return dsp.limitTruePeak(mixed.map((ch) => ch.slice(0, frames)), MIX_PEAK_DB);
 }

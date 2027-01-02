@@ -47,7 +47,9 @@ export interface DubRequirement {
 }
 
 export interface TranslationTask {
-  text: string;
+  /** Its place in the script. */
+  line: number;
+  /** A language code. */
   target: string;
 }
 
@@ -58,8 +60,8 @@ export interface DubEngine {
   /** `language` is a code or a name from languages.ts, or null to detect it. */
   transcribe(clip: Clip, language: string | null, report: Report): Promise<{ text: string; language: string | null }>;
   align(clip: Clip, text: string, language: string, report: Report): Promise<TimedWord[]>;
-  /** Each text into its own `target`, a language code. `text` is "" for one the model had no answer to. */
-  translate(tasks: readonly TranslationTask[], onLine: (i: number, text: string) => void, wanted: (i: number) => boolean): Promise<void>;
+  /** Lines of `script`, each into its own `target`. `text` is "" for one the model had no answer to. */
+  translate(script: readonly string[], tasks: readonly TranslationTask[], onLine: (i: number, text: string) => void, wanted: (i: number) => boolean): Promise<void>;
   speak(text: string, voiceRefPath: string, seed: number, report: Report): Promise<Clip>;
 }
 
@@ -245,14 +247,15 @@ export class LocalDubEngine implements DubEngine {
     return words;
   }
 
-  async translate(tasks: readonly TranslationTask[], onLine: (i: number, text: string) => void, wanted: (i: number) => boolean) {
+  async translate(script: readonly string[], tasks: readonly TranslationTask[], onLine: (i: number, text: string) => void, wanted: (i: number) => boolean) {
     await this.svc.models.unload();
     await this.svc.llm.withModel(TRANSLATION_MODEL, (baseUrl) =>
       translateWith(
         baseUrl,
-        tasks.map(({ text, target }) => {
+        script,
+        tasks.map(({ line, target }) => {
           const { name, translate } = outputLanguage(target)!;
-          return { text, target: translate ?? name };
+          return { line, target: translate ?? name };
         }),
         onLine,
         wanted,

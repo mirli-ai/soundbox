@@ -4,7 +4,7 @@
  * has shown another language, and the queue tries it again.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { dubApi, type Dub } from "@/lib/dub-api";
 import type { SaveQueue } from "@/lib/save-queue";
@@ -25,6 +25,7 @@ function storedText(dub: Dub, lineId: string, code: string | null): string | und
   return dub.languages.find((l) => l.code === code)?.lines.find((t) => t.line_id === lineId)?.text;
 }
 
+/** The same object on every draw, so a row that has it need not draw again. */
 export interface LineEdits {
   /** The edit to show in place of the stored `value`, if there is one. */
   pending(lineId: string, code: string | null, value: string): string | undefined;
@@ -69,14 +70,19 @@ export function useLineEdits(
   });
   useEffect(() => retry.stop, [retry]);
 
+  const host = useRef({ current, put, onError });
+  useEffect(() => {
+    host.current = { current, put, onError };
+  });
+
   const keyOf = (lineId: string, code: string | null) => `${lineId} ${code ?? "source"}`;
-  return {
+  const [lineEdits] = useState<LineEdits>(() => ({
     pending: (lineId, code, value) => {
       const edit = edits.get(keyOf(lineId, code));
       return edit?.from === value ? edit.text : undefined;
     },
     save: (lineId, code, text) => {
-      const now = current();
+      const now = host.current.current();
       if (!now) return;
       const key = keyOf(lineId, code);
       const edit = { lineId, code, text, from: storedText(now, lineId, code) ?? "", failed: false };
@@ -90,13 +96,14 @@ export function useLineEdits(
           if (last === edit) edits.delete(key);
           // A newer edit is waiting: it now replaces this one.
           else if (last) last.from = text;
-          put(next);
+          host.current.put(next);
         }, key)
         .catch((error: unknown) => {
           edit.failed = true;
           retry.start();
-          onError(error);
+          host.current.onError(error);
         });
     },
-  };
+  }));
+  return lineEdits;
 }

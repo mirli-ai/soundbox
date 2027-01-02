@@ -613,6 +613,7 @@ export class JobManager {
         }
       } finally {
         job.finished_at = now();
+        job.eta_s = null;
         if (job.status === "done") {
           const dur = job.started_at ? elapsedSeconds(job.started_at, job.finished_at) : null;
           log.info(`job ${job.id} done in ${dur === null ? "?" : `${dur.toFixed(1)}s`}`);
