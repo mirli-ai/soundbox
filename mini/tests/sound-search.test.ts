@@ -3,7 +3,7 @@ import built from "../../app/src/content/sfx/library-search.json";
 import sounds from "../../app/src/content/sfx/library-sounds.json";
 import { buildLibrarySearch, searchLibrary, type LibrarySearchIndex } from "../../app/src/content/sfx/library-search";
 import type { LibrarySound } from "../../app/src/content/sfx/library";
-import { matchCollections, matchesWords, queryWords, startsWords, withoutLabel } from "../../app/src/lib/match-words";
+import { matchCollections, matchesWords, queryWords, sameWord, startsWords, withoutLabel } from "../../app/src/lib/match-words";
 
 const SOUNDS = sounds as unknown as Record<string, LibrarySound[]>;
 const INDEX = built as unknown as LibrarySearchIndex;
@@ -122,7 +122,14 @@ it("finds a word by its plural, and the other way round", () => {
   finds("boxes", /\bbox\b/i);
   finds("knives", /\bknife\b/i);
   finds("leaf", /\bleaves\b/i);
+  const first = (query: string) => searchLibrary(INDEX, queryWords(query)).slice(0, 10);
+  expect(first("footsteps").map((h) => h.sub)).toEqual(Array(10).fill("footsteps"));
+  expect(first("doors").filter((h) => !/\bdoors?\b/i.test(h.title))).toEqual([]);
+  expect(searchLibrary(INDEX, ["news"]).filter((h) => /\bnew\b/i.test(h.title))).toEqual([]);
   expect(matchesWords("Cartoon boing", ["cars"])).toBe(false);
+  expect(matchesWords("Cafe chatter", ["caves"])).toBe(false);
+  expect(sameWord("echo", "echoes")).toBe(true);
+  expect(sameWord("tomatoes", "tomato")).toBe(true);
   expect(matchesWords("Glas", ["glass"])).toBe(false);
   expect(matchesWords("Fly past", ["flies"])).toBe(true);
 });

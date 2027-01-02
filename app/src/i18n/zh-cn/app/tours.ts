@@ -72,7 +72,7 @@ const tours: TranslationOf<typeof toursText> = {
       },
       marker: {
         title: "标记一个时刻",
-        body: "按 Shift+M 在播放头处添加标记，片段会吸附到标记上。“视频”面板中的“Find cuts”可以找出镜头切换处，供你添加标记。",
+        body: "按 Shift+M 在播放头处添加标记，片段会吸附到标记上。“Video”面板中的“查找镜头切换点”可以帮你找出可标记的位置。",
       },
       export: {
         title: "导出",

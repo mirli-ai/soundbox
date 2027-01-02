@@ -23,17 +23,19 @@ const hasOther = (own: string[], word: string) => otherNumber(word).some((o) => 
 /** The other number of an English word, as it might be spelled: "knives" gives
  *  "knife" and "leaf" gives "leaves". A regular plural already has the word in
  *  it, so "door" gives nothing. Wrong guesses are no words, and find nothing. */
-const otherForms = new Map<string, string[]>();
+const otherForms = new Map<string, string[]>([["news", []], ["new", []]]);
+/** The words that change f to v. Listed, or "caves" would find Cafe. */
+const F_TO_V = /^(?:cal|hal|dwar|el|hoo|kni|lea|li|loa|scar|sel|shea|shel|thie|wi|whar|wol)(?:fe?|ves)$/;
 function otherNumber(word: string): string[] {
   let forms = otherForms.get(word);
   if (!forms) {
     forms = [];
     if (/^[a-z]{2,}[^s\W\d_]s$/.test(word)) forms.push(word.slice(0, -1));
-    if (/^[a-z]+(?:s|x|z|ch|sh)es$/.test(word)) forms.push(word.slice(0, -2));
+    if (/^[a-z]+(?:s|x|z|ch|sh|[a-z]{2}o)es$/.test(word)) forms.push(word.slice(0, -2));
     if (/^[a-z]{2,}ies$/.test(word)) forms.push(`${word.slice(0, -3)}y`);
-    if (/^[a-z]{2,}ves$/.test(word)) forms.push(`${word.slice(0, -3)}f`, `${word.slice(0, -3)}fe`);
+    if (F_TO_V.test(word) && word.endsWith("ves")) forms.push(`${word.slice(0, -3)}f`, `${word.slice(0, -3)}fe`);
     if (/^[a-z]+[^aeiou\W\d_]y$/.test(word)) forms.push(`${word.slice(0, -1)}ies`);
-    if (/^[a-z]{2,}fe?$/.test(word)) forms.push(word.replace(/fe?$/, "ves"));
+    if (F_TO_V.test(word) && !word.endsWith("ves")) forms.push(word.replace(/fe?$/, "ves"));
     otherForms.set(word, forms);
   }
   return forms;
@@ -50,6 +52,12 @@ export function matchesWords(text: string, words: string[]): boolean {
   if (!words.length) return true;
   const t = fold(text);
   return words.every((w) => t.includes(w) || (otherNumber(w).some((o) => t.includes(o)) && hasOther(splitWords(t), w)));
+}
+
+/** Whether the text has every word as it was typed, whole or in part. */
+export function hasTyped(text: string, words: string[]): boolean {
+  const t = fold(text);
+  return words.every((w) => t.includes(w));
 }
 
 /** Whether every word starts a word of the text, so "rain" ranks "Rain on

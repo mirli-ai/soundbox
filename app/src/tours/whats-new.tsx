@@ -221,19 +221,24 @@ export function TourOffer() {
   const pending = useTourStore((s) => s.pending);
   useEffect(() => {
     if (pending) return;
-    const { seen, offered, markOffered } = useTourStore.getState();
-    const fresh = TOURS.filter((t) => t.at(pathname) && !seen.includes(t.id) && !offered.includes(t.id));
-    if (!fresh.length) return;
+    // Read on each try: the dialog or a started tour may have covered one since.
+    const findFresh = () => {
+      const { seen, offered } = useTourStore.getState();
+      return TOURS.filter((t) => t.at(pathname) && !seen.includes(t.id) && !offered.includes(t.id));
+    };
+    if (!findFresh().length) return;
     let tries = 0;
     let timer = 0;
     const offer = () => {
+      const fresh = findFresh();
+      if (!fresh.length) return;
       // Its model may not be installed, or the library empty: another visit, then.
       const tour = fresh.find(canRun);
       if (!tour) {
         if (++tries < 6) timer = window.setTimeout(offer, 1000);
         return;
       }
-      markOffered([tour.id]);
+      useTourStore.getState().markOffered([tour.id]);
       const text = getText(toursText);
       toast(fmt(text.offer, { title: tour.title.replace(/^The /, "the ") }), {
         description: count(text.offerHint, tour.steps.length),
