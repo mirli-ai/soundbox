@@ -380,6 +380,7 @@ export const UNGUARDED_ROUTES: readonly string[] = [
   "GET /api/sounds",
   "POST /api/sounds/upload",
   "GET /api/sounds/:sound_id",
+  "GET /api/sounds/:sound_id/similar",
   "PATCH /api/sounds/:sound_id",
   "DELETE /api/sounds/:sound_id",
   "POST /api/sounds/:sound_id/edit",

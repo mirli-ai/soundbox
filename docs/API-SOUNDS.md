@@ -147,6 +147,37 @@ A successful response is `200 OK` with the [sound object](#sound-object).
 |---|---|
 | `404` | No sound has this id |
 
+## Find similar sounds
+
+`GET /api/sounds/<SOUND_ID>/similar`
+
+Lists the sounds in the library that [sound most like](./LIBRARY.md#find-similar-sounds) one of them, nearest first.
+Sounds in the trash are left out.
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `limit` | integer | No | 1–100. Default 20 |
+| `related` | `true`, `false` | No | Also list its own versions: what it was made from, and what was made from it. Default `false` |
+
+```bash
+curl "http://127.0.0.1:17494/api/sounds/<SOUND_ID>/similar?limit=5"
+```
+
+A successful response is `200 OK`:
+
+| Field | Type | Description |
+|---|---|---|
+| `items` | object[] | Each has a `distance`, 0 for the same sound and never over 5, and the `sound` |
+| `pending` | integer | Sounds not measured yet, and so not in `items`. A sound whose file is missing is in neither |
+| `comparable` | boolean | `false` for a sound that is silent or can't be read |
+
+Of any two of the effects the scale was made from, 7% are closer than 5.
+
+| Status | Cause |
+|---|---|
+| `404` | No sound has this id, or it is in the trash |
+| `422` | A query value is out of range |
+
 ## Update a sound
 
 `PATCH /api/sounds/<SOUND_ID>`

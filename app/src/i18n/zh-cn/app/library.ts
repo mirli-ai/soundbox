@@ -119,6 +119,15 @@ const library: TranslationOf<typeof libraryText> = {
     unfiled: { other: "其中的 {count} 个音频仍保留在作品库中，不再属于任何项目。" },
   },
 
+  similar: {
+    title: "相似音频",
+    includeVersions: "包含它的各个版本",
+    empty: "没有相似的音频",
+    notComparable: "无法比较",
+    loadFailed: "查找相似音频失败",
+    pending: { other: "还有 {count} 个音频待检查" },
+  },
+
   trash: {
     title: "回收站",
     about: { other: "你删除的音频、会话和有声书会在这里保留 {count} 天，之后将被永久删除。" },

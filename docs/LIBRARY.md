@@ -13,6 +13,30 @@ To open the library, click **Library** in the sidebar.
 - To see only the sounds you starred, click **Favourites**.
 - To see only what an AI agent made for you, click **By agents**.
 
+## Find similar sounds
+
+To see the sounds in your library that sound most like one of them, click **⋯**
+on its row, and then select **Find similar**. The nearest comes first. Turn on
+**Include its versions** to also see what it was made from, and the edits,
+masters and stems made from it.
+
+Mirli compares the audio, not names or prompts: the timbre, how the sound
+starts and dies away, its length, and whether it has a pulse. A louder or
+quieter copy counts as the same. It doesn't know what a sound is, so rain and
+applause can come out alike. It compares 30 seconds from where the sound
+starts, and a silent sound has nothing to compare.
+
+This needs no model and no download. Each sound is measured once, in the
+background: soon after Mirli starts, and after you make or import one. Until
+then, the page says how many sounds are left to check.
+
+The measurements are the kind
+[Freesound's similarity search](https://essentia.upf.edu/freesound_extractor.html)
+began with: mel-frequency cepstral coefficients, the centre, spread and
+flatness of the spectrum, and the shape of the envelope. How much each counts
+is our own choice. The scale comes from the 571 effects in Mirli's own sound
+effects library.
+
 ## Play a sound and see its details
 
 1. To play a sound, click its row. It plays in the player bar.

@@ -24,6 +24,7 @@ import {
   ScrollTextIcon,
   SendIcon,
   RotateCcwIcon,
+  ScanSearchIcon,
   ScissorsIcon,
   SlidersHorizontalIcon,
   StarIcon,
@@ -573,6 +574,14 @@ export function SoundCard({
                   {card.fullPage}
                 </Link>
               </DropdownMenuItem>
+              {!can.browser_only && (
+                <DropdownMenuItem asChild>
+                  <Link to={`/sounds/${sound.id}/similar`}>
+                    <ScanSearchIcon />
+                    {t.findSimilar}
+                  </Link>
+                </DropdownMenuItem>
+              )}
               {can.browser_only && <BrowserArtworkAction sound={sound} />}
               {webEvents.share && sound.prompt.trim() && sound.model !== "browser-htdemucs" && (
                 <DropdownMenuItem onSelect={() => webEvents.share?.(sound)}>
