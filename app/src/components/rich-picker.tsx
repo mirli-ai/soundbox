@@ -186,7 +186,7 @@ export function RichPicker<T>({
                     data-index={i}
                     onMouseEnter={() => setActive(i)}
                     onClick={() => choose(item)}
-                    className={cn("flex w-full items-center rounded-md px-2 py-1.5 text-left", i === active && "bg-muted")}
+                    className={cn("flex w-full items-center rounded-md px-2 py-1.5 text-left", i === active && "bg-accent")}
                   >
                     {renderItem(item, selected)}
                   </button>
