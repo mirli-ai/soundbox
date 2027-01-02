@@ -1642,7 +1642,13 @@ export class MirliService {
     const target = join(this.config.paths.sounds, `${id}.wav`);
     const tmp = await mkdtemp(join(tmpdir(), "mirli-clean-"));
     // The server closing does not wait for this job to tidy up.
-    const sweep = () => rmSync(tmp, { recursive: true, force: true });
+    const sweep = () => {
+      try {
+        rmSync(tmp, { recursive: true, force: true });
+      } catch {
+        // Windows, while audio.cpp still has a file there open.
+      }
+    };
     process.once("exit", sweep);
     let kept = false;
     try {

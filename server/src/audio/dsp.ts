@@ -1264,13 +1264,16 @@ export function pitchShift(audio: Audio, _sampleRate: number, semitones: number)
 export function resampleAudio(audio: Audio, fromRate: number, toRate: number): Audio {
   if (fromRate === toRate) return audio;
   // Whole rates repeat the same few filters (160 of them from 44.1 to 48 kHz),
-  // so each is worked out once instead of for every sample.
+  // so each is worked out once instead of for every sample. Odd rates from a
+  // broken header would need too much memory for that.
   let [a, b] = [fromRate, toRate];
   while (b) [a, b] = [b, a % b];
   const [down, up] = [fromRate / a, toRate / a];
-  if (Number.isInteger(down) && Number.isInteger(up) && up <= 1000) {
+  const taps = up * 2 * RESAMPLE_ZEROS * Math.max(1, fromRate / toRate);
+  if (Number.isInteger(down) && Number.isInteger(up) && taps <= 1_000_000) {
     const filters = Array.from({ length: up }, (_, phase) => sincFilter(phase / up, toRate / fromRate));
-    return audio.map((ch) => resampleBy(ch, filters, down, up));
+    // Rounded as `resample` and master.ts's `resampleFast` do, so the lengths agree.
+    return audio.map((ch) => resampleBy(ch, filters, down, up, Math.ceil(ch.length * (toRate / fromRate))));
   }
   return audio.map((ch) => Float32Array.from(resample(Float64Array.from(ch), toRate / fromRate)));
 }
@@ -1296,8 +1299,8 @@ function sincFilter(at: number, ratio: number): SincFilter {
   return { from, taps: taps.map((v) => v / norm) };
 }
 
-function resampleBy(x: Float32Array, filters: SincFilter[], down: number, up: number): Float32Array {
-  const out = new Float32Array(Math.ceil((x.length * up) / down));
+function resampleBy(x: Float32Array, filters: SincFilter[], down: number, up: number, length: number): Float32Array {
+  const out = new Float32Array(length);
   for (let i = 0; i < out.length; i++) {
     const at = i * down;
     const { from, taps } = filters[at % up]!;

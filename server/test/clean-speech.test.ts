@@ -94,6 +94,13 @@ describe("mains hum", { timeout: 120_000 }, () => {
     for (const part of [left.subarray(0, edge), left.subarray(-edge)]) expect(20 * Math.log10(rms(part) / rms(buzz))).toBeLessThan(-25);
   });
 
+  it.each([[50, [5, 7]], [60, [5, 7]], [50, [2, 4, 6, 8]]])("finds %d Hz by harmonics %j alone", (hz, harmonics) => {
+    const noisy = voice(9).map((v, i) => v + harmonics.reduce((sum, h) => sum + 0.03 * Math.sin((2 * Math.PI * hz * h * i) / RATE + h), 0));
+    const hum = findHum([noisy], RATE)!;
+    expect(Math.abs(hum.hz - hz)).toBeLessThanOrEqual(0.15);
+    expect(hum.harmonics).toEqual(expect.arrayContaining(harmonics));
+  });
+
   it("finds none in a clean voice, silence or a short clip", () => {
     expect(findHum([voice(9)], RATE)).toBeNull();
     expect(findHum([new Float32Array(9 * RATE)], RATE)).toBeNull();
@@ -111,9 +118,15 @@ describe("resampling", () => {
     const tone = (rate: number) => Float32Array.from({ length: rate }, (_, i) => 0.5 * Math.sin((2 * Math.PI * 1000 * i) / rate));
     const [out] = resampleAudio([tone(from)], from, to);
     const want = tone(to);
-    expect(out).toHaveLength(to);
+    expect(out).toHaveLength(Math.ceil(from * (to / from)));
     expect(match(want.subarray(200, -200), out.subarray(200, -200))).toBeGreaterThan(60);
   });
+});
+
+it("resamples to the same length at every size", () => {
+  for (let n = 140; n < 600; n++) {
+    expect(resampleAudio([new Float32Array(n)], 44_100, 48_000)[0]).toHaveLength(Math.ceil(n * (48_000 / 44_100)));
+  }
 });
 
 describe("room echo", { timeout: 120_000 }, () => {

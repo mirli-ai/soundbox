@@ -90,10 +90,11 @@ export function findHum(audio: Audio, sampleRate: number): Hum | null {
     return found;
   };
   // One line high up is as likely a held note: 659 Hz is an E, and the eleventh
-  // of 59.9. Hum has one of its first three, or more than one.
+  // of 59.9. Hum has one of its first three, or a second line, however faint:
+  // some of it is only the fifth and seventh.
   const sure = (found: ReturnType<typeof lines>) => {
     const strong = found.filter((l) => l.over > HUM_LINE_DB);
-    return strong.length > 1 || strong.some((l) => l.h <= 3) ? strong : [];
+    return (strong.length && found.length > 1) || strong.some((l) => l.h <= 3) ? strong : [];
   };
 
   let best = { hz: 0, score: 0 };

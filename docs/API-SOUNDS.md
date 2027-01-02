@@ -382,7 +382,7 @@ audio.cpp can run it: `noise.runtime` is `ready`, `missing` or `outdated`.
 
 | Status | Cause |
 |---|---|
-| `400` | The recording is longer than 30 minutes, or `noise` is on and this server does not allow local models or downloads |
+| `400` | The recording is too long, or `noise` is on and this server does not allow local models or downloads |
 | `404` | No sound has this id |
 | `422` | `noise`, `hum` and `echo` are all false |
 

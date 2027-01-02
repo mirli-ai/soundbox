@@ -110,7 +110,7 @@ the audio is on disk. Made for speech, not music.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
-| `sound_id` | string | Yes | The recording, up to 30 minutes long |
+| `sound_id` | string | Yes | The recording, up to 30 minutes long, or less above 48 kHz |
 | `noise` | boolean | No | Background noise. Default `true` |
 | `hum` | boolean | No | 50 or 60 Hz mains hum. Default `true` |
 | `echo` | boolean | No | The echo of the room. Default `false` |

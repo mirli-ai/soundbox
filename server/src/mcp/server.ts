@@ -2407,7 +2407,7 @@ export function buildMcp(
       annotations: TOOL_ANNOTATIONS["mirli.clean_speech"],
       description: meta["mirli.clean_speech"].description,
       inputSchema: {
-        sound_id: z.string().describe("Library sound to clean up, up to 30 minutes long."),
+        sound_id: z.string().describe("Library sound to clean up, up to 30 minutes long, or less above 48 kHz."),
         noise: z.boolean().default(true).describe("Remove background noise."),
         hum: z.boolean().default(true).describe("Remove 50 or 60 Hz mains hum."),
         echo: z.boolean().default(false).describe("Turn down the echo of the room."),
