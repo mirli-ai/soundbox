@@ -199,7 +199,7 @@ export function Meter({
   const deg = -45 + v * 90;
   return (
     <div className={cn("flex flex-col items-center gap-1.5", className)}>
-      <div className="cx-meter" style={{ width: 150, height: 78 }} role="img" aria-label={label ? `${label}: ${Math.round(v * 100)}%` : undefined}>
+      <div className="cx-meter" style={{ width: 150, height: 78 }} role="img" aria-label={`${label ?? "Progress"}: ${Math.round(v * 100)}%`}>
         <svg viewBox="0 0 150 78" width="150" height="78" className="absolute inset-0" aria-hidden="true">
           {/* scale arc */}
           <path d="M 22 66 A 60 60 0 0 1 128 66" fill="none" stroke="oklch(0.2 0.02 30)" strokeWidth="1.5" />
@@ -291,7 +291,6 @@ export function SelectorRow<T extends string | number>({
               className={cn(
                 "cx-push flex-col! items-center! gap-1! px-2! py-1.5! min-h-0! w-9!",
               )}
-              aria-pressed={active}
             >
               <Led on={active} />
               <span className="cx-label" style={{ letterSpacing: 0 }}>

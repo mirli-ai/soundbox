@@ -203,12 +203,12 @@ function LogTailView({
                   e.level === "WARNING" && "bg-warn/5",
                 )}
               >
-                <span className="text-muted-foreground/70 shrink-0 tabular-nums">{e.time}</span>
+                <span className="text-muted-foreground shrink-0 tabular-nums">{e.time}</span>
                 {e.level && (
                   <span className={cn("w-14 shrink-0", LEVEL_CLASS[e.level])}>{e.level}</span>
                 )}
                 {!compact && (
-                  <span className="text-muted-foreground/70 hidden w-24 shrink-0 truncate sm:block">
+                  <span className="text-muted-foreground hidden w-24 shrink-0 truncate sm:block">
                     {e.source}
                   </span>
                 )}
