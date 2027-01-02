@@ -38,6 +38,7 @@ to follow [Semantic Versioning](https://semver.org/).
 - Search the Kokoro voices on the website by name, language, accent or gender, and filter the list. A filtered list has its own link.
 - The website has pages for describing a voice and for seamless loops, each with real takes to play, in all 13 languages.
 - The website has pages for mastering a song and mixing its stems. Switch masters while the song plays, or turn the vocals down.
+- The website has a page for exporting sounds to Godot, Unity, Unreal, the web and mobile, with packs to download. The speech API page shows how to point an app written for ElevenLabs at Mirli.
 - Studio stories export captions of their spoken lines as SRT or VTT, with speaker names on or off. `mirli.export_story` takes `captions` too.
 - Download models where huggingface.co is blocked: set **Download mirror** in Settings, or `HF_ENDPOINT`. Files from a mirror are checked against checksums that ship with Mirli, and your Hugging Face token is never sent to one.
 - The create panel, the assistant chat, Voice Lab and Agents are in Simplified Chinese too.

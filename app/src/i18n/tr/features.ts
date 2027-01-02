@@ -182,4 +182,56 @@ export default {
     ],
     links: { splitter: "Tarayıcıda ücretsiz orta ve yan ayırıcı", mastering: "Şarkı masterlayın" },
   },
+  gameExport: {
+    link: "Oyun motorları için dışa aktarma",
+    seo: {
+      title: "Godot, Unity ve Unreal için ses dışa aktarma | Mirli",
+      description:
+        "Dört oyun sesini dinleyin, Mirli'nin bunları Godot, Unity, Unreal, web ve mobil için nasıl dışa aktardığını görün ve dosyaları indirip kendi projenizde deneyin.",
+    },
+    title: "Motorunuza hazır sesler",
+    lede: "Bir motor seçin, Mirli seslerinizi onun iyi içe aktardığı biçimde ve uygun dosya adlarıyla dışa aktarsın. Bir paket indirip projenizde deneyin.",
+    demo: {
+      preset: "Dışa aktarma ön ayarı",
+      web: "Web",
+      mobile: "Mobil",
+      mono: "mono",
+      stereo: "orijinaldeki kanallar",
+      ffmpeg: "ffmpeg gerekir",
+      download: "{preset} dosyalarını indirin",
+    },
+    note: "Her zip, Mirli'nin dışa aktardığının aynısıdır ve tüm dosyaları listeleyen bir manifest.json içerir. Sesleri Stable Audio 3 ile yaptık.",
+    steps: {
+      title: "Nasıl yapılır",
+      items: [
+        "Kütüphanede listeyi istediğiniz seslere indirin ve Export'a tıklayın.",
+        "Bir ön ayar seçin ve dilediğinizi değiştirin.",
+        "Export'a tıklayın. Dosyalar tek bir yeni klasörde toplanır.",
+      ],
+    },
+    questions: [
+      {
+        question: "Ayarlar nereden geliyor?",
+        answer:
+          "Çoğunlukla motorların kendi kılavuzlarından. Godot'nunki kısa efektler için WAV öneriyor ve çoğunun mono olabileceğini söylüyor, Unreal'ınki 16 bit dosya öneriyor.",
+      },
+      {
+        question: "Bir ön ayarı değiştirebilir miyim?",
+        answer: "Evet. Dışa aktarma penceresinde ayarları değiştirin ve kendi ön ayarınız olarak kaydedin.",
+      },
+      {
+        question: "Ya müzik?",
+        answer: "Müzik için ikinci bir Godot ön ayarı var. OGG Vorbis yazar ve stereo parçaları stereo bırakır.",
+      },
+      {
+        question: "Başka bir şey yüklemem gerekir mi?",
+        answer: "Yalnızca MP3 ve OGG dosyaları için, yani Web, Mobil ve Godot müzik ön ayarları için. Mirli bunları ffmpeg ile yazar ama onu içermez. WAV olduğu gibi çalışır.",
+      },
+      {
+        question: "Döngülerim yine döngü olarak çalar mı?",
+        answer: "Dışa aktarılan dosyalar döngü noktalarını korumaz. Döngü için sesin WAV dosyasını kütüphaneden indirin.",
+      },
+    ],
+    links: { loops: "Kesintisiz döngü yapın", games: "Oyun yapanlar için Mirli" },
+  },
 };
