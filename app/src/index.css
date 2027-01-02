@@ -28,12 +28,28 @@
   --breakpoint-expanded: 52.5rem;
 }
 
+/* The fixed-width and display faces have no Chinese, Japanese or Korean, and
+   Windows' own fallback for a fixed-width one is a bitmap serif. Name a plain
+   face per language, since the three draw the same character differently. */
+:root {
+  --font-cjk: system-ui;
+}
+:root:lang(zh) {
+  --font-cjk: 'PingFang SC', 'Microsoft YaHei UI', 'Noto Sans SC', 'Noto Sans CJK SC';
+}
+:root:lang(ja) {
+  --font-cjk: 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans JP', 'Noto Sans CJK JP';
+}
+:root:lang(ko) {
+  --font-cjk: 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', 'Noto Sans CJK KR';
+}
+
 @theme inline {
     --font-heading: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
-    --font-display: 'Big Shoulders Display Variable', 'Arial Narrow', 'Roboto Condensed', sans-serif;
+    --font-display: 'Big Shoulders Display Variable', 'Arial Narrow', 'Roboto Condensed', var(--font-cjk), sans-serif;
     --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
-    --font-mono: 'JetBrains Mono Variable', ui-monospace, 'Cascadia Mono', Consolas, monospace;
-    --font-log: 'Courier Prime', 'Courier New', ui-monospace, monospace;
+    --font-mono: 'JetBrains Mono Variable', ui-monospace, 'Cascadia Mono', Consolas, var(--font-cjk), monospace;
+    --font-log: 'Courier Prime', 'Courier New', ui-monospace, var(--font-cjk), monospace;
     /* One step under text-xs: meter readouts, rack labels, the sidebar's
        section heads. Tailwind's scale stops at 12px and the app was reaching
        for text-[10px]/text-[11px] by hand in a hundred places. */
@@ -139,7 +155,7 @@
     --accent-foreground: #14130f;
     --destructive: #b3261e;
     --ok: #1f6b4a;
-    --warn: #a8501b;
+    --warn: #9a4716;
     --danger: #b3261e;
     --border: #d9d2c0;
     --border-strong: #7d7768;

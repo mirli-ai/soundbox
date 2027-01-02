@@ -19,6 +19,10 @@
  * its own "Open stems in Studio".
  */
 
+import { appIntl, count, getText, useText } from "@/i18n/app";
+import { sharedText } from "@/i18n/en/app/shared";
+import { soundText } from "@/i18n/en/app/sound";
+import { fmt, rich } from "@/i18n/format";
 import { prefillFromSound, usePrefillStore } from "@/lib/generate-store";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
@@ -36,10 +40,12 @@ import {
   MoreHorizontalIcon,
   PencilIcon,
   RotateCcwIcon,
+  ScanSearchIcon,
   ScissorsIcon,
   SlidersHorizontalIcon,
   StarIcon,
   Trash2Icon,
+  WandSparklesIcon,
 } from "@/lib/icons";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
@@ -64,6 +70,7 @@ import { LicenseChip } from "@/components/license-badge";
 import { PeakGlyph } from "@/components/peak-glyph";
 import { SoundTileArt } from "@/components/sound-card";
 import { MasterCompare } from "@/components/master-compare";
+import { CleanDialog } from "@/components/clean-dialog";
 import { MasterDialog } from "@/components/master-dialog";
 import { SoundEditor, type SoundEditorHandle } from "@/components/sound-editor";
 import { StemMixer } from "@/components/stem-mixer";
@@ -95,22 +102,24 @@ import {
   useUpdateSound,
 } from "@/lib/queries";
 import { recipeText } from "@/lib/recipe";
-import { currentStems, separatorIds, toStemLevels, type StemLevels } from "@/lib/stems";
+import { currentStems, isStemOf, separatorIds, toStemLevels, type StemLevels } from "@/lib/stems";
 import { SiteCollectionHeader } from "@/components/site/site-tracks";
 import { cn } from "@/lib/utils";
+import { canCleanSound } from "@/lib/api";
 import type { Model, Sound, StemSelection } from "@/lib/api";
 import { characterLabel, loudnessLabel } from "@/lib/mastering";
+import { scrollBehavior } from "@/lib/scroll-behavior";
 
 /* ------------------------------------------------------------------ parts */
 
-/** What kind of thing this is, for the small label above the title. */
-function kindLabel(sound: Sound, model: Model | undefined, isStem: boolean): string {
-  if (isStem) return "Stem";
-  if (sound.parent_id) return "Version";
-  if (model?.task === "tts" || sound.voice_id) return "Speech";
-  if (model?.category === "music") return sound.lyrics?.trim() ? "Song" : "Music";
-  if (model?.category === "sfx") return "Sound effect";
-  return "Sound";
+/** What kind of thing this is, for the small label above the title. A sound
+ *  made from another says so instead (`stemOf`, `versionOf`). */
+function kindLabel(sound: Sound, model: Model | undefined): string {
+  const { kinds } = getText(soundText).page;
+  if (model?.task === "tts" || sound.voice_id) return kinds.speech;
+  if (model?.category === "music") return sound.lyrics?.trim() ? kinds.song : kinds.music;
+  if (model?.category === "sfx") return kinds.soundEffect;
+  return kinds.sound;
 }
 
 /** The cover: generated art, or the voice's avatar for a read, or the sound's
@@ -131,6 +140,7 @@ function CoverArt({ sound }: { sound: Sound }) {
 /** The prompt under the title: clamped to two lines until asked for, with a
  *  copy button, because it is the thing people come back to this page for. */
 function PromptLine({ prompt }: { prompt: string }) {
+  const t = useText(soundText).page;
   const [open, setOpen] = useState(false);
   const [clamped, setClamped] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -159,7 +169,7 @@ function PromptLine({ prompt }: { prompt: string }) {
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label="Copy prompt"
+              aria-label={t.copyPrompt}
               className="text-muted-foreground -mt-0.5 shrink-0"
               onClick={() => {
                 void navigator.clipboard.writeText(prompt).then(() => {
@@ -171,7 +181,7 @@ function PromptLine({ prompt }: { prompt: string }) {
               {copied ? <CheckIcon /> : <CopyIcon />}
             </Button>
           </TooltipTrigger>
-          <TooltipContent>{copied ? "Copied" : "Copy prompt"}</TooltipContent>
+          <TooltipContent>{copied ? t.copied : t.copyPrompt}</TooltipContent>
         </Tooltip>
       </div>
       {(clamped || open) && (
@@ -180,7 +190,7 @@ function PromptLine({ prompt }: { prompt: string }) {
           onClick={() => setOpen((v) => !v)}
           className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 mt-0.5 rounded text-xs underline-offset-4 outline-none hover:underline focus-visible:ring-2"
         >
-          {open ? "Show less" : "Show full prompt"}
+          {open ? t.showLess : t.showFullPrompt}
         </button>
       )}
     </div>
@@ -190,20 +200,21 @@ function PromptLine({ prompt }: { prompt: string }) {
 /** Lyrics as written: one column, line breaks kept, section tags in brackets
  *  set apart as the small labels they are. */
 function Lyrics({ text }: { text: string }) {
+  const t = useText(soundText).page;
   const [copied, setCopied] = useState(false);
   const blocks = text.trim().split(/\n\s*\n/);
   return (
     <section aria-labelledby="lyrics">
       <div className="flex items-center justify-between gap-2">
         <h2 id="lyrics" className="font-heading text-lg font-semibold tracking-tight">
-          Lyrics
+          {t.lyrics}
         </h2>
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label="Copy lyrics"
+              aria-label={t.copyLyrics}
               className="text-muted-foreground"
               onClick={() => {
                 void navigator.clipboard.writeText(text).then(() => {
@@ -215,7 +226,7 @@ function Lyrics({ text }: { text: string }) {
               {copied ? <CheckIcon /> : <CopyIcon />}
             </Button>
           </TooltipTrigger>
-          <TooltipContent>{copied ? "Copied" : "Copy lyrics"}</TooltipContent>
+          <TooltipContent>{copied ? t.copied : t.copyLyrics}</TooltipContent>
         </Tooltip>
       </div>
       <div className="mt-3 space-y-5">
@@ -271,6 +282,7 @@ function ParentLink({ parentId }: { parentId: string }) {
 
 /** A derived sound as a row that opens its own page. */
 function VersionRow({ sound }: { sound: Sound }) {
+  const { edits } = useText(soundText).page;
   return (
     <li>
       <Link
@@ -286,7 +298,7 @@ function VersionRow({ sound }: { sound: Sound }) {
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{sound.name}</span>
           <span className="readout text-muted-foreground block truncate">
-            {sound.edit ? `${sound.edit} · ` : ""}
+            {sound.edit ? `${edits[sound.edit] ?? sound.edit} · ` : ""}
             {formatRelative(sound.created_at)}
           </span>
         </span>
@@ -322,10 +334,13 @@ export function SoundDetailPage() {
 }
 
 function SoundDetail() {
+  const { actions, facts, page: t } = useText(soundText);
+  const shared = useText(sharedText);
   const { id } = useParams();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { data: sound, isLoading, isError } = useSound(id ?? null);
+  const { data: parent } = useSound(sound?.parent_id ?? null);
   const { data: models } = useModels();
   const { data: projects } = useProjects();
   const { data: settings } = useSettings();
@@ -347,6 +362,7 @@ function SoundDetail() {
    *  closed and let go of focus (the same handoff as `sound-card.tsx`). */
   const renameAfterMenu = useRef(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [cleanOpen, setCleanOpen] = useState(false);
   const [masterOpen, setMasterOpen] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [work, setWork] = useState<Work | null>(null);
@@ -360,9 +376,8 @@ function SoundDetail() {
   // separator wrote; everything else derived from this sound is a version,
   // and so is a stem a later split replaced.
   const stems = useMemo(
-    // A master copies its source's model, so a stem's master has one too.
-    () => currentStems((children?.items ?? []).filter((s) => sepIds.has(s.model) && !s.mastering)),
-    [children, sepIds],
+    () => currentStems((children?.items ?? []).filter((s) => isStemOf(s, sound?.model, sepIds))),
+    [children, sepIds, sound?.model],
   );
   const versions = useMemo(
     () => (children?.items ?? []).filter((s) => !stems.includes(s)),
@@ -385,19 +400,19 @@ function SoundDetail() {
         return;
       }
       const n = job.result?.sounds?.length ?? 0;
-      toast.success(n ? `Split into ${n} stem${n === 1 ? "" : "s"}` : "Stems ready", {
-        action: can.browser_only ? undefined : { label: "Open in Studio", onClick: () => startOpen(true) },
+      toast.success(n ? count(actions.splitDone, n) : actions.stemsReady, {
+        action: can.browser_only ? undefined : { label: actions.openInStudio, onClick: () => startOpen(true) },
       });
       // Past the next paint, so the section the stems land in exists.
       window.setTimeout(
-        () => stemsRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }),
+        () => stemsRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "nearest" }),
         300,
       );
     } else if (job.status === "error" || job.status === "cancelled") {
       setWork(null);
       toast.error(
         job.error ||
-          (work.kind === "split" ? "Stem separation failed" : "Could not open this in the studio"),
+          (work.kind === "split" ? actions.splitFailed : actions.studioFailed),
       );
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the job is the trigger
@@ -445,7 +460,7 @@ function SoundDetail() {
   const model = models?.find((e) => e.id === sound.model);
   const modelName = model?.name ?? sound.model;
   const currentProject = projects?.find((p) => p.id === sound.effective_project_id);
-  const isStem = sound.parent_id != null && sepIds.has(sound.model) && !sound.mastering;
+  const isStem = sound.parent_id != null && isStemOf(sound, parent?.model, sepIds);
   // A derived sound — a stem, a split half, an edit — has already been
   // taken apart as far as it goes, so it only ever opens whole.
   const splittable = Boolean(sepModel) && sound.parent_id == null && sound.model !== "mirli-stereo";
@@ -481,12 +496,12 @@ function SoundDetail() {
     try {
       const delivered = await downloadSound(sound.file, sound.name, settings?.output_format);
       if (settings?.output_format === "mp3" && delivered === "wav") {
-        toast.info("Downloaded as WAV — mp3 needs ffmpeg on the server", {
-          description: "Install ffmpeg and it'll transcode automatically next time.",
+        toast.info(actions.downloadedAsWav, {
+          description: actions.downloadedAsWavHint,
         });
       }
     } catch (e) {
-      toast.error("Download failed", { description: e instanceof Error ? e.message : undefined });
+      toast.error(actions.downloadFailed, { description: e instanceof Error ? e.message : undefined });
     } finally {
       setDownloading(false);
     }
@@ -505,7 +520,7 @@ function SoundDetail() {
     <section aria-labelledby="details" className="bg-card ring-border/70 rounded-xl p-5 ring-1">
       <div className="flex items-center justify-between gap-2">
         <h2 id="details" className="font-heading text-lg font-semibold tracking-tight">
-          Details
+          {actions.details}
         </h2>
         <Button
           variant="outline"
@@ -513,50 +528,50 @@ function SoundDetail() {
           onClick={() => {
             void navigator.clipboard
               .writeText(recipeText(sound, modelName))
-              .then(() => toast.success("Recipe copied"));
+              .then(() => toast.success(facts.recipeCopied));
           }}
         >
           <CopyIcon />
-          Copy recipe
+          {facts.copyRecipe}
         </Button>
       </div>
       <div className={cn("mt-4 grid gap-x-8 gap-y-5", !hasMain && "sm:grid-cols-2 lg:grid-cols-3")}>
-        <FactGroup title="Made with">
-          <Fact label="Model" value={modelName} />
-          <Fact label="Seed" value={sound.seed} />
-          <Fact label="Steps" value={sound.steps} />
-          <Fact label="CFG scale" value={sound.cfg} />
-          <Fact label="Negative prompt" value={sound.negative_prompt} />
+        <FactGroup title={facts.madeWith}>
+          <Fact label={facts.model} value={modelName} />
+          <Fact label={facts.seed} value={sound.seed} />
+          <Fact label={facts.steps} value={sound.steps} />
+          <Fact label={facts.cfgScale} value={sound.cfg} />
+          <Fact label={facts.negativePrompt} value={sound.negative_prompt} />
           {sound.parent_id && (
-            <Fact label="Made from" value={<ParentLink parentId={sound.parent_id} />} />
+            <Fact label={facts.madeFrom} value={<ParentLink parentId={sound.parent_id} />} />
           )}
         </FactGroup>
-        <FactGroup title="Audio">
-          <Fact label="Length" value={formatDuration(sound.duration_s)} />
-          <Fact label="Loop" value={formatLoop(sound.loop_points)} />
+        <FactGroup title={facts.audio}>
+          <Fact label={facts.length} value={formatDuration(sound.duration_s)} />
+          <Fact label={facts.loop} value={formatLoop(sound.loop_points)} />
           <Fact
-            label="Format"
-            value={`${formatHz(sound.sample_rate)} ${sound.channels === 2 ? "stereo" : "mono"}`}
+            label={facts.format}
+            value={fmt(sound.channels === 2 ? facts.stereo : facts.mono, { rate: formatHz(sound.sample_rate) })}
           />
-          <Fact label="File size" value={formatBytes(sound.size_bytes)} />
+          <Fact label={facts.fileSize} value={formatBytes(sound.size_bytes)} />
         </FactGroup>
-        <FactGroup title="Filed">
+        <FactGroup title={facts.filed}>
           <Fact
-            label="Created"
-            value={created.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
+            label={facts.created}
+            value={created.toLocaleString(appIntl(), { dateStyle: "medium", timeStyle: "short" })}
           />
           <Fact
-            label="Made by"
+            label={facts.madeBy}
             value={
               sound.source === "mcp"
-                ? (sound.client ?? "an agent")
+                ? (sound.client ?? facts.anAgent)
                 : sound.source === "api"
-                  ? "the API"
-                  : "you, in the app"
+                  ? facts.theApi
+                  : facts.youInTheApp
             }
           />
-          <Fact label="Project" value={currentProject?.name ?? "None"} />
-          {model?.license && <Fact label="Licence" value={<LicenseChip license={model.license} />} />}
+          <Fact label={facts.project} value={currentProject?.name ?? facts.noProject} />
+          {model?.license && <Fact label={facts.licence} value={<LicenseChip license={model.license} />} />}
         </FactGroup>
       </div>
     </section>
@@ -571,17 +586,15 @@ function SoundDetail() {
           waveform player's, below. */}
       <SiteCollectionHeader
         tile={<CoverArt sound={sound} />}
-        kicker={<>{kindLabel(sound, model, isStem)}
-            {sound.parent_id && (
-              <>
-                {" of "}
-                <ParentLink parentId={sound.parent_id} />
-              </>
-            )}</>}
+        kicker={
+          sound.parent_id
+            ? rich(isStem ? t.stemOf : t.versionOf, { parent: () => <ParentLink parentId={sound.parent_id!} /> })
+            : kindLabel(sound, model)
+        }
         title={
           <InlineEdit
             value={sound.name}
-            label="Sound name"
+            label={actions.soundName}
             editing={renaming}
             onEditingChange={setRenaming}
             onCommit={(name) => update.mutateAsync({ id: sound.id, patch: { name } })}
@@ -589,9 +602,9 @@ function SoundDetail() {
         }
         log={
           <>
-            {modelName} · <span title={created.toLocaleString()}>{formatRelative(sound.created_at)}</span> ·{" "}
+            {modelName} · <span title={created.toLocaleString(appIntl())}>{formatRelative(sound.created_at)}</span> ·{" "}
             <span className="tabular-nums">{formatClock(sound.duration_s)}</span>
-            {sound.source === "mcp" && <> · {sound.client ?? "agent"}</>}
+            {sound.source === "mcp" && <> · {sound.client ?? actions.agent}</>}
           </>
         }
         lede={
@@ -614,14 +627,14 @@ function SoundDetail() {
             <Button
               variant="ghost"
               size="icon-lg"
-              aria-label={sound.favorite ? "Remove from favourites" : "Add to favourites"}
+              aria-label={sound.favorite ? actions.removeFavourite : actions.addFavourite}
               aria-pressed={sound.favorite}
               onClick={() => update.mutate({ id: sound.id, patch: { favorite: !sound.favorite } })}
             >
               <StarIcon className={cn("size-5", sound.favorite && "fill-signal text-signal")} />
             </Button>
           </TooltipTrigger>
-          <TooltipContent>{sound.favorite ? "Favourited" : "Favourite"}</TooltipContent>
+          <TooltipContent>{sound.favorite ? t.favourited : t.favourite}</TooltipContent>
         </Tooltip>
 
         <Tooltip>
@@ -629,7 +642,7 @@ function SoundDetail() {
             <Button
               variant="ghost"
               size="icon-lg"
-              aria-label={`Download ${sound.name}`}
+              aria-label={fmt(t.downloadSound, { name: sound.name })}
               disabled={downloading}
               onClick={() => void download()}
             >
@@ -640,25 +653,25 @@ function SoundDetail() {
               )}
             </Button>
           </TooltipTrigger>
-          <TooltipContent>Download</TooltipContent>
+          <TooltipContent>{actions.download}</TooltipContent>
         </Tooltip>
 
         <span aria-hidden="true" className="bg-border mx-1 hidden h-6 w-px sm:block" />
 
         {!can.browser_only && <><Button variant="outline" size="lg" disabled={busy} onClick={() => startOpen(false)}>
           {work?.kind === "open" ? <Loader2Icon className="animate-spin" /> : <SlidersHorizontalIcon />}
-          Open in Studio
+          {actions.openInStudio}
         </Button></>}
         {splitUpFront && (
           <Button variant="outline" size="lg" disabled={busy} onClick={() => setPickerOpen(true)}>
             {work && work.kind !== "open" ? <Loader2Icon className="animate-spin" /> : <ScissorsIcon />}
-            {stems.length ? "Split again" : "Split into stems"}
+            {stems.length ? t.splitAgain : t.splitIntoStems}
           </Button>
         )}
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-lg" aria-label={`More options for ${sound.name}`}>
+            <Button variant="ghost" size="icon-lg" aria-label={fmt(t.moreOptions, { name: sound.name })}>
               <MoreHorizontalIcon className="size-5" />
             </Button>
           </DropdownMenuTrigger>
@@ -674,37 +687,51 @@ function SoundDetail() {
           >
             {(!can.browser_only || model?.task !== "sep") && <DropdownMenuItem onClick={reuse}>
               <RotateCcwIcon />
-              Reuse prompt
+              {actions.reusePrompt}
             </DropdownMenuItem>}
+            {!can.browser_only && canCleanSound(model) && (
+              <DropdownMenuItem onClick={() => setCleanOpen(true)}>
+                <WandSparklesIcon />
+                {actions.clean}
+              </DropdownMenuItem>
+            )}
             {!can.browser_only && <><DropdownMenuItem onClick={() => navigate(`/voice/new/clone?from=${sound.id}`)}>
               <MicIcon />
-              Make a voice from this
+              {actions.makeVoice}
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => setMasterOpen(true)}>
               <AudioWaveformIcon />
-              Master…
+              {actions.master}
             </DropdownMenuItem></>}
+            {!can.browser_only && (
+              <DropdownMenuItem asChild>
+                <Link to={`/sounds/${sound.id}/similar`}>
+                  <ScanSearchIcon />
+                  {actions.findSimilar}
+                </Link>
+              </DropdownMenuItem>
+            )}
             {splittable && !splitUpFront && (
               <DropdownMenuItem disabled={busy} onClick={() => setPickerOpen(true)}>
                 <ScissorsIcon />
-                Split into stems…
+                {actions.splitIntoStemsChoose}
               </DropdownMenuItem>
             )}
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => (renameAfterMenu.current = true)}>
               <PencilIcon />
-              Rename
+              {shared.rename}
             </DropdownMenuItem>
             <DropdownMenuSub>
               <DropdownMenuSubTrigger>
                 <FolderIcon />
-                {currentProject ? "Move to another project" : "Add to a project"}
+                {currentProject ? t.moveToProject : actions.addToProject}
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent className="max-h-72 w-56 overflow-y-auto">
                 <DropdownMenuItem
                   onClick={() => update.mutate({ id: sound.id, patch: { project_id: null } })}
                 >
-                  <span className="flex-1">No project</span>
+                  <span className="flex-1">{actions.noProject}</span>
                   {!currentProject && <CheckIcon />}
                 </DropdownMenuItem>
                 {(projects ?? []).map((p) => (
@@ -723,13 +750,13 @@ function SoundDetail() {
             {imageReady && (
               <DropdownMenuItem disabled={artwork.isPending} onClick={() => artwork.mutate(sound.id)}>
                 <ImageIcon />
-                {sound.artwork ? "Redraw cover" : "Draw cover"}
+                {sound.artwork ? actions.redrawCover : actions.drawCover}
               </DropdownMenuItem>
             )}
             {can.reveal && (
               <DropdownMenuItem onClick={() => reveal.mutate(sound.id)}>
                 <FolderOpenIcon />
-                Show the file
+                {t.showFile}
               </DropdownMenuItem>
             )}
             <DropdownMenuSeparator />
@@ -743,7 +770,7 @@ function SoundDetail() {
               }}
             >
               <Trash2Icon />
-              Delete
+              {shared.delete}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -753,7 +780,7 @@ function SoundDetail() {
           Every tool writes a new derived clip (see parent_id) rather than
           overwriting this one. The hero's Play drives this transport. */}
       <section
-        aria-label="Timeline"
+        aria-label={t.timeline}
         className="bg-card ring-border/70 mt-6 rounded-xl p-4 ring-1 sm:p-5"
       >
         <SoundEditor
@@ -770,11 +797,15 @@ function SoundDetail() {
           className="bg-card ring-border/70 mt-4 rounded-xl p-4 ring-1 sm:p-5"
         >
           <h2 id="master" className="font-heading text-lg font-semibold tracking-tight">
-            {characterLabel(sound.mastering.character)} master · {loudnessLabel(sound.mastering.loudness)}
+            {fmt(t.masterTitle, {
+              character: characterLabel(sound.mastering.character),
+              loudness: loudnessLabel(sound.mastering.loudness),
+            })}
           </h2>
           <MasterCompare sound={sound} className="mt-3" />
         </section>
       )}
+      {cleanOpen && <CleanDialog sound={sound} onClose={() => setCleanOpen(false)} />}
       {masterOpen && <MasterDialog sound={sound} open onOpenChange={setMasterOpen} />}
 
       <div className={cn("mt-8 grid gap-8", hasMain && "lg:grid-cols-[minmax(0,1fr)_21rem]")}>
@@ -784,7 +815,7 @@ function SoundDetail() {
               <section ref={stemsRef} aria-labelledby="stems" className="scroll-mt-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 id="stems" className="font-heading text-lg font-semibold tracking-tight">
-                    Stems
+                    {t.stems}
                   </h2>
                   {!can.browser_only && stems.length > 0 && (
                     <Button disabled={busy} onClick={() => startOpen(true)}>
@@ -793,18 +824,18 @@ function SoundDetail() {
                       ) : (
                         <SlidersHorizontalIcon />
                       )}
-                      Open stems in Studio
+                      {t.openStemsInStudio}
                     </Button>
                   )}
                 </div>
                 {splitting && (
-                  <div className="bg-muted/40 mt-3 rounded-lg p-3" role="status">
+                  <div className="bg-muted/40 mt-3 rounded-lg p-3">
                     <div className="flex items-center justify-between gap-3 text-sm">
                       <span className="inline-flex items-center gap-2">
                         <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
                         {work?.kind === "split-open"
-                          ? "Splitting into stems, then opening the Studio"
-                          : "Splitting into stems"}
+                          ? t.splittingThenOpening
+                          : t.splitting}
                       </span>
                       <span className="readout text-muted-foreground tabular-nums">{percent}%</span>
                     </div>
@@ -830,10 +861,10 @@ function SoundDetail() {
             {versions.length > 0 && (
               <section aria-labelledby="versions">
                 <h2 id="versions" className="font-heading text-lg font-semibold tracking-tight">
-                  Versions
+                  {t.versions}
                 </h2>
                 <p className="text-muted-foreground text-sm">
-                  Edits made from this sound. The original is never overwritten.
+                  {t.versionsAbout}
                 </p>
                 <ul className="mt-2">
                   {versions.map((v) => (
@@ -842,8 +873,7 @@ function SoundDetail() {
                 </ul>
                 {hiddenChildren > 0 && (
                   <p className="text-muted-foreground mt-2 text-sm">
-                    Showing the newest {children?.items.length}. {hiddenChildren} older{" "}
-                    {hiddenChildren === 1 ? "one is" : "ones are"} in the Library.
+                    {count(t.hiddenVersions, hiddenChildren, { shown: children?.items.length ?? 0 })}
                   </p>
                 )}
               </section>
@@ -858,8 +888,8 @@ function SoundDetail() {
           open={pickerOpen}
           onOpenChange={setPickerOpen}
           busy={busy}
-          description={can.browser_only ? sepModel.description : `Each stem you keep becomes its own sound under “${sound.name}”. Open them in the studio now, or later from this page.`}
-          confirmLabel="Split"
+          description={can.browser_only ? sepModel.description : fmt(t.splitAbout, { name: sound.name })}
+          confirmLabel={t.split}
           allowStereo={can.browser_only && sound.channels === 2}
           onConfirm={(selection, stereo) => {
             // A plain split shows its progress on the page, where the stems
@@ -867,7 +897,7 @@ function SoundDetail() {
             setPickerOpen(false);
             startSplit(selection, stereo);
           }}
-          secondaryLabel={can.browser_only ? undefined : "Split and open in Studio"}
+          secondaryLabel={can.browser_only ? undefined : t.splitAndOpen}
           onSecondary={(selection) => {
             // The same: progress on the page, then the studio opens.
             setPickerOpen(false);

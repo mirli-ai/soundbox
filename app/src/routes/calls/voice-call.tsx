@@ -2,12 +2,15 @@ import { AArrowDown, AArrowUp, ArrowLeft, Keyboard, Mic, MicOff, Phone, PhoneOff
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
+import { useText } from "@/i18n/app";
+import { callsText } from "@/i18n/en/app/calls";
+import { fmt } from "@/i18n/format";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 import type { CallState } from "@/calls/call-session";
 import { CallEnded } from "@/calls/components/call-ended";
-import { LogLabel, STATE_WORDS, VoicePicker, WorkerDown } from "@/calls/components/call-bits";
+import { LogLabel, VoicePicker, WorkerDown } from "@/calls/components/call-bits";
 import { CharacterGrid, Portrait } from "@/calls/components/character-grid";
 import { PenLine } from "@/calls/components/pen-line";
 import { calls } from "@/calls/live-client";
@@ -25,6 +28,8 @@ function tailWords(text: string, keep = 22) { return text.trim().split(/\s+/).fi
  * be put on mid-call.
  */
 export function VoiceCallPage() {
+  const text = useText(callsText);
+  const t = text.call;
   const nav = useNavigate();
   const { characterId } = useParams();
   const { data: chars } = useCharacters();
@@ -48,14 +53,14 @@ export function VoiceCallPage() {
 
   const call = useCall({
     voiceId: () => voice || character?.voice_id || undefined,
-    partial: (t) => setYou({ text: t, live: true }),
-    final: (t) => { setYou((y) => ({ text: t || y.text, live: false })); setReply(""); },
+    partial: (words) => setYou({ text: words, live: true }),
+    final: (words) => { setYou((y) => ({ text: words || y.text, live: false })); setReply(""); },
     replyDelta: (d) => setReply((r) => r + d),
     state: (s: CallState) => {
       if (s === "listening") setReply("");
-      if (s === "idle") setYou((y) => (y.text ? y : { text: "Say something.", live: false }));
+      if (s === "idle") setYou((y) => (y.text ? y : { text: t.saySomething, live: false }));
     },
-    note: (t, err) => { if (err) setYou({ text: t, live: false }); },
+    note: (problem, err) => { if (err) setYou({ text: problem, live: false }); },
   });
   const { session, state } = call;
   const liveCall = !!session && state !== "closed" && state !== "error" && !call.ended;
@@ -92,10 +97,10 @@ export function VoiceCallPage() {
       setOnCallName(c.name);
       setVoiceState(c.voice_id ?? "");
       setReply("");
-      setYou({ text: `${c.name} is on the call now.`, live: false });
+      setYou({ text: fmt(t.onNow, { name: c.name }), live: false });
       setPicking(false);
     } catch (e) {
-      setYou({ text: `Couldn't switch: ${(e as Error).message}`, live: false });
+      setYou({ text: fmt(t.switchFailed, { error: (e as Error).message }), live: false });
     } finally {
       setSwitching(null);
     }
@@ -108,17 +113,17 @@ export function VoiceCallPage() {
   return (
     <div className={cn("relative grid min-h-0 flex-1 grid-rows-[auto_1fr_auto]", state === "speaking" && "speaking")} data-state={state}>
       <header className="flex items-center gap-3 pb-3">
-        <Button asChild variant="ghost" size="icon-sm" aria-label="Back to calls"><Link to="/calls"><ArrowLeft /></Link></Button>
-        <LogLabel>call No. {pad(call.callNo, 4)} · {who}{liveCall ? ` · ${clock(session!.seconds)}` : ""}</LogLabel>
-        <span className="ml-auto font-log text-xs text-muted-foreground" data-testid="call-state">{STATE_WORDS[state] ?? state}</span>
+        <Button asChild variant="ghost" size="icon-sm" aria-label={text.backToCalls}><Link to="/calls"><ArrowLeft /></Link></Button>
+        <LogLabel>{fmt(t.header, { number: pad(call.callNo, 4), name: who })}{liveCall ? ` · ${clock(session!.seconds)}` : ""}</LogLabel>
+        <span className="ml-auto font-log text-xs text-muted-foreground" data-testid="call-state">{t.states[state] ?? state}</span>
       </header>
 
-      <main className="grid min-h-0 grid-rows-[auto_1fr_auto] px-5 sm:px-10">
+      <div className="grid min-h-0 grid-rows-[auto_1fr_auto] px-5 sm:px-10">
         <p className={cn("min-h-6 text-lg text-muted-foreground", you.live && "italic")} data-testid="you-said">{you.text}</p>
         <div ref={box} className="min-h-0 overflow-hidden py-4">
           {liveCall && picking ? (
             <div className="grid max-h-full gap-3 overflow-y-auto" data-testid="switch-character">
-              <LogLabel>put someone else on the call</LogLabel>
+              <LogLabel>{t.switchTitle}</LogLabel>
               <CharacterGrid compact characters={chars ?? []} selected={currentId} busyId={switching} onPick={(c) => void switchTo(c.id)} />
             </div>
           ) : liveCall ? (
@@ -127,13 +132,13 @@ export function VoiceCallPage() {
             </p>
           ) : (
             <div className="grid h-full content-center justify-items-start gap-6">
-              <h1 className="font-display text-[clamp(48px,9vw,120px)] leading-[.88] font-extrabold uppercase tracking-wide">{currentId ? `Call ${who}.` : "Just talk."}</h1>
+              <h1 className="font-display text-[clamp(48px,9vw,120px)] leading-[.88] font-extrabold uppercase tracking-wide">{currentId ? fmt(t.callSomeone, { name: who }) : t.justTalk}</h1>
               <p className="max-w-[46ch] text-lg text-muted-foreground">
-                {currentId ? `A voice call with ${who}: live captions, and you can talk over them any time.` : "A voice call with Mirli: live captions, and you can talk over it any time."}
+                {currentId ? fmt(t.aboutSomeone, { name: who }) : t.aboutMirli}
               </p>
               <div className="flex flex-wrap items-center gap-3">
                 <Button size="lg" className="h-12 px-7 text-base" data-testid="call-button" disabled={state === "starting"} onClick={() => void call.begin(currentId)}>
-                  <Phone /> {state === "starting" ? "Connecting…" : "Start voice call"}
+                  <Phone /> {state === "starting" ? t.connecting : t.start}
                 </Button>
                 {picker}
                 {character ? <Portrait name={character.name} url={character.portrait_url} round className="size-10 border border-border text-lg" /> : null}
@@ -145,20 +150,20 @@ export function VoiceCallPage() {
           )}
         </div>
         <PenLine session={session} withCaller className="h-28 w-full text-foreground" />
-      </main>
+      </div>
 
       <footer className="flex flex-wrap items-center justify-center gap-2 px-5 pt-2 pb-6">
         <Button variant={muted ? "secondary" : "outline"} size="lg" aria-pressed={muted} disabled={!liveCall} onClick={() => { setMuted(!muted); session?.setMuted(!muted); }}>
-          {muted ? <MicOff /> : <Mic />} <span>{muted ? "Muted" : "Mute"}</span>
+          {muted ? <MicOff /> : <Mic />} <span>{muted ? t.muted : t.mute}</span>
         </Button>
-        <Button variant="outline" size="lg" aria-pressed={typing} disabled={!liveCall} onClick={() => setTyping(!typing)}><Keyboard /> Type</Button>
+        <Button variant="outline" size="lg" aria-pressed={typing} disabled={!liveCall} onClick={() => setTyping(!typing)}><Keyboard /> {t.type}</Button>
         <Button variant="outline" size="lg" aria-pressed={picking} disabled={!liveCall || !chars?.length} onClick={() => setPicking(!picking)} data-testid="switch-button">
-          <Users /> Switch
+          <Users /> {t.switch}
         </Button>
-        <Button variant="outline" size="icon-lg" aria-label="Smaller text" onClick={() => setTextScale(scale - 0.1)}><AArrowDown /></Button>
-        <Button variant="outline" size="icon-lg" aria-label="Bigger text" onClick={() => setTextScale(scale + 0.1)}><AArrowUp /></Button>
+        <Button variant="outline" size="icon-lg" aria-label={t.smallerText} onClick={() => setTextScale(scale - 0.1)}><AArrowDown /></Button>
+        <Button variant="outline" size="icon-lg" aria-label={t.biggerText} onClick={() => setTextScale(scale + 0.1)}><AArrowUp /></Button>
         {liveCall ? picker : null}
-        <Button variant="destructive" size="lg" disabled={!liveCall} onClick={call.hangUp} data-testid="end-button"><PhoneOff /> End</Button>
+        <Button variant="destructive" size="lg" disabled={!liveCall} onClick={call.hangUp} data-testid="end-button"><PhoneOff /> {t.end}</Button>
       </footer>
 
       {typing && liveCall ? (
@@ -166,14 +171,14 @@ export function VoiceCallPage() {
           className="absolute inset-x-5 bottom-24 mx-auto flex max-w-xl gap-2 rounded-xl border border-border bg-card p-2 shadow-lg"
           onSubmit={(e) => {
             e.preventDefault();
-            const t = typed.trim();
-            if (!t || !session?.sendText(t)) return;
-            setYou({ text: t, live: false }); setReply(""); setTyped("");
+            const message = typed.trim();
+            if (!message || !session?.sendText(message)) return;
+            setYou({ text: message, live: false }); setReply(""); setTyped("");
           }}
         >
-          <input autoFocus aria-label="Message" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Type instead of talking"
+          <input autoFocus aria-label={t.message} value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={t.messagePlaceholder}
             className="h-9 flex-1 rounded-md border border-input bg-field px-3 text-sm outline-none" />
-          <Button type="submit">Send</Button>
+          <Button type="submit">{t.send}</Button>
         </form>
       ) : null}
 

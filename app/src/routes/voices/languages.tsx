@@ -7,8 +7,8 @@
  * so a filtered list can be linked. Only the full list is prerendered.
  */
 
-import { useEffect, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,6 +25,7 @@ import { fmt } from "@/i18n/format";
 import { SearchIcon } from "@/lib/icons";
 import type { AttributeFilter } from "@/lib/voice-attributes";
 import { formatDuration } from "@/lib/format";
+import { useUrlQuery } from "@/lib/url-query";
 import { TryPrompt } from "@/components/site/try-prompt";
 import { GENERATOR_HREF } from "@/lib/marketing-links";
 import {
@@ -124,52 +125,13 @@ function LanguageSection({
 type VoiceQuery = { q?: string } & AttributeFilter;
 const QUERY_KEYS = ["q", ...KOKORO_FILTER_KEYS] as const;
 
-/**
- * The search box and filters. They follow the query string and are copied back
- * to it a moment after the last change: the router is too slow to hold
- * the box's text itself, and drops letters typed quickly.
- */
+/** The search box and filters, from the query string. */
 function useVoiceQuery() {
-  const [params, setParams] = useSearchParams();
-  const [values, setValues] = useState<VoiceQuery>({});
-  // The prerendered page has the full list, so the first render has to as well.
-  const [ready, setReady] = useState(false);
-  // The query string as this page last read or wrote it.
-  const synced = useRef<string | null>(null);
-  useEffect(() => {
-    if (params.toString() === synced.current) return;
-    synced.current = params.toString();
-    const start: VoiceQuery = {};
-    for (const key of QUERY_KEYS) {
-      const value = params.get(key);
-      if (value) start[key] = key === "q" ? value : value.toLowerCase();
-    }
-    setValues(start);
-    setReady(true);
-  }, [params]);
-
-  useEffect(() => {
-    if (!ready) return;
-    const next = new URLSearchParams(params);
-    for (const key of QUERY_KEYS) {
-      if (values[key]) next.set(key, values[key]);
-      else next.delete(key);
-    }
-    if (next.toString() === params.toString()) return;
-    const timer = setTimeout(() => {
-      synced.current = next.toString();
-      setParams(next, { replace: true, preventScrollReset: true });
-    }, 200);
-    return () => clearTimeout(timer);
-  }, [ready, values, params, setParams]);
-
-  const { q: query = "", ...filter } = values;
-  return {
-    query,
-    filter,
-    change: (next: VoiceQuery) => setValues((v) => ({ ...v, ...next })),
-    clear: () => setValues({}),
-  };
+  const { values, change, clear } = useUrlQuery(QUERY_KEYS);
+  const { q: query = "", ...rest } = values;
+  // A link typed by hand may say `?gender=Female`.
+  const filter: AttributeFilter = Object.fromEntries(Object.entries(rest).map(([key, value]) => [key, value?.toLowerCase()]));
+  return { query, filter, change: (next: VoiceQuery) => change(next), clear };
 }
 
 export function VoicesLanguagesPage() {

@@ -22,7 +22,9 @@ import { SoundInUse, type StoryRef } from "./errors.js";
 import { catalogById } from "./models/audiocpp.js";
 import { HistoryStore } from "./history.js";
 import { AudiobookStore } from "./audiobook/store.js"; // [audiobooks:core]
+import { StoryVideoStore } from "./story-video/store.js";
 import { clipMidiSchema } from "./schemas.js";
+import { VariationSetStore } from "./variations/store.js";
 import {
   NO_ATTRIBUTES,
   defaultAttributes,
@@ -528,6 +530,8 @@ export class Database {
    *  joins against, and this file is long enough already. */
   readonly history: HistoryStore;
   readonly audiobooks: AudiobookStore; // [audiobooks:core]
+  readonly variationSets: VariationSetStore;
+  readonly storyVideos: StoryVideoStore;
   private readonly conn: Sqlite;
   /** Shared connection for feature stores that run their own SCHEMA (audiobooks). */
   get sqlite(): Sqlite { return this.conn; } // [audiobooks:lead]
@@ -555,6 +559,13 @@ export class Database {
       () => new Date().toISOString(),
     );
     this.audiobooks = new AudiobookStore(this.conn, () => randomUUID(), () => new Date().toISOString()); // [audiobooks:core]
+    this.variationSets = new VariationSetStore(
+      this.conn,
+      () => randomUUID(),
+      () => new Date().toISOString(),
+      (alias) => this.visibleSound(alias),
+    );
+    this.storyVideos = new StoryVideoStore(this.conn, isoNow);
   }
 
   /** Databases written before the engine->model rename still have the old
@@ -702,6 +713,9 @@ export class Database {
 
   /* ------------------------------------------------------------------ writes */
 
+  /** Called after a sound is saved (see `similar/index.ts`). */
+  onSoundSaved: (() => void) | null = null;
+
   insertSound(sound: Sound, filename: string): void {
     const insert = this.conn.transaction((s: Sound, file: string) => {
       this.prep(
@@ -751,6 +765,7 @@ export class Database {
       }
     });
     insert(sound, filename);
+    this.onSoundSaved?.();
   }
 
   /* ---------------------------------------------------------------- sessions */
@@ -1223,12 +1238,14 @@ export class Database {
    * away strands an empty one. Sessions make the same trade and pay it the
    * same way — see `pruneEmptySessions`. Only stories with no lines *and* a
    * still-default title go: an empty story you bothered to name is one you
-   * meant to keep.
+   * meant to keep. A video or a marker counts as touching it.
    */
   pruneEmptyStories(defaultTitle: string): number {
     return this.prep(
-      `DELETE FROM stories WHERE title = ? AND id NOT IN
-         (SELECT DISTINCT story_id FROM story_segments)`,
+      `DELETE FROM stories WHERE title = ?
+          AND id NOT IN (SELECT DISTINCT story_id FROM story_segments)
+          AND id NOT IN (SELECT story_id FROM story_videos)
+          AND id NOT IN (SELECT story_id FROM story_markers)`,
     ).run(defaultTitle).changes;
   }
 
@@ -2020,6 +2037,12 @@ export class Database {
       | undefined;
     if (row === undefined) return null;
     return rowToSound(row, this.tagsFor([soundId]).get(soundId) ?? []);
+  }
+
+  /** `getSound`, but null for one in the trash or trashed with its session or book. */
+  getVisibleSound(soundId: string): Sound | null {
+    const row = this.prep(`SELECT 1 FROM sounds s WHERE s.id=? AND ${this.visibleSound("s")}`).get(soundId);
+    return row === undefined ? null : this.getSound(soundId);
   }
 
   getFilename(soundId: string): string | null {

@@ -37,6 +37,7 @@ import {
 } from "@/components/mcp-reference";
 import { C, CopyBlock, DocSection, Note, SCROLL_MT } from "@/components/docs-primitives";
 import type { HealthStatus } from "@/lib/api";
+import { scrollBehavior } from "@/lib/scroll-behavior";
 import { cn } from "@/lib/utils";
 import { assetUrl } from "@/lib/asset-url";
 
@@ -206,7 +207,7 @@ export function ApiMcpReference({ health }: { health?: HealthStatus }) {
   const jump = useCallback((id: string) => {
     const el = document.getElementById(id);
     if (!el) return;
-    el.scrollIntoView({ behavior: "smooth", block: "start" });
+    el.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
     const heading = el.querySelector<HTMLElement>("h2, h3");
     if (heading) {
       heading.tabIndex = -1;

@@ -20,45 +20,52 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Keys } from "@/components/ui/kbd";
+import { useText } from "@/i18n/app";
+import { rich } from "@/i18n/format";
+import { shellText } from "@/i18n/en/app/shell";
+
+type Words = (typeof shellText)["en"]["shortcuts"];
 
 interface Shortcut {
   keys: string[];
   does: string;
 }
 
-const GROUPS: { title: string; where?: string; items: Shortcut[] }[] = [
+const groups = (t: Words): { title: string; where?: string; items: Shortcut[] }[] => [
   {
-    title: "Everywhere",
+    title: t.everywhere.title,
     items: [
-      { keys: ["mod", "K"], does: "Open the command palette" },
-      { keys: ["mod", "B"], does: "Show or hide the sidebar" },
-      { keys: ["?"], does: "Show this sheet" },
-      { keys: ["Esc"], does: "Close a dialog or panel" },
+      { keys: ["mod", "K"], does: t.everywhere.palette },
+      { keys: ["mod", "B"], does: t.everywhere.sidebar },
+      { keys: ["?"], does: t.everywhere.sheet },
+      { keys: ["Esc"], does: t.everywhere.close },
     ],
   },
   {
-    title: "Composer",
-    where: "SFX, Text to Speech, Console",
-    items: [{ keys: ["mod", "Enter"], does: "Generate, or speak, what is in the box" }],
+    title: t.composer.title,
+    where: t.composer.where,
+    items: [{ keys: ["mod", "Enter"], does: t.composer.generate }],
   },
   {
-    title: "Studio",
-    where: "Script Builder and Music Builder",
+    title: t.studio.title,
+    where: t.studio.where,
     items: [
-      { keys: ["Space"], does: "Play or pause the timeline" },
-      { keys: ["mod", "K"], does: "The studio's own palette: panels and actions" },
-      { keys: ["mod", "T"], does: "Chat panel" },
-      { keys: ["mod", "R"], does: "Script panel (Script Builder)" },
-      { keys: ["mod", "P"], does: "Prompt panel" },
-      { keys: ["mod", "B"], does: "Library panel" },
-      { keys: ["mod", "I"], does: "History panel" },
-      { keys: ["mod", "E"], does: "Sample panel" },
-      { keys: ["mod", "F"], does: "Devices panel" },
-      { keys: ["mod", "N"], does: "MIDI panel" },
-      { keys: ["mod", "O"], does: "Piano roll" },
-      { keys: ["mod", "G"], does: "Logs panel" },
-      { keys: ["mod", "L"], does: "Timeline" },
-      { keys: ["Alt", "drag"], does: "Move a clip without snapping" },
+      { keys: ["Space"], does: t.studio.play },
+      { keys: ["mod", "K"], does: t.studio.palette },
+      { keys: ["mod", "T"], does: t.studio.chat },
+      { keys: ["mod", "R"], does: t.studio.script },
+      { keys: ["mod", "P"], does: t.studio.prompt },
+      { keys: ["mod", "B"], does: t.studio.library },
+      { keys: ["mod", "I"], does: t.studio.history },
+      { keys: ["mod", "E"], does: t.studio.sample },
+      { keys: ["mod", "F"], does: t.studio.devices },
+      { keys: ["mod", "N"], does: t.studio.midi },
+      { keys: ["mod", "O"], does: t.studio.pianoRoll },
+      { keys: ["mod", "G"], does: t.studio.logs },
+      { keys: ["mod", "L"], does: t.studio.timeline },
+      { keys: ["mod", "U"], does: t.studio.video },
+      { keys: ["Shift", "M"], does: t.studio.marker },
+      { keys: ["Alt", t.drag], does: t.studio.noSnap },
     ],
   },
 ];
@@ -79,6 +86,7 @@ export function KeyboardCheatsheet({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const t = useText(shellText).shortcuts;
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       // `key` is "?" on most layouts; `code` catches the ones where Shift
@@ -97,13 +105,13 @@ export function KeyboardCheatsheet({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[85vh] max-w-xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Keyboard shortcuts</DialogTitle>
+          <DialogTitle>{t.title}</DialogTitle>
           <DialogDescription>
-            Press <Keys keys={["?"]} /> anywhere outside a text box to open this.
+            {rich(t.hint, { key: (key) => <Keys keys={[key]} /> })}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-5">
-          {GROUPS.map((group) => (
+          {groups(t).map((group) => (
             <section key={group.title}>
               <h3 className="text-foreground text-xs font-semibold tracking-tight">
                 {group.title}

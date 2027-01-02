@@ -6,6 +6,9 @@
 
 import { useMemo, useState } from "react";
 
+import { useText } from "@/i18n/app";
+import { voicesText } from "@/i18n/en/app/voices";
+
 import { FilterMenu } from "@/components/filter-pills";
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import { VoiceAvatar } from "@/components/voice-avatar";
@@ -31,7 +34,8 @@ export function VoiceFilterMenus({
   onChange: (next: AttributeFilter) => void;
   compact?: boolean;
 }) {
-  const facets = useMemo(() => attributeFacets(voices, filter), [voices, filter]);
+  useText(voicesText); // attributeFacets reads its labels
+  const facets = attributeFacets(voices, filter);
   return facets.map((f) => (
     <FilterMenu
       key={f.key}
@@ -56,9 +60,10 @@ export function VoiceFilterBar({
   onChange: (next: AttributeFilter) => void;
   className?: string;
 }) {
+  const t = useText(voicesText);
   if (!props.voices.some((v) => Object.values(v.attributes ?? {}).some(Boolean))) return null;
   return (
-    <div role="group" aria-label="Filters" className={cn("flex flex-wrap gap-1", className)}>
+    <div role="group" aria-label={t.picker.filters} className={cn("flex flex-wrap gap-1", className)}>
       <VoiceFilterMenus {...props} compact />
     </div>
   );
@@ -74,6 +79,7 @@ export function VoiceCombobox({
   voices: (Tagged & { id: string; name?: string; kind?: Voice["kind"] })[];
   options: ComboboxOption[];
 } & Omit<React.ComponentProps<typeof Combobox>, "options" | "toolbar" | "shows">) {
+  const t = useText(voicesText);
   const [filter, setFilter] = useState<AttributeFilter>({});
   const byId = useMemo(() => new Map(voices.map((v) => [v.id, v])), [voices]);
   const searchable = useMemo(
@@ -89,11 +95,13 @@ export function VoiceCombobox({
             (voice.kind ? <VoiceAvatar voice={voice as Voice} className="size-5 shrink-0 rounded-full" /> : undefined),
         };
       }),
-    [options, byId],
+    // `t`: the search text has the labels in the current language.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [options, byId, t],
   );
   return (
     <Combobox
-      searchPlaceholder="Search voices"
+      searchPlaceholder={t.picker.search}
       {...props}
       options={searchable}
       toolbar={<VoiceFilterBar voices={voices} filter={filter} onChange={setFilter} className="border-border/60 border-b p-2" />}

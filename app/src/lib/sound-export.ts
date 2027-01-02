@@ -7,6 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { IS_MOCK, request } from "@/lib/api";
 import { mockSoundExportApi } from "@/lib/sound-export-mock";
+import type { VariationPlayback } from "@/lib/variation-sets";
 
 export type ExportFormat = "wav" | "ogg" | "opus" | "mp3";
 export type NameCase = "keep" | "snake" | "kebab" | "pascal";
@@ -34,7 +35,22 @@ export interface SoundExport {
   id: string;
   folder: string;
   manifest_path: string;
-  manifest: { sounds: { file: string; id: string; name: string; duration_s: number }[] };
+  manifest: {
+    helpers?: string[];
+    set?: VariationPlayback & { engine: ExportEngine | null };
+    sounds: { file: string; id: string; name: string; duration_s: number }[];
+  };
+}
+
+/** Engines Mirli writes a random-playback file for. */
+export const EXPORT_ENGINES = ["godot", "unity", "unreal"] as const;
+export type ExportEngine = (typeof EXPORT_ENGINES)[number];
+
+/** Export as a variation set: with its play settings, and a file that sets it
+ *  up in an engine. */
+export interface SetExport {
+  set_id: string;
+  engine: ExportEngine | null;
 }
 
 export type ExportChoice = { preset_id: string } | { settings: PresetSettings };
@@ -44,7 +60,7 @@ export interface SoundExportApi {
   createPreset(name: string, settings: PresetSettings): Promise<ExportPreset>;
   updatePreset(id: string, name: string, settings: PresetSettings): Promise<ExportPreset>;
   deletePreset(id: string): Promise<void>;
-  run(soundIds: string[], choice: ExportChoice): Promise<SoundExport>;
+  run(soundIds: string[], choice: ExportChoice, set?: SetExport): Promise<SoundExport>;
   reveal(exportId: string): Promise<void>;
   /** A zip of the folder, or one file out of it. Null when there is nothing to
    *  link to (the mock). */
@@ -61,8 +77,8 @@ const httpApi: SoundExportApi = {
   updatePreset: (id, name, settings) =>
     request(preset(id), { method: "PUT", body: JSON.stringify({ name, ...settings }) }),
   deletePreset: (id) => request(preset(id), { method: "DELETE" }),
-  run: (soundIds, choice) =>
-    request("/api/sound-exports", { method: "POST", body: JSON.stringify({ sound_ids: soundIds, ...choice }) }),
+  run: (soundIds, choice, set) =>
+    request("/api/sound-exports", { method: "POST", body: JSON.stringify({ sound_ids: soundIds, ...choice, ...set }) }),
   reveal: (id) => request(`${exported(id)}/reveal`, { method: "POST" }),
   downloadUrl: (id, file) => `${exported(id)}/download${file ? `?file=${encodeURIComponent(file)}` : ""}`,
 };

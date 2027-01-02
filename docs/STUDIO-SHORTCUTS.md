@@ -17,6 +17,7 @@ The *main clip* is the selected clip that was clicked without <kbd>Shift</kbd>.
 | Show or hide the **Devices** panel | <kbd>Ctrl</kbd>+<kbd>F</kbd> | <kbd>Command</kbd>+<kbd>F</kbd> | Studio |
 | Show or hide the **MIDI** panel | <kbd>Ctrl</kbd>+<kbd>N</kbd> | <kbd>Command</kbd>+<kbd>N</kbd> | Studio |
 | Show or hide the **Piano roll** | <kbd>Ctrl</kbd>+<kbd>O</kbd> | <kbd>Command</kbd>+<kbd>O</kbd> | Studio |
+| Show or hide the **Video** panel | <kbd>Ctrl</kbd>+<kbd>U</kbd> | <kbd>Command</kbd>+<kbd>U</kbd> | Studio |
 | Show or hide the **Logs** panel | <kbd>Ctrl</kbd>+<kbd>G</kbd> | <kbd>Command</kbd>+<kbd>G</kbd> | Studio |
 | Show or hide the **Timeline** | <kbd>Ctrl</kbd>+<kbd>L</kbd> | <kbd>Command</kbd>+<kbd>L</kbd> | Studio |
 | Play or stop | <kbd>Space</kbd> | <kbd>Space</kbd> | Timeline |
@@ -30,6 +31,7 @@ The *main clip* is the selected clip that was clicked without <kbd>Shift</kbd>.
 | Duplicate the selection | <kbd>Ctrl</kbd>+<kbd>D</kbd> | <kbd>Command</kbd>+<kbd>D</kbd> | Timeline |
 | Delete the selection | <kbd>Delete</kbd> or <kbd>Backspace</kbd> | <kbd>Delete</kbd> | Timeline |
 | Mute or unmute the main clip | <kbd>M</kbd> | <kbd>M</kbd> | Timeline |
+| Add a marker at the playhead | <kbd>Shift</kbd>+<kbd>M</kbd> | <kbd>Shift</kbd>+<kbd>M</kbd> | Timeline |
 | Split the main clip at the playhead | <kbd>S</kbd> | <kbd>S</kbd> | Timeline, playhead inside the clip |
 | Add a clip to the selection, or remove it | <kbd>Shift</kbd>+click | <kbd>Shift</kbd>+click | Timeline |
 | Mark a loop or repaint region | <kbd>Shift</kbd>+drag on the ruler | <kbd>Shift</kbd>+drag on the ruler | Timeline |

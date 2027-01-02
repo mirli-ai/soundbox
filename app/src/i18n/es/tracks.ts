@@ -42,6 +42,7 @@ const tracks: Messages["tracks"] = {
       "Uno de los prompts de aquí está generado con más de un modelo. Cambia de modelo debajo del prompt para escuchar las mismas palabras con otro.",
     comparedMany:
       "Prompts generados con más de un modelo: {count}. Cambia de modelo debajo de cada prompt para escuchar las mismas palabras con otro.",
+    showMore: "Mostrar {count} más",
     none: "Ninguna muestra de esta colección coincide. Cada prompt de la página es un punto de partida: cambia una palabra y genera el que de verdad necesitas.",
   },
 };

@@ -36,6 +36,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Textarea } from "@/components/ui/textarea";
+import { getText, useText } from "@/i18n/app";
+import { audiobookEditorText } from "@/i18n/en/app/audiobook-editor";
+import { sharedText } from "@/i18n/en/app/shared";
+import { fmt } from "@/i18n/format";
 import type { Paragraph, ParagraphStatus } from "@/lib/audiobook-api";
 import type { Character } from "@/lib/audiobook-types";
 import { formatDuration } from "@/lib/format";
@@ -43,13 +47,6 @@ import { cn } from "@/lib/utils";
 
 import { NARRATOR_COLOR, castColor } from "./cast-colors";
 import { CharacterChip } from "./character-chip";
-
-const STATUS_LABEL: Record<ParagraphStatus, string> = {
-  unvoiced: "Unvoiced",
-  voiced: "Voiced",
-  stale: "Stale",
-  locked: "Locked",
-};
 
 const STATUS_CLASS: Record<ParagraphStatus, string> = {
   unvoiced: "text-muted-foreground",
@@ -61,10 +58,11 @@ const STATUS_CLASS: Record<ParagraphStatus, string> = {
 /** A paragraph's state as one typewritten word. Colour is kept for the two
  *  states that mean something happened: voiced, and stale (needs redoing). */
 export function StatusBadge({ status }: { status: ParagraphStatus }) {
+  const t = useText(audiobookEditorText).row;
   return (
     <span className={cn("readout inline-flex items-center gap-1", STATUS_CLASS[status])}>
       {status === "locked" && <LockIcon className="size-3" />}
-      {STATUS_LABEL[status].toLowerCase()}
+      {t.statusesInline[status]}
     </span>
   );
 }
@@ -146,14 +144,15 @@ function EditBox({
   onDone: (text: string | null) => void;
   onSplit: (text: string, at: number) => void;
 }) {
+  const t = useText(audiobookEditorText).row;
   const [draft, setDraft] = useState(text);
   const splitting = useRef(false);
   return (
     <Textarea
       autoFocus
       value={draft}
-      aria-label="Paragraph text"
-      aria-description="Alt+Enter splits at the cursor"
+      aria-label={t.text}
+      aria-description={t.textHint}
       onClick={(e) => e.stopPropagation()}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={() => {
@@ -178,10 +177,12 @@ function EditBox({
 }
 
 function RowMenu({ p, isLast, actions }: { p: Paragraph; isLast: boolean; actions: RowActions }) {
+  const all = useText(audiobookEditorText);
+  const t = all.row;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button size="icon-xs" variant="ghost" aria-label="More paragraph actions">
+        <Button size="icon-xs" variant="ghost" aria-label={t.moreActions}>
           <MoreHorizontalIcon />
         </Button>
       </DropdownMenuTrigger>
@@ -190,7 +191,7 @@ function RowMenu({ p, isLast, actions }: { p: Paragraph; isLast: boolean; action
           <>
             <DropdownMenuItem onSelect={() => actions.lock(p)}>
               {p.locked ? <UnlockIcon /> : <LockIcon />}
-              {p.locked ? "Unlock" : "Lock"}
+              {p.locked ? all.unlock : all.lock}
               <DropdownMenuShortcut>L</DropdownMenuShortcut>
             </DropdownMenuItem>
             <DropdownMenuItem
@@ -201,12 +202,12 @@ function RowMenu({ p, isLast, actions }: { p: Paragraph; isLast: boolean; action
               }}
             >
               <ScissorsIcon />
-              Split at cursor…
+              {t.splitAtCursor}
               <DropdownMenuShortcut>Alt+Enter</DropdownMenuShortcut>
             </DropdownMenuItem>
             <DropdownMenuItem disabled={p.locked || isLast} onSelect={() => actions.mergeNext(p.id)}>
               <MergeIcon />
-              Merge with next
+              {all.mergeNext}
               <DropdownMenuShortcut>M</DropdownMenuShortcut>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
@@ -214,29 +215,29 @@ function RowMenu({ p, isLast, actions }: { p: Paragraph; isLast: boolean; action
         )}
         <DropdownMenuItem onSelect={() => actions.move(p.id, -1)}>
           <ArrowUpIcon />
-          Move up
+          {all.moveUp}
           <DropdownMenuShortcut>Alt+↑</DropdownMenuShortcut>
         </DropdownMenuItem>
         <DropdownMenuItem disabled={isLast} onSelect={() => actions.move(p.id, 1)}>
           <ArrowDownIcon />
-          Move down
+          {all.moveDown}
           <DropdownMenuShortcut>Alt+↓</DropdownMenuShortcut>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => actions.insertAfter(p.id, "line")}>
           <PlusIcon />
-          Paragraph after
+          {t.paragraphAfter}
           <DropdownMenuShortcut>Shift+Enter</DropdownMenuShortcut>
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => actions.insertAfter(p.id, "pause")}>
           <TimerIcon />
-          Pause after
+          {all.pauseAfter}
           <DropdownMenuShortcut>P</DropdownMenuShortcut>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" disabled={p.locked} onSelect={() => actions.remove(p.id)}>
           <Trash2Icon />
-          Delete
+          {getText(sharedText).delete}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -244,11 +245,12 @@ function RowMenu({ p, isLast, actions }: { p: Paragraph; isLast: boolean; action
 }
 
 function Grip({ id, actions }: { id: string; actions: RowActions }) {
+  const t = useText(audiobookEditorText).row;
   return (
     <span
       draggable
       aria-hidden="true"
-      title="Drag to reorder (or Alt+↑/↓)"
+      title={t.dragHint}
       onClick={(e) => e.stopPropagation()}
       onDragStart={(e) => {
         e.dataTransfer.effectAllowed = "move";
@@ -283,6 +285,8 @@ export const ParagraphRow = memo(function ParagraphRow({
   anySelected = false,
   actions,
 }: ParagraphRowProps) {
+  const all = useText(audiobookEditorText);
+  const t = all.row;
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -332,7 +336,11 @@ export const ParagraphRow = memo(function ParagraphRow({
         ref={ref}
         data-paragraph-id={p.id}
         role="listitem"
-        aria-label={`Paragraph ${index + 1}: pause, ${p.duration_s ? `${p.duration_s.toFixed(1)} seconds` : "no length"}`}
+        aria-label={
+          p.duration_s
+            ? fmt(t.pauseLabel, { number: index + 1, seconds: p.duration_s.toFixed(1) })
+            : fmt(t.pauseLabelEmpty, { number: index + 1 })
+        }
         {...focusProps}
         onClick={() => actions.select(p.id)}
         {...dnd}
@@ -346,7 +354,7 @@ export const ParagraphRow = memo(function ParagraphRow({
         <Grip id={p.id} actions={actions} />
         <span className="bg-border h-px flex-1" />
         <TimerIcon className="size-3" />
-        Pause {p.duration_s ? `${p.duration_s.toFixed(1)}s` : ""}
+        {p.duration_s ? fmt(t.pauseLength, { seconds: p.duration_s.toFixed(1) }) : t.pause}
         <span className="bg-border h-px flex-1" />
         <span onClick={(e) => e.stopPropagation()} className="opacity-0 group-hover:opacity-100">
           <RowMenu p={p} isLast={isLast} actions={actions} />
@@ -376,7 +384,14 @@ export const ParagraphRow = memo(function ParagraphRow({
       {edge}
       {/* What a screen reader hears first on this row. */}
       <span className="sr-only">
-        {`Paragraph ${index + 1}${p.is_heading ? ", heading" : ""}. Read by ${character?.name ?? "Narrator"}. ${STATUS_LABEL[p.status]}${p.locked && p.status !== "locked" ? ", locked" : ""}.`}
+        {fmt(p.is_heading ? t.labelHeading : t.label, {
+          number: index + 1,
+          name: character?.name ?? all.narrator,
+          status:
+            p.locked && p.status !== "locked"
+              ? fmt(t.andLocked, { status: t.statuses[p.status] })
+              : t.statuses[p.status],
+        })}
       </span>
       {/* The voice's colour, as a rail, so a page of dialogue reads at a glance. */}
       <span
@@ -390,7 +405,7 @@ export const ParagraphRow = memo(function ParagraphRow({
       <div className="flex w-6 shrink-0 flex-col items-center gap-1 pt-0.5">
         <input
           type="checkbox"
-          aria-label={`Select paragraph ${index + 1}`}
+          aria-label={fmt(t.select, { number: index + 1 })}
           checked={checked}
           // Shift-click picks a range; don't let it select text too.
           onMouseDown={(e) => {
@@ -406,7 +421,7 @@ export const ParagraphRow = memo(function ParagraphRow({
             !checked && "opacity-0 group-hover:opacity-100 focus-visible:opacity-100",
           )}
         />
-        <span className="text-muted-foreground/70 text-[0.65rem] tabular-nums">{index + 1}</span>
+        <span className="text-muted-foreground text-[0.65rem] tabular-nums">{index + 1}</span>
       </div>
 
       <div className="min-w-0 flex-1 space-y-1.5">
@@ -417,7 +432,7 @@ export const ParagraphRow = memo(function ParagraphRow({
             onChange={(id) => actions.cast(p.id, id)}
           />
           {p.is_heading && (
-            <span className="text-muted-foreground inline-flex" title="Chapter heading">
+            <span className="text-muted-foreground inline-flex" title={all.chapterHeading}>
               <HeadingIcon className="size-3.5" aria-hidden="true" />
             </span>
           )}
@@ -452,7 +467,7 @@ export const ParagraphRow = memo(function ParagraphRow({
               p.locked && "text-foreground/85",
             )}
           >
-            {p.text ? <Highlighted text={p.text} pattern={highlight} /> : "Empty paragraph"}
+            {p.text ? <Highlighted text={p.text} pattern={highlight} /> : t.empty}
           </p>
         )}
       </div>
@@ -467,8 +482,8 @@ export const ParagraphRow = memo(function ParagraphRow({
         <Button
           size="icon-xs"
           variant="ghost"
-          aria-label={playing ? "Stop" : "Play paragraph"}
-          title={p.sound ? "Play (Space)" : "Not voiced yet"}
+          aria-label={playing ? t.stop : t.play}
+          title={p.sound ? t.playHint : t.notVoiced}
           disabled={!p.sound && !playing}
           onClick={() => actions.play(p)}
         >
@@ -477,8 +492,8 @@ export const ParagraphRow = memo(function ParagraphRow({
         <Button
           size="icon-xs"
           variant="ghost"
-          aria-label={p.sound ? "Regenerate paragraph" : "Generate paragraph"}
-          title={p.locked ? "Unlock to regenerate" : "Generate (G)"}
+          aria-label={p.sound ? t.regenerate : t.generate}
+          title={p.locked ? t.unlockFirst : t.generateHint}
           disabled={p.locked || generating || !p.text.trim()}
           onClick={() => actions.generate(p)}
         >

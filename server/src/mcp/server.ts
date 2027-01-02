@@ -44,10 +44,13 @@ import type {
   SoundMastering,
   StorySegment,
 } from "../schemas.js";
-import { masterSettingsSchema } from "../schemas.js";
+import { cleanSettingsSchema, masterSettingsSchema } from "../schemas.js";
 import type { MirliService } from "../service.js";
 import { storyCaptions } from "../story-captions.js";
 import { findSections } from "../llm/docs.js";
+import { markerAtSchema, markerNameSchema } from "../routes/story-video.js";
+import { MAX_FRAMES, storyVideos } from "../story-video/service.js";
+import type { StoryMarker } from "../story-video/store.js";
 import { STUDIO_ACTIONS_HELP, applyToStudio, liveContext, resolveStudio } from "../studio-link.js";
 import type { CallRecord, TrackOptions } from "../telemetry.js";
 import {
@@ -61,10 +64,15 @@ import {
 } from "../devices.js";
 import { ProgressReporter } from "./progress.js";
 import * as audiobook from "./audiobook.js"; // [audiobooks:soundscape]
+import { MAX_SIMILAR } from "../routes/similar.js";
 import { listTrash, restoreItem, TRASH_DAYS, trashItem } from "../trash.js";
 import { CHAPTER_KINDS } from "../audiobook/store.js";
 import type { ChapterKind } from "../audiobook/types.js";
+import { type BatchResult, batchSchema, batchShape, submitBatch } from "../batch/index.js";
 import { MAX_EXPORT_SOUNDS, exportSounds, listPresets, presetStore } from "../soundExport/index.js";
+import { ENGINES, engineOfPreset } from "../soundExport/engines.js";
+import { MAX_SET_SOUNDS, variationPlaybackSchema } from "../variations/store.js";
+import { makeVariants, variantRequestSchema, variantShape } from "../variations/variants.js";
 import { aliasLegacyToolNames } from "./names.js";
 import { matchesVoiceFilter, voiceFilterShape } from "../voices/attributes.js";
 
@@ -153,6 +161,12 @@ studio_apply action can cover many clips with \`select\` (all, selected, a lane,
 or a label match) and can generate a take straight onto a lane. Read the
 context first: only its ids apply. Deletes need \`allow_delete\` and the user's
 say-so.
+
+To score a video, attach it with mirli.attach_video, look at it with
+mirli.get_video_frames, and mark the moments that need a sound with
+mirli.add_markers. Story time is video time: generate each sound, then place it
+with mirli.add_lines (\`sound_id\`, \`start_s\`, \`track_index\`). Finish with
+mirli.export_video, which returns the path of the video with its new sound.
 
 For questions about Mirli itself — which model, what a licence allows, how a
 feature works — call mirli.search_docs and answer from what it returns.
@@ -458,6 +472,16 @@ export const MCP_TOOLS: McpToolInfo[] = [
     calls: 0,
   },
   {
+    name: "mirli.clean_speech",
+    title: "Clean up a speech recording",
+    description:
+      "Take background noise, mains hum and room echo out of a recording of " +
+      "speech in the library. Use it before making a voice from a noisy clip. " +
+      "Not for music. Saves the clean version as a new sound; the original is " +
+      "not changed. The first time noise is removed, an 11 MB model is downloaded.",
+    calls: 0,
+  },
+  {
     name: "mirli.repair_sound",
     title: "Repair clipping and clicks",
     description:
@@ -502,6 +526,44 @@ export const MCP_TOOLS: McpToolInfo[] = [
     calls: 0,
   },
   {
+    name: "mirli.find_similar_sounds",
+    title: "Find similar sounds",
+    description:
+      "List the sounds in the library most like one of them, nearest first. " +
+      "It compares the audio itself (timbre, attack, decay, length, pulse), " +
+      "not names or prompts, and needs no model. Check here before generating " +
+      "another take of something. `distance` is 0 for the same sound; nothing " +
+      "past 5 is listed. `pending` counts sounds not compared yet.",
+    calls: 0,
+  },
+  {
+    name: "mirli.make_variants",
+    title: "Make variants of a sound",
+    description:
+      "Make quick variants of a library sound (up to 60 s) with small random " +
+      "changes of pitch, level and tone, without a model: five more footsteps " +
+      "from one. Saves each as a new sound and puts them in a variation set " +
+      "with the original. Export the set with mirli.export_sounds.",
+    calls: 0,
+  },
+  {
+    name: "mirli.list_variation_sets",
+    title: "List variation sets",
+    description:
+      "List the variation sets: takes of one sound that a game plays at " +
+      "random. Each has its sounds' ids in order, and how it plays.",
+    calls: 0,
+  },
+  {
+    name: "mirli.save_variation_set",
+    title: "Save a variation set",
+    description:
+      "Group library sounds into a variation set a game plays at random. " +
+      "Without `set_id` it makes a new set, which needs a name; with one it " +
+      "changes that set, and only what you send. `sound_ids` replaces the list.",
+    calls: 0,
+  },
+  {
     name: "mirli.delete_sound",
     title: "Delete a sound",
     description:
@@ -525,8 +587,22 @@ export const MCP_TOOLS: McpToolInfo[] = [
     description:
       "Convert library sounds to the format a game engine, web page or app " +
       "takes, and write them to one new folder with a manifest.json of names " +
-      "and lengths. The library's own files are untouched. Returns absolute " +
+      "and lengths. The library's own files are untouched. With `set_id` it " +
+      "exports a variation set, plus a file that plays it at random in Godot, " +
+      "Unity or Unreal. Returns absolute " +
       "paths. OGG, Opus and MP3 presets need ffmpeg; WAV presets don't.",
+    calls: 0,
+  },
+  {
+    name: "mirli.batch_sounds",
+    title: "Change many sounds at once",
+    description:
+      "Do the same to many library sounds, or to every audio file in a " +
+      "folder, in one job: repair clicks and clipping, trim silence, set the " +
+      "loudness, convert to an export preset's format, or split into stems. " +
+      "Saves new library sounds, or files in a new folder; the originals " +
+      "stay as they are. Reports each file, and one that fails does not stop " +
+      "the rest. Blocks until done.",
     calls: 0,
   },
   {
@@ -697,6 +773,52 @@ export const MCP_TOOLS: McpToolInfo[] = [
       "and `captions` to also get the spoken lines as SRT or VTT, timed to that sound.",
     calls: 0,
   },
+  {
+    name: "mirli.attach_video",
+    title: "Attach a video",
+    description:
+      "Put a video from this computer behind a story, to score it. The file is " +
+      "copied; the video's own sound goes on its own lane at 0:00. Story time " +
+      "is video time, so a clip at start_s 4.2 is heard at 4.2 s in the " +
+      "picture. MP4, MOV, WebM or MKV, up to 15 minutes. Replaces the video " +
+      "that was there. Look at it with mirli.get_video_frames, and place " +
+      "library sounds with mirli.add_lines (sound_id, start_s, track_index).",
+    calls: 0,
+  },
+  {
+    name: "mirli.get_video_frames",
+    title: "Look at the video",
+    description:
+      "Stills from the story's video, as images. Give `times` in seconds, or " +
+      "leave it out for eight frames spread over the whole video. Call again " +
+      "with closer times to find the exact moment something happens.",
+    calls: 0,
+  },
+  {
+    name: "mirli.add_markers",
+    title: "Add markers",
+    description:
+      "Put named markers on a story's timeline, for cues such as a cut, a " +
+      "door closing or a line's start. Clips snap to them in the studio. " +
+      "`at_cuts` finds the cuts in the story's video and marks each one.",
+    calls: 0,
+  },
+  {
+    name: "mirli.remove_marker",
+    title: "Remove a marker",
+    description: "Take one marker off a story's timeline. mirli.get_story lists them with their ids.",
+    calls: 0,
+  },
+  {
+    name: "mirli.export_video",
+    title: "Export the video",
+    description:
+      "Write the story's video with the timeline as its sound, and return the " +
+      "file's path. The picture is copied untouched and keeps its length. Pass " +
+      "`mastering` to master the sound as well. For the sound alone, use " +
+      "mirli.export_story.",
+    calls: 0,
+  },
   // [audiobooks:soundscape] audiobook tools, implemented in ./audiobook.ts
   {
     name: "mirli.create_audiobook",
@@ -747,8 +869,8 @@ export const MCP_TOOLS: McpToolInfo[] = [
     description:
       "Say how a word should be read: an alias (respelling), or IPA or CMU " +
       "phonemes where the model supports them. Rules apply top to bottom and " +
-      "the first match wins. Paragraphs it changes are marked stale. Omit " +
-      "`book_id` for a rule every book uses.",
+      "the first match wins. Omit `book_id` for a rule all speech uses: reads, " +
+      "stories and every book. Book paragraphs it changes are marked stale.",
     calls: 0,
   },
   {
@@ -935,14 +1057,20 @@ export const TOOL_ANNOTATIONS: Record<string, ToolAnnotations> = {
   "mirli.generate": ADDS,
   "mirli.master": ADDS,
   "mirli.separate": ADDS,
+  "mirli.clean_speech": ADDS,
   "mirli.repair_sound": ADDS,
   "mirli.list_models": READ_ONLY,
   "mirli.list_sounds": READ_ONLY,
   "mirli.get_sound": READ_ONLY,
+  "mirli.find_similar_sounds": READ_ONLY,
+  "mirli.make_variants": ADDS,
+  "mirli.list_variation_sets": READ_ONLY,
+  "mirli.save_variation_set": CHANGES,
   "mirli.delete_sound": CHANGES,
   "mirli.list_export_presets": READ_ONLY,
   // Writes a new folder; the sounds are untouched.
   "mirli.export_sounds": ADDS,
+  "mirli.batch_sounds": ADDS,
   "mirli.list_voices": READ_ONLY,
   "mirli.design_voice": ADDS,
   "mirli.speak": ADDS,
@@ -963,6 +1091,13 @@ export const TOOL_ANNOTATIONS: Record<string, ToolAnnotations> = {
   "mirli.split_line": CHANGES,
   // Mixes down to a new library sound; the story is untouched.
   "mirli.export_story": ADDS,
+  // Takes the story's current video off when there is one.
+  "mirli.attach_video": CHANGES,
+  "mirli.get_video_frames": READ_ONLY,
+  "mirli.add_markers": ADDS,
+  "mirli.remove_marker": CHANGES,
+  // Writes a new file; the story is untouched.
+  "mirli.export_video": ADDS,
   "mirli.studio_context": READ_ONLY,
   "mirli.studio_apply": CHANGES,
   "mirli.search_docs": READ_ONLY,
@@ -1231,6 +1366,27 @@ async function claiming<T>(
 function studioUrl(svc: MirliService, story_id: string): string {
   const builder = svc.getStory(story_id)?.builder ?? "script";
   return `http://${DEFAULT_HOST}:${DEFAULT_PORT}/#/studio/${builder}/${story_id}`;
+}
+
+function markerView(m: StoryMarker): { id: string; at_s: number; name: string } {
+  return { id: m.id, at_s: m.at_s, name: m.name };
+}
+
+/** A story's video and markers, as the tools show them. */
+function pictureView(svc: MirliService, story_id: string) {
+  const { video, markers } = storyVideos(svc).picture(story_id);
+  return {
+    video: video && {
+      name: video.name,
+      duration_s: video.duration_s,
+      width: video.width,
+      height: video.height,
+      fps: video.fps,
+      audio: video.audio,
+      audio_sound_id: video.audio_sound_id,
+    },
+    markers: markers.map(markerView),
+  };
 }
 
 /**
@@ -1719,6 +1875,36 @@ export function buildMcp(
   );
 
   mcp.registerTool(
+    "mirli.find_similar_sounds",
+    {
+      title: meta["mirli.find_similar_sounds"].title ?? undefined,
+      annotations: TOOL_ANNOTATIONS["mirli.find_similar_sounds"],
+      description: meta["mirli.find_similar_sounds"].description,
+      inputSchema: {
+        sound_id: z.string(),
+        limit: z.number().int().min(1).max(MAX_SIMILAR).default(10),
+        related: z
+          .boolean()
+          .default(false)
+          .describe("Also list its own versions: what it was made from, and what was made from it."),
+      },
+    },
+    async ({ sound_id, limit, related }, extra) =>
+      await track(extra, "mirli.find_similar_sounds", { sound_id, limit, related }, async (rec) => {
+        const svc = getService();
+        const found = await svc.similar.find(sound_id, { limit, related });
+        if (found === null) throw new Error(`No sound with id ${sound_id}`);
+        if (!found.comparable) throw new Error("This sound is silent or can't be read, so there is nothing to compare.");
+        rec.setSounds(found.items.map((i) => i.sound.id));
+        const separators = await separatorIds(svc);
+        return json({
+          pending: found.pending,
+          sounds: found.items.map((i) => ({ distance: i.distance, ...toResult(svc, i.sound, separators) })),
+        });
+      }),
+  );
+
+  mcp.registerTool(
     "mirli.repair_sound",
     {
       title: meta["mirli.repair_sound"].title ?? undefined,
@@ -1739,6 +1925,77 @@ export function buildMcp(
         if (sound === null) throw new Error(`No sound with id ${sound_id}`);
         rec.setSounds([sound.id]);
         return json(toResult(svc, sound));
+      }),
+  );
+
+  mcp.registerTool(
+    "mirli.make_variants",
+    {
+      title: meta["mirli.make_variants"].title ?? undefined,
+      annotations: TOOL_ANNOTATIONS["mirli.make_variants"],
+      description: meta["mirli.make_variants"].description,
+      inputSchema: {
+        sound_id: z.string(),
+        ...variantShape,
+        set_id: z.string().optional().describe("Add them to this set rather than a new one."),
+      },
+    },
+    async ({ sound_id, set_id, ...args }, extra) =>
+      await track(extra, "mirli.make_variants", { sound_id, set_id, ...args }, async (rec) => {
+        const svc = getService();
+        if (set_id !== undefined && !svc.db.variationSets.get(set_id)) throw new Error(`No set with id ${set_id}`);
+        const made = await makeVariants(svc, sound_id, variantRequestSchema.parse(args), set_id);
+        if (made === null) throw new Error(`No sound with id ${sound_id}`);
+        rec.setSounds(made.variants.map((v) => v.sound.id));
+        return json({
+          set: made.set,
+          seed: made.seed,
+          variants: made.variants.map((v) => ({ ...toResult(svc, v.sound), change: v.change })),
+        });
+      }),
+  );
+
+  mcp.registerTool(
+    "mirli.list_variation_sets",
+    {
+      title: meta["mirli.list_variation_sets"].title ?? undefined,
+      annotations: TOOL_ANNOTATIONS["mirli.list_variation_sets"],
+      description: meta["mirli.list_variation_sets"].description,
+    },
+    async (extra) =>
+      await track(extra, "mirli.list_variation_sets", {}, () => json(getService().db.variationSets.list())),
+  );
+
+  mcp.registerTool(
+    "mirli.save_variation_set",
+    {
+      title: meta["mirli.save_variation_set"].title ?? undefined,
+      annotations: TOOL_ANNOTATIONS["mirli.save_variation_set"],
+      description: meta["mirli.save_variation_set"].description,
+      inputSchema: {
+        set_id: z.string().optional(),
+        name: z.string().trim().min(1).max(120).optional(),
+        sound_ids: z.array(z.string()).max(MAX_SET_SOUNDS).optional().describe("Every sound in the set, in order."),
+        mode: variationPlaybackSchema.shape.mode
+          .optional()
+          .describe("`shuffle` never plays one twice in a row, `random` may, `sequence` goes in order."),
+        pitch_semitones: variationPlaybackSchema.shape.pitch_semitones
+          .optional()
+          .describe("Each play moves up or down by up to this much."),
+        volume_db: variationPlaybackSchema.shape.volume_db.optional(),
+      },
+    },
+    async ({ set_id, ...patch }, extra) =>
+      await track(extra, "mirli.save_variation_set", { set_id, ...patch }, async (rec) => {
+        const svc = getService();
+        const sets = svc.db.variationSets;
+        for (const id of patch.sound_ids ?? []) if (!svc.db.getVisibleSound(id)) throw new Error(`No sound with id ${id}`);
+        const { name, sound_ids, ...playback } = patch;
+        if (set_id === undefined && name === undefined) throw new Error("A new set needs a name.");
+        const set = set_id === undefined ? sets.create(name!, sound_ids ?? [], playback) : sets.update(set_id, patch);
+        if (!set) throw new Error(`No set with id ${set_id}`);
+        rec.setSounds(set.sound_ids);
+        return json(set);
       }),
   );
 
@@ -1781,18 +2038,38 @@ export function buildMcp(
       annotations: TOOL_ANNOTATIONS["mirli.export_sounds"],
       description: meta["mirli.export_sounds"].description,
       inputSchema: {
-        sound_ids: z.array(z.string()).min(1).max(MAX_EXPORT_SOUNDS).describe("Library sounds, in order."),
+        sound_ids: z
+          .array(z.string())
+          .min(1)
+          .max(MAX_EXPORT_SOUNDS)
+          .optional()
+          .describe("Library sounds, in order. Not needed with set_id."),
+        set_id: z.string().optional().describe("Export this variation set, from mirli.list_variation_sets."),
+        engine: z
+          .enum(ENGINES)
+          .optional()
+          .describe("With set_id: the engine to write a random-playback file for. Default: the preset's own."),
         preset: z.string().describe("A preset's id from mirli.list_export_presets, e.g. godot."),
       },
     },
-    async ({ sound_ids, preset }, extra) =>
-      await track(extra, "mirli.export_sounds", { sound_ids, preset }, async (rec) => {
+    async ({ sound_ids, set_id, engine, preset }, extra) =>
+      await track(extra, "mirli.export_sounds", { sound_ids, set_id, engine, preset }, async (rec) => {
         const svc = getService();
         const progress = new ProgressReporter(extra);
-        const done = await exportSounds(svc, sound_ids, presetStore(svc).get(preset), (n, total) =>
-          progress.update(n / total, `${n} of ${total}`),
+        const set = set_id === undefined ? null : svc.db.variationSets.get(set_id);
+        if (set_id !== undefined && !set) throw new Error(`No set with id ${set_id}`);
+        if (engine && !set) throw new Error("engine needs set_id.");
+        const ids = sound_ids ?? set?.sound_ids;
+        if (!ids) throw new Error("Send sound_ids or set_id.");
+        if (ids.length === 0) throw new Error("This set has no sounds.");
+        const done = await exportSounds(
+          svc,
+          ids,
+          presetStore(svc).get(preset),
+          (n, total) => progress.update(n / total, `${n} of ${total}`),
+          set ? { set, engine: engine ?? engineOfPreset(preset) } : undefined,
         );
-        rec.setSounds(done.manifest.sounds.map((s) => s.id));
+        rec.setSounds(ids);
         return json({
           folder: done.folder,
           manifest_path: done.manifest_path,
@@ -1800,6 +2077,69 @@ export function buildMcp(
             id: s.id,
             path: join(done.folder, s.file),
             duration_s: s.duration_s,
+          })),
+          ...(done.manifest.set
+            ? {
+                helper_paths: (done.manifest.helpers ?? []).map((f) => join(done.folder, f)),
+                notes: done.manifest.set.notes,
+              }
+            : {}),
+        });
+      }),
+  );
+
+  mcp.registerTool(
+    "mirli.batch_sounds",
+    {
+      title: meta["mirli.batch_sounds"].title ?? undefined,
+      annotations: TOOL_ANNOTATIONS["mirli.batch_sounds"],
+      description: meta["mirli.batch_sounds"].description,
+      inputSchema: {
+        sound_ids: batchShape.sound_ids.describe("Library sounds. Send these or folder."),
+        folder: batchShape.folder.describe("Absolute path. Takes the audio files directly in it, not in folders inside it."),
+        repair: batchShape.repair.describe("Repair clicks and clipped peaks."),
+        trim: batchShape.trim.describe("Cut silence from the start and end."),
+        loudness_lufs: z
+          .number()
+          .min(-40)
+          .max(-5)
+          .optional()
+          .describe("Integrated loudness to bring each one to, e.g. -16. Sounds under 0.5 s get a -1 dB peak instead."),
+        split: z.boolean().default(false).describe("Split into stems. Can't be combined with the three above."),
+        stems: z.array(z.string().max(40)).max(16).optional().describe('With split: which stems to keep, e.g. ["vocals"].'),
+        preset: z
+          .string()
+          .optional()
+          .describe("Write files with this preset from mirli.list_export_presets, rather than new library sounds."),
+      },
+    },
+    async (args, extra) =>
+      await track(extra, "mirli.batch_sounds", args, async (rec) => {
+        const svc = getService();
+        if (args.folder !== undefined && !svc.capabilities.filesystem) {
+          throw new Error("This server does not read files from its own disk.");
+        }
+        const { preset, split, stems, ...steps } = args;
+        if (stems && !split) throw new Error("stems needs split.");
+        const parsed = batchSchema.safeParse({
+          ...steps,
+          split: split ? { stems: stems ? { keep: stems, rest: "discard" } : null } : null,
+          ...(preset === undefined ? {} : { save: "files", preset_id: preset }),
+        });
+        if (!parsed.success) throw new Error(parsed.error.issues.map((i) => i.message).join(". "));
+        const progress = new ProgressReporter(extra);
+        // A split of a few hundred songs takes hours.
+        const job = await awaitJob(svc, (await submitBatch(svc, parsed.data)).id, (j) => progress.job(j), 12 * 3600);
+        if (job.status === "error") throw new Error(job.error || "The batch failed.");
+        const result = job.result as unknown as BatchResult | null;
+        rec.setSounds(result?.sounds ?? []);
+        return json({
+          status: job.status,
+          folder: result?.export?.folder ?? null,
+          items: (result?.items ?? []).map(({ sounds, files, ...item }) => ({
+            ...item,
+            sounds: sounds.map((id) => ({ id, path: svc.absolutePath(id) })),
+            files: files.map((f) => join(result!.export!.folder, f)),
           })),
         });
       }),
@@ -1989,6 +2329,7 @@ export function buildMcp(
           ...story,
           open_in_studio: studioUrl(svc, story_id),
           lines: svc.listSegments(story_id).map(lineView),
+          ...pictureView(svc, story_id),
           // Only lanes that have been touched have a row; the rest are at
           // defaults with an empty rack.
           tracks: svc.listTracks(story_id),
@@ -2153,6 +2494,145 @@ export function buildMcp(
   );
 
   mcp.registerTool(
+    "mirli.attach_video",
+    {
+      title: meta["mirli.attach_video"].title ?? undefined,
+      annotations: TOOL_ANNOTATIONS["mirli.attach_video"],
+      description: meta["mirli.attach_video"].description,
+      inputSchema: {
+        story_id: z.string(),
+        path: z.string().describe("Full path to a video file on this computer."),
+      },
+    },
+    async ({ story_id, path }, extra) =>
+      await track(extra, "mirli.attach_video", { story_id, path }, async () => {
+        const svc = getService();
+        return claiming(svc, story_id, "adding a video", async () => {
+          const { video } = await storyVideos(svc).attachPath(story_id, path);
+          return json({
+            ...pictureView(svc, story_id),
+            ...(video?.audio === "pending"
+              ? { note: "The video's own sound is added the next time this story is open in the studio." }
+              : {}),
+            open_in_studio: studioUrl(svc, story_id),
+          });
+        });
+      }),
+  );
+
+  mcp.registerTool(
+    "mirli.get_video_frames",
+    {
+      title: meta["mirli.get_video_frames"].title ?? undefined,
+      annotations: TOOL_ANNOTATIONS["mirli.get_video_frames"],
+      description: meta["mirli.get_video_frames"].description,
+      inputSchema: {
+        story_id: z.string(),
+        times: z
+          .array(z.number().min(0))
+          .min(1)
+          .max(MAX_FRAMES)
+          .optional()
+          .describe(`Seconds into the video, up to ${MAX_FRAMES}.`),
+        width: z.number().int().min(160).max(1280).default(640).describe("Width of each image in pixels."),
+      },
+    },
+    async ({ story_id, times, width }, extra) =>
+      await track(extra, "mirli.get_video_frames", { story_id, times, width }, async () => {
+        const frames = await storyVideos(getService()).frames(story_id, times ?? null, width);
+        if (frames.length === 0) throw new Error("No frame of that video could be read.");
+        return {
+          content: frames.flatMap((f): CallToolResult["content"] => [
+            { type: "text", text: `${f.at_s} s` },
+            { type: "image", data: f.jpeg.toString("base64"), mimeType: "image/jpeg" },
+          ]),
+        };
+      }),
+  );
+
+  mcp.registerTool(
+    "mirli.add_markers",
+    {
+      title: meta["mirli.add_markers"].title ?? undefined,
+      annotations: TOOL_ANNOTATIONS["mirli.add_markers"],
+      description: meta["mirli.add_markers"].description,
+      inputSchema: {
+        story_id: z.string(),
+        markers: z
+          .array(z.object({ at_s: markerAtSchema, name: markerNameSchema.optional() }))
+          .min(1)
+          .max(200)
+          .optional(),
+        at_cuts: z
+          .boolean()
+          .optional()
+          .describe("Mark every cut in the story's video. Needs the story open in the studio."),
+        sensitivity: z.number().min(0).max(100).optional().describe("With `at_cuts`: higher finds more. Default 50."),
+      },
+    },
+    async ({ story_id, markers, at_cuts, sensitivity }, extra) =>
+      await track(extra, "mirli.add_markers", { story_id, markers, at_cuts, sensitivity }, async () => {
+        if (!markers && !at_cuts) throw new Error("Pass `markers`, or `at_cuts`.");
+        const videos = storyVideos(getService());
+        const added = at_cuts ? await videos.markCuts(story_id, sensitivity) : [];
+        if (markers) added.push(...videos.addMarkers(story_id, markers));
+        return json({ added: added.map(markerView) });
+      }),
+  );
+
+  mcp.registerTool(
+    "mirli.remove_marker",
+    {
+      title: meta["mirli.remove_marker"].title ?? undefined,
+      annotations: TOOL_ANNOTATIONS["mirli.remove_marker"],
+      description: meta["mirli.remove_marker"].description,
+      inputSchema: { story_id: z.string(), marker_id: z.string() },
+    },
+    async ({ story_id, marker_id }, extra) =>
+      await track(extra, "mirli.remove_marker", { story_id, marker_id }, () => {
+        if (!storyVideos(getService()).removeMarkers(story_id, [marker_id])) {
+          throw new Error(`No marker ${marker_id} in that story`);
+        }
+        return json({ removed: marker_id });
+      }),
+  );
+
+  mcp.registerTool(
+    "mirli.export_video",
+    {
+      title: meta["mirli.export_video"].title ?? undefined,
+      annotations: TOOL_ANNOTATIONS["mirli.export_video"],
+      description: meta["mirli.export_video"].description,
+      inputSchema: {
+        story_id: z.string(),
+        mastering: z.object(MASTER_INPUT).optional().describe("Also master the sound."),
+        without_original: z.boolean().optional().describe("Export although the video's own sound is not on the timeline yet."),
+      },
+    },
+    async ({ story_id, mastering, without_original }, extra) =>
+      await track(extra, "mirli.export_video", { story_id, mastering, without_original }, async () => {
+        const svc = getService();
+        return claiming(svc, story_id, "exporting the video", async () => {
+          const progress = new ProgressReporter(extra);
+          const { id } = storyVideos(svc).submitExport(story_id, {
+            mastering: mastering ?? null,
+            keep: true,
+            withoutOriginal: without_original,
+          });
+          const job = await awaitJob(svc, id, (j) => progress.job(j));
+          if (job.status !== "done") throw new Error(job.error ?? "The export " + job.status);
+          const made = job.result?.export as { path: string; size_bytes: number; duration_s: number };
+          return json({
+            path: made.path,
+            duration_s: made.duration_s,
+            size_bytes: made.size_bytes,
+            open_in_studio: studioUrl(svc, story_id),
+          });
+        });
+      }),
+  );
+
+  mcp.registerTool(
     "mirli.master",
     {
       title: meta["mirli.master"].title ?? undefined,
@@ -2173,6 +2653,34 @@ export function buildMcp(
         const sound = ids[0] ? svc.getSound(ids[0]) : null;
         if (sound === null) throw new Error("Mastering produced no audio.");
         return json(toResult(svc, sound));
+      }),
+  );
+
+  mcp.registerTool(
+    "mirli.clean_speech",
+    {
+      title: meta["mirli.clean_speech"].title ?? undefined,
+      annotations: TOOL_ANNOTATIONS["mirli.clean_speech"],
+      description: meta["mirli.clean_speech"].description,
+      inputSchema: {
+        sound_id: z.string().describe("Library sound to clean up, up to 30 minutes long, or less above 48 kHz."),
+        noise: z.boolean().default(true).describe("Remove background noise."),
+        hum: z.boolean().default(true).describe("Remove 50 or 60 Hz mains hum."),
+        echo: z.boolean().default(false).describe("Turn down the echo of the room."),
+      },
+    },
+    async ({ sound_id, noise, hum, echo }, extra) =>
+      await track(extra, "mirli.clean_speech", { sound_id, noise, hum, echo }, async (rec) => {
+        const settings = cleanSettingsSchema.parse({ noise, hum, echo });
+        const svc = getService();
+        const progress = new ProgressReporter(extra);
+        const job = await awaitJob(svc, svc.submitClean(sound_id, settings).id, (j) => progress.job(j));
+        if (job.status !== "done") throw new Error(job.error || "Clean-up " + job.status);
+        const ids = (job.result?.sounds as string[]) ?? [];
+        rec.setSounds(ids);
+        const sound = ids[0] ? svc.getSound(ids[0]) : null;
+        if (sound === null) throw new Error("Clean-up produced no audio.");
+        return json({ ...toResult(svc, sound), hum_hz: job.result?.hum_hz ?? null });
       }),
   );
 
@@ -2718,7 +3226,7 @@ export function buildMcp(
       annotations: TOOL_ANNOTATIONS["mirli.add_pronunciation"],
       description: meta["mirli.add_pronunciation"].description,
       inputSchema: {
-        book_id: z.string().optional().describe("Omit for a rule shared by every book."),
+        book_id: z.string().optional().describe("Omit for a rule all speech uses."),
         term: z.string().min(1).max(200).describe("The word or phrase as written."),
         replacement: z.string().min(1).max(500).describe("The respelling, or the phoneme string for ipa/cmu."),
         kind: z.enum(["alias", "ipa", "cmu"]).default("alias"),
@@ -3114,6 +3622,7 @@ export function buildMcp(
           story_id: id,
           title: svc.getStory(id)?.title ?? null,
           ...ctx,
+          ...pictureView(svc, id),
           open_in_studio: studioUrl(svc, id),
         });
       }),

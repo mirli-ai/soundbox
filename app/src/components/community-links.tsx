@@ -30,6 +30,8 @@ import { StarIcon } from "@/lib/icons";
 import { REPO_URL } from "@/lib/marketing-links";
 import { useUpdateStatus } from "@/lib/queries";
 import { cn } from "@/lib/utils";
+import { useText } from "@/i18n/app";
+import { shellText } from "@/i18n/en/app/shell";
 
 /** `src` values the waitlist records, so it can tell the app's asks apart from
  *  the site's. Lowercase, digits and dashes, at most 32 characters. */
@@ -54,17 +56,17 @@ const pill =
 /** "☆ Star | 1.3K", linking to the repository. */
 export function StarPill({ className }: { className?: string }) {
   const stars = useStarCount();
+  const t = useText(shellText).star;
   return (
     <a
       href={REPO_URL}
       target="_blank"
       rel="noreferrer noopener"
-      title="Mirli is free and open source. A star on GitHub helps other people find it."
-      aria-label={stars === null ? "Star Mirli on GitHub" : `Star Mirli on GitHub, ${stars} stars`}
+      title={t.title}
       className={cn(pill, "h-7 px-3", className)}
     >
       <StarIcon className="size-3.5" aria-hidden="true" />
-      Star
+      {t.button}<span className="sr-only">{t.rest}</span>
       {stars !== null && (
         <>
           <span aria-hidden="true" className="bg-border-strong/60 -my-1 h-3.5 w-px" />

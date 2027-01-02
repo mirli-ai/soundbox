@@ -14,6 +14,8 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowLeftIcon, CompassIcon, SearchIcon, XIcon } from "@/lib/icons";
 import { Link, useSearchParams } from "react-router-dom";
 
+import { count, useText } from "@/i18n/app";
+import { listenText } from "@/i18n/en/app/listen";
 import { importApi } from "@/components/audiobook/import/api";
 import { CoverRow } from "@/components/cover-row";
 import { EmptyState } from "@/components/empty-state";
@@ -60,6 +62,7 @@ function Grid({ items, onPick, adder }: { items: ExploreItem[]; onPick: (it: Exp
 }
 
 export function ListenExplorePage() {
+  const t = useText(listenText);
   const shelf = useShelf();
   const library = useQuery({ queryKey: ["audiobooks", "classics"], queryFn: () => importApi.listClassics(), staleTime: Infinity });
   const [params, setParams] = useSearchParams();
@@ -71,12 +74,12 @@ export function ListenExplorePage() {
   const adder = useAddClassic();
   const set = <K extends keyof ExploreFilters>(k: K, v: ExploreFilters[K]) => setF((cur) => ({ ...cur, [k]: v }));
 
-  const items = useMemo(() => mergeExplore(shelf.data ?? [], library.data?.works ?? []), [shelf.data, library.data]);
+  const items = useMemo(() => mergeExplore(shelf.data ?? [], library.data?.works ?? [], t.explore), [shelf.data, library.data, t]);
   const facets = useMemo(() => deriveFacets(items), [items]);
   const top = useMemo(() => featured(items), [items]);
-  const cols = useMemo(() => deriveCollections(items), [items]);
-  const rows = useMemo(() => deriveRows(items), [items]);
-  const viewing = useMemo(() => (view ? resolveView(view, items) : null), [view, items]);
+  const cols = useMemo(() => deriveCollections(items, t.explore), [items, t]);
+  const rows = useMemo(() => deriveRows(items, t.explore), [items, t]);
+  const viewing = useMemo(() => (view ? resolveView(view, items, t.explore) : null), [view, items, t]);
   const filtering = isFiltering(f);
   const results = useMemo(() => applyFilters(viewing?.items ?? items, f), [viewing, items, f]);
 
@@ -87,59 +90,59 @@ export function ListenExplorePage() {
     <div className="space-y-6">
       <ListenTabs />
       <div className="flex flex-wrap items-center gap-3">
-        <h1 data-tour="ex-header" className="font-heading mr-auto text-2xl font-semibold tracking-tight">Explore</h1>
+        <h1 data-tour="ex-header" className="font-heading mr-auto text-2xl font-semibold tracking-tight">{t.explore.title}</h1>
         <div className="relative w-full sm:w-64">
           <SearchIcon className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
           <Input
             className="pl-8"
             value={f.search}
-            placeholder="Search title, author, genre…"
-            aria-label="Search Explore"
+            placeholder={t.explore.searchPlaceholder}
+            aria-label={t.explore.searchLabel}
             onChange={(e) => set("search", e.target.value)}
           />
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filters">
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t.filters.label}>
         {facets.tags.length > 0 && (
-          <FilterChip label="Tags" value={f.tag} onChange={(v) => set("tag", v)} width="w-32" options={[{ value: ANY, label: "Any tag" }, ...facets.tags.map((t) => ({ value: t, label: t }))]} />
+          <FilterChip label={t.filters.tags} value={f.tag} onChange={(v) => set("tag", v)} width="w-32" options={[{ value: ANY, label: t.filters.anyTag }, ...facets.tags.map((tag) => ({ value: tag, label: tag }))]} />
         )}
         <FilterChip
-          label="Genre"
+          label={t.filters.genre}
           value={f.genre}
           onChange={(v) => set("genre", v)}
-          options={[{ value: ANY, label: "All genres" }, ...facets.genres.map(([g, n]) => ({ value: g, label: `${g} (${n})` }))]}
+          options={[{ value: ANY, label: t.filters.allGenres }, ...facets.genres.map(([g, n]) => ({ value: g, label: `${g} (${n})` }))]}
         />
         <FilterChip<Narration>
-          label="Narrated by"
+          label={t.filters.narratedBy}
           value={f.narration}
           onChange={(v) => set("narration", v)}
           options={[
-            { value: ANY, label: "Any narration" },
-            { value: "voiced", label: "Voiced" },
-            { value: "unvoiced", label: "Not voiced yet" },
+            { value: ANY, label: t.filters.anyNarration },
+            { value: "voiced", label: t.filters.voiced },
+            { value: "unvoiced", label: t.notVoiced },
           ]}
         />
         {facets.languages.length > 1 && (
           <FilterChip
-            label="Language"
+            label={t.filters.language}
             value={f.language}
             onChange={(v) => set("language", v)}
             width="w-36"
-            options={[{ value: ANY, label: "All languages" }, ...facets.languages.map((l) => ({ value: l, label: languageName(l) }))]}
+            options={[{ value: ANY, label: t.filters.allLanguages }, ...facets.languages.map((l) => ({ value: l, label: languageName(l) }))]}
           />
         )}
         <FilterChip
-          label="Length"
+          label={t.filters.length}
           value={f.length}
           onChange={(v) => set("length", v)}
           width="w-36"
-          options={[{ value: ANY, label: "Any length" }, ...LENGTHS.map((l) => ({ value: l.id as string, label: l.label }))]}
+          options={[{ value: ANY, label: t.filters.anyLength }, ...LENGTHS.map((l) => ({ value: l.id as string, label: l.label }))]}
         />
-        <FilterChip<SortKey> label="Sort by" value={f.sort} onChange={(v) => set("sort", v)} options={SORTS.map((s) => ({ value: s.id, label: s.label }))} />
+        <FilterChip<SortKey> label={t.filters.sortBy} value={f.sort} onChange={(v) => set("sort", v)} options={SORTS.map((s) => ({ value: s.id, label: s.label }))} />
         {filtering && (
           <Button variant="ghost" size="sm" onClick={() => setF(NO_FILTERS)}>
-            <XIcon /> Clear
+            <XIcon /> {t.filters.clear}
           </Button>
         )}
       </div>
@@ -154,26 +157,26 @@ export function ListenExplorePage() {
           </div>
         </div>
       ) : failed ? (
-        <EmptyState tone="error" title="Could not load Explore">
+        <EmptyState tone="error" title={t.explore.loadFailed}>
           {shelf.error?.message}
         </EmptyState>
       ) : items.length === 0 ? (
-        <EmptyState icon={CompassIcon} title="Nothing to explore yet">
-          Books you make in Audiobooks and the bundled classics appear here.
+        <EmptyState icon={CompassIcon} title={t.explore.empty}>
+          {t.explore.emptyHint}
         </EmptyState>
       ) : view ? (
         <section className="space-y-4">
           <div className="flex items-center gap-2">
             <Button variant="ghost" size="sm" onClick={() => setParams({})}>
-              <ArrowLeftIcon /> Explore
+              <ArrowLeftIcon /> {t.explore.title}
             </Button>
-            <h2 className="font-heading text-lg font-semibold">{viewing?.title ?? "Not found"}</h2>
+            <h2 className="font-heading text-lg font-semibold">{viewing?.title ?? t.notFound}</h2>
             <span className="text-muted-foreground text-sm">{results.length}</span>
           </div>
           {!viewing ? (
-            <EmptyState title="That list is gone">It may have emptied since you opened it.</EmptyState>
+            <EmptyState title={t.explore.gone}>{t.explore.goneHint}</EmptyState>
           ) : results.length === 0 ? (
-            <EmptyState title="No matches">Nothing here matches those filters.</EmptyState>
+            <EmptyState title={t.filters.noMatches}>{t.explore.noMatchesHere}</EmptyState>
           ) : (
             <Grid items={results} onPick={setPicked} adder={adder} />
           )}
@@ -181,22 +184,22 @@ export function ListenExplorePage() {
       ) : filtering ? (
         <section className="space-y-3">
           <h2 className="text-muted-foreground text-sm">
-            {results.length} {results.length === 1 ? "match" : "matches"}
+            {count(t.explore.matches, results.length)}
           </h2>
-          {results.length === 0 ? <EmptyState title="No matches">Nothing matches those filters.</EmptyState> : <Grid items={results} onPick={setPicked} adder={adder} />}
+          {results.length === 0 ? <EmptyState title={t.filters.noMatches}>{t.explore.noMatches}</EmptyState> : <Grid items={results} onPick={setPicked} adder={adder} />}
         </section>
       ) : (
         <div className="space-y-10">
           <section className="space-y-2" data-tour="ex-top">
-            <h2 className="font-heading text-lg font-semibold tracking-tight">Top picks</h2>
+            <h2 className="font-heading text-lg font-semibold tracking-tight">{t.explore.topPicks}</h2>
             <ExploreCarousel items={top} onPickClassic={setPicked} adder={adder} />
           </section>
 
           {cols.length > 0 && (
             <section className="space-y-3" data-tour="ex-collections">
               <div>
-                <h2 className="font-heading text-lg font-semibold tracking-tight">Collections</h2>
-                <p className="text-muted-foreground text-xs">Browse by form, mood and length</p>
+                <h2 className="font-heading text-lg font-semibold tracking-tight">{t.explore.collections}</h2>
+                <p className="text-muted-foreground text-xs">{t.explore.collectionsHint}</p>
               </div>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {cols.map((c) => (
@@ -207,7 +210,7 @@ export function ListenExplorePage() {
                   >
                     <p className="font-heading font-semibold">{c.title}</p>
                     <p className="text-muted-foreground text-sm">{c.blurb}</p>
-                    <p className="text-muted-foreground mt-2 text-xs">{items.filter(c.test).length} to listen to</p>
+                    <p className="text-muted-foreground mt-2 text-xs">{count(t.explore.toListenTo, items.filter(c.test).length)}</p>
                   </Link>
                 ))}
               </div>
@@ -221,7 +224,7 @@ export function ListenExplorePage() {
               subtitle={r.subtitle}
               action={
                 <Button variant="ghost" size="xs" asChild>
-                  <Link to={`?view=${encodeURIComponent(r.id)}`}>View all</Link>
+                  <Link to={`?view=${encodeURIComponent(r.id)}`}>{t.explore.viewAll}</Link>
                 </Button>
               }
             >

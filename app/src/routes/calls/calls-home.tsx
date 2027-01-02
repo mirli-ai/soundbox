@@ -1,6 +1,9 @@
 import { Mic, Pencil, Phone, Plus } from "@/lib/icons";
 import { Link, useNavigate } from "react-router-dom";
 
+import { appIntl, useText } from "@/i18n/app";
+import { callsText } from "@/i18n/en/app/calls";
+import { fmt } from "@/i18n/format";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -11,6 +14,8 @@ import { canCall, useCallHistory, useCallStatus, useCharacters } from "@/calls/q
 
 /** The Calls area's landing: who you can call, the voice worker's state, and what you've talked. */
 export function CallsHomePage() {
+  const text = useText(callsText);
+  const t = text.home;
   const status = useCallStatus();
   const chars = useCharacters();
   const history = useCallHistory();
@@ -22,10 +27,10 @@ export function CallsHomePage() {
     <div className="grid gap-10">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="grid gap-1">
-          <span className="font-log text-xs text-muted-foreground">calls</span>
-          <h1 className="font-display text-5xl font-extrabold uppercase tracking-wide">Calls</h1>
+          <span className="font-log text-xs text-muted-foreground">{t.eyebrow}</span>
+          <h1 className="font-display text-5xl font-extrabold uppercase tracking-wide">{t.title}</h1>
           <p className="max-w-[60ch] text-muted-foreground">
-            Real-time voice calls with characters, on your own GPU. You talk, they answer out loud in their own voice, and you can talk over them any time.
+            {t.intro}
           </p>
         </div>
         <ServiceLine loading={status.isLoading} unreachable={status.isError} voice={voiceUp} ready={canCall(status.data)} />
@@ -33,27 +38,27 @@ export function CallsHomePage() {
 
       {!status.isLoading && !canCall(status.data) ? (
         <div className="rounded-lg border border-border bg-card px-4 py-3 font-log text-sm text-muted-foreground" role="status" data-testid="worker-down">
-          {status.isError ? `Can't reach the Mirli server: ${(status.error as Error).message}` : <WorkerDown />}
+          {status.isError ? fmt(t.unreachable, { error: (status.error as Error).message }) : <WorkerDown />}
         </div>
       ) : null}
 
       <section className="grid gap-3 sm:grid-cols-2">
         <Link to="/calls/voice" className="grid gap-2 rounded-xl border border-border bg-card p-5 hover:border-border-strong" data-testid="voice-call-card">
-          <span className="flex items-center gap-2 font-log text-xs text-muted-foreground"><Mic className="size-3.5" /> voice</span>
-          <b className="font-display text-3xl font-extrabold uppercase tracking-wide">Talk to Mirli</b>
-          <span className="text-sm text-muted-foreground">A voice call with Mirli herself, with live captions.</span>
+          <span className="flex items-center gap-2 font-log text-xs text-muted-foreground"><Mic className="size-3.5" /> {t.voiceTag}</span>
+          <b className="font-display text-3xl font-extrabold uppercase tracking-wide">{t.talkToMirli}</b>
+          <span className="text-sm text-muted-foreground">{t.talkToMirliHint}</span>
         </Link>
         <Link to="/calls/new" className="grid gap-2 rounded-xl border border-dashed border-border-strong/60 bg-card p-5 hover:border-foreground" data-testid="new-character-card" data-tour="calls-new">
-          <span className="flex items-center gap-2 font-log text-xs text-muted-foreground"><Plus className="size-3.5" /> character</span>
-          <b className="font-display text-3xl font-extrabold uppercase tracking-wide">New character</b>
-          <span className="text-sm text-muted-foreground">Write who they are and pick a voice. A portrait is optional: upload one or have Mirli draw it.</span>
+          <span className="flex items-center gap-2 font-log text-xs text-muted-foreground"><Plus className="size-3.5" /> {t.characterTag}</span>
+          <b className="font-display text-3xl font-extrabold uppercase tracking-wide">{text.newCharacter}</b>
+          <span className="text-sm text-muted-foreground">{t.newCharacterHint}</span>
         </Link>
       </section>
 
       <section className="grid gap-4" data-tour="calls-characters">
-        <h2 className="font-medium">Characters</h2>
-        {chars.isLoading ? <p className="text-sm text-muted-foreground">Loading…</p> : chars.isError ? (
-          <p className="text-sm text-danger">Couldn't load characters: {(chars.error as Error).message}</p>
+        <h2 className="font-medium">{t.characters}</h2>
+        {chars.isLoading ? <p className="text-sm text-muted-foreground">{t.loading}</p> : chars.isError ? (
+          <p className="text-sm text-danger">{fmt(t.charactersFailed, { error: (chars.error as Error).message })}</p>
         ) : (
           <CharacterGrid
             characters={chars.data ?? []}
@@ -61,8 +66,8 @@ export function CallsHomePage() {
             newTo="/calls/new"
             actions={(c) => (
               <>
-                <Button asChild variant="ghost" size="icon-sm" aria-label={`Voice call ${c.name}`}><Link to={`/calls/voice/${c.id}`}><Phone /></Link></Button>
-                <Button asChild variant="ghost" size="icon-sm" aria-label={`Edit ${c.name}`}><Link to={`/calls/characters/${c.id}`}><Pencil /></Link></Button>
+                <Button asChild variant="ghost" size="icon-sm" aria-label={fmt(t.voiceCall, { name: c.name })}><Link to={`/calls/voice/${c.id}`}><Phone /></Link></Button>
+                <Button asChild variant="ghost" size="icon-sm" aria-label={fmt(t.edit, { name: c.name })}><Link to={`/calls/characters/${c.id}`}><Pencil /></Link></Button>
               </>
             )}
           />
@@ -70,17 +75,17 @@ export function CallsHomePage() {
       </section>
 
       <section className="grid gap-3">
-        <h2 className="font-medium">Recent calls</h2>
+        <h2 className="font-medium">{t.recent}</h2>
         <p className="text-sm text-muted-foreground">
-          Calls on this machine are free and unlimited.{history.data ? ` ${clock(history.data.used_seconds)} talked since Mirli started.` : ""}
+          {history.data ? fmt(t.freeAndTalked, { time: clock(history.data.used_seconds) }) : t.free}
         </p>
         {history.data?.recent_calls.length ? (
           <table className="w-full text-sm">
-            <thead className="font-log text-xs text-muted-foreground"><tr><th className="py-2 text-left font-normal">when</th><th className="text-left font-normal">with</th><th className="text-right font-normal">length</th></tr></thead>
+            <thead className="font-log text-xs text-muted-foreground"><tr><th className="py-2 text-left font-normal">{t.when}</th><th className="text-left font-normal">{t.with}</th><th className="text-right font-normal">{t.length}</th></tr></thead>
             <tbody>
               {history.data.recent_calls.map((r) => (
                 <tr key={r.call} className="border-t border-border" data-testid="recent-call">
-                  <td className="py-2">{new Date(r.started * 1000).toLocaleString()}</td>
+                  <td className="py-2">{new Date(r.started * 1000).toLocaleString(appIntl())}</td>
                   <td>{r.character ? byId.get(r.character)?.name ?? r.character : "Mirli"}</td>
                   <td className="text-right font-log">{clock(r.seconds)}</td>
                 </tr>
@@ -94,10 +99,11 @@ export function CallsHomePage() {
 }
 
 function ServiceLine({ loading, unreachable, voice, ready }: { loading: boolean; unreachable: boolean; voice: boolean; ready: boolean }) {
+  const t = useText(callsText).home.worker;
   return (
     <div className="flex items-center gap-2 font-log text-xs text-muted-foreground" data-testid="call-service" data-tour="calls-status">
       <span className={cn("size-2 rounded-full", loading ? "bg-muted-foreground/40" : voice || ready ? "bg-ok" : "bg-danger")} />
-      voice worker {loading ? "…" : unreachable ? "unknown" : voice ? "running" : ready ? "ready" : "not running"}
+      {loading ? t.loading : unreachable ? t.unknown : voice ? t.running : ready ? t.ready : t.down}
     </div>
   );
 }

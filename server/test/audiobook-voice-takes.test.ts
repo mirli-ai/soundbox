@@ -10,12 +10,18 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import * as dsp from "../src/audio/dsp.js";
 import { voiceStores } from "../src/audiobook/render-access.js";
 import { RenderService } from "../src/audiobook/render.js";
-import { expandToSentence, expandToWords, planSelection, spliceAudio } from "../src/audiobook/takes-splice.js";
+import { charTime, expandToSentence, expandToWords, planSelection, spliceAudio } from "../src/audiobook/takes-splice.js";
 import { recordTakes, TakesService } from "../src/audiobook/takes.js";
 import { fakeSpeech, harness, SR, type Harness } from "./audiobook-voice-helpers.js";
 
 describe("selection planning", () => {
   const text = "The fox ran home. Then it slept soundly, dreaming of hens.";
+
+  it("gives digits the time it takes to say them", () => {
+    const written = charTime("In 1984 she left", 8, 0, 10);
+    const said = charTime("In nineteen eighty-four she left", 24, 0, 10);
+    expect(Math.abs(written - said)).toBeLessThan(0.5);
+  });
 
   it("expands to whole words and sentences", () => {
     expect(text.slice(...Object.values(expandToWords(text, { start: 5, end: 9 })) as [number, number])).toBe("fox ran");

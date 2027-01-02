@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { currentStems, stemGains } from "../../app/src/lib/stems.js";
+import { currentStems, isStemOf, stemGains } from "../../app/src/lib/stems.js";
 
 type Stem = Parameters<typeof currentStems>[0][number];
 
@@ -24,6 +24,20 @@ const split = (at: number, names: string[], model = "htdemucs"): Stem[] =>
 const ids = (...splits: Stem[][]): string[] => currentStems(splits.flat()).map((s) => s.id);
 
 const FULL = ["drums", "bass", "other", "vocals"];
+
+describe("isStemOf", () => {
+  const separators = new Set(["htdemucs"]);
+  it("takes what a split wrote, and not what was made from a stem later", () => {
+    const stem = { model: "htdemucs", split_id: "a" };
+    expect(isStemOf(stem, "stable-audio-3", separators)).toBe(true);
+    expect(isStemOf({ model: "htdemucs" }, "stable-audio-3", separators)).toBe(true);
+    expect(isStemOf({ ...stem, mastering: {} }, "stable-audio-3", separators)).toBe(false);
+    // A cleaned or trimmed stem keeps its model.
+    expect(isStemOf({ model: "htdemucs", split_id: null }, "htdemucs", separators)).toBe(false);
+    // A stem split again.
+    expect(isStemOf({ ...stem, split_id: "b" }, "htdemucs", separators)).toBe(true);
+  });
+});
 
 describe("currentStems", () => {
   it("lays one split out voice first", () => {

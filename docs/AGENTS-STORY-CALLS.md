@@ -67,6 +67,17 @@ two clips, call `mirli.split_line`; the words stay with the first clip.
 `export_story` renders each lane's devices into the mixdown, the same as the studio's playback. Bypassed devices are left
 out.
 
+## Score a video
+
+1. Call `mirli.create_story`, and then `mirli.attach_video` with the full path to the file.
+2. Call `mirli.get_video_frames` without `times` for an overview. Call it again with closer `times` around each event
+   until you have the moment it happens.
+3. Call `mirli.add_markers` with those times and short names. With the story open in the studio, `at_cuts` marks every
+   cut for you.
+4. Make each sound with `mirli.generate`, and then place it with `mirli.add_lines`: `sound_id`, `start_s` from the
+   marker, and a `track_index` other than the original sound's.
+5. Call `mirli.export_video`. It returns the path of the finished file.
+
 ## Edit the studio the user has open
 
 1. Call `mirli.studio_context`, and use only the lane numbers, clip ids and voice ids it returns.

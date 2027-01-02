@@ -27,6 +27,11 @@ export interface StudioBridge {
   /** Bring one of the studio's panels forward — how the chat shows its work,
    *  and how a card in the thread gets back to what it changed. */
   showPanel: (id: string) => void;
+  /** Stills from the story's video, for an agent on a computer without
+   *  ffmpeg. */
+  frames: (times: number[], width: number) => Promise<{ at_s: number; jpeg: string }[]>;
+  /** When each cut in the story's video falls, in seconds. */
+  cuts: (videoId: string, sensitivity: number) => Promise<number[]>;
 }
 
 interface StudioBridgeState {
@@ -53,10 +58,12 @@ export const useStudioBridge = create<StudioBridgeState>((set) => ({
  *   (`validateActions`), run through the same `apply` the chat's Apply button
  *   uses — so they are optimistic, undoable, and recorded in the history like
  *   any other edit.
+ * - `frames`: stills from the story's video, decoded by this browser.
+ * - `cuts`: where that video cuts, from reading every frame of it.
  */
 export interface StudioRequest {
   id: string;
-  op: "context" | "apply";
+  op: "context" | "apply" | "frames" | "cuts";
   payload?: unknown;
 }
 
@@ -81,6 +88,12 @@ export async function answerStudioRequest(storyId: string, req: StudioRequest): 
         const actions = Array.isArray(payload.actions) ? payload.actions : [];
         bridge.apply(actions, payload.summary ?? "");
         reply = { ok: true, result: { applied: actions.length } };
+      } else if (req.op === "frames") {
+        const { times = [], width = 640 } = (req.payload ?? {}) as { times?: number[]; width?: number };
+        reply = { ok: true, result: await bridge.frames(times, width) };
+      } else if (req.op === "cuts") {
+        const { video_id = "", sensitivity = 50 } = (req.payload ?? {}) as { video_id?: string; sensitivity?: number };
+        reply = { ok: true, result: await bridge.cuts(video_id, sensitivity) };
       } else {
         reply = { ok: false, error: `Unknown studio request '${String(req.op)}'.` };
       }

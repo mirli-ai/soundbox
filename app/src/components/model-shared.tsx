@@ -9,6 +9,9 @@ import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDownIcon, DownloadIcon, EjectIcon, PlusIcon, WrenchIcon, ZapIcon } from "@/lib/icons";
 
+import { getText, useText } from "@/i18n/app";
+import { modelsText } from "@/i18n/en/app/models";
+import { fmt } from "@/i18n/format";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { LicenseChip } from "@/components/license-badge";
 import { Button } from "@/components/ui/button";
@@ -22,14 +25,10 @@ export type ModelKind = "sfx" | "music" | "speech" | "voice-change" | "separatio
 
 export const KIND_ORDER: ModelKind[] = ["sfx", "music", "speech", "voice-change", "separation", "other"];
 
-export const KIND_LABEL: Record<ModelKind, string> = {
-  sfx: "SFX",
-  music: "Music",
-  speech: "Speech",
-  "voice-change": "Voice change",
-  separation: "Separation",
-  other: "Other",
-};
+export function kindLabel(kind: ModelKind): string {
+  const t = getText(modelsText);
+  return kind === "other" ? t.kindOther : t.kinds[kind];
+}
 
 /** A model's kind, from what it does (`task`) before what it is filed as. A
  *  catalogue entry has no task, so its category stands in. */
@@ -85,6 +84,7 @@ export function ModelMark({ vendor, className }: { vendor: string; className?: s
  * and on its end refetches the list and keeps a failure for the panel.
  */
 export function useModelJob(model: Model): { job: Job | null; downloading: boolean; progressPct: number; busyLabel: string } {
+  const t = useText(modelsText);
   const qc = useQueryClient();
   const jobId = useModelDetailStore((s) => s.jobs[model.id] ?? null);
   const setJob = useModelDetailStore((s) => s.setJob);
@@ -113,7 +113,7 @@ export function useModelJob(model: Model): { job: Job | null; downloading: boole
     progressPct: Math.round((job?.progress ?? 0) * 100),
     /** A first download installs the audio.cpp runtime before the weights:
      *  its own slow step, not "downloading". */
-    busyLabel: job?.phase === "installing" ? "Installing the audio.cpp runtime" : "Downloading weights",
+    busyLabel: job?.phase === "installing" ? t.runtime.installing : t.downloadingWeights,
   };
 }
 
@@ -167,6 +167,7 @@ export function ModelPrimaryAction({
   size?: "sm" | "default";
   className?: string;
 }) {
+  const t = useText(modelsText).actions;
   const { load, unload } = useModelAction();
   const dl = useRequestDownload(model);
   const can = modelCan(model, useCan());
@@ -174,41 +175,41 @@ export function ModelPrimaryAction({
   if (can.repair && model.browser_bytes)
     return (
       <Button type="button" size={size} variant="outline" onClick={dl.request} disabled={dl.pending}
-        aria-label={`Resume loading ${model.name}`}>Resume</Button>
+        aria-label={fmt(t.resumeNamed, { model: model.name })}>{t.resume}</Button>
     );
   if (can.repair)
     return (
-      <Button size={size} variant="outline" className={className} onClick={dl.request} disabled={dl.pending} aria-label={`Repair ${model.name}: download what is missing`}>
+      <Button size={size} variant="outline" className={className} onClick={dl.request} disabled={dl.pending} aria-label={fmt(t.repairNamed, { model: model.name })}>
         <WrenchIcon />
-        Repair
+        {t.repair}
       </Button>
     );
   if (can.download && model.browser_bytes)
     return (
       <Button type="button" size={size} variant="outline" className={className} onClick={dl.request}
-        disabled={dl.pending} aria-label={`Load ${model.name}`} title={`First use transfers ${browserModelSize(model.browser_bytes)} to this browser`}>
-        <ZapIcon /> Load
+        disabled={dl.pending} aria-label={fmt(t.loadNamed, { model: model.name })} title={fmt(t.firstUseTitle, { size: browserModelSize(model.browser_bytes) })}>
+        <ZapIcon /> {t.load}
       </Button>
     );
   if (can.download)
     return (
-      <Button size={size} variant="outline" className={className} onClick={dl.request} disabled={dl.pending} aria-label={`Download ${model.name}`}>
+      <Button size={size} variant="outline" className={className} onClick={dl.request} disabled={dl.pending} aria-label={fmt(t.downloadNamed, { model: model.name })}>
         <DownloadIcon />
-        Download
+        {t.download}
       </Button>
     );
   if (can.load)
     return (
-      <Button size={size} className={className} onClick={() => load.mutate(model.id)} disabled={load.isPending} aria-label={`Load ${model.name}`}>
+      <Button size={size} className={className} onClick={() => load.mutate(model.id)} disabled={load.isPending} aria-label={fmt(t.loadNamed, { model: model.name })}>
         <ZapIcon />
-        Load
+        {t.load}
       </Button>
     );
   if (can.unload)
     return (
-      <Button size={size} variant="outline" className={className} onClick={() => unload.mutate(model.id)} disabled={unload.isPending} aria-label={`Unload ${model.name}`}>
+      <Button size={size} variant="outline" className={className} onClick={() => unload.mutate(model.id)} disabled={unload.isPending} aria-label={fmt(t.unloadNamed, { model: model.name })}>
         <EjectIcon />
-        Unload
+        {t.unload}
       </Button>
     );
   return null;
@@ -226,16 +227,45 @@ export function EnableAction({
   pending: boolean;
   className?: string;
 }) {
+  const t = useText(modelsText).actions;
   return (
-    <Button size="sm" variant="outline" className={className} onClick={onEnable} disabled={pending} aria-label={`Add ${entry.name} to your models`}>
+    <Button size="sm" variant="outline" className={className} onClick={onEnable} disabled={pending} aria-label={fmt(t.addNamed, { model: entry.name })}>
       <PlusIcon />
-      Add
+      {t.add}
     </Button>
   );
 }
 
 export function browserModelSize(bytes: number) {
   return bytes < 1e9 ? Math.round(bytes / 1e6) + " MB" : (bytes / 1e9).toFixed(1) + " GB";
+}
+
+const BROWSER_UNLOADED: ReadonlySet<Model["status"]> = new Set(["not_installed", "incomplete", "downloading", "error"]);
+
+/** A Mirli Web model whose weights are not in this browser yet. */
+export function needsBrowserLoad(model: Model | undefined): model is Model & { browser_bytes: number } {
+  return Boolean(model?.browser_bytes && BROWSER_UNLOADED.has(model.status));
+}
+
+/** Stands where Generate will be until the model is loaded, and says how much
+ *  the browser is about to fetch. */
+export function BrowserLoadButton({ model, size = "default", className }: {
+  model: Model & { browser_bytes: number };
+  size?: "sm" | "default";
+  className?: string;
+}) {
+  const t = useText(modelsText).browserLoad;
+  const dl = useRequestDownload(model);
+  const { downloading, progressPct } = useModelJob(model);
+  const label = downloading ? fmt(t.loading, { percent: progressPct })
+    : model.status === "incomplete" ? t.resume
+    : `${model.status === "error" ? t.retry : t.load} · ${browserModelSize(model.browser_bytes)}`;
+  return (
+    <Button type="button" size={size} className={className} onClick={dl.request} disabled={downloading || dl.pending}
+      aria-busy={downloading} title={model.name}>
+      <span className="truncate tabular-nums">{label}</span>
+    </Button>
+  );
 }
 
 /** Keep the active job subscribed even while the menu is closed. */
@@ -245,6 +275,7 @@ export function BrowserModelPicker({ id, models, model, onSelect }: {
   model: Model;
   onSelect: (id: string) => void;
 }) {
+  const t = useText(modelsText);
   const [open, setOpen] = useState(false);
   const { downloading, progressPct } = useModelJob(model);
   return (
@@ -252,14 +283,14 @@ export function BrowserModelPicker({ id, models, model, onSelect }: {
       <PopoverTrigger asChild>
         <button type="button" role="combobox" id={id}
           className="border-input bg-field hover:bg-muted focus-visible:ring-ring/50 flex h-9 w-full min-w-0 items-center gap-2 rounded-md border px-3 text-sm focus-visible:ring-3">
-          <span className="text-muted-foreground text-xs">Model</span>
+          <span className="text-muted-foreground text-xs">{t.picker.model}</span>
           <span className="flex-1 truncate text-left font-medium">{model.name}</span>
           {downloading ? <span role="status" className="readout">{progressPct}%</span>
-            : model.status !== "loaded" && model.status !== "installed" && <span className="text-xs">{model.status === "incomplete" ? "Resume" : "Load"}</span>}
+            : model.status !== "loaded" && model.status !== "installed" && <span className="text-xs">{model.status === "incomplete" ? t.actions.resume : t.actions.load}</span>}
           <ChevronDownIcon className="text-muted-foreground size-4 shrink-0" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" aria-label="Choose a model"
+      <PopoverContent align="start" aria-label={t.picker.choose}
         className="w-[max(var(--radix-popover-trigger-width),20rem)] max-w-[calc(100vw-2rem)] max-h-[var(--radix-popover-content-available-height)] overflow-y-auto space-y-1 p-1.5">
         {models.map(option => (
           <div key={option.id} className={cn("rounded-lg p-2", option.id === model.id && "bg-muted")}>
@@ -268,8 +299,8 @@ export function BrowserModelPicker({ id, models, model, onSelect }: {
                 aria-pressed={option.id === model.id} onClick={() => { webEvents.select?.(option.id, option.status); onSelect(option.id); setOpen(false); }}>
                 <span className="block font-medium">{option.name}</span>
                 <span className="text-muted-foreground text-xs">
-                  {option.status === "loaded" ? "Loaded" : option.status === "installed" ? "Cached" :
-                    option.status === "downloading" ? "Loading" : option.status === "incomplete" ? "Partial" : option.status === "error" ? "Retry" : "First use"} · {browserModelSize(option.browser_bytes!)}
+                  {option.status === "loaded" ? t.picker.loaded : option.status === "installed" ? t.picker.cached :
+                    option.status === "downloading" ? t.picker.loading : option.status === "incomplete" ? t.picker.partial : option.status === "error" ? t.picker.retry : t.picker.firstUse} · {browserModelSize(option.browser_bytes!)}
                 </span>
               </button>
               {option.id === model.id && downloading ? <span role="status">{progressPct}%</span> :
@@ -287,7 +318,7 @@ export function BrowserModelPicker({ id, models, model, onSelect }: {
           </div>
         ))}
         <a href="https://mirli.app/models/" className="text-muted-foreground hover:text-foreground block px-2 py-2 text-xs underline underline-offset-4" target="_blank" rel="noopener noreferrer">
-          Browse all desktop models
+          {t.picker.browseAll}
         </a>
       </PopoverContent>
     </Popover>

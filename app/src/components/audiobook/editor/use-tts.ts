@@ -5,6 +5,9 @@ import { useMemo } from "react";
 import type { ComboboxOption } from "@/components/ui/combobox";
 import { isReady } from "@/components/voice-shared";
 import { ttsVoices } from "@/hooks/use-generate-session";
+import { getText } from "@/i18n/app";
+import { audiobookEditorText } from "@/i18n/en/app/audiobook-editor";
+import { fmt } from "@/i18n/format";
 import type { Model, Voice } from "@/lib/api";
 import { useModels, useVoices } from "@/lib/queries";
 
@@ -66,16 +69,17 @@ export function voiceOptions(
   models: Model[],
   opts: { none?: string; current?: string | null; currentName?: string | null } = {},
 ): ComboboxOption[] {
+  const t = getText(audiobookEditorText).voices;
   const out: ComboboxOption[] = [];
   if (opts.none) out.push({ value: NO_VOICE, label: opts.none });
   if (opts.current && !voices.some((v) => v.id === opts.current)) {
-    out.push({ value: opts.current, label: opts.currentName ? `${opts.currentName} (not installed)` : "Voice not installed" });
+    out.push({ value: opts.current, label: opts.currentName ? fmt(t.notInstalledNamed, { name: opts.currentName }) : t.notInstalled });
   }
   for (const v of voices) {
     out.push({
       value: v.id,
       label: v.name,
-      group: voiceModelName(v, models) ?? "First ready model",
+      group: voiceModelName(v, models) ?? t.firstReadyModelGroup,
       keywords: v.notes ?? undefined,
     });
   }

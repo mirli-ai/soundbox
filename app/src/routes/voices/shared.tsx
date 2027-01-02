@@ -26,6 +26,7 @@ import {
   PauseIcon,
   PlayIcon,
   PlugIcon,
+  SparklesIcon,
   UsersRoundIcon,
 } from "@/lib/icons";
 
@@ -254,6 +255,7 @@ export function Portrait({ agent, thumb, eager }: { agent: VoiceAgent; thumb?: b
       src={portraitUrl(agent, thumb)}
       alt={thumb ? "" : agent.alt}
       loading={eager ? "eager" : "lazy"}
+      fetchPriority={eager ? "high" : undefined}
       decoding="async"
       className="bg-muted size-full object-cover"
     />
@@ -388,6 +390,7 @@ const RAIL: SiteRailGroup[] = [
     links: [
       { href: "/voices/", label: "Overview", icon: MicVocalIcon },
       { href: "/voices/languages/", label: "Languages", icon: AudioLinesIcon },
+      { href: "/voices/design/", label: "Describe a voice", icon: SparklesIcon },
       { href: "/voices/api/", label: "API", icon: PlugIcon },
     ],
   },

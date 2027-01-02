@@ -175,6 +175,17 @@ export const MCP_TOOLS: McpToolDoc[] = [
     args: [{ name: "sound_id", type: "string", required: true }],
   },
   {
+    name: "mirli.find_similar_sounds",
+    title: "Find similar sounds",
+    blurb: "The sounds in your library most like one of them, nearest first. It compares the audio itself and needs no model.",
+    group: "sounds",
+    args: [
+      { name: "sound_id", type: "string", required: true },
+      { name: "limit", type: "number", note: "1 to 100. Default 10." },
+      { name: "related", type: "boolean", note: "Also list its own versions. Default false." },
+    ],
+  },
+  {
     name: "mirli.separate",
     title: "Split a sound into stems",
     blurb:
@@ -206,6 +217,20 @@ export const MCP_TOOLS: McpToolDoc[] = [
     ],
   },
   {
+    name: "mirli.clean_speech",
+    title: "Clean up a speech recording",
+    blurb:
+      "Takes background noise, mains hum and room echo out of a recording of speech, saved as a new sound. The first time noise is removed, an 11 MB model is downloaded.",
+    group: "sounds",
+    slow: true,
+    args: [
+      { name: "sound_id", type: "string", required: true },
+      { name: "noise", type: "boolean", note: "Background noise. Default true." },
+      { name: "hum", type: "boolean", note: "50 or 60 Hz mains hum. Default true." },
+      { name: "echo", type: "boolean", note: "The echo of the room. Default false." },
+    ],
+  },
+  {
     name: "mirli.repair_sound",
     title: "Repair clipping and clicks",
     blurb:
@@ -214,6 +239,43 @@ export const MCP_TOOLS: McpToolDoc[] = [
     args: [
       { name: "sound_id", type: "string", required: true },
       { name: "op", type: '"repair" | "declip" | "declick"', note: "Which repair to run. Default repair, which is both." },
+    ],
+  },
+  {
+    name: "mirli.make_variants",
+    title: "Make variants of a sound",
+    blurb:
+      "Copies of a sound with small random changes of pitch, level and tone, made without a model. Each is a new sound, and they go into a variation set with the original.",
+    group: "sounds",
+    args: [
+      { name: "sound_id", type: "string", required: true, note: "Up to 60 seconds long." },
+      { name: "count", type: "number", note: "1 to 16. Default 4." },
+      { name: "pitch_semitones", type: "number", note: "The most each may move, up or down. Default 1." },
+      { name: "volume_db", type: "number", note: "The most each may move, up or down. Default 2." },
+      { name: "tone_db", type: "number", note: "Brighter or darker by up to this much. Default 3." },
+      { name: "seed", type: "number", note: "The same seed makes the same variants." },
+      { name: "set_id", type: "string", note: "Add them to this set rather than a new one." },
+    ],
+  },
+  {
+    name: "mirli.list_variation_sets",
+    title: "List variation sets",
+    blurb: "Groups of takes that a game plays at random, each with its sounds in order and how it plays.",
+    group: "sounds",
+    args: [],
+  },
+  {
+    name: "mirli.save_variation_set",
+    title: "Save a variation set",
+    blurb: "Groups library sounds into a new set, or changes a set you name. Only what you send changes.",
+    group: "sounds",
+    args: [
+      { name: "set_id", type: "string", note: "The set to change. Omit for a new one, which needs a name." },
+      { name: "name", type: "string" },
+      { name: "sound_ids", type: "string[]", note: "Every sound in the set, in order." },
+      { name: "mode", type: '"shuffle" | "random" | "sequence"', note: "shuffle never repeats one twice in a row. The default." },
+      { name: "pitch_semitones", type: "number", note: "Random pitch on each play. Default 0." },
+      { name: "volume_db", type: "number", note: "Random volume on each play. Default 0." },
     ],
   },
   {
@@ -232,13 +294,32 @@ export const MCP_TOOLS: McpToolDoc[] = [
     args: [],
   },
   {
+    name: "mirli.batch_sounds",
+    title: "Change many sounds at once",
+    blurb:
+      "Repairs, trims, levels, converts or splits many library sounds, or the audio files in a folder, in one job. Reports each file, and the originals stay as they are.",
+    group: "sounds",
+    args: [
+      { name: "sound_ids", type: "string[]", note: "Required without folder." },
+      { name: "folder", type: "string", note: "Absolute path. Folders inside it are not read." },
+      { name: "repair", type: "boolean", note: "Clicks and clipped peaks." },
+      { name: "trim", type: "boolean", note: "Silence at the start and end." },
+      { name: "loudness_lufs", type: "number", note: "-40 to -5." },
+      { name: "split", type: "boolean", note: "Into stems. Not with the three above." },
+      { name: "stems", type: "string[]", note: "With split: which to keep." },
+      { name: "preset", type: "string", note: "Write files with this export preset, rather than new library sounds." },
+    ],
+  },
+  {
     name: "mirli.export_sounds",
     title: "Export sounds with a preset",
     blurb:
       "Converts library sounds to a preset's format and writes them to one folder, with a JSON manifest of names and lengths. OGG, Opus and MP3 need ffmpeg.",
     group: "sounds",
     args: [
-      { name: "sound_ids", type: "string[]", required: true },
+      { name: "sound_ids", type: "string[]", note: "Required without set_id." },
+      { name: "set_id", type: "string", note: "Export this variation set." },
+      { name: "engine", type: '"godot" | "unity" | "unreal"', note: "With set_id: also write a file that plays it at random. Default: the preset's own." },
       { name: "preset", type: "string", required: true, note: "A preset's id, such as godot." },
     ],
   },
@@ -454,6 +535,66 @@ export const MCP_TOOLS: McpToolDoc[] = [
     ],
   },
 
+  /* -------------------------------------------------------------- video */
+  {
+    name: "mirli.attach_video",
+    title: "Attach a video",
+    blurb:
+      "Puts a video from this computer behind a story, so its sound can be made to fit. Story time is video time, and the video's own sound gets its own lane.",
+    group: "stories",
+    args: [
+      { name: "story_id", type: "string", required: true },
+      { name: "path", type: "string", required: true, note: "MP4, MOV, WebM or MKV, up to 15 minutes." },
+    ],
+  },
+  {
+    name: "mirli.get_video_frames",
+    title: "Look at the video",
+    blurb:
+      "Returns stills from the story's video as images, so an agent can see what happens and when. Uses ffmpeg if it is installed, or the studio if the story is open there.",
+    group: "stories",
+    args: [
+      { name: "story_id", type: "string", required: true },
+      { name: "times", type: "number[]", note: "Seconds into the video. Eight spread over all of it by default." },
+      { name: "width", type: "number", note: "Pixels wide. Default 640." },
+    ],
+  },
+  {
+    name: "mirli.add_markers",
+    title: "Add markers",
+    blurb: "Names moments on the timeline, such as a cut or a door closing. Clips snap to them in the studio.",
+    group: "stories",
+    args: [
+      { name: "story_id", type: "string", required: true },
+      { name: "markers", type: "object[]", note: "`at_s`, and optionally `name`." },
+      { name: "at_cuts", type: "boolean", note: "Mark every cut in the story's video." },
+      { name: "sensitivity", type: "number", note: "With `at_cuts`, 0 to 100. Default 50." },
+    ],
+  },
+  {
+    name: "mirli.remove_marker",
+    title: "Remove a marker",
+    blurb: "Takes one marker off the timeline.",
+    group: "stories",
+    destructive: true,
+    args: [
+      { name: "story_id", type: "string", required: true },
+      { name: "marker_id", type: "string", required: true },
+    ],
+  },
+  {
+    name: "mirli.export_video",
+    title: "Export the video",
+    blurb: "Writes the video with the timeline as its sound. The picture is copied untouched.",
+    group: "stories",
+    slow: true,
+    args: [
+      { name: "story_id", type: "string", required: true },
+      { name: "mastering", type: "object", note: "`character` and `loudness`, as in master." },
+      { name: "without_original", type: "boolean", note: "Export although the video's own sound is not on the timeline yet." },
+    ],
+  },
+
   /* -------------------------------------------------------- arrangement */
   {
     name: "mirli.open_in_studio",
@@ -652,7 +793,7 @@ export const MCP_TOOLS: McpToolDoc[] = [
       { name: "term", type: "string", required: true },
       { name: "replacement", type: "string", required: true },
       { name: "kind", type: '"alias" | "ipa" | "cmu"' },
-      { name: "book_id", type: "string", note: "Omit for a rule every book uses." },
+      { name: "book_id", type: "string", note: "Omit for a rule all speech except calls uses." },
     ],
   },
   {

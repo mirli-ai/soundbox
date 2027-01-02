@@ -10,6 +10,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Loader2, RotateCcw, Wand2 } from "@/lib/icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { getText, useText } from "@/i18n/app";
+import { callsText } from "@/i18n/en/app/calls";
+import { fmt } from "@/i18n/format";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -29,9 +32,16 @@ const secondsFor = (text: string) => text.trim().split(/\s+/).filter(Boolean).le
 const DEFAULT_SCRIPT =
   "Oh, hello there! It's so nice to hear from you. I was just putting the kettle on. So tell me, how has your day been? Anything good happen?";
 
+/** "Rosa voice", or "Call voice" with nobody to name it after. */
+const voiceNameFor = (name: string | undefined) => {
+  const t = getText(callsText).makeVoice;
+  return name ? fmt(t.voiceName, { name }) : t.voiceNameDefault;
+};
+
 type Phase = { at: "write" } | { at: "reading"; progress: number } | { at: "listen"; sound: Sound } | { at: "saving"; sound: Sound };
 
 export function MakeCallVoice({ name, onMade }: { name: string; onMade: (voiceId: string) => void }) {
+  const t = useText(callsText).makeVoice;
   const [open, setOpen] = useState(false);
   const { data: voices } = useVoices();
   const presets = useMemo(() => (voices ?? []).filter((v) => v.kind === "builtin" && v.model_id), [voices]);
@@ -47,7 +57,7 @@ export function MakeCallVoice({ name, onMade }: { name: string; onMade: (voiceId
   useEffect(() => () => unsub.current?.(), []);
   /** Opening names the voice after the character, fresh each time. */
   const openDialog = () => {
-    setVoiceName(`${name.trim() || preset?.name || "Call"} voice`);
+    setVoiceName(voiceNameFor(name.trim() || preset?.name));
     setOpen(true);
   };
 
@@ -71,14 +81,14 @@ export function MakeCallVoice({ name, onMade }: { name: string; onMade: (voiceId
         async (job) => {
           if (job.status === "done") {
             const id = job.result?.sounds?.[0];
-            if (!id) return fail("The read finished without a sound.");
+            if (!id) return fail(t.noSound);
             try {
               setPhase({ at: "listen", sound: await api.getSound(id) });
             } catch (e) {
               fail(e);
             }
           } else if (job.status === "error" || job.status === "cancelled") {
-            fail(job.error ?? "The read didn't finish.");
+            fail(job.error ?? t.notFinished);
           } else {
             setPhase({ at: "reading", progress: job.progress ?? 0 });
           }
@@ -101,10 +111,11 @@ export function MakeCallVoice({ name, onMade }: { name: string; onMade: (voiceId
     setPhase({ at: "saving", sound });
     try {
       const v = await api.createVoice({
-        name: voiceName.trim() || `${preset?.name ?? "Call"} voice`,
+        name: voiceName.trim() || voiceNameFor(preset?.name),
         kind: "clone",
         source_sound_id: sound.id,
         reference_text: script.trim(),
+        // English in every language: notes go into the portrait prompt and to the assistant.
         notes: `Made for calls from the preset voice ${preset?.name ?? ""}.`.trim(),
         tidy: true,
       });
@@ -128,43 +139,42 @@ export function MakeCallVoice({ name, onMade }: { name: string; onMade: (voiceId
   return (
     <>
       <Button variant="outline" size="sm" className="w-fit" onClick={openDialog} data-testid="make-call-voice">
-        <Wand2 /> Make a call voice from a preset
+        <Wand2 /> {t.open}
       </Button>
       <Dialog open={open} onOpenChange={(o) => (o ? openDialog() : busy ? null : close())}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Make a call voice</DialogTitle>
+            <DialogTitle>{t.title}</DialogTitle>
             <DialogDescription>
-              A preset voice reads your script, and that clip becomes the voice on calls. It copies the delivery too, so write
-              it the way {name.trim() || "they"} would talk.
+              {name.trim() ? fmt(t.intro, { name: name.trim() }) : t.introNoName}
             </DialogDescription>
           </DialogHeader>
 
           {presets.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              No preset voices yet. Save one in Voices (Add a voice, then a model's own voice), then come back.
+              {t.empty}
             </p>
           ) : (
             <div className="grid gap-4">
               <div className="grid gap-1.5">
-                <Label>Preset voice</Label>
+                <Label htmlFor="cv-preset">{t.preset}</Label>
                 <Select value={preset?.id ?? ""} onValueChange={setPresetId} disabled={busy}>
-                  <SelectTrigger data-testid="preset-voice"><SelectValue /></SelectTrigger>
+                  <SelectTrigger id="cv-preset" data-testid="preset-voice"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {presets.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>
               <div className="grid gap-1.5">
-                <Label htmlFor="cv-script">Script</Label>
+                <Label htmlFor="cv-script">{t.script}</Label>
                 <Textarea id="cv-script" rows={5} value={script} disabled={busy}
                   onChange={(e) => { setScript(e.target.value); if (phase.at === "listen") setPhase({ at: "write" }); }} />
                 <p className={secs > MAX_S ? "text-xs text-danger" : "text-xs text-muted-foreground"}>
-                  About {Math.round(secs)} s. Calls use the first {MAX_S} s, so aim for 8 to {MAX_S}: one or two lines in their own words, with a question.
+                  {fmt(t.length, { seconds: Math.round(secs), max: MAX_S })}
                 </p>
               </div>
               <div className="grid gap-1.5">
-                <Label htmlFor="cv-name">Save as</Label>
+                <Label htmlFor="cv-name">{t.saveAs}</Label>
                 <Input id="cv-name" value={voiceName} disabled={busy} onChange={(e) => setVoiceName(e.target.value)} />
               </div>
               {phase.at === "listen" || phase.at === "saving" ? (
@@ -177,14 +187,14 @@ export function MakeCallVoice({ name, onMade }: { name: string; onMade: (voiceId
           <DialogFooter>
             {phase.at === "listen" || phase.at === "saving" ? (
               <>
-                <Button variant="outline" onClick={() => void read()} disabled={busy}><RotateCcw /> Read it again</Button>
+                <Button variant="outline" onClick={() => void read()} disabled={busy}><RotateCcw /> {t.readAgain}</Button>
                 <Button onClick={() => void save()} disabled={busy} data-testid="save-call-voice">
-                  {phase.at === "saving" ? <Loader2 className="animate-spin" /> : null} Use this voice
+                  {phase.at === "saving" ? <Loader2 className="animate-spin" /> : null} {t.use}
                 </Button>
               </>
             ) : (
               <Button onClick={() => void read()} disabled={busy || !preset || !script.trim()} data-testid="read-call-voice">
-                {phase.at === "reading" ? <><Loader2 className="animate-spin" /> Reading {Math.round(phase.progress * 100)}%</> : "Read it"}
+                {phase.at === "reading" ? <><Loader2 className="animate-spin" /> {fmt(t.reading, { percent: Math.round(phase.progress * 100) })}</> : t.read}
               </Button>
             )}
           </DialogFooter>

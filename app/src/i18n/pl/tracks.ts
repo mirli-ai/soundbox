@@ -42,6 +42,7 @@ const tracks: Messages["tracks"] = {
       "Jeden prompt tutaj został wygenerowany na więcej niż jednym modelu. Przełącz pod promptem, żeby usłyszeć te same słowa na innym modelu.",
     comparedMany:
       "Prompty wygenerowane tutaj na więcej niż jednym modelu: {count}. Przełącz pod promptem, żeby usłyszeć te same słowa na innym modelu.",
+    showMore: "Pokaż kolejne: {count}",
     none: "Żadna próbka w tej kolekcji do tego nie pasuje. Każdy prompt na stronie to punkt wyjścia: zmień jedno słowo i wygeneruj taki, jakiego naprawdę potrzebujesz.",
   },
 };

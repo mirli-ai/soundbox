@@ -145,8 +145,12 @@ export function VoicesPage() {
         <LinkGrid
           links={[
             { to: "/voices/languages", label: `${KOKORO_CLIPS.length} Kokoro voices in 7 languages` },
+            { to: "/voices/design", label: "Describe a voice" },
             { to: "/voices/api", label: "OpenAI-compatible API" },
             { to: "/audiobooks", label: "Audiobooks" },
+            { to: "/make/voiceovers", label: "Voiceovers" },
+            { to: `${MODELS_HUB_HREF}/voxcpm2`, label: "VoxCPM2" },
+            { to: `${MODELS_HUB_HREF}/chatterbox`, label: "Chatterbox" },
             { to: MODELS_HUB_HREF, label: "Models and licences" },
           ]}
         />

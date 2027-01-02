@@ -229,6 +229,8 @@ fn popout_handler(
         let built = WebviewWindowBuilder::new(&app, label, WebviewUrl::External(url))
             .window_features(features)
             .title("Mirli")
+            // As in the main window: the Video panel takes files too.
+            .disable_drag_drop_handler()
             // The page names itself after the panel ("Timeline · My story"),
             // and the taskbar is where you find which window is which.
             .on_document_title_changed(|window, title| {
@@ -326,6 +328,9 @@ pub fn run() {
             .inner_size(1200.0, 820.0)
             .min_inner_size(720.0, 560.0)
             .resizable(true)
+            // Tauri otherwise takes file drops itself on Windows, and the page
+            // never sees a file dragged onto a lane.
+            .disable_drag_drop_handler()
             .on_new_window(popout_handler(app.handle().clone()));
 
             // The app draws its own title bar (app/src/components/window-title-bar.tsx),

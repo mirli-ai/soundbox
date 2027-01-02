@@ -2,10 +2,9 @@ import type { Messages } from "../en";
 
 const home: Messages["home"] = {
   seo: {
-    title:
-      "Mirli: darmowa lokalna alternatywa dla ElevenLabs i Suno do efektów dźwiękowych, muzyki i głosów AI",
+    title: "Mirli | Darmowa muzyka, efekty dźwiękowe i głosy z AI",
     description:
-      "Darmowa alternatywa open source dla ElevenLabs i Suno, działająca na twoim własnym GPU: efekty dźwiękowe AI, muzyka z tekstem, synteza mowy i klonowanie głosu. Bez konta i bez kredytów, działa offline, z serwerem MCP dla Claude Code i Cursor.",
+      "Twórz muzykę, efekty dźwiękowe i mowę z AI w przeglądarce lub aplikacji. Darmowa alternatywa open source dla ElevenLabs i Suno, bez konta.",
   },
   hero: {
     title: "Twórz muzykę, efekty dźwiękowe i głosy z AI",

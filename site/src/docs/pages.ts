@@ -27,6 +27,7 @@ import * as voiceLabConsent from "../../../docs/VOICE-LAB-CONSENT.md?doc";
 import * as voiceLabDelivery from "../../../docs/VOICE-LAB-DELIVERY.md?doc";
 import * as studio from "../../../docs/STUDIO.md?doc";
 import * as studioPanels from "../../../docs/STUDIO-PANELS.md?doc";
+import * as studioVideo from "../../../docs/STUDIO-VIDEO.md?doc";
 import * as studioTimeline from "../../../docs/STUDIO-TIMELINE.md?doc";
 import * as studioClipMenu from "../../../docs/STUDIO-CLIP-MENU.md?doc";
 import * as studioAdding from "../../../docs/STUDIO-ADDING.md?doc";
@@ -45,6 +46,8 @@ import * as audiobooks from "../../../docs/AUDIOBOOKS.md?doc"; // [audiobooks:so
 import * as library from "../../../docs/LIBRARY.md?doc";
 import * as libraryEditing from "../../../docs/LIBRARY-EDITING.md?doc";
 import * as exportPresets from "../../../docs/EXPORT-PRESETS.md?doc";
+import * as batch from "../../../docs/BATCH.md?doc";
+import * as variationSets from "../../../docs/VARIATION-SETS.md?doc";
 import * as artwork from "../../../docs/ARTWORK.md?doc";
 import * as api from "../../../docs/API.md?doc";
 import * as apiQuickstart from "../../../docs/API-QUICKSTART.md?doc";
@@ -56,6 +59,7 @@ import * as apiVoices from "../../../docs/API-VOICES.md?doc";
 import * as apiSounds from "../../../docs/API-SOUNDS.md?doc";
 import * as apiSessions from "../../../docs/API-SESSIONS.md?doc";
 import * as apiTrash from "../../../docs/API-TRASH.md?doc";
+import * as apiStoryVideo from "../../../docs/API-STORY-VIDEO.md?doc";
 import * as apiStories from "../../../docs/API-STORIES.md?doc";
 import * as apiSegments from "../../../docs/API-SEGMENTS.md?doc";
 import * as apiTracks from "../../../docs/API-TRACKS.md?doc";
@@ -82,6 +86,7 @@ import * as installDocker from "../../../docs/INSTALL-DOCKER.md?doc";
 import * as installDockerImage from "../../../docs/INSTALL-DOCKER-IMAGE.md?doc";
 import * as installRemote from "../../../docs/INSTALL-REMOTE.md?doc";
 import * as installAccess from "../../../docs/INSTALL-ACCESS.md?doc";
+import * as homeAssistant from "../../../docs/HOME-ASSISTANT.md?doc";
 import * as installTroubleshooting from "../../../docs/INSTALL-TROUBLESHOOTING.md?doc";
 import * as desktop from "../../../docs/DESKTOP.md?doc";
 import * as desktopBuild from "../../../docs/DESKTOP-BUILD.md?doc";
@@ -346,6 +351,15 @@ export const DOC_PAGES: DocPage[] = [
     ...studioTimeline,
   },
   {
+    slug: "studio-video",
+    label: "Score a video",
+    section: "The studio",
+    parent: "studio",
+    kind: "how-to",
+    blurb: "Put a video behind a story, mark moments in it, and export it with its new sound.",
+    ...studioVideo,
+  },
+  {
     slug: "studio-clip-menu",
     label: "Regenerate, extend or repaint a clip",
     section: "The studio",
@@ -481,6 +495,24 @@ export const DOC_PAGES: DocPage[] = [
     ...exportPresets,
   },
   {
+    slug: "batch",
+    label: "Change many sounds at once",
+    section: "Your library",
+    parent: "library",
+    kind: "how-to",
+    blurb: "Repair, trim, level, convert or split up to 500 sounds, or a folder of files, in one job.",
+    ...batch,
+  },
+  {
+    slug: "variation-sets",
+    label: "Vary a sound for a game",
+    section: "Your library",
+    parent: "library",
+    kind: "how-to",
+    blurb: "Make quick variants of a sound, group takes into a set, and export it for random playback in Godot, Unity or Unreal.",
+    ...variationSets,
+  },
+  {
     slug: "install",
     label: "Run from source",
     section: "Run it yourself",
@@ -571,6 +603,15 @@ export const DOC_PAGES: DocPage[] = [
     kind: "reference",
     blurb: "The access token, host checks, sandboxed mode and capability switches.",
     ...installAccess,
+  },
+  {
+    slug: "home-assistant",
+    label: "Home Assistant",
+    section: "Run it yourself",
+    parent: "install",
+    kind: "how-to",
+    blurb: "Use your voices and local speech recognition in Home Assistant, over the Wyoming protocol.",
+    ...homeAssistant,
   },
   {
     slug: "install-troubleshooting",
@@ -773,6 +814,15 @@ export const DOC_PAGES: DocPage[] = [
     kind: "reference",
     blurb: "Scripts and studio timelines: create, read, update, export and live events.",
     ...apiStories,
+  },
+  {
+    slug: "api-story-video",
+    label: "Story video",
+    section: "HTTP API",
+    parent: "api",
+    kind: "reference",
+    blurb: "A story's video, its markers, and the video export.",
+    ...apiStoryVideo,
   },
   {
     slug: "api-segments",

@@ -12,7 +12,7 @@ export function RecordStage({ track, spinning, children }: {
 }) {
   return (
     <header className="record-stage dark" data-playing={spinning}>
-      <img className="record-light" src={assetUrl(track.cover)} alt="" />
+      <img className="record-light" src={assetUrl(track.cover)} alt="" fetchPriority="high" />
       <div className="record-sleeve" aria-hidden="true">
         <div className="record-disc" />
         <MusicCover key={track.slug} track={track} className="relative size-full rounded-md object-cover shadow-xl" />

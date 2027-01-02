@@ -1,66 +1,30 @@
 /** The audiobook editor, in the order you use it: text, voices, render, export. */
 
+import { getText } from "@/i18n/app";
+import { toursText } from "@/i18n/en/app/tours";
+
 import { isBookEditor, recentBookEditor } from "./start";
-import type { Tour } from "./types";
+import type { Tour, TourStep } from "./types";
 
 export const audiobookEditorTour: Tour = {
   id: "audiobook-editor",
-  title: "The audiobook editor",
-  summary: "Chapters, voices for each character, rendering and export.",
+  get title() { return getText(toursText).audiobookEditor.title; },
+  get summary() { return getText(toursText).audiobookEditor.summary; },
   since: "0.8.0",
   at: isBookEditor,
   start: recentBookEditor,
-  needs: "Start or import a book, and the tour begins when it opens.",
-  steps: [
-    {
-      target: "ab-chapters",
-      title: "Chapters",
-      body: "Your book, chapter by chapter. Drag to reorder, and mark front or back matter so it stays in the book without being read.",
-      side: "right",
-    },
-    {
-      target: "ab-paragraphs",
-      title: "Paragraphs",
-      body: "Each paragraph is voiced on its own. Click the name on a paragraph to change who reads it, and double-click the text to edit it.",
-      side: "right",
-    },
-    {
-      target: "ab-voices",
-      title: "Narrator and cast",
-      body: "Pick the narrator here, and choose between one voice for the whole book or a voice for each character.",
-      side: "bottom",
-    },
-    {
-      target: "ab-inspector",
-      click: ["ab-side-inspector", "ab-tab-cast"],
-      title: "A voice for each character",
-      body: "Detect the speakers in the text, then give each one a voice. Type in a voice list to search it by name or model.",
-      side: "left",
-    },
-    {
-      target: "ab-inspector",
-      click: ["ab-side-inspector", "ab-tab-pronounce"],
-      title: "Names said right",
-      body: "Add a name or an invented word and how to say it. The rule applies everywhere the word appears in the book.",
-      side: "left",
-    },
-    {
-      target: "ab-render",
-      title: "Render",
-      body: "Voice the whole book or one chapter. You see how long it will take before it starts, and you can pause it.",
-      side: "bottom",
-    },
-    {
-      target: "ab-timeline",
-      title: "Timeline",
-      body: "The chapter's audio, clip by clip. Music, ambience and effects you add sit on their own tracks under the narration.",
-      side: "top",
-    },
-    {
-      target: "ab-export",
-      title: "Export",
-      body: "Check the chapters against ACX's published audio figures and export MP3, M4B with chapter markers, FLAC or WAV.",
-      side: "bottom",
-    },
-  ],
+  get needs() { return getText(toursText).audiobookEditor.needs; },
+  get steps(): TourStep[] {
+    const t = getText(toursText).audiobookEditor.steps;
+    return [
+      { target: "ab-chapters", ...t.chapters, side: "right" },
+      { target: "ab-paragraphs", ...t.paragraphs, side: "right" },
+      { target: "ab-voices", ...t.voices, side: "bottom" },
+      { target: "ab-inspector", click: ["ab-side-inspector", "ab-tab-cast"], ...t.cast, side: "left" },
+      { target: "ab-inspector", click: ["ab-side-inspector", "ab-tab-pronounce"], ...t.pronounce, side: "left" },
+      { target: "ab-render", ...t.render, side: "bottom" },
+      { target: "ab-timeline", ...t.timeline, side: "top" },
+      { target: "ab-export", ...t.export, side: "bottom" },
+    ];
+  },
 };

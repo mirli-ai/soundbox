@@ -18,8 +18,17 @@
 
 ![The Prompt panel with the Model list, the Styles box and the Generate & insert button](../site/public/docs/studio/prompt.webp)
 
-The sound starts at the playhead while the story is playing, otherwise at the start of the selected clip, otherwise
-at the beginning.
+The sound starts at the start of the selected clip, or at the playhead when nothing is selected or the story is
+playing.
+
+## Add a sound from your library
+
+1. Put the playhead where the sound should start.
+2. On the timeline toolbar, click **+**.
+3. Search for the sound, and then click it. From the keyboard, use the arrow keys and <kbd>Enter</kbd>.
+
+The sound goes on the selected clip's track if that stretch is free, and onto a new track if not. Below the list,
+**Import** adds a file from your computer, **Generate** opens the **Prompt** panel, and **Voice line** writes a line.
 
 ## Drag in a sound from your library
 
@@ -33,7 +42,8 @@ at the beginning.
 2. Select **Import from computer…**.
 3. Choose the audio file. It is added to your library and placed exactly where you clicked.
 
-You can also drag an audio file from your desktop straight onto a lane.
+You can also drag an audio file from your desktop straight onto a lane. To add a video, see
+[Score a video](./STUDIO-VIDEO.md).
 
 ![The menu for an empty part of a lane, headed 26s · track 1, with Create voice line, New recording, New prompt, Insert sample, Import from computer, Split all at playhead, Paste here and Add track](../site/public/docs/studio/lane-menu.webp)
 

@@ -1,5 +1,7 @@
 "use client"
 
+import { getText } from "@/i18n/app";
+import { sharedText } from "@/i18n/en/app/shared";
 import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { Slot } from "radix-ui"
@@ -56,6 +58,7 @@ function SidebarProvider({
   defaultOpen = true,
   open: openProp,
   onOpenChange: setOpenProp,
+  onUserToggle,
   className,
   style,
   children,
@@ -64,6 +67,8 @@ function SidebarProvider({
   defaultOpen?: boolean
   open?: boolean
   onOpenChange?: (open: boolean) => void
+  /** Someone folded or unfolded it by hand, not the app. */
+  onUserToggle?: (open: boolean) => void
 }) {
   // Below the expanded size class the sidebar is a sheet; the tab bar (phone)
   // or the rail (tablet) is what stays on screen.
@@ -91,8 +96,10 @@ function SidebarProvider({
 
   // Helper to toggle the sidebar.
   const toggleSidebar = React.useCallback(() => {
-    return isMobile ? setOpenMobile((open) => !open) : setOpen((open) => !open)
-  }, [isMobile, setOpen, setOpenMobile])
+    if (isMobile) return setOpenMobile((open) => !open)
+    setOpen(!open)
+    onUserToggle?.(!open)
+  }, [isMobile, open, onUserToggle, setOpen, setOpenMobile])
 
   // Adds a keyboard shortcut to toggle the sidebar.
   React.useEffect(() => {
@@ -197,8 +204,8 @@ function Sidebar({
           side={side}
         >
           <SheetHeader className="sr-only">
-            <SheetTitle>Sidebar</SheetTitle>
-            <SheetDescription>Displays the mobile sidebar.</SheetDescription>
+            <SheetTitle>{getText(sharedText).sidebar}</SheetTitle>
+            <SheetDescription>{getText(sharedText).sidebarBlurb}</SheetDescription>
           </SheetHeader>
           <div className="flex h-full w-full flex-col">{children}</div>
         </SheetContent>
@@ -273,7 +280,7 @@ function SidebarTrigger({
       {...props}
     >
       <PanelLeftIcon />
-      <span className="sr-only">Toggle Sidebar</span>
+      <span className="sr-only">{getText(sharedText).toggleSidebar}</span>
     </Button>
   )
 }
@@ -285,10 +292,10 @@ function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
     <button
       data-sidebar="rail"
       data-slot="sidebar-rail"
-      aria-label="Toggle Sidebar"
+      aria-label={getText(sharedText).toggleSidebar}
       tabIndex={-1}
       onClick={toggleSidebar}
-      title="Toggle Sidebar"
+      title={getText(sharedText).toggleSidebar}
       className={cn(
         "absolute inset-y-0 z-20 hidden w-4 transition-all ease-linear group-data-[side=left]:-right-4 group-data-[side=right]:left-0 after:absolute after:inset-y-0 after:start-1/2 after:w-[2px] hover:after:bg-sidebar-border sm:flex ltr:-translate-x-1/2 rtl:-translate-x-1/2",
         "in-data-[side=left]:cursor-w-resize in-data-[side=right]:cursor-e-resize",
@@ -303,9 +310,11 @@ function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
   )
 }
 
-function SidebarInset({ className, ...props }: React.ComponentProps<"main">) {
+// A div, not the kit's `main`: App.tsx puts the page's own `main` inside it,
+// after the header.
+function SidebarInset({ className, ...props }: React.ComponentProps<"div">) {
   return (
-    <main
+    <div
       data-slot="sidebar-inset"
       className={cn(
         "relative flex w-full flex-1 flex-col bg-background expanded:peer-data-[variant=inset]:m-2 expanded:peer-data-[variant=inset]:ml-0 expanded:peer-data-[variant=inset]:rounded-xl expanded:peer-data-[variant=inset]:ring-1 expanded:peer-data-[variant=inset]:ring-border expanded:peer-data-[variant=inset]:peer-data-[collapsible=offcanvas]:ml-2",

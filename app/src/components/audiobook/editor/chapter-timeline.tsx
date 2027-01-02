@@ -24,6 +24,9 @@ import { voiceApi } from "@/components/audiobook/render/voice-api";
 import { StoryTimeline } from "@/components/story-timeline";
 import type { EditHistory } from "@/hooks/use-edit-history";
 import { useTrackDevices } from "@/hooks/use-track-devices";
+import { appIntl, useText } from "@/i18n/app";
+import { audiobookEditorText } from "@/i18n/en/app/audiobook-editor";
+import { fmt } from "@/i18n/format";
 import { api, type StorySegment } from "@/lib/api";
 import { toWav } from "@/lib/audio-file";
 import { audiobookApi, type BookDetail, type ChapterWithStats, type Paragraph } from "@/lib/audiobook-api";
@@ -134,6 +137,8 @@ export function ChapterTimeline({
   /** The paragraph under the playhead while the timeline plays, or null. */
   onActiveParagraph: (id: string | null) => void;
 }) {
+  const all = useText(audiobookEditorText);
+  const t = all.timeline;
   const qc = useQueryClient();
   const storyId = chapter.story_id;
   const segments = useSegments(storyId);
@@ -226,12 +231,11 @@ export function ChapterTimeline({
     track_index: at.track_index === NARRATION ? 1 : at.track_index,
   });
 
-  const textOnly = (what: string) =>
-    toast.info(`${what} a paragraph in the text above`, { description: "The narration lane follows the text." });
+  const textOnly = (message: string) => toast.info(message, { description: t.followsText });
 
   const intoLibrary = async (wav: Blob, name: string, source: string, at: { start_s: number; track_index: number }) => {
     const sound = await api.uploadSound(name, wav, source);
-    edits.addClip(source === "recording" ? "record" : "import", {
+    edits.addClip(source === "recording" ? all.edits.record : all.edits.import, {
       sound_id: sound.id,
       speaker: sound.name,
       ...offNarration(at),
@@ -248,7 +252,7 @@ export function ChapterTimeline({
       onOpenSample={onSelect}
       onActiveSegmentChange={(id) => onActiveParagraph(id && narration.has(id) ? id : null)}
       onMove={onMove}
-      onToggleMute={(s: StorySegment) => edits.editClip(s.muted ? "unmute" : "mute", s.id, { muted: !s.muted })}
+      onToggleMute={(s: StorySegment) => edits.editClip(s.muted ? all.edits.unmute : all.edits.mute, s.id, { muted: !s.muted })}
       onDelete={(ids) => {
         const spoken = paragraphs.filter((p) => ids.includes(p.id));
         if (spoken.length) void ops.remove(spoken);
@@ -257,28 +261,28 @@ export function ChapterTimeline({
       }}
       onDuplicate={(originals) => {
         const rest = originals.filter((s) => !narration.has(s.id));
-        if (rest.length < originals.length) textOnly("Duplicate");
+        if (rest.length < originals.length) textOnly(t.duplicateAbove);
         if (rest.length) edits.duplicate(rest);
       }}
       onSplit={(cuts) => {
         const rest = cuts.filter((c) => !narration.has(c.id));
-        if (rest.length < cuts.length) textOnly("Split");
+        if (rest.length < cuts.length) textOnly(t.splitAbove);
         if (rest.length) edits.split(rest);
       }}
       onAddAt={({ start_s, track_index, text }) => {
-        if (track_index === NARRATION) return textOnly("Add");
-        edits.addClip("add clip", { start_s, track_index, text });
+        if (track_index === NARRATION) return textOnly(t.addAbove);
+        edits.addClip(all.edits.addClip, { start_s, track_index, text });
       }}
       onInsertSound={(soundId, { start_s, track_index, name }) =>
-        edits.addClip("insert sound", {
+        edits.addClip(all.edits.insertSound, {
           sound_id: soundId,
           ...offNarration({ start_s, track_index }),
           ...(name ? { speaker: name } : {}),
         })
       }
       onPaste={(segment, at) => {
-        if (narration.has(segment.id) || at.track_index === NARRATION) return textOnly("Add");
-        edits.addClip("paste", {
+        if (narration.has(segment.id) || at.track_index === NARRATION) return textOnly(t.addAbove);
+        edits.addClip(all.edits.paste, {
           text: segment.text,
           speaker: segment.speaker,
           voice_id: segment.voice_id,
@@ -293,29 +297,29 @@ export function ChapterTimeline({
       onRegenerate={(id) => {
         if (!narration.has(id)) return;
         voiceApi.generateParagraph(book.id, id).then(
-          () => toast.success("Voicing the paragraph"),
-          (err: unknown) => toast.error("Could not start the read", { description: err instanceof Error ? err.message : String(err) }),
+          () => toast.success(t.voicing),
+          (err: unknown) => toast.error(all.readNotStarted, { description: err instanceof Error ? err.message : String(err) }),
         );
       }}
-      onFade={(id, patch) => edits.editClip("fade", id, patch)}
-      onResize={(id, patch) => edits.editClip("trim", id, patch)}
+      onFade={(id, patch) => edits.editClip(all.edits.fade, id, patch)}
+      onResize={(id, patch) => edits.editClip(all.edits.trim, id, patch)}
       onRecorded={async (blob, at) => {
         try {
-          const stamp = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-          await intoLibrary(await toWav(blob), `Take ${stamp}`, "recording", at);
+          const stamp = new Date().toLocaleTimeString(appIntl(), { hour: "2-digit", minute: "2-digit" });
+          await intoLibrary(await toWav(blob), fmt(t.take, { time: stamp }), "recording", at);
         } catch (error) {
-          toast.error(error instanceof Error ? error.message : "The recording could not be saved");
+          toast.error(error instanceof Error ? error.message : t.recordingFailed);
         }
       }}
       onImported={async (wav, name, at) => {
         try {
-          const sound = await intoLibrary(wav, name || "Imported sound", "import", at);
-          toast.success(`Imported ${sound.name}`);
+          const sound = await intoLibrary(wav, name || t.importedSound, "import", at);
+          toast.success(fmt(t.imported, { name: sound.name }));
         } catch (error) {
-          toast.error(error instanceof Error ? error.message : "That file could not be imported");
+          toast.error(error instanceof Error ? error.message : t.importFailed);
         }
       }}
-      onOpenPanel={() => toast.info("Open the chapter in the studio for the library and the prompt panels.")}
+      onOpenPanel={() => toast.info(t.openInStudio)}
       undo={history.undo}
       redo={history.redo}
       canUndo={history.canUndo}
@@ -327,7 +331,7 @@ export function ChapterTimeline({
       onTrack={edits.editTrack}
       onAddTrack={(trackIndex) => updateTrack.mutate({ trackIndex, patch: {} })}
       onRemoveTrack={(trackIndex) => {
-        if (trackIndex === NARRATION) return toast.info("The narration lane stays.");
+        if (trackIndex === NARRATION) return toast.info(t.laneStays);
         // No confirm: undo puts the lane back with its clips.
         edits.removeTrack(trackIndex);
       }}

@@ -1,9 +1,11 @@
 /** What a sound's stems are called, which of them belong together, and which
  *  of them a balance lets through. */
 
+import { getText } from "@/i18n/app";
+import { exportText } from "@/i18n/en/app/export";
 import type { Model, Sound, StemLevel } from "@/lib/api";
 
-export { currentStems } from "../../../server/src/stem-set";
+export { currentStems, isStemOf } from "../../../server/src/stem-set";
 
 /** Whatever these made is a stem; every other child of a sound is an edit. */
 export function separatorIds(models: readonly Model[] | undefined): Set<string> {
@@ -14,6 +16,14 @@ export function separatorIds(models: readonly Model[] | undefined): Set<string> 
  *  already named by the page. */
 export function stemLabel(sound: Pick<Sound, "name">): string {
   return /\(([^()]+)\)\s*$/.exec(sound.name)?.[1] ?? sound.name;
+}
+
+/** A stem's name in the app's language, or as it is when it has none. */
+export function stemName(name: string): string {
+  const key = name.toLowerCase();
+  const names: Record<string, string> = getText(exportText).stems.names;
+  const word = names[key === "other" ? "remaining" : key];
+  return word === undefined || word === key ? name : word;
 }
 
 /** The faders of the studio's lanes, so a balance fits them unchanged. */

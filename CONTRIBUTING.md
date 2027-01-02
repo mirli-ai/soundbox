@@ -96,6 +96,23 @@ variables; no inline hex colours. Every screen works in light and dark. `tsc
 --noEmit` must be clean. `noUnusedLocals`, `noUnusedParameters` and
 `verbatimModuleSyntax` are all on, so type-only imports need `import type`.
 
+### Words in the app
+
+The app's English is in `app/src/i18n/en/app/`, one file per area, and each
+language has a matching folder (`app/src/i18n/zh-cn/app/`).
+
+- Read it with `useText(settingsText)` in a component and `getText(…)` in a
+  toast or helper, never at module level. Placeholders go through `fmt`,
+  counts through `count`, and a link inside a sentence through `rich`.
+- New English needs no translation to merge: a missing string shows in
+  English. A key the English doesn't have fails the typecheck.
+- To fix or add a translation, edit that language's folder, then run
+  `npx tsx scripts/i18n-check.ts zh-cn`. To add a language, copy a folder,
+  add it to `LOADERS` in `app/src/i18n/app.ts`, and keep model names, units
+  and API names as they are.
+- `npx tsx scripts/i18n-untranslated.ts app/src/routes/agents.tsx` lists
+  English still written into a file.
+
 ## Network calls
 
 Mirli is a local app, and the list of things it contacts is short on purpose.
@@ -112,6 +129,7 @@ for or something they can turn off.
 | `huggingface.co` | When the user downloads a model: audio weights, the prompt assistant's model, an artwork model, the models for calls. The saved Hugging Face token is sent only if there is one. | `server/src/models/audiocpp.ts`, `server/src/models/llmCatalog.ts`, `server/src/image/catalog.ts` |
 | `github.com/snakers4/silero-vad` | When the user presses **Set up calls**: the voice detector, at a pinned tag and checked against a SHA-256. | `server/src/calls/bundledWorker.ts` |
 | `raw.githubusercontent.com/sgossner/VSCO-2-CE` | When the user downloads a sampled instrument, at a pinned commit. | `server/src/instruments/` |
+| `raw.githubusercontent.com/0xShug0/audio.cpp` | The first time the user removes noise from a recording: an 11 MB model, at a pinned commit and checked against a SHA-256. | `server/src/audio/noise-remover.ts` |
 | A custom endpoint or hosted provider | Only one the user added in Settings, and only when they render with it. It receives the prompt and text of that render. | `server/src/endpoints/` |
 | An OpenTelemetry collector | Only when the user names one, in Settings or with `OTEL_EXPORTER_OTLP_ENDPOINT`. | `server/src/telemetry.ts` |
 

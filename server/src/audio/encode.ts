@@ -41,7 +41,12 @@ export const FORMAT_ENCODER: Record<ExportFormat, keyof FfmpegInfo["encoders"] |
   m4b: "aac",
 };
 
-export function capture(args: string[], timeoutMs = 10_000): Promise<{ code: number | null; out: string }> {
+/** `signal` stops it, which reads as a failure. */
+export function capture(
+  args: string[],
+  timeoutMs = 10_000,
+  signal?: AbortSignal,
+): Promise<{ code: number | null; out: string }> {
   return new Promise((resolve) => {
     let out = "";
     let proc: ReturnType<typeof spawn>;
@@ -51,16 +56,23 @@ export function capture(args: string[], timeoutMs = 10_000): Promise<{ code: num
       resolve({ code: null, out: "" });
       return;
     }
-    const timer = setTimeout(() => proc.kill("SIGKILL"), timeoutMs);
+    const kill = (): void => void proc.kill("SIGKILL");
+    const timer = setTimeout(kill, timeoutMs);
+    if (signal?.aborted) kill();
+    signal?.addEventListener("abort", kill, { once: true });
+    const over = (): void => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", kill);
+    };
     proc.stdout?.on("data", (b: Buffer) => (out += b.toString()));
     proc.stderr?.on("data", (b: Buffer) => (out += b.toString()));
     // ENOENT: ffmpeg is not on PATH.
     proc.on("error", () => {
-      clearTimeout(timer);
+      over();
       resolve({ code: null, out });
     });
     proc.on("close", (code) => {
-      clearTimeout(timer);
+      over();
       resolve({ code, out });
     });
   });
@@ -110,8 +122,12 @@ export function formatUnavailable(format: ExportFormat, info: FfmpegInfo): strin
 export const ENCODE_TIMEOUT_MS = 30 * 60_000;
 
 /** Run ffmpeg. Resolves with ok=false (never throws) on absence or failure. */
-export async function runFfmpeg(args: string[], timeoutMs = ENCODE_TIMEOUT_MS): Promise<{ ok: boolean; error: string }> {
-  const r = await capture(args, timeoutMs);
+export async function runFfmpeg(
+  args: string[],
+  timeoutMs = ENCODE_TIMEOUT_MS,
+  signal?: AbortSignal,
+): Promise<{ ok: boolean; error: string }> {
+  const r = await capture(args, timeoutMs, signal);
   if (r.code === 0) return { ok: true, error: "" };
   if (r.code === null && r.out === "") return { ok: false, error: FFMPEG_MISSING };
   return { ok: false, error: r.out.trim().split("\n").slice(-4).join("\n") || `ffmpeg exited with ${r.code}` };

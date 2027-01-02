@@ -272,7 +272,7 @@ const press: Messages["press"] = {
         caption: "浅色主题下的首页。",
       },
       voiceLab: {
-        alt: "Voice Lab：保存的声音以卡片和表格形式显示，有的从音频片段克隆，有的是模型内置，并标明每个声音的朗读次数",
+        alt: "Voice Lab：保存的声音以卡片形式显示，有的从音频片段克隆，有的是模型内置，下方可用同一句话对比多个声音",
         caption: "Voice Lab，预置声音、内置声音和克隆声音都保存在这里。",
       },
       voiceClone: {
@@ -288,7 +288,7 @@ const press: Messages["press"] = {
         caption: "音乐页面接受风格提示词或歌词。",
       },
       sfx: {
-        alt: "SFX 页面：提示词编辑区旁边是十个音效，显示许可证徽章、模型和时长",
+        alt: "SFX 页面：提示词编辑区旁边是十一个音效，显示模型、标签和时长",
         caption: "音效页面。每个版本都保存着提示词、模型和种子。",
       },
       audiobookCast: {

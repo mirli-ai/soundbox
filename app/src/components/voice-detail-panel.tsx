@@ -15,6 +15,9 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
+import { count, useText } from "@/i18n/app";
+import { voicesText } from "@/i18n/en/app/voices";
+import { fmt, rich } from "@/i18n/format";
 import { MicIcon, XIcon } from "@/lib/icons";
 
 import { DockFrame } from "@/components/dock-frame";
@@ -36,11 +39,21 @@ import { useDock } from "@/lib/dock";
 import { useVoiceLabPrefs } from "@/lib/voice-lab-prefs";
 import type { Model, Voice } from "@/lib/api";
 import { voiceReferenceError } from "@/lib/voice-reference";
+import { scrollBehavior } from "@/lib/scroll-behavior";
 
 /** What the panel shows of a voice's reads, and what "Show all" raises it to.
  *  A page of 50 rather than paging: the Library has the rest. */
 const RECENT_READS = 5;
 const ALL_READS = 50;
+
+/** `<models>` in a message: a link to the Models page. */
+const modelsLink = {
+  models: (c: string) => (
+    <Link to="/models" className="text-foreground underline underline-offset-4">
+      {c}
+    </Link>
+  ),
+};
 
 /** The Select's value for a clone with no model pinned. */
 const UNPINNED = "__unpinned__";
@@ -68,6 +81,8 @@ function TryItPanel({
   onLineChange: (v: string) => void;
   onClose?: () => void;
 }) {
+  const text = useText(voicesText);
+  const t = text.panel;
   const [jobId, setJobId] = useState<string | null>(null);
   const speak = useSpeak();
   const { job } = useJobStream(jobId);
@@ -101,26 +116,21 @@ function TryItPanel({
     <div className="bg-muted/25 ring-border space-y-2 rounded-lg p-2.5 ring-1 ring-inset">
       {!model ? (
         <p className="text-muted-foreground text-xs">
-          {pinned
-            ? `${pinned} isn't installed, so this voice can't be previewed.`
-            : "No text-to-speech model is ready."}{" "}
-          <Link to="/models" className="text-foreground underline underline-offset-4">
-            Go to Models
-          </Link>
+          {pinned ? rich(t.modelMissing, modelsLink, { model: pinned }) : rich(t.noModel, modelsLink)}
         </p>
       ) : (
         <>
           <div className="flex items-center gap-2">
             {/* The model is stated, not offered — it came with the voice. */}
             <p className="text-muted-foreground flex-1 truncate text-xs">
-              Reads through {model.name}
+              {fmt(t.readsThrough, { model: model.name })}
             </p>
             {onClose && (
               <Button
                 variant="ghost"
                 size="icon-sm"
                 onClick={onClose}
-                aria-label="Close test read"
+                aria-label={t.closeTest}
               >
                 <XIcon />
               </Button>
@@ -130,7 +140,7 @@ function TryItPanel({
           <Textarea
             className="min-h-14 text-sm"
             value={line}
-            placeholder="A short line to hear this voice say…"
+            placeholder={t.linePlaceholder}
             onChange={(e) => onLineChange(e.target.value)}
           />
 
@@ -141,7 +151,7 @@ function TryItPanel({
             onClick={submit}
           >
             <MicIcon />
-            {speak.isPending ? "Starting…" : "Read it"}
+            {speak.isPending ? text.starting : t.read}
           </Button>
 
           {referenceError && <p role="alert" className="text-destructive text-xs">{referenceError}</p>}
@@ -173,6 +183,7 @@ function Part({
 
 /** The model a clone reads on, everywhere. Saves when picked. */
 function ModelPicker({ voice, models }: { voice: Voice; models: Model[] }) {
+  const t = useText(voicesText).panel;
   const update = useUpdateVoice();
   // Only models that clone from a clip can read it.
   const cloning = models.filter((m) => m.supports.voice_reference);
@@ -181,7 +192,7 @@ function ModelPicker({ voice, models }: { voice: Voice; models: Model[] }) {
   return (
     <div className="grid gap-1.5">
       <Label htmlFor={id} className="sr-only">
-        Reads on
+        {t.readsOn}
       </Label>
       <Select
         value={pinned ?? UNPINNED}
@@ -192,9 +203,9 @@ function ModelPicker({ voice, models }: { voice: Voice; models: Model[] }) {
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value={UNPINNED}>Not set: the first ready model</SelectItem>
+          <SelectItem value={UNPINNED}>{t.unpinned}</SelectItem>
           {pinned && !cloning.some((m) => m.id === pinned) && (
-            <SelectItem value={pinned}>{pinned} (not installed)</SelectItem>
+            <SelectItem value={pinned}>{fmt(t.pinnedMissing, { model: pinned })}</SelectItem>
           )}
           {cloning.map((m) => (
             <SelectItem key={m.id} value={m.id}>
@@ -204,8 +215,7 @@ function ModelPicker({ voice, models }: { voice: Voice; models: Model[] }) {
         </SelectContent>
       </Select>
       <p className="text-muted-foreground text-xs">
-        Reads this voice everywhere: scripts, stories and audiobooks. Only models that clone
-        from a clip are listed.
+        {t.modelHint}
       </p>
     </div>
   );
@@ -224,6 +234,8 @@ function VoiceDetails({
   line: string;
   onLineChange: (v: string) => void;
 }) {
+  const text = useText(voicesText);
+  const t = text.panel;
   const close = useDock((s) => s.close);
   const intent = useDock((s) => s.intent);
   const setIntent = useDock((s) => s.setIntent);
@@ -246,7 +258,7 @@ function VoiceDetails({
     const el = { model: modelRef, clips: clipsRef, history: historyRef }[intent].current;
     if (el) {
       el.focus({ preventScroll: true });
-      el.scrollIntoView({ block: "start", behavior: "smooth" });
+      el.scrollIntoView({ block: "start", behavior: scrollBehavior() });
     }
     setIntent(null);
   }, [intent, setIntent]);
@@ -260,7 +272,7 @@ function VoiceDetails({
           <InlineEdit
             as="h2"
             value={voice.name}
-            label="Voice name"
+            label={t.voiceName}
             editing={intent === "rename"}
             onEditingChange={(editing) => setIntent(editing ? "rename" : null)}
             onCommit={(name) => update.mutateAsync({ id: voice.id, patch: { name } })}
@@ -268,15 +280,15 @@ function VoiceDetails({
           />
           <p className="readout text-muted-foreground truncate">
             {[
-              clone ? "Clone" : `Built-in ${voice.voice_id ?? ""}`.trim(),
-              modelName ?? voice.model_id ?? "any model",
-              `${voice.read_count ?? 0} read${voice.read_count === 1 ? "" : "s"}`,
+              clone ? text.kinds.clone : fmt(t.builtinNamed, { id: voice.voice_id ?? "" }).trim(),
+              modelName ?? voice.model_id ?? text.anyModel,
+              count(text.reads, voice.read_count ?? 0),
             ].join(" · ")}
           </p>
         </div>
         <div className="flex items-center gap-0.5 self-start">
           <VoiceMenu voice={voice} inPanel />
-          <Button variant="ghost" size="icon-sm" aria-label="Close details" onClick={close}>
+          <Button variant="ghost" size="icon-sm" aria-label={t.close} onClick={close}>
             <XIcon />
           </Button>
         </div>
@@ -289,41 +301,41 @@ function VoiceDetails({
           multiline
           allowEmpty
           value={voice.notes ?? ""}
-          label="Notes"
-          placeholder="Add notes: accent, tone, where the clip came from"
+          label={text.notes}
+          placeholder={t.notesPlaceholder}
           onCommit={(notes) => update.mutateAsync({ id: voice.id, patch: { notes: notes || null } })}
           className="text-sm"
         />
 
-        <Part title="Try it">
+        <Part title={text.tryIt}>
           <TryItPanel voice={voice} models={models} line={line} onLineChange={onLineChange} />
         </Part>
 
-        <Part title="Attributes">
+        <Part title={t.attributes}>
           <VoiceAttributesEditor voice={voice} />
         </Part>
 
         {clone && (
-          <Part title="Model" sectionRef={modelRef}>
+          <Part title={text.model} sectionRef={modelRef}>
             <ModelPicker voice={voice} models={models} />
           </Part>
         )}
 
         {clone && (
-          <Part title={`Clips${clipsSummary(voice) ? ` · ${clipsSummary(voice)}` : ""}`} sectionRef={clipsRef}>
+          <Part title={`${t.clips}${clipsSummary(voice) ? ` · ${clipsSummary(voice)}` : ""}`} sectionRef={clipsRef}>
             <VoiceClipsSection voice={voice} />
           </Part>
         )}
 
         <Part
-          title={`Reads${total > items.length ? ` · latest ${items.length} of ${total}` : total ? ` · ${total}` : ""}`}
+          title={`${t.reads}${total > items.length ? ` · ${fmt(t.latest, { shown: items.length, total })}` : total ? ` · ${total}` : ""}`}
           sectionRef={historyRef}
         >
           {reads.isLoading ? (
             <Skeleton className="h-12 w-full rounded-md" />
           ) : items.length === 0 ? (
             <p className="text-muted-foreground text-sm">
-              Nothing read in this voice yet. Try it above, or cast it in a script.
+              {t.noReads}
             </p>
           ) : (
             <>
@@ -335,15 +347,17 @@ function VoiceDetails({
               ))}
               {!showAll && total > items.length ? (
                 <Button variant="ghost" size="sm" className="justify-self-start" onClick={() => setShowAll(true)}>
-                  Show more
+                  {t.showMore}
                 </Button>
               ) : (
                 <p className="text-muted-foreground text-xs">
-                  Single-voice reads and conversions. A dialogue with several speakers is in the{" "}
-                  <Link to="/library" className="text-foreground underline underline-offset-4">
-                    Library
-                  </Link>
-                  .
+                  {rich(t.readsNote, {
+                    library: (c) => (
+                      <Link to="/library" className="text-foreground underline underline-offset-4">
+                        {c}
+                      </Link>
+                    ),
+                  })}
                 </p>
               )}
             </>
@@ -355,6 +369,7 @@ function VoiceDetails({
 }
 
 export function VoiceDetailPanel({ id }: { id: string }) {
+  const t = useText(voicesText);
   const close = useDock((s) => s.close);
   const voices = useVoices();
   const models = useModels();
@@ -370,7 +385,7 @@ export function VoiceDetailPanel({ id }: { id: string }) {
 
   if (!voice) {
     return (
-      <DockFrame label="Voice details" widthId="voice-detail" itemKey={`voice:${id}`}>
+      <DockFrame label={t.panel.label} widthId="voice-detail" itemKey={`voice:${id}`}>
         <div className="flex items-center gap-3 border-b px-4 pt-4 pb-3">
           <Skeleton className="size-14 rounded-md" />
           <Skeleton className="h-6 flex-1" />
@@ -384,7 +399,7 @@ export function VoiceDetailPanel({ id }: { id: string }) {
     : null;
 
   return (
-    <DockFrame label={`Details for ${voice.name}`} widthId="voice-detail" itemKey={`voice:${id}`}>
+    <DockFrame label={fmt(t.detailsFor, { name: voice.name })} widthId="voice-detail" itemKey={`voice:${id}`}>
       <VoiceDetails
         key={voice.id}
         voice={voice}

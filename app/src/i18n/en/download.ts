@@ -9,9 +9,9 @@
  */
 export default {
   seo: {
-    title: "Download Mirli for Windows and macOS | Mirli",
+    title: "Download Mirli free for Windows, macOS and Linux",
     description:
-      "Download the Mirli desktop app for Windows 10/11 or macOS. Free, open source, no account. Models download from inside the app.",
+      "Download the Mirli desktop app for Windows 10/11, macOS or Linux. Free, open source, no account. Models download from inside the app.",
   },
   hero: {
     /** Shown in the badge until the release's own tag arrives. */
@@ -40,6 +40,9 @@ export default {
     /** Until the Windows installer is signed. Button names as Windows shows them; English where unconfirmed. */
     windows:
       "Windows may warn that the installer isn't signed yet. Choose <b>More info</b>, then <b>Run anyway</b>.",
+    /** From 0.8.0 the macOS app is signed and notarized. */
+    mac:
+      "Open the .dmg and drag the app to <b>Applications</b>. It is signed and notarized by Apple.",
     linux:
       "On Linux? The <latest>latest release</latest> has an AppImage and a .deb. Older builds are on the <releases>releases page</releases>.",
   },

@@ -8,8 +8,11 @@ import { PlugIcon } from "@/lib/icons";
 
 import { Button } from "@/components/ui/button";
 import { setupOptions } from "@/lib/setup-options";
+import { useText } from "@/i18n/app";
+import { onboardingText } from "@/i18n/en/app/onboarding";
 
 export function StepConnect({ onEndpoint }: { onEndpoint: () => void }) {
+  const t = useText(onboardingText).connect;
   const options = setupOptions();
   return (
     <div className="space-y-4">
@@ -21,14 +24,13 @@ export function StepConnect({ onEndpoint }: { onEndpoint: () => void }) {
       <div className="border-border space-y-2 rounded-lg border p-3">
         <p className="flex items-center gap-1.5 text-sm font-medium">
           <PlugIcon className="size-4" aria-hidden="true" />
-          {options.length ? "Or add an endpoint" : "Add an endpoint"}
+          {options.length ? t.orAdd : t.add}
         </p>
         <p className="text-muted-foreground text-xs leading-relaxed">
-          Point Mirli at a server you run, or at a hosted API such as ElevenLabs or fal with your own key. The
-          provider bills you for each render. Your prompts go to that service.
+          {t.hint}
         </p>
         <Button size="sm" variant="outline" onClick={onEndpoint}>
-          Set up an endpoint
+          {t.setUp}
         </Button>
       </div>
     </div>

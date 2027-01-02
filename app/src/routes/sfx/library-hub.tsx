@@ -3,12 +3,13 @@
  * with counts. The /sfx hub's shape (search, one shelf per family), so
  * the two read as one site; the families here are the library's categories.
  *
- * Everything on the page comes from the index snapshot
- * (`content/sfx/library-index.json`), so all of it is in the prerendered
- * HTML. The search only hides rows that are already there.
+ * The groups come from the index snapshot (`content/sfx/library-index.json`),
+ * so all of them are in the prerendered HTML and the search only hides them.
+ * The sounds that match are listed above, from an index the browser fetches
+ * once someone uses the search (`content/sfx/library-search.ts`).
  */
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { LayersIcon, LayoutGridIcon, SparklesIcon, SunIcon, ZapIcon } from "@/lib/icons";
 
@@ -16,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { CollectionSearch, Stage, StageImage } from "./stage";
 import { MarketingLink } from "@/components/marketing-link";
 import { SeoHead, breadcrumbJsonLd } from "@/components/seo-head";
+import { LibraryResults, useLibrarySearch } from "@/components/sfx/library-results";
 import { SitePanel } from "@/components/site/site-frame";
 import {
   SiteShelf,
@@ -25,6 +27,8 @@ import {
 import { assetUrl } from "@/lib/asset-url";
 import { coverCard, coverTile } from "@/content/sfx/types";
 import { creatorHref } from "@/lib/marketing-links";
+import { matchesWords, queryWords, withoutLabel } from "@/lib/match-words";
+import { useUrlText } from "@/lib/url-query";
 import {
   LIBRARY,
   LIBRARY_CATEGORIES,
@@ -52,20 +56,21 @@ function categoryId(category: string): string {
 const SUB_TOTAL = LIBRARY_CATEGORIES.reduce((n, c) => n + c.subcategories.length, 0);
 
 export function SfxLibraryHubPage() {
-  const [query, setQuery] = useState("");
-  const needle = query.trim().toLowerCase();
+  const [query, setQuery] = useUrlText();
+  const needle = query.trim();
+  const sounds = useLibrarySearch(query);
 
   const shown = useMemo<LibraryCategory[]>(
-    () =>
-      LIBRARY_CATEGORIES.map((c) => {
-        const label = libraryCategoryLabel(c.category).toLowerCase();
+    () => {
+      const words = queryWords(needle);
+      return LIBRARY_CATEGORIES.map((c) => {
+        const rest = withoutLabel(words, libraryCategoryLabel(c.category));
         return {
           ...c,
-          subcategories: needle
-            ? c.subcategories.filter((s) => `${s.name} ${s.slug} ${label}`.toLowerCase().includes(needle))
-            : c.subcategories,
+          subcategories: c.subcategories.filter((s) => matchesWords(`${s.name} ${s.slug}`, rest)),
         };
-      }).filter((c) => c.subcategories.length > 0),
+      }).filter((c) => c.subcategories.length > 0);
+    },
     [needle],
   );
   const matched = shown.reduce((n, c) => n + c.subcategories.length, 0);
@@ -98,7 +103,7 @@ export function SfxLibraryHubPage() {
               </Button>
             </Stage>
             <div className="sfx-discovery">
-              <CollectionSearch query={query} onChange={setQuery} placeholder="Search the library, e.g. “rain”, “market”, “whoosh”"
+              <CollectionSearch query={query} onChange={setQuery} onFocus={sounds.warm} placeholder="Search the library, e.g. “rain”, “market”, “whoosh”"
                 label="Search the sound library" clear="Clear search" />
               <nav className="sfx-jumps" aria-label="Browse">
                 {shown.map(({ category }) => {
@@ -112,13 +117,13 @@ export function SfxLibraryHubPage() {
               </nav>
             </div>
             <p className="readout text-muted-foreground mt-3" aria-live="polite">
-              {needle && `${matched} of ${SUB_TOTAL} groups`}
+              {needle && `${matched} of ${SUB_TOTAL} groups${sounds.loading ? " · loading sounds" : sounds.failed ? " · sounds unavailable" : ""}`}
             </p>
 
             {LIBRARY_CATEGORIES.length === 0 && (
               <p className="border-border/60 text-muted-foreground border-t py-12 text-sm">Library coming soon</p>
             )}
-            {LIBRARY_CATEGORIES.length > 0 && shown.length === 0 && (
+            {LIBRARY_CATEGORIES.length > 0 && shown.length === 0 && !sounds.loading && !sounds.failed && sounds.hits.length === 0 && (
               <p className="border-border/60 text-muted-foreground border-t py-12 text-sm">
                 No matches.{" "}
                 <MarketingLink href={creatorHref("sfx")} className="text-foreground underline">
@@ -126,6 +131,8 @@ export function SfxLibraryHubPage() {
                 </MarketingLink>
               </p>
             )}
+
+            <LibraryResults query={query} hits={sounds.hits} title="Sounds" />
 
             {shown.map((c) => (
               <div key={c.category} className="sfx-shelf">

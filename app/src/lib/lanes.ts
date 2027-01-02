@@ -50,8 +50,26 @@ export function laneColor(lane: number, alpha = 1): string {
  * never aimed anywhere in particular. Its own lane is the only placement that
  * cannot be wrong; moving it down onto another is one drag away.
  */
-export function nextFreeTrack(clips: { track_index: number }[]): number {
-  return clips.reduce((highest, clip) => Math.max(highest, clip.track_index), -1) + 1;
+export function nextFreeTrack(
+  clips: { track_index: number }[],
+  /** Given these, an empty track that is muted is passed over. */
+  tracks: readonly { track_index: number; muted?: boolean }[] = [],
+): number {
+  let lane = clips.reduce((highest, clip) => Math.max(highest, clip.track_index), -1) + 1;
+  while (tracks.some((t) => t.track_index === lane && t.muted)) lane += 1;
+  return lane;
+}
+
+/** `wanted` when it is heard and has room there, otherwise a lane of its own. */
+export function openLane(
+  clips: { track_index: number; start_s: number; duration_s?: number | null }[],
+  tracks: readonly { track_index: number; muted?: boolean }[],
+  wanted: number,
+  startS: number,
+  lengthS: number,
+): number {
+  const muted = tracks.some((t) => t.track_index === wanted && t.muted);
+  return !muted && laneIsFree(clips, wanted, startS, lengthS) ? wanted : nextFreeTrack(clips, tracks);
 }
 
 /**
@@ -73,6 +91,15 @@ export function lanesFor(
   const min = Math.min(0, ...used);
   const max = Math.max(0, ...used) + 1;
   return Array.from({ length: max - min + 1 }, (_, i) => min + i);
+}
+
+/** How long a clip is. A line that has been written but not yet spoken still
+ *  needs a width, or the timeline rearranges itself the moment audio lands.
+ *  Speech runs about 0.4s/word; close enough to hold a place. */
+export function estimateDuration(clip: { text: string; duration_s?: number | null }): number {
+  if (clip.duration_s) return clip.duration_s;
+  const words = clip.text.trim().split(/\s+/).filter(Boolean).length;
+  return Math.max(0.8, words * 0.4);
 }
 
 /** Whether anything already occupies `[startS, startS + lengthS)` on a lane. */
