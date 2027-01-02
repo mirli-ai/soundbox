@@ -108,6 +108,9 @@ narrator plus a voice per character) in the book's settings.
   own delivery controls (the same ones the studio offers for that model
   family). Under **Advanced** it can be read on a different model, for a
   line the voice's model gets wrong.
+- **Pauses and sounds in a paragraph.** While you edit a paragraph, the **[ ]**
+  button adds `[pause]`, `[laugh]` and other
+  [performance tags](./PERFORMANCE-TAGS.md). They are not shown in captions.
 
 ## The timeline
 

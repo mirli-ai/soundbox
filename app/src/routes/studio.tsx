@@ -2212,6 +2212,10 @@ export function StudioEditor({
                         segments={lines}
                         voices={usableVoices}
                         model={scriptModel}
+                        modelFor={(line) => {
+                          const id = modelForVoice(line.voice_id);
+                          return ttsModels.find((m) => m.id === id);
+                        }}
                         selectedId={selectedId}
                         onSelect={setSelectedId}
                         onPatch={(id, patch) => updateSegment.mutate({ id, patch })}

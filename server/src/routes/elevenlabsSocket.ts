@@ -20,6 +20,8 @@ import type { WebSocket } from "ws";
 import { z } from "zod";
 
 import { SentenceBuffer } from "../audio/sentences.js";
+import { NothingToRead } from "../errors.js";
+import { TagCarry } from "../speech/tags.js";
 import { ELEVENLABS_PREFIX } from "../auth.js";
 import type { MirliService } from "../service.js";
 import { MAX_PENDING_CHARS, SpeechSession, reading } from "../sockets/session.js";
@@ -140,6 +142,7 @@ async function* toMp3(pcm: AsyncIterable<Buffer>, format: OutputFormat): AsyncGe
 
 class StreamInputSession extends SpeechSession {
   private readonly buffer = new SentenceBuffer();
+  private readonly tags = new TagCarry();
   /** Whole sentences not yet sent to be read. */
   private ready: string[] = [];
   private schedule = DEFAULT_SCHEDULE;
@@ -212,6 +215,8 @@ class StreamInputSession extends SpeechSession {
     if (message.text === "") {
       this.finished = true;
       this.enqueue(async () => {
+        const pause = this.tags.end();
+        if (pause) await reading.run(this.signal, () => this.read(pause, this.speed));
         this.send({ audio: null, isFinal: true });
         this.close(1000);
       });
@@ -242,12 +247,20 @@ class StreamInputSession extends SpeechSession {
       else reads.push(sentence);
     }
     this.ready = [];
-    for (const text of reads) {
-      this.queued += text.length;
+    for (const sentences of reads) {
+      this.queued += sentences.length;
       this.enqueue(async () => {
+        const text = this.choice ? this.tags.next(sentences, this.choice.model.family) : sentences;
+        if (text === null) {
+          this.queued -= sentences.length;
+          return;
+        }
         await this.drained();
-        await reading.run(this.signal, () => this.read(text, speed));
-        this.queued -= text.length;
+        await reading.run(this.signal, () => this.read(text, speed)).catch((exc: unknown) => {
+          // "[laugh]" on its own, and this model cannot: nothing to hear.
+          if (!(exc instanceof NothingToRead)) throw exc;
+        });
+        this.queued -= sentences.length;
       });
     }
   }

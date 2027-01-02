@@ -95,6 +95,7 @@ export class EndpointModel implements GenerationModel {
       // the common controls and no audio.cpp knobs this server never sees.
       family: "endpoint",
       params: [],
+      performance_tags: speech ? ["pause"] : [],
       task: speech ? "tts" : "gen",
       voice_ids: speech ? [...ep.voices] : [],
       requires_voice_reference: false,

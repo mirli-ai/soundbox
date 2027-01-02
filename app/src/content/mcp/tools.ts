@@ -402,7 +402,7 @@ export const MCP_TOOLS: McpToolDoc[] = [
       {
         name: "delivery",
         type: "Record<string, string>",
-        note: "How to read it, by this model's own option names. Never write stage directions into the text; they get read aloud.",
+        note: "How to read it, by this model's own option names. A pause or a laugh inside the line is a tag in the text, such as [pause 1s] or [laugh]; list_models says which each model performs.",
       },
     ],
   },

@@ -4,6 +4,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { buildApp } from "../src/app.js";
@@ -11,6 +13,7 @@ import { type Audio, concatAudio, frameCount, readWav } from "../src/audio/dsp.j
 import { fitRenderSeconds, fitStart, soundStart } from "../src/audio/fitStart.js";
 import { Config } from "../src/config.js";
 import type { JobHandle } from "../src/jobs.js";
+import { buildMcp } from "../src/mcp/server.js";
 import type { MirliService } from "../src/service.js";
 
 const SR = 48000;
@@ -151,4 +154,24 @@ it("refuses a fit on a speech model", async () => {
   const res = await ask({});
   expect(res.statusCode).toBe(400);
   expect(res.body).toContain("cannot fit a length");
+});
+
+it("never picks a speech model for a fit over MCP", async () => {
+  task = "tts";
+  vi.spyOn(svc.models, "resident", "get").mockReturnValue("voice");
+  vi.spyOn(svc, "listModels").mockResolvedValue([
+    { id: "voice", task: "tts", status: "loaded" },
+    { id: "sfx", task: "gen", status: "installed" },
+  ] as never);
+  const submit = vi.spyOn(svc, "submitGenerate").mockImplementation(() => {
+    throw new Error("stop here");
+  });
+  const client = new Client({ name: "test", version: "0" });
+  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+  await Promise.all([buildMcp(() => svc).connect(serverSide), client.connect(clientSide)]);
+  const call = (args: object) => client.callTool({ name: "mirli.generate", arguments: { prompt: "door", ...args } });
+  await call({ fit: "start" });
+  await call({});
+  await client.close();
+  expect(submit.mock.calls.map(([request]) => request.model)).toEqual(["sfx", "voice"]);
 });

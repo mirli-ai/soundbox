@@ -55,7 +55,8 @@ studio. The call order behind it is in [Sequence story calls](./AGENTS-STORY-CAL
    The result reports `added: 3`, two `lines` and one `pause`, with `voiced: 0`.
 
    To have a line performed a certain way, add a `delivery` object to it with names from that model's `delivery`
-   list. Never write the direction into `text`: `(whispering)` is read aloud.
+   list, or write a tag from its `performance_tags` list into `text`, such as `[pause 1s]` or `[laugh]`. Any other
+   direction in `text`, such as `(whispering)`, can be read aloud.
 
 ## Read it aloud
 
