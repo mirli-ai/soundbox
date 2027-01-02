@@ -878,9 +878,7 @@ export class MirliService {
         // Cancelled or failed before writing anything: don't strand an empty
         // session in the sidebar. deleteIfEmpty only prunes a session with no
         // sounds, so a partly-successful batch stays.
-        if (req.session_id && this.db.deleteIfEmpty(req.session_id)) {
-          log.info(`pruned empty session ${req.session_id}`);
-        }
+        if (req.session_id) this.pruneSession(req.session_id, handle.id);
         throw exc;
       }
     };
@@ -2238,7 +2236,7 @@ export class MirliService {
   async discardSound(soundId: string): Promise<boolean> {
     const sessionId = this.db.getSound(soundId)?.session_id ?? null;
     const deleted = await this.deleteSound(soundId);
-    if (deleted && sessionId) this.db.deleteIfEmpty(sessionId);
+    if (deleted && sessionId) this.pruneSession(sessionId);
     return deleted;
   }
 
@@ -3856,6 +3854,13 @@ export class MirliService {
 
   /* ------------------------------------------------------------------- speak */
 
+  /** Delete a session with no sounds in it, unless a job other than `except`
+   *  is still to fill it. */
+  private pruneSession(sessionId: string, except?: string): void {
+    if (this.jobs.needsSession(sessionId, except)) return;
+    if (this.db.deleteIfEmpty(sessionId)) log.info(`pruned empty session ${sessionId}`);
+  }
+
   submitSpeak(request: SpeakRequest): Job {
     // Every model the read touches, checked before queueing: throws
     // ModelError on an unknown id or one that cannot speak.
@@ -3884,13 +3889,21 @@ export class MirliService {
       try {
         return await this.runSpeak(handle, req, sessionId);
       } catch (exc) {
-        if (this.db.deleteIfEmpty(sessionId)) {
-          log.info(`pruned empty session ${sessionId}`);
-        }
+        this.pruneSession(sessionId, handle.id);
         throw exc;
       }
     };
-    return this.jobs.submit("speak", { ...req }, runner);
+    // A read that never starts must not leave the session made for it. One the
+    // caller named is theirs, and stays.
+    const dropSession = () => {
+      if (!request.session_id) this.pruneSession(sessionId);
+    };
+    try {
+      return this.jobs.submit("speak", { ...req }, runner, dropSession);
+    } catch (exc) {
+      dropSession();
+      throw exc;
+    }
   }
 
   /**
@@ -4427,12 +4440,18 @@ export class MirliService {
     return this.config.settings.public(this.config.paths);
   }
 
+  /** Run when settings change, or a profile switch brings other ones, before
+   *  anything that can fail: one of them closes a port. For what app.ts owns
+   *  and this service does not know about. */
+  readonly onSettings: (() => Promise<void>)[] = [];
+
   async updateSettings(patch: Partial<SettingsData>): Promise<PublicSettings> {
     // Read before the patch lands: once the config has taken it, the folder we
     // would be migrating *from* is gone.
     const previousSounds = "sounds_dir" in patch ? this.config.paths.sounds : null;
     if (previousSounds !== null) this.assertSoundsDirUsable(patch.sounds_dir ?? null);
     this.config.updateSettings(patch);
+    for (const hook of this.onSettings) await hook();
     if (previousSounds !== null && previousSounds !== this.config.paths.sounds) {
       await this.moveSounds(previousSounds, this.config.paths.sounds);
     }
@@ -4703,6 +4722,7 @@ export class MirliService {
     this.telemetry.useDatabase(this.db);
     this.similar = new SimilarSounds(this.db, (soundId) => this.absolutePath(soundId));
     if (started) this.similar.start();
+    for (const hook of this.onSettings) await hook();
 
     // Settings are per-profile, so the ones that describe the shared model
     // pool have to be re-applied: which audio.cpp models are on and the token

@@ -1610,6 +1610,10 @@ export const settingsPatchSchema = z.object({
   auto_update: z.boolean().nullish(),
   setup: z.enum(["full", "simple"]).nullish(),
   setup_include_local: z.boolean().nullish(),
+  wyoming_enabled: z.boolean().nullish(),
+  // Below 1024 needs administrator rights on most systems.
+  wyoming_port: z.number().int().min(1024).max(65_535).nullish(),
+  wyoming_lan: z.boolean().nullish(),
   // ISO timestamp when first-run setup was finished or skipped. "" clears it,
   // the `sounds_dir` convention — see `Config.updateSettings`.
   onboarded_at: z.string().nullish(),

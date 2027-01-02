@@ -17,6 +17,8 @@ import { closeAndExit } from "./shutdown.js";
 export interface IdleExitOptions {
   /** True while a job is queued or running: never idle then. */
   busy: () => boolean;
+  /** When something other than a request last used the server, in ms. */
+  usedAt?: () => number;
   /** Minutes without requests; defaults to `MIRLI_IDLE_EXIT_MINUTES`. 0 or unset: off. */
   minutes?: number;
   /** What to do when idle; defaults to closing the server and exiting. */
@@ -59,6 +61,7 @@ export function registerIdleExit(app: FastifyInstance, opts: IdleExitOptions): v
       last = Date.now();
       return;
     }
+    last = Math.max(last, opts.usedAt?.() ?? 0);
     if (Date.now() - last > minutes * 60_000) {
       clearInterval(timer);
       (opts.onIdle ?? (() => closeAndExit(app, `idle for ${minutes} min`)))();

@@ -10,6 +10,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
+import { count, useText } from "@/i18n/app";
+import { voicesText } from "@/i18n/en/app/voices";
+import { fmt, rich } from "@/i18n/format";
+
 import { LicenseChip } from "@/components/license-badge";
 import { RichPicker } from "@/components/rich-picker";
 import { Button } from "@/components/ui/button";
@@ -27,6 +31,15 @@ const TAKES = 3;
 /** The server keeps this many unsaved takes (server/src/voices/design.ts). */
 const MAX_TAKES = 30;
 
+/** `<models>` in a message: a link to the Models page. */
+const modelsLink = {
+  models: (c: string) => (
+    <Link to="/models" className="text-foreground underline underline-offset-4">
+      {c}
+    </Link>
+  ),
+};
+
 function ModelPicker({
   label,
   models,
@@ -38,6 +51,7 @@ function ModelPicker({
   value: string;
   onChange: (id: string) => void;
 }) {
+  const t = useText(voicesText);
   return (
     <div className="space-y-1.5">
       <Label>{label}</Label>
@@ -54,13 +68,15 @@ function ModelPicker({
             <LicenseChip license={m.license} className="shrink-0" />
           </span>
         )}
-        placeholder="Pick a model"
+        placeholder={t.pickModel}
       />
     </div>
   );
 }
 
 export function VoiceDesignPage() {
+  const words = useText(voicesText);
+  const t = words.design;
   const navigate = useNavigate();
   const models = useModels();
   const ready = (models.data ?? []).filter((m) => m.task === "tts" && isReady(m));
@@ -112,7 +128,7 @@ export function VoiceDesignPage() {
 
   const chosen = takes.find((t) => t.id === chosenId);
   // Worth showing only when it tells the takes apart.
-  const mixed = new Set(takes.map((t) => t.description)).size > 1;
+  const mixed = new Set(takes.map((take) => take.description)).size > 1;
   // A designer that cannot read from a clip needs another model to speak for
   // it; its own family sounds closest to the take.
   const designer = ready.find((m) => m.id === chosen?.model);
@@ -149,32 +165,30 @@ export function VoiceDesignPage() {
     <div className="space-y-5">
       <div>
         <BackLink />
-        <h1 className="font-heading mt-2 text-3xl">Describe a voice</h1>
+        <h1 className="font-heading mt-2 text-3xl">{t.title}</h1>
       </div>
 
       <div className="bg-card border-border max-w-xl space-y-4 rounded-xl border p-5">
         {models.isLoading ? null : designers.length === 0 ? (
           <p className="text-muted-foreground text-sm">
-            No voice design model installed.{" "}
-            <Link to="/models" className="text-foreground underline underline-offset-4">
-              Browse models
-            </Link>
+            {rich(t.noModel, modelsLink)}
           </p>
         ) : (
           <>
             <div className="space-y-1.5">
-              <Label htmlFor="design-description">Description</Label>
+              <Label htmlFor="design-description">{t.description}</Label>
               <Textarea
                 id="design-description"
                 value={description}
                 maxLength={500}
                 rows={3}
+                // Left in English: an example of what the model is sent.
                 placeholder="An old man, low and gravelly, unhurried"
                 onChange={(e) => setDescription(e.target.value)}
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="design-line">Sample line</Label>
+              <Label htmlFor="design-line">{t.sampleLine}</Label>
               <Textarea
                 id="design-line"
                 value={text}
@@ -183,10 +197,10 @@ export function VoiceDesignPage() {
                 onChange={(e) => setLine(e.target.value)}
               />
             </div>
-            <ModelPicker label="Model" models={designers} value={model?.id ?? ""} onChange={setModelId} />
+            <ModelPicker label={words.model} models={designers} value={model?.id ?? ""} onChange={setModelId} />
             <div className="flex justify-end">
               <Button disabled={!description.trim() || running} onClick={generate}>
-                {running ? "Generating…" : `Generate ${TAKES} takes`}
+                {running ? t.generating : count(t.generate, TAKES)}
               </Button>
             </div>
           </>
@@ -201,13 +215,13 @@ export function VoiceDesignPage() {
 
       {takes.length > 0 && (
         <div className="bg-card border-border max-w-xl space-y-4 rounded-xl border p-5">
-          <ul className="space-y-3" role="radiogroup" aria-label="Takes">
-            {takes.map((t) => (
+          <ul className="space-y-3" role="radiogroup" aria-label={t.takes}>
+            {takes.map((item) => (
               <li
-                key={t.id}
+                key={item.id}
                 className={cn(
                   "space-y-2 rounded-lg border p-3",
-                  t.id === chosenId ? "border-foreground" : "border-border",
+                  item.id === chosenId ? "border-foreground" : "border-border",
                 )}
               >
                 <label className="flex cursor-pointer items-center gap-2">
@@ -215,23 +229,23 @@ export function VoiceDesignPage() {
                     type="radio"
                     name="design-take"
                     className="accent-foreground size-4 shrink-0"
-                    checked={t.id === chosenId}
-                    onChange={() => setChosenId(t.id)}
+                    checked={item.id === chosenId}
+                    onChange={() => setChosenId(item.id)}
                   />
-                  <span className="shrink-0 text-sm font-medium">{`Take ${t.n}`}</span>
+                  <span className="shrink-0 text-sm font-medium">{fmt(t.take, { n: item.n })}</span>
                   <span
                     className="text-muted-foreground min-w-0 flex-1 truncate text-sm"
-                    title={mixed ? t.description : undefined}
+                    title={mixed ? item.description : undefined}
                   >
-                    {mixed ? t.description : null}
+                    {mixed ? item.description : null}
                   </span>
-                  <span className="readout text-muted-foreground text-xs">{t.duration_s.toFixed(1)}s</span>
+                  <span className="readout text-muted-foreground text-xs">{item.duration_s.toFixed(1)}s</span>
                 </label>
                 <audio
-                  src={t.file}
+                  src={item.file}
                   controls
                   preload="metadata"
-                  aria-label={`Take ${t.n}`}
+                  aria-label={fmt(t.take, { n: item.n })}
                   className="h-8 w-full"
                   onPlay={(e) => {
                     for (const other of document.querySelectorAll("audio"))
@@ -242,24 +256,21 @@ export function VoiceDesignPage() {
             ))}
           </ul>
           <div className="space-y-1.5">
-            <Label htmlFor="design-name">Name</Label>
+            <Label htmlFor="design-name">{words.name}</Label>
             <Input
               id="design-name"
               value={name}
               maxLength={120}
-              placeholder="Narrator"
+              placeholder={words.namePlaceholder}
               onChange={(e) => setName(e.target.value)}
             />
           </div>
           {needsSpeaker &&
             (speaker ? (
-              <ModelPicker label="Speaks with" models={cloners} value={speaker.id} onChange={setSpeakerId} />
+              <ModelPicker label={t.speaksWith} models={cloners} value={speaker.id} onChange={setSpeakerId} />
             ) : (
               <p className="text-muted-foreground text-sm">
-                {designer.name} needs a cloning model to save a voice.{" "}
-                <Link to="/models" className="text-foreground underline underline-offset-4">
-                  Browse models
-                </Link>
+                {rich(t.needsCloner, modelsLink, { model: designer.name })}
               </p>
             ))}
           <div className="flex justify-end">
@@ -267,7 +278,7 @@ export function VoiceDesignPage() {
               disabled={!chosen || !name.trim() || (needsSpeaker && !speaker) || save.isPending}
               onClick={keep}
             >
-              {save.isPending ? "Saving…" : "Save voice"}
+              {save.isPending ? words.saving : words.saveVoice}
             </Button>
           </div>
         </div>

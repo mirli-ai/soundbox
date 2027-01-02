@@ -94,4 +94,92 @@ export default {
     ],
     links: { sfx: "Explora efectos de sonido", library: "Biblioteca de sonidos gratis" },
   },
+  mastering: {
+    link: "Masteriza una canción",
+    seo: {
+      title: "Masterización gratis en tu propio ordenador | Mirli",
+      description:
+        "Escucha una canción con tres másteres, cálido, equilibrado y brillante, al mismo volumen. Después masteriza tu mezcla en tu ordenador, sin subir nada.",
+    },
+    title: "Masteriza una canción",
+    lede: "Elige un sonido y el volumen que quieres. Mirli crea una copia masterizada y no toca tu mezcla.",
+    demo: {
+      song: "Canción de la luz del porche",
+      version: "Versión",
+    },
+    versions: {
+      original: { name: "Tu mezcla", does: "La canción tal como se generó." },
+      warm: { name: "Warm", does: "Graves más llenos, agudos más suaves y compresión más firme." },
+      balanced: { name: "Balanced", does: "Compresión ligera y un poco de amplitud. Cerca de la mezcla." },
+      bright: { name: "Bright", does: "Más agudos, una imagen más amplia y graves algo más ligeros." },
+    },
+    note: "Las cuatro suenan aquí al mismo volumen, para que compares el sonido y no la fuerza. Hicimos la canción en Mirli con ACE-Step 1.5.",
+    steps: {
+      title: "Cómo se hace",
+      items: [
+        "Abre el menú de un sonido y elige Master.",
+        "Elige Warm, Balanced o Bright, y después el volumen: bajo, medio o alto.",
+        "Cambia entre el original y el máster mientras suenan. El estudio tiene las mismas opciones en Export.",
+      ],
+    },
+    questions: [
+      {
+        question: "¿Qué volumen me conviene?",
+        answer:
+          "El medio apunta a -14 LUFS, el bajo a -16 y el alto a -11. Elijas el que elijas, el pico real se queda en -1 dBTP o por debajo.",
+      },
+      {
+        question: "¿Es IA?",
+        answer: "No. Es un ecualizador, un compresor, un control de amplitud estéreo y un limitador, ya ajustados. Funciona en tu ordenador y no se sube nada.",
+      },
+      {
+        question: "¿Arreglará una mala mezcla?",
+        answer: "No. Si la voz está demasiado baja, cambia primero la mezcla. Si la canción ya está terminada, puedes separarla en pistas y volver a equilibrarlas.",
+      },
+    ],
+    links: { stems: "Mezcla las pistas de una canción", music: "Escucha música hecha en Mirli" },
+  },
+  stems: {
+    link: "Mezcla las pistas de una canción",
+    seo: {
+      title: "Mezclador de stems: sube o baja la voz | Mirli",
+      description:
+        "Separa una canción en pistas y ajusta el volumen de cada una, siléncialas o escúchalas solas. Prueba el mezclador aquí. Gratis y en tu ordenador.",
+    },
+    title: "Mezcla las pistas de una canción",
+    lede: "Separa una canción y baja la voz, silénciala o escúchala sola. Guarda la mezcla cuando suene bien.",
+    demo: {
+      song: "Canción de la luz del porche",
+      vocals: "Voz",
+      instrumental: "Instrumental",
+      volume: "Volumen: {stem}",
+      mute: "Silenciar",
+      solo: "Solo",
+    },
+    note: "Hicimos esta canción en Mirli con ACE-Step 1.5 y la separamos con Mel-Band RoFormer.",
+    steps: {
+      title: "Cómo se hace",
+      items: [
+        "Abre una canción y haz clic en Split into stems.",
+        "En Stems, dale a reproducir y ajusta el volumen, el silencio y el solo de cada pista.",
+        "Haz clic en Save this mix para crear un sonido nuevo, o en Download stems para un zip con todas las partes.",
+      ],
+    },
+    questions: [
+      {
+        question: "¿Qué puedo hacer con la versión actual?",
+        answer: "Separa una canción y reproduce las pistas juntas, con un botón para silenciar cada una. Lo nuevo es el volumen, el solo, guardar la mezcla y descargar el zip.",
+      },
+      {
+        question: "¿Cuántas pistas obtendré?",
+        answer:
+          "Depende del modelo. Mel-Band RoFormer separa la voz y todo lo demás. HTDemucs da voz, batería, bajo y otros, pero sus pesos son solo para investigación.",
+      },
+      {
+        question: "¿Puedo usar cualquier canción?",
+        answer: "Usa una tuya o una con la que tengas permiso para trabajar. Separar una canción no te da ningún derecho sobre ella.",
+      },
+    ],
+    links: { splitter: "Separador de centro y lados gratis en tu navegador", mastering: "Masteriza una canción" },
+  },
 };

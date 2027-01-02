@@ -106,6 +106,9 @@ export class JobHandle {
   private readonly manager: JobManager;
   private readonly aborter = new AbortController();
   private lastLoggedProgress = -1.0;
+  /** Called when the job is cancelled before it starts, so its runner never
+   *  cleans up. */
+  onSkipped: (() => void) | null = null;
 
   constructor(job: Job, manager: JobManager) {
     this.job = job;
@@ -207,7 +210,7 @@ export class JobManager {
     return n;
   }
 
-  submit(kind: Job["kind"], request: Record<string, unknown>, runner: JobRunner): Job {
+  submit(kind: Job["kind"], request: Record<string, unknown>, runner: JobRunner, onSkipped?: () => void): Job {
     if (GENERATION_KINDS.has(kind) && this.queuedGenerations >= MAX_QUEUED_GENERATIONS) {
       throw new QueueFull(
         `${MAX_QUEUED_GENERATIONS} generations are already waiting. ` +
@@ -237,6 +240,7 @@ export class JobManager {
     for (const stale of this.order.splice(this.historyLimit)) {
       this.jobs.delete(stale);
     }
+    handle.onSkipped = onSkipped ?? null;
     this.pending.push([handle, runner]);
     this.start();
     this.wake?.();
@@ -411,18 +415,36 @@ export class JobManager {
     log.info(`job ${jobId} cancel requested (status=${handle.job.status})`);
     handle.cancel();
     if (handle.job.status === "queued") {
-      // Never started — mark it now; the worker will skip it.
+      // Never started. Dropped from the queue too, because its runner can
+      // hold audio. One the worker has already taken is skipped there.
+      const at = this.pending.findIndex(([h]) => h === handle);
+      if (at >= 0) this.pending.splice(at, 1);
       handle.job.status = "cancelled";
       handle.job.finished_at = now();
       handle.job.message = "Cancelled before it started";
       log.info(`job ${jobId} cancelled before it started`);
       this.publish(handle.job);
+      // Tidying up, which must not undo the cancel. At shutdown the database
+      // it reaches for can already be closed.
+      try {
+        handle.onSkipped?.();
+      } catch (exc) {
+        log.warning(`job ${jobId}: could not tidy up after the cancel: ${String(exc)}`);
+      }
     }
     return this.enrich(handle.job);
   }
 
   get queueLength(): number {
     return this.pending.length;
+  }
+
+  /** Whether a job other than `except` is to put sounds in this session. */
+  needsSession(sessionId: string, except?: string): boolean {
+    for (const { id, job } of this.jobs.values()) {
+      if (id !== except && (job.status === "queued" || job.status === "running") && job.request.session_id === sessionId) return true;
+    }
+    return false;
   }
 
   /** Anything queued or running. The idle exit (idle.ts) waits while true. */
