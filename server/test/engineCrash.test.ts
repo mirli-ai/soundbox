@@ -1,11 +1,11 @@
 /** audio.cpp stopping, or being replaced, in the middle of its work. Real runtime, stand-in HTTP server. */
 import { createServer, type RequestListener, type Server } from "node:http";
-import { appendFile, mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CancelledJob, LostConnection } from "../src/errors.js";
 import { buildFailure, classify } from "../src/failure.js";
@@ -150,38 +150,49 @@ it("a download goes on in the process a changed device starts", async () => {
   expect([installs, rt.busy]).toEqual([2, false]);
 });
 
-it("a killed process's partial downloads are removed, and another program's are not", async () => {
-  const root = await mkdtemp(join(tmpdir(), "mirli-partial-"));
+describe("the partial folders of a killed process", () => {
+  let root = "";
   const part = async (name: string) => {
     await mkdir(join(root, name));
     await writeFile(join(root, name, "model.gguf"), "x");
   };
-  // A standalone audio.cpp: one download stopped earlier, one under way in the same model folder.
-  await part(".ACE-Step-GGUF.1");
-  const live = setInterval(() => void appendFile(join(root, ".ACE-Step-GGUF.2", "model.gguf"), "x").catch(() => {}), 20);
-  let installs = 0;
-  const { rt, crash } = await engine(async (req, res) => {
-    if (req.url === "/v1/ui/models/install") {
-      if (++installs === 1) await part(".ACE-Step-GGUF.2"); // it begins just as ours does
-      await part(`.ACE-Step-GGUF.ours${installs}`);
-    }
-    const done = installs === 2;
-    res.end(JSON.stringify({ exit_code: done ? 0 : -1, finished_at_ms: 0, total_bytes: 9, downloaded_bytes: 1, progress_percent: -1, message: "" }));
+  beforeEach(async () => {
+    root = await mkdtemp(join(tmpdir(), "mirli-partial-"));
+    await part(".ACE-Step-GGUF.old"); // another program's, from before
   });
-  rt.freeBytes = async () => 1024 ** 4;
-  rt.partialStillMs = 200;
-  try {
+  afterEach(() => rm(root, { recursive: true, force: true, maxRetries: 5 }));
+
+  /** Downloads, crashes once its first folder is there, and finishes. `during` runs as each install begins. */
+  async function crashOnce(during: (install: number) => Promise<void>) {
+    let installs = 0;
+    let bytes = 0;
+    const { rt, crash } = await engine(async (req, res) => {
+      if (req.url === "/v1/ui/models/install") await during(++installs);
+      else if (installs === 1) bytes++;
+      res.end(JSON.stringify({ exit_code: installs === 2 ? 0 : -1, finished_at_ms: 0, total_bytes: 9, downloaded_bytes: 1, progress_percent: -1, message: "" }));
+    });
+    rt.freeBytes = async () => 1024 ** 4;
+    rt.partialStillMs = 50;
     const download = rt.installPackage("turbo", root, "cpu");
-    await vi.waitFor(() => expect((rt as unknown as { partial: Map<string, Set<string>> }).partial.get("turbo")?.size).toBe(2));
+    await vi.waitFor(() => expect(bytes).toBe(2), { timeout: 3000 });
     crash(0);
     await expect(download).resolves.toBe(true);
-    await vi.waitFor(async () => expect(await readdir(root)).not.toContain(".ACE-Step-GGUF.ours1"));
-    // The second try's folder is the engine's own to clear.
-    expect((await readdir(root)).sort()).toEqual([".ACE-Step-GGUF.1", ".ACE-Step-GGUF.2", ".ACE-Step-GGUF.ours2"]);
-  } finally {
-    clearInterval(live);
-    await rm(root, { recursive: true, force: true, maxRetries: 5 });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    return (await readdir(root)).sort();
   }
+
+  it("are removed when they are its own", async () => {
+    const left = await crashOnce((n) => part(`.ACE-Step-GGUF.ours${n}`));
+    expect(left).toEqual([".ACE-Step-GGUF.old", ".ACE-Step-GGUF.ours2"]); // ours2 is the new engine's to clear
+  });
+
+  it("all stay when another program began a download at the same time, even one that stalled", async () => {
+    const left = await crashOnce(async (n) => {
+      if (n === 1) await part(".ACE-Step-GGUF.theirs");
+      await part(`.ACE-Step-GGUF.ours${n}`);
+    });
+    expect(left).toEqual([".ACE-Step-GGUF.old", ".ACE-Step-GGUF.ours1", ".ACE-Step-GGUF.ours2", ".ACE-Step-GGUF.theirs"]);
+  });
 });
 
 it("two requests after a crash start one process", async () => {

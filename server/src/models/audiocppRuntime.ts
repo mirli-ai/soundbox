@@ -250,7 +250,7 @@ export class AudioCppRuntime {
   /** Downloads it is working on. They only keep it from being stopped as idle:
    *  one goes on in the process that replaces it. */
   private installing = 0;
-  /** The partial folders that appeared for each download not seen to finish.
+  /** The partial folders known to belong to each download not seen to finish.
    *  A process that is killed leaves its own behind. */
   private partial = new Map<string, Set<string>>();
   /** How long a partial folder must hold still before it is removed. Replaced
@@ -363,8 +363,8 @@ export class AudioCppRuntime {
    *
    * Not through audio.cpp's `clean-partial`, which removes every partial folder
    * of a model. Another audio.cpp can share the models folder and be
-   * downloading to one of them. Only folders that appeared for our downloads
-   * go, and with our process dead, one that still changes is somebody else's.
+   * downloading to one of them. Only folders known to be ours go, and not
+   * while they change: then the killed process is not gone yet.
    */
   private async removePartial(): Promise<void> {
     const left = [...this.partial].flatMap(([id, paths]) => [...paths].map((path) => ({ id, path })));
@@ -646,10 +646,12 @@ export class AudioCppRuntime {
       }
       if (status === null) throw new ModelError("audio.cpp stopped reporting install status");
 
-      // Its folder exists once bytes arrive; later ones are not this download's.
-      if (!folderSeen) {
-        for (const path of await partialFolders(modelsRoot)) if (!before.has(path)) ours.add(path);
-        folderSeen = status.downloaded_bytes > 0;
+      // Once bytes arrive its folder exists, so a single new one is this
+      // download's. With two, one may be another program's: claim neither.
+      if (!folderSeen && status.downloaded_bytes > 0) {
+        const added = [...(await partialFolders(modelsRoot))].filter((path) => !before.has(path));
+        if (added.length === 1) ours.add(added[0]!);
+        folderSeen = true;
       }
 
       // audio.cpp does the transfer here, so the size is only known once it
