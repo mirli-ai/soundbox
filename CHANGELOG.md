@@ -66,6 +66,7 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- When the prompt assistant can't be reached, takes too long, refuses the request or returns an error, the message says so instead of blaming Hugging Face.
 - Access checks are applied consistently to every route.
 - When Windows Smart App Control blocks the audio.cpp runtime, Mirli says so instead of showing "spawn UNKNOWN" or "The download stopped receiving data". The runtime still needs a signed build to run on those PCs.
 - An engine or model that isn't installed is no longer reported as a download that stopped.

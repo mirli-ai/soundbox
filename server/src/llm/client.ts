@@ -84,6 +84,9 @@ async function postChatCompletion(
   if (thinkingDisabled(opts)) body.reasoning_effort = "none";
 
   let resp: Response;
+  // Read inside the timeout too: a server can send headers and then hang.
+  let errorText = "";
+  let data: { choices?: RawChoice[] } | null = null;
   const started = Date.now();
   // URL, model and outcome only. Never the key, and never the messages: they
   // are the user's prompts.
@@ -98,7 +101,12 @@ async function postChatCompletion(
       body: JSON.stringify(body),
       signal: controller.signal,
     });
+    if (resp.ok) data = (await resp.json()) as { choices?: RawChoice[] } | null;
+    else errorText = await resp.text();
   } catch (exc) {
+    if (exc instanceof SyntaxError) {
+      throw new ModelError("Prompt-assistant endpoint returned an unexpected response shape.");
+    }
     const aborted = exc instanceof Error && exc.name === "AbortError";
     log.debug(`POST ${url} failed after ${Date.now() - started}ms: ${aborted ? "timeout" : String(exc)}`);
     throw new ModelError(
@@ -112,16 +120,14 @@ async function postChatCompletion(
 
   log.debug(`POST ${url} -> HTTP ${resp.status} in ${Date.now() - started}ms`);
   if (!resp.ok) {
-    const text = await resp.text().catch(() => "");
     throw new ModelError(
       `Prompt-assistant endpoint ${url} returned HTTP ${resp.status}` +
-        `${text ? `: ${text.slice(0, 500)}` : ""}` +
+        `${errorText ? `: ${errorText.slice(0, 500)}` : ""}` +
         (resp.status === 404 ? `\n\n${NOT_FOUND_HINT}` : ""),
     );
   }
 
-  const data = (await resp.json()) as { choices?: RawChoice[] };
-  return data.choices?.[0];
+  return data?.choices?.[0];
 }
 
 export async function chatCompletion(
