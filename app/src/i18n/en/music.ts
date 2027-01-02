@@ -97,7 +97,7 @@ export default {
       hardware: {
         question: "What hardware do I need?",
         answer:
-          "Stable Audio 3.0 Small Music needs about 2.4 GB of video memory and ACE-Step 1.5 Turbo about 3.9 GB. The XL models need about 14 GB. Every model also runs on the processor, more slowly.",
+          "Stable Audio 3.0 Small Music needs about 2.4 GB of video memory and ACE-Step 1.5 Turbo about 7.1 GB. The XL models need about 14 GB. Every model also runs on the processor, more slowly.",
       },
     },
   },
