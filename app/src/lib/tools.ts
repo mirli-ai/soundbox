@@ -14,6 +14,7 @@ import chatImage from "@/assets/tools/chat.webp";
 import cloneVoiceImage from "@/assets/tools/clone-voice.webp";
 import consoleImage from "@/assets/tools/console.webp";
 import convertVocalsImage from "@/assets/tools/convert-vocals.webp";
+import dubbingImage from "@/assets/tools/dubbing.webp";
 import musicImage from "@/assets/tools/music.webp";
 import musicBuilderImage from "@/assets/tools/music-builder.webp";
 import scriptBuilderImage from "@/assets/tools/script-builder.webp";
@@ -81,6 +82,13 @@ export const TOOLS: Tool[] = [
     to: "/audiobooks",
     image: audiobooksImage,
     keywords: "book narrate chapters listen",
+  },
+  {
+    id: "dubbing",
+    to: "/dubs",
+    image: dubbingImage,
+    beta: true,
+    keywords: "dub translate translation language spanish subtitles movie film",
   },
   ...(SING_ENABLED
     ? ([

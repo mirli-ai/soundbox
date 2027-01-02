@@ -44,6 +44,7 @@ import * as studioScript from "../../../docs/STUDIO-SCRIPT.md?doc";
 import * as studioStems from "../../../docs/STUDIO-STEMS.md?doc";
 import * as studioEffects from "../../../docs/STUDIO-EFFECTS.md?doc";
 import * as audiobooks from "../../../docs/AUDIOBOOKS.md?doc"; // [audiobooks:soundscape]
+import * as dubbing from "../../../docs/DUBBING.md?doc";
 import * as library from "../../../docs/LIBRARY.md?doc";
 import * as libraryEditing from "../../../docs/LIBRARY-EDITING.md?doc";
 import * as exportPresets from "../../../docs/EXPORT-PRESETS.md?doc";
@@ -65,6 +66,7 @@ import * as apiStories from "../../../docs/API-STORIES.md?doc";
 import * as apiSegments from "../../../docs/API-SEGMENTS.md?doc";
 import * as apiTracks from "../../../docs/API-TRACKS.md?doc";
 import * as apiAudiobooks from "../../../docs/API-AUDIOBOOKS.md?doc";
+import * as apiDubbing from "../../../docs/API-DUBBING.md?doc";
 import * as apiModels from "../../../docs/API-MODELS.md?doc";
 import * as apiAudiocpp from "../../../docs/API-AUDIOCPP.md?doc";
 import * as apiArtwork from "../../../docs/API-ARTWORK.md?doc";
@@ -479,6 +481,14 @@ export const DOC_PAGES: DocPage[] = [
     ...audiobooks,
   },
   {
+    slug: "dubbing",
+    label: "Dub a video",
+    section: "Video",
+    kind: "how-to",
+    blurb: "Turn a short video into 28 languages in the speaker's own voice, and correct any line.",
+    ...dubbing,
+  },
+  {
     slug: "library",
     label: "Library",
     section: "Your library",
@@ -862,6 +872,15 @@ export const DOC_PAGES: DocPage[] = [
     ...apiAudiobooks,
   },
   {
+    slug: "api-dubbing",
+    label: "Dubbing",
+    section: "HTTP API",
+    parent: "api",
+    kind: "reference",
+    blurb: "Videos to dub, their lines and languages, and the jobs that transcribe, translate and speak them.",
+    ...apiDubbing,
+  },
+  {
     slug: "api-models",
     label: "Models",
     section: "HTTP API",
@@ -1122,6 +1141,7 @@ export const AUDIENCES: { id: Audience; label: string; sections: string[] }[] = 
       "Voice Lab",
       "The studio",
       "Audiobooks",
+      "Video",
       "Your library",
       "Models",
       "Help",

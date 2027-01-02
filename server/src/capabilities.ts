@@ -197,6 +197,10 @@ export const GUARDED_ROUTES: Record<string, CapabilityKey> = {
   // A live call runs on the live voice worker on this machine (live/voice).
   "POST /api/calls": "local_models",
   "POST /api/calls/setup": "downloads",
+  // Dubbing runs its models on this machine only.
+  "POST /api/dubs/:id/prepare": "local_models",
+  "POST /api/dubs/:id/translate": "local_models",
+  "POST /api/dubs/:id/speak": "local_models",
   "POST /api/mcp/skills/install": "skills_install",
   "POST /api/sounds/:sound_id/reveal": "reveal",
   "POST /api/sound-exports/:id/reveal": "reveal",
@@ -212,6 +216,22 @@ export const GUARDED_ROUTES: Record<string, CapabilityKey> = {
  * static files (served when the server hosts the app) are open too.
  */
 export const UNGUARDED_ROUTES: readonly string[] = [
+  // Dubs are files the user sent, kept in the data directory.
+  "GET /api/dubs/setup",
+  "GET /api/dubs",
+  "POST /api/dubs",
+  "GET /api/dubs/:id",
+  "PATCH /api/dubs/:id",
+  "DELETE /api/dubs/:id",
+  "PUT /api/dubs/:id/video",
+  "GET /api/dubs/:id/video",
+  "PUT /api/dubs/:id/audio",
+  "GET /api/dubs/:id/audio",
+  "GET /api/dubs/:id/languages/:code/mix",
+  "GET /api/dubs/:id/languages/:code/subtitles",
+  "PATCH /api/dubs/:id/lines/:line_id",
+  "PATCH /api/dubs/:id/languages/:code/lines/:line_id",
+  "GET /api/dubs/:id/languages/:code/lines/:line_id/audio",
   // Audiobooks, Listen and the pronunciation dictionary: books, takes,
   // exports and published files all live in the data directory. Web import
   // fetches only public addresses unless MIRLI_IMPORT_PRIVATE_HOSTS allows one.

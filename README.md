@@ -89,10 +89,10 @@ The [catalog](docs/AUDIOCPP-CATALOG.md) has 63 more. Most are marked unverified 
 
 ## Docs
 
-[Get started](docs/GET-STARTED.md) · [Write prompts](docs/GENERATING.md) · [Studio](docs/STUDIO.md) · [Audiobooks](docs/AUDIOBOOKS.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Contributing](CONTRIBUTING.md)
+[Get started](docs/GET-STARTED.md) · [Write prompts](docs/GENERATING.md) · [Studio](docs/STUDIO.md) · [Audiobooks](docs/AUDIOBOOKS.md) · [Dubbing](docs/DUBBING.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Contributing](CONTRIBUTING.md)
 
 ## Licence
 
-Mirli is [MIT](LICENSE). The models are not ([details](MODEL-WEIGHTS.md)), and the licence of the model that made a sound decides what you can do with it. Clone only voices you have permission to use.
+Mirli is [MIT](LICENSE), apart from [third-party code](THIRD-PARTY.md). The models are not ([details](MODEL-WEIGHTS.md)), and the licence of the model that made a sound decides what you can do with it. Clone only voices you have permission to use.
 
 Mirli used to be called Soundbox, and the repository keeps that name. The Mirli name and logo are [trademarks](TRADEMARK.md).

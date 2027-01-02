@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { IMAGE_MODELS } from "../src/image/catalog.js";
 import { CATALOG_EXTRA, MODELS, rglobMatcher } from "../src/models/audiocpp.js";
 import { HUB_ORIGIN } from "../src/models/hub.js";
-import { LLM_MODELS } from "../src/models/llmCatalog.js";
+import { LLM_MODELS, TRANSLATION_MODEL } from "../src/models/llmCatalog.js";
 
 interface TreeEntry {
   type: string;
@@ -31,7 +31,7 @@ const want = (repo: string, patterns: string[]) => {
   globs.set(repo, set);
 };
 for (const m of [...MODELS, ...CATALOG_EXTRA]) want(m.hf_repo, m.weights_glob);
-for (const m of LLM_MODELS) want(m.hf_repo, [m.filename]);
+for (const m of [...LLM_MODELS, TRANSLATION_MODEL]) want(m.hf_repo, [m.filename]);
 for (const m of IMAGE_MODELS) want(m.hf_repo, m.files.map((f) => f.path));
 
 async function json(url: string): Promise<{ body: unknown; next: string | null }> {

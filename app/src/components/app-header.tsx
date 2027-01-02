@@ -37,6 +37,7 @@ export const TITLES: Record<string, PageKey> = {
   "/library/batch": "batch",
   "/studio": "studio",
   "/tools": "tools",
+  "/dubs": "dubs",
   "/calls": "calls",
   "/calls/new": "newCharacter",
   "/voice/lab": "voiceLab",
@@ -111,6 +112,7 @@ export function Breadcrumb({ className, home }: { className?: string; home?: str
   // Comfy's open app keeps "All apps" (routes/tools.tsx sets the state).
   // Calls has no sidebar entry, so it belongs to Tools however you got there.
   const inCalls = /^\/calls(\/|$)/.test(pathname);
+  const inDub = pathname.startsWith("/dubs/");
   const fromTools = inCalls || (state as { fromTools?: boolean } | null)?.fromTools === true;
   // The header sits beside <Routes>, not inside the matched Route, so
   // useParams() can't see :id here — read it off the pathname directly.
@@ -172,9 +174,15 @@ export function Breadcrumb({ className, home }: { className?: string; home?: str
               <span aria-hidden="true">/</span>
             </>
           )}
-          <span className="text-foreground font-medium">
-            {TITLES[pathname] ? t.pages[TITLES[pathname]] : inCalls ? t.pages.calls : "Mirli"}
-          </span>
+          {inDub ? (
+            <Link to="/dubs" className="hover:text-foreground">
+              {t.pages.dubs}
+            </Link>
+          ) : (
+            <span className="text-foreground font-medium">
+              {TITLES[pathname] ? t.pages[TITLES[pathname]] : inCalls ? t.pages.calls : "Mirli"}
+            </span>
+          )}
         </>
       )}
     </nav>

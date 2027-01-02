@@ -17,6 +17,7 @@ type LlamaServerProcess = ChildProcessByStdio<null, Readable, Readable>;
 
 const HEALTH_TIMEOUT_MS = 60_000;
 const HEALTH_POLL_MS = 250;
+const INTERRUPTED = "The model was stopped while it was starting.";
 
 async function freePort(): Promise<number> {
   return await new Promise((resolve, reject) => {
@@ -40,7 +41,14 @@ interface RunningServer {
 export class LlmRuntime {
   private running: RunningServer | null = null;
   private starting: Promise<RunningServer> | null = null;
+  /** The process being started, so stopping does not leave it behind. */
+  private startingProc: LlamaServerProcess | null = null;
+  /** Counts stops: a start that one interrupted must not retry. */
+  private stops = 0;
   private lastUsed = Date.now();
+
+  /** `spawnImpl` is swapped by the tests. */
+  constructor(private readonly spawnImpl: typeof spawn = spawn) {}
 
   /** Start the process if needed (or reuse it if `modelPath` matches what's
    *  already running), and return its base URL once `/health` answers. */
@@ -50,7 +58,10 @@ export class LlmRuntime {
       return { baseUrl: this.running.baseUrl };
     }
     if (this.running && this.running.modelPath !== modelPath) {
+      const stops = this.stops;
       await this.stop();
+      // Somebody else stopped it too, such as a shutdown: start nothing new.
+      if (this.stops !== stops + 1) throw new ModelError(INTERRUPTED);
     }
     if (this.starting) {
       const r = await this.starting;
@@ -73,7 +84,9 @@ export class LlmRuntime {
     modelPath: string,
     gpuMode: "auto" | "cpu",
   ): Promise<RunningServer> {
+    const stops = this.stops;
     const port = await freePort();
+    if (this.stops !== stops) throw new ModelError(INTERRUPTED);
     const baseUrl = `http://127.0.0.1:${port}`;
     const args = [
       "-m",
@@ -90,7 +103,8 @@ export class LlmRuntime {
     ];
     args.push("-ngl", gpuMode === "cpu" ? "0" : "99");
 
-    const proc = spawn(binaryPath, args, { windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
+    const proc = this.spawnImpl(binaryPath, args, { windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
+    this.startingProc = proc;
     const stderrTail: string[] = [];
     const onOutput = (chunk: Buffer) => {
       const lines = chunk.toString("utf-8").split(/\r?\n/).filter(Boolean);
@@ -110,12 +124,15 @@ export class LlmRuntime {
       await this.waitForHealth(baseUrl, proc, () => exited, stderrTail);
     } catch (exc) {
       proc.kill();
+      if (this.stops !== stops) throw new ModelError(INTERRUPTED);
       // A CPU-only asset that was still handed -ngl 99, or a GPU driver that
       // can't actually serve the layers, both fail the same way — one retry
       // fully on CPU is cheap and turns a hard failure into "slower than
       // expected" instead of "enhance is broken on this machine".
       if (gpuMode === "auto") return await this.start(binaryPath, modelPath, "cpu");
       throw exc;
+    } finally {
+      if (this.startingProc === proc) this.startingProc = null;
     }
 
     return { proc, baseUrl, modelPath, stderrTail };
@@ -168,6 +185,8 @@ export class LlmRuntime {
   }
 
   async stop(): Promise<void> {
+    this.stops += 1;
+    this.startingProc?.kill();
     const r = this.running;
     this.running = null;
     if (!r) return;

@@ -25,7 +25,7 @@ import {
   pinnedFiles,
   weightPins,
 } from "../src/models/hub.js";
-import { downloadWeights as downloadLlm, LLM_MODELS, type LlmModelSpec, weightsPath } from "../src/models/llmCatalog.js";
+import { downloadWeights as downloadLlm, LLM_MODELS, TRANSLATION_MODEL, type LlmModelSpec, weightsPath } from "../src/models/llmCatalog.js";
 
 const TOKEN = "hf_test_token";
 const REPO = "acme/tiny-GGUF";
@@ -479,7 +479,7 @@ describe("weight_pins.json", () => {
     const gated = "stabilityai/stable-diffusion-3.5-medium";
     expect(pinnedFiles(gated)).toBeNull();
     const exact = [
-      ...LLM_MODELS.map((m) => ({ repo: m.hf_repo, path: m.filename, size: m.size_bytes })),
+      ...[...LLM_MODELS, TRANSLATION_MODEL].map((m) => ({ repo: m.hf_repo, path: m.filename, size: m.size_bytes })),
       ...IMAGE_MODELS.flatMap((m) => m.files.map((f) => ({ repo: m.hf_repo, path: f.path, size: f.size_bytes }))),
     ];
     for (const { repo, path, size } of exact.filter((e) => e.repo !== gated)) {

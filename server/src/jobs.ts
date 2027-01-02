@@ -52,7 +52,7 @@ const DURATION_HISTORY = 8;
 const MAX_QUEUED_GENERATIONS = 10;
 
 /** Job kinds that run on the generation worker and count toward the cap. */
-const GENERATION_KINDS = new Set(["generate", "speak", "convert", "separate", "transcribe", "sing", "design"]);
+const GENERATION_KINDS = new Set(["generate", "speak", "convert", "separate", "transcribe", "sing", "design", "dub"]);
 
 /** Of the batches, only a split runs a model. */
 const usesModel = (kind: string, request: Record<string, unknown>): boolean =>

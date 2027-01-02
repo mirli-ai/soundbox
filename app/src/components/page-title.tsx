@@ -25,7 +25,7 @@ export function PageTitle() {
   if (section === "studio" && more) {
     return <Title name={id === "script" ? pages.scriptBuilder : id === "music" ? pages.musicBuilder : pages.studio} />;
   }
-  return <Title name={TITLES[pathname] ? pages[TITLES[pathname]] : section === "calls" ? pages.calls : "Mirli"} />;
+  return <Title name={TITLES[pathname] ? pages[TITLES[pathname]] : section === "calls" ? pages.calls : section === "dubs" ? pages.dubs : "Mirli"} />;
 }
 
 const usePages = () => useText(shellText).pages;

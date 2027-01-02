@@ -252,11 +252,13 @@ export interface ModelSpec {
    *            (`--audio` + `--voice-ref`), convert()
    *    "asr" — existing speech → its words (`--audio`, `--text-out`),
    *            transcribe()
+   *    "align" — existing speech + its words → when each is said
+   *            (`--audio` + `--text`, `--words-out`), align()
    *
    *  The gen/tts split matters beyond the flag name: a gen model reads --text
    *  as "what the sound is like" and needs a duration, while a tts model reads
    *  it as "the words", and its length falls out of the script. */
-  task: "gen" | "sep" | "tts" | "vc" | "asr";
+  task: "gen" | "sep" | "tts" | "vc" | "asr" | "align";
   /**
    * The literal `--task` value to send the binary, when it differs from
    * `task` above. `task` picks the Model *method* (speak() vs convert()) and
@@ -375,7 +377,7 @@ interface RawEntry {
   supports?: Partial<ModelSupports>;
   max_cfg?: number | null;
   gated?: boolean;
-  task?: "gen" | "sep" | "tts" | "vc" | "asr";
+  task?: "gen" | "sep" | "tts" | "vc" | "asr" | "align";
   cli_task?: string;
   voice_ids?: string[];
   requires_voice_reference?: boolean;
@@ -1929,7 +1931,7 @@ export class AudioCppModel {
     options: GenerateOptions = {},
   ): Promise<Awaited<ReturnType<typeof readWav>>> {
     if (this.spec.task !== "gen") {
-      const method = { sep: "separate()", tts: "speak()", vc: "convert()", asr: "transcribe()" }[this.spec.task];
+      const method = { sep: "separate()", tts: "speak()", vc: "convert()", asr: "transcribe()", align: "align()" }[this.spec.task];
       throw new ModelError(
         `${this.spec.name} is a --task ${this.spec.task} model; use ${method}, not generate().`,
       );
@@ -2443,7 +2445,7 @@ export class AudioCppModel {
     options: { progress?: ProgressFn } = {},
   ): Promise<{ stemName: string; audio: Awaited<ReturnType<typeof readWav>> }[]> {
     if (this.spec.task !== "sep") {
-      const method = { gen: "generate()", tts: "speak()", vc: "convert()", asr: "transcribe()" }[this.spec.task];
+      const method = { gen: "generate()", tts: "speak()", vc: "convert()", asr: "transcribe()", align: "align()" }[this.spec.task];
       throw new ModelError(
         `${this.spec.name} is a --task ${this.spec.task} model; use ${method}, not separate().`,
       );
@@ -2551,7 +2553,7 @@ export class AudioCppModel {
     options: { language?: string | null; progress?: ProgressFn } = {},
   ): Promise<Transcript> {
     if (this.spec.task !== "asr") {
-      const method = { gen: "generate()", sep: "separate()", tts: "speak()", vc: "convert()" }[this.spec.task];
+      const method = { gen: "generate()", sep: "separate()", tts: "speak()", vc: "convert()", align: "align()" }[this.spec.task];
       throw new ModelError(
         `${this.spec.name} is a --task ${this.spec.task} model; use ${method}, not transcribe().`,
       );
@@ -2561,7 +2563,7 @@ export class AudioCppModel {
     const { progress } = options;
     // The hint ends up on the audiocpp_cli command line, so what goes there is
     // a constant from ASR_LANGUAGES, never the caller's own string.
-    const language = asrLanguage(options.language);
+    const language = asrLanguageName(asrLanguage(options.language));
 
     const body: Record<string, unknown> = { task: "asr", audio: wavPath };
     if (language) body["language"] = language;
@@ -2605,6 +2607,49 @@ ${tail}`);
         // Optional detail; the text is the answer.
       }
       return transcriptFrom(text, null, segments);
+    } finally {
+      await rm(tmp, { recursive: true, force: true }).catch(() => {});
+    }
+  }
+
+  /**
+   * When each word of `text` is spoken in the clip, in seconds.
+   *
+   * Always the CLI, one run per clip: this is called once per video, so there
+   * is nothing to gain from keeping the model loaded.
+   */
+  async align(
+    wavPath: string,
+    text: string,
+    language: string,
+    progress?: ProgressFn,
+  ): Promise<{ word: string; start_s: number; end_s: number }[]> {
+    if (this.spec.task !== "align") {
+      throw new ModelError(`${this.spec.name} is a --task ${this.spec.task} model; align() needs a --task align model.`);
+    }
+    const weights = await this.weightsFile();
+    if (weights === null) throw new ModelError(`${this.spec.name} isn't downloaded yet.`);
+    const binary = await findBinary();
+    if (binary === null) throw new ModelError("audio.cpp isn't installed.");
+    const { sampleRate } = await readWav(wavPath);
+    const tmp = await mkdtemp(join(tmpdir(), "soundbox-audiocpp-align-"));
+    try {
+      const out = join(tmp, "words.json");
+      const cmd = [
+        binary,
+        "--task", "align",
+        "--family", this.spec.family,
+        "--model", weights,
+        "--backend", backend(),
+        "--audio", wavPath,
+        "--text", text,
+        "--language", language,
+        "--words-out", out,
+      ];
+      const tail = await runChild(binary, programArgs(binary, cmd), progress);
+      const words = alignedWords(await readFile(out, "utf8").catch(() => ""), sampleRate);
+      if (!words.length) throw new ModelError(`audio.cpp finished but timed no words.\n\n${tail}`);
+      return words;
     } finally {
       await rm(tmp, { recursive: true, force: true }).catch(() => {});
     }
@@ -2848,6 +2893,24 @@ export function fromPcm16(pcm: Buffer, channels: number): Audio {
   return out;
 }
 
+/** The words in an aligner's output file, with sample positions turned into
+ *  seconds. Anything that is not a timed word is skipped. Exported for tests. */
+export function alignedWords(raw: string, sampleRate: number): { word: string; start_s: number; end_s: number }[] {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return [];
+  }
+  const list = Array.isArray(parsed) ? parsed : ((parsed as { words?: unknown } | null)?.words ?? []);
+  if (!Array.isArray(list)) return [];
+  return (list as Record<string, unknown>[]).flatMap((w) =>
+    typeof w?.word === "string" && typeof w.start_sample === "number" && typeof w.end_sample === "number"
+      ? [{ word: w.word, start_s: w.start_sample / sampleRate, end_s: w.end_sample / sampleRate }]
+      : [],
+  );
+}
+
 /** What transcribe() answers: the words, and the language if the model said. */
 export interface Transcript {
   text: string;
@@ -2932,4 +2995,14 @@ export function asrLanguage(hint: string | null | undefined): string | null {
     throw new ModelError(`"${hint}" is not a supported transcription language.`);
   }
   return ASR_LANGUAGES[key]!;
+}
+
+/**
+ * What to call that language when asking Qwen3-ASR for it. audio.cpp pastes
+ * the value into the prompt as it is, and the model was trained on "English",
+ * not "en". Exported for tests.
+ */
+export function asrLanguageName(code: string | null): string | null {
+  const name = Object.keys(ASR_LANGUAGES).find((key) => key !== code && ASR_LANGUAGES[key] === code);
+  return name ? name[0]!.toUpperCase() + name.slice(1) : null;
 }

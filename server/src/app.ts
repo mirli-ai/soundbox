@@ -75,6 +75,7 @@ import { registerSoundExport } from "./routes/sound-export.js";
 import { registerBatch } from "./routes/batch.js";
 import { registerVariationSets } from "./routes/variation-sets.js";
 import { registerCalls } from "./routes/calls.js";
+import { registerDubs } from "./routes/dubs.js";
 import { envVar } from "./env.js";
 import { MirliService } from "./service.js";
 import { WyomingServer } from "./wyoming/server.js";
@@ -316,6 +317,7 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
   }
   // Live voice calls. MIRLI_CALLS=0 turns off the Call API (and the call secret it writes).
   if (envVar("MIRLI_CALLS") !== "0") registerCalls(app, svc);
+  registerDubs(app, svc);
   registerSessions(app, svc);
   registerHistory(app, svc);
   registerStories(app, svc);

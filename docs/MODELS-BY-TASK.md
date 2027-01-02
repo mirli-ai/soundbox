@@ -74,7 +74,7 @@ These models make an existing recording sound like another voice.
 |---|---|---|---|
 | HTDemucs 6-stem separation | 1000 MB | Non-commercial | Yes |
 | HTDemucs stem separation | 1000 MB | Non-commercial | No |
-| Mel-Band RoFormer stem separation | 1.6 GB | Conditional | No |
+| Mel-Band RoFormer stem separation | 1.6 GB | Conditional | Yes |
 | BS-RoFormer stem separation | 2.9 GB | Non-commercial | No |
 
 ## Transcription
@@ -82,7 +82,9 @@ These models make an existing recording sound like another voice.
 | Model | Video memory | Licence | Tested |
 |---|---|---|---|
 | Qwen3-ASR 0.6B transcription | 2.8 GB | Commercial OK | Yes |
+| Qwen3 Forced Aligner 0.6B | 2.0 GB | Commercial OK | Yes |
 
-Mirli uses it to fill in the transcript of a voice clip in the **Voice Lab**.
+Mirli uses it to fill in the transcript of a voice clip in the **Voice Lab**, and
+to [dub a video](./DUBBING.md). The aligner only times words for dubbing.
 
 The catalogue has more speech models than these tables show. The **Models** page lists all of them.

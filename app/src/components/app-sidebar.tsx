@@ -166,14 +166,14 @@ const NAV_SAMPLES: NavItem[] = [
   },
   // Every tool on one page (routes/tools.tsx). Between the verb and the
   // shelf: it is the long way to the same making that Create is the short way to.
-  // Calls has no entry of its own, so its pages light this one.
+  // Calls and Video Dubbing have no entry of their own, so their pages light this one.
   {
     to: "/tools",
     label: "tools",
     icon: LayoutGridIcon,
     end: true,
     hue: "studio",
-    match: /^\/(tools|calls)(\/|$)/,
+    match: /^\/(tools|calls|dubs)(\/|$)/,
   },
   { to: "/library", label: "library", icon: LibraryIcon, end: true, match: /^\/library(\/(sets|batch)(\/|$)|\/?$)/, hue: "sfx" },
 ];
