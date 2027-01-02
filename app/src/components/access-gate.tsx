@@ -20,6 +20,9 @@ import { AudioLinesIcon, Loader2Icon } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useText } from "@/i18n/app";
+import { rich } from "@/i18n/format";
+import { shellText } from "@/i18n/en/app/shell";
 import { api, AUTH_REQUIRED_EVENT, errorMessage } from "@/lib/api";
 
 const AUTH_STATUS_KEY = ["auth-status"] as const;
@@ -62,6 +65,7 @@ export function AccessGate({ children }: { children: ReactNode }) {
 }
 
 function SignInScreen({ onSignedIn }: { onSignedIn: () => void }) {
+  const t = useText(shellText);
   const [token, setToken] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -95,18 +99,16 @@ function SignInScreen({ onSignedIn }: { onSignedIn: () => void }) {
           </div>
           <div>
             <h1 id="access-gate-title" className="text-lg font-semibold">
-              Sign in to Mirli
+              {t.signIn.title}
             </h1>
             <p className="text-muted-foreground text-sm">{window.location.host}</p>
           </div>
         </div>
         <p className="text-muted-foreground text-sm">
-          This Mirli asks for its access token. It is the value of{" "}
-          <code className="font-mono text-xs">MIRLI_API_TOKEN</code> on the machine running the
-          server. This browser stays signed in for 30 days.
+          {rich(t.signIn.hint, { code: (c) => <code className="font-mono text-xs">{c}</code> })}
         </p>
         <div className="space-y-1.5">
-          <Label htmlFor="access-token">Access token</Label>
+          <Label htmlFor="access-token">{t.signIn.token}</Label>
           <Input
             id="access-token"
             type="password"
@@ -123,7 +125,7 @@ function SignInScreen({ onSignedIn }: { onSignedIn: () => void }) {
         </div>
         <Button type="submit" className="w-full" disabled={!token.trim() || busy}>
           {busy && <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />}
-          Sign in
+          {t.signIn.submit}
         </Button>
       </form>
     </div>

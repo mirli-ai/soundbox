@@ -18,6 +18,8 @@
  * and neither should have to hand that over to get a scrub bar.
  */
 
+import { useText } from "@/i18n/app";
+import { soundText } from "@/i18n/en/app/sound";
 import { cn } from "@/lib/utils";
 
 export function PeakScrubber({
@@ -26,7 +28,7 @@ export function PeakScrubber({
   currentTime,
   onSeek,
   className,
-  label = "Seek",
+  label,
 }: {
   /** The sound's precomputed peaks, 0..1. An empty array still renders a
    *  clickable strip — seeking must not depend on having a picture. */
@@ -38,6 +40,7 @@ export function PeakScrubber({
   className?: string;
   label?: string;
 }) {
+  const t = useText(soundText);
   const fraction =
     durationS > 0 ? Math.min(1, Math.max(0, currentTime / durationS)) : 0;
 
@@ -53,7 +56,7 @@ export function PeakScrubber({
   return (
     <div
       role="slider"
-      aria-label={label}
+      aria-label={label ?? t.seek}
       aria-valuemin={0}
       aria-valuemax={Math.round(durationS)}
       aria-valuenow={Math.round(currentTime)}

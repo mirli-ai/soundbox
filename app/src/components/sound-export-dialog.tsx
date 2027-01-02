@@ -10,6 +10,10 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import { count, getText, useText } from "@/i18n/app";
+import { exportText } from "@/i18n/en/app/export";
+import { sharedText } from "@/i18n/en/app/shared";
+import { fmt } from "@/i18n/format";
 import { RichPicker } from "@/components/rich-picker";
 import { Button } from "@/components/ui/button";
 import {
@@ -51,17 +55,15 @@ const RATES: Option<PresetSettings["sample_rate"]>[] = [
   { value: 44100, label: "44.1 kHz" },
   { value: 48000, label: "48 kHz" },
 ];
-const DEPTHS: Option<PresetSettings["bit_depth"]>[] = [
-  { value: 16, label: "16-bit" },
-  { value: 24, label: "24-bit" },
-];
-const CHANNELS: Option<PresetSettings["channels"]>[] = [
-  { value: "source", label: "Original channels" },
-  { value: "mono", label: "Mono" },
-  { value: "stereo", label: "Stereo" },
-];
-const CASES: Option<NameCase>[] = [
-  { value: "keep", label: "As named" },
+const depths = (): Option<PresetSettings["bit_depth"]>[] =>
+  ([16, 24] as const).map((bits) => ({ value: bits, label: fmt(getText(exportText).dialog.bits, { bits }) }));
+const channelOptions = (): Option<PresetSettings["channels"]>[] =>
+  (["source", "mono", "stereo"] as const).map((value) => ({
+    value,
+    label: getText(exportText).dialog.channelOptions[value],
+  }));
+const cases = (): Option<NameCase>[] => [
+  { value: "keep", label: getText(exportText).dialog.asNamed },
   { value: "snake", label: "snake_case" },
   { value: "kebab", label: "kebab-case" },
   { value: "pascal", label: "PascalCase" },
@@ -73,18 +75,19 @@ function summary(p: PresetSettings): string {
   return [
     labelOf(FORMATS, p.format),
     labelOf(RATES, p.sample_rate),
-    ...(p.format === "wav" ? [labelOf(DEPTHS, p.bit_depth)] : []),
-    ...(p.channels === "source" ? [] : [labelOf(CHANNELS, p.channels)]),
+    ...(p.format === "wav" ? [labelOf(depths(), p.bit_depth)] : []),
+    ...(p.channels === "source" ? [] : [labelOf(channelOptions(), p.channels)]),
   ].join(" · ");
 }
 
 /** The server's rules for a naming pattern, checked while typing. */
 function namingProblem(pattern: string): string | null {
+  const t = getText(exportText).dialog;
   const tokens = [...pattern.matchAll(/\{([^{}]*)\}/g)].map((m) => m[1]!);
   const unknown = tokens.find((t) => !["name", "index", "id"].includes(t));
-  if (unknown !== undefined) return `Unknown naming token {${unknown}}`;
-  if (tokens.length === 0) return "The file name needs {name}, {index} or {id}";
-  return /[<>:"/\\|?*]/.test(pattern) ? 'A file name can\'t contain < > : " / \\ | ? or *' : null;
+  if (unknown !== undefined) return fmt(t.unknownToken, { token: `{${unknown}}` });
+  if (tokens.length === 0) return t.tokenNeeded;
+  return /[<>:"/\\|?*]/.test(pattern) ? t.badCharacters : null;
 }
 
 function settingsOf(p: PresetSettings): PresetSettings {
@@ -131,6 +134,8 @@ function OptionPicker<T extends string | number>({
 const presetText = (p: ExportPreset): string => `${p.name} ${summary(p)}`;
 
 export function SoundExportDialog({ sounds, onClose }: { sounds: Sound[]; onClose: () => void }) {
+  const t = useText(exportText).dialog;
+  const shared = useText(sharedText);
   const can = useCan();
   const presets = useExportPresets();
   const save = useSavePreset();
@@ -149,10 +154,10 @@ export function SoundExportDialog({ sounds, onClose }: { sounds: Sound[]; onClos
   const groups = useMemo(() => {
     const all = presets.data ?? [];
     return [
-      { label: "Presets", items: all.filter((p) => p.built_in) },
-      { label: "Yours", items: all.filter((p) => !p.built_in) },
+      { label: t.presets, items: all.filter((p) => p.built_in) },
+      { label: t.yours, items: all.filter((p) => !p.built_in) },
     ].filter((g) => g.items.length > 0);
-  }, [presets.data]);
+  }, [presets.data, t]);
 
   const all = presets.data ?? [];
   const preset = all.find((p) => p.id === presetId) ?? all[0];
@@ -187,7 +192,7 @@ export function SoundExportDialog({ sounds, onClose }: { sounds: Sound[]; onClos
     try {
       const saved = await save.mutateAsync({ id, name: name.trim(), settings: form });
       choose(saved.id);
-      toast.success(`Saved ${saved.name}`);
+      toast.success(fmt(t.saved, { name: saved.name }));
     } catch (e) {
       fail(e);
     }
@@ -224,19 +229,19 @@ export function SoundExportDialog({ sounds, onClose }: { sounds: Sound[]; onClos
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
       <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{done ? "Exported" : "Export"}</DialogTitle>
+          <DialogTitle>{done ? t.exported : t.export}</DialogTitle>
           <DialogDescription className="truncate pr-6">
             {done
               ? done.folder
               : sounds.length === 1
                 ? sounds[0]!.name
-                : `${ids.length} of ${sounds.length} sounds`}
+                : count(t.picked, ids.length, { total: sounds.length })}
           </DialogDescription>
         </DialogHeader>
 
         {done ? (
           <>
-            <ul aria-label="Files" className="border-border max-h-64 overflow-y-auto rounded-md border p-1">
+            <ul aria-label={t.files} className="border-border max-h-64 overflow-y-auto rounded-md border p-1">
               {files.map((f) => (
                 <li key={f.file} className="flex items-center gap-2 px-2 py-1 text-sm">
                   <span className="min-w-0 flex-1 truncate">{f.file}</span>
@@ -250,14 +255,14 @@ export function SoundExportDialog({ sounds, onClose }: { sounds: Sound[]; onClos
                 <Button variant="outline" asChild>
                   <a href={url} download>
                     <DownloadIcon />
-                    {single ? "Download" : "Download ZIP"}
+                    {single ? t.download : t.downloadZip}
                   </a>
                 </Button>
               )}
               {can.reveal && (
-                <Button onClick={() => void soundExportApi.reveal(done.id).catch(() => toast.error("Could not open the folder"))}>
+                <Button onClick={() => void soundExportApi.reveal(done.id).catch(() => toast.error(t.openFolderFailed))}>
                   <FolderOpenIcon />
-                  Open folder
+                  {t.openFolder}
                 </Button>
               )}
             </DialogFooter>
@@ -288,42 +293,42 @@ export function SoundExportDialog({ sounds, onClose }: { sounds: Sound[]; onClos
                 <span className="block min-w-0">
                   <span className="block truncate text-sm font-medium">
                     {p.name}
-                    {edits && <span className="text-muted-foreground font-normal"> · edited</span>}
+                    {edits && <span className="text-muted-foreground font-normal"> · {t.edited}</span>}
                   </span>
                   <span className="text-muted-foreground block truncate text-xs">{summary(form)}</span>
                 </span>
               )}
-              placeholder="Preset"
-              ariaLabel="Preset"
+              placeholder={t.preset}
+              ariaLabel={t.preset}
             />
 
             <div className="grid grid-cols-2 gap-3">
-              <OptionPicker label="Format" options={FORMATS} value={form.format} onChange={(format) => edit({ format })} />
+              <OptionPicker label={t.format} options={FORMATS} value={form.format} onChange={(format) => edit({ format })} />
               <OptionPicker
-                label="Sample rate"
+                label={t.sampleRate}
                 options={form.format === "opus" ? RATES.filter((r) => r.value === 48000) : RATES}
                 value={form.sample_rate}
                 onChange={(sample_rate) => edit({ sample_rate })}
               />
               {form.format === "wav" && (
                 <OptionPicker
-                  label="Bit depth"
-                  options={DEPTHS}
+                  label={t.bitDepth}
+                  options={depths()}
                   value={form.bit_depth}
                   onChange={(bit_depth) => edit({ bit_depth })}
                 />
               )}
               <OptionPicker
-                label="Channels"
-                options={CHANNELS}
+                label={t.channels}
+                options={channelOptions()}
                 value={form.channels}
                 onChange={(channels) => edit({ channels })}
               />
-              <Field label="Peak ceiling (dBTP)">
+              <Field label={t.peakCeiling}>
                 <Input
-                  aria-label="Peak ceiling (dBTP)"
+                  aria-label={t.peakCeiling}
                   inputMode="decimal"
-                  placeholder="Off"
+                  placeholder={t.off}
                   value={peakText ?? (form.peak_db === null ? "" : String(form.peak_db))}
                   onChange={(e) => setPeakText(e.target.value)}
                   onBlur={() => {
@@ -337,14 +342,14 @@ export function SoundExportDialog({ sounds, onClose }: { sounds: Sound[]; onClos
                 />
               </Field>
               <OptionPicker
-                label="Name style"
-                options={CASES}
+                label={t.nameStyle}
+                options={cases()}
                 value={form.name_case}
                 onChange={(name_case) => edit({ name_case })}
               />
-              <Field label="File name: {name} {index} {id}">
+              <Field label={t.fileName}>
                 <Input
-                  aria-label="File name pattern"
+                  aria-label={t.fileNamePattern}
                   value={form.naming}
                   maxLength={100}
                   onChange={(e) => edit({ naming: e.target.value })}
@@ -362,23 +367,23 @@ export function SoundExportDialog({ sounds, onClose }: { sounds: Sound[]; onClos
               >
                 <Input
                   autoFocus
-                  aria-label="Preset name"
-                  placeholder="Preset name"
+                  aria-label={t.presetName}
+                  placeholder={t.presetName}
                   maxLength={60}
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                 />
                 <Button type="submit" variant="outline" disabled={!newName.trim() || badName !== null || save.isPending}>
-                  Save
+                  {shared.save}
                 </Button>
                 <Button type="button" variant="ghost" onClick={() => setNewName(null)}>
-                  Cancel
+                  {shared.cancel}
                 </Button>
               </form>
             ) : (
               <div className="flex flex-wrap gap-2">
                 <Button size="sm" variant="outline" onClick={() => setNewName("")}>
-                  Save as preset
+                  {t.saveAsPreset}
                 </Button>
                 {!preset.built_in && (
                   <>
@@ -388,10 +393,10 @@ export function SoundExportDialog({ sounds, onClose }: { sounds: Sound[]; onClos
                       disabled={!edits || badName !== null || save.isPending}
                       onClick={() => void savePreset(preset.id, preset.name)}
                     >
-                      Update preset
+                      {t.updatePreset}
                     </Button>
                     <Button size="sm" variant="ghost" disabled={remove.isPending} onClick={() => void deletePreset()}>
-                      Delete preset
+                      {t.deletePreset}
                     </Button>
                   </>
                 )}
@@ -401,15 +406,15 @@ export function SoundExportDialog({ sounds, onClose }: { sounds: Sound[]; onClos
             {sounds.length > 1 && (
               <div className="grid gap-1.5">
                 <div className="flex items-center gap-1">
-                  <span className="text-muted-foreground mr-auto text-xs">Sounds</span>
+                  <span className="text-muted-foreground mr-auto text-xs">{t.sounds}</span>
                   <Button size="xs" variant="ghost" onClick={() => setPicked(new Set(sounds.map((s) => s.id)))}>
-                    All
+                    {t.all}
                   </Button>
                   <Button size="xs" variant="ghost" onClick={() => setPicked(new Set())}>
-                    None
+                    {t.none}
                   </Button>
                 </div>
-                <ul aria-label="Sounds to export" className="border-border max-h-44 overflow-y-auto rounded-md border p-1">
+                <ul aria-label={t.soundsToExport} className="border-border max-h-44 overflow-y-auto rounded-md border p-1">
                   {sounds.map((s) => (
                     <li key={s.id}>
                       <label className="hover:bg-muted flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm">
@@ -442,7 +447,7 @@ export function SoundExportDialog({ sounds, onClose }: { sounds: Sound[]; onClos
             <DialogFooter>
               <Button disabled={busy || ids.length === 0 || badName !== null || unavailable !== null} onClick={() => void run()}>
                 {busy ? <Loader2Icon className="animate-spin" /> : <DownloadIcon />}
-                {sounds.length === 1 ? "Export" : `Export ${ids.length} sound${ids.length === 1 ? "" : "s"}`}
+                {sounds.length === 1 ? t.export : count(t.exportCount, ids.length)}
               </Button>
             </DialogFooter>
           </>

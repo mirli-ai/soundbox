@@ -1,19 +1,9 @@
 /** Small status pill shared by the model picker and the Models screen. */
 
+import { getText, useText } from "@/i18n/app";
+import { modelsText } from "@/i18n/en/app/models";
 import type { ModelStatus } from "@/lib/api";
 import { cn } from "@/lib/utils";
-
-const LABEL: Record<ModelStatus, string> = {
-  not_installed: "Not installed",
-  // Weights downloaded, runtime missing. Saying "Installed" here is what sends
-  // someone to Generate only to be told to run pip.
-  needs_runtime: "Runtime missing",
-  installed: "Installed",
-  downloading: "Downloading",
-  loaded: "Loaded",
-  incomplete: "Incomplete",
-  error: "Error",
-};
 
 /** LED colours, from the shared signal set: green is ready, amber needs
  *  something, red failed, and teal — the brand's own signal — is the one
@@ -28,9 +18,6 @@ const DOT: Record<ModelStatus, string> = {
   error: "text-danger",
 };
 
-/** "Runtime missing" would be wrong for a runtime that is there but too old. */
-const OUTDATED_LABEL = "Needs update";
-
 export function ModelStatusPill({
   status,
   browser = false,
@@ -43,6 +30,7 @@ export function ModelStatusPill({
   runtimeOutdated?: boolean;
   className?: string;
 }) {
+  const t = useText(modelsText);
   return (
     <span
       className={cn(
@@ -56,11 +44,15 @@ export function ModelStatusPill({
         data-live={status === "downloading" || status === "loaded" || undefined}
         aria-hidden="true"
       />
-      {browser && status === "not_installed" ? "Available" : browser && status === "installed" ? "Cached" : browser && status === "downloading" ? "Loading" : modelStatusLabel(status, runtimeOutdated)}
+      {browser && status === "not_installed" ? t.browserStatus.notInstalled : browser && status === "installed" ? t.browserStatus.installed : browser && status === "downloading" ? t.browserStatus.downloading : modelStatusLabel(status, runtimeOutdated)}
     </span>
   );
 }
 
+/** "Runtime missing" would be wrong for a runtime that is there but too old, and
+ *  "Installed" for weights without one: that is what sends someone to Generate
+ *  only to be told to run pip. */
 export function modelStatusLabel(status: ModelStatus, runtimeOutdated?: boolean): string {
-  return status === "needs_runtime" && runtimeOutdated ? OUTDATED_LABEL : LABEL[status];
+  const t = getText(modelsText);
+  return status === "needs_runtime" && runtimeOutdated ? t.statusOutdated : t.status[status];
 }

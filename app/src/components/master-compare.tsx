@@ -6,6 +6,8 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { getText, useText } from "@/i18n/app";
+import { exportText } from "@/i18n/en/app/export";
 import { PeakScrubber } from "@/components/peak-scrubber";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -19,10 +21,11 @@ import { cn } from "@/lib/utils";
 
 /** The three numbers a release is checked by. */
 function masterReadings(m: SoundMastering): { label: string; value: string }[] {
+  const t = getText(exportText).master;
   return [
-    { label: "Integrated", value: formatLevel(m.lufs, "LUFS") },
-    { label: "True peak", value: formatLevel(m.true_peak_db, "dBTP") },
-    { label: "Loudness range", value: m.loudness_range === null ? "—" : formatLevel(m.loudness_range, "LU") },
+    { label: t.integrated, value: formatLevel(m.lufs, "LUFS") },
+    { label: t.truePeak, value: formatLevel(m.true_peak_db, "dBTP") },
+    { label: t.loudnessRange, value: m.loudness_range === null ? "—" : formatLevel(m.loudness_range, "LU") },
   ];
 }
 
@@ -45,6 +48,7 @@ export function MasterCompare({ sound, className }: { sound: Sound; className?: 
 }
 
 function Transport({ sound, mastering, original }: { sound: Sound; mastering: SoundMastering; original: Sound }) {
+  const t = useText(exportText).master;
   const [side, setSide] = useState<CompareSide>("master");
   const [playing, setPlaying] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -112,7 +116,7 @@ function Transport({ sound, mastering, original }: { sound: Sound; mastering: So
       if (player.current === p) setPlaying(p.playing);
     } catch (error) {
       release(playerId);
-      toast.error(error instanceof Error ? error.message : "That audio could not be played.");
+      toast.error(error instanceof Error ? error.message : t.playFailed);
     } finally {
       setLoading(false);
     }
@@ -127,28 +131,28 @@ function Transport({ sound, mastering, original }: { sound: Sound; mastering: So
     <div className="flex flex-wrap items-center gap-3">
       <Button
         size="icon"
-        aria-label={playing ? "Pause comparison" : "Play comparison"}
+        aria-label={playing ? t.pauseComparison : t.playComparison}
         disabled={loading}
         onClick={() => void toggle()}
       >
         {loading ? <Loader2Icon className="animate-spin" /> : playing ? <PauseIcon /> : <PlayIcon />}
       </Button>
       <Tabs value={side} onValueChange={(v) => choose(v as CompareSide)}>
-        <TabsList aria-label="Compare at matched loudness" title="Matched loudness">
-          <TabsTrigger value="original">Original</TabsTrigger>
-          <TabsTrigger value="master">Master</TabsTrigger>
+        <TabsList aria-label={t.compareMatched} title={t.matched}>
+          <TabsTrigger value="original">{t.original}</TabsTrigger>
+          <TabsTrigger value="master">{t.mastered}</TabsTrigger>
         </TabsList>
       </Tabs>
       <PeakScrubber
         peaks={side === "master" ? sound.peaks : original.peaks}
         durationS={sound.duration_s}
         currentTime={time}
-        onSeek={(t) => {
-          engine().seek(t);
-          setTime(t);
+        onSeek={(at) => {
+          engine().seek(at);
+          setTime(at);
         }}
         className="h-9 min-w-32 flex-1"
-        label="Seek comparison"
+        label={t.seek}
       />
       <span className="readout text-muted-foreground text-xs tabular-nums">
         {formatClock(time)} / {formatClock(sound.duration_s)}

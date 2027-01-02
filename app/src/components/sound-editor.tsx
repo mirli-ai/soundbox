@@ -39,6 +39,9 @@ import {
   XIcon,
 } from "@/lib/icons";
 
+import { getText, useText } from "@/i18n/app";
+import { soundText } from "@/i18n/en/app/sound";
+import { fmt } from "@/i18n/format";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -340,7 +343,7 @@ export function SoundEditor({
       if (created) navigate(`/sounds/${created}`);
     } else if (repaintJob.status === "error" || repaintJob.status === "cancelled") {
       setRepaintJobId(null);
-      if (repaintJob.error) toast.error("Repaint failed", { description: repaintJob.error });
+      if (repaintJob.error) toast.error(getText(soundText).editor.repaintFailed, { description: repaintJob.error });
     }
   }, [repaintJob, repaintJobId, navigate]);
 
@@ -556,6 +559,7 @@ export function SoundEditor({
     if (hoverRef.current) hoverRef.current.style.opacity = "0";
   };
 
+  const { editor: t, repaint: repaintWords } = useText(soundText);
   const repainting = repaintJobId !== null || repaint.isPending;
   const busy = edit.isPending || repainting;
   const hasSelection = selection !== null && selection.end - selection.start > 0.005;
@@ -565,7 +569,7 @@ export function SoundEditor({
       className="focus-visible:ring-ring/50 rounded-lg outline-none focus-visible:ring-3"
       tabIndex={0}
       role="group"
-      aria-label={`${sound.name} editor. Space plays, the arrow keys seek, Escape clears the selection.`}
+      aria-label={fmt(t.label, { name: sound.name })}
       onKeyDown={(e) => {
         // Sliders and buttons inside the popovers keep their own keys.
         if (e.target !== e.currentTarget) return;
@@ -614,7 +618,7 @@ export function SoundEditor({
           />
         </div>
       </div>
-      {failed && <p className="text-muted-foreground mt-1 text-xs">Audio unavailable</p>}
+      {failed && <p className="text-muted-foreground mt-1 text-xs">{t.unavailable}</p>}
 
       {/* Transport + readout */}
       <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-2">
@@ -623,19 +627,19 @@ export function SoundEditor({
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label="Back to the start"
+              aria-label={t.backToStart}
               onClick={() => seek(activeRegionRef.current?.start ?? 0)}
             >
               <SkipBackIcon />
             </Button>
           </TooltipTrigger>
-          <TooltipContent>{hasSelection ? "Back to the selection's start" : "Back to the start"}</TooltipContent>
+          <TooltipContent>{hasSelection ? t.backToSelection : t.backToStart}</TooltipContent>
         </Tooltip>
         <Button
           size="icon"
           onClick={toggle}
           disabled={failed}
-          aria-label={isPlaying ? "Pause" : hasSelection ? "Play selection" : "Play"}
+          aria-label={isPlaying ? t.pause : hasSelection ? t.playSelection : t.play}
           className="rounded-full"
         >
           {isPlaying ? <PauseIcon /> : <PlayIcon className="ml-0.5" />}
@@ -645,7 +649,7 @@ export function SoundEditor({
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label="Loop"
+              aria-label={t.loop}
               aria-pressed={loop}
               onClick={() => setLoop((v) => !v)}
               className={cn(loop ? "bg-accent text-foreground" : "text-muted-foreground")}
@@ -654,7 +658,7 @@ export function SoundEditor({
             </Button>
           </TooltipTrigger>
           <TooltipContent>
-            {loop ? "Loop is on" : hasSelection ? "Loop the selection" : "Loop the clip"}
+            {loop ? t.loopOn : hasSelection ? t.loopSelection : t.loopClip}
           </TooltipContent>
         </Tooltip>
         <span className="readout ml-1 tabular-nums">
@@ -672,14 +676,14 @@ export function SoundEditor({
                   · {(selection.end - selection.start).toFixed(1)}s
                 </span>
               </span>
-              <Button variant="ghost" size="icon-sm" aria-label="Clear selection" onClick={clearSelection}>
+              <Button variant="ghost" size="icon-sm" aria-label={t.clearSelection} onClick={clearSelection}>
                 <XIcon />
               </Button>
             </>
           ) : (
             <span className="truncate">
-              Drag across the waveform to select
-              <span className="max-sm:hidden"> · {MOD}+A selects all</span>
+              {t.dragToSelect}
+              <span className="max-sm:hidden"> · {fmt(t.selectAll, { mod: MOD })}</span>
             </span>
           )}
         </div>
@@ -687,9 +691,9 @@ export function SoundEditor({
 
       {/* Tools, grouped by what they act on. */}
       <div className="border-border mt-3 flex flex-wrap gap-x-6 gap-y-3 border-t pt-3">
-        <ToolGroup label="Selection" hint={hasSelection ? undefined : "select a range first"}>
+        <ToolGroup label={t.selection} hint={hasSelection ? undefined : t.selectFirst}>
           <Tool
-            label="Trim"
+            label={t.trim}
             icon={ScissorsIcon}
             disabled={busy || !hasSelection}
             onClick={() =>
@@ -700,11 +704,14 @@ export function SoundEditor({
               comes back different, and everything either side of it comes
               back untouched. */}
           {canRepaint && (
-            <ParamTool label="Repaint" icon={PaintbrushIcon} disabled={busy || !hasSelection}>
+            <ParamTool label={repaintWords.repaint} icon={PaintbrushIcon} disabled={busy || !hasSelection}>
               <p className="text-muted-foreground text-xs leading-relaxed">
                 {selection
-                  ? `Regenerates ${formatClock(selection.start, true)}–${formatClock(selection.end, true)} and keeps the rest of the clip untouched.`
-                  : "Regenerates the highlighted range and keeps the rest of the clip untouched."}
+                  ? fmt(t.repaintRange, {
+                      start: formatClock(selection.start, true),
+                      end: formatClock(selection.end, true),
+                    })
+                  : t.repaintHighlighted}
               </p>
               <RepaintControls
                 value={repaint0}
@@ -713,12 +720,12 @@ export function SoundEditor({
                 idPrefix="repaint-editor"
               />
               <Button size="sm" className="w-full" disabled={busy || !hasSelection} onClick={startRepaint}>
-                Repaint selection
+                {t.repaintSelection}
               </Button>
             </ParamTool>
           )}
           <Tool
-            label="Set loop"
+            label={t.setLoop}
             icon={RepeatIcon}
             disabled={busy || update.isPending || !hasSelection || selection.end - selection.start < MIN_MARKED_LOOP_S}
             onClick={() =>
@@ -731,67 +738,67 @@ export function SoundEditor({
           />
         </ToolGroup>
 
-        <ToolGroup label="Whole clip">
+        <ToolGroup label={t.wholeClip}>
           {sound.loop_points && (
             <Tool
-              label="Clear loop"
+              label={t.clearLoop}
               icon={XIcon}
               disabled={busy || update.isPending}
               onClick={() => update.mutate({ id: sound.id, patch: { loop_points: null } })}
             />
           )}
-          <Tool label="Reverse" icon={ArrowLeftRightIcon} disabled={busy} onClick={() => apply({ op: "reverse" })} />
+          <Tool label={t.reverse} icon={ArrowLeftRightIcon} disabled={busy} onClick={() => apply({ op: "reverse" })} />
 
           {/* Gain and loudness are the same question asked two ways (by how
               much, or to what level), so they share one tool. */}
-          <ParamTool label="Volume" icon={Volume2Icon} disabled={busy}>
-            <Param label="Gain" value={`${gainDb > 0 ? "+" : ""}${gainDb} dB`}>
+          <ParamTool label={t.volume} icon={Volume2Icon} disabled={busy}>
+            <Param label={t.gain} value={`${gainDb > 0 ? "+" : ""}${gainDb} dB`}>
               <Slider min={-24} max={24} step={0.5} value={[gainDb]} onValueChange={(v) => setGainDb(v[0])} />
             </Param>
             <Button size="sm" variant="outline" className="w-full" disabled={busy || gainDb === 0} onClick={() => apply({ op: "gain", gain_db: gainDb })}>
-              Apply gain
+              {t.applyGain}
             </Button>
-            <Param label="Normalize loudness to" value={`${targetLufs} LUFS`}>
+            <Param label={t.normalizeTo} value={`${targetLufs} LUFS`}>
               <Slider min={-40} max={-6} step={1} value={[targetLufs]} onValueChange={(v) => setTargetLufs(v[0])} />
             </Param>
             <p className="text-muted-foreground text-xs leading-relaxed">
-              -16 LUFS is what generation normalises to. Closer to 0 is louder and may clip.
+              {t.normalizeHint}
             </p>
             <Button size="sm" variant="outline" className="w-full" disabled={busy} onClick={() => apply({ op: "normalize", target_lufs: targetLufs })}>
-              Normalize
+              {t.normalize}
             </Button>
           </ParamTool>
 
-          <ParamTool label="EQ" icon={AudioWaveformIcon} disabled={busy}>
-            <Param label="High-pass (cut rumble below)" value={`${highCutoff} Hz`}>
+          <ParamTool label={t.eq} icon={AudioWaveformIcon} disabled={busy}>
+            <Param label={t.highPass} value={`${highCutoff} Hz`}>
               <Slider min={20} max={2000} step={10} value={[highCutoff]} onValueChange={(v) => setHighCutoff(v[0])} />
             </Param>
             <Button size="sm" variant="outline" className="w-full" disabled={busy} onClick={() => apply({ op: "highpass", cutoff_hz: highCutoff })}>
-              Apply high-pass
+              {t.applyHighPass}
             </Button>
-            <Param label="Low-pass (cut hiss above)" value={`${lowCutoff} Hz`}>
+            <Param label={t.lowPass} value={`${lowCutoff} Hz`}>
               <Slider min={1000} max={20000} step={100} value={[lowCutoff]} onValueChange={(v) => setLowCutoff(v[0])} />
             </Param>
             <Button size="sm" variant="outline" className="w-full" disabled={busy} onClick={() => apply({ op: "lowpass", cutoff_hz: lowCutoff })}>
-              Apply low-pass
+              {t.applyLowPass}
             </Button>
           </ParamTool>
 
-          <ParamTool label="Pitch & speed" icon={MusicIcon} disabled={busy}>
-            <Param label="Pitch shift" value={`${semitones > 0 ? "+" : ""}${semitones} st`}>
+          <ParamTool label={t.pitchAndSpeed} icon={MusicIcon} disabled={busy}>
+            <Param label={t.pitchShift} value={`${semitones > 0 ? "+" : ""}${semitones} st`}>
               <Slider min={-12} max={12} step={1} value={[semitones]} onValueChange={(v) => setSemitones(v[0])} />
             </Param>
             <Button size="sm" variant="outline" className="w-full" disabled={busy || semitones === 0} onClick={() => apply({ op: "pitch", semitones })}>
-              Apply pitch shift
+              {t.applyPitchShift}
             </Button>
-            <Param label="Speed" value={`${rate.toFixed(2)}×`}>
+            <Param label={t.speed} value={`${rate.toFixed(2)}×`}>
               <Slider min={0.5} max={2} step={0.05} value={[rate]} onValueChange={(v) => setRate(v[0])} />
             </Param>
             <p className="text-muted-foreground text-xs leading-relaxed">
-              Above 1× is faster and shorter; below 1× slower and longer. Pitch is preserved.
+              {t.speedHint}
             </p>
             <Button size="sm" variant="outline" className="w-full" disabled={busy || rate === 1} onClick={() => apply({ op: "stretch", rate })}>
-              Apply speed
+              {t.applySpeed}
             </Button>
           </ParamTool>
         </ToolGroup>
@@ -802,13 +809,15 @@ export function SoundEditor({
             {repainting
               ? // The model render is the slow one, so it says how far along it
                 // is rather than only that it is happening.
-                `Repainting…${repaintJob ? ` ${Math.round(repaintJob.progress * 100)}%` : ""}`
-              : "Rendering…"}
+                repaintJob
+                ? fmt(t.repaintingPercent, { percent: Math.round(repaintJob.progress * 100) })
+                : t.repainting
+              : t.rendering}
           </span>
         )}
       </div>
       <p className="text-muted-foreground mt-3 text-xs leading-relaxed">
-        Edits save a new version. This clip&apos;s audio is never overwritten.
+        {t.footnote}
       </p>
     </div>
   );

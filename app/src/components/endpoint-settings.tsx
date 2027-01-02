@@ -42,20 +42,18 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 
+import { count, useText } from "@/i18n/app";
+import { settingsText } from "@/i18n/en/app/settings";
+import { sharedText } from "@/i18n/en/app/shared";
+import { fmt, rich } from "@/i18n/format";
 import { errorMessage, type AudioEndpoint, type AudioEndpointInput, type EndpointPreset } from "@/lib/api";
 import { useDeleteEndpoint, useEndpoints, useSaveEndpoint, useTestEndpoint } from "@/lib/queries";
 
-const TASK_LABEL: Record<AudioEndpoint["task"], string> = {
-  sfx: "Sound effects",
-  music: "Music",
-  speech: "Speech",
-};
-
 /** Servers people run come first; billed services after, under their own label. */
 const PRESET_GROUPS = [
-  { hosted: false, label: "A server you run" },
-  { hosted: true, label: "Your account with a provider (billed by them)" },
-];
+  { hosted: false, id: "own" },
+  { hosted: true, id: "hosted" },
+] as const;
 
 /** A form's worth of state. Strings for the number fields so a half-typed
  *  value doesn't snap back while the user is still typing it. */
@@ -182,6 +180,8 @@ function slugify(name: string): string {
 }
 
 export function EndpointSettingsCard() {
+  const text = useText(settingsText);
+  const t = text.endpoints;
   const { data } = useEndpoints();
   const save = useSaveEndpoint();
   const remove = useDeleteEndpoint();
@@ -193,17 +193,14 @@ export function EndpointSettingsCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Custom endpoints</CardTitle>
+        <CardTitle className="text-base">{text.settings.endpoints.label}</CardTitle>
         <CardDescription>
-          Send generation to a server you already run — LocalAI, an OpenAI-compatible speech
-          server, a gateway — or to a provider such as ElevenLabs or fal with your own key, instead
-          of running the model here. Each endpoint appears in the model pickers alongside your
-          local models.
+          {t.description}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         {endpoints.length === 0 && (
-          <p className="text-muted-foreground text-sm">No endpoints yet.</p>
+          <p className="text-muted-foreground text-sm">{t.none}</p>
         )}
         {endpoints.map((ep) => (
           <div
@@ -213,15 +210,15 @@ export function EndpointSettingsCard() {
             <div className="min-w-0 space-y-0.5">
               <div className="flex items-center gap-2">
                 <span className="text-sm font-medium">{ep.name}</span>
-                <Badge variant="secondary">{TASK_LABEL[ep.task]}</Badge>
-                {!isLocalUrl(ep.url) && <Badge variant="outline">Off-network</Badge>}
+                <Badge variant="secondary">{t.tasks[ep.task] ?? ep.task}</Badge>
+                {!isLocalUrl(ep.url) && <Badge variant="outline">{t.offNetwork}</Badge>}
               </div>
               <p className="text-muted-foreground truncate font-mono text-xs">{ep.url}</p>
             </div>
             <div className="flex items-center gap-2">
               <Switch
                 checked={ep.enabled}
-                aria-label={`${ep.enabled ? "Disable" : "Enable"} ${ep.name}`}
+                aria-label={fmt(ep.enabled ? t.disable : t.enable, { name: ep.name })}
                 disabled={save.isPending}
                 onCheckedChange={(enabled) =>
                   save.mutate({ id: ep.id, input: { ...inputFrom(draftFrom(ep)), enabled } })
@@ -230,7 +227,7 @@ export function EndpointSettingsCard() {
               <Button
                 variant="ghost"
                 size="icon"
-                aria-label={`Edit ${ep.name}`}
+                aria-label={fmt(t.edit, { name: ep.name })}
                 onClick={() => setEditing({ draft: draftFrom(ep), isNew: false })}
               >
                 <PencilIcon className="size-4" />
@@ -238,8 +235,8 @@ export function EndpointSettingsCard() {
               <Button
                 variant="ghost"
                 size="icon"
-                aria-label={`Delete ${ep.name}`}
-                onClick={() => remove(ep, { description: "Sounds already made with it stay in the library." })}
+                aria-label={fmt(t.remove, { name: ep.name })}
+                onClick={() => remove(ep, { description: t.removedDetail })}
               >
                 <TrashIcon className="size-4" />
               </Button>
@@ -248,7 +245,7 @@ export function EndpointSettingsCard() {
         ))}
         <Button variant="outline" onClick={() => setEditing({ draft: { ...EMPTY_DRAFT }, isNew: true })}>
           <PlusIcon className="size-4" />
-          Add endpoint
+          {t.add}
         </Button>
       </CardContent>
 
@@ -288,6 +285,9 @@ function EndpointDialog({
   onClose: () => void;
   onSave: (id: string, input: AudioEndpointInput) => void;
 }) {
+  const text = useText(settingsText);
+  const t = text.endpoints;
+  const shared = useText(sharedText);
   const [draft, setDraft] = useState<Draft>(initial);
   /** Until the id is typed into directly, it follows the name. */
   const [idTouched, setIdTouched] = useState(!isNew);
@@ -325,6 +325,11 @@ function EndpointDialog({
     });
   };
 
+  const testResult = (r: { duration_s: number; sample_rate: number; channels: number }) => {
+    const values = { seconds: r.duration_s.toFixed(1), khz: (r.sample_rate / 1000).toFixed(1) };
+    return r.channels === 1 ? fmt(t.testedMono, values) : count(t.testedChannels, r.channels, values);
+  };
+
   const idClash = isNew && takenIds.includes(draft.id);
   const idValid = /^[a-z0-9][a-z0-9-]{0,47}$/.test(draft.id);
   const canSave = draft.name.trim() && draft.url.trim() && idValid && !idClash && !saving;
@@ -333,29 +338,27 @@ function EndpointDialog({
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{isNew ? "Add an endpoint" : `Edit ${initial.name}`}</DialogTitle>
+          <DialogTitle>{isNew ? t.addTitle : fmt(t.edit, { name: initial.name })}</DialogTitle>
           <DialogDescription>
-            Mirli POSTs the body below to the URL and expects audio back, or JSON holding the
-            audio or a link to it. WAV is read directly; MP3, FLAC and other formats need ffmpeg on
-            this machine.
+            {t.about}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
           {isNew && presets.length > 0 && (
             <div className="space-y-1.5">
-              <Label htmlFor="ep-preset">Start from</Label>
+              <Label htmlFor="ep-preset">{t.startFrom}</Label>
               <Select onValueChange={applyPreset}>
                 <SelectTrigger id="ep-preset">
-                  <SelectValue placeholder="Pick a preset (optional)" />
+                  <SelectValue placeholder={t.pickPreset} />
                 </SelectTrigger>
                 <SelectContent>
-                  {PRESET_GROUPS.map(({ hosted, label }) => {
+                  {PRESET_GROUPS.map(({ hosted, id }) => {
                     const group = presets.filter((p) => p.hosted === hosted);
                     if (group.length === 0) return null;
                     return (
-                      <SelectGroup key={label}>
-                        <SelectLabel>{label}</SelectLabel>
+                      <SelectGroup key={id}>
+                        <SelectLabel>{t.presetGroups[id]}</SelectLabel>
                         {group.map((p) => (
                           <SelectItem key={p.id} value={p.id}>
                             {p.label}
@@ -370,17 +373,23 @@ function EndpointDialog({
                 <p className="text-muted-foreground text-xs">
                   {presetHint.hint}{" "}
                   <a className="underline" href={presetHint.docs_url} target="_blank" rel="noreferrer">
-                    API docs
+                    {t.apiDocs}
                   </a>
                 </p>
               )}
               {presetHint?.hosted && (
                 <p className="rounded-md border border-sky-500/40 bg-sky-500/10 px-2.5 py-1.5 text-xs">
-                  This uses your own account with {hostOf(presetHint.endpoint.url)}. They charge you for each
-                  render, including Test. Mirli takes no cut and never sees the bill.{" "}
-                  <a className="underline" href={presetHint.pricing_url} target="_blank" rel="noreferrer">
-                    Their prices
-                  </a>
+                  {rich(
+                    t.billed,
+                    {
+                      link: (c) => (
+                        <a className="underline" href={presetHint.pricing_url} target="_blank" rel="noreferrer">
+                          {c}
+                        </a>
+                      ),
+                    },
+                    { host: hostOf(presetHint.endpoint.url) },
+                  )}
                 </p>
               )}
             </div>
@@ -388,26 +397,26 @@ function EndpointDialog({
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="ep-name">Name</Label>
+              <Label htmlFor="ep-name">{t.name}</Label>
               <Input id="ep-name" value={draft.name} onChange={(e) => set({ name: e.target.value })} />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="ep-task">Used for</Label>
+              <Label htmlFor="ep-task">{t.usedFor}</Label>
               <Select value={draft.task} onValueChange={(v) => set({ task: v as Draft["task"] })}>
                 <SelectTrigger id="ep-task">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="sfx">Sound effects</SelectItem>
-                  <SelectItem value="music">Music</SelectItem>
-                  <SelectItem value="speech">Speech</SelectItem>
+                  <SelectItem value="sfx">{t.tasks.sfx}</SelectItem>
+                  <SelectItem value="music">{t.tasks.music}</SelectItem>
+                  <SelectItem value="speech">{t.tasks.speech}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="ep-id">Id</Label>
+            <Label htmlFor="ep-id">{t.id}</Label>
             <Input
               id="ep-id"
               value={draft.id}
@@ -420,15 +429,15 @@ function EndpointDialog({
             />
             <p className="text-muted-foreground text-xs">
               {idClash
-                ? "Another endpoint already has this id."
+                ? t.idTaken
                 : draft.id && !idValid
-                  ? "Lower-case letters, digits and hyphens only."
-                  : `Sounds made with it record the model as endpoint:${draft.id || "…"}. Fixed once saved.`}
+                  ? t.idInvalid
+                  : fmt(t.idHint, { id: draft.id || "…" })}
             </p>
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="ep-url">URL</Label>
+            <Label htmlFor="ep-url">{t.url}</Label>
             <Input
               id="ep-url"
               value={draft.url}
@@ -438,19 +447,21 @@ function EndpointDialog({
             />
             {draft.url.trim() && !isLocalUrl(draft.url.trim()) && (
               <p className="rounded-md border border-warn/40 bg-warn/10 px-2.5 py-1.5 text-xs">
-                <span className="font-medium">{hostOf(draft.url.trim())}</span> is outside this machine and
-                your local network. Prompts, lyrics and voice clips you use with this endpoint are sent
-                there, and what that service keeps or charges is up to it.
+                {rich(
+                  t.outside,
+                  { host: (c) => <span className="font-medium">{c}</span> },
+                  { host: hostOf(draft.url.trim()) },
+                )}
               </p>
             )}
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="ep-key">API key (optional)</Label>
+            <Label htmlFor="ep-key">{text.form.apiKeyOptional}</Label>
             {draft.apiKeySet && (
               <div className="flex items-center gap-2 text-xs">
                 <EyeOffIcon className="text-muted-foreground size-3.5" aria-hidden="true" />
-                <span>A key is saved. Leave this blank to keep it.</span>
+                <span>{t.keySaved}</span>
               </div>
             )}
             <Input
@@ -460,15 +471,18 @@ function EndpointDialog({
               value={draft.apiKey}
               placeholder={
                 draft.apiKeySet
-                  ? "Replace saved key"
-                  : `Sent as ${draft.apiKeyHeader.trim() || "Authorization"}: ${draft.apiKeyPrefix}…`
+                  ? text.form.replaceKey
+                  : fmt(t.keySentAs, {
+                      header: draft.apiKeyHeader.trim() || "Authorization",
+                      prefix: draft.apiKeyPrefix,
+                    })
               }
               onChange={(e) => set({ apiKey: e.target.value })}
             />
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1">
                 <Label htmlFor="ep-key-header" className="text-xs font-normal">
-                  Key header
+                  {t.keyHeader}
                 </Label>
                 <Input
                   id="ep-key-header"
@@ -480,12 +494,12 @@ function EndpointDialog({
               </div>
               <div className="space-y-1">
                 <Label htmlFor="ep-key-prefix" className="text-xs font-normal">
-                  Before the key
+                  {t.beforeKey}
                 </Label>
                 <Input
                   id="ep-key-prefix"
                   value={draft.apiKeyPrefix}
-                  placeholder="Nothing"
+                  placeholder={t.beforeKeyNothing}
                   className="font-mono text-xs"
                   onChange={(e) => set({ apiKeyPrefix: e.target.value })}
                 />
@@ -494,7 +508,7 @@ function EndpointDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="ep-body">Body template</Label>
+            <Label htmlFor="ep-body">{t.bodyTemplate}</Label>
             <Textarea
               id="ep-body"
               value={draft.bodyTemplate}
@@ -505,7 +519,7 @@ function EndpointDialog({
             />
             <details className="text-xs">
               <summary className="text-muted-foreground cursor-pointer">
-                Variables — a field that comes out empty is left out of the request
+                {t.variables}
               </summary>
               <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
                 {Object.entries(variables).map(([name, meaning]) => (
@@ -520,7 +534,7 @@ function EndpointDialog({
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="ep-max">Longest clip (seconds)</Label>
+              <Label htmlFor="ep-max">{t.longestClip}</Label>
               <Input
                 id="ep-max"
                 inputMode="decimal"
@@ -529,12 +543,12 @@ function EndpointDialog({
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="ep-path">Response path (JSON only)</Label>
+              <Label htmlFor="ep-path">{t.responsePath}</Label>
               <Input
                 id="ep-path"
                 value={draft.responsePath}
-                placeholder="Blank when the response is the audio"
-                title="Where the base64 audio, or a link to the audio file, sits in a JSON answer"
+                placeholder={t.responsePathPlaceholder}
+                title={t.responsePathTitle}
                 className="font-mono text-xs"
                 onChange={(e) => set({ responsePath: e.target.value })}
               />
@@ -543,7 +557,7 @@ function EndpointDialog({
 
           {draft.task === "speech" && (
             <div className="space-y-1.5">
-              <Label htmlFor="ep-voices">Voices</Label>
+              <Label htmlFor="ep-voices">{t.voices}</Label>
               <Input
                 id="ep-voices"
                 value={draft.voices}
@@ -551,13 +565,13 @@ function EndpointDialog({
                 onChange={(e) => set({ voices: e.target.value })}
               />
               <p className="text-muted-foreground text-xs">
-                Comma-separated; the first is the default. Filled into {"{{voice}}"}.
+                {t.voicesHint}
               </p>
             </div>
           )}
 
           <div className="flex items-center justify-between gap-3">
-            <Label htmlFor="ep-enabled">Show in the model pickers</Label>
+            <Label htmlFor="ep-enabled">{t.showInPickers}</Label>
             <Switch id="ep-enabled" checked={draft.enabled} onCheckedChange={(enabled) => set({ enabled })} />
           </div>
 
@@ -568,13 +582,12 @@ function EndpointDialog({
               onClick={() => test.mutate({ ...inputFrom(draft), id: isNew ? null : draft.id })}
             >
               {test.isPending && <Loader2Icon className="size-4 animate-spin" />}
-              Test
+              {t.test}
             </Button>
             {test.isSuccess && (
               <p className="flex items-center gap-1.5 text-xs">
                 <CheckCircle2Icon className="size-4 text-ok" aria-hidden="true" />
-                Got {test.data.duration_s.toFixed(1)}s of audio at {(test.data.sample_rate / 1000).toFixed(1)} kHz,{" "}
-                {test.data.channels === 1 ? "mono" : `${test.data.channels} channels`}.
+                {testResult(test.data)}
               </p>
             )}
             {test.isError && <p className="text-destructive text-xs whitespace-pre-wrap">{errorMessage(test.error)}</p>}
@@ -583,10 +596,10 @@ function EndpointDialog({
 
         <DialogFooter>
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {shared.cancel}
           </Button>
           <Button disabled={!canSave} onClick={() => onSave(draft.id, inputFrom(draft))}>
-            Save
+            {shared.save}
           </Button>
         </DialogFooter>
       </DialogContent>

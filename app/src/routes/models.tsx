@@ -19,16 +19,20 @@ import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { BriefcaseIcon, CpuIcon, DownloadIcon, HardDriveIcon, SearchIcon, Trash2Icon } from "@/lib/icons";
 
+import { count, useText } from "@/i18n/app";
+import { modelsText } from "@/i18n/en/app/models";
+import { sharedText } from "@/i18n/en/app/shared";
+import { fmt, rich } from "@/i18n/format";
 import { EmptyState } from "@/components/empty-state";
 import { LicenseChip } from "@/components/license-badge";
 import { UnverifiedTag } from "@/components/model-detail-panel";
 import {
   EnableAction,
-  KIND_LABEL,
   KIND_ORDER,
   ModelMark,
   ModelPrimaryAction,
   isDownloadable,
+  kindLabel,
   ON_DISK,
   modelKind,
   useModelJob,
@@ -61,7 +65,7 @@ import {
 } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import type { AudioCppCatalogEntry, LlmModelEntry, Model } from "@/lib/api";
-import { buildPacks, INTENT_LABEL } from "@/lib/model-packs";
+import { buildPacks } from "@/lib/model-packs";
 
 /* Column geometry, shared by every row. Container queries, because the
    details panel and the sidebar both take width from the page: columns drop
@@ -130,9 +134,10 @@ function KindSwitch({
   kinds: ModelKind[];
   onChange: (k: ModelKind | null) => void;
 }) {
+  const t = useText(modelsText).page;
   const opts: (ModelKind | null)[] = [null, ...kinds];
   return (
-    <div role="radiogroup" aria-label="Kind" className="bg-muted inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-2xl p-0.5">
+    <div role="radiogroup" aria-label={t.kindLabel} className="bg-muted inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-2xl p-0.5">
       {opts.map((k) => {
         const on = value === k;
         return (
@@ -147,7 +152,7 @@ function KindSwitch({
               on ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
             )}
           >
-            {k ? KIND_LABEL[k] : "All"}
+            {k ? kindLabel(k) : t.allKinds}
           </button>
         );
       })}
@@ -156,6 +161,7 @@ function KindSwitch({
 }
 
 function ModelRow({ row, selected }: { row: Row; selected: boolean }) {
+  const t = useText(modelsText).page;
   const open = useModelDetailStore((s) => s.open);
   const f = rowFacts(row);
   const model = row.type === "model" ? row.model : null;
@@ -173,7 +179,15 @@ function ModelRow({ row, selected }: { row: Row; selected: boolean }) {
         type="button"
         onClick={() => open(row.id)}
         className="focus-visible:ring-ring absolute inset-0 z-0 outline-none focus-visible:ring-2 focus-visible:ring-inset"
-        aria-label={`${f.name} by ${f.vendor}, ${model ? modelStatusLabel(model.status, model.runtime_outdated) : "not in your list"}. Show details`}
+        aria-label={
+          model
+            ? fmt(t.rowLabel, {
+                model: f.name,
+                vendor: f.vendor,
+                status: modelStatusLabel(model.status, model.runtime_outdated),
+              })
+            : fmt(t.rowLabelNotInList, { model: f.name, vendor: f.vendor })
+        }
         aria-current={selected || undefined}
       />
       {model ? <ModelRowBody model={model} entry={entry} /> : <CatalogRowBody entry={entry!} />}
@@ -219,8 +233,9 @@ function RowShell({
 }
 
 function ModelRowBody({ model, entry }: { model: Model; entry?: AudioCppCatalogEntry }) {
+  const t = useText(modelsText);
   const { job, downloading, progressPct, busyLabel } = useModelJob(model);
-  const vram = isDownloadable(model) ? formatMb(model.vram_estimate_mb) : "Remote";
+  const vram = isDownloadable(model) ? formatMb(model.vram_estimate_mb) : t.remote;
   return (
     <RowShell
       vendor={model.vendor}
@@ -234,7 +249,7 @@ function ModelRowBody({ model, entry }: { model: Model; entry?: AudioCppCatalogE
         <>
           <span className="truncate">{model.vendor}</span>
           <span aria-hidden="true">·</span>
-          <span>{KIND_LABEL[modelKind(model)]}</span>
+          <span>{kindLabel(modelKind(model))}</span>
           <span className="@2xl:hidden" aria-hidden="true">·</span>
           <span className="readout @2xl:hidden">{vram}</span>
           <ModelStatusPill status={model.status} runtimeOutdated={model.runtime_outdated} className="ml-1 @md:hidden" />
@@ -258,7 +273,7 @@ function ModelRowBody({ model, entry }: { model: Model; entry?: AudioCppCatalogE
           // opens the panel, which has the whole card and its actions.
           model.download_failure && (
             <p className="text-danger pointer-events-none relative truncate px-3 pb-2.5 pl-15 text-xs @sm:px-4 @sm:pl-16">
-              Last download failed: {model.download_failure.title}
+              {fmt(t.page.lastDownloadFailed, { reason: model.download_failure.title })}
             </p>
           )
         )
@@ -268,6 +283,7 @@ function ModelRowBody({ model, entry }: { model: Model; entry?: AudioCppCatalogE
 }
 
 function CatalogRowBody({ entry }: { entry: AudioCppCatalogEntry }) {
+  const t = useText(modelsText);
   const { data: catalog } = useAudioCppCatalog();
   const setEnabled = useSetAudioCppEnabled();
   const pending = setEnabled.isPending && setEnabled.variables?.entry.id === entry.id;
@@ -284,12 +300,12 @@ function CatalogRowBody({ entry }: { entry: AudioCppCatalogEntry }) {
         <>
           <span className="truncate">{entry.vendor}</span>
           <span aria-hidden="true">·</span>
-          <span>{KIND_LABEL[modelKind(entry)]}</span>
+          <span>{kindLabel(modelKind(entry))}</span>
         </>
       }
       vram=""
       license={<LicenseChip license={entry.license} />}
-      status={<span className="text-muted-foreground text-xs">Not in your list</span>}
+      status={<span className="text-muted-foreground text-xs">{t.notInList}</span>}
       action={
         <EnableAction
           entry={entry}
@@ -302,6 +318,8 @@ function CatalogRowBody({ entry }: { entry: AudioCppCatalogEntry }) {
 }
 
 export function ModelsPage() {
+  const t = useText(modelsText).page;
+  const shared = useText(sharedText);
   const { data: models, isLoading, isError, error } = useModels();
   const { data: catalog } = useAudioCppCatalog();
   const { data: settings } = useSettings();
@@ -359,11 +377,11 @@ export function ModelsPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="font-heading text-2xl font-semibold tracking-tight">Models</h1>
+        <h1 className="font-heading text-2xl font-semibold tracking-tight">{t.title}</h1>
         <p className="text-muted-foreground text-sm">
           {can.local_models
-            ? "The open-weight models that make your sounds. One sits in VRAM at a time; loading another unloads it."
-            : "Models that run elsewhere: each render is sent to them, so there is nothing to download."}
+            ? t.introLocal
+            : t.introRemote}
         </p>
       </div>
 
@@ -381,23 +399,23 @@ export function ModelsPage() {
           ))}
         </div>
       ) : isError ? (
-        <EmptyState tone="error" title="Could not load models">
-          {error instanceof Error ? error.message : "Unknown error"}
+        <EmptyState tone="error" title={t.loadFailed}>
+          {error instanceof Error ? error.message : shared.unknownError}
         </EmptyState>
       ) : !models?.length ? (
         <EmptyState>
           {can.local_models ? (
-            "The backend reported no models."
+            t.emptyLocal
           ) : can.custom_endpoints ? (
-            <>
-              No models yet. Add a server you run or a hosted API in{" "}
-              <Link to="/settings?s=endpoints" className="underline underline-offset-2">
-                Settings → Endpoints
-              </Link>
-              .
-            </>
+            rich(t.emptyEndpoints, {
+              settings: (c) => (
+                <Link to="/settings?s=endpoints" className="underline underline-offset-2">
+                  {c}
+                </Link>
+              ),
+            })
           ) : (
-            "No models are available here yet."
+            t.empty
           )}
         </EmptyState>
       ) : (
@@ -410,13 +428,13 @@ export function ModelsPage() {
                 aria-hidden="true"
               />
               <Label htmlFor="models-search" className="sr-only">
-                Search models
+                {t.searchLabel}
               </Label>
               <Input
                 id="models-search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search names, makers and descriptions"
+                placeholder={t.searchPlaceholder}
                 className="h-9 pl-8"
               />
             </div>
@@ -426,34 +444,34 @@ export function ModelsPage() {
                 pressed={installedOnly}
                 onToggle={() => setInstalledOnly((v) => !v)}
                 icon={<HardDriveIcon />}
-                label={`Installed · ${installedCount}`}
+                label={fmt(t.installedFilter, { count: installedCount })}
               />
             )}
             <TogglePill
               pressed={commercialOnly}
               onToggle={() => setCommercialOnly((v) => !v)}
               icon={<BriefcaseIcon />}
-              label="Commercial use"
-              title="Only models whose licence allows commercial use without conditions."
+              label={t.commercialFilter}
+              title={t.commercialFilterTitle}
             />
             {vramTotal != null && can.local_models && (
               <TogglePill
                 pressed={fitsOnly}
                 onToggle={() => setFitsOnly((v) => !v)}
                 icon={<CpuIcon />}
-                label="Fits my GPU"
-                title={`Estimated VRAM no more than this GPU's ${formatMb(vramTotal)}.`}
+                label={t.fitsFilter}
+                title={fmt(t.fitsFilterTitle, { size: formatMb(vramTotal) })}
               />
             )}
             {filtered && (
-              <Button variant="ghost" size="sm" onClick={clear} className="h-8" aria-label="Clear all filters">
-                Clear
+              <Button variant="ghost" size="sm" onClick={clear} className="h-8" aria-label={t.clearLabel}>
+                {t.clear}
               </Button>
             )}
           </div>
 
           {visible.length === 0 ? (
-            <EmptyState>No models match.</EmptyState>
+            <EmptyState>{t.noMatches}</EmptyState>
           ) : (
             <div className="border-border bg-card @container overflow-hidden rounded-xl border">
               <ul className="divide-border divide-y">
@@ -477,6 +495,7 @@ export function ModelsPage() {
  *  → either "Active" (already selected in Settings) or a "Use" button that
  *  selects it, plus Delete. */
 function LlmModelRow({ spec, active }: { spec: LlmModelEntry; active: boolean }) {
+  const t = useText(modelsText);
   const qc = useQueryClient();
   const download = useLlmModelDownload();
   const remove = useLlmModelDelete();
@@ -502,12 +521,12 @@ function LlmModelRow({ spec, active }: { spec: LlmModelEntry; active: boolean })
           <span className="truncate text-sm font-medium">{spec.name}</span>
           {spec.recommended && (
             <span className="text-muted-foreground shrink-0 label-caps">
-              Recommended
+              {t.assistant.recommended}
             </span>
           )}
           {active && (
             <span className="bg-primary/10 text-primary shrink-0 rounded-sm px-1.5 py-0.5 label-caps">
-              Active
+              {t.assistant.active}
             </span>
           )}
         </div>
@@ -532,7 +551,7 @@ function LlmModelRow({ spec, active }: { spec: LlmModelEntry; active: boolean })
                 onClick={() => updateSettings.mutate({ llm_model: spec.id })}
                 disabled={updateSettings.isPending}
               >
-                Use
+                {t.assistant.use}
               </Button>
             )}
             <Button
@@ -540,7 +559,7 @@ function LlmModelRow({ spec, active }: { spec: LlmModelEntry; active: boolean })
               variant="ghost"
               onClick={() => remove.mutate(spec.id)}
               disabled={remove.isPending}
-              aria-label={`Delete ${spec.name}`}
+              aria-label={fmt(t.actions.deleteNamed, { model: spec.name })}
             >
               <Trash2Icon />
             </Button>
@@ -551,10 +570,10 @@ function LlmModelRow({ spec, active }: { spec: LlmModelEntry; active: boolean })
             variant="outline"
             onClick={() => download.mutate(spec.id, { onSuccess: (ref) => setJobId(ref.job_id) })}
             disabled={download.isPending}
-            aria-label={`Download ${spec.name}`}
+            aria-label={fmt(t.actions.downloadNamed, { model: spec.name })}
           >
             <DownloadIcon />
-            Download
+            {t.actions.download}
           </Button>
         )}
       </div>
@@ -567,6 +586,7 @@ function LlmModelRow({ spec, active }: { spec: LlmModelEntry; active: boolean })
  *  composer. Mirrors `AudioCppCatalogSection`'s install-in-place shape —
  *  same job/progress plumbing, a different resource being installed. */
 function LlmSection() {
+  const t = useText(modelsText).assistant;
   const { data: status, isLoading, isError } = useLlmStatus();
   const qc = useQueryClient();
   const install = useLlmEngineInstall();
@@ -589,17 +609,16 @@ function LlmSection() {
   return (
     <div className="space-y-2">
       <div>
-        <h2 className="text-sm font-medium">Prompt assistant</h2>
+        <h2 className="text-sm font-medium">{t.title}</h2>
         <p className="text-muted-foreground text-xs">
-          A small local model that rewrites terse prompts into ones the sound models
-          respond to. Off by default — turn it on and pick a mode in Settings.
+          {t.intro}
         </p>
       </div>
       <div className="border-border bg-card @container overflow-hidden rounded-xl border">
         <ul className="divide-border divide-y">
           <li className="flex items-center gap-3 px-3 py-2.5 @sm:px-4">
             <div className="min-w-0 flex-1">
-              <span className="text-sm font-medium">Engine</span>
+              <span className="text-sm font-medium">{t.engine}</span>
               {engineDownloading ? (
                 <div className="mt-1 flex items-center gap-2">
                   <Progress value={progressPct} className="h-1.5 max-w-40" />
@@ -609,7 +628,7 @@ function LlmSection() {
                 <p className="text-muted-foreground mt-0.5 truncate text-xs">
                   {status.engine.installed
                     ? `llama.cpp ${status.engine.version} (${status.engine.backend})`
-                    : "Runs the model — install this first."}
+                    : t.engineMissing}
                 </p>
               )}
             </div>
@@ -621,7 +640,7 @@ function LlmSection() {
                 disabled={install.isPending}
               >
                 <DownloadIcon />
-                Install
+                {t.install}
               </Button>
             )}
           </li>
@@ -639,6 +658,7 @@ function LlmSection() {
  * on the speed/quality line. See `model-packs.ts` for how the picks are made.
  */
 function ModelPacks({ models, hfTokenSet }: { models: Model[]; hfTokenSet: boolean }) {
+  const t = useText(modelsText).packs;
   const { data: health } = useHealth();
   const { data: catalog } = useAudioCppCatalog();
   const { download } = useModelAction();
@@ -654,15 +674,14 @@ function ModelPacks({ models, hfTokenSet }: { models: Model[]; hfTokenSet: boole
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h2 id="packs" className="font-heading text-lg font-semibold tracking-tight">
-            Packs
+            {t.title}
           </h2>
           <p className="text-muted-foreground text-sm">
-            One model each for sound effects, music and voice, picked for this machine. Commercial-use
-            licences only; the list below has the rest.
+            {t.intro}
           </p>
         </div>
         <Button variant="ghost" size="sm" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-          {open ? "Hide packs" : "Show packs"}
+          {open ? t.hide : t.show}
         </Button>
       </div>
       {open && (
@@ -675,13 +694,13 @@ function ModelPacks({ models, hfTokenSet }: { models: Model[]; hfTokenSet: boole
                 className="bg-card ring-border/70 flex flex-col gap-3 rounded-xl p-4 ring-1"
               >
                 <div>
-                  <p className="text-sm font-semibold">{pack.name}</p>
-                  <p className="text-muted-foreground mt-0.5 text-xs leading-relaxed">{pack.blurb}</p>
+                  <p className="text-sm font-semibold">{t.tiers[pack.tier].name}</p>
+                  <p className="text-muted-foreground mt-0.5 text-xs leading-relaxed">{t.tiers[pack.tier].blurb}</p>
                 </div>
                 <ul className="space-y-1.5 text-xs">
                   {pack.picks.map((pick) => (
                     <li key={pick.intent} className="flex items-baseline justify-between gap-2">
-                      <span className="text-muted-foreground shrink-0">{INTENT_LABEL[pick.intent]}</span>
+                      <span className="text-muted-foreground shrink-0">{t.intents[pick.intent]}</span>
                       <span className="min-w-0 truncate text-right" title={pick.model.name}>
                         {pick.model.name}
                         <span className="text-muted-foreground ml-1 tabular-nums">
@@ -694,8 +713,8 @@ function ModelPacks({ models, hfTokenSet }: { models: Model[]; hfTokenSet: boole
                 <div className="mt-auto space-y-1.5">
                   <p className="text-muted-foreground text-xs">
                     {allHere
-                      ? "Everything in this pack is already on this machine."
-                      : `About ${pack.downloadGb} GB to download.${pack.overBudget ? " Some of it is more than your GPU holds." : ""}`}
+                      ? t.allHere
+                      : fmt(pack.overBudget ? t.downloadSizeOverBudget : t.downloadSize, { size: pack.downloadGb })}
                   </p>
                   <Button
                     size="sm"
@@ -707,9 +726,7 @@ function ModelPacks({ models, hfTokenSet }: { models: Model[]; hfTokenSet: boole
                     }}
                   >
                     <DownloadIcon />
-                    {allHere
-                      ? "Installed"
-                      : `Install ${pack.toInstall.length} model${pack.toInstall.length === 1 ? "" : "s"}`}
+                    {allHere ? t.installed : count(t.install, pack.toInstall.length)}
                   </Button>
                 </div>
               </div>
