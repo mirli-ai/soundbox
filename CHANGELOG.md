@@ -102,6 +102,8 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **A long library stays quick and keeps your place.** Starring, renaming or deleting a sound refreshes only the part of the list near the screen. **Back** returns to the same row with the same search and filters, and an open dialog survives scrolling.
+- A sound deleted by another app while you scroll the library no longer makes the list skip one.
 - On a phone, the Library no longer slides off the screen while a sound is being made, so **Cancel** stays in reach. Its filters are behind one **Filters** button.
 - Vevo2 is no longer picked to read text with no voice chosen. It needs a voice recording to copy.
 - On the website, going back from a sound's page keeps your search, and searching the sound library for "shot" no longer lists every one-shot group.
