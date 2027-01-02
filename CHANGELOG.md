@@ -88,6 +88,7 @@ to follow [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - Vevo2 is no longer picked to read text with no voice chosen. It needs a voice recording to copy.
+- On the website, going back from a sound's page keeps your search, and searching the sound library for "shot" no longer lists every one-shot group.
 - Cancelling a read before it starts no longer leaves an empty session in the library.
 - Speech to text from ElevenLabs' Python SDK no longer fails with `entity_detection is not supported`.
 - Searching the website's sound effects lists matching sounds first, and a collection only when its name fits the search.
