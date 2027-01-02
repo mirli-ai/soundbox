@@ -12,6 +12,7 @@
  * rather than relying on `Layout`.
  */
 
+import { useEffect } from "react";
 import { Link, isRouteErrorResponse, useRouteError } from "react-router-dom";
 import { ThemeProvider } from "next-themes";
 
@@ -27,8 +28,31 @@ const LINKS = [
   { to: "/developers", label: "Developers" },
 ];
 
+/**
+ * A page's code that would not load. Usually the site was published again while
+ * this tab was open and the old file is gone, so a reload gets the new one.
+ */
+const LOAD_FAILED = /dynamically imported module|importing a module script failed|unable to preload css/i;
+const RELOADED_KEY = "mirli.site.reloaded";
+
+/** Reload once for a failed load; a second failure within a minute shows the page. */
+function useReloadOnce(error: unknown) {
+  useEffect(() => {
+    if (!(error instanceof Error) || !LOAD_FAILED.test(error.message)) return;
+    try {
+      const last = Number(sessionStorage.getItem(RELOADED_KEY));
+      if (Date.now() - last < 60_000) return;
+      sessionStorage.setItem(RELOADED_KEY, String(Date.now()));
+    } catch {
+      return; // With no storage there is no telling a second try from a first.
+    }
+    window.location.reload();
+  }, [error]);
+}
+
 export function RouteError() {
   const error = useRouteError();
+  useReloadOnce(error);
   const missing = isRouteErrorResponse(error) && error.status === 404;
 
   if (!missing) console.error(error);

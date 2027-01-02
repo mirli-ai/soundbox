@@ -255,6 +255,7 @@ export function Portrait({ agent, thumb, eager }: { agent: VoiceAgent; thumb?: b
       src={portraitUrl(agent, thumb)}
       alt={thumb ? "" : agent.alt}
       loading={eager ? "eager" : "lazy"}
+      fetchPriority={eager ? "high" : undefined}
       decoding="async"
       className="bg-muted size-full object-cover"
     />
