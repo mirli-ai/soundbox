@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { LostConnection } from "../src/errors.js";
+import { CancelledJob, LostConnection } from "../src/errors.js";
 import { buildFailure, classify } from "../src/failure.js";
 import { AudioCppModel, BIN_ENV, catalogById, setComputeDevice } from "../src/models/audiocpp.js";
 import { AudioCppRuntime } from "../src/models/audiocppRuntime.js";
@@ -51,7 +51,7 @@ async function resident(id: string, rt: AudioCppRuntime) {
   Object.assign(model, { model: "/weights.gguf" });
   await (model as unknown as { makeResident(w: string): Promise<void> }).makeResident("/weights.gguf");
   return model as unknown as {
-    serverRun(body: Record<string, unknown>): Promise<{ audio?: string } | null>;
+    serverRun(body: Record<string, unknown>, progress?: object): Promise<{ audio?: string } | null>;
     convertOnce(src: string, ref: null, options: Record<string, string>, more: object): Promise<unknown>;
   };
 }
@@ -145,4 +145,87 @@ it("a download goes on in the process a changed device starts", async () => {
   await expect(download).resolves.toBe(true);
   expect(started).toEqual(["cuda", "cpu"]); // and not back to the one it began on
   expect([installs, rt.busy]).toEqual([2, false]);
+});
+
+it("a killed process's partial downloads are removed once, before any is asked for again", async () => {
+  const calls: string[] = [];
+  let installs = 0;
+  const { rt, crash } = await engine(async (req, res) => {
+    let body = "";
+    for await (const chunk of req) body += String(chunk);
+    const path = req.url!.replace("/v1/ui/models/", "").split("?")[0]!;
+    if (path !== "install-status") calls.push(`${path} ${(JSON.parse(body) as { id: string }).id}`);
+    if (path === "install") installs++;
+    res.end(JSON.stringify({ exit_code: installs === 4 ? 0 : -1, finished_at_ms: 0, total_bytes: 0, downloaded_bytes: 0, progress_percent: -1, message: "" }));
+  });
+  // Turbo and Base share a folder: cleaning for one later would delete the other's download.
+  const downloads = ["turbo", "base"].map((id) => rt.installPackage(id, "/models", "cpu"));
+  await vi.waitFor(() => expect(installs).toBe(2));
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  crash(0);
+  await expect(Promise.all(downloads)).resolves.toEqual([true, true]);
+  expect(calls.slice(2, 4).sort()).toEqual(["clean-partial base", "clean-partial turbo"]);
+  expect(calls.slice(4).sort()).toEqual(["install base", "install turbo"]);
+});
+
+it("two requests after a crash start one process", async () => {
+  const { rt, started, crash } = await engine((_req, res) => res.end("{}"));
+  await rt.ensureRunning("/models", "cpu");
+  crash(0);
+  await vi.waitFor(() => expect(rt.isRunning).toBe(false));
+  const urls = await Promise.all([rt.ensureRunning("/models", "cpu"), rt.ensureRunning("/models", "cpu")]);
+  expect(urls[0]).toBe(urls[1]);
+  expect(started).toHaveLength(2); // the first one, and its replacement
+});
+
+it("a job cancelled while the crash is being reported isn't loaded again", async () => {
+  let runs = 0;
+  const { rt, started, crash } = await engine((req, res) => {
+    if (req.url !== "/v1/tasks/run") return res.end("{}");
+    runs++;
+    crash(300);
+    req.socket.destroy();
+  });
+  const model = await resident("audiocpp-chatterbox-turbo", rt);
+  const handle = { cancelled: false };
+  const progress = Object.assign(() => {}, { handle });
+  const job = model.serverRun({ text: "Hi" }, progress).catch((e: unknown) => e);
+  await vi.waitFor(() => expect(runs).toBe(1));
+  handle.cancelled = true;
+  expect(await job).toBeInstanceOf(CancelledJob);
+  expect([runs, started.length]).toEqual([1, 1]);
+});
+
+it("an answer that can't be read fails that request and leaves the engine running", async () => {
+  const { rt } = await engine((_req, res) => res.end("<html>"));
+  await expect(rt.runTask({ model: "x" }, "/models", "cpu")).rejects.toThrow("could not be read");
+  expect(rt.isRunning).toBe(true);
+});
+
+describe("an engine that drops the connection and never exits", () => {
+  it("is stopped, and the request tried on a new one", async () => {
+    let runs = 0;
+    const { rt, started } = await engine((req, res) => {
+      if (req.url !== "/v1/tasks/run") return res.end("{}");
+      if (++runs > 1) return res.end(JSON.stringify({ audio: "wav" }));
+      req.socket.destroy();
+    });
+    rt.exitWaitMs = 100;
+    const model = await resident("audiocpp-chatterbox-turbo", rt);
+    expect(await model.serverRun({ text: "Hi" })).toHaveProperty("audio", "wav");
+    expect([runs, started.length]).toEqual([2, 2]);
+  });
+
+  it.each(["before", "after"])("is stopped when it fails a stream %s the first answer", async (when) => {
+    const { rt } = await engine((req, res) => {
+      if (when === "after") res.setHeader("content-type", "text/event-stream").write("data: {}\n\n");
+      setTimeout(() => req.socket.destroy(), 30);
+    });
+    rt.exitWaitMs = 100;
+    const read = async () => {
+      for await (const _ of (await rt.streamSpeech({ model: "x" }, "/models", "cpu", new AbortController().signal))!) void _;
+    };
+    await expect(read()).rejects.toThrow("stopped answering");
+    expect([rt.isRunning, rt.busy]).toEqual([false, false]);
+  });
 });

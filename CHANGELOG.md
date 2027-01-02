@@ -102,6 +102,8 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- A model download that restarts because the engine was stopped, by a cancelled render, a crash or a new **Compute device**, no longer leaves its partial files on the disk. It starts again from the beginning.
+- Two requests arriving just after an engine crash no longer start two engines, one of which kept its graphics memory.
 - On a phone, the Library no longer slides off the screen while a sound is being made, so **Cancel** stays in reach. Its filters are behind one **Filters** button.
 - Vevo2 is no longer picked to read text with no voice chosen. It needs a voice recording to copy.
 - On the website, going back from a sound's page keeps your search, and searching the sound library for "shot" no longer lists every one-shot group.

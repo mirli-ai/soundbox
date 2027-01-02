@@ -45,7 +45,7 @@ import {
   TransferRate,
   type FreeBytesFn,
 } from "../download.js";
-import { LostConnection, CancelledJob, ModelError, RenderTimeout } from "../errors.js";
+import { EngineFault, LostConnection, CancelledJob, ModelError, RenderTimeout } from "../errors.js";
 import { sseData } from "../audio/sse.js";
 import { findBinary } from "./audiocppBinary.js";
 import { withEspeakEnv } from "./espeak.js";
@@ -228,28 +228,18 @@ function memoryNote(server: RunningServer | null, reply: string): string {
   return [`\n\nRunning on the ${where}.`, ...(server?.stderrTail?.slice(-8) ?? [])].join("\n");
 }
 
-/** The error for a process that stopped answering in the middle of a request. */
-async function lostContact(server: RunningServer | null, exc: unknown): Promise<LostConnection> {
-  // The connection drops before the exit is reported, by up to a few seconds
-  // when Windows is writing a crash report.
-  for (let i = 0; server && !server.exited && i < 30; i++) await new Promise((r) => setTimeout(r, 100));
-  const end = server?.exited;
-  const how = end ? `exited with ${end.signal ? `signal ${end.signal}` : `code ${end.code}`}` : "stopped answering";
-  return new LostConnection(
-    [`audio.cpp ${how} while it was working (${exc instanceof Error ? exc.message : String(exc)}).`, "", ...(server?.stderrTail.slice(-15) ?? [])]
-      .join("\n")
-      .trim(),
-  );
-}
-
 export class AudioCppRuntime {
   /** How free disk space is measured before a package install. Replaced by
    *  tests. */
   freeBytes: FreeBytesFn = freeBytesAt;
   /** How long one render may take. Replaced by tests. */
   runTimeoutS = GENERATE_TIMEOUT_S;
+  /** How long to wait for a process to be reported dead after its connection
+   *  dropped: a few seconds when Windows is writing a crash report. Replaced
+   *  by tests. */
+  exitWaitMs = 3_000;
   private running: RunningServer | null = null;
-  private starting: Promise<RunningServer> | null = null;
+  private starting: Promise<RunningServer | null> | null = null;
   private lastUsed = Date.now();
   /** Cached negative result, so a machine without management doesn't pay a
    *  spawn-and-time-out on every status refresh. Cleared by `reconfigure()`. */
@@ -260,6 +250,9 @@ export class AudioCppRuntime {
   /** Downloads it is working on. They only keep it from being stopped as idle:
    *  one goes on in the process that replaces it. */
   private installing = 0;
+  /** Packages asked for and not seen to finish, by models root. A process that
+   *  is killed leaves their files behind, so the next one removes them. */
+  private unfinished = new Map<string, string>();
   /** Set by `binaryChanged()`: the running process is an older binary. */
   private stale = false;
 
@@ -325,36 +318,34 @@ export class AudioCppRuntime {
   ): Promise<RunningServer | null> {
     // Model status asks for a server too, and must not end a render under way.
     if (this.running && this.working > 0) return this.running;
-    if (this.stale) {
-      this.stale = false;
-      if (this.running) await this.stop();
+    const current = this.running;
+    // Set before anything is awaited, so that two callers never start two.
+    if (!this.starting && (this.stale || current?.modelsRoot !== modelsRoot || current.backend !== backend)) {
+      this.starting = this.replace(modelsRoot, backend).finally(() => {
+        this.starting = null;
+      });
     }
-    if (this.running && this.running.modelsRoot === modelsRoot && this.running.backend === backend) {
-      this.lastUsed = Date.now();
-      return this.running;
-    }
-    // Pointed somewhere else since it started: the models root and the backend
-    // are set once, at startup, so a new one means a new process.
-    if (this.running) await this.stop();
+    const server = this.starting ? await this.starting : current;
+    this.lastUsed = Date.now();
+    return server;
+  }
 
-    if (this.starting) {
-      const r = await this.starting;
-      this.lastUsed = Date.now();
-      return r;
-    }
-
+  /** End the running process, if any, and start one for this root and backend:
+   *  both are set once, at startup. */
+  private async replace(modelsRoot: string, backend: string | null): Promise<RunningServer | null> {
+    this.stale = false;
+    await this.stop();
     const cap = await this.capability();
     if (!cap.available || cap.serverPath === null) {
       this.unavailable = cap.reason;
       return null;
     }
-
-    this.starting = this.start(cap.serverPath, modelsRoot, backend);
     try {
-      const r = await this.starting;
-      this.running = r;
-      this.lastUsed = Date.now();
-      return r;
+      const server = await this.start(cap.serverPath, modelsRoot, backend);
+      await this.cleanUnfinished(server);
+      if (server.exited) throw new ModelError("audiocpp_server exited as soon as it was ready.");
+      this.running = server;
+      return server;
     } catch (exc) {
       // A server that won't start is indistinguishable, from here, from one
       // built without management. Remember it so we stop retrying, and let
@@ -362,9 +353,47 @@ export class AudioCppRuntime {
       this.unavailable = "no-management";
       log(`audio.cpp management unavailable: ${String(exc)}`);
       return null;
-    } finally {
-      this.starting = null;
     }
+  }
+
+  /**
+   * Remove what downloads left behind when their process was killed.
+   *
+   * Only before a new process takes requests: audio.cpp cleans by target
+   * folder, which packages share, so doing it later could delete the files of
+   * a download under way.
+   */
+  private async cleanUnfinished(server: RunningServer): Promise<void> {
+    for (const [id, root] of this.unfinished) {
+      if (root !== server.modelsRoot) continue;
+      try {
+        await this.send(server, "/v1/ui/models/clean-partial", { method: "POST", body: { id } });
+        this.unfinished.delete(id);
+      } catch (exc) {
+        log(`audio.cpp could not remove the partial download of ${id}: ${String(exc)}`);
+      }
+    }
+  }
+
+  /** How a process ended. Its connections drop before that is reported. */
+  private async waitForExit(server: RunningServer): Promise<RunningServer["exited"]> {
+    const until = Date.now() + this.exitWaitMs;
+    while (!server.exited && Date.now() < until) await new Promise((r) => setTimeout(r, 50));
+    return server.exited;
+  }
+
+  /** The error for a process that stopped answering in the middle of a
+   *  request. One that is alive but silent is stopped, unless it has other work. */
+  private async lostContact(server: RunningServer, exc: unknown): Promise<LostConnection> {
+    const end = await this.waitForExit(server);
+    const how = end ? `exited with ${end.signal ? `signal ${end.signal}` : `code ${end.code}`}` : "stopped answering";
+    const error = new LostConnection(
+      [`audio.cpp ${how} while it was working (${exc instanceof Error ? exc.message : String(exc)}).`, "", ...server.stderrTail.slice(-15)]
+        .join("\n")
+        .trim(),
+    );
+    if (!end && this.running === server && this.working <= 1) await this.stop();
+    return error;
   }
 
   private async start(
@@ -408,9 +437,10 @@ export class AudioCppRuntime {
     proc.stderr.on("data", onOutput);
 
     let exited: RunningServer["exited"] = null;
+    let server: RunningServer | null = null;
     proc.on("exit", (code, signal) => {
       exited = { code, signal };
-      if (this.running?.proc === proc) this.running.exited = exited;
+      if (server) server.exited = exited;
       if (this.running?.proc === proc) this.running = null;
     });
 
@@ -432,7 +462,8 @@ export class AudioCppRuntime {
       throw exc;
     }
 
-    return { proc, baseUrl, binaryPath, modelsRoot, backend, stderrTail, exited: null, resident: new Set() };
+    server = { proc, baseUrl, binaryPath, modelsRoot, backend, stderrTail, exited, resident: new Set() };
+    return server;
   }
 
   private async waitForHealth(
@@ -542,15 +573,15 @@ export class AudioCppRuntime {
     progress?: (fraction: number, message: string) => void,
     signal?: AbortSignal,
   ): Promise<boolean> {
-    const started = await this.request<InstallStatus>(modelsRoot, backend, "/v1/ui/models/install", {
-      method: "POST",
-      body: { id: packageId },
-    });
-    if (started === null) return false;
+    const server = await this.ensureServer(modelsRoot, backend);
+    if (server === null) return false;
+    await this.send(server, "/v1/ui/models/install", { method: "POST", body: { id: packageId } });
 
     this.installing++;
+    this.unfinished.set(packageId, modelsRoot);
     try {
-      await this.pollInstall(packageId, modelsRoot, backend, progress, signal);
+      await this.pollInstall(server, packageId, modelsRoot, backend, progress, signal);
+      this.unfinished.delete(packageId);
     } catch (exc) {
       // Whatever went wrong — the user cancelled (the progress callback throws
       // CancelledJob), the runtime failed, the poll died — an install still
@@ -565,6 +596,7 @@ export class AudioCppRuntime {
   }
 
   private async pollInstall(
+    on: RunningServer,
     packageId: string,
     modelsRoot: string,
     backend: string | null,
@@ -573,7 +605,6 @@ export class AudioCppRuntime {
   ): Promise<void> {
     const rate = new TransferRate();
     let spaceChecked = false;
-    let on = this.running;
     let moves = 0;
     for (;;) {
       if (signal?.aborted) throw new ModelError("Download cancelled");
@@ -588,6 +619,7 @@ export class AudioCppRuntime {
           // A new process knows nothing of the download, so ask it again.
           if (++moves > MAX_INSTALL_MOVES) throw new ModelError(`audio.cpp kept stopping while it downloaded ${packageId}.`);
           await this.send(server, "/v1/ui/models/install", { method: "POST", body: { id: packageId } });
+          this.unfinished.set(packageId, modelsRoot);
           on = server;
         }
         status = await this.send<InstallStatus>(
@@ -596,7 +628,7 @@ export class AudioCppRuntime {
         );
       } catch (exc) {
         // Replaced, or gone, between two questions: ask the next one.
-        if (!(exc instanceof ModelError) && this.running !== server) continue;
+        if (!(exc instanceof ModelError) && (this.running !== server || (await this.waitForExit(server)))) continue;
         throw exc;
       }
       if (status === null) throw new ModelError("audio.cpp stopped reporting install status");
@@ -767,11 +799,10 @@ export class AudioCppRuntime {
     backend: string | null,
     progress?: ProgressLike,
   ): Promise<TaskResult | null> {
-    const baseUrl = await this.ensureRunning(modelsRoot, backend);
-    if (baseUrl === null) return null;
-    this.lastUsed = Date.now();
-    const server = this.running;
-    if (server) server.stderrTail.length = 0;
+    const server = await this.ensureServer(modelsRoot, backend);
+    if (server === null) return null;
+    const { baseUrl } = server;
+    server.stderrTail.length = 0;
 
     const abort = new AbortController();
     let cancelled = false;
@@ -817,14 +848,19 @@ export class AudioCppRuntime {
             memoryNote(server, text),
         );
       }
-      return (await resp.json()) as TaskResult;
+      const text = await resp.text();
+      try {
+        return JSON.parse(text) as TaskResult;
+      } catch {
+        throw new EngineFault(`audio.cpp sent an answer that could not be read: ${text.slice(0, 200)}`);
+      }
     } catch (exc) {
       if (cancelled) throw new CancelledJob();
       if (timedOut) throw new RenderTimeout(`audio.cpp did not finish within ${this.runTimeoutS}s.`);
       if (exc instanceof ModelError) throw exc;
-      const lost = await lostContact(server, exc);
-      // Alive but not answering: the next request needs a fresh one.
-      if (server && !server.exited && this.running === server) await this.stop();
+      const lost = await this.lostContact(server, exc);
+      // Cancelled during that wait: nothing should be loaded again for it.
+      if (progress?.handle?.cancelled) throw new CancelledJob();
       throw lost;
     } finally {
       clearTimeout(limit);
@@ -856,12 +892,11 @@ export class AudioCppRuntime {
     backend: string | null,
     signal: AbortSignal,
   ): Promise<AsyncGenerator<StreamTaskEvent> | null> {
-    const baseUrl = await this.ensureRunning(modelsRoot, backend);
-    if (baseUrl === null) return null;
-    this.lastUsed = Date.now();
+    const server = await this.ensureServer(modelsRoot, backend);
+    if (server === null) return null;
+    const { baseUrl } = server;
+    server.stderrTail.length = 0;
 
-    const server = this.running;
-    if (server) server.stderrTail.length = 0;
     const abort = new AbortController();
     // Counted from here, not from the first event: some builds send nothing
     // until the whole read is done. Leaving before then counts it out too.
@@ -892,9 +927,10 @@ export class AudioCppRuntime {
         quietMs: this.runTimeoutS * 1000,
       });
     } catch (exc) {
+      const lost = signal.aborted ? null : await this.lostContact(server, exc);
       release();
-      if (signal.aborted) throw new CancelledJob();
-      throw await lostContact(server, exc);
+      if (lost === null || signal.aborted) throw new CancelledJob();
+      throw lost;
     }
     if (!resp.ok || resp.body === null) {
       release();
@@ -937,7 +973,9 @@ export class AudioCppRuntime {
       } catch (exc) {
         if (signal.aborted) throw new CancelledJob();
         if (exc instanceof ModelError) throw exc;
-        throw await lostContact(server, exc);
+        const lost = await runtime.lostContact(server, exc);
+        if (signal.aborted) throw new CancelledJob();
+        throw lost;
       } finally {
         release();
         if (!finished) {
@@ -968,11 +1006,10 @@ export class AudioCppRuntime {
     backend: string | null,
     signal: AbortSignal,
   ): Promise<AsyncGenerator<StreamSpeechEvent> | null> {
-    const baseUrl = await this.ensureRunning(modelsRoot, backend);
-    if (baseUrl === null) return null;
-    this.lastUsed = Date.now();
-    const server = this.running;
-    if (server) server.stderrTail.length = 0;
+    const server = await this.ensureServer(modelsRoot, backend);
+    if (server === null) return null;
+    const { baseUrl } = server;
+    server.stderrTail.length = 0;
     const abort = new AbortController();
     // Counted from here, not from the first event: some builds send nothing
     // until the whole read is done. Leaving before then counts it out too.
@@ -1001,9 +1038,10 @@ export class AudioCppRuntime {
         quietMs: this.runTimeoutS * 1000,
       });
     } catch (exc) {
+      const lost = signal.aborted ? null : await this.lostContact(server, exc);
       release();
-      if (signal.aborted) throw new CancelledJob();
-      throw await lostContact(server, exc);
+      if (lost === null || signal.aborted) throw new CancelledJob();
+      throw lost;
     }
     if (!resp.ok || resp.body === null) {
       release();
@@ -1036,7 +1074,9 @@ export class AudioCppRuntime {
       } catch (exc) {
         if (signal.aborted) throw new CancelledJob();
         if (exc instanceof ModelError) throw exc;
-        throw await lostContact(server, exc);
+        const lost = await runtime.lostContact(server, exc);
+        if (signal.aborted) throw new CancelledJob();
+        throw lost;
       } finally {
         release();
         if (!finished) {
