@@ -45,7 +45,7 @@ to follow [Semantic Versioning](https://semver.org/).
 - The website has a page for exporting sounds to Godot, Unity, Unreal, the web and mobile, with packs to download. The speech API page shows how to point an app written for ElevenLabs at Mirli.
 - Studio stories export captions of their spoken lines as SRT or VTT, with speaker names on or off. `mirli.export_story` takes `captions` too.
 - Download models where huggingface.co is blocked: set **Download mirror** in Settings, or `HF_ENDPOINT`. Files from a mirror are checked against checksums that ship with Mirli, and your Hugging Face token is never sent to one.
-- The create panel, the assistant chat, Voice Lab, Agents, audiobooks, Listen and Calls are in Simplified Chinese too.
+- The create panel, the assistant chat, Voice Lab, Agents, audiobooks, Listen, Calls and the Console are in Simplified Chinese too.
 - Mix a split track's stems on its own page: volume, mute and solo for each stem as it plays, **Save this mix**, and **Download stems** as a zip. **Open stems in Studio** carries the balance across. New stems keep the level they had in the track instead of each being evened to the same loudness.
 - Repair a clipped or clicky sound without generating it again. The Library shows **Repair** next to the quality label, and it is available as the `declip`, `declick` and `repair` edits and the `mirli.repair_sound` MCP tool.
 - **Numbers are read the way you would say them.** English prices, dates, times, years, phone numbers, fractions and units are written as words before a speech model reads them: in Speech, the studio, audiobooks, the API and MCP. **Settings > Sound & files > Numbers in speech** has Auto, On and Off. Also `read_numbers` in the API and `apply_text_normalization` on the ElevenLabs-compatible routes.
@@ -68,6 +68,8 @@ to follow [Semantic Versioning](https://semver.org/).
 - **Find similar.** In a sound's menu, **Find similar** lists the sounds in your library that sound most like it. It compares the audio itself, needs no model or download, and measures your library in the background. Also over HTTP, and as `mirli.find_similar_sounds`. See [Find similar sounds](docs/LIBRARY.md#find-similar-sounds).
 - Draw a cover on demand in WebGPU browsers with Chitra Tiny. The first use loads about 833 MB.
 - The studio's **Export** asks for WAV, MP3 or OGG, and then shows the file and its folder, with **Show file** and **Download**.
+
+- **Batch.** Repair, trim, level, convert or split up to 500 library sounds, or a folder of files, in one job. Each file shows its own result, and **Stop** keeps what is finished. Also `POST /api/batch` and `mirli.batch_sounds`.
 
 - Browse all 135 sound effect collections in Mirli Web. Use a library prompt with Stable Audio on WebGPU.
 

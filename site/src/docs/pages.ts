@@ -46,6 +46,7 @@ import * as audiobooks from "../../../docs/AUDIOBOOKS.md?doc"; // [audiobooks:so
 import * as library from "../../../docs/LIBRARY.md?doc";
 import * as libraryEditing from "../../../docs/LIBRARY-EDITING.md?doc";
 import * as exportPresets from "../../../docs/EXPORT-PRESETS.md?doc";
+import * as batch from "../../../docs/BATCH.md?doc";
 import * as variationSets from "../../../docs/VARIATION-SETS.md?doc";
 import * as artwork from "../../../docs/ARTWORK.md?doc";
 import * as api from "../../../docs/API.md?doc";
@@ -492,6 +493,15 @@ export const DOC_PAGES: DocPage[] = [
     kind: "how-to",
     blurb: "Export sounds as WAV, OGG, Opus or MP3 files ready for Godot, Unity, Unreal, the web or mobile.",
     ...exportPresets,
+  },
+  {
+    slug: "batch",
+    label: "Change many sounds at once",
+    section: "Your library",
+    parent: "library",
+    kind: "how-to",
+    blurb: "Repair, trim, level, convert or split up to 500 sounds, or a folder of files, in one job.",
+    ...batch,
   },
   {
     slug: "variation-sets",
