@@ -27,6 +27,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 
+import { count, getText, useText } from "@/i18n/app";
+import { sharedText } from "@/i18n/en/app/shared";
+import { singingText } from "@/i18n/en/app/singing";
+import { fmt, rich } from "@/i18n/format";
 import { CoverageKeys, DatasetStrip, EpochGrid } from "@/components/coach/coach-visuals";
 import { AmbientBackground } from "@/components/ambient-background";
 import { GLASS, resetBoothLayout } from "@/components/coach/booth-layout";
@@ -101,17 +105,18 @@ const GOOD_S = 10 * 60;
  *  scored 0.93-0.95 against their source, and a same-data retrain moved that
  *  by only 0.01 (mirli-voice-training/NOTES.md). */
 const LENGTHS = [
-  { epochs: 100, label: "Standard" },
-  { epochs: 200, label: "Longer" },
-  { epochs: 400, label: "Longest" },
-];
+  { epochs: 100, id: "standard" },
+  { epochs: 200, id: "longer" },
+  { epochs: 400, id: "longest" },
+] as const;
 
 type Step = "record" | "train" | "sing";
 
 function minutes(seconds: number): string {
-  if (seconds < 60) return `${Math.round(seconds)} s`;
+  const t = getText(singingText);
+  if (seconds < 60) return fmt(t.seconds, { n: Math.round(seconds) });
   const m = seconds / 60;
-  return `${m < 10 ? m.toFixed(1) : Math.round(m)} min`;
+  return fmt(t.minutes, { n: m < 10 ? m.toFixed(1) : Math.round(m) });
 }
 
 function clipSeconds(voice: Voice): number {
@@ -148,6 +153,7 @@ function InSlot({ to, children }: { to: HTMLElement | null; children: React.Reac
 }
 
 export function SingingVoicesPage() {
+  const t = useText(singingText);
   const voices = useTrainedVoices();
   const navigate = useNavigate();
   const { voiceId } = useParams<{ voiceId: string }>();
@@ -167,7 +173,7 @@ export function SingingVoicesPage() {
         selected ? (
           <VoiceSwitcher voices={list} selected={selected} onSelect={setSelectedId} onNew={() => setCreating(true)} />
         ) : (
-          <span className="font-heading text-lg font-semibold">Singing voices</span>
+          <span className="font-heading text-lg font-semibold">{t.singingVoices}</span>
         )
       }
     >
@@ -175,7 +181,7 @@ export function SingingVoicesPage() {
         <>
           {voices.isError && (
             <div className="p-6">
-              <ErrorPanel title="Could not load your singing voices" error={voices.error} />
+              <ErrorPanel title={t.loadFailed} error={voices.error} />
             </div>
           )}
           {voices.isLoading && <Skeleton className="m-6 h-[60vh] rounded-2xl" />}
@@ -213,6 +219,7 @@ function Shell({
   exitTo: string;
   children: (slots: ShellSlots) => React.ReactNode;
 }) {
+  const t = useText(singingText).booth;
   const navigate = useNavigate();
   const desktop = isDesktop();
   const mac = desktop && desktopPlatform() === "macos";
@@ -250,8 +257,8 @@ function Shell({
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label="Back to your singing voices"
-          title="All voices (Esc)"
+          aria-label={t.backToVoices}
+          title={t.allVoices}
           onClick={() => void navigate(exitTo)}
         >
           <XIcon />
@@ -262,12 +269,12 @@ function Shell({
         <div ref={setTop} className="ml-auto flex min-w-0 items-center justify-end pr-2" />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-sm" aria-label="Panels" title="Panels">
+            <Button variant="ghost" size="icon-sm" aria-label={t.panels} title={t.panels}>
               <LayoutGridIcon />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-64">
-            <DropdownMenuItem onSelect={resetBoothLayout}>Put the panels back</DropdownMenuItem>
+            <DropdownMenuItem onSelect={resetBoothLayout}>{t.resetPanels}</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
         {desktop && !mac && (
@@ -302,6 +309,7 @@ function VoiceSwitcher({
   onSelect: (id: string) => void;
   onNew: () => void;
 }) {
+  const t = useText(singingText);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -321,7 +329,7 @@ function VoiceSwitcher({
             </span>
             <span className="min-w-0 flex-1">
               <span className="block truncate">{v.name}</span>
-              <span className="readout text-muted-foreground">{minutes(clipSeconds(v))} of takes</span>
+              <span className="readout text-muted-foreground">{fmt(t.booth.ofTakes, { time: minutes(clipSeconds(v)) })}</span>
             </span>
             <StatusDot voice={v} />
           </DropdownMenuItem>
@@ -329,7 +337,7 @@ function VoiceSwitcher({
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={onNew} className="gap-2.5 py-2">
           <PlusIcon />
-          New singing voice
+          {t.newVoice}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -339,6 +347,7 @@ function VoiceSwitcher({
 /* ---------------------------------------------------------------- flow */
 
 function VoiceFlow({ voice, slots }: { voice: Voice; slots: ShellSlots }) {
+  const t = useText(singingText).booth;
   const qc = useQueryClient();
   const navigate = useNavigate();
   const coach = useVoiceCoach(voice.id);
@@ -359,11 +368,11 @@ function VoiceFlow({ voice, slots }: { voice: Voice; slots: ShellSlots }) {
   const [source, setSource] = useState<"record" | "import">("record");
   const takesPanel = {
     id: "takes",
-    label: "Takes",
+    label: t.takes,
     icon: AudioLinesIcon,
     title: (
       <span className="text-sm font-medium">
-        Takes <span className="readout text-muted-foreground">{(voice.samples ?? []).length}</span>
+        {t.takes} <span className="readout text-muted-foreground">{(voice.samples ?? []).length}</span>
       </span>
     ),
     body: (
@@ -379,7 +388,7 @@ function VoiceFlow({ voice, slots }: { voice: Voice; slots: ShellSlots }) {
     if (!finishedAs) return;
     void qc.invalidateQueries({ queryKey: qk.trainedVoices });
     if (finishedAs === "done") {
-      toast.success(`“${voice.name}” is trained`);
+      toast.success(fmt(t.trained, { name: voice.name }));
       setStep("sing");
     }
     // Once per run: keyed on the job, not on the voice's name changing.
@@ -401,18 +410,18 @@ function VoiceFlow({ voice, slots }: { voice: Voice; slots: ShellSlots }) {
   const items: StepperItem[] = [
     {
       id: "record",
-      title: "Record or import",
-      note: voiced > 0 ? `${formatClock(Math.round(voiced))} sung` : `${minutes(total)} of takes`,
+      title: t.steps.record,
+      note: voiced > 0 ? fmt(t.steps.sung, { time: formatClock(Math.round(voiced)) }) : fmt(t.ofTakes, { time: minutes(total) }),
       state: enough ? "done" : "open",
     },
     {
       id: "train",
-      title: "Check & train",
-      note: training ? `${Math.round(progress * 100)}%` : ready ? `${info?.epochs ?? ""} epochs` : enough ? "Ready to start" : "Or upload takes",
+      title: t.steps.train,
+      note: training ? `${Math.round(progress * 100)}%` : ready ? fmt(t.steps.epochs, { n: info?.epochs ?? "" }) : enough ? t.steps.readyToStart : t.steps.orUpload,
       state: training ? "running" : ready ? "done" : "open",
       progress,
     },
-    { id: "sing", title: "Sing", note: ready ? "Ready" : "After training", state: ready ? "open" : "locked" },
+    { id: "sing", title: t.steps.sing, note: ready ? t.steps.ready : t.steps.afterTraining, state: ready ? "open" : "locked" },
   ];
 
   return (
@@ -423,7 +432,7 @@ function VoiceFlow({ voice, slots }: { voice: Voice; slots: ShellSlots }) {
 
       {step === "record" && (
         <InSlot to={slots.mode}>
-          <div className="bg-foreground/8 ml-2 flex rounded-full p-0.5 text-xs font-medium" role="radiogroup" aria-label="Where the singing comes from">
+          <div className="bg-foreground/8 ml-2 flex rounded-full p-0.5 text-xs font-medium" role="radiogroup" aria-label={t.sourceLabel}>
             {(["record", "import"] as const).map((m) => (
               <button
                 key={m}
@@ -436,7 +445,7 @@ function VoiceFlow({ voice, slots }: { voice: Voice; slots: ShellSlots }) {
                   source === m ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                {m === "record" ? "Record" : "Import"}
+                {t[m]}
               </button>
             ))}
           </div>
@@ -462,16 +471,16 @@ function VoiceFlow({ voice, slots }: { voice: Voice; slots: ShellSlots }) {
           <InSlot to={slots.next}>
             {training ? (
               <Button variant="ghost" onClick={() => setStep("train")}>
-                Training {Math.round(progress * 100)}%
+                {fmt(t.trainingPercent, { percent: Math.round(progress * 100) })}
               </Button>
             ) : ready ? (
               <Button variant="outline" onClick={() => setStep("sing")}>
-                Sing
+                {t.sing}
                 <ArrowRightIcon />
               </Button>
             ) : (
               <Button variant={enough ? "default" : "outline"} onClick={() => setStep("train")}>
-                Train
+                {t.train}
                 <ArrowRightIcon />
               </Button>
             )}
@@ -504,8 +513,9 @@ type StepperItem = {
 /** Record, Train, Sing: small, in the middle of the top bar. Training shows
  *  its progress as a ring round its number. */
 function Stepper({ items, current, onSelect }: { items: StepperItem[]; current: Step; onSelect: (s: Step) => void }) {
+  const t = useText(singingText).booth;
   return (
-    <nav aria-label="Steps">
+    <nav aria-label={t.steps.label}>
       <ol className="flex items-center gap-1">
         {items.map((s, i) => {
           const on = s.id === current;
@@ -574,6 +584,8 @@ function ImportStep({
   onImported: () => void;
   onRecord: () => void;
 }) {
+  const text = useText(singingText);
+  const t = text.import;
   const qc = useQueryClient();
   const caps = useCapabilities();
   const [over, setOver] = useState(false);
@@ -582,11 +594,11 @@ function ImportStep({
   const takes = (voice.samples ?? []).length;
 
   const addFiles = async (files: File[]) => {
-    setBusy(`Adding ${files.length} take${files.length === 1 ? "" : "s"}…`);
+    setBusy(count(t.adding, files.length));
     try {
       for (const file of files) await api.addTrainingClip(voice.id, { file: await toWav(file, file.name) });
     } catch (err) {
-      toast.error("Couldn't add the takes", { description: errorMessage(err) });
+      toast.error(text.couldNotAddTakes, { description: errorMessage(err) });
     } finally {
       setBusy(null);
       void qc.invalidateQueries({ queryKey: qk.trainedVoices });
@@ -594,7 +606,7 @@ function ImportStep({
   };
 
   const importModel = async (folder: string) => {
-    setBusy("Bringing the model in…");
+    setBusy(t.addingModel);
     try {
       const res = await fetch(`/api/voices/${voice.id}/import-model`, {
         method: "POST",
@@ -603,10 +615,10 @@ function ImportStep({
       });
       if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { detail?: string }).detail ?? res.statusText);
       await qc.invalidateQueries({ queryKey: qk.trainedVoices });
-      toast.success(`${voice.name} is ready to sing`);
+      toast.success(fmt(t.readyToSing, { name: voice.name }));
       onImported();
     } catch (err) {
-      toast.error("Couldn't import the model", { description: errorMessage(err) });
+      toast.error(t.modelFailed, { description: errorMessage(err) });
     } finally {
       setBusy(null);
     }
@@ -630,7 +642,7 @@ function ImportStep({
       <div className="mx-auto grid max-w-6xl items-start gap-10 p-6 @4xl:grid-cols-[minmax(0,1fr)_22rem] @4xl:p-10">
         <section className="min-w-0 space-y-5">
           <div className="space-y-1">
-            <h2 className="font-heading text-2xl font-semibold tracking-tight">Takes you already have</h2>
+            <h2 className="font-heading text-2xl font-semibold tracking-tight">{t.title}</h2>
           </div>
           <div
             className={cn(
@@ -639,22 +651,22 @@ function ImportStep({
             )}
           >
             <UploadIcon className="text-muted-foreground size-5" />
-            <p className="text-sm">{busy ?? "Drop audio files here"}</p>
-            <p className="text-muted-foreground text-xs">WAV, MP3, FLAC, OGG or M4A</p>
+            <p className="text-sm">{busy ?? t.drop}</p>
+            <p className="text-muted-foreground text-xs">{t.formats}</p>
           </div>
           <TakesList voice={voice} training={training} onRecord={onRecord} />
         </section>
 
         <section className="space-y-3">
-          <p className="label-caps text-muted-foreground">Already trained it?</p>
-          <h3 className="font-heading text-lg font-semibold">Bring in a voice model</h3>
+          <p className="label-caps text-muted-foreground">{t.alreadyTrained}</p>
+          <h3 className="font-heading text-lg font-semibold">{t.bringModel}</h3>
           <Button
             variant="outline"
             disabled={training || busy !== null || caps.data?.filesystem === false}
             onClick={() => setModelFolder(true)}
           >
             <FolderOpenIcon />
-            Choose the model's folder
+            {t.chooseFolder}
           </Button>
         </section>
       </div>
@@ -663,8 +675,8 @@ function ImportStep({
         open={modelFolder}
         onOpenChange={setModelFolder}
         initialPath=""
-        title="The voice model's folder"
-        description="The folder that holds the model's .pth file, and its .index if it has one."
+        title={t.folderTitle}
+        description={t.folderAbout}
         onSelect={(path) => {
           setModelFolder(false);
           void importModel(path);
@@ -673,7 +685,7 @@ function ImportStep({
 
       <InSlot to={slots.dock}>
         <Button size="lg" onClick={onCheck} disabled={takes === 0}>
-          Check {takes > 0 ? `these ${takes} take${takes === 1 ? "" : "s"}` : "the takes"}
+          {takes > 0 ? count(t.check, takes) : t.checkNone}
           <ArrowRightIcon />
         </Button>
       </InSlot>
@@ -684,7 +696,7 @@ function ImportStep({
 /* --------------------------------------------------------------- train */
 
 /** Which of the trainer's four stages a progress message is in. */
-const STAGES = ["Slice", "Features", "Train", "Save"];
+const STAGES = ["slice", "features", "train", "save"] as const;
 function stageOf(message: string | null | undefined): number {
   if (!message) return 0;
   if (/epoch/i.test(message)) return 2;
@@ -708,6 +720,8 @@ function TrainStep({
   onStarted: (id: string) => void;
   onRecord: () => void;
 }) {
+  const text = useText(singingText);
+  const t = text.train;
   // Every take, sung here or imported, judged the same way (lib/take-analysis.ts).
   const { coach, byClip, readings, stats } = useTakeReadings(voice);
   const strip = (voice.samples ?? []).map((s) => ({
@@ -730,21 +744,21 @@ function TrainStep({
       <div className="mx-auto grid max-w-6xl items-start gap-10 p-6 @4xl:grid-cols-[minmax(0,1fr)_24rem] @4xl:p-10">
         <section className="min-w-0 space-y-5">
           <div className="space-y-1">
-            <h2 className="font-heading text-2xl font-semibold tracking-tight">What it learns from</h2>
+            <h2 className="font-heading text-2xl font-semibold tracking-tight">{t.title}</h2>
             <p className="text-muted-foreground text-sm">
-              {(voice.samples ?? []).length} takes · {minutes(total)}
-              {voiced > 0 ? ` · ${minutes(voiced)} sung` : ""}
-              {pending > 0 ? ` · checking ${pending}…` : ""}
+              {fmt(t.takes, { n: (voice.samples ?? []).length })} · {minutes(total)}
+              {voiced > 0 ? ` · ${fmt(t.sung, { time: minutes(voiced) })}` : ""}
+              {pending > 0 ? ` · ${fmt(t.checking, { n: pending })}` : ""}
             </p>
           </div>
           <DatasetStrip takes={strip} goalS={GOOD_S} minS={MIN_S} />
           {voiced > 0 && (
             <div className="space-y-2">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h3 className="label-caps text-muted-foreground">Where the singing is</h3>
+                <h3 className="label-caps text-muted-foreground">{t.where}</h3>
                 <p className="text-muted-foreground text-xs">
-                  {thin.length ? `Thin: ${thin.join(", ")}` : ""}
-                  {clipped > 0 ? ` · ${clipped} clipped` : ""}
+                  {thin.length ? fmt(text.coach.thin, { bands: thin.join(", ") }) : ""}
+                  {clipped > 0 ? ` · ${fmt(t.clipped, { n: clipped })}` : ""}
                 </p>
               </div>
               <CoverageKeys coverage={cov} low={low} high={high} className="[&>div:first-child]:h-20" />
@@ -773,6 +787,8 @@ function TrainPanel({
   slots: ShellSlots;
   onStarted: (id: string) => void;
 }) {
+  const text = useText(singingText);
+  const t = text.train;
   const caps = useCapabilities();
   const trainer = useTrainerStatus();
   const train = useTrainVoice();
@@ -790,30 +806,30 @@ function TrainPanel({
       {training ? (
         <>
           <div>
-            <p className="label-caps text-signal">Training</p>
+            <p className="label-caps text-signal">{t.training}</p>
             <p className="font-display text-6xl leading-none font-extrabold tabular-nums">{pct}%</p>
           </div>
           <ol className="grid grid-cols-4 gap-1.5">
             {STAGES.map((s, i) => (
               <li key={s} className="space-y-1">
                 <div className={cn("h-1 rounded-full", i < stage ? "bg-signal" : i === stage ? "bg-signal/60 animate-pulse" : "bg-muted")} />
-                <span className={cn("readout", i <= stage ? "text-foreground" : "text-muted-foreground")}>{s}</span>
+                <span className={cn("readout", i <= stage ? "text-foreground" : "text-muted-foreground")}>{t.stages[s]}</span>
               </li>
             ))}
           </ol>
           <EpochGrid epochs={epochMatch ? Number(epochMatch[2]) : epochs} done={epochMatch ? Number(epochMatch[1]) : 0} />
-          <p className="readout text-muted-foreground">{job?.message || "Starting"}…</p>
+          <p className="readout text-muted-foreground">{job?.message ? fmt(t.working, { message: job.message }) : text.starting}</p>
         </>
       ) : (
         <>
           <div>
-            <p className="label-caps text-muted-foreground">{info?.status === "ready" ? "Retrain" : "Train"}</p>
+            <p className="label-caps text-muted-foreground">{info?.status === "ready" ? t.retrain : t.train}</p>
             <p className="font-heading text-2xl font-semibold tracking-tight">
-              {total >= MIN_S ? `About ${estimateMinutes(total, epochs)} minutes` : "Not enough singing yet"}
+              {total >= MIN_S ? fmt(t.about, { n: estimateMinutes(total, epochs) }) : t.notEnough}
             </p>
           </div>
           <Checklist total={total} />
-          <div className="grid grid-cols-3 gap-1 rounded-md border border-border p-1" role="radiogroup" aria-label="Training length">
+          <div className="grid grid-cols-3 gap-1 rounded-md border border-border p-1" role="radiogroup" aria-label={t.length}>
             {LENGTHS.map((l) => (
               <button
                 key={l.epochs}
@@ -826,8 +842,8 @@ function TrainPanel({
                   epochs === l.epochs ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                <span className="block text-sm font-medium">{l.label}</span>
-                <span className="readout text-muted-foreground">{l.epochs} epochs</span>
+                <span className="block text-sm font-medium">{t.lengths[l.id]}</span>
+                <span className="readout text-muted-foreground">{fmt(t.epochs, { n: l.epochs })}</span>
               </button>
             ))}
           </div>
@@ -838,12 +854,14 @@ function TrainPanel({
         {training ? (
           <div className="flex items-center gap-4">
             <span className="readout text-signal tabular-nums">
-              {epochMatch ? `Epoch ${epochMatch[1]} of ${epochMatch[2]}` : job?.message || "Starting"}
+              {epochMatch
+                ? fmt(text.visuals.epoch, { done: epochMatch[1]!, total: epochMatch[2]! })
+                : job?.message || t.startingShort}
             </span>
             {job && (
               <Button variant="outline" onClick={() => cancel.mutate(job.id)} disabled={cancel.isPending}>
                 <XIcon />
-                Stop training
+                {t.stop}
               </Button>
             )}
           </div>
@@ -853,7 +871,7 @@ function TrainPanel({
             disabled={!canTrain || train.isPending}
             onClick={() => train.mutate({ voiceId: voice.id, epochs }, { onSuccess: (ref) => onStarted(ref.job_id) })}
           >
-            {info?.status === "ready" ? "Retrain voice" : "Train voice"}
+            {info?.status === "ready" ? t.retrainVoice : t.trainVoice}
           </Button>
         )}
       </InSlot>
@@ -863,6 +881,7 @@ function TrainPanel({
 
 /** What has to be true before training, each with its own fix in place. */
 function Checklist({ total }: { total: number }) {
+  const t = useText(singingText).train.checklist;
   const qc = useQueryClient();
   const trainer = useTrainerStatus();
   const install = useInstallTrainer();
@@ -898,22 +917,22 @@ function Checklist({ total }: { total: number }) {
 
   return (
     <ul className="space-y-3">
-      {row(total >= MIN_S, "At least a minute of singing", total >= MIN_S ? `${minutes(total)} recorded` : `${minutes(MIN_S - total)} more to go`)}
+      {row(total >= MIN_S, t.singing, total >= MIN_S ? fmt(t.recorded, { time: minutes(total) }) : fmt(t.moreToGo, { time: minutes(MIN_S - total) }))}
       {row(
         installed,
-        "The voice trainer",
+        t.trainer,
         trainer.data?.problem ??
           (installing ? (
             <span className="flex items-center gap-2">
-              {job.message || "Installing"}
+              {job.message || t.installing}
               <span className="bg-muted relative h-1 w-16 overflow-hidden rounded-full">
                 <span className="bg-signal absolute inset-y-0 left-0" style={{ width: `${Math.round(job.progress * 100)}%` }} />
               </span>
             </span>
           ) : installed ? (
-            "Installed"
+            t.installed
           ) : (
-            "About 7 GB: PyTorch and the pretrained weights"
+            t.trainerSize
           )),
         !installed && !installing && !trainer.data?.problem ? (
           <Button
@@ -923,22 +942,22 @@ function Checklist({ total }: { total: number }) {
             disabled={install.isPending || caps.data?.downloads === false}
           >
             <DownloadIcon />
-            Install
+            {t.install}
           </Button>
         ) : null,
       )}
       {row(
         Boolean(rvc && isReady(rvc)),
-        "RVC voice conversion",
-        rvc && isReady(rvc) ? "Installed, for singing in the voice" : rvc?.status === "downloading" ? "Downloading" : "1.3 GB, needed to sing in the voice",
+        t.rvc,
+        rvc && isReady(rvc) ? t.rvcInstalled : rvc?.status === "downloading" ? t.downloading : t.rvcSize,
         rvc?.status === "not_installed" ? (
           <Button size="sm" variant="outline" onClick={() => action.download.mutate(rvc.id)} disabled={action.download.isPending}>
             <DownloadIcon />
-            Get
+            {t.get}
           </Button>
         ) : !rvc && models.data ? (
           <Button size="sm" variant="outline" asChild>
-            <Link to="/models">Models</Link>
+            <Link to="/models">{t.models}</Link>
           </Button>
         ) : null,
       )}
@@ -963,6 +982,7 @@ function TakesList({
   /** False inside a panel whose header already names it. */
   heading?: boolean;
 }) {
+  const t = useText(singingText).takes;
   const qc = useQueryClient();
   const caps = useCapabilities();
   const coach = useVoiceCoach(voice.id);
@@ -974,12 +994,12 @@ function TakesList({
   const byClip = new Map(Object.entries(coach.kept).map(([stepId, t]) => [t.sampleId, { stepId, ...t }]));
   const samples = voice.samples ?? [];
 
-  const withBusy = async (label: string, work: () => Promise<void>) => {
-    setBusy(label);
+  const withBusy = async (label: { busy: string; failed: string }, work: () => Promise<void>) => {
+    setBusy(label.busy);
     try {
       await work();
     } catch (err) {
-      toast.error(`${label} failed`, { description: errorMessage(err) });
+      toast.error(label.failed, { description: errorMessage(err) });
     } finally {
       setBusy(null);
       void qc.invalidateQueries({ queryKey: qk.trainedVoices });
@@ -989,11 +1009,11 @@ function TakesList({
   return (
     <div>
       <div className="border-border flex items-center gap-1 border-b pb-2">
-        {heading ? <h3 className="label-caps text-muted-foreground flex-1">Takes</h3> : <span className="flex-1" />}
-        {busy && <span className="readout text-muted-foreground mr-2">{busy}…</span>}
+        {heading ? <h3 className="label-caps text-muted-foreground flex-1">{t.title}</h3> : <span className="flex-1" />}
+        {busy && <span className="readout text-muted-foreground mr-2">{busy}</span>}
         {onRecord && (
           <Button variant="ghost" size="sm" onClick={onRecord}>
-            Record more
+            {t.recordMore}
           </Button>
         )}
         <input
@@ -1006,7 +1026,7 @@ function TakesList({
             const files = e.target.files;
             if (files?.length) {
               const list = Array.from(files);
-              void withBusy("Adding clips", async () => {
+              void withBusy(t.work.clips, async () => {
                 for (const file of list) await api.addTrainingClip(voice.id, { file: await toWav(file, file.name) });
               });
             }
@@ -1015,18 +1035,18 @@ function TakesList({
         />
         <Button variant="ghost" size="sm" disabled={training || busy !== null} onClick={() => fileInput.current?.click()}>
           <UploadIcon />
-          Upload
+          {t.upload}
         </Button>
         {caps.data?.filesystem !== false && (
           <Button variant="ghost" size="sm" disabled={training || busy !== null} onClick={() => setFolderOpen(true)}>
             <FolderOpenIcon />
-            Folder
+            {t.folder}
           </Button>
         )}
       </div>
       {samples.length === 0 ? (
         <p className="text-muted-foreground py-6 text-sm">
-          No takes yet
+          {t.none}
         </p>
       ) : (
         <ul>
@@ -1044,7 +1064,7 @@ function TakesList({
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  aria-label={playing === clip.id ? "Stop" : `Play take ${i + 1}`}
+                  aria-label={playing === clip.id ? t.stop : fmt(t.play, { n: i + 1 })}
                   disabled={!clip.file}
                   onClick={() => setPlaying(playing === clip.id ? null : clip.id)}
                 >
@@ -1056,9 +1076,9 @@ function TakesList({
                 <span className="text-muted-foreground flex w-20 shrink-0 justify-center">
                   {coached?.peaks ? <PeakGlyph peaks={coached.peaks} bars={18} className="h-5" /> : <AudioLinesIcon className="size-4" />}
                 </span>
-                <span className="min-w-0 flex-1 truncate text-sm">{step?.title ?? `Take ${i + 1}`}</span>
+                <span className="min-w-0 flex-1 truncate text-sm">{step?.title ?? fmt(t.take, { n: i + 1 })}</span>
                 <span className="readout text-muted-foreground hidden w-24 text-right @2xl:block">
-                  {pct !== null ? `${pct}% sung` : "uploaded"}
+                  {pct !== null ? fmt(t.percentSung, { percent: pct }) : t.uploaded}
                 </span>
                 <span className="readout text-muted-foreground w-12 text-right tabular-nums">
                   {clip.duration_s === null ? "?" : formatClock(Math.round(clip.duration_s))}
@@ -1067,9 +1087,9 @@ function TakesList({
                   variant="ghost"
                   size="icon-sm"
                   className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-                  aria-label={`Remove take ${i + 1}`}
+                  aria-label={fmt(t.remove, { n: i + 1 })}
                   disabled={training || busy !== null}
-                  onClick={() => void withBusy("Removing", () => api.deleteVoiceSample(voice.id, clip.id).then(() => {}))}
+                  onClick={() => void withBusy(t.work.remove, () => api.deleteVoiceSample(voice.id, clip.id).then(() => {}))}
                 >
                   <Trash2Icon />
                 </Button>
@@ -1082,14 +1102,14 @@ function TakesList({
         open={folderOpen}
         onOpenChange={setFolderOpen}
         initialPath=""
-        title="Add a folder of takes"
-        description="Every .wav in the folder is added as a training clip, in name order."
+        title={t.folderTitle}
+        description={t.folderAbout}
         onSelect={(path) => {
           setFolderOpen(false);
-          void withBusy("Adding the folder", async () => {
+          void withBusy(t.work.folder, async () => {
             const result = await api.addTrainingFolder(voice.id, path);
-            toast.success(`Added ${result.added.length} take${result.added.length === 1 ? "" : "s"}`, {
-              description: result.skipped.length ? `Skipped ${result.skipped.map((s) => s.file).join(", ")}` : undefined,
+            toast.success(count(t.added, result.added.length), {
+              description: result.skipped.length ? fmt(t.skipped, { files: result.skipped.map((s) => s.file).join(", ") }) : undefined,
             });
           });
         }}
@@ -1101,6 +1121,7 @@ function TakesList({
 /* ---------------------------------------------------------------- sing */
 
 function SingStep({ voice, ready, slots, onTrain }: { voice: Voice; ready: boolean; slots: ShellSlots; onTrain: () => void }) {
+  const t = useText(singingText).sing;
   const navigate = useNavigate();
   const setVoiceKey = useConvertPrefs((s) => s.setVoiceKey);
   const setAutoOctave = useConvertPrefs((s) => s.setAutoOctave);
@@ -1121,10 +1142,10 @@ function SingStep({ voice, ready, slots, onTrain }: { voice: Voice; ready: boole
     return (
       <div className="flex h-full items-center justify-center p-6">
         <section className="max-w-md space-y-3 text-center">
-          <h2 className="font-heading text-2xl font-semibold tracking-tight">Train it first</h2>
+          <h2 className="font-heading text-2xl font-semibold tracking-tight">{t.trainFirst}</h2>
           <InSlot to={slots.dock}>
             <Button size="lg" onClick={onTrain}>
-              Go to Train
+              {t.goToTrain}
             </Button>
           </InSlot>
         </section>
@@ -1135,31 +1156,31 @@ function SingStep({ voice, ready, slots, onTrain }: { voice: Voice; ready: boole
     <div className="flex h-full flex-col justify-center gap-10 overflow-y-auto p-6 @4xl:p-10">
       <section className="mx-auto grid w-full max-w-5xl items-center gap-10 @3xl:grid-cols-[auto_minmax(0,1fr)]">
         <div className="text-center">
-          <p className="label-caps text-muted-foreground">Sings around</p>
+          <p className="label-caps text-muted-foreground">{t.singsAround}</p>
           <p className="font-display text-8xl leading-none font-extrabold">{centre ?? "–"}</p>
           {info?.f0_median_hz && <p className="readout text-muted-foreground mt-1">{Math.round(info.f0_median_hz)} Hz</p>}
         </div>
         <div className="max-w-xl space-y-3">
-          <h2 className="font-heading text-3xl leading-tight font-semibold tracking-tight">{voice.name} is ready to sing.</h2>
+          <h2 className="font-heading text-3xl leading-tight font-semibold tracking-tight">{fmt(t.ready, { name: voice.name })}</h2>
           <DemoSong voiceId={voice.id} name={voice.name} />
         </div>
       </section>
       <section className="mx-auto w-full max-w-5xl space-y-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h3 className="label-caps text-muted-foreground">Where it sings</h3>
+          <h3 className="label-caps text-muted-foreground">{t.where}</h3>
         </div>
         <CoverageKeys coverage={cov} low={coach.low} high={coach.high} marker={centreMidi} className="[&>div:first-child]:h-28" />
       </section>
 
       <InSlot to={slots.dock}>
         <Button size="lg" onClick={singInIt}>
-          Sing a vocal in it
+          {t.singVocal}
           <ArrowRightIcon />
         </Button>
       </InSlot>
       <InSlot to={slots.next}>
         <Button variant="ghost" onClick={onTrain}>
-          Retrain
+          {t.retrain}
         </Button>
       </InSlot>
     </div>
@@ -1168,6 +1189,7 @@ function SingStep({ voice, ready, slots, onTrain }: { voice: Voice; ready: boole
 
 /** The voice's demo song, when it came with one (imported voices do). */
 function DemoSong({ voiceId, name }: { voiceId: string; name: string }) {
+  const t = useText(singingText).sing;
   const [has, setHas] = useState(false);
   useEffect(() => {
     let live = true;
@@ -1179,7 +1201,7 @@ function DemoSong({ voiceId, name }: { voiceId: string; name: string }) {
   if (!has) return null;
   return (
     <div className="space-y-1.5 pt-2">
-      <p className="label-caps text-muted-foreground">Hear {name}</p>
+      <p className="label-caps text-muted-foreground">{fmt(t.hear, { name })}</p>
       <audio controls preload="none" src={`/api/voices/${voiceId}/demo`} className="h-9 w-full max-w-md" />
     </div>
   );
@@ -1189,15 +1211,12 @@ function DemoSong({ voiceId, name }: { voiceId: string; name: string }) {
 
 /** Before there is a voice: what the three steps are, and the way in. */
 function Intro({ onStart }: { onStart: () => void }) {
-  const steps = [
-    { title: "Record", body: "A coach runs slides, scales, held notes and songs on a live pitch roll, and checks every take." },
-    { title: "Train", body: "About 20 minutes on your NVIDIA GPU for 7 minutes of singing. Nothing leaves this computer." },
-    { title: "Sing", body: "Pick the voice in Convert vocals, and any vocal comes back in it, moved into your range." },
-  ];
+  const t = useText(singingText).intro;
+  const steps = [t.record, t.train, t.sing];
   return (
     <section className="mx-auto max-w-3xl space-y-10 py-16">
       <div className="space-y-3">
-        <h1 className="font-heading text-4xl leading-tight font-semibold tracking-tight">Sing in your own voice.</h1>
+        <h1 className="font-heading text-4xl leading-tight font-semibold tracking-tight">{t.title}</h1>
       </div>
       <ol className="grid gap-6 @2xl:grid-cols-3">
         {steps.map((s, i) => (
@@ -1210,7 +1229,7 @@ function Intro({ onStart }: { onStart: () => void }) {
       </ol>
       <Button size="lg" onClick={onStart}>
         <PlusIcon />
-        Make your first singing voice
+        {t.start}
       </Button>
     </section>
   );
@@ -1225,6 +1244,9 @@ export function NewVoiceDialog({
   onOpenChange: (open: boolean) => void;
   onCreated: (v: Voice) => void;
 }) {
+  const text = useText(singingText);
+  const t = text.create;
+  const shared = useText(sharedText);
   const create = useCreateTrainedVoice();
   const [name, setName] = useState("");
   const [notes, setNotes] = useState("");
@@ -1234,21 +1256,21 @@ export function NewVoiceDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>New singing voice</DialogTitle>
-          <DialogDescription>Give it a name. You record and train it next.</DialogDescription>
+          <DialogTitle>{text.newVoice}</DialogTitle>
+          <DialogDescription>{t.about}</DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="singing-name">Name</Label>
-            <Input id="singing-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. My voice" />
+            <Label htmlFor="singing-name">{t.name}</Label>
+            <Input id="singing-name" value={name} onChange={(e) => setName(e.target.value)} placeholder={t.namePlaceholder} />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="singing-notes">Notes</Label>
+            <Label htmlFor="singing-notes">{t.notes}</Label>
             <Input
               id="singing-notes"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="optional: range, style, where it was recorded"
+              placeholder={t.notesPlaceholder}
             />
           </div>
           <label className="flex items-start gap-2.5 text-sm">
@@ -1259,19 +1281,22 @@ export function NewVoiceDialog({
               onChange={(e) => setConsent(e.target.checked)}
             />
             <span>
-              This is my own voice, or the singer has agreed to me training a model of it.{" "}
+              {t.consent}{" "}
               <span className="text-muted-foreground">
-                The licences behind training do not ask for consent, so getting it is on you.{" "}
-                <a className="underline underline-offset-2" href="https://mirli.app/docs/voice-lab-consent/" target="_blank" rel="noreferrer">
-                  About consent
-                </a>
+                {rich(t.consentNote, {
+                  docs: (c) => (
+                    <a className="underline underline-offset-2" href="https://mirli.app/docs/voice-lab-consent/" target="_blank" rel="noreferrer">
+                      {c}
+                    </a>
+                  ),
+                })}
               </span>
             </span>
           </label>
         </div>
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            Cancel
+            {shared.cancel}
           </Button>
           <Button
             disabled={!can}
@@ -1289,7 +1314,7 @@ export function NewVoiceDialog({
               )
             }
           >
-            {create.isPending ? "Creating…" : "Create voice"}
+            {create.isPending ? t.creating : t.create}
           </Button>
         </DialogFooter>
       </DialogContent>

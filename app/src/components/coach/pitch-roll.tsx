@@ -14,6 +14,8 @@
 
 import { useEffect, useRef } from "react";
 
+import { useText } from "@/i18n/app";
+import { singingText } from "@/i18n/en/app/singing";
 import type { CoachEngine, Segment } from "@/lib/coach-engine";
 import { inScale, type SongKey } from "@/lib/key-detect";
 import { cn } from "@/lib/utils";
@@ -65,6 +67,7 @@ export function PitchRoll({
   scale?: Pick<SongKey, "tonic" | "mode"> | null;
   className?: string;
 }) {
+  const t = useText(singingText).visuals;
   const canvas = useRef<HTMLCanvasElement>(null);
   const note = useRef<HTMLDivElement>(null);
   const cents = useRef<HTMLDivElement>(null);
@@ -263,7 +266,7 @@ export function PitchRoll({
       <canvas
         ref={canvas}
         className="absolute inset-0 size-full"
-        aria-label="Live pitch on a piano roll, with the notes you have sung lit on the keyboard"
+        aria-label={t.roll}
       />
       <div
         ref={banner}

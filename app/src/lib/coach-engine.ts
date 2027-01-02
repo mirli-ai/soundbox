@@ -13,6 +13,9 @@
  * processing as part of the voice.
  */
 
+import { getText } from "@/i18n/app";
+import { singingText } from "@/i18n/en/app/singing";
+import { fmt } from "@/i18n/format";
 import { detectPitch, hzToMidi } from "@/lib/pitch";
 import { midiToHz, type CoachPath, type CoachStep, type TakeStats } from "@/lib/vocal-coach";
 // Served as a file: the desktop app's script-src 'self' CSP refuses inlined workers.
@@ -163,7 +166,7 @@ export class CoachEngine {
       const t0 = ctx.currentTime + 0.4;
       this.playPath(step.path, t0, 0.22);
       this.live.targets = segmentsFor(step.path, t0, "guide");
-      this.live.banner = (now) => (now < t0 + step.path!.d ? { label: "Listen" } : null);
+      this.live.banner = (now) => (now < t0 + step.path!.d ? { label: getText(singingText).banner.listen } : null);
       this.auditionTimer = window.setTimeout(done, (step.path.d + 0.8) * 1000);
     } else if (backingUrl) {
       this.media = new Audio(backingUrl);
@@ -460,14 +463,16 @@ export class CoachEngine {
       this.live.targets = [...segmentsFor(guide, t0, "guide"), ...segmentsFor(path, singAt, "sing")];
     }
     const end = singAt + path.d;
-    this.live.banner = (now) =>
-      now < t0
-        ? { label: "Get ready" }
+    this.live.banner = (now) => {
+      const t = getText(singingText).banner;
+      return now < t0
+        ? { label: t.getReady }
         : !phones && now < singAt
-          ? { label: now < t0 + guide.d ? "Listen" : "Your turn…" }
+          ? { label: now < t0 + guide.d ? t.listen : t.yourTurn }
           : now < end
-            ? { label: "Sing", sing: true }
-            : { label: "Done" };
+            ? { label: t.sing, sing: true }
+            : { label: t.done };
+    };
     const aborted = new Promise<void>((r) => (this.abort = r));
     await Promise.race([this.at(singAt - 0.15), aborted]);
     this.setCapture(true);
@@ -481,8 +486,10 @@ export class CoachEngine {
     this.tick(ctx.currentTime + 0.6);
     const start = ctx.currentTime + 1.1;
     this.live.targets = [];
-    this.live.banner = (now) =>
-      now < start ? { label: "Get ready" } : { label: `Recording ${clock(now - start)}`, sing: true };
+    this.live.banner = (now) => {
+      const t = getText(singingText).banner;
+      return now < start ? { label: t.getReady } : { label: fmt(t.recording, { time: clock(now - start) }), sing: true };
+    };
     const stopped = new Promise<void>((r) => (this.stopFree = r));
     await this.at(start);
     if (backingUrl) {
