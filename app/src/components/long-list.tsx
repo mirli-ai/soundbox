@@ -65,10 +65,13 @@ export function LongList<T extends { id: string }>({
   const [kept] = useState(() => new Map<string, number>());
   const [measured, setMeasured] = useState<ReadonlyMap<number, { count: number; height: number }>>(() => new Map());
 
+  // Worked out for every drawing: a sound arriving above can move a busy row
+  // into a group that is a blank.
+  const busy = new Set(kept.size ? items.flatMap((item, i) => (kept.has(item.id) ? [Math.floor(i / GROUP)] : [])) : []);
+
   const onSeen = useEffectEvent((entries: IntersectionObserverEntry[]) => {
     const now = new Set(near);
     const heights = new Map(measured);
-    const busy = new Set(kept.size ? items.flatMap((item, i) => (kept.has(item.id) ? [Math.floor(i / GROUP)] : [])) : []);
     for (const entry of entries) {
       const g = Number((entry.target as HTMLElement).dataset.group);
       const start = marks.current.get(g);
@@ -168,7 +171,7 @@ export function LongList<T extends { id: string }>({
     const height = known?.count === count ? known.height : count * rowHeight;
     // It looks past its rows only as far as there are more, or it would make the page longer.
     rows.push(mark(g, height + Math.min(AHEAD_PX, (items.length - first - count) * rowHeight)));
-    if (near.has(g)) for (let i = first; i < first + count; i++) rows.push(row(i));
+    if (near.has(g) || busy.has(g)) for (let i = first; i < first + count; i++) rows.push(row(i));
     else rows.push(<li key={`blank ${g}`} aria-hidden="true" style={{ height: height - 1 }} />);
   }
   rows.push(mark(groups));

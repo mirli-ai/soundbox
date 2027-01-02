@@ -604,8 +604,6 @@ export function useSoundList(query: SoundListQuery, enabled = true, restore?: { 
         queryFn: () => api.listSounds(page),
         enabled: enabled && (isNear(i) || !qc.getQueryData(key)),
         gcTime: SOUND_PAGES_KEPT_MS,
-        // The first page notices a change made elsewhere; the others follow it.
-        ...(i > 0 && { staleTime: Infinity }),
       };
     }),
     combine: combinePages,
@@ -613,10 +611,11 @@ export function useSoundList(query: SoundListQuery, enabled = true, restore?: { 
   const { all, first, last } = results;
 
   // A sound made or deleted elsewhere moves every page after it, so pages that
-  // count differently would repeat or skip one. The older ones are asked again.
+  // count differently would repeat or skip one. The older ones are asked again,
+  // unless the last try failed: that would ask for ever.
   const seen = results.counts.filter((c, i) => isNear(i) && c.total !== undefined);
   const newest = seen.reduce((a, b) => (b.at > a.at ? b : a), seen[0]!);
-  const behind = seen.filter((c) => c.total !== newest?.total && !c.fetching).map((c) => c.page).join();
+  const behind = seen.filter((c) => c.total !== newest?.total && !c.fetching && !c.failed).map((c) => c.page).join();
   const refreshBehind = useEffectEvent((which: string) => {
     for (const i of which.split(",")) void qc.refetchQueries({ queryKey: qk.sounds(soundPage(query, Number(i))), exact: true });
   });
@@ -650,7 +649,7 @@ function combinePages(results: UseQueryResult<SoundsPage>[]) {
   // A sound can sit on two pages for a moment, while a change moves the list.
   const seen = new Map<string, Sound>();
   for (const page of results) for (const s of page.data?.items ?? []) if (!seen.has(s.id)) seen.set(s.id, s);
-  const counts = results.map((r, page) => ({ page, total: r.data?.total, at: r.dataUpdatedAt, fetching: r.isFetching }));
+  const counts = results.map((r, page) => ({ page, total: r.data?.total, at: r.dataUpdatedAt, fetching: r.isFetching, failed: r.isError }));
   return { all: first.data && [...seen.values()], first, last: results.at(-1)!, counts };
 }
 
@@ -1641,7 +1640,15 @@ export function useExportStory(storyId: string) {
 
 /** To the trash, with Undo (see `useTrashDelete`). */
 export function useDeleteSound() {
-  return useTrashDelete("sound", (id) => api.deleteSound(id), [["sounds"], qk.tags, qk.sessions], getText(requestsText).deleteSoundFailed, (id) => {
+  const qc = useQueryClient();
+  const del = async (id: string) => {
+    await api.deleteSound(id);
+    // Pages of a long list that don't refresh at once must not bring it back.
+    qc.setQueriesData<SoundsPage>({ queryKey: ["sounds"], predicate: ({ queryKey }) => typeof queryKey[1] === "object" }, (page) =>
+      page?.items.some((s) => s.id === id) ? { ...page, items: page.items.filter((s) => s.id !== id) } : page,
+    );
+  };
+  return useTrashDelete("sound", del, [["sounds"], qk.tags, qk.sessions], getText(requestsText).deleteSoundFailed, (id) => {
     if (useDock.getState().isOpen("sound", id)) useDock.getState().close();
   });
 }

@@ -88,7 +88,9 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
   const compact = sizeClass === "compact";
   const [searchParams, setSearchParams] = useSearchParams();
   const projectId = searchParams.get("project");
-  const { key: entry } = useLocation();
+  // With the page, as every address that was typed has the same key.
+  const { key, pathname } = useLocation();
+  const entry = `${key} ${pathname}`;
   const [place] = useState(() => places.get(entry));
   // The combined Library filters by kind in place; a kind page is one kind.
   const [kindFilter, setKindFilter] = useState<KindFilter>(() => {
@@ -189,7 +191,7 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
 
   const row = useRef<RowPlace>(undefined);
   const leave = useEffectEvent(() => {
-    places.set(entry, { filters: { kind: kindFilter, q, tag, modelId, favoritesOnly, agentsOnly }, query, pages, row: row.current });
+    places.set(entry, { filters: { kind: kindFilter, q, tag, modelId, favoritesOnly, agentsOnly }, query, pages, row: row.current ?? place?.row });
   });
   useEffect(() => () => leave(), []);
   // Only for the list as it was left: a search made since starts at its top.
