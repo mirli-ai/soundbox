@@ -408,7 +408,7 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
           {addingToSet && selected && (
             <AddToSetDialog sounds={[...selected.values()]} onClose={() => setAddingToSet(false)} onDone={() => setSelected(null)} />
           )}
-          <SortMenu value={sort} options={SORTS.map((value) => ({ value, label: t.sort[value] }))} onChange={setSort} />
+          <SortMenu compact={compact} value={sort} options={SORTS.map((value) => ({ value, label: t.sort[value] }))} onChange={setSort} />
         </div>
       </div>
 

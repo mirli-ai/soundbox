@@ -10,12 +10,16 @@
 
 import { useEffect, useRef } from "react";
 
+import { getText, useText } from "@/i18n/app";
+import { singingText } from "@/i18n/en/app/singing";
+import { fmt } from "@/i18n/format";
 import type { CoachEngine } from "@/lib/coach-engine";
 import { cn } from "@/lib/utils";
 import { isBlackKey, noteName } from "@/lib/vocal-coach";
 
 /** Input level, -60 to 0 dBFS, with a held peak that turns red at clipping. */
 export function LevelMeter({ engine, className }: { engine: CoachEngine; className?: string }) {
+  const t = useText(singingText).visuals;
   const bar = useRef<HTMLDivElement>(null);
   const hold = useRef<HTMLDivElement>(null);
   const label = useRef<HTMLSpanElement>(null);
@@ -32,8 +36,9 @@ export function LevelMeter({ engine, className }: { engine: CoachEngine; classNa
         hold.current.dataset.clip = String(clip);
       }
       if (label.current) {
+        const t = getText(singingText).visuals;
         const db = 20 * Math.log10(Math.max(peakHold, 1e-5));
-        label.current.textContent = !engine.micOn ? "off" : clip ? "CLIP" : db < -59 ? "—" : `${db.toFixed(0)} dB`;
+        label.current.textContent = !engine.micOn ? t.micOff : clip ? t.clip : db < -59 ? "—" : `${db.toFixed(0)} dB`;
         label.current.dataset.clip = String(clip);
       }
     };
@@ -50,7 +55,7 @@ export function LevelMeter({ engine, className }: { engine: CoachEngine; classNa
         <div ref={hold} className="bg-foreground data-[clip=true]:bg-danger absolute inset-y-0 w-0.5" />
       </div>
       <span ref={label} className="readout text-muted-foreground data-[clip=true]:text-danger w-12 text-right whitespace-nowrap tabular-nums">
-        off
+        {t.micOff}
       </span>
     </div>
   );
@@ -76,6 +81,7 @@ export function CoverageKeys({
   marker?: number | null;
   className?: string;
 }) {
+  const t = useText(singingText).visuals;
   // Start and end on white keys, so the board has clean edges.
   let lo = Math.min(low, high) - 3;
   let hi = Math.max(low, high) + 3;
@@ -95,7 +101,7 @@ export function CoverageKeys({
   };
   const title = (m: number) => {
     const s = coverage[m] ?? 0;
-    return `${noteName(m)}: ${s ? `${s.toFixed(1)} s sung` : "not sung yet"}`;
+    return s ? fmt(t.keySung, { note: noteName(m), seconds: s.toFixed(1) }) : fmt(t.keyNotSung, { note: noteName(m) });
   };
 
   return (
@@ -103,7 +109,7 @@ export function CoverageKeys({
       <div
         className="relative h-20 select-none"
         role="img"
-        aria-label={`Seconds sung per note from ${noteName(lo)} to ${noteName(hi)}`}
+        aria-label={fmt(t.perNote, { low: noteName(lo), high: noteName(hi) })}
       >
         {whites.map((m, i) => {
           const f = fill(m);
@@ -175,6 +181,7 @@ export function DatasetStrip({
   minS?: number;
   className?: string;
 }) {
+  const text = useText(singingText);
   const total = takes.reduce((n, t) => n + t.seconds, 0);
   const span = Math.max(goalS, total);
   return (
@@ -185,7 +192,11 @@ export function DatasetStrip({
             key={t.id}
             className="border-card relative h-full border-r-2 last:border-r-0"
             style={{ width: `${(t.seconds / span) * 100}%` }}
-            title={`${Math.round(t.seconds)} s${t.voiced !== null ? `, ${Math.round(t.voiced)} s sung` : ""}`}
+            title={
+              t.voiced !== null
+                ? fmt(text.visuals.takeSung, { seconds: Math.round(t.seconds), sung: Math.round(t.voiced) })
+                : fmt(text.visuals.take, { seconds: Math.round(t.seconds) })
+            }
           >
             <div className="bg-signal/30 absolute inset-0" />
             {t.voiced !== null && (
@@ -201,10 +212,10 @@ export function DatasetStrip({
       </div>
       <div className="readout text-muted-foreground relative h-4">
         <span className="absolute -translate-x-1/2 whitespace-nowrap" style={{ left: `${(minS / span) * 100}%` }}>
-          1 min
+          {fmt(text.minutes, { n: 1 })}
         </span>
         <span className="absolute -translate-x-full whitespace-nowrap" style={{ left: `${(goalS / span) * 100}%` }}>
-          10 min
+          {fmt(text.minutes, { n: 10 })}
         </span>
       </div>
     </div>
@@ -213,6 +224,7 @@ export function DatasetStrip({
 
 /** Training as a grid of epochs, filling in as they finish. */
 export function EpochGrid({ epochs, done, className }: { epochs: number; done: number; className?: string }) {
+  const t = useText(singingText).visuals;
   // One cell per epoch reads best up to ~200; past that each cell is several.
   const cells = Math.min(200, epochs);
   const per = epochs / cells;
@@ -222,7 +234,7 @@ export function EpochGrid({ epochs, done, className }: { epochs: number; done: n
       className={cn("grid gap-0.5", className)}
       style={{ gridTemplateColumns: "repeat(25, minmax(0, 1fr))" }}
       role="img"
-      aria-label={`Epoch ${done} of ${epochs}`}
+      aria-label={fmt(t.epoch, { done, total: epochs })}
     >
       {Array.from({ length: cells }, (_, i) => (
         <div

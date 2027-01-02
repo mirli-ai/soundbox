@@ -16,6 +16,9 @@
  *   stretched or repeated.
  */
 
+import { getText } from "@/i18n/app";
+import { singingText } from "@/i18n/en/app/singing";
+import { fmt } from "@/i18n/format";
 import { api, type Sound } from "@/lib/api";
 import { detectPitch, hzToMidi } from "@/lib/pitch";
 
@@ -49,15 +52,15 @@ async function vocalOf(sound: Sound, onStatus: (s: string) => void): Promise<Sou
   }
   const models = await api.listModels();
   const sep = models.find((m) => m.task === "sep" && m.status === "installed");
-  if (!sep) throw new Error("No stem separation model is installed.");
-  onStatus("Pulling the vocal out of the track…");
+  if (!sep) throw new Error(getText(singingText).along.noSeparator);
+  onStatus(getText(singingText).along.pulling);
   const ref = await api.separateSound(sep.id, sound.id, { keep: ["vocals"], rest: "discard" });
   for (;;) {
     await new Promise((r) => setTimeout(r, 1500));
     const job = await api.getJob(ref.job_id);
     if (job.status === "done") {
       const id = job.result?.sounds?.[0];
-      if (!id) throw new Error("The separation returned no vocal.");
+      if (!id) throw new Error(getText(singingText).along.noVocal);
       try {
         localStorage.setItem(cacheKey(sound.id), id);
       } catch {
@@ -65,8 +68,8 @@ async function vocalOf(sound: Sound, onStatus: (s: string) => void): Promise<Sou
       }
       return api.getSound(id);
     }
-    if (job.status === "error" || job.status === "cancelled") throw new Error(job.error ?? "The separation failed.");
-    onStatus(`Pulling the vocal out of the track… ${Math.round((job.progress ?? 0) * 100)}%`);
+    if (job.status === "error" || job.status === "cancelled") throw new Error(job.error ?? getText(singingText).along.separationFailed);
+    onStatus(fmt(getText(singingText).along.pullingPercent, { percent: Math.round((job.progress ?? 0) * 100) }));
   }
 }
 
@@ -97,7 +100,7 @@ async function build(
   onStatus: (s: string) => void,
 ): Promise<AlongGuide> {
   const vocal = await vocalOf(sound, onStatus);
-  onStatus("Reading the melody…");
+  onStatus(getText(singingText).along.reading);
   const buf = await fetch(vocal.file).then((r) => r.arrayBuffer());
   const audio = await new OfflineAudioContext(1, 1, SR).decodeAudioData(buf);
   const x = new Float32Array(audio.length);

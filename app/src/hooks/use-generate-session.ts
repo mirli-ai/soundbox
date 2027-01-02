@@ -134,7 +134,8 @@ export function buildRequest(
       : {}),
     // Only for a plain render: an edit already has a source, and splitting
     // the result of one is a second gesture rather than part of this request.
-    ...(settings.stems && !settings.edit ? { separate: settings.stems } : {}),
+    // And only for music: no other form has the switch.
+    ...(settings.stems && !settings.edit && model?.category === "music" ? { separate: settings.stems } : {}),
     // Null on the first turn: the server creates a session titled from the
     // prompt and echoes its id on the job, which the hook picks up.
     session_id: sessionId,
