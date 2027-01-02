@@ -11,6 +11,10 @@
 
 import { toast } from "sonner";
 
+import { count, getText } from "@/i18n/app";
+import { sharedText } from "@/i18n/en/app/shared";
+import { timelineText } from "@/i18n/en/app/timeline";
+import { fmt, type Plural } from "@/i18n/format";
 import type { EditHistory, EditStep } from "@/hooks/use-edit-history";
 import type { SegmentCreate, SegmentPatch, StorySegment, StoryTrack, TrackPatch } from "@/lib/api";
 import type {
@@ -86,9 +90,10 @@ export function timelineEdits({
    * each to the script as it arrives, and a batch fired together would be
    * read in whatever order the requests happened to land. Undo deletes them;
    * redo puts the same clips back — same sound, trim and place — under new
-   * ids, which every older step is told about.
+   * ids, which every older step is told about. `many` names the edit when it
+   * made several clips.
    */
-  const addClips = async (label: string, reqs: SegmentCreate[]): Promise<StorySegment[]> => {
+  const addClips = async (label: string, reqs: SegmentCreate[], many?: Plural): Promise<StorySegment[]> => {
     const created: StorySegment[] = [];
     for (const req of reqs) {
       try {
@@ -99,7 +104,10 @@ export function timelineEdits({
     }
     if (created.length > 0) {
       history.push({
-        label: created.length > 1 ? `${label} ${created.length} clips` : label,
+        label:
+          created.length > 1
+            ? count(many ?? getText(timelineText).editsMany.any, created.length, { edit: label })
+            : label,
         undo: () => created.forEach((clip) => deleteSegment.mutate(history.resolve(clip.id))),
         redo: () => {
           void (async () => {
@@ -162,24 +170,25 @@ export function timelineEdits({
     };
     const fields = Object.keys(patch) as (keyof MixPatch)[];
     const previous = Object.fromEntries(fields.map((field) => [field, was[field]])) as MixPatch;
+    const names = getText(timelineText).edits;
     const label =
       patch.name !== undefined
-        ? "rename track"
+        ? names.renameTrack
         : patch.muted !== undefined
           ? patch.muted
-            ? "mute track"
-            : "unmute track"
+            ? names.muteTrack
+            : names.unmuteTrack
           : patch.soloed !== undefined
             ? patch.soloed
-              ? "solo track"
-              : "unsolo track"
+              ? names.soloTrack
+              : names.unsoloTrack
             : patch.duck !== undefined
               ? patch.duck
-                ? "lower under speech"
-                : "stop lowering under speech"
+                ? names.duckTrack
+                : names.unduckTrack
               : patch.speech !== undefined
-                ? "speech track"
-                : "track volume";
+                ? names.speechTrack
+                : names.trackVolume;
     updateTrack.mutateAsync({ trackIndex, patch }).then(
       () => {
         if (fields.every((field) => previous[field] === patch[field])) return;
@@ -229,7 +238,7 @@ export function timelineEdits({
       const redoable = moves.filter((m) => landed.has(m.id));
       const resolved = (list: ClipMove[]) => list.map((m) => ({ ...m, id: history.resolve(m.id) }));
       history.push({
-        label: undoable.length > 1 ? `move ${undoable.length} clips` : "move",
+        label: undoable.length > 1 ? count(getText(timelineText).editsMany.move, undoable.length) : getText(timelineText).edits.move,
         undo: () => void applyMoves(resolved(undoable)),
         redo: () => void applyMoves(resolved(redoable)),
       });
@@ -265,7 +274,7 @@ export function timelineEdits({
       // One step for the whole selection: deleting five clips and having to
       // press undo five times to get them back is five chances to stop half way.
       history.push({
-        label: gone.length > 1 ? `delete ${gone.length} clips` : "delete",
+        label: gone.length > 1 ? count(getText(timelineText).editsMany.delete, gone.length) : getText(timelineText).edits.delete,
         undo: () => {
           void (async () => {
             for (const segment of gone) {
@@ -311,7 +320,7 @@ export function timelineEdits({
     deleteTrack.mutateAsync(trackIndex).then(
       () => {
         const step: EditStep = {
-          label: "remove track",
+          label: getText(timelineText).edits.removeTrack,
           undo: () => {
             void (async () => {
               try {
@@ -335,17 +344,18 @@ export function timelineEdits({
         };
         history.push(step);
         if (clips.length === 0) return;
-        const name = row?.name ?? `Track ${trackIndex}`;
-        toast(`Removed ${name} and its ${clips.length} clip${clips.length === 1 ? "" : "s"}`, {
-          description: "The audio stays in your library.",
+        const t = getText(timelineText).track;
+        const name = row?.name ?? fmt(t.unnamed, { n: trackIndex });
+        toast(count(t.removed, clips.length, { name }), {
+          description: t.audioStays,
           // As long as `undoable`'s toasts offer Undo.
           duration: 8000,
           action: {
-            label: "Undo",
+            label: getText(sharedText).undo,
             // Only while it is still the latest edit: undo walks back in order.
             onClick: () => {
               if (history.peek() === step) history.undo();
-              else toast.info("Undo the edits after it first (Ctrl+Z).");
+              else toast.info(getText(timelineText).track.undoOthersFirst);
             },
           },
         });
@@ -359,13 +369,15 @@ export function timelineEdits({
     // you meant to put it if you are duplicating at all.
     // The whole clip, audio and all: a duplicate that dropped the sound gave
     // you an empty "line" where a copy of the music should have been.
+    const t = getText(timelineText);
     void addClips(
-      "duplicate",
+      t.edits.duplicate,
       originals.map((segment) => ({
         ...restorable(segment),
         position: segment.position + 1,
         start_s: segment.start_s + (segment.duration_s ?? 0),
       })),
+      t.editsMany.duplicate,
     );
   };
 
@@ -404,7 +416,7 @@ export function timelineEdits({
           },
         });
       history.push({
-        label: done.length > 1 ? `split ${done.length} clips` : "split",
+        label: done.length > 1 ? count(getText(timelineText).editsMany.split, done.length) : getText(timelineText).edits.split,
         undo: () =>
           done.forEach(({ before, tail }) => {
             deleteSegment.mutate(history.resolve(tail.id));

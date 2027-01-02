@@ -87,9 +87,10 @@ function leadingTags(text: string): [tags: string, rest: string] {
   return [text.slice(0, end).trim(), text.slice(end).trim()];
 }
 
-/** 【laugh】, as a Chinese keyboard types it, is the tag "[laugh]". */
+/** 【laugh】, as a Chinese keyboard types it, is the tag "[laugh]". Before a
+ *  colon it is a name. */
 function plainTags(text: string): string {
-  return text.replace(/【([^【】]{1,40})】/g, (raw, name: string) => {
+  return text.replace(/【([^【】]{1,40})】(?!\s*[：:])/g, (raw, name: string) => {
     const [tag, rest] = leadingTags(`[${name}]`);
     return tag && !rest ? tag : raw;
   });
@@ -238,7 +239,7 @@ const CUE_INLINE = /^\s*(?:\[([^\]]{1,40})\]|([A-Z][A-Za-z.' -]{0,39}?)(?:\s*\([
 const CUE_ALONE = /^\s*([A-Z][A-Z0-9.' -]{1,30})(?:\s*\([^)]*\))?\s*$/;
 /** Stage directions and parentheticals are not spoken. */
 const DIRECTION = /^\s*(?:[([].*[)\]]|（[^）]*）)\s*$/;
-/** Directions and nothing else, after a tag. */
+/** Directions and nothing else, in a row with tags. */
 const ONLY_DIRECTIONS = /^(?:\[[^[\]]*\]|\([^()]*\)|（[^（）]*）|\s)*$/;
 /** 【第一章】 on its own may be a heading, so it is read rather than dropped. */
 const BRACKETED = /^\s*【[^】]*】\s*$/;
@@ -361,8 +362,11 @@ export function autoCast(text: string, maxChars = DEFAULT_MAX_CHARS): AutoCastRe
     // "[whisper] Come in" and "[pause 2s]" are performed, not a cue or a
     // direction. Behind the tags there may be either.
     const [tags, rest] = leadingTags(row);
-    if (tags ? ONLY_DIRECTIONS.test(rest) : DIRECTION.test(row)) {
-      if (tags) push(pendingCue, tags);
+    const pieces = /[[<]/.test(row) ? parseTags(row) : [];
+    const performed = pieces.flatMap((p) => (p.kind === "text" ? [] : [p.raw]));
+    const words = pieces.flatMap((p) => (p.kind === "text" ? [p.text] : []));
+    if (performed.length ? ONLY_DIRECTIONS.test(words.join(" ")) : DIRECTION.test(row)) {
+      push(pendingCue, performed.join(" "));
       continue;
     }
     if (BRACKETED.test(row)) {
