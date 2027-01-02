@@ -84,6 +84,13 @@ describe("performance tags through the API", () => {
     expect(app.soundbox.getSound((job.result!.sounds as string[])[0]!)!.duration_s).toBeCloseTo(4, 1);
   });
 
+  it("keeps the rate of the speech when silence comes first", async () => {
+    const lines = ["[pause 1s]", "One."].map((text) => ({ text, voice_id: voiceId }));
+    expect(app.soundbox.models.get(PLAIN).describe().sample_rate).not.toBe(RATE);
+    const job = await finished((await post("/api/speak", { model: PLAIN, lines })).json().job_id);
+    expect(app.soundbox.getSound((job.result!.sounds as string[])[0]!)?.sample_rate).toBe(RATE);
+  });
+
   it.each([["[pause 2s]", 2, undefined], ["[sigh]", 0.1, ["sigh"]]])("a script line of only %s is there, and silent", async (text, seconds, left) => {
     const story = (await post("/api/stories", { title: "Hush" })).json();
     const line = (await post(`/api/stories/${story.id}/segments`, { text, voice_id: voiceId })).json();

@@ -254,6 +254,7 @@ export class RenderService {
     return qcClip(audio, sampleRate, text, {
       charsPerS: rate && rate.samples >= 5 ? rate.chars_per_s : undefined,
       transcript,
+      family: this.svc.models.get(model).describe().family,
     });
   }
 

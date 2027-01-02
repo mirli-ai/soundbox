@@ -76,6 +76,7 @@ out.
    cut for you.
 4. Make each sound with `mirli.generate`, and then place it with `mirli.add_lines`: `sound_id`, `start_s` from the
    marker, and a `track_index` other than the original sound's.
+   For music under a voice, call `mirli.mix_track` on the music's lane with `duck: {}`.
 5. Call `mirli.export_video`. It returns the path of the finished file.
 
 ## Edit the studio the user has open

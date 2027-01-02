@@ -1,7 +1,7 @@
 /**
  * Puts a performance tag ("[laugh]", "[pause]") into a line at the cursor.
  *
- * Every tag is listed, and the ones the line's model cannot perform are
+ * Every sound is listed, and the ones the line's model cannot perform are
  * greyed out with "Not supported": the server would take them out of the read.
  */
 
@@ -96,7 +96,7 @@ export function SpeechTagMenu({ area, value, onInsert, supported, onOpenChange, 
         </DropdownMenuGroup>
         <DropdownMenuGroup>
           <DropdownMenuLabel>{t.sounds}</DropdownMenuLabel>
-          {([...SOUND_TAGS, "whisper"] as const).map((tag) => item(tag, t.names[tag]))}
+          {SOUND_TAGS.map((tag) => item(tag, t.names[tag]))}
         </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>

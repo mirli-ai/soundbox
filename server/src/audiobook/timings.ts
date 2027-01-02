@@ -28,7 +28,7 @@ export interface TimedParagraph {
 /** Timings of every audible spoken paragraph, in file seconds, in order. */
 export function paragraphTimings(paragraphs: TimedParagraph[], offsetS = 0, fileDurationS?: number): ParagraphTiming[] {
   const out = paragraphs
-    .filter((p) => p.kind !== "pause" && !p.muted && p.sound_id && (p.duration_s ?? 0) > 0 && p.text.trim())
+    .filter((p) => p.kind !== "pause" && !p.muted && p.sound_id && (p.duration_s ?? 0) > 0 && stripTags(p.text).trim())
     .map((p) => ({
       segment_id: p.id,
       start_s: roundMs(Math.max(0, p.start_s + offsetS)),
