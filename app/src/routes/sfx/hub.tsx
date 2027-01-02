@@ -16,7 +16,7 @@
  * hides rows that are already there.
  */
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import {
   Gamepad2Icon,
@@ -39,6 +39,7 @@ import { MarketingLink } from "@/components/marketing-link";
 import { SeoHead } from "@/components/seo-head";
 import { creatorHref } from "@/lib/marketing-links";
 import { matchesWords, queryWords, startsWords } from "@/lib/match-words";
+import { useUrlText } from "@/lib/url-query";
 import {
   GROUP_ORDER,
   SFX_CATEGORIES,
@@ -183,7 +184,7 @@ export function SfxHubPage() {
   const m = useMessages();
   const t = m.sfx;
   const plural = usePlural();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useUrlText();
 
   // Indexed once. The taxonomy is a module constant, so there is nothing here
   // that can change between renders — recomputing the haystack on every

@@ -3,7 +3,7 @@ import built from "../../app/src/content/sfx/library-search.json";
 import sounds from "../../app/src/content/sfx/library-sounds.json";
 import { buildLibrarySearch, searchLibrary, type LibrarySearchIndex } from "../../app/src/content/sfx/library-search";
 import type { LibrarySound } from "../../app/src/content/sfx/library";
-import { matchesWords, queryWords, startsWords } from "../../app/src/lib/match-words";
+import { matchesWords, queryWords, startsWords, withoutLabel } from "../../app/src/lib/match-words";
 
 const SOUNDS = sounds as unknown as Record<string, LibrarySound[]>;
 const INDEX = built as unknown as LibrarySearchIndex;
@@ -38,6 +38,20 @@ it("does not match the category a sound is filed under", () => {
   };
   expect(searchLibrary(index, queryWords("shot")).map((h) => h.id)).toEqual(["gun-shot-v1"]);
   expect(searchLibrary(index, queryWords("guns")).map((h) => h.id)).toEqual(["pistol-v1"]);
+});
+
+it("keeps a whole section when its name is typed from the start", () => {
+  const left = (query: string, label: string) => withoutLabel(queryWords(query), label);
+  expect(left("shot", "One-shots")).toEqual(["shot"]);
+  expect(left("one-shots", "One-shots")).toEqual([]);
+  expect(left("one shot", "One-shots")).toEqual([]);
+  expect(left("texture metal", "Textures")).toEqual(["metal"]);
+  expect(left("ambience rain", "Ambience")).toEqual(["rain"]);
+  expect(left("ambience rain", "Textures")).toEqual(["ambience", "rain"]);
+  expect(left("amb", "Ambience")).toEqual([]);
+  expect(left("metal textur", "Textures")).toEqual(["metal"]);
+  expect(left("one sh", "One-shots")).toEqual([]);
+  expect(left("sho", "One-shots")).toEqual(["sho"]);
 });
 
 it("points each result at the sound's own file and group", () => {
