@@ -59,10 +59,16 @@ describe("prepareSpeech", () => {
     expect(prepare(text)).toBe(text);
   });
 
+  it.each(["Tengo 3 gatos", "Mam 3 koty", "We gaan om 3 uur", "To kosztuje 20 zł", "Jag har 3 katter"])("puts no English in it for an English voice either: %s", (text) => {
+    expect(prepare(text)).toBe(text);
+    expect(prepare(text, { voiceLanguage: "en" })).toBe(text);
+    expect(prepare(text, { textLanguage: "en" })).toBe(text);
+  });
+
   it("believes a voice over a line that is only marked English", () => {
     expect(prepare("Mam 5 kotów", { textLanguage: "en", voiceLanguage: "pl" })).toBe("Mam 5 kotów");
     expect(prepare("Tengo 5 años", { textLanguage: "en" })).toBe("Tengo 5 años");
-    expect(prepare("Bed 5", { textLanguage: "en" })).toBe("Bed five");
+    expect(prepare("Page 5", { textLanguage: "en" })).toBe("Page five");
   });
 
   it("decides the language by the request, then the text, then the voice", () => {

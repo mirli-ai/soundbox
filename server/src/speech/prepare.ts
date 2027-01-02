@@ -49,8 +49,8 @@ const ENGLISH = /^en(?:$|[-_]|glish)/i;
 
 /**
  * Is this text English? The request decides, then the text, then the voice,
- * then what it is marked as. With none of them to go by, text with no English
- * word in it is left alone: a digit in another language is better than an
+ * then what it is marked as. Text with no sign of English in it is left alone
+ * even for an English voice: a digit in another language is better than an
  * English word in it.
  */
 export function isEnglish(text: string, ctx: Pick<SpokenContext, "language" | "textLanguage" | "voiceLanguage">): boolean {
@@ -61,8 +61,8 @@ export function isEnglish(text: string, ctx: Pick<SpokenContext, "language" | "t
   const found = detectLanguage(text);
   if (found) return found === "en";
   if (likelyForeign(text)) return false;
-  if (ctx.voiceLanguage) return ENGLISH.test(ctx.voiceLanguage);
-  return Boolean(marked) || soundsEnglish(text);
+  if (ctx.voiceLanguage && !ENGLISH.test(ctx.voiceLanguage)) return false;
+  return soundsEnglish(text, Boolean(ctx.voiceLanguage || marked));
 }
 
 export function prepareSpeech(text: string, ctx: SpokenContext): string {

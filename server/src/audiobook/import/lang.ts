@@ -305,16 +305,42 @@ const ENGLISH_BESIDE_NUMBERS = new Set(
     "need needs want wants wait waited meet met go goes went gone come came leave left right start starts started end ends " +
     "ended stop run ran won lost scored born died weighs weighed bake cook mix stir use used see saw say says tell told " +
     "like new old good big small long tall high deep wide far fast up down out back here now again please thanks hello " +
-    "first second third number numbers"
+    "first second third number numbers opens closes opened closed bring heat oven degrees let put find show play watch read listen " +
+    "move steps step unit units agent flight team teams round game games player item items question questions answer answers lesson " +
+    "part parts line lines figure table inch foot gallon gallons ounces cup cups kids boys girls guys star stars winner winners free " +
+    "save extra another other others great best better top red blue green black white raised killed found called set train bus"
   ).split(" "),
 );
 
-/** Does text too short for `detectLanguage` have a word that says English? */
-export function soundsEnglish(text: string): boolean {
-  const words = text.slice(0, 2000).toLowerCase().match(/\p{L}+(?:['’]\p{L}+)?/gu) ?? [];
-  const known = (w: string) => (STOP_SETS.en.has(w) && !SHARED.has(w)) || MORE_ENGLISH.has(w) || ENGLISH_BESIDE_NUMBERS.has(w);
-  return words.some((w) => known(w.replace("’", "'")) || /^wh\p{L}|ght/u.test(w))
-    || /\bI (?:was|am|had|did|do|can|got|saw|\p{Ll}+ed)\b/u.test(text) || /\d(?:st|nd|rd|th)\b/i.test(text);
+/** Also words, or parts of a phrase, in another language: "We gaan om 3 uur". */
+const ALSO_ELSEWHERE = new Set([
+  ...Object.entries(STOP_SETS).flatMap(([lang, words]) => (lang === "en" ? [] : [...words])),
+  ...Object.entries(NUMBER_WORDS).flatMap(([lang, words]) => (lang === "en" ? [] : words)),
+  ...SHARED,
+  ...(
+    "we to of had for her he so are been can by me men all over under half week open start stop long page pages version minute minutes " +
+    "person episode season point points second level april september november come came more most then now mix times use per at here low " +
+    "phone part parts table question questions train bus set best top extra star dates notes hold old weekend film note cents dollars " +
+    "score price fee deal track percent not but have hello born"
+  ).split(" "),
+]);
+
+/**
+ * Does text too short for `detectLanguage` show that it is English? One word
+ * only English has will do. `likely` is for when something else says English:
+ * then words it shares will do as well, if they are half of the text, and so
+ * will text with no words at all.
+ */
+export function soundsEnglish(text: string, likely = false): boolean {
+  if (/\bI (?:was|am|had|did|do|can|got|saw|\p{Ll}+ed)\b/u.test(text) || /\d(?:st|nd|rd|th)\b|\d ?[ap]\.?m\b/i.test(text)) return true;
+  const words = text.slice(0, 2000).toLowerCase().replaceAll("’", "'").match(/\p{L}+(?:'\p{L}+)?/gu) ?? [];
+  const known = new Set(
+    words.filter(
+      (w) => STOP_SETS.en.has(w) || MORE_ENGLISH.has(w) || ENGLISH_BESIDE_NUMBERS.has(w) || /^wh\p{L}|ght|'(?:s|re|ve|ll|t)$/u.test(w),
+    ),
+  );
+  if ([...known].some((w) => !ALSO_ELSEWHERE.has(w))) return true;
+  return likely && words.filter((w) => known.has(w) || SHARED.has(w)).length * 2 >= words.length;
 }
 
 /**

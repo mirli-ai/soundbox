@@ -190,6 +190,9 @@ const PROTECTED = re(
     // site.com:8080, example.com/page/2, C:\temp\5
     "|(?<![\\p{L}\\p{N}.-])(?:[a-z][a-z\\d-]{0,62}\\.){1,4}[a-z]{2,10}(?::\\d|/)[^\\s]*" +
     "|(?<![\\p{L}\\p{N}])[a-z]:\\\\[^\\s]+" +
+    "|(?<![\\p{L}\\p{N}.-])localhost:\\d[^\\s]*" +
+    // photo-001.jpg
+    "|(?<![\\p{L}\\p{N}_.-])[\\p{L}\\p{N}_.-]{1,100}\\.(?:jpe?g|png|gif|webp|svg|pdf|docx?|xlsx?|pptx?|txt|csv|json|xml|ya?ml|mp[34]|wav|flac|ogg|mov|mkv|zip|exe|dll|html?|css|[jt]sx?|py|md|srt|vtt)(?![\\p{L}\\p{N}_])" +
     // The groups of a UUID are not numbers.
     "|(?<![\\p{L}\\p{N}])[\\da-f]{8}(?:-[\\da-f]{4}){3}-[\\da-f]{12}(?![\\p{L}\\p{N}])" +
     "|(?<![^\\s(])[^\\s@()]{1,64}@[^\\s@]{1,255}" +
@@ -216,6 +219,7 @@ const COUNTS = "(?= (?!(?:is|was|has|as|this|his|its|us|plus|versus|various|perh
 /** Put before a number that stays, so the rules after it leave it too. It
  *  counts as part of a word, and comes out again at the end. */
 const HOLD = "\uE000";
+const hold = (s: string): string => s.replace(/\d+/g, `${HOLD}$&`);
 
 interface Rule {
   find: RegExp;
@@ -240,6 +244,8 @@ const COUNTRY: Record<string, string> = {
   S: "Singapore",
 };
 
+const COUNTRY_CODE = Object.fromEntries(Object.entries(COUNTRY).reverse().map(([code, name]) => [name, code]));
+
 function money(
   symbol: string, raw: string, mag: string | undefined, describes: boolean, british: boolean, country?: string,
 ): string {
@@ -260,6 +266,11 @@ function money(
 /** "In March 30 people died": a count follows the month, not a day. */
 const COUNT_IN_MONTH = /\b(?:in|during|last|next|this|every) $/i;
 
+const countsInMonth = (m: RegExpExecArray, dated: boolean): boolean =>
+  !dated &&
+  /^ \p{Ll}/u.test(m.input.slice(m.index + m[0].length, m.index + m[0].length + 3)) &&
+  COUNT_IN_MONTH.test(m.input.slice(Math.max(0, m.index - 12), m.index));
+
 const date = (y: string | undefined, month: number, d: string, british: boolean): string | null => {
   const day = Number(d);
   if (month < 1 || month > 12 || day < 1 || day > 31) return null;
@@ -277,6 +288,7 @@ const GLYPHS: Record<string, string> = {
   "½": "1/2", "⅓": "1/3", "⅔": "2/3", "¼": "1/4", "¾": "3/4", "⅕": "1/5", "⅖": "2/5", "⅗": "3/5", "⅘": "4/5",
   "⅙": "1/6", "⅚": "5/6", "⅛": "1/8", "⅜": "3/8", "⅝": "5/8", "⅞": "7/8",
 };
+const GLYPH_UNIT = re(`^ ?(?:${UNIT})${UNIT_END}`, "u");
 const fraction = (top: string, bottom: string): string | null => {
   const names = FRACTIONS[bottom];
   const n = Number(top);
@@ -285,6 +297,24 @@ const fraction = (top: string, bottom: string): string | null => {
 
 /** In order: the more a pattern says about itself, the earlier it runs. */
 const RULES: Rule[] = [
+  // Names with dashes: Llama-3-8B, 1-800-FLOWERS, A320-200, Boeing 737-800.
+  {
+    find: re(`(?<![\\p{L}\\p{N}_-])[\\p{L}\\p{N}]{1,40}(?:-[\\p{L}\\p{N}.]{1,40}){2,8}`),
+    say: (m) => (/\p{Lu}/u.test(m[0]) && /\d/.test(m[0]) && !/^\d{4}-\d\d-\d\dT/.test(m[0]) ? hold(m[0]) : null),
+  },
+  { find: re(`(?<![\\p{L}\\p{N}_-])\\p{L}{1,10}\\d{1,10}-\\d{1,10}${END}`), say: (m) => hold(m[0]) },
+  {
+    find: re(`(?<=(?<![\\p{L}\\p{N}])(?!(?:About|Around|Between|From|Nearly|Roughly|Some|Over|Under|Only|The|Add|Pages?|Lines?|Rooms?|Verses?|Lots?|Items?|Numbers?|Nos?) )\\p{Lu}\\p{L}{1,30} )\\d{3}-\\d{3}${END}`),
+    say: (m) => hold(m[0]),
+  },
+
+  // "$20 Canadian dollars" is C$20, and "100+" is a hundred plus.
+  {
+    find: re(`(?<![\\p{L}\\p{N}])\\$(${DEC}(?: ?(?:${MAG}))?) (US|Australian|Canadian|Hong Kong|New Zealand|Singapore) dollars?\\b`),
+    say: (m) => `${COUNTRY_CODE[m[2]!]}$${m[1]}`,
+  },
+  { find: re(`(?<=(?<![\\p{L}\\p{N}.,])[$£€]?\\d{1,3}(?:,?\\d{3}){0,4}(?:\\.\\d{1,3})?[kKMB]?)\\+(?![\\p{L}\\p{N}+])`), say: () => " plus" },
+
   // Dates: 2025-03-14, 3/14/2025, March 14th, 2025, 14 March 2025.
   {
     find: re(`${START}(\\d{4})-(\\d\\d)-(\\d\\d)[T ](\\d\\d):(\\d\\d)(?::\\d\\d(?:\\.\\d+)?)?(?:Z|[+-]\\d\\d:?\\d\\d)?${END}`),
@@ -295,9 +325,9 @@ const RULES: Rule[] = [
   },
   { find: re(`${START}(\\d{4})-(\\d\\d)-(\\d\\d)${END}`), say: (m, gb) => date(m[1], Number(m[2]), m[3]!, gb) },
   {
-    find: re(`${START}(\\d{1,2})([/.])(\\d{1,2})\\2(\\d{4}|\\d\\d)${END}`),
+    find: re(`${START}(\\d{1,2})([/.-])(\\d{1,2})\\2(\\d{4}|\\d\\d)${END}`),
     say: (m, gb) => {
-      if (m[2] === "." && m[4]!.length !== 4) return null;
+      if (m[2] !== "/" && m[4]!.length !== 4) return null;
       const [a, b] = [Number(m[1]), Number(m[3])];
       // 14/3 can only be one thing; 3/4 follows the voice. Dots are day first.
       const dayFirst = a > 12 || (b <= 12 && (gb || m[2] === "."));
@@ -307,18 +337,16 @@ const RULES: Rule[] = [
   {
     find: re(`\\b(${MONTH}) (\\d{1,2})[-–](\\d{1,2})(?:(,? )(\\d{4}))?${END}`),
     say: (m) =>
-      Number(m[2]) < Number(m[3]) && Number(m[3]) < 32
+      Number(m[2]) < Number(m[3]) && Number(m[3]) < 32 && !countsInMonth(m, Boolean(m[5]))
         ? `${monthName(m[1]!)} ${ordinal(m[2]!)} to ${ordinal(m[3]!)}${m[5] ? `${m[4]}${year(m[5])}` : ""}`
         : null,
   },
   {
     // Only a shortened month has a dot of its own: "in May. 10 people" is two sentences.
-    find: re(`\\b(${MONTH})(?:(?<=\\b\\p{L}{3,4})(?<!\\b(?:May|June|July))\\.)? (\\d{1,2})(st|nd|rd|th)?(?:(,? )(\\d{4}))?${END}`),
+    find: re(`\\b(${MONTH})(?:(?<=\\b\\p{L}{3,4})(?<!\\b(?:May|June|July))\\.)? (\\d{1,2})(st|nd|rd|th)?(?:(,? )(\\d{4}))?${END}(?![-–]\\d)`),
     say: (m) => {
       if (Number(m[2]) < 1 || Number(m[2]) > 31) return null;
-      const before = m.input.slice(Math.max(0, m.index - 12), m.index);
-      const counts = !m[3] && !m[5] && /^ \p{Ll}/u.test(m.input.slice(m.index + m[0].length));
-      if (counts && COUNT_IN_MONTH.test(before)) return null;
+      if (countsInMonth(m, Boolean(m[3] || m[5]))) return null;
       return `${monthName(m[1]!)} ${ordinal(m[2]!)}${m[5] ? `${m[4]}${year(m[5])}` : ""}`;
     },
   },
@@ -353,6 +381,7 @@ const RULES: Rule[] = [
     find: re(`${SYMBOL}(${DEC})(?=-(?:an?|per)-\\p{L})`),
     say: (m, gb) => money(m[2]!, m[3]!, undefined, true, gb, m[1]),
   },
+  { find: re(`${START}(${DEC}) ?¢`), say: (m, gb) => `${amount(m[1]!, gb)} ${m[1] === "1" ? "cent" : "cents"}` },
   // 5€ and 20 £ are written after the number too.
   {
     find: re(`${START}(${DEC}) ?([£€])(?![\\p{L}\\p{N}])`),
@@ -448,7 +477,7 @@ const RULES: Rule[] = [
 
   // Heights, then mixed numbers and fractions: 5'10", 1 1/2, 3/4, 24/7.
   {
-    find: re(`${START}(\\d)['′](?:(1[01]|\\d)(?:["″]|${END})| (1[01]|\\d)["″])`),
+    find: re(`${START}(\\d)['′](?:(1[01]|\\d)(?:["″]|${END})|[ -](1[01]|\\d)["″])`),
     say: (m) => `${cardinal(m[1]!)} foot ${cardinal(m[2] ?? m[3]!)}`,
   },
   {
@@ -475,11 +504,17 @@ const RULES: Rule[] = [
       return part && `${part} of ${/^(?:hour|ounce)/.test(one) ? "an" : "a"} ${one}`;
     },
   },
+  // "Due 3/4" may be a date, so it takes a word that says it is not.
+  {
+    find: re(`${START}(?:\\d{1,2}/(?:1[0-2]|[1-9])|(?:1[0-2]|[1-9])/(?:3[01]|[12]?\\d))${END}(?! (?:of|cups?|tsps?|tbsps?|teaspoons?|tablespoons?|pints?|quarts?|gallons?|inch|inches|mile|miles|full|empty|majority)\\b)`),
+    say: (m) => (["24/7", "9/11", "50/50", "20/20"].includes(m[0]) ? null : hold(m[0])),
+  },
   {
     find: re(`${START}(\\d{1,4})/(\\d{1,4})${END}`),
     say: (m, gb) => {
       const [a, b] = [cardinal(m[1]!, gb), cardinal(m[2]!, gb)];
       if (["24/7", "9/11", "50/50", "20/20"].includes(m[0])) return `${a} ${b}`;
+      if (m[1] === "1" && /^10+$/.test(m[2]!) && m.input.startsWith(" of", m.index + m[0].length)) return m[2] === "10" ? "one tenth" : ordinal(m[2]!);
       return fraction(m[1]!, m[2]!) ?? (/^10+$/.test(m[2]!) ? `${a} out of ${b}` : `${a} over ${b}`);
     },
   },
@@ -518,10 +553,15 @@ const RULES: Rule[] = [
   // "5m" is meters, minutes or million, and "5g" a network or a weight. Only
   // the words after it tell, so without them it stays as it is written.
   {
-    find: re(`${START}(${DEC})m(?= (?:sprint|dash|race|hurdles|relay|freestyle|butterfly|backstroke|breaststroke|pool|tall|high|deep|wide|long|away|above|below|apart|underwater)\\b)`),
-    say: (m, gb) => `${amount(m[1]!, gb)} ${/^ (?:tall|high|deep|wide|long|away|above|below|apart|underwater)/.test(m.input.slice(m.index + m[0].length)) && m[1] !== "1" ? "meters" : "meter"}`,
+    find: re(`${START}(${DEC})m(?= (?:sprint|dash|hurdles|relay|freestyle|butterfly|backstroke|breaststroke|pool)s?\\b)`),
+    say: (m, gb) => `${amount(m[1]!, gb)} meter`,
   },
-  { find: re(`${START}${DEC}(?:m|g(?= (?:network|phone|tower|signal|coverage|connection|service|speed|modem|router)s?\\b))${UNIT_END}`), say: (m) => HOLD + m[0] },
+  { find: re(`${START}${DEC}m${UNIT_END}|${START}[2-6]g(?! of\\b)${UNIT_END}`), say: (m) => HOLD + m[0] },
+
+  {
+    find: re(`${START}(${DEC}) ?° ?([NSEW])(?![\\p{L}\\p{N}])`),
+    say: (m, gb) => `${amount(m[1]!, gb)} ${m[1] === "1" ? "degree" : "degrees"} ${{ N: "north", S: "south", E: "east", W: "west" }[m[2]!]}`,
+  },
 
   // Units: a 5 kg bag, 5-kg, 12.5 kg, 80%.
   {
@@ -554,8 +594,12 @@ const RULES: Rule[] = [
 
 function readPlain(text: string, british: boolean): string {
   if (!/[\d½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞]/.test(text)) return text;
-  let out = text.replace(/(\d)?([½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞])/gu, (_, before: string | undefined, g: string) =>
-    (before ? `${before} ` : "") + GLYPHS[g]);
+  let out = text.replace(/(\d)?([½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞])/gu, (_, before: string | undefined, g: string, at: number) => {
+    if (before) return `${before} ${GLYPHS[g]}`;
+    // With a unit, "a" or a whole number beside it, the rules below say it better.
+    const beside = /(?:\b[Aa]n?|\d) $/.test(text.slice(Math.max(0, at - 4), at)) || GLYPH_UNIT.test(text.slice(at + 1, at + 30));
+    return beside ? GLYPHS[g]! : fraction(...(GLYPHS[g]!.split("/") as [string, string]))!;
+  });
   for (const rule of RULES) {
     out = out.replace(rule.find, (...args) => {
       const groups = args.slice(0, args.findIndex((a) => typeof a === "number"));
