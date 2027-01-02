@@ -507,7 +507,7 @@ const RULES: Rule[] = [
   // "Due 3/4" may be a date, so it takes a word that says it is not.
   {
     find: re(`${START}(?:\\d{1,2}/(?:1[0-2]|[1-9])|(?:1[0-2]|[1-9])/(?:3[01]|[12]?\\d))${END}(?! (?:of|cups?|tsps?|tbsps?|teaspoons?|tablespoons?|pints?|quarts?|gallons?|inch|inches|mile|miles|full|empty|majority)\\b)`),
-    say: (m) => (["24/7", "9/11", "50/50", "20/20"].includes(m[0]) ? null : hold(m[0])),
+    say: (m) => (["24/7", "9/11", "50/50", "20/20", "10/10"].includes(m[0]) ? null : hold(m[0])),
   },
   {
     find: re(`${START}(\\d{1,4})/(\\d{1,4})${END}`),
@@ -520,6 +520,9 @@ const RULES: Rule[] = [
   },
 
   { find: re(`${START}24-7${END}`), say: () => "twenty-four seven" },
+  { find: re(`${START}([25]0)-\\1${END}`), say: (m) => `${cardinal(m[1]!)}-${cardinal(m[1]!)}` },
+  // "Back in '08".
+  { find: re(`(?<![\\p{L}\\p{N}_])['’]0([1-9])${END}`), say: (m) => `oh ${cardinal(m[1]!)}` },
 
   // Signs that only mean something in front of a number.
   { find: re(`(?<![\\p{L}\\p{N}_])(?:#|№ ?|Nos?\\. ?)(?=\\d)`), say: () => "number " },
@@ -596,6 +599,7 @@ function readPlain(text: string, british: boolean): string {
   if (!/[\d½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞]/.test(text)) return text;
   let out = text.replace(/(\d)?([½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞])/gu, (_, before: string | undefined, g: string, at: number) => {
     if (before) return `${before} ${GLYPHS[g]}`;
+    if (/^ an? /.test(text.slice(at + 1, at + 5))) return g;
     // With a unit, "a" or a whole number beside it, the rules below say it better.
     const beside = /(?:\b[Aa]n?|\d) $/.test(text.slice(Math.max(0, at - 4), at)) || GLYPH_UNIT.test(text.slice(at + 1, at + 30));
     return beside ? GLYPHS[g]! : fraction(...(GLYPHS[g]!.split("/") as [string, string]))!;
