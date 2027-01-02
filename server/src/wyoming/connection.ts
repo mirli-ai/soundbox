@@ -21,11 +21,11 @@ import type { Socket } from "node:net";
 import * as dsp from "../audio/dsp.js";
 import { SentenceBuffer } from "../audio/sentences.js";
 import { splitLongParagraph } from "../audiobook/import/text.js";
+import { GpuBusy, QueueFull } from "../errors.js";
 import { getLogger } from "../logging.js";
 import { languageOption, voiceFits } from "../routes/elevenlabs.js";
 import {
   OpenAiHttpError,
-  STREAM_MAX_CHARS,
   errorResponse,
   readPcm,
   resolveSpeech,
@@ -34,7 +34,7 @@ import {
 } from "../routes/openai.js";
 import type { MirliService } from "../service.js";
 import { wyomingInfo } from "./info.js";
-import { EventReader, ProtocolError, encodeEvent, type WyomingEvent } from "./protocol.js";
+import { Bytes, EventReader, ProtocolError, encodeEvent, type WyomingEvent } from "./protocol.js";
 
 const log = getLogger("mirli.wyoming");
 
@@ -43,17 +43,49 @@ const MAX_TEXT_CHARS = 20_000;
 /** Longest clip to transcribe. */
 const MAX_CLIP_S = 300;
 const MAX_CLIP_BYTES = 16 * 1024 * 1024;
-/** Home Assistant sends 10 ms at a time. Each piece costs memory of its own,
- *  so a clip sent a byte at a time has to be stopped as well. */
-const MAX_CLIP_PARTS = 100_000;
+/** Clips held by every connection together, waiting or being transcribed. */
+const MAX_HELD_BYTES = 64 * 1024 * 1024;
 /** Requests waiting on one connection. Home Assistant sends one. */
-const MAX_WAITING = 8;
+const MAX_WAITING = 2;
+/** Requests from every connection together that may be in Mirli's queue. It
+ *  has ten places, and the app needs some. */
+const MAX_WORKING = 4;
+/** Whole text is read in pieces of this length, so the client can keep up. */
+const MAX_READ_CHARS = 1_000;
+const MAX_PING_CHARS = 1_000;
 /** Long, because Home Assistant leaves a gap while a language model thinks. */
 const IDLE_MS = 5 * 60_000;
 /** A client that has stopped reading what it asked for. */
 const STALLED_MS = 60_000;
 /** Audio queued for the client before the next sentence is started. */
 const MAX_BACKLOG_BYTES = 4 * 1024 * 1024;
+/** Past this the client is not reading at all. Above the backlog by more than
+ *  one piece of speech comes to. */
+const MAX_UNREAD_BYTES = 24 * 1024 * 1024;
+
+/** What every connection shares. */
+export class WyomingLoad {
+  /** Bytes of clips held. */
+  held = 0;
+  /** When something was last asked for, other than `describe`. */
+  usedAt = 0;
+  private working = 0;
+  private readonly waiting: (() => void)[] = [];
+
+  /** Run a request when there is room for it. */
+  async run(task: () => Promise<void>): Promise<void> {
+    if (this.working >= MAX_WORKING) await new Promise<void>((resolve) => this.waiting.push(resolve));
+    else this.working++;
+    try {
+      await task();
+    } finally {
+      // The place passes straight to the next in line.
+      const next = this.waiting.shift();
+      if (next) next();
+      else this.working--;
+    }
+  }
+}
 
 interface VoiceRequest {
   name: string | null;
@@ -72,8 +104,7 @@ interface Clip {
   language: string | null;
   model: string | null;
   format: { rate: number; width: number; channels: number } | null;
-  parts: Buffer[];
-  bytes: number;
+  pcm: Bytes;
 }
 
 const text = (value: unknown): string | null => (typeof value === "string" && value.trim() ? value.trim() : null);
@@ -122,12 +153,16 @@ export class WyomingConnection {
   private failed = false;
   private describing = false;
   private readonly timer: NodeJS.Timeout;
-  private seen = "";
-  private seenAt = Date.now();
+  private activeAt = Date.now();
+  private sentAt = Date.now();
+  private sent = 0;
+  /** Bytes of clips this connection holds. */
+  private held = 0;
 
   constructor(
     private readonly svc: MirliService,
     private readonly socket: Socket,
+    private readonly load: WyomingLoad,
     onClose: () => void,
   ) {
     socket.setNoDelay(true);
@@ -136,6 +171,7 @@ export class WyomingConnection {
       clearInterval(this.timer);
       // Cancels what is running: nobody is listening any more.
       this.abort.abort();
+      this.release(this.held);
       onClose();
     });
     this.timer = setInterval(() => this.checkIdle(), 15_000);
@@ -147,26 +183,41 @@ export class WyomingConnection {
   }
 
   private checkIdle(): void {
+    const now = Date.now();
     const backlog = this.socket.writableLength;
-    const now = `${this.socket.bytesRead}/${this.socket.bytesWritten - backlog}`;
-    if (now !== this.seen || (this.waiting > 0 && backlog === 0)) {
-      this.seen = now;
-      this.seenAt = Date.now();
-      return;
-    }
-    if (Date.now() - this.seenAt > (backlog > 0 ? STALLED_MS : IDLE_MS)) this.destroy();
+    // Only what the client has taken counts: one that keeps sending and never
+    // reads is stalled all the same.
+    const sent = this.socket.bytesWritten - backlog;
+    if (backlog === 0 || sent !== this.sent) this.sentAt = now;
+    this.sent = sent;
+    if (this.waiting > 0 || backlog > 0) this.activeAt = now;
+    if (now - this.sentAt > STALLED_MS || now - this.activeAt > IDLE_MS) this.destroy();
+  }
+
+  private release(bytes: number): void {
+    const freed = Math.min(bytes, this.held);
+    this.held -= freed;
+    this.load.held -= freed;
   }
 
   private send(type: string, data: Record<string, unknown> | null = null, payload?: Buffer): void {
-    if (this.socket.writable) this.socket.write(encodeEvent(type, data, payload));
+    if (!this.socket.writable) return;
+    this.socket.write(encodeEvent(type, data, payload));
+    if (this.socket.writableLength > MAX_UNREAD_BYTES) this.destroy();
   }
 
   private fail(exc: unknown): void {
     if (this.failed || this.abort.signal.aborted) return;
     this.failed = true;
-    const { body } = errorResponse(exc);
+    const { status, body } = errorResponse(exc);
     log.warning(`Wyoming request failed: ${body.error.message}`);
-    this.send("error", { text: body.error.message, code: body.error.code ?? "error" });
+    // A model's own failure can quote paths, or a custom endpoint's address and
+    // answer. Nobody signed in to see those, so they stay in the log.
+    const ours = (exc instanceof OpenAiHttpError && status < 500) || exc instanceof QueueFull || exc instanceof GpuBusy;
+    this.send("error", {
+      text: ours ? body.error.message : "The model could not finish this. The reason is in Mirli's log.",
+      code: ours ? body.error.code ?? "error" : "model_error",
+    });
     this.abort.abort();
     // `end` sends what is queued first. The timer covers a peer that never
     // closes its own side.
@@ -176,6 +227,7 @@ export class WyomingConnection {
 
   private receive(chunk: Buffer): void {
     if (this.failed) return;
+    this.activeAt = Date.now();
     try {
       for (const event of this.reader.push(chunk)) this.handle(event);
     } catch (exc) {
@@ -193,13 +245,20 @@ export class WyomingConnection {
 
   private run(task: () => Promise<void>): void {
     this.waiting++;
+    this.load.usedAt = Date.now();
     this.work = this.work
-      .then(async () => {
-        if (!this.abort.signal.aborted) await task();
-      })
+      // Before taking a place, so a client that reads slowly holds neither a
+      // place nor the GPU.
+      .then(() => this.drained())
+      .then(() =>
+        this.load.run(async () => {
+          if (!this.abort.signal.aborted) await task();
+        }),
+      )
       .catch((exc: unknown) => this.fail(exc))
       .finally(() => {
         this.waiting--;
+        this.load.usedAt = Date.now();
       });
   }
 
@@ -221,7 +280,7 @@ export class WyomingConnection {
           });
         return;
       case "ping":
-        this.send("pong", { text: text(data["text"]) });
+        this.send("pong", { text: text(data["text"])?.slice(0, MAX_PING_CHARS) ?? null });
         return;
       case "synthesize":
         // Inside a stream this is the whole text again, for servers that
@@ -248,7 +307,8 @@ export class WyomingConnection {
         this.wantedLanguage = { language: text(data["language"]), model: text(data["name"]) };
         return;
       case "audio-start":
-        this.clip = { ...this.wantedLanguage, format: null, parts: [], bytes: 0 };
+        if (this.clip) this.release(this.clip.pcm.length);
+        this.clip = { ...this.wantedLanguage, format: null, pcm: new Bytes() };
         return;
       case "audio-chunk":
         this.addAudio(event);
@@ -270,10 +330,10 @@ export class WyomingConnection {
     this.checkWaiting();
     const voice = voiceOf(data);
     const out = new AudioOut((...args) => this.send(...args));
-    this.run(async () => {
-      for (const part of wanted ? splitLongParagraph(wanted, STREAM_MAX_CHARS) : []) await this.speak(part, voice, out);
-      out.stop();
-    });
+    for (const part of wanted ? splitLongParagraph(wanted, MAX_READ_CHARS) : []) {
+      this.run(() => this.speak(part, voice, out));
+    }
+    this.run(async () => out.stop());
   }
 
   private addText(stream: SpeechStream, chunk: string): void {
@@ -294,13 +354,7 @@ export class WyomingConnection {
 
   /** Not held to `MAX_WAITING`: the text limit bounds these. */
   private say(stream: SpeechStream, sentences: string[]): void {
-    if (!sentences.length) return;
-    this.run(async () => {
-      for (const sentence of sentences) {
-        if (this.abort.signal.aborted) return;
-        await this.speak(sentence, stream.voice, stream.out);
-      }
-    });
+    for (const sentence of sentences) this.run(() => this.speak(sentence, stream.voice, stream.out));
   }
 
   private tooLong(): OpenAiHttpError {
@@ -322,7 +376,6 @@ export class WyomingConnection {
   }
 
   private async speak(sentence: string, voice: VoiceRequest, out: AudioOut): Promise<void> {
-    await this.drained();
     const choice = await this.choose(voice);
     const read = {
       choice,
@@ -334,8 +387,7 @@ export class WyomingConnection {
     for await (const { rate, pcm } of readPcm(this.svc, this.abort.signal, read, out.rate)) out.write(rate, pcm);
   }
 
-  /** Wait until the client has read most of what it was sent. Between
-   *  sentences, so a slow reader never holds the GPU. */
+  /** Wait until the client has read most of what it was sent. */
   private async drained(): Promise<void> {
     while (this.socket.writableLength > MAX_BACKLOG_BYTES && !this.abort.signal.aborted) {
       await new Promise((resolve) => setTimeout(resolve, 100));
@@ -355,13 +407,16 @@ export class WyomingConnection {
       }
       clip.format = { rate, width, channels };
     }
-    clip.bytes += payload.length;
     const { rate, channels } = clip.format;
-    const limit = Math.min(MAX_CLIP_BYTES, MAX_CLIP_S * rate * channels * 2);
-    if (clip.bytes > limit || clip.parts.length >= MAX_CLIP_PARTS) {
+    if (clip.pcm.length + payload.length > Math.min(MAX_CLIP_BYTES, MAX_CLIP_S * rate * channels * 2)) {
       throw new OpenAiHttpError(400, "The audio is too long.", "audio_too_long");
     }
-    clip.parts.push(payload);
+    if (this.load.held + payload.length > MAX_HELD_BYTES) {
+      throw new OpenAiHttpError(429, "Too much audio is waiting to be transcribed.", "queue_full");
+    }
+    this.held += payload.length;
+    this.load.held += payload.length;
+    clip.pcm.append(payload);
   }
 
   private transcribe(): void {
@@ -370,15 +425,15 @@ export class WyomingConnection {
     if (!clip) return;
     this.checkWaiting();
     this.run(async () => {
-      if (!clip.format || clip.bytes < 2 * clip.format.channels) {
+      if (!clip.format || clip.pcm.length < 2 * clip.format.channels) {
         this.send("transcript", { text: "" });
         return;
       }
       const { rate, channels } = clip.format;
-      const pcm = Buffer.concat(clip.parts);
-      const audio = { audio: fromPcm16(pcm, channels), sampleRate: rate };
+      const audio = { audio: fromPcm16(clip.pcm.view(), channels), sampleRate: rate };
       const { result } = await transcribeClip(this.svc, this.abort.signal, audio, clip.model, clip.language);
       this.send("transcript", { text: String(result["text"] ?? ""), ...(clip.language ? { language: clip.language } : {}) });
+      this.release(clip.pcm.length);
     });
   }
 }

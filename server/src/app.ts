@@ -265,7 +265,7 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
   // After auth: refuse what this server has turned off (see capabilities.ts).
   registerCapabilityGuards(app, () => svc.capabilities);
   // MIRLI_IDLE_EXIT_MINUTES: exit when nobody has used it for that long.
-  registerIdleExit(app, { busy: () => svc.jobs.busy || wyoming.active > 0 });
+  registerIdleExit(app, { busy: () => svc.jobs.busy, usedAt: () => wyoming.usedAt });
   registerModels(app, svc);
   registerInstruments(app, svc);
   registerJobs(app, svc);

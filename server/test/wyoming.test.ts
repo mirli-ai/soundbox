@@ -21,7 +21,7 @@ import { Config } from "../src/config.js";
 import type { ModelInfo } from "../src/schemas.js";
 import type { SpeakStreamEvent } from "../src/service.js";
 import { EventReader, ProtocolError, encodeEvent, type WyomingEvent } from "../src/wyoming/protocol.js";
-import { MAX_CONNECTIONS, isPrivatePeer } from "../src/wyoming/server.js";
+import { MAX_PER_ADDRESS, isPrivatePeer } from "../src/wyoming/server.js";
 
 const ASR_ID = "audiocpp-qwen3-asr-0-6b";
 const TALK = "endpoint:talk";
@@ -244,8 +244,8 @@ describe("the server", () => {
     expect(spoken).toEqual([]);
   });
 
-  it("limits how many connections are open", async () => {
-    for (let i = 0; i < MAX_CONNECTIONS; i++) await open();
+  it("limits how many connections one address has open", async () => {
+    for (let i = 0; i < MAX_PER_ADDRESS; i++) await open();
     await clients[0]!.send("describe").until("info");
     const extra = await open();
     await extra.untilClosed();
@@ -257,6 +257,30 @@ describe("the server", () => {
       await vi.waitFor(() => expect(again.closed || again.events.length > 0).toBe(true));
       expect(again.types()).toEqual(["pong"]);
     }, 4000);
+  });
+
+  it("drops a client that sends and never reads", async () => {
+    const client = await open();
+    client.socket.pause();
+    const flood = encodeEvent("ping", { text: "a".repeat(1000) });
+    const batch = Buffer.concat(Array.from({ length: 1000 }, () => flood));
+    const started = Date.now();
+    while (!client.socket.destroyed && Date.now() - started < 15_000) {
+      if (!client.socket.write(batch)) await new Promise((r) => setTimeout(r, 5));
+      if (client.socket.bytesWritten > 200_000_000) break;
+    }
+    client.socket.resume();
+    await client.untilClosed();
+  }, 20_000);
+
+  it("is not slowed by a flood of tiny pieces of text", async () => {
+    const client = (await open()).send("synthesize-start").send("synthesize-chunk", { text: "\n".repeat(598) });
+    const empty = encodeEvent("synthesize-chunk");
+    client.socket.write(Buffer.concat(Array.from({ length: 30_000 }, () => empty)));
+    for (let i = 0; i < 2000; i++) client.send("synthesize-chunk", { text: i % 2 ? " " : "." });
+    const started = Date.now();
+    await client.send("ping", { text: "x" }).until("pong");
+    expect(Date.now() - started).toBeLessThan(3000);
   });
 
   /* ----------------------------------------------------------------- info */
@@ -384,6 +408,12 @@ describe("the server", () => {
     expect((await client.until("error")).data).toMatchObject({ text: expect.any(String), code: expect.any(String) });
     await client.untilClosed();
     expect(client.types()).toEqual(["error"]);
+  });
+
+  it("keeps a model's own words out of the error, which nobody signed in to see", async () => {
+    const error = await (await open()).send("synthesize", { text: "explode" }).until("error");
+    expect(error.data["code"]).toBe("model_error");
+    expect(JSON.stringify(error.data)).not.toMatch(/CUDA|127\.0\.0\.1/);
   });
 
   /* ------------------------------------------------------- transcription */

@@ -26,6 +26,8 @@ const isSpace = (c: string): boolean => c === " " || c === "\n" || c === "\t" ||
 
 export class SentenceBuffer {
   private text = "";
+  /** Where the next push goes on from, so no character is read twice. */
+  private at = 0;
 
   constructor(private readonly maxChars = MAX_SENTENCE_CHARS) {}
 
@@ -36,10 +38,11 @@ export class SentenceBuffer {
 
   /** Add text; returns the sentences it completed. */
   push(text: string): string[] {
-    this.text += text;
     const out: string[] = [];
+    if (!text) return out;
+    this.text += text;
     let start = 0;
-    let i = 0;
+    let i = this.at;
     while (i < this.text.length) {
       const end = this.boundary(start, i);
       if (end === "wait") break;
@@ -57,6 +60,7 @@ export class SentenceBuffer {
       }
     }
     this.text = this.text.slice(start);
+    this.at = i - start;
     return out;
   }
 
@@ -64,6 +68,7 @@ export class SentenceBuffer {
   flush(): string | null {
     const rest = this.text.trim();
     this.text = "";
+    this.at = 0;
     return SPEAKABLE.test(rest) ? rest : null;
   }
 

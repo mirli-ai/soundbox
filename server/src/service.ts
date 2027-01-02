@@ -4414,8 +4414,9 @@ export class MirliService {
     return this.config.settings.public(this.config.paths);
   }
 
-  /** Run after settings change, or a profile switch brings other ones. For
-   *  what app.ts owns and this service does not know about. */
+  /** Run when settings change, or a profile switch brings other ones, before
+   *  anything that can fail: one of them closes a port. For what app.ts owns
+   *  and this service does not know about. */
   readonly onSettings: (() => Promise<void>)[] = [];
 
   async updateSettings(patch: Partial<SettingsData>): Promise<PublicSettings> {
@@ -4424,6 +4425,7 @@ export class MirliService {
     const previousSounds = "sounds_dir" in patch ? this.config.paths.sounds : null;
     if (previousSounds !== null) this.assertSoundsDirUsable(patch.sounds_dir ?? null);
     this.config.updateSettings(patch);
+    for (const hook of this.onSettings) await hook();
     if (previousSounds !== null && previousSounds !== this.config.paths.sounds) {
       await this.moveSounds(previousSounds, this.config.paths.sounds);
     }
@@ -4459,7 +4461,6 @@ export class MirliService {
       // stopped being the one we'd use.
       await this.image.onSettingsChanged();
     }
-    for (const hook of this.onSettings) await hook();
     return this.getSettings();
   }
 
@@ -4691,6 +4692,7 @@ export class MirliService {
     this.config.useProfile(id);
     this.db = openDatabase(this.config.paths.db, false);
     this.telemetry.useDatabase(this.db);
+    for (const hook of this.onSettings) await hook();
 
     // Settings are per-profile, so the ones that describe the shared model
     // pool have to be re-applied: which audio.cpp models are on and the token
@@ -4710,7 +4712,6 @@ export class MirliService {
     // Both engines may be running the model the *previous* profile chose.
     this.llm.reconfigure();
     await this.image.onSettingsChanged();
-    for (const hook of this.onSettings) await hook();
 
     log.info(`switched profile ${previous} -> ${id} (${this.config.paths.root})`);
     return this.listProfiles();

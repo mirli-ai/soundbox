@@ -64,4 +64,26 @@ describe("SentenceBuffer", () => {
     }
     expect(Date.now() - started).toBeLessThan(2000);
   });
+
+  it("gives the same sentences however the text is cut up", () => {
+    const text =
+      'Dr. Smith said "Wait... what?" Then he left.\n\n\n1. First thing. 2.5 more! 好的。是吗？ ... and so on. ' +
+      `${"word, ".repeat(250)}end.`;
+    const whole = new SentenceBuffer();
+    const wanted = [...whole.push(text), whole.flush()];
+    for (const size of [1, 3, 17]) {
+      const buffer = new SentenceBuffer();
+      const out: (string | null)[] = [];
+      for (let i = 0; i < text.length; i += size) out.push(...buffer.push(text.slice(i, i + size)), ...buffer.push(""));
+      expect([...out, buffer.flush()]).toEqual(wanted);
+    }
+  });
+
+  it("does not read held text again for each piece", () => {
+    const buffer = new SentenceBuffer();
+    buffer.push("\n".repeat(598));
+    const started = performance.now();
+    for (let i = 0; i < 20_000; i++) buffer.push(i % 2 ? " " : ".");
+    expect(performance.now() - started).toBeLessThan(1500);
+  });
 });

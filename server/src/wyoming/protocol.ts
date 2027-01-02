@@ -54,6 +54,38 @@ function blockLength(header: Record<string, unknown>, name: string, max: number)
   return Math.max(0, value);
 }
 
+/** Bytes joined as they arrive, in one buffer that doubles. Keeping the pieces
+ *  instead costs a hundred bytes or more for each, whatever its size, and a
+ *  peer chooses the size. */
+export class Bytes {
+  private buf = Buffer.allocUnsafe(1024);
+  length = 0;
+
+  append(chunk: Buffer): void {
+    const wanted = this.length + chunk.length;
+    if (wanted > this.buf.length) {
+      const grown = Buffer.allocUnsafe(Math.max(wanted, this.buf.length * 2));
+      this.buf.copy(grown, 0, 0, this.length);
+      this.buf = grown;
+    }
+    chunk.copy(this.buf, this.length);
+    this.length = wanted;
+  }
+
+  /** What is held. Valid until the next call to `append` or `drop`. */
+  view(): Buffer {
+    return this.buf.subarray(0, this.length);
+  }
+
+  /** Forget the first `count` bytes. */
+  drop(count: number): void {
+    const rest = this.buf.subarray(count, this.length);
+    if (rest.length * 4 < this.buf.length) this.buf = Buffer.concat([rest], Math.max(rest.length, 1024));
+    else this.buf.copyWithin(0, count, this.length);
+    this.length = rest.length;
+  }
+}
+
 /**
  * Turns a byte stream into events. `push` throws `ProtocolError` on anything
  * that is not Wyoming; the connection is then no use and must be closed. That
@@ -61,27 +93,28 @@ function blockLength(header: Record<string, unknown>, name: string, max: number)
  * its request starts with an HTTP line, which is not a header.
  */
 export class EventReader {
-  private chunks: Buffer[] = [];
-  private held = 0;
-  /** Bytes needed before there is anything to do; 0 while reading a line. */
-  private need = 0;
+  private readonly held = new Bytes();
+  /** How far the header line being read has been searched for its end. */
+  private searched = 0;
   private header: { type: string; inline: Record<string, unknown>; data: number; payload: number } | null = null;
 
   push(chunk: Buffer): WyomingEvent[] {
     const events: WyomingEvent[] = [];
-    this.chunks.push(chunk);
-    this.held += chunk.length;
-    // Joining on every chunk would copy a large block once per packet.
-    if (this.header ? this.held < this.need : !chunk.includes(0x0a) && this.held <= MAX_HEADER_BYTES) return events;
-    let buf = Buffer.concat(this.chunks);
+    this.held.append(chunk);
+    const buf = this.held.view();
+    let at = 0;
     for (;;) {
       if (!this.header) {
-        const newline = buf.indexOf(0x0a);
-        if (newline > MAX_HEADER_BYTES || (newline === -1 && buf.length > MAX_HEADER_BYTES)) {
+        const newline = buf.indexOf(0x0a, at + this.searched);
+        if ((newline === -1 ? buf.length : newline) - at > MAX_HEADER_BYTES) {
           throw new ProtocolError("The header line is too long.");
         }
-        if (newline === -1) break;
-        const header = parseObject(buf.subarray(0, newline), "header");
+        if (newline === -1) {
+          this.searched = buf.length - at;
+          break;
+        }
+        this.searched = 0;
+        const header = parseObject(buf.subarray(at, newline), "header");
         const { type, data } = header;
         if (typeof type !== "string" || !type) throw new ProtocolError("The header has no type.");
         this.header = {
@@ -90,22 +123,20 @@ export class EventReader {
           data: blockLength(header, "data_length", MAX_DATA_BYTES),
           payload: blockLength(header, "payload_length", MAX_PAYLOAD_BYTES),
         };
-        this.need = this.header.data + this.header.payload;
-        buf = buf.subarray(newline + 1);
+        at = newline + 1;
       }
-      if (buf.length < this.need) break;
-      const { type, inline, data } = this.header;
+      const { type, inline, data, payload } = this.header;
+      const end = at + data + payload;
+      if (buf.length < end) break;
       events.push({
         type,
-        data: data ? { ...inline, ...parseObject(buf.subarray(0, data), "data") } : inline,
-        payload: Buffer.from(buf.subarray(data, this.need)),
+        data: data ? { ...inline, ...parseObject(buf.subarray(at, at + data), "data") } : inline,
+        payload: Buffer.from(buf.subarray(at + data, end)),
       });
-      buf = buf.subarray(this.need);
+      at = end;
       this.header = null;
-      this.need = 0;
     }
-    this.chunks = buf.length ? [Buffer.from(buf)] : [];
-    this.held = buf.length;
+    if (at) this.held.drop(at);
     return events;
   }
 }

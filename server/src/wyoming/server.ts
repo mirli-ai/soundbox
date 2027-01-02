@@ -16,12 +16,14 @@ import { networkInterfaces } from "node:os";
 
 import { getLogger } from "../logging.js";
 import type { MirliService } from "../service.js";
-import { WyomingConnection } from "./connection.js";
+import { WyomingConnection, WyomingLoad } from "./connection.js";
 
 const log = getLogger("mirli.wyoming");
 
 const LOOPBACK = "127.0.0.1";
 export const MAX_CONNECTIONS = 16;
+/** From one address, so one device cannot keep the others out. */
+export const MAX_PER_ADDRESS = 8;
 
 /** Loopback, the private ranges (RFC 1918), link-local, and the shared range
  *  that VPNs such as Tailscale hand out (RFC 6598). */
@@ -54,16 +56,17 @@ export class WyomingServer {
   private server: Server | null = null;
   private bound: { host: string; port: number } | null = null;
   private error: string | null = null;
-  private readonly connections = new Set<WyomingConnection>();
+  private readonly connections = new Map<WyomingConnection, string>();
+  private readonly load = new WyomingLoad();
   /** One change at a time, so two quick settings changes cannot interleave. */
   private pending: Promise<void> = Promise.resolve();
   private closed = false;
 
   constructor(private readonly svc: MirliService) {}
 
-  /** Connections open now. */
-  get active(): number {
-    return this.connections.size;
+  /** When speech or a transcript was last asked for, in ms since 1970. */
+  get usedAt(): number {
+    return this.load.usedAt;
   }
 
   private get enabled(): boolean {
@@ -144,13 +147,16 @@ export class WyomingServer {
       socket.destroy();
       return;
     }
-    if (this.connections.size >= MAX_CONNECTIONS) {
-      log.warning(`Wyoming refused a connection: ${MAX_CONNECTIONS} are open.`);
+    const address = socket.remoteAddress ?? "";
+    let same = 0;
+    for (const other of this.connections.values()) if (other === address) same++;
+    if (this.connections.size >= MAX_CONNECTIONS || same >= MAX_PER_ADDRESS) {
+      log.warning(`Wyoming refused a connection from ${address}: too many are open.`);
       socket.destroy();
       return;
     }
-    const connection = new WyomingConnection(this.svc, socket, () => this.connections.delete(connection));
-    this.connections.add(connection);
+    const connection = new WyomingConnection(this.svc, socket, this.load, () => this.connections.delete(connection));
+    this.connections.set(connection, address);
   }
 
   private async stop(): Promise<void> {
@@ -159,7 +165,7 @@ export class WyomingServer {
     this.bound = null;
     if (!server) return;
     const done = new Promise<void>((resolve) => server.close(() => resolve()));
-    for (const connection of [...this.connections]) connection.destroy();
+    for (const connection of [...this.connections.keys()]) connection.destroy();
     await done;
     log.info("Wyoming stopped");
   }
