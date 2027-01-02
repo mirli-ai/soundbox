@@ -705,6 +705,9 @@ export class Database {
 
   /* ------------------------------------------------------------------ writes */
 
+  /** Called after a sound is saved (see `similar/index.ts`). */
+  onSoundSaved: (() => void) | null = null;
+
   insertSound(sound: Sound, filename: string): void {
     const insert = this.conn.transaction((s: Sound, file: string) => {
       this.prep(
@@ -754,6 +757,7 @@ export class Database {
       }
     });
     insert(sound, filename);
+    this.onSoundSaved?.();
   }
 
   /* ---------------------------------------------------------------- sessions */
@@ -2025,6 +2029,12 @@ export class Database {
       | undefined;
     if (row === undefined) return null;
     return rowToSound(row, this.tagsFor([soundId]).get(soundId) ?? []);
+  }
+
+  /** `getSound`, but null for one in the trash or trashed with its session or book. */
+  getVisibleSound(soundId: string): Sound | null {
+    const row = this.prep(`SELECT 1 FROM sounds s WHERE s.id=? AND ${this.visibleSound("s")}`).get(soundId);
+    return row === undefined ? null : this.getSound(soundId);
   }
 
   getFilename(soundId: string): string | null {

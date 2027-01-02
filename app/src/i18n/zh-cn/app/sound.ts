@@ -6,6 +6,7 @@ const sound: TranslationOf<typeof soundText> = {
     soundName: "音频名称",
     open: "打开",
     details: "详情",
+    findSimilar: "查找相似音频",
     openInStudio: "在 Studio 中打开",
     splitIntoStemsChoose: "拆分为分轨…",
     master: "母带处理…",

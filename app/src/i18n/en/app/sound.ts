@@ -9,6 +9,8 @@ export const soundText = area("sound", {
     /** Button in a toast: opens the thing just made. */
     open: "Open",
     details: "Details",
+    /** Menu item: opens the sounds in the library that sound most like this one. */
+    findSimilar: "Find similar",
     openInStudio: "Open in Studio",
     splitIntoStemsChoose: "Split into stems…",
     /** Menu item, a verb: master this sound (finish its loudness and tone). */

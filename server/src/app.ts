@@ -70,6 +70,7 @@ import { registerAudiobookListen } from "./routes/audiobook-listen.js"; // [audi
 import { registerAudiobookBeds } from "./routes/audiobook-beds.js"; // [audiobooks:soundscape]
 import { registerAudiobookExport } from "./routes/audiobook-export.js"; // [audiobooks:export]
 import { registerAudiobookVoice } from "./routes/audiobook-voice.js"; // [audiobooks:voice]
+import { registerSimilar } from "./routes/similar.js";
 import { registerSoundExport } from "./routes/sound-export.js";
 import { registerCalls } from "./routes/calls.js";
 import { envVar } from "./env.js";
@@ -294,6 +295,7 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
   registerElevenLabsSocket(app, svc);
   registerSounds(app, svc);
   registerStemMix(app, svc);
+  registerSimilar(app, svc);
   registerSoundExport(app, svc);
   registerVoices(app, svc);
   // Singing is pulled from releases until it is ready: the

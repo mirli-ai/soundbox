@@ -174,6 +174,7 @@ import { audibleLevels, mixStems } from "./stem-mix.js";
 import { currentStems, PARTIAL_SPLIT } from "./stem-set.js";
 import { StoryHub } from "./story-hub.js";
 import { McpTelemetry } from "./telemetry.js";
+import { SimilarSounds } from "./similar/index.js";
 import { UpdateChecker } from "./updateCheck.js";
 import { envVar } from "./env.js";
 import { InstrumentLibrary, instrumentManifest } from "./instruments/index.js";
@@ -506,6 +507,8 @@ export class MirliService {
 
   /** The daily "is there a newer version?" question — see updateCheck.ts. */
   readonly updates: UpdateChecker;
+  /** Sounds like a sound, and the background measuring behind it. */
+  readonly similar: SimilarSounds;
 
   constructor(config: Config) {
     this.config = config;
@@ -537,6 +540,7 @@ export class MirliService {
     this.image = new ImageService(config);
     this.telemetry = new McpTelemetry(this.db, config);
     this.updates = new UpdateChecker(config);
+    this.similar = new SimilarSounds(this.db, (id) => this.absolutePath(id));
   }
 
   /** Start the background machinery. The Python took the event loop to bind
@@ -547,6 +551,8 @@ export class MirliService {
     // Tests count voices from an empty library; test/starterVoices.test.ts
     // covers the seed itself.
     if (!process.env.VITEST) this.seedStarters();
+    // Tests start it themselves: test/similar.test.ts.
+    if (!process.env.VITEST) this.similar.start();
     // Tests and the dev server must not phone anyone: the endpoint counts
     // requests, and a contributor's restarts are not installs.
     if (!process.env.VITEST && this.serverCapabilities.updates) this.updates.start();
@@ -570,6 +576,7 @@ export class MirliService {
     this.designTakes.clear();
     this.updates.stop();
     this.telemetry.close();
+    await this.similar.close();
     await this.models.unload();
     // Our child process, so it does not outlive us.
     await this.models.runtime.stop();

@@ -54,6 +54,7 @@ import { siteTracksText } from "@/i18n/en/app/site-tracks";
  * (timeline, MIDI, Tone.js, the device rack) is most of that, and plenty of
  * sessions never open it.
  */
+const SimilarSoundsPage = lazy(() => import("@/routes/similar-sounds").then((m) => ({ default: m.SimilarSoundsPage })));
 const ModelsPage = lazy(() => import("@/routes/models").then((m) => ({ default: m.ModelsPage })));
 const GeneratePage = lazy(() => import("@/routes/generate").then((m) => ({ default: m.GeneratePage })));
 const ConsolePage = lazy(() => import("@/routes/console").then((m) => ({ default: m.ConsolePage })));
@@ -305,6 +306,8 @@ function AppShellReady() {
             {/* Every tool on one page: see routes/tools.tsx and lib/tools.ts. */}
             <Route path="/tools" element={<ToolsPage />} />
             {libraryRoutes}
+            {/* Not in libraryRoutes, which Mirli Web shares: the server compares them. */}
+            <Route path="/sounds/:id/similar" element={<SimilarSoundsPage />} />
             <Route path="/models" element={<ModelsPage />} />
             <Route path="/audiobooks" element={<AudiobooksPage />} /> {/* [audiobooks:core] */}
             <Route path="/audiobooks/:id" element={<AudiobookPage />} /> {/* [audiobooks:core] */}

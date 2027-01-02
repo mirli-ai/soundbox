@@ -15,7 +15,7 @@
  */
 
 import { spawn } from "node:child_process";
-import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { closeSync, mkdirSync, openSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 // wavefile is CommonJS and has no named ESM export, so the interop default
 // import is the only form that resolves at runtime under NodeNext.
@@ -815,6 +815,43 @@ export function decodeWav(bytes: Buffer | Uint8Array): { audio: Audio; sampleRat
 /** Read a WAV file back to channels-first float32 in [-1, 1]. */
 export function readWav(path: string): { audio: Audio; sampleRate: number } {
   return decodeWav(readFileSync(path));
+}
+
+/**
+ * The first `seconds` of a WAV, without reading the rest: an hour of audio is
+ * hundreds of megabytes once decoded.
+ */
+export function readWavStart(path: string, seconds: number): { audio: Audio; sampleRate: number } {
+  const fd = openSync(path, "r");
+  let bytes: Buffer | null = null;
+  try {
+    const head = Buffer.alloc(64 * 1024);
+    const got = readSync(fd, head, 0, head.length, 0);
+    let bytesPerSecond = 0;
+    let blockAlign = 1;
+    for (let at = 12; at + 8 <= got && head.toString("latin1", 0, 4) === "RIFF"; ) {
+      const id = head.toString("latin1", at, at + 4);
+      const size = head.readUInt32LE(at + 4);
+      if (id === "fmt " && at + 24 <= got) {
+        bytesPerSecond = head.readUInt32LE(at + 16);
+        blockAlign = Math.max(1, head.readUInt16LE(at + 20));
+      }
+      if (id === "data") {
+        const want = Math.floor((seconds * bytesPerSecond) / blockAlign) * blockAlign;
+        if (!want || size <= want) break;
+        bytes = Buffer.alloc(at + 8 + want);
+        head.copy(bytes, 0, 0, at + 8);
+        readSync(fd, bytes, at + 8, want, at + 8);
+        bytes.writeUInt32LE(bytes.length - 8, 4);
+        bytes.writeUInt32LE(want, at + 4);
+        break;
+      }
+      at += 8 + size + (size % 2);
+    }
+  } finally {
+    closeSync(fd);
+  }
+  return bytes ? decodeWav(bytes) : readWav(path);
 }
 
 /** dwChannelMask wavefile writes for WAVE_FORMAT_EXTENSIBLE. */
