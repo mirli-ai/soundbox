@@ -45,7 +45,7 @@ const common: Messages["common"] = {
   downloadCta: {
     downloadFor: "{os} 版をダウンロード",
     download: "ダウンロード",
-    windowsAndMac: "Windows と macOS",
+    allPlatforms: "Windows, macOS, Linux",
     otherPlatforms: "その他のプラットフォーム",
     pickPlatform: "プラットフォームを選択",
     yourSystem: "お使いのシステム",

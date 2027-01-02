@@ -76,7 +76,7 @@ export default {
         when: "A person's own Windows 10/11 x64 or macOS machine (Apple silicon or Intel).",
         steps: [
           "Download the installer for the machine from https://mirli.app/download/ (the latest GitHub release: an `x64-setup.exe`, an `aarch64.dmg` or an `x64.dmg`) and run it. The app carries its own Node and server.",
-          "The builds are not code-signed yet, so the first launch shows SmartScreen (Windows) or Gatekeeper (macOS). An agent cannot click through that; ask the person to confirm it.",
+          "The Windows installer is not signed yet, so its first launch shows SmartScreen. An agent cannot click through that; ask the person to confirm it. The macOS app is signed and notarized.",
           "With the app open, the server answers on `127.0.0.1:17494`:",
         ],
       },

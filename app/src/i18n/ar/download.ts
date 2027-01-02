@@ -2,9 +2,9 @@ import type { Messages } from "../en";
 
 const download: Messages["download"] = {
   seo: {
-    title: "نزّل Mirli لـWindows و macOS | Mirli",
+    title: "نزّل Mirli لـWindows و macOS و Linux | Mirli",
     description:
-      "نزّل تطبيق Mirli لسطح المكتب على Windows 10/11 أو macOS. مجاني ومفتوح المصدر وبلا حساب. تُنزَّل النماذج من داخل التطبيق.",
+      "نزّل تطبيق Mirli لسطح المكتب على Windows 10/11 أو macOS أو Linux. مجاني ومفتوح المصدر وبلا حساب. تُنزَّل النماذج من داخل التطبيق.",
   },
   hero: {
     latest: "الأحدث",
@@ -25,6 +25,8 @@ const download: Messages["download"] = {
     latestRelease: "أحدث إصدار",
     windows:
       "قد يحذّرك Windows لأن المثبّت غير موقّع رقميًا بعد. اختر <b>More info</b> ثم <b>Run anyway</b>.",
+    mac:
+      "افتح ملف ‎.dmg واسحب التطبيق إلى <b>Applications</b>. التطبيق موقّع وموثّق من Apple.",
     linux:
       "تستخدم Linux؟ في <latest>أحدث إصدار</latest> ملف AppImage وحزمة ‎.deb. الإصدارات الأقدم موجودة في <releases>صفحة الإصدارات</releases>.",
   },

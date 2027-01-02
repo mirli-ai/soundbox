@@ -7,10 +7,13 @@
 import { useState } from "react";
 import { FolderPlusIcon } from "@/lib/icons";
 
+import { useText } from "@/i18n/app";
+import { libraryText } from "@/i18n/en/app/library";
 import { useCreateProject } from "@/lib/queries";
 import type { Project } from "@/lib/api";
 
 export function NewProjectRow({ onCreated }: { onCreated: (project: Project) => void }) {
+  const t = useText(libraryText).newProject;
   const create = useCreateProject();
   const [name, setName] = useState("");
   const submit = () => {
@@ -35,8 +38,8 @@ export function NewProjectRow({ onCreated }: { onCreated: (project: Project) => 
             submit();
           }
         }}
-        placeholder="New project…"
-        aria-label="New project name"
+        placeholder={t.placeholder}
+        aria-label={t.name}
         disabled={create.isPending}
         className="placeholder:text-muted-foreground h-8 min-w-0 flex-1 bg-transparent text-sm outline-none"
       />
@@ -47,7 +50,7 @@ export function NewProjectRow({ onCreated }: { onCreated: (project: Project) => 
           disabled={create.isPending}
           className="bg-primary text-primary-foreground h-7 shrink-0 rounded-full px-2.5 text-xs font-medium"
         >
-          {create.isPending ? "Adding…" : "Add"}
+          {create.isPending ? t.adding : t.add}
         </button>
       )}
     </div>

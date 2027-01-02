@@ -1,0 +1,36 @@
+import cloudSignup from "./cloud-signup";
+import exporting from "./export";
+import failure from "./failure";
+import library from "./library";
+import license from "./license";
+import loading from "./loading";
+import models from "./models";
+import onboarding from "./onboarding";
+import player from "./player";
+import requests from "./requests";
+import settings from "./settings";
+import shared from "./shared";
+import shell from "./shell";
+import sound from "./sound";
+import theme from "./theme";
+import tours from "./tours";
+
+/** By area name (`en/app/*.ts`). Loaded when the app's language is this one. */
+export const app = {
+  cloudSignup,
+  export: exporting,
+  failure,
+  library,
+  license,
+  loading,
+  models,
+  onboarding,
+  player,
+  requests,
+  settings,
+  shared,
+  shell,
+  sound,
+  theme,
+  tours,
+};

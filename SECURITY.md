@@ -67,6 +67,9 @@ following assumptions. Please report any way to break one of them.
   the same host and port as the request's `Host`), the Vite dev server on
   port 5174 (or `PORT`) under `npm run dev`, and hosts listed in
   `SOUNDBOX_ALLOWED_HOSTS` (comma-separated `host` or `host:port`).
+- **WebSockets check `Origin` at the handshake.** Browsers apply no CORS to a
+  WebSocket, so the speech sockets refuse a page from any other origin with 403
+  before they open, after the same host and access token checks as any request.
 - **CSRF rule.** A mutating `/api` request (POST, PUT, PATCH, DELETE) must
   carry either a non-simple `Content-Type` (`application/json` or an audio
   upload type) or an `X-Soundbox` header. A cross-site form or `no-cors`

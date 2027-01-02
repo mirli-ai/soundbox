@@ -22,6 +22,8 @@
  * brings back a chapter deleted a moment ago.
  */
 
+import { getText } from "@/i18n/app";
+import { sharedText } from "@/i18n/en/app/shared";
 import { toast } from "sonner";
 import { create } from "zustand";
 
@@ -155,7 +157,7 @@ export function undoable(opts: {
         opts.done?.();
       } catch (err) {
         opts.revert();
-        toast.error(opts.failure ?? "That didn't go through", { description: errorMessage(err) });
+        toast.error(opts.failure ?? getText(sharedText).didNotGoThrough, { description: errorMessage(err) });
       }
     },
   };
@@ -164,7 +166,7 @@ export function undoable(opts: {
   const id = toast(opts.message, {
     description: opts.description,
     duration: opts.windowMs ?? WINDOW_MS,
-    action: { label: "Undo", onClick: entry.undo },
+    action: { label: getText(sharedText).undo, onClick: entry.undo },
     onAutoClose: () => void entry.flush(),
     onDismiss: () => void entry.flush(),
   });
@@ -194,7 +196,7 @@ export async function reversible<T>(opts: {
       toast.dismiss(id);
       opts.undo(result).then(
         () => opts.undone && toast(opts.undone),
-        (err) => toast.error(opts.failure ?? "Couldn't undo that", { description: errorMessage(err) }),
+        (err) => toast.error(opts.failure ?? getText(sharedText).couldNotUndo, { description: errorMessage(err) }),
       );
     },
     flush: async () => {
@@ -210,8 +212,8 @@ export async function reversible<T>(opts: {
     duration: opts.windowMs ?? WINDOW_MS,
     action: opts.open
       ? { label: opts.open.label, onClick: () => opts.open!.onClick(result) }
-      : { label: "Undo", onClick: entry.undo },
-    cancel: opts.open ? { label: "Undo", onClick: entry.undo } : undefined,
+      : { label: getText(sharedText).undo, onClick: entry.undo },
+    cancel: opts.open ? { label: getText(sharedText).undo, onClick: entry.undo } : undefined,
     onAutoClose: () => void entry.flush(),
     onDismiss: () => void entry.flush(),
   });

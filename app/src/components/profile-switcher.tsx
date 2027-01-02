@@ -26,8 +26,12 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useActivateProfile, useProfiles } from "@/lib/queries";
 import { cn } from "@/lib/utils";
+import { useText } from "@/i18n/app";
+import { fmt } from "@/i18n/format";
+import { shellText } from "@/i18n/en/app/shell";
 
 export function ProfileSwitcher() {
+  const t = useText(shellText);
   const { data } = useProfiles();
   const activate = useActivateProfile();
   const [manageOpen, setManageOpen] = useState(false);
@@ -37,14 +41,15 @@ export function ProfileSwitcher() {
   // Before the first fetch lands there is nothing honest to name, and a chip
   // that flickers from a guess to the real name is worse than one that arrives.
   if (!active) return null;
+  const label = fmt(t.profiles.current, { name: active.name });
 
   return (
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <SidebarMenuButton size="lg" tooltip={`Profile: ${active.name}`} aria-label={`Profile: ${active.name}`}>
+          <SidebarMenuButton size="lg" tooltip={label}>
             {/* An avatar: the profile's initials on a tile, like an account. */}
-            <span className="bg-muted text-foreground flex size-8 shrink-0 items-center justify-center rounded-md text-xs font-semibold uppercase">
+            <span aria-hidden="true" className="bg-muted text-foreground flex size-8 shrink-0 items-center justify-center rounded-md text-xs font-semibold uppercase">
               {activate.isPending ? (
                 <Loader2 className="size-3.5 animate-spin" />
               ) : (
@@ -53,13 +58,13 @@ export function ProfileSwitcher() {
             </span>
             <span className="grid min-w-0 flex-1 text-left leading-tight">
               <span className="truncate text-sm font-medium">{active.name}</span>
-              <span className="text-muted-foreground truncate text-xs">Profile</span>
+              <span className="text-muted-foreground truncate text-xs">{t.profiles.profile}</span>
             </span>
           </SidebarMenuButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" side="top" className="w-56">
           <DropdownMenuLabel className="text-muted-foreground text-xs font-normal">
-            Library
+            {t.profiles.library}
           </DropdownMenuLabel>
           {profiles.map((profile) => (
             <DropdownMenuItem
@@ -76,7 +81,7 @@ export function ProfileSwitcher() {
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => setManageOpen(true)}>
             <Plus className="size-4" />
-            New profile…
+            {t.profiles.newAction}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

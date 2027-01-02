@@ -117,6 +117,7 @@ export function Scrubber() {
     <div className="space-y-1.5">
       <Slider
         aria-label="Position in chapter"
+        aria-valuetext={`${clock(shown)} of ${clock(duration)}`}
         min={0}
         max={Math.max(duration, 0.1)}
         step={0.1}
@@ -159,6 +160,7 @@ export function SpeedControl() {
           </Button>
           <Slider
             aria-label="Playback speed"
+            aria-valuetext={`${speed}×`}
             min={SPEED_MIN}
             max={SPEED_MAX}
             step={SPEED_STEP}

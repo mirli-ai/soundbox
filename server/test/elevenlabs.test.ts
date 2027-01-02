@@ -612,6 +612,12 @@ describe("ElevenLabs-compatible routes", () => {
     expect(empty.json().detail).toMatchObject({ code: "missing_required_field", param: "file" });
   });
 
+  it("takes the literal null that ElevenLabs' Python SDK sends for a field left out", async () => {
+    const unset = { webhook_metadata: "null", entity_detection: "null", entity_redaction: "null" };
+    // Past the checks: the missing model is the next thing to fail.
+    expect((await transcribe(unset)).json().detail.code).toBe("model_not_found");
+  });
+
   it("says no transcription model is installed", async () => {
     const resp = await transcribe({});
     expect(resp.statusCode).toBe(404);
@@ -649,12 +655,12 @@ describe("ElevenLabs-compatible routes", () => {
 
   /* ------------------------------------------------- checks before routing */
 
-  it("answers an unknown path, including the websocket one, in the error shape", async () => {
-    const resp = await get("/v1/text-to-speech/alloy/stream-input?model_id=x");
+  it("answers an unknown path in the error shape", async () => {
+    const resp = await get("/v1/text-to-speech/alloy/with-timestamps?model_id=x");
     expect(resp.statusCode).toBe(404);
     expect(resp.json().detail).toMatchObject({
       type: "not_found",
-      message: "Mirli does not provide GET /v1/text-to-speech/alloy/stream-input.",
+      message: "Mirli does not provide GET /v1/text-to-speech/alloy/with-timestamps.",
     });
     const malformed = await app.inject({
       method: "POST",
