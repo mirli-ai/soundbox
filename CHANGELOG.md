@@ -66,8 +66,10 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- When the prompt assistant can't be reached, takes too long, refuses the request or returns an error, the message says so instead of blaming Hugging Face.
 - Access checks are applied consistently to every route.
 - When Windows Smart App Control blocks the audio.cpp runtime, Mirli says so instead of showing "spawn UNKNOWN" or "The download stopped receiving data". The runtime still needs a signed build to run on those PCs.
+- Screen readers say what each slider is and its value in the units on screen, in the create panel, the sound editor, speech settings and the audiobook player.
 - An engine or model that isn't installed is no longer reported as a download that stopped.
 - A gated model refused by Hugging Face no longer shows the card for a download mirror.
 - The Linux `.deb` installs alongside the `nodejs` package. Both contained `/usr/bin/node`, so whichever came second failed to install. Mirli's own copy of Node is now `mirli-node`, and updating removes the old one. If you used Mirli's `node` command yourself, or forced the old package over `nodejs`, run `sudo apt install --reinstall nodejs` after updating.
@@ -76,7 +78,7 @@ to follow [Semantic Versioning](https://semver.org/).
 - VoxCPM2 no longer reserves about 10 GB of memory it never uses. On Windows that could run the PC out of memory and fail the read.
 - 32-bit float WAV files above 48 kHz or with more than two channels, as ffmpeg writes them, no longer load as noise.
 - Opening web.mirli.app takes you to the same browser library as the website’s Create link. Breadcrumbs now sit inside the page panel below the navigation.
-- Screen readers say what each slider is and its value in the units on screen, in the create panel, the sound editor, speech settings and the audiobook player.
+- With reduced motion turned on, jumping to a section or following along in a book no longer scrolls smoothly.
 - Small grey text, log errors and warning labels are easier to read in both themes, and models you haven't installed are no longer faded in the model picker.
 
 ## [0.11.1] - 2026-12-28
