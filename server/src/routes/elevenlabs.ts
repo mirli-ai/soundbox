@@ -57,6 +57,7 @@ import {
   type SpeechChoice,
   type SpeechRead,
 } from "./openai.js";
+import { hangUpSignal } from "./render.js";
 
 const CLIENT = "ElevenLabs-compatible API";
 const MAX_TEXT = 20_000;
@@ -459,14 +460,15 @@ function registerSpeech(app: FastifyInstance, svc: MirliService): void {
 
   app.post("/v1/text-to-speech/:voice_id", async (request, reply) => {
     const { format, read } = await prepare(request, reply, WHOLE_FORMATS);
-    return sendSound(svc, reply, await queueSpeech(svc, reply, read), format);
+    return sendSound(svc, reply, await queueSpeech(svc, hangUpSignal(reply), read), format);
   });
 
   app.post("/v1/text-to-speech/:voice_id/stream", async (request, reply) => {
     const { format, read } = await prepare(request, reply, STREAM_FORMATS);
+    const gone = hangUpSignal(reply);
     // MP3 is encoded from the finished read, so it arrives whole.
     if (format.codec !== "mp3" && read.choice.model.supports.streaming && read.text.length <= STREAM_MAX_CHARS) {
-      const stream = await openSpeechStream(svc, reply, read);
+      const stream = await openSpeechStream(svc, gone, read);
       if (stream) {
         return sendStream(request, reply, stream, {
           sse: false,
@@ -477,7 +479,7 @@ function registerSpeech(app: FastifyInstance, svc: MirliService): void {
         });
       }
     }
-    return sendSound(svc, reply, await queueSpeech(svc, reply, read), format);
+    return sendSound(svc, reply, await queueSpeech(svc, gone, read), format);
   });
 }
 
@@ -537,7 +539,7 @@ function registerSoundGeneration(app: FastifyInstance, svc: MirliService): void 
         origin: { source: "api", client_name: CLIENT },
       }),
     );
-    return sendSound(svc, reply, await finishSound(svc, reply, job, "render"), format);
+    return sendSound(svc, reply, await finishSound(svc, hangUpSignal(reply), job, "render"), format);
   });
 }
 
@@ -628,7 +630,7 @@ function registerSpeechToText(app: FastifyInstance, svc: MirliService): void {
         "file",
       );
     }
-    const { modelId, result } = await transcribeClip(svc, reply, clip, fields.get("model_id")?.trim() || null, hint);
+    const { modelId, result } = await transcribeClip(svc, hangUpSignal(reply), clip, fields.get("model_id")?.trim() || null, hint);
     reply.header("X-Soundbox-Model", modelId);
     return {
       language_code: reportedLanguage(result["language"], hint),
