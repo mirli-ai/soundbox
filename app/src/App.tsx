@@ -17,6 +17,7 @@ import { AppCommandPalette } from "@/components/app-command-palette";
 import { AppHeader } from "@/components/app-header";
 import { WindowTitleBar, WINDOW_TITLE_BAR_HEIGHT_PX } from "@/components/window-title-bar";
 import { isDesktop, routeExternalLinksToBrowser } from "@/lib/desktop";
+import { BatchNotice } from "@/components/batch-notice";
 import { JobAnnouncer } from "@/components/job-announcer";
 import { PageTitle } from "@/components/page-title";
 import { MAIN_ID, SkipLink } from "@/components/skip-link";
@@ -188,6 +189,7 @@ function AppShellReady() {
       <HeaderSlotProvider>
       <SkipLink />
       <JobAnnouncer />
+      <BatchNotice />
       <PageTitle />
       {/* The moving ground, behind every panel: see ambient-background.tsx. */}
       <AmbientBackground />
