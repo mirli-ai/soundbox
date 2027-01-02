@@ -7,6 +7,8 @@
  * is never read aloud, and what was taken out is reported.
  */
 
+import { ModelError } from "../errors.js";
+
 export const SOUND_TAGS = ["laugh", "chuckle", "sigh", "gasp", "cough", "groan", "sniff", "clear throat", "shush"] as const;
 export const STYLE_TAGS = ["whisper", "angry", "happy", "sad", "scared", "surprised", "sarcastic"] as const;
 export type SoundTag = (typeof SOUND_TAGS)[number];
@@ -99,6 +101,10 @@ const TAG =
 const PAUSES: Record<string, number> = { pause: PAUSE_S, "short pause": 0.25, "long pause": 1, silence: PAUSE_S };
 /** "1.5s", ".5", "1,5 s", "300 ms", "1 minute". Seconds when it does not say. */
 const LENGTH = /(\d{0,9}[.,]?\d{1,9})\s{0,3}(ms|msecs?|milliseconds?|m|mins?|minutes?)?(?![a-z\d])/i;
+/** All a pause can have after its name: a length, or "for effect". Anything
+ *  else is writing, as in "[silence in the court]". */
+const AFTER_PAUSE =
+  /^\s{0,3}[:=,-]?\s{0,3}(?:for effect|(?:(?:for|of)\s{1,3})?\d{0,9}[.,]?\d{1,9}\s{0,3}(?:s|secs?|seconds?|ms|msecs?|milliseconds?|m|mins?|minutes?)?)?\s{0,3}$/i;
 /** SSML's break strengths. */
 const STRENGTHS: Record<string, number> = { none: 0, "x-weak": 0.1, weak: 0.25, medium: 0.5, strong: 0.75, "x-strong": 1 };
 
@@ -114,7 +120,9 @@ function seconds(written: string): number | null {
 
 function readTag(m: RegExpMatchArray): Piece | null {
   const [raw, rest, amount, bracket, ssml, angle] = m;
-  if (rest !== undefined) return pause(seconds(amount!) ?? PAUSES[rest.toLowerCase()]!);
+  if (rest !== undefined) {
+    return AFTER_PAUSE.test(amount!) ? pause(seconds(amount!) ?? PAUSES[rest.toLowerCase()]!) : null;
+  }
   if (ssml !== undefined) {
     const time = /\btime\s?=\s?["']?([^"'>]{1,30})/i.exec(ssml);
     const length = time && seconds(time[1]!);
@@ -212,7 +220,7 @@ export function tagsFor(family: string): PerformanceTag[] {
   return [...SOUND_TAGS.filter((t) => f.sounds[t]), ...STYLE_TAGS.filter((t) => f.styles[t])];
 }
 
-export class TagError extends Error {}
+export class TagError extends ModelError {}
 
 /** Turn a line into what its model should be given. The plan can be empty of
  *  words, when the line was only tags: `hasWords` says. */

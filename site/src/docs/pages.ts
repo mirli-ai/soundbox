@@ -245,11 +245,11 @@ export const DOC_PAGES: DocPage[] = [
   },
   {
     slug: "performance-tags",
-    label: "Add pauses, laughs and whispers",
+    label: "Add pauses and sounds to a line",
     section: "Making sound",
     parent: "generating",
     kind: "how-to",
-    blurb: "Put a pause, a laugh or a whisper inside a line, and see which ones each speech model can do.",
+    blurb: "Put a pause, a laugh or a sigh inside a line, and see which ones each speech model can do.",
     ...performanceTags,
   },
   {

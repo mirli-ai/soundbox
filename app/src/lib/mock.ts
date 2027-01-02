@@ -708,7 +708,7 @@ const models: Model[] = [
     id: "audiocpp-voxcpm2",
     family: "voxcpm2",
     name: "VoxCPM2 (audio.cpp)",
-    performance_tags: ["pause", "laugh", "sigh", "whisper", "angry"],
+    performance_tags: ["pause"],
     vendor: "OpenBMB",
     description: "Clones from a clip, and designs a voice from a written description.",
     license: {

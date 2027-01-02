@@ -483,8 +483,9 @@ function LineRow({
       onPause();
       return;
     }
-    // `/` opens the voice menu and likewise does not survive as text.
-    if (justTyped === "/") {
+    // `/` opens the voice menu and likewise does not survive as text, except
+    // inside a tag: "[/whisper]", "<break/>".
+    if (justTyped === "/" && !/[[<][^\]>\n]*$/.test(value.slice(0, caret - 1))) {
       const stripped = value.slice(0, caret - 1) + value.slice(caret);
       setText(stripped);
       commit(stripped);

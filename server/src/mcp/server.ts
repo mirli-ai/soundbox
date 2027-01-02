@@ -619,7 +619,7 @@ export const MCP_TOOLS: McpToolInfo[] = [
       "or several with different voices, each on its own voice's model " +
       "unless `model` overrides it. Blocks until the audio is on disk. " +
       "`delivery` shapes the performance, and a tag in the text marks a moment: " +
-      "[pause 1s] on any model, [laugh] or [whisper] where the model's " +
+      "[pause 1s] on any model, [laugh] or [sigh] where the model's " +
       "`performance_tags` has it. Any other stage direction is read aloud. For anything you want to keep and " +
       "arrange, build a story instead.",
     calls: 0,

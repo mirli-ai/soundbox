@@ -5,9 +5,9 @@ import { analyseRender } from "../src/audio/qa.js";
 import { SentenceBuffer } from "../src/audio/sentences.js";
 import { dialogueParts } from "../src/audiobook/dialogue-parts.js";
 import { limitLength, splitLongParagraph, splitSentences } from "../src/audiobook/import/text.js";
-import { CancelledJob } from "../src/errors.js";
+import { CancelledJob, ModelError } from "../src/errors.js";
 import {
-  hasWords, leftOut, MAX_TOTAL_PAUSE_S, parseTags, pauseSeconds, planSpeech, stripTags, TagCarry,
+  hasWords, leftOut, MAX_TOTAL_PAUSE_S, parseTags, pauseSeconds, planSpeech, SOUND_TAGS, stripTags, TagCarry, tagsFor,
 } from "../src/speech/tags.js";
 
 /** A family with no tags of its own. */
@@ -264,6 +264,26 @@ describe("dialogue in a paragraph", () => {
     expect(parts('"Hello," she said. [pause 2s]')).toEqual(["Q Hello, [pause 2s]"]);
     expect(parts('"One," she said. [pause 1s] "Two."')?.join(" ")).toContain("[pause 1s]");
   });
+});
+
+it("gives Chatterbox Turbo its own spelling of each sound, and no style", () => {
+  const turbo = "chatterbox_turbo";
+  expect(tagsFor(turbo)).toEqual([...SOUND_TAGS]);
+  expect(planSpeech("It worked. <laughs/> [angry] You [clears throat], [sighs] see.[coughs]there", turbo)).toEqual({
+    pieces: [{ text: "It worked. [laugh] You [clear throat], [sigh] see. [cough] there" }],
+    left_out: ["angry"],
+  });
+  expect(planSpeech("[laugh]", turbo).pieces).toEqual([{ text: "[laugh]" }]);
+});
+
+it.each(["[silence in the court]", "[pause for applause, 2024 speech]", "[silence falls over the town]", "[pause button]", "[pause, 3 men enter]"])(
+  "leaves %s as writing", (text) => {
+    expect(stripTags(`So ${text} it was.`)).toBe(`So ${text} it was.`);
+    expect(planSpeech(text, PLAIN).pieces).toEqual([{ text }]);
+  });
+
+it("refuses too many parts as a request that cannot be met, on a stream too", () => {
+  expect(() => new TagCarry().next(`${"a [pause] ".repeat(41)}end.`, PLAIN)).toThrow(ModelError);
 });
 
 it("leaves the label of a link alone", () => {

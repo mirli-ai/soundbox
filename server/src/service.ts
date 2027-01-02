@@ -184,7 +184,7 @@ import { newVoiceLabels } from "./voices/attributes.js";
 import { DesignTakes, designRequest } from "./voices/design.js";
 import { speakPlan, streamPlan, type Spoken } from "./speech/perform.js";
 import { applyDictionary, prepareSpeech, type ReadNumbers } from "./speech/prepare.js";
-import { hasWords, leftOut, MAX_READ_PAUSE_S, noWords, pauseSeconds, planSpeech, stripTags, TagError, type SpeechPlan } from "./speech/tags.js";
+import { hasWords, leftOut, MAX_READ_PAUSE_S, noWords, pauseSeconds, planSpeech, stripTags, type SpeechPlan } from "./speech/tags.js";
 import { voiceStores } from "./audiobook/render-access.js";
 import type { PronunciationRule } from "./audiobook/types.js";
 import { seedStarterVoices } from "./voices/starters.js";
@@ -1440,7 +1440,7 @@ export class MirliService {
             }, () => handle?.checkCancelled()),
       req.seed !== null && req.seed !== undefined,
       (f) => handle?.phase("generating", `Speaking: trying again, the first take was ${f[0]}`),
-      listener ? (c) => this.listenTo(c, [spoken, applyDictionary(spoken, this.rulesFor(req, segment), info.family)], listener, budget) : undefined,
+      listener ? (c) => this.listenTo(c, this.scriptsFor(spoken, info, segment.voice_id, { ...req.load_options, ...requestOptions }, req, segment), listener, budget) : undefined,
     );
 
     handle?.progress(0.93, "Writing audio", "encoding");
@@ -2181,18 +2181,37 @@ export class MirliService {
   }
 
   /** `text` as the model should get it: the one step every read goes through. */
-  private speechPlan(
+  private speechPlan(...[text, info, ...rest]: Parameters<MirliService["wording"]>): SpeechPlan {
+    return planSpeech(this.wording(text, info, ...rest), info.family);
+  }
+
+  /**
+   * What a transcript of a good read can say: the line as written, with the
+   * dictionary's words, or with its numbers in words. A listener writes "$5"
+   * as "five dollars", whoever turned it into words.
+   */
+  private scriptsFor(...[text, info, voiceId, options, how, segment]: Parameters<MirliService["wording"]>): string[] {
+    const rules = this.rulesFor(how, segment);
+    return [...new Set([
+      text,
+      applyDictionary(text, rules, info.family),
+      this.wording(text, info, voiceId, options, { ...how, read_numbers: "on" }, segment),
+    ])];
+  }
+
+  /** The line in the words the model is given, tags still in it. */
+  private wording(
     text: string,
     info: ModelInfo,
     voiceId: string | null | undefined,
     options: Record<string, string>,
     how: { read_numbers?: ReadNumbers | null; use_dictionary?: boolean | null },
     segment?: StorySegment,
-  ): SpeechPlan {
+  ): string {
     const builtin = voiceId?.startsWith(BUILTIN_VOICE_PREFIX) ? voiceId.slice(BUILTIN_VOICE_PREFIX.length) : null;
     const saved = voiceId && !builtin ? this.db.getVoice(voiceId) : null;
     const about = saved?.attributes ?? info.voice_attributes?.[builtin ?? "default"];
-    const said = prepareSpeech(text, {
+    return prepareSpeech(text, {
       family: info.family,
       language: options.language ?? options.lang,
       textLanguage: this.textLanguage(segment),
@@ -2201,11 +2220,6 @@ export class MirliService {
       readNumbers: how.read_numbers ?? this.config.settings.read_numbers,
       rules: this.rulesFor(how, segment),
     });
-    try {
-      return planSpeech(said, info.family);
-    } catch (exc) {
-      throw exc instanceof TagError ? new ModelError(exc.message) : exc;
-    }
   }
 
   /** The dictionary for a read: in a book's chapter, the book's own rules come first. */
@@ -4222,7 +4236,7 @@ export class MirliService {
           log.info(`line ${i + 1} of a ${req.model} read failed its check (${f.join("; ")}); speaking it again`);
           handle.phase("generating", `${label}: trying again, the first take was ${f[0]}`);
         },
-        listener ? (c) => this.listenTo(c, [line.text, applyDictionary(line.text, this.rulesFor(req), lineInfo.family)], listener, budget) : undefined,
+        listener ? (c) => this.listenTo(c, this.scriptsFor(line.text, lineInfo, line.voice_id, { ...req.load_options, ...requestOptions }, req), listener, budget) : undefined,
       );
       clips.push(spoken.clip);
       const where = n > 1 ? `line ${i + 1}: ` : "";

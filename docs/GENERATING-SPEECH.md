@@ -74,11 +74,11 @@ Rules apply from top to bottom, and the first match wins. A rule's menu has
 An audiobook can have rules of its own, which come before these. See
 [Make an audiobook](./AUDIOBOOKS.md).
 
-## Pauses, laughs and whispers
+## Pauses and sounds
 
 To add one to the line, click the **[ ]** button in the text box, or type it:
-`[pause 1s]`, `[laugh]`, `[whisper]`. The menu shows which ones the selected
-model supports. See [Add pauses, laughs and whispers](./PERFORMANCE-TAGS.md).
+`[pause 1s]`, `[laugh]`, `[sigh]`. The menu shows which ones the selected
+model supports. See [Add pauses and sounds to a line](./PERFORMANCE-TAGS.md).
 
 ## Narrate a longer text
 

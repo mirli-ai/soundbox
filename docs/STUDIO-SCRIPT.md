@@ -48,7 +48,7 @@ chapter** in the **Into** list instead.
 ![A script line's sliders icon clicked, opening the line's delivery settings; this voice's model, Kokoro, takes none, so the panel says so](../site/public/docs/studio/delivery.webp)
 
 To add a pause, a sound or a style inside a line, put the cursor there, click the **[ ]** icon and pick one. See
-[Add pauses, laughs and whispers](./PERFORMANCE-TAGS.md).
+[Add pauses and sounds to a line](./PERFORMANCE-TAGS.md).
 
 ## Read the lines
 

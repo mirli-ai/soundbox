@@ -73,6 +73,15 @@ describe("performance tags through the API", () => {
     expect(said()).toEqual([]);
   });
 
+  it("refuses a script line of nothing but tags, and a read that is mostly silence", async () => {
+    const story = (await post("/api/stories", { title: "Hush" })).json();
+    const line = (await post(`/api/stories/${story.id}/segments`, { text: "[sigh]", voice_id: voiceId })).json();
+    const res = await post(`/api/stories/${story.id}/segments/${line.id}/generate`, { model: PLAIN });
+    expect(res.statusCode, res.body).toBe(400);
+    const lines = Array.from({ length: 11 }, () => ({ text: `Hm. ${"[pause 10s]".repeat(6)}`, voice_id: voiceId }));
+    expect((await post("/api/speak", { model: PLAIN, lines })).statusCode).toBe(400);
+  });
+
   it("says which tags each speech model performs", async () => {
     const models = (await app.inject({ method: "GET", url: "/api/models" })).json() as ModelInfo[];
     expect(models.find((m) => m.id === PLAIN)?.performance_tags).toEqual(["pause"]);

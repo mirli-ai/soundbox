@@ -47,7 +47,7 @@ dramatic speech. Higher values also speed the read up.
 
 A direction in round brackets is read aloud by most models: "(whispering) Run!"
 can make the voice say the word "whispering". Use the settings on this page, or
-a [performance tag](./PERFORMANCE-TAGS.md) such as `[pause]` or `[whisper]` in
+a [performance tag](./PERFORMANCE-TAGS.md) such as `[pause]` or `[laugh]` in
 the line. Mirli takes out a tag the model can't perform.
 
 To get an angrier read from a clone on a model with no delivery settings, clone
