@@ -92,7 +92,7 @@ const consoleDesk: TranslationOf<typeof consoleText> = {
     roll: "随机生成新种子",
     rollHint: "随机生成新种子并锁定",
     lock: "锁定",
-    lockHint: "锁定：每次生成使用相同的种子。未锁定：每次生成使用新的种子。",
+    lockHint: "锁定：每次都使用相同的种子。未锁定：每次生成使用新的种子。",
   },
 
   controls: {
@@ -120,7 +120,7 @@ const consoleDesk: TranslationOf<typeof consoleText> = {
 
   monitor: {
     title: "监听",
-    takes: { other: "{count} 个声音" },
+    sounds: { other: "{count} 个声音" },
     none: "空",
     empty: "输出会显示在这里。你渲染的所有内容也会保存在作品库中。",
     lostContact: "与任务流的连接已断开：{error}",

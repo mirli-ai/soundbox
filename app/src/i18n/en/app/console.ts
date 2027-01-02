@@ -160,7 +160,7 @@ export const consoleText = area("console", {
   /** The panel the finished sounds land in. */
   monitor: {
     title: "Monitor",
-    takes: { one: "{count} sound", other: "{count} sounds" } as Plural,
+    sounds: { one: "{count} sound", other: "{count} sounds" } as Plural,
     /** In place of the count when there are none. */
     none: "empty",
     empty: "Output appears here. Everything you render is also in the Library.",

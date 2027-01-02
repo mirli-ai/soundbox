@@ -7,7 +7,7 @@ export const studioText = area("studio", {
   index: {
     title: "Studio",
     intro:
-      "Two builders over one timeline. Write and cast a script in the Script Builder, or describe a track and arrange the takes in the Music Builder.",
+      "Two builders over one timeline. Write and cast a script in the Script Builder, or describe a track and arrange the results in the Music Builder.",
     /** Button: start a new piece. */
     new: "New",
     /** Which builder a piece was made in, before its details. */

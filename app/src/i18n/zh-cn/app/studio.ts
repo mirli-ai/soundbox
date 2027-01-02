@@ -4,7 +4,7 @@ import type { TranslationOf } from "../../messages";
 const studio: TranslationOf<typeof studioText> = {
   index: {
     title: "Studio",
-    intro: "两个编辑器共用一条时间线。在剧本编辑器中写剧本并分配声音，或在音乐编辑器中描述曲目并编排各个版本。",
+    intro: "两个编辑器共用一条时间线。在剧本编辑器中写剧本并分配声音，或在音乐编辑器中描述曲目并编排生成的结果。",
     new: "新建",
     builders: {
       script: "剧本",

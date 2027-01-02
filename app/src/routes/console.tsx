@@ -578,7 +578,7 @@ export function ConsolePage() {
           title={t.monitor.title}
           aside={
             <span className="cx-label" style={{ color: "var(--cx-engrave-dim)" }}>
-              {s.turns.length ? count(t.monitor.takes, s.turns.length) : t.monitor.none}
+              {s.turns.length ? count(t.monitor.sounds, s.turns.reduce((n, turn) => n + turn.sounds.length, 0)) : t.monitor.none}
             </span>
           }
           bodyClassName="space-y-3 max-h-[26rem] overflow-y-auto"

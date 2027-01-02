@@ -225,7 +225,7 @@ const library: TranslationOf<typeof libraryText> = {
     pitch: "音高",
     volume: "音量",
     tone: "音色",
-    semitones: { other: "±{count} 半音" },
+    semitones: { other: "±{count} 个半音" },
     decibels: "±{amount} dB",
   },
 
