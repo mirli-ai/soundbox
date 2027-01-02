@@ -11,9 +11,15 @@
  * ratings yet, so no rating filter.
  */
 
+import { getText } from "@/i18n/app";
+import { listenText } from "@/i18n/en/app/listen";
+import { fmt } from "@/i18n/format";
 import type { ClassicSummary } from "@/components/audiobook/import/api";
 
 import type { ShelfBook } from "./listen-types";
+
+/** The words in what these build, passed in so a memo redraws with the language. */
+type ExploreText = typeof listenText.en.explore;
 
 export type ClassicForm = ClassicSummary["form"];
 
@@ -59,7 +65,11 @@ export function classicOf(
 
 /** Your books plus the classics you don't own yet. A book started from a
  *  classic takes the classic's form and replaces it in the catalogue. */
-export function mergeExplore(books: ShelfBook[], classics: ClassicSummary[]): ExploreItem[] {
+export function mergeExplore(
+  books: ShelfBook[],
+  classics: ClassicSummary[],
+  t: ExploreText = getText(listenText).explore,
+): ExploreItem[] {
   const byId = new Map(classics.map((w) => [w.id, w]));
   const works = new Map(books.map((b) => [b.id, classicOf(b, classics, byId)]));
   const owned = new Set([...works.values()].filter((w): w is ClassicSummary => !!w).map((w) => w.id));
@@ -92,7 +102,7 @@ export function mergeExplore(books: ShelfBook[], classics: ClassicSummary[]): Ex
       key: `classic:${w.id}`,
       kind: "classic",
       title: w.title,
-      author: w.translator ? `${w.author}, tr. ${w.translator}` : w.author,
+      author: w.translator ? fmt(t.translatedBy, { author: w.author, translator: w.translator }) : w.author,
       description: w.description,
       genres: w.genres,
       tags: [],
@@ -156,20 +166,20 @@ const hasGenre = (it: ExploreItem, g: string) => it.genres.some((x) => x.toLower
 
 /** Collections built from the catalogue, never a hand-kept list: a card is
  *  shown only when at least two items fall in it. Blurbs are our own. */
-export function collections(items: ExploreItem[]): Collection[] {
+export function collections(items: ExploreItem[], t: ExploreText = getText(listenText).explore): Collection[] {
   const fixed: Collection[] = [
-    { id: "short", title: "Short listens", blurb: "Under half an hour: one sitting, one cup of tea.", test: (it) => it.length_s > 0 && it.length_s < 30 * 60 },
-    { id: "poems", title: "Poems aloud", blurb: "Verse read stanza by stanza, line breaks kept.", test: (it) => it.form === "poem" || hasGenre(it, "Poetry") },
-    { id: "children", title: "Fairy tales and fables", blurb: "Grimm, Aesop, Wilde and Kipling for bedtime.", test: (it) => it.form === "children" || hasGenre(it, "Children") },
-    { id: "dark", title: "Something dark for tonight", blurb: "Horror and the uncanny, from Poe to Jacobs.", test: (it) => hasGenre(it, "Horror") },
-    { id: "mystery", title: "Mysteries", blurb: "Detectives, secrets and locked rooms.", test: (it) => hasGenre(it, "Mystery") },
-    { id: "novellas", title: "Novellas in chapters", blurb: "Longer reads, split into chapters to listen through.", test: (it) => it.form === "novella" },
-    { id: "unvoiced", title: "Ready to voice", blurb: "Your books with text but no audio yet.", test: (it) => it.status === "unvoiced" },
+    { id: "short", ...t.collection.short, test: (it) => it.length_s > 0 && it.length_s < 30 * 60 },
+    { id: "poems", ...t.collection.poems, test: (it) => it.form === "poem" || hasGenre(it, "Poetry") },
+    { id: "children", ...t.collection.children, test: (it) => it.form === "children" || hasGenre(it, "Children") },
+    { id: "dark", ...t.collection.dark, test: (it) => hasGenre(it, "Horror") },
+    { id: "mystery", ...t.collection.mystery, test: (it) => hasGenre(it, "Mystery") },
+    { id: "novellas", ...t.collection.novellas, test: (it) => it.form === "novella" },
+    { id: "unvoiced", ...t.collection.unvoiced, test: (it) => it.status === "unvoiced" },
   ];
   const series = [...new Set(items.map((it) => it.series).filter((s): s is string => !!s))].sort().map<Collection>((s) => ({
     id: `series:${s}`,
     title: s,
-    blurb: "A series, in order.",
+    blurb: t.seriesBlurb,
     test: (it) => it.series === s,
   }));
   return [...series, ...fixed].filter((c) => items.filter(c.test).length >= 2);
@@ -187,12 +197,12 @@ export interface Row {
 
 /** Rows under the carousel: your books, classics to add, then a row per
  *  genre with at least three items, biggest first. */
-export function rows(items: ExploreItem[]): Row[] {
+export function rows(items: ExploreItem[], t: ExploreText = getText(listenText).explore): Row[] {
   const out: Row[] = [];
   const library = items.filter((it) => it.kind === "book").sort((a, b) => (b.added_at ?? "").localeCompare(a.added_at ?? ""));
-  if (library.length) out.push({ id: "library", title: "Your books", subtitle: "Newest first", items: library });
+  if (library.length) out.push({ id: "library", title: t.yourBooks, subtitle: t.newestFirst, items: library });
   const classics = items.filter((it) => it.kind === "classic");
-  if (classics.length) out.push({ id: "classics", title: "Classics to add", subtitle: "Public domain, free to voice", items: classics });
+  if (classics.length) out.push({ id: "classics", title: t.classics, subtitle: t.classicsHint, items: classics });
   const counts = new Map<string, number>();
   for (const it of items) for (const g of it.genres) counts.set(g, (counts.get(g) ?? 0) + 1);
   [...counts.entries()]
@@ -203,12 +213,16 @@ export function rows(items: ExploreItem[]): Row[] {
 }
 
 /** What a "View all" key shows: a row, a collection, or nothing. */
-export function resolveView(key: string, items: ExploreItem[]): { title: string; items: ExploreItem[] } | null {
+export function resolveView(
+  key: string,
+  items: ExploreItem[],
+  t: ExploreText = getText(listenText).explore,
+): { title: string; items: ExploreItem[] } | null {
   if (key.startsWith("collection:")) {
-    const c = collections(items).find((c) => c.id === key.slice("collection:".length));
+    const c = collections(items, t).find((c) => c.id === key.slice("collection:".length));
     return c ? { title: c.title, items: items.filter(c.test) } : null;
   }
-  const row = rows(items).find((r) => r.id === key);
+  const row = rows(items, t).find((r) => r.id === key);
   return row ? { title: row.title, items: row.items } : null;
 }
 
@@ -233,19 +247,19 @@ export interface ExploreFilters {
 export const NO_FILTERS: ExploreFilters = { search: "", genre: ANY, tag: ANY, language: ANY, narration: ANY, length: ANY, sort: "recommended" };
 
 export const LENGTHS = [
-  { id: "short", label: "Under 30 min", test: (s: number) => s < 30 * 60 },
-  { id: "hour", label: "30 min – 1 hour", test: (s: number) => s >= 30 * 60 && s < 3600 },
-  { id: "medium", label: "1–5 hours", test: (s: number) => s >= 3600 && s < 5 * 3600 },
-  { id: "long", label: "Over 5 hours", test: (s: number) => s >= 5 * 3600 },
+  { id: "short", get label() { return getText(listenText).explore.lengths.short; }, test: (s: number) => s < 30 * 60 },
+  { id: "hour", get label() { return getText(listenText).explore.lengths.hour; }, test: (s: number) => s >= 30 * 60 && s < 3600 },
+  { id: "medium", get label() { return getText(listenText).explore.lengths.medium; }, test: (s: number) => s >= 3600 && s < 5 * 3600 },
+  { id: "long", get label() { return getText(listenText).explore.lengths.long; }, test: (s: number) => s >= 5 * 3600 },
 ] as const;
 
 export const SORTS: { id: SortKey; label: string }[] = [
-  { id: "recommended", label: "Recommended" },
-  { id: "added", label: "Recently added" },
-  { id: "listened", label: "Recently listened" },
-  { id: "title", label: "Title" },
-  { id: "author", label: "Author" },
-  { id: "length", label: "Shortest first" },
+  { id: "recommended", get label() { return getText(listenText).explore.sorts.recommended; } },
+  { id: "added", get label() { return getText(listenText).explore.sorts.added; } },
+  { id: "listened", get label() { return getText(listenText).explore.sorts.listened; } },
+  { id: "title", get label() { return getText(listenText).explore.sorts.title; } },
+  { id: "author", get label() { return getText(listenText).explore.sorts.author; } },
+  { id: "length", get label() { return getText(listenText).explore.sorts.length; } },
 ];
 
 export function isFiltering(f: ExploreFilters): boolean {
@@ -270,7 +284,7 @@ export function facets(items: ExploreItem[]) {
 }
 
 /** Surname-ish sort key: the last word of the first credited name. */
-const authorKey = (a: string | null) => (a ?? "").split(/,| and /)[0]!.trim().split(/\s+/).pop()?.toLowerCase() ?? "";
+const authorKey = (a: string | null) => (a ?? "").split(/[,，]| and /)[0]!.trim().split(/\s+/).pop()?.toLowerCase() ?? "";
 
 export function applyFilters(items: ExploreItem[], f: ExploreFilters): ExploreItem[] {
   const q = f.search.trim().toLowerCase();

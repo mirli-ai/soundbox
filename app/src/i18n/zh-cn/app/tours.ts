@@ -66,7 +66,7 @@ const tours: TranslationOf<typeof toursText> = {
     summary: "章节、每个角色的声音、渲染和导出。",
     needs: "新建或导入一本书，打开后导览就会开始。",
     steps: {
-      chapters: { title: "章节", body: "按章节查看你的书。拖动可重新排序；把前言或附录标记出来，它们会留在书里但不会被朗读。" },
+      chapters: { title: "章节", body: "按章节查看你的书。拖动可重新排序；把正文前或正文后内容标记出来，它们会留在书里但不会被朗读。" },
       paragraphs: { title: "段落", body: "每个段落单独配音。点击段落上的名字可更换朗读者，双击文字可编辑。" },
       voices: { title: "旁白和角色", body: "在这里选择旁白，并决定整本书用一个声音，还是每个角色各用一个声音。" },
       cast: { title: "每个角色一个声音", body: "从文本中识别说话人，再给每个人分配声音。在声音列表中输入名称或模型即可搜索。" },
@@ -80,7 +80,7 @@ const tours: TranslationOf<typeof toursText> = {
   audiobookImport: {
     title: "开始一本书",
     summary: "导入书稿，或从自带的经典作品开始。",
-    needs: "打开有声书即可开始此导览。",
+    needs: "打开“有声书”页面即可开始此导览。",
     steps: {
       import: { title: "导入书稿", body: "支持 EPUB、PDF、Word、OpenDocument、RTF、FB2、纯文本、Markdown、网页或粘贴的文字。章节、书名、作者和封面会从文件中读取。" },
       overview: { title: "打开前先检查", body: "可以重命名、合并、拆分或重新排列各部分，并去掉版权页和目录。然后选择旁白和模型。" },
@@ -96,7 +96,7 @@ const tours: TranslationOf<typeof toursText> = {
     steps: {
       beds: { title: "背景声", body: "为当前打开的章节配上音乐、环境音或音效。点击章节名称（而不是段落）即可查看它的背景声。" },
       bedsAdd: { title: "添加背景声", body: "从作品库选择，或用提示词生成。背景声会循环到与章节等长，带淡入淡出，并在旁白出现时自动压低。" },
-      soundscape: { title: "推荐声景", body: "点击“Suggest soundscape”，阅读章节内容，为每个场景推荐一段背景声，并在文中提到声响的地方推荐音效。每一项都可以接受、编辑或拒绝。" },
+      soundscape: { title: "推荐声景", body: "点击“推荐声景”后，Mirli 会阅读章节内容，为每个场景推荐一段背景声，并在文中提到声响的地方推荐音效。每一项都可以接受、编辑或拒绝。" },
       timeline: { title: "各自的轨道", body: "在章节时间线上，每段背景声都是旁白下方的一条轨道。" },
       export: { title: "零售样章", body: "ACX 样章不能包含音乐。导出对话框会提醒哪些地方可能不适合有背景声，也可以不导出背景声。" },
     },
@@ -105,7 +105,7 @@ const tours: TranslationOf<typeof toursText> = {
   audiobookAssistant: {
     title: "有声书编辑器中的助手",
     summary: "询问这本书的内容，或说出想改什么。在你接受之前，什么都不会执行。",
-    needs: "先在设置中打开提示词助手，再打开一本书。",
+    needs: "先在“设置”中打开提示词助手，再打开一本书。",
     steps: {
       sideAssistant: { title: "助手", body: "提示词助手打开时，它在检查器旁边。" },
       input: { title: "提问或说出修改", body: "给角色分配声音、添加读音、为章节配音、导出章节。它使用的工具与智能体通过 MCP 获得的相同。" },
@@ -129,22 +129,22 @@ const tours: TranslationOf<typeof toursText> = {
   calls: {
     title: "给圣诞老人打电话",
     summary: "与角色实时语音通话。在“工具”中可以找到。",
-    needs: "从“工具”中打开通话即可开始此导览。",
+    needs: "从“工具”中打开“通话”即可开始此导览。",
     steps: {
       status: { title: "只需设置一次", body: "通话需要 Windows 和 NVIDIA GPU。第一次使用时，点击“Set up calls”下载模型。" },
       characters: { title: "选择要打给谁", body: "圣诞老人是自带的。点击卡片上的电话图标即可呼叫。请戴上耳机，以免角色的声音又被麦克风收进去。" },
-      new: { title: "创建你自己的角色", body: "写下这个角色是谁，再选一个你的声音。" },
+      new: { title: "创建你自己的角色", body: "写下这个角色是谁，再从你的声音中选一个。" },
     },
   },
 
   listenShelf: {
     title: "收听",
     summary: "书架上的有声书，可以搜索和筛选。",
-    needs: "打开收听即可开始此导览。",
+    needs: "打开“收听”即可开始此导览。",
     steps: {
-      tabs: { title: "制作、收听、探索", body: "“Make”（制作）是编辑器，“Listen”（收听）播放你已配音的内容，“Explore”（探索）帮你找到接下来听什么。" },
+      tabs: { title: "制作、收听、探索", body: "“制作”是编辑器，“收听”播放你已配音的内容，“探索”帮你找到接下来听什么。" },
       filters: { title: "筛选", body: "体裁、标签、语言和时长。" },
-      shelves: { title: "书架", body: "继续收听、最近听完、全部书籍，以及按体裁和系列分的各排。打开一本书可进入它的页面。" },
+      shelves: { title: "书架", body: "继续收听、最近听完、全部书籍，以及每个体裁和系列各一排。打开一本书可进入它的页面。" },
       mini: { title: "迷你播放器", body: "浏览时一直显示。可以后退 15 秒或前进 30 秒、设置睡眠定时，或打开完整播放器。" },
     },
   },
@@ -152,7 +152,7 @@ const tours: TranslationOf<typeof toursText> = {
   listenPlayer: {
     title: "有声书播放器",
     summary: "跟读文本、速度、睡眠定时和书签。",
-    needs: "先为一本书的某一章配音，再在收听中打开它。",
+    needs: "先为一本书的某一章配音，再在“收听”中打开它。",
     steps: {
       listen: { title: "收听", body: "打开带文本的完整播放器。正在朗读的段落和词语会高亮显示；点按某个段落可从那里开始播放。" },
       preview: { title: "试听", body: "播放这本书的零售样章。" },
@@ -165,7 +165,7 @@ const tours: TranslationOf<typeof toursText> = {
   listenExplore: {
     title: "探索",
     summary: "在你的书和经典作品中找到接下来听什么。",
-    needs: "打开探索即可开始此导览。",
+    needs: "打开“探索”即可开始此导览。",
     steps: {
       header: { title: "探索", body: "你的书和还没有添加的经典作品，都在一处。" },
       top: { title: "精选", body: "先从这几本开始。点击封面查看详情。" },

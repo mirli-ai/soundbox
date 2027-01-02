@@ -58,9 +58,9 @@ export const VOICE_LANGUAGES = [
  *  unless it is one the built-in voices have. */
 export function attributeLabel(key: AttributeKey, value: string): string {
   if (key === "accent") {
-    const accents: Record<string, string> = getText(voicesText).attributes.accents;
-    const known = value.toLowerCase();
-    return Object.hasOwn(accents, known) ? accents[known]! : value;
+    const english = voicesText.en.attributes.accents;
+    const known = (Object.keys(english) as (keyof typeof english)[]).find((id) => english[id] === value);
+    return known ? getText(voicesText).attributes.accents[known] : value;
   }
   if (key === "language") return languageName(value);
   return valueLabel(getText(voicesText).attributes.values, value);

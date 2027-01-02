@@ -20,6 +20,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { count, getText, useText } from "@/i18n/app";
+import { audiobookEditorText } from "@/i18n/en/app/audiobook-editor";
+import { sharedText } from "@/i18n/en/app/shared";
 import { useChapterFromText } from "@/lib/audiobook-queries";
 
 export function ChapterFromTextDialog({
@@ -36,6 +39,8 @@ export function ChapterFromTextDialog({
   position?: number | null;
   onCreated: (chapterId: string) => void;
 }) {
+  const all = useText(audiobookEditorText);
+  const t = all.fromText;
   const create = useChapterFromText(bookId);
   const [text, setText] = useState("");
   const [title, setTitle] = useState("");
@@ -60,43 +65,42 @@ export function ChapterFromTextDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Chapter from text</DialogTitle>
+          <DialogTitle>{t.title}</DialogTitle>
           <DialogDescription>
-            Paste a chapter. Blank lines separate paragraphs; wrapped lines are joined and broken
-            words mended. A heading line at the top becomes the chapter title.
+            {t.about}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1.5">
             <Label htmlFor="from-text-title" className="text-xs">
-              Title (optional)
+              {t.chapterTitle}
             </Label>
             <Input
               id="from-text-title"
               value={title}
-              placeholder="From the first heading line"
+              placeholder={t.titlePlaceholder}
               onChange={(e) => setTitle(e.target.value)}
             />
           </div>
           <Textarea
             value={text}
             rows={14}
-            aria-label="Chapter text"
-            placeholder="Paste the chapter here…"
+            aria-label={t.text}
+            placeholder={t.textPlaceholder}
             className="font-[inherit] text-sm"
             onChange={(e) => setText(e.target.value)}
           />
           <label className="flex items-center gap-2 text-sm">
             <Switch checked={markdown} onCheckedChange={setMarkdown} />
-            The text is Markdown
+            {t.markdown}
           </label>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
+            {getText(sharedText).cancel}
           </Button>
           <Button disabled={!text.trim() || create.isPending} onClick={submit}>
-            Add chapter{blocks > 0 ? ` (about ${blocks} paragraph${blocks === 1 ? "" : "s"})` : ""}
+            {blocks > 0 ? count(t.addAbout, blocks) : all.addChapter}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -4,6 +4,9 @@ import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+import { getText } from "@/i18n/app";
+import { audiobookText } from "@/i18n/en/app/audiobook";
+import { fmt } from "@/i18n/format";
 import { errorMessage } from "./api";
 import {
   audiobookApi,
@@ -37,8 +40,8 @@ export const abk = {
   diff: (bookId: string, snapshotId: string) => ["audiobook", bookId, "diff", snapshotId] as const,
 };
 
-const fail = (what: string) => (err: unknown) => {
-  toast.error(what, { description: errorMessage(err) });
+const fail = (what: keyof typeof audiobookText.en.requests) => (err: unknown) => {
+  toast.error(getText(audiobookText).requests[what], { description: errorMessage(err) });
 };
 
 /** Every book, or one project's (`project`), the way library pages scope. */
@@ -63,7 +66,7 @@ export function useMoveBookToProject() {
       void qc.invalidateQueries({ queryKey: qk.stories });
       void qc.invalidateQueries({ queryKey: qk.projects });
     },
-    onError: fail("Could not move the book"),
+    onError: fail("moveBook"),
   });
 }
 
@@ -134,7 +137,7 @@ export function useCreateBook() {
       qc.setQueryData(abk.book(book.id), book);
       void qc.invalidateQueries({ queryKey: abk.books });
     },
-    onError: fail("Could not create the book"),
+    onError: fail("createBook"),
   });
 }
 
@@ -146,9 +149,9 @@ export function useDuplicateBook() {
     onSuccess: (book) => {
       qc.setQueryData(abk.book(book.id), book);
       void qc.invalidateQueries({ queryKey: abk.books });
-      toast.success(`Made “${book.title}”`);
+      toast.success(fmt(getText(audiobookText).requests.duplicated, { title: book.title }));
     },
-    onError: fail("Could not duplicate the book"),
+    onError: fail("duplicateBook"),
   });
 }
 
@@ -161,7 +164,7 @@ export function useUpdateBook(bookId: string) {
       qc.setQueryData(abk.book(bookId), book);
       refresh();
     },
-    onError: fail("Could not save the book"),
+    onError: fail("saveBook"),
   });
 }
 
@@ -169,7 +172,7 @@ export function useUpdateBook(bookId: string) {
  *  `useTrashDelete`). Its takes leave the library and its chapters the
  *  studio's list until it is restored. */
 export function useDeleteBook() {
-  return useTrashDelete("book", (id) => audiobookApi.deleteBook(id), [abk.books, qk.stories, ["sounds"]], "Could not delete the book");
+  return useTrashDelete("book", (id) => audiobookApi.deleteBook(id), [abk.books, qk.stories, ["sounds"]], getText(audiobookText).requests.deleteBook);
 }
 
 export function useUploadCover(bookId: string) {
@@ -180,7 +183,7 @@ export function useUploadCover(bookId: string) {
       qc.setQueryData(abk.book(bookId), book);
       void qc.invalidateQueries({ queryKey: abk.books });
     },
-    onError: fail("Could not set the cover"),
+    onError: fail("setCover"),
   });
 }
 
@@ -189,7 +192,7 @@ export function useAddChapter(bookId: string) {
   return useMutation({
     mutationFn: (req: ChapterCreate) => audiobookApi.addChapter(bookId, req),
     onSuccess: refresh,
-    onError: fail("Could not add the chapter"),
+    onError: fail("addChapter"),
   });
 }
 
@@ -198,7 +201,7 @@ export function useChapterFromText(bookId: string) {
   return useMutation({
     mutationFn: (req: ChapterFromText) => audiobookApi.addChapterFromText(bookId, req),
     onSuccess: refresh,
-    onError: fail("Could not make the chapter"),
+    onError: fail("makeChapter"),
   });
 }
 
@@ -215,7 +218,7 @@ export function useUpdateChapter(bookId: string) {
       );
     },
     onSettled: () => void qc.invalidateQueries({ queryKey: abk.book(bookId) }),
-    onError: fail("Could not update the chapter"),
+    onError: fail("updateChapter"),
   });
 }
 
@@ -234,7 +237,7 @@ export function useReorderChapters(bookId: string) {
       });
     },
     onSettled: () => void qc.invalidateQueries({ queryKey: abk.book(bookId) }),
-    onError: fail("Could not reorder the chapters"),
+    onError: fail("reorderChapters"),
   });
 }
 
@@ -243,7 +246,7 @@ export function useDeleteChapter(bookId: string) {
   return useMutation({
     mutationFn: (chapterId: string) => audiobookApi.deleteChapter(bookId, chapterId),
     onSuccess: refresh,
-    onError: fail("Could not delete the chapter"),
+    onError: fail("deleteChapter"),
   });
 }
 
@@ -255,7 +258,7 @@ export function useAddParagraph(bookId: string, chapterId: string) {
       void qc.invalidateQueries({ queryKey: abk.paragraphs(bookId, chapterId) });
       void qc.invalidateQueries({ queryKey: abk.book(bookId), exact: true });
     },
-    onError: fail("Could not add the paragraph"),
+    onError: fail("addParagraph"),
   });
 }
 
@@ -278,7 +281,7 @@ export function useUpdateParagraph(bookId: string, chapterId: string) {
     },
     onError: (err) => {
       void qc.invalidateQueries({ queryKey: key });
-      fail("Could not save the paragraph")(err);
+      fail("saveParagraph")(err);
     },
   });
 }
@@ -291,7 +294,7 @@ export function useDeleteParagraph(bookId: string, chapterId: string) {
       void qc.invalidateQueries({ queryKey: abk.paragraphs(bookId, chapterId) });
       void qc.invalidateQueries({ queryKey: abk.book(bookId), exact: true });
     },
-    onError: fail("Could not delete the paragraph"),
+    onError: fail("deleteParagraph"),
   });
 }
 
@@ -307,13 +310,13 @@ export function useParagraphOps(bookId: string, chapterId: string) {
   const split = useMutation({
     mutationFn: ({ id, at }: { id: string; at: number }) => audiobookApi.splitParagraph(bookId, id, at),
     onSuccess: refresh,
-    onError: fail("Could not split the paragraph"),
+    onError: fail("splitParagraph"),
   });
   const merge = useMutation({
     mutationFn: ({ id, joiner }: { id: string; joiner?: string }) =>
       audiobookApi.mergeWithNext(bookId, id, joiner),
     onSuccess: refresh,
-    onError: fail("Could not merge the paragraphs"),
+    onError: fail("mergeParagraphs"),
   });
   const reorder = useMutation({
     mutationFn: (ids: string[]) => audiobookApi.reorderParagraphs(bookId, chapterId, ids),
@@ -327,7 +330,7 @@ export function useParagraphOps(bookId: string, chapterId: string) {
     onSuccess: (list) => qc.setQueryData(key, list),
     onError: (err) => {
       refresh();
-      fail("Could not reorder the paragraphs")(err);
+      fail("reorderParagraphs")(err);
     },
   });
   return { split, merge, reorder };
@@ -339,7 +342,7 @@ export function useCastParagraphs(bookId: string) {
     mutationFn: ({ ids, characterId }: { ids: string[]; characterId: string | null }) =>
       audiobookApi.castParagraphs(bookId, ids, characterId),
     onSuccess: refresh,
-    onError: fail("Could not assign the character"),
+    onError: fail("assignCharacter"),
   });
 }
 
@@ -366,7 +369,7 @@ export function useSnapshotOps(bookId: string) {
   const save = useMutation({
     mutationFn: (label: string | null) => audiobookApi.saveSnapshot(bookId, label),
     onSuccess: list,
-    onError: fail("Could not save the version"),
+    onError: fail("saveVersion"),
   });
   const restore = useMutation({
     mutationFn: (snapshotId: string) => audiobookApi.restoreSnapshot(bookId, snapshotId),
@@ -375,12 +378,12 @@ export function useSnapshotOps(bookId: string) {
       void qc.invalidateQueries({ queryKey: ["audiobook", bookId] });
       void qc.invalidateQueries({ queryKey: abk.books });
     },
-    onError: fail("Could not restore the version"),
+    onError: fail("restoreVersion"),
   });
   const remove = useMutation({
     mutationFn: (snapshotId: string) => audiobookApi.deleteSnapshot(bookId, snapshotId),
     onSuccess: list,
-    onError: fail("Could not delete the version"),
+    onError: fail("deleteVersion"),
   });
   return { save, restore, remove };
 }
@@ -399,7 +402,7 @@ export function useNoteOps(bookId: string) {
     mutationFn: ({ segmentId, body, atS }: { segmentId: string; body: string; atS?: number | null }) =>
       audiobookApi.addNote(bookId, segmentId, body, atS),
     onSuccess: refresh,
-    onError: fail("Could not add the note"),
+    onError: fail("addNote"),
   });
   const update = useMutation({
     mutationFn: ({ id, patch }: { id: string; patch: { body?: string; resolved?: boolean } }) =>
@@ -410,12 +413,12 @@ export function useNoteOps(bookId: string) {
       );
     },
     onSettled: refresh,
-    onError: fail("Could not update the note"),
+    onError: fail("updateNote"),
   });
   const remove = useMutation({
     mutationFn: (id: string) => audiobookApi.deleteNote(bookId, id),
     onSuccess: refresh,
-    onError: fail("Could not delete the note"),
+    onError: fail("deleteNote"),
   });
   return { add, update, remove };
 }
@@ -427,6 +430,6 @@ export function useReplace(bookId: string) {
     onSuccess: (result) => {
       if (!result.dry_run) refresh();
     },
-    onError: fail("Find and replace failed"),
+    onError: fail("replace"),
   });
 }

@@ -18,6 +18,9 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { count, useText } from "@/i18n/app";
+import { audiobookEditorText } from "@/i18n/en/app/audiobook-editor";
+import { fmt } from "@/i18n/format";
 import type { SnapshotDiff, SnapshotInfo } from "@/lib/audiobook-api";
 import { useSnapshotDiff, useSnapshotOps, useSnapshots } from "@/lib/audiobook-queries";
 import { formatRelative } from "@/lib/format";
@@ -85,30 +88,29 @@ function DiffText({ before, after }: { before: string | null; after: string | nu
   );
 }
 
-const STATUS_LABEL = { added: "Added since", removed: "Removed since", changed: "Changed" } as const;
-
 function DiffView({ diff }: { diff: SnapshotDiff }) {
+  const t = useText(audiobookEditorText).versions;
+  const fields: Record<string, string> = t.fields;
   const changed = diff.chapters.filter((c) => c.status !== "same");
   const { added, removed, changed: edited } = diff.summary;
   if (!changed.length && !diff.book.length) {
-    return <EmptyState size="sm">The book matches this version.</EmptyState>;
+    return <EmptyState size="sm">{t.same}</EmptyState>;
   }
   return (
     <div className="space-y-4">
       <p className="text-muted-foreground text-xs">
-        From “{diff.snapshot.label}” to now: {edited} changed, {added} added, {removed} removed paragraph
-        {added + removed + edited === 1 ? "" : "s"}.
+        {count(t.summary, added + removed + edited, { name: diff.snapshot.label, edited, added, removed })}
       </p>
       {diff.book.length > 0 && (
         <section className="space-y-1">
-          <h4 className="text-xs font-medium tracking-wide uppercase">Book details</h4>
+          <h4 className="text-xs font-medium tracking-wide uppercase">{t.bookDetails}</h4>
           {diff.book.map((f) => (
             <div key={f.field} className="text-sm">
-              <span className="text-muted-foreground">{f.field.replace(/_/g, " ")}: </span>
+              <span className="text-muted-foreground">{fmt(t.fieldPrefix, { field: fields[f.field] ?? f.field.replace(/_/g, " ") })}</span>
               {typeof f.before === "string" || typeof f.after === "string" ? (
                 <DiffText before={String(f.before ?? "")} after={String(f.after ?? "")} />
               ) : (
-                <span>changed</span>
+                <span>{t.changed}</span>
               )}
             </div>
           ))}
@@ -118,10 +120,10 @@ function DiffView({ diff }: { diff: SnapshotDiff }) {
         <section key={c.chapter_id} className="space-y-2">
           <h4 className="text-sm font-medium">
             {c.title}
-            {c.status === "added" && <span className="text-ok ml-2 text-xs">new chapter</span>}
-            {c.status === "removed" && <span className="text-danger ml-2 text-xs">chapter removed</span>}
+            {c.status === "added" && <span className="text-ok ml-2 text-xs">{t.newChapter}</span>}
+            {c.status === "removed" && <span className="text-danger ml-2 text-xs">{t.chapterRemoved}</span>}
             {c.title_before && (
-              <span className="text-muted-foreground ml-2 text-xs">was “{c.title_before}”</span>
+              <span className="text-muted-foreground ml-2 text-xs">{fmt(t.was, { title: c.title_before })}</span>
             )}
           </h4>
           {c.paragraphs.map((p) => (
@@ -133,7 +135,7 @@ function DiffView({ diff }: { diff: SnapshotDiff }) {
               )}
             >
               <span className="text-muted-foreground text-[0.65rem] tracking-wide uppercase">
-                {STATUS_LABEL[p.status]}
+                {t.statuses[p.status]}
               </span>
               <DiffText before={p.before} after={p.after} />
             </div>
@@ -156,6 +158,7 @@ export function VersionsDialog({
   /** After a restore: the editor's undo history no longer describes the book. */
   onRestored: () => void;
 }) {
+  const t = useText(audiobookEditorText).versions;
   const list = useSnapshots(bookId, open);
   const ops = useSnapshotOps(bookId);
   const [label, setLabel] = useState("");
@@ -167,13 +170,13 @@ export function VersionsDialog({
   const restore = (snap: SnapshotInfo) =>
     void reversible({
       run: () => ops.restore.mutateAsync(snap.id),
-      message: `Restored “${snap.label}”`,
-      description: ({ before }) => `Saved the previous state as “${before.label}”.`,
+      message: fmt(t.restored, { name: snap.label }),
+      description: ({ before }) => fmt(t.restoredHint, { name: before.label }),
       undo: async ({ before }) => {
         await ops.restore.mutateAsync(before.id);
         onRestored();
       },
-      undone: "Put the book back as it was",
+      undone: t.undone,
     })
       .then(() => {
         onRestored();
@@ -192,11 +195,11 @@ export function VersionsDialog({
     >
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{comparing ? `Compare with “${comparing.label}”` : "Versions"}</DialogTitle>
+          <DialogTitle>{comparing ? fmt(t.compareWith, { name: comparing.label }) : t.title}</DialogTitle>
           <DialogDescription>
             {comparing
-              ? "Changes since this version: removed words struck through, new words highlighted."
-              : "Save the book's text, cast and chosen takes, and go back to them later."}
+              ? t.compareAbout
+              : t.about}
           </DialogDescription>
         </DialogHeader>
 
@@ -205,11 +208,11 @@ export function VersionsDialog({
             <div className="flex justify-between gap-2">
               <Button size="sm" variant="ghost" onClick={() => setComparing(null)}>
                 <ArrowLeftIcon />
-                All versions
+                {t.all}
               </Button>
               <Button size="sm" variant="outline" onClick={() => restore(comparing)} disabled={ops.restore.isPending}>
                 <RotateCcwIcon />
-                Restore this version
+                {t.restoreThis}
               </Button>
             </div>
             <div className="max-h-[55vh] overflow-y-auto pr-1">
@@ -219,7 +222,7 @@ export function VersionsDialog({
                 <DiffView diff={diff.data} />
               ) : (
                 <EmptyState tone="error" size="sm">
-                  {diff.error?.message ?? "Could not compare."}
+                  {diff.error?.message ?? t.compareFailed}
                 </EmptyState>
               )}
             </div>
@@ -235,20 +238,20 @@ export function VersionsDialog({
             >
               <Input
                 value={label}
-                placeholder="Version name (optional)"
-                aria-label="Version name"
+                placeholder={t.namePlaceholder}
+                aria-label={t.name}
                 onChange={(e) => setLabel(e.target.value)}
               />
               <Button type="submit" disabled={ops.save.isPending}>
                 <SaveIcon />
-                Save version
+                {t.save}
               </Button>
             </form>
             <div className="max-h-[50vh] overflow-y-auto">
               {list.isLoading ? (
                 <Skeleton className="h-24 rounded-lg" />
               ) : (list.data ?? []).length === 0 ? (
-                <EmptyState size="sm">No saved versions yet.</EmptyState>
+                <EmptyState size="sm">{t.empty}</EmptyState>
               ) : (
                 <ul className="divide-border/70 divide-y">
                   {list.data!.map((s) => (
@@ -256,21 +259,21 @@ export function VersionsDialog({
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium">{s.label}</p>
                         <p className="text-muted-foreground text-xs">
-                          {formatRelative(s.created_at)} · {s.chapters} chapters · {s.paragraphs} paragraphs
+                          {formatRelative(s.created_at)} · {count(t.chapters, s.chapters)} · {count(t.paragraphs, s.paragraphs)}
                         </p>
                       </div>
                       <Button size="sm" variant="ghost" onClick={() => setComparing(s)}>
                         <GitCompareArrowsIcon />
-                        Compare
+                        {t.compare}
                       </Button>
                       <Button size="sm" variant="ghost" onClick={() => restore(s)} disabled={ops.restore.isPending}>
                         <RotateCcwIcon />
-                        Restore
+                        {t.restore}
                       </Button>
                       <Button
                         size="icon-xs"
                         variant="ghost"
-                        aria-label={`Delete ${s.label}`}
+                        aria-label={fmt(t.delete, { name: s.label })}
                         onClick={() => ops.remove.mutate(s.id)}
                       >
                         <Trash2Icon />

@@ -75,7 +75,7 @@ const settings: TranslationOf<typeof settingsText> = {
       description: "将数字、日期、金额和单位读作英文单词。“自动”会跳过能自行处理的模型。",
     },
     pronunciation: {
-      label: "发音",
+      label: "读音",
       description: "名称和单词在语音中的读法（通话除外）。有声书自己的规则优先。",
     },
     device: {

@@ -17,6 +17,9 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { create } from "zustand";
 
+import { getText } from "@/i18n/app";
+import { listenText } from "@/i18n/en/app/listen";
+import { fmt } from "@/i18n/format";
 import { importApi } from "@/components/audiobook/import/api";
 import { errorMessage } from "@/lib/api";
 import { audiobookApi } from "@/lib/audiobook-api";
@@ -48,21 +51,22 @@ export function useAddClassic() {
     const work = item.work;
     if (!work || states[work.id]) return;
     mark(work.id, "adding");
+    const t = getText(listenText).add;
     void reversible({
       run: async () => {
         const preview = await importApi.parseClassic(work.id);
         return importApi.commit({ preview_id: preview.id });
       },
-      message: (book) => `Added “${book.title}” to your library`,
-      description: "Cast a narrator and voice it in Audiobooks.",
-      open: { label: "Open", onClick: (book) => navigate(`/audiobooks/${book.id}`) },
+      message: (book) => fmt(t.added, { title: book.title }),
+      description: t.addedHint,
+      open: { label: t.open, onClick: (book) => navigate(`/audiobooks/${book.id}`) },
       undo: async (book) => {
         await audiobookApi.deleteBook(book.id, true);
         mark(work.id, null);
         await refresh();
       },
-      undone: `Removed “${work.title}”`,
-      failure: "Couldn't remove it again",
+      undone: fmt(t.removed, { title: work.title }),
+      failure: t.removeFailed,
     }).then(
       async () => {
         mark(work.id, "added");
@@ -72,7 +76,7 @@ export function useAddClassic() {
       },
       (err) => {
         mark(work.id, null);
-        toast.error(`Couldn't add “${work.title}”`, { description: errorMessage(err) });
+        toast.error(fmt(getText(listenText).add.failed, { title: work.title }), { description: errorMessage(err) });
       },
     );
   };
