@@ -70,6 +70,11 @@ export const settingsText = area("settings", {
       label: "Trim silence",
       description: "Strip leading and trailing silence from generated audio.",
     },
+    "read-numbers": {
+      label: "Numbers in speech",
+      /** "Auto" is the option `sound.numbersAuto`. */
+      description: "Say numbers, dates, money and units as English words. Auto skips models that do it themselves.",
+    },
     device: {
       label: "Compute device",
       /** "Auto" is the option `performance.auto`. */
@@ -210,6 +215,9 @@ export const settingsText = area("settings", {
 
   sound: {
     targetLoudness: "Target loudness in LUFS",
+    numbersAuto: "Auto",
+    numbersOn: "On",
+    numbersOff: "Off",
   },
 
   /** The "Playback device" panel. */

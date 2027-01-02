@@ -253,9 +253,9 @@ function SoundGroup({ settings }: { settings: Settings }) {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="auto">Auto</SelectItem>
-              <SelectItem value="on">On</SelectItem>
-              <SelectItem value="off">Off</SelectItem>
+              <SelectItem value="auto">{t.sound.numbersAuto}</SelectItem>
+              <SelectItem value="on">{t.sound.numbersOn}</SelectItem>
+              <SelectItem value="off">{t.sound.numbersOff}</SelectItem>
             </SelectContent>
           </Select>
         }
