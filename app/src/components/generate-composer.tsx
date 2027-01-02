@@ -623,7 +623,7 @@ export function GenerateComposer({
         )}
         </div>
 
-        {isTts && !model?.browser_bytes && (
+        {isTts && model && !model.browser_bytes && (
           <SpeechTagMenu
             area={promptRef}
             value={settings.prompt}
