@@ -38,6 +38,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { count, getText, useText } from "@/i18n/app";
+import { settingsText } from "@/i18n/en/app/settings";
+import { sharedText } from "@/i18n/en/app/shared";
+import { fmt } from "@/i18n/format";
 import { api, errorMessage, type SettingsPatch } from "@/lib/api";
 import { afterSettingsSaved, qk, useCan } from "@/lib/queries";
 import { cn } from "@/lib/utils";
@@ -91,7 +95,7 @@ export function useSettingSave() {
       afterSettingsSaved(qc, patch);
       markSaved(id);
     },
-    onError: (err) => toast.error("Could not save settings", { description: errorMessage(err) }),
+    onError: (err) => toast.error(getText(settingsText).page.saveFailed, { description: errorMessage(err) }),
   });
   return {
     pending: m.isPending,
@@ -108,6 +112,8 @@ export function useMarkSaved() {
 // ------------------------------------------------------------------- layout
 
 export function SettingsLayout({ children }: { children: ReactNode }) {
+  const t = useText(settingsText);
+  const shared = useText(sharedText);
   const [query, setQuery] = useState("");
   const [saved, setSaved] = useState<ReadonlySet<string>>(new Set());
   const [flash, setFlash] = useState<string | null>(null);
@@ -175,8 +181,8 @@ export function SettingsLayout({ children }: { children: ReactNode }) {
   const can = useCan();
   const allowed = useCallback((id: string) => settingAllowed(id, can), [can]);
   const matches = useMemo(
-    () => SETTINGS.filter((s) => allowed(s.id) && matchesQuery(s, query)),
-    [query, allowed],
+    () => SETTINGS.filter((s) => allowed(s.id) && matchesQuery(s, query, t)),
+    [query, allowed, t],
   );
   // Groups with nothing this server allows are left out of the nav entirely,
   // not greyed out like a group the search has emptied.
@@ -217,7 +223,7 @@ export function SettingsLayout({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={ctx}>
       <div className="mx-auto flex w-full max-w-5xl justify-center gap-8">
-        <nav aria-label="Settings groups" className="hidden w-44 shrink-0 lg:block">
+        <nav aria-label={t.page.groupsNav} className="hidden w-44 shrink-0 lg:block">
           <div className="sticky top-20 space-y-0.5">
             {groups.map((g) => {
               const shown = visibleGroups.includes(g);
@@ -241,7 +247,7 @@ export function SettingsLayout({ children }: { children: ReactNode }) {
                       : "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
                   )}
                 >
-                  {g.title}
+                  {t.groups[g.id].title}
                 </a>
               );
             })}
@@ -251,9 +257,9 @@ export function SettingsLayout({ children }: { children: ReactNode }) {
         <div className="w-full min-w-0 max-w-3xl space-y-6">
           <header className="space-y-3">
             <div>
-              <h1 className="font-display text-3xl uppercase">Settings</h1>
+              <h1 className="font-display text-3xl uppercase">{t.page.title}</h1>
               <p className="text-muted-foreground text-sm">
-                Stored locally alongside your sounds. Changes save as you make them.
+                {t.page.subtitle}
               </p>
             </div>
             <div className="bg-background/90 sticky top-14 z-10 -mx-1 space-y-2 px-1 py-2 backdrop-blur lg:top-16">
@@ -271,8 +277,8 @@ export function SettingsLayout({ children }: { children: ReactNode }) {
                   onKeyDown={(e) => {
                     if (e.key === "Escape") setQuery("");
                   }}
-                  placeholder="Search settings"
-                  aria-label="Search settings"
+                  placeholder={t.page.search}
+                  aria-label={t.page.search}
                   className="h-10 pr-20 pl-9"
                 />
                 <div className="absolute top-1/2 right-2 flex -translate-y-1/2 items-center gap-1">
@@ -281,7 +287,7 @@ export function SettingsLayout({ children }: { children: ReactNode }) {
                       variant="ghost"
                       size="icon"
                       className="size-7"
-                      aria-label="Clear search"
+                      aria-label={shared.clearSearch}
                       onClick={() => {
                         setQuery("");
                         searchRef.current?.focus();
@@ -297,13 +303,13 @@ export function SettingsLayout({ children }: { children: ReactNode }) {
               {/* Narrow windows: the nav becomes a select. */}
               <div className="lg:hidden">
                 <Select value={active} onValueChange={jump}>
-                  <SelectTrigger aria-label="Jump to group" className="w-full">
+                  <SelectTrigger aria-label={t.page.jumpToGroup} className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     {visibleGroups.map((g) => (
                       <SelectItem key={g.id} value={g.id}>
-                        {g.title}
+                        {t.groups[g.id].title}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -311,8 +317,9 @@ export function SettingsLayout({ children }: { children: ReactNode }) {
               </div>
               {searching && matches.length > 0 && (
                 <p className="readout text-muted-foreground" aria-live="polite">
-                  {matches.length} {matches.length === 1 ? "setting" : "settings"} in{" "}
-                  {visibleGroups.length} {visibleGroups.length === 1 ? "group" : "groups"}
+                  {count(t.page.found, matches.length, {
+                    groups: count(t.page.groupCount, visibleGroups.length),
+                  })}
                 </p>
               )}
             </div>
@@ -320,12 +327,12 @@ export function SettingsLayout({ children }: { children: ReactNode }) {
 
           {searching && matches.length === 0 ? (
             <div className="border-border rounded-xl border border-dashed px-6 py-10 text-center">
-              <p className="text-sm font-medium">No settings match “{query.trim()}”</p>
+              <p className="text-sm font-medium">{fmt(t.page.noMatch, { query: query.trim() })}</p>
               <p className="text-muted-foreground mt-1 text-sm">
-                Try a shorter word, like “gpu”, “folder” or “token”.
+                {t.page.noMatchHint}
               </p>
               <Button variant="outline" size="sm" className="mt-4" onClick={() => setQuery("")}>
-                Clear search
+                {shared.clearSearch}
               </Button>
             </div>
           ) : (
@@ -341,10 +348,11 @@ export function SettingsLayout({ children }: { children: ReactNode }) {
 
 /** One group card. Hidden while searching when none of its rows match. */
 export function SettingsGroup({ id, children }: { id: string; children: ReactNode }) {
+  const t = useText(settingsText);
   const { query, allowed } = useSettingsUi();
   const group = SETTINGS_GROUPS.find((g) => g.id === id);
   if (!group) throw new Error(`Unknown settings group: ${id}`);
-  const any = SETTINGS.some((s) => s.group === id && allowed(s.id) && matchesQuery(s, query));
+  const any = SETTINGS.some((s) => s.group === id && allowed(s.id) && matchesQuery(s, query, t));
   if (!any) return null;
   return (
     <section id={`group-${id}`} aria-labelledby={`group-${id}-title`} className="scroll-mt-36">
@@ -353,9 +361,9 @@ export function SettingsGroup({ id, children }: { id: string; children: ReactNod
           id={`group-${id}-title`}
           className={cn("font-display text-lg uppercase", group.danger && "text-danger")}
         >
-          {group.title}
+          {t.groups[group.id].title}
         </h2>
-        <p className="text-muted-foreground text-xs">{group.description}</p>
+        <p className="text-muted-foreground text-xs">{t.groups[group.id].description}</p>
       </div>
       <div
         className={cn(
@@ -407,9 +415,11 @@ export interface SettingRowProps {
 }
 
 export function SettingRow({ id, control, children, stack, modified, onReset, htmlFor }: SettingRowProps) {
+  const t = useText(settingsText);
   const { query, saved, flash, allowed } = useSettingsUi();
   const meta = settingMeta(id);
-  if (!allowed(id) || !matchesQuery(meta, query)) return null;
+  const { label, description } = t.settings[meta.id];
+  if (!allowed(id) || !matchesQuery(meta, query, t)) return null;
   const isSaved = saved.has(id);
 
   const status = (
@@ -417,12 +427,12 @@ export function SettingRow({ id, control, children, stack, modified, onReset, ht
       {isSaved && (
         <span className="readout text-ok flex items-center gap-1" role="status">
           <CheckIcon className="size-3" aria-hidden="true" />
-          Saved
+          {t.page.saved}
         </span>
       )}
       {modified && !isSaved && (
-        <span className="readout text-muted-foreground" title="Differs from the default">
-          Changed
+        <span className="readout text-muted-foreground" title={t.page.changedTitle}>
+          {t.page.changed}
         </span>
       )}
       {modified && onReset && (
@@ -430,8 +440,8 @@ export function SettingRow({ id, control, children, stack, modified, onReset, ht
           variant="ghost"
           size="icon"
           className="size-7"
-          aria-label={`Reset ${meta.label} to default`}
-          title="Reset to default"
+          aria-label={fmt(t.page.resetSetting, { setting: label })}
+          title={t.page.reset}
           onClick={onReset}
         >
           <RotateCcwIcon className="size-3.5" />
@@ -458,12 +468,12 @@ export function SettingRow({ id, control, children, stack, modified, onReset, ht
         <div className="min-w-0 flex-1 space-y-0.5">
           <div className="flex items-center justify-between gap-2">
             <label htmlFor={htmlFor} className="text-sm font-medium">
-              <Highlight text={meta.label} query={query} />
+              <Highlight text={label} query={query} />
             </label>
             {stack && status}
           </div>
           <p className="text-muted-foreground text-xs">
-            <Highlight text={meta.description} query={query} />
+            <Highlight text={description} query={query} />
           </p>
         </div>
         {!stack && (

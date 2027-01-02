@@ -66,11 +66,14 @@ import { api, type JobRef, type SetupMode } from "@/lib/api";
 import { StepConnect } from "@/components/onboarding/step-connect";
 import { StepWhere } from "@/components/onboarding/step-where";
 import { cn } from "@/lib/utils";
+import { getText, useText } from "@/i18n/app";
+import { onboardingText } from "@/i18n/en/app/onboarding";
+import { sharedText } from "@/i18n/en/app/shared";
 
 /** The full setup's questions, after "Where it runs". The simple setup has
  *  nothing to download, so it asks only where renders should go. */
-const LOCAL_STEPS = ["What you make", "Licence", "Models", "Extras"] as const;
-type StepName = "Where it runs" | "Connect" | (typeof LOCAL_STEPS)[number];
+const LOCAL_STEPS = ["intent", "licence", "models", "extras"] as const;
+type StepName = "where" | "connect" | (typeof LOCAL_STEPS)[number];
 
 /** Resolve when a job reaches a terminal status, so the engine install can be
  *  sequenced ahead of the model download that needs it. Never rejects: a
@@ -95,6 +98,8 @@ function awaitJob(jobId: string): Promise<void> {
 }
 
 export function OnboardingDialog() {
+  const t = useText(onboardingText);
+  const shared = useText(sharedText);
   const navigate = useNavigate();
   const { data: settings } = useSettings();
   const { data: models } = useModels();
@@ -129,10 +134,10 @@ export function OnboardingDialog() {
   // but doesn't allow fetching them (MIRLI_DISABLE=downloads) skips them
   // rather than queue requests it would refuse.
   const STEPS: readonly StepName[] = locked
-    ? ["Connect"]
+    ? ["connect"]
     : path === "simple"
-      ? ["Where it runs", "Connect"]
-      : ["Where it runs", ...(can.downloads ? LOCAL_STEPS : [])];
+      ? ["where", "connect"]
+      : ["where", ...(can.downloads ? LOCAL_STEPS : [])];
   const current = STEPS[Math.min(step, STEPS.length - 1)]!;
 
   // Opened from the queries rather than held open by them: once it is up, a
@@ -220,9 +225,10 @@ export function OnboardingDialog() {
     if (!finish || path === "simple" || !can.downloads) return;
     void runInstalls();
     if (selectedIds.length || assistant || artwork) {
-      toast.success("Downloading in the background", {
-        description: "Track progress on the Models page.",
-        action: { label: "Models", onClick: () => navigate("/models") },
+      const now = getText(onboardingText);
+      toast.success(now.downloading, {
+        description: now.downloadingHint,
+        action: { label: now.openModels, onClick: () => navigate("/models") },
       });
     }
   }
@@ -230,7 +236,7 @@ export function OnboardingDialog() {
   // Only the first step can block: every later one has a valid default, and
   // a disabled Next with nothing saying why is worse than a step someone
   // clicks straight through.
-  const canAdvance = current !== "What you make" || intents.length > 0;
+  const canAdvance = current !== "intent" || intents.length > 0;
 
   return (
     <Dialog
@@ -244,20 +250,20 @@ export function OnboardingDialog() {
     >
       <DialogContent className="sm:max-w-2xl" showCloseButton={false}>
         <DialogHeader>
-          <DialogTitle>Set up Mirli</DialogTitle>
+          <DialogTitle>{t.title}</DialogTitle>
           <DialogDescription>
             {path === "simple"
-              ? "Nothing to download: choose where renders should go."
-              : "A few questions, then it downloads in the background."}
+              ? t.introSimple
+              : t.introFull}
           </DialogDescription>
         </DialogHeader>
 
         {/* Step rail. A count ("2 of 4") would say the same thing in less
             space, but the labels are what make Back a safe-looking click. */}
         <div className="flex flex-wrap items-center gap-1.5">
-          {STEPS.map((label, i) => (
+          {STEPS.map((name, i) => (
             <span
-              key={label}
+              key={name}
               className={cn(
                 "rounded-full px-2.5 py-0.5 text-xs",
                 i === step
@@ -267,19 +273,19 @@ export function OnboardingDialog() {
                     : "text-muted-foreground",
               )}
             >
-              {label}
+              {t.steps[name]}
             </span>
           ))}
         </div>
 
         <div className="min-h-64 py-1">
-          {current === "Where it runs" && <StepWhere value={path} onChange={setMode} health={health} />}
-          {current === "Connect" && (
+          {current === "where" && <StepWhere value={path} onChange={setMode} health={health} />}
+          {current === "connect" && (
             <StepConnect onEndpoint={() => void close(true, "/settings?s=endpoints")} />
           )}
-          {current === "What you make" && <StepIntent value={intents} onChange={setIntents} />}
-          {current === "Licence" && <StepUsage value={usage} onChange={setUsage} />}
-          {current === "Models" && (
+          {current === "intent" && <StepIntent value={intents} onChange={setIntents} />}
+          {current === "licence" && <StepUsage value={usage} onChange={setUsage} />}
+          {current === "models" && (
             <StepModels
               recommendations={recommendations}
               missing={missing}
@@ -296,7 +302,7 @@ export function OnboardingDialog() {
               onSwap={(intent, id) => setChosen((prev) => ({ ...prev, [intent]: id }))}
             />
           )}
-          {current === "Extras" && (
+          {current === "extras" && (
             <StepExtras
               llm={llm}
               image={image}
@@ -310,25 +316,25 @@ export function OnboardingDialog() {
 
         <DialogFooter className="sm:justify-between">
           <Button variant="ghost" disabled={busy} onClick={() => void close(false)}>
-            Skip setup
+            {t.skip}
           </Button>
           <div className="flex gap-2">
             {step > 0 && (
               <Button variant="outline" disabled={busy} onClick={() => setStep(step - 1)}>
-                Back
+                {shared.back}
               </Button>
             )}
             {step < STEPS.length - 1 ? (
               <Button disabled={!canAdvance || busy} onClick={() => setStep(step + 1)}>
-                Next
+                {shared.next}
               </Button>
             ) : (
               <Button disabled={busy} onClick={() => void close(true)}>
                 {path === "simple"
-                  ? "Start"
+                  ? t.start
                   : selectedIds.length || assistant || artwork
-                    ? "Install and start"
-                    : "Start with nothing"}
+                    ? t.installAndStart
+                    : t.startWithNothing}
               </Button>
             )}
           </div>

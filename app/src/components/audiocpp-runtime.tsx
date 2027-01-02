@@ -17,6 +17,9 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { useText } from "@/i18n/app";
+import { modelsText } from "@/i18n/en/app/models";
+import { fmt, rich } from "@/i18n/format";
 import { FailureCard } from "@/components/failure-card";
 import { Notice } from "@/components/notice";
 import { Button } from "@/components/ui/button";
@@ -118,13 +121,14 @@ function InstallControl({
   /** Label it as an update of the runtime already there. */
   update?: boolean;
 }) {
-  const verb = update ? "Updating" : "Installing";
+  const t = useText(modelsText).runtime;
+  const busy = update ? t.updating : t.installing;
   const can = useCan();
 
   if (!can.downloads) {
     return (
       <p className={cn("text-muted-foreground text-xs", className)}>
-        This server doesn&rsquo;t allow downloads, so whoever runs it has to install audio.cpp.
+        {t.downloadsOff}
       </p>
     );
   }
@@ -134,16 +138,16 @@ function InstallControl({
       {engine.installing ? (
         <div className="space-y-1.5" role="status">
           <div className="text-muted-foreground flex items-center justify-between gap-3 text-xs">
-            <span className="truncate">{engine.job?.message ?? `${verb} the audio.cpp runtime`}</span>
+            <span className="truncate">{engine.job?.message ?? busy}</span>
             <span className="readout">{engine.progressPct}%</span>
           </div>
-          <Progress value={engine.progressPct} aria-label={`${verb} the audio.cpp runtime`} />
+          <Progress value={engine.progressPct} aria-label={busy} />
         </div>
       ) : (
         <div className={cn("flex", buttonClassName)}>
           <Button size="sm" variant="outline" onClick={engine.start} disabled={engine.pending}>
             <DownloadIcon />
-            {update ? "Update runtime" : "Install runtime"}
+            {update ? t.update : t.install}
           </Button>
         </div>
       )}
@@ -151,8 +155,8 @@ function InstallControl({
         <FailureCard
           compact
           failure={engine.failed.failure}
-          error={engine.failed.error ?? "The install failed."}
-          context={`${verb} the audio.cpp runtime`}
+          error={engine.failed.error ?? t.installFailed}
+          context={busy}
           onRetry={engine.start}
           onDismiss={engine.dismiss}
         />
@@ -167,6 +171,7 @@ function InstallControl({
  * this first, and offers it for anyone who wants it now.
  */
 export function AudioCppRuntimeNotice() {
+  const t = useText(modelsText).runtime;
   const can = useCan();
   const engine = useAudioCppEngine();
   const { runtime, installing, installed } = engine;
@@ -181,10 +186,14 @@ export function AudioCppRuntimeNotice() {
       <Notice>
         <TriangleAlertIcon className="text-warn mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
         <p className="leading-relaxed">
-          <code className="text-foreground/80">MIRLI_AUDIOCPP_BIN</code> is set to{" "}
-          <code className="text-foreground/80 break-all">{runtime.env_override}</code>, but there is no file
-          there, so no model can run. Fix the path, or unset it and restart Mirli to have Mirli install its
-          own copy.
+          {rich(
+            t.badOverride,
+            {
+              env: (c) => <code className="text-foreground/80">{c}</code>,
+              path: (c) => <code className="text-foreground/80 break-all">{c}</code>,
+            },
+            { path: runtime.env_override },
+          )}
         </p>
       </Notice>
     );
@@ -195,17 +204,16 @@ export function AudioCppRuntimeNotice() {
     // the page a narrow column on a wide screen.
     <section
       id="audiocpp-runtime"
-      aria-label="audio.cpp runtime"
+      aria-label={t.label}
       className="border-border bg-card @container rounded-xl border px-4 py-3"
     >
       <div className="flex flex-col gap-3 @lg:flex-row @lg:items-start">
         <div className="min-w-0 flex-1 space-y-0.5">
           <h2 className="text-sm font-medium">
-            {installing ? "Installing the audio.cpp runtime" : "The audio.cpp runtime isn't installed yet"}
+            {installing ? t.installing : t.missing}
           </h2>
           <p className="text-muted-foreground text-xs leading-relaxed">
-            Every model here runs on it. Downloading a model installs it first, or install it now: it is a
-            one-off download that every model shares.
+            {t.missingBody}
           </p>
         </div>
         <InstallControl engine={engine} className="@lg:w-64 @lg:shrink-0" buttonClassName="@lg:justify-end" />
@@ -220,6 +228,7 @@ export function AudioCppRuntimeNotice() {
  * one has installed and started.
  */
 function AudioCppUpdateNotice({ engine }: { engine: AudioCppEngine }) {
+  const t = useText(modelsText).runtime;
   const { data: models } = useModels();
   const { runtime, installing } = engine;
   if (!runtime) return null;
@@ -233,25 +242,26 @@ function AudioCppUpdateNotice({ engine }: { engine: AudioCppEngine }) {
   return (
     <section
       id="audiocpp-runtime"
-      aria-label="audio.cpp runtime update"
+      aria-label={t.updateLabel}
       className="border-border bg-card @container rounded-xl border px-4 py-3"
     >
       <div className="flex flex-col gap-3 @lg:flex-row @lg:items-start">
         <div className="min-w-0 flex-1 space-y-0.5">
           <h2 className="text-sm font-medium">
             {installing
-              ? "Updating the audio.cpp runtime"
+              ? t.updating
               : latest
-                ? `audio.cpp ${latest} available`
-                : "Some models need a newer audio.cpp"}
+                ? fmt(t.available, { version: latest })
+                : t.modelsNeedNewer}
           </h2>
           <p className="text-muted-foreground readout text-xs leading-relaxed">
-            {current ? `Installed: ${current}` : null}
+            {current ? fmt(t.installedVersion, { version: current }) : null}
             {needing.length > 0 && (
               <>
                 {current ? " · " : null}
-                Needed by {needing.join(", ")}
-                {more > 0 ? ` and ${more} more` : null}
+                {more > 0
+                  ? fmt(t.neededByMore, { models: needing.join(", "), count: more })
+                  : fmt(t.neededBy, { models: needing.join(", ") })}
               </>
             )}
           </p>

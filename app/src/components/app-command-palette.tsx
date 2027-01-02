@@ -38,72 +38,80 @@ import { useSessionStore } from "@/lib/session-store";
 import { CALLS_ENABLED, SING_ENABLED } from "@/lib/features";
 import type { CapabilityKey, Model, Profile } from "@/lib/api";
 import { useAudiobookCommands } from "@/components/audiobook/shelf/use-audiobook-commands"; // [audiobooks:core]
+import { useText } from "@/i18n/app";
+import { fmt } from "@/i18n/format";
+import { shellText } from "@/i18n/en/app/shell";
 
 const NO_PROFILES: Profile[] = [];
 
-const PAGES: { label: string; to: string }[] = [
-  { label: "Go to Dashboard", to: "/dashboard" },
-  { label: "Go to Generate", to: "/chat" },
-  { label: "Go to Console", to: "/console" },
-  { label: "Go to Tools", to: "/tools" },
-  ...(CALLS_ENABLED ? [{ label: "Go to Calls", to: "/calls" }] : []),
-  { label: "Go to Library", to: "/library" },
-  { label: "Go to SFX", to: "/library/sfx" },
-  { label: "Go to Music", to: "/library/music" },
-  { label: "Go to Text to Speech", to: "/library/speech" },
-  { label: "Go to Studio", to: "/studio" },
-  { label: "Go to Voice Lab", to: "/voice/lab" },
+/** Words live in `shellText.palette`, by these keys. */
+type Words = (typeof shellText)["en"]["palette"];
+
+type Page = { key: keyof Words["goTo"]; to: string };
+
+const PAGES: Page[] = [
+  { key: "dashboard", to: "/dashboard" },
+  { key: "generate", to: "/chat" },
+  { key: "console", to: "/console" },
+  { key: "tools", to: "/tools" },
+  ...(CALLS_ENABLED ? ([{ key: "calls", to: "/calls" }] satisfies Page[]) : []),
+  { key: "library", to: "/library" },
+  { key: "sfx", to: "/library/sfx" },
+  { key: "music", to: "/library/music" },
+  { key: "textToSpeech", to: "/library/speech" },
+  { key: "studio", to: "/studio" },
+  { key: "voiceLab", to: "/voice/lab" },
   ...(SING_ENABLED
-    ? [
-        { label: "Go to Convert Vocals", to: "/voice/convert" },
-        { label: "Go to Singing Voices", to: "/voice/singing" },
-      ]
+    ? ([
+        { key: "convertVocals", to: "/voice/convert" },
+        { key: "singingVoices", to: "/voice/singing" },
+      ] satisfies Page[])
     : []),
-  { label: "Go to Projects", to: "/projects" },
-  { label: "Go to Models", to: "/models" },
-  { label: "Go to Agents", to: "/agents" },
-  { label: "Go to Activity", to: "/activity" },
-  { label: "Go to Settings", to: "/settings" },
+  { key: "projects", to: "/projects" },
+  { key: "models", to: "/models" },
+  { key: "agents", to: "/agents" },
+  { key: "activity", to: "/activity" },
+  { key: "settings", to: "/settings" },
 ];
 
 /** Settings rows, by the words people search for. Each lands on its section
  *  of the one Settings page. Hidden until typed: see the file comment. */
-const SETTINGS: { label: string; section: string; keywords: string; needs?: CapabilityKey }[] = [
-  { label: "Output format", section: "audio", keywords: "wav mp3 ogg opus output device" },
-  { label: "Loudness and silence", section: "audio", keywords: "normalise lufs trim silence" },
+const SETTINGS: { key: keyof Words["settings"]; section: string; keywords: string; needs?: CapabilityKey }[] = [
+  { key: "outputFormat", section: "audio", keywords: "wav mp3 ogg opus output device" },
+  { key: "loudness", section: "audio", keywords: "normalise lufs trim silence" },
   {
-    label: "Prompt assistant",
+    key: "assistant",
     section: "generation",
     keywords: "llm assistant enhance rewrite ollama",
     needs: "downloads",
   },
   {
-    label: "Device and auto-unload",
+    key: "device",
     section: "generation",
     keywords: "cuda cpu gpu unload minutes vram idle",
     needs: "local_models",
   },
-  { label: "Artwork", section: "generation", keywords: "cover art image thumbnails", needs: "downloads" },
+  { key: "artwork", section: "generation", keywords: "cover art image thumbnails", needs: "downloads" },
   {
-    label: "Endpoints",
+    key: "endpoints",
     section: "endpoints",
     keywords: "remote audio.cpp custom endpoint api key",
     needs: "custom_endpoints",
   },
   {
-    label: "Storage and folders",
+    key: "storage",
     section: "storage",
     keywords: "data directory models folder sounds folder disk path",
     needs: "filesystem",
   },
   {
-    label: "Hugging Face token",
+    key: "huggingFace",
     section: "accounts",
     keywords: "hf token gated accounts",
     needs: "downloads",
   },
   {
-    label: "MCP telemetry",
+    key: "telemetry",
     section: "advanced",
     keywords: "otel opentelemetry collector traces advanced",
     needs: "custom_endpoints",
@@ -129,15 +137,15 @@ function pageOwnsTheKey(pathname: string): boolean {
 
 /** What the row for a model offers, by its state. Null when nothing applies
  *  (downloading, or a state the palette should not poke). */
-function modelVerb(model: Model, localModels: boolean): "Load" | "Unload" | null {
+function modelVerb(model: Model, localModels: boolean): "load" | "unload" | null {
   // Only a model with weights here loads into memory, and only on a server
   // that runs models itself.
   if (!localModels || !isDownloadable(model)) return null;
   switch (model.status) {
     case "loaded":
-      return "Unload";
+      return "unload";
     case "installed":
-      return "Load";
+      return "load";
     default:
       return null;
   }
@@ -148,6 +156,8 @@ function modelVerb(model: Model, localModels: boolean): "Load" | "Unload" | null
 export const OPEN_COMMAND_PALETTE_EVENT = "mirli:open-command-palette";
 
 export function AppCommandPalette() {
+  const text = useText(shellText);
+  const t = text.palette;
   const [open, setOpen] = useState(false);
   const [manageOpen, setManageOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -213,21 +223,25 @@ export function AppCommandPalette() {
   );
 
   const commands = useMemo<Command[]>(() => {
+    // The English too, so a page can be found by the name its docs use.
+    const en = shellText.en.palette;
     const contextual: Command[] = [];
     if (hasComposer(pathname)) {
       if (running && jobId) {
         contextual.push({
           id: "job:cancel",
-          label: "Cancel the running job",
-          detail: "Stops the last generation you started",
+          label: t.cancelJob,
+          detail: t.cancelJobHint,
+          keywords: en.cancelJob,
           run: () => cancel.mutate(jobId),
         });
       }
       const words = prompt.trim();
       contextual.push({
         id: "composer:generate",
-        label: "Generate",
-        detail: words ? `“${words.slice(0, 60)}${words.length > 60 ? "…" : ""}”` : "Nothing in the box yet",
+        label: t.generate,
+        keywords: en.generate,
+        detail: words ? fmt(t.quoted, { text: `${words.slice(0, 60)}${words.length > 60 ? "…" : ""}` }) : t.emptyBox,
         hint: ["mod", "Enter"],
         disabled: !words,
         run: () => window.dispatchEvent(new Event(GENERATE_EVENT)),
@@ -239,8 +253,8 @@ export function AppCommandPalette() {
     // which is also how you find out the feature exists.
     const switching: Command[] = profiles.map((profile) => ({
       id: `profile:${profile.id}`,
-      label: `Open ${profile.name}`,
-      group: "Profiles",
+      label: fmt(t.openProfile, { name: profile.name }),
+      group: t.groups.profiles,
       active: profile.active,
       // Shown and refused rather than hidden — a missing row reads as a bug
       // where a checked one reads as an answer.
@@ -253,25 +267,25 @@ export function AppCommandPalette() {
       label: sound.name,
       detail: sound.prompt,
       keywords: `${sound.model} ${sound.tags.join(" ")}`,
-      group: "Sounds",
+      group: t.groups.sounds,
       run: () => navigate(`/sounds/${sound.id}`),
     }));
 
     const storyRows: Command[] = (stories ?? []).map((story) => ({
       id: `story:${story.id}`,
       label: story.title,
-      detail: story.builder === "music" ? "Music Builder" : "Script Builder",
+      detail: story.builder === "music" ? text.pages.musicBuilder : text.pages.scriptBuilder,
       keywords: "story studio",
-      group: "Stories",
+      group: t.groups.stories,
       run: () => navigate(`/studio/${story.builder}/${story.id}`),
     }));
 
     const voiceRows: Command[] = (voices ?? []).map((voice) => ({
       id: `voice:${voice.id}`,
       label: voice.name,
-      detail: voice.kind === "clone" ? "Cloned voice · Voice Lab" : "Built-in voice · Voice Lab",
+      detail: voice.kind === "clone" ? t.clonedVoice : t.builtInVoice,
       keywords: "voice speak",
-      group: "Voices",
+      group: t.groups.voices,
       run: () => navigate("/voice/lab"),
     }));
 
@@ -281,21 +295,21 @@ export function AppCommandPalette() {
         id: `model:${model.id}`,
         // Downloading is not offered from here: a non-commercial model asks
         // for a licence acknowledgement first, and that lives on Models.
-        label: verb ? `${verb} ${model.name}` : model.name,
+        label: verb ? fmt(verb === "load" ? t.loadModel : t.unloadModel, { name: model.name }) : model.name,
         detail:
           model.status === "not_installed"
-            ? "Not installed · open in Models to download"
-            : verb === "Unload"
-              ? "Frees its VRAM"
-              : verb === "Load"
-                ? "Loads it into memory now"
-                : "Open in Models",
-        keywords: `model ${model.category} ${model.status}`,
-        group: "Models",
+            ? t.notInstalled
+            : verb === "unload"
+              ? t.unloadHint
+              : verb === "load"
+                ? t.loadHint
+                : t.openInModels,
+        keywords: `model ${model.category} ${model.status} ${verb ?? ""}`,
+        group: t.groups.models,
         disabled: modelAction.load.isPending || modelAction.unload.isPending,
         run: () => {
-          if (verb === "Load") modelAction.load.mutate(model.id);
-          else if (verb === "Unload") modelAction.unload.mutate(model.id);
+          if (verb === "load") modelAction.load.mutate(model.id);
+          else if (verb === "unload") modelAction.unload.mutate(model.id);
           else navigate("/models");
         },
       };
@@ -304,11 +318,11 @@ export function AppCommandPalette() {
     // Only rows for settings this server lets its user change.
     const settingRows: Command[] = SETTINGS.filter((row) => !row.needs || can[row.needs]).map(
       (row) => ({
-        id: `settings:${row.section}:${row.label}`,
-        label: row.label,
-        detail: "Settings",
-        keywords: `settings ${row.keywords}`,
-        group: "Settings",
+        id: `settings:${row.section}:${row.key}`,
+        label: t.settings[row.key],
+        detail: t.groups.settings,
+        keywords: `settings ${en.settings[row.key]} ${row.keywords}`,
+        group: t.groups.settings,
         hidden: true,
         run: () => goToSettings(row.section),
       }),
@@ -318,14 +332,21 @@ export function AppCommandPalette() {
       ...contextual,
       // The same door as the sidebar's and the dashboard's: which builder
       // this is for is a question, not an assumption.
-      { id: "studio:new", label: "New sound…", run: () => setPickerOpen(true) },
-      { id: "keys", label: "Keyboard shortcuts", hint: ["?"], run: () => setKeysOpen(true) },
+      { id: "studio:new", label: t.newSound, keywords: en.newSound, run: () => setPickerOpen(true) },
+      { id: "keys", label: t.shortcuts, keywords: en.shortcuts, hint: ["?"], run: () => setKeysOpen(true) },
       ...switching,
-      { id: "profile:new", label: "New profile…", group: "Profiles", run: () => setManageOpen(true) },
+      {
+        id: "profile:new",
+        label: text.profiles.newAction,
+        keywords: shellText.en.profiles.newAction,
+        group: t.groups.profiles,
+        run: () => setManageOpen(true),
+      },
       ...PAGES.map((page) => ({
         id: `go:${page.to}`,
-        label: page.label,
-        group: "Pages",
+        label: t.goTo[page.key],
+        keywords: en.goTo[page.key],
+        group: t.groups.pages,
         active: pathname === page.to,
         run: () => navigate(page.to),
       })),
@@ -353,6 +374,8 @@ export function AppCommandPalette() {
     navigate,
     goToSettings,
     can,
+    text,
+    t,
   ]);
 
   return (
@@ -361,7 +384,7 @@ export function AppCommandPalette() {
         open={open}
         onOpenChange={setOpen}
         commands={commands}
-        placeholder={`Sounds, stories, voices, models, pages…  (${MOD === "⌘" ? "⌘" : "Ctrl+"}K)`}
+        placeholder={fmt(t.placeholder, { shortcut: `${MOD === "⌘" ? "⌘" : "Ctrl+"}K` })}
       />
       <ProfileManagerDialog open={manageOpen} onOpenChange={setManageOpen} profiles={profiles} />
       <NewStudioDialog open={pickerOpen} onOpenChange={setPickerOpen} />

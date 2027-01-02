@@ -18,16 +18,12 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useUiPrefs } from "@/lib/ui-prefs";
 import { cn } from "@/lib/utils";
+import { useText } from "@/i18n/app";
+import { themeText } from "@/i18n/en/app/theme";
 
 type Background = ReturnType<typeof useUiPrefs.getState>["background"];
 
-const BACKGROUNDS: { id: Background; label: string }[] = [
-  { id: "smoke", label: "Smoke" },
-  { id: "liquid", label: "Liquid" },
-  { id: "gradient", label: "Gradient" },
-  { id: "pixel", label: "Pixel" },
-  { id: "none", label: "None" },
-];
+const BACKGROUNDS: Background[] = ["smoke", "liquid", "gradient", "pixel", "none"];
 
 function swatch(id: Background): CSSProperties {
   if (id === "none") return { background: "var(--ambient-ground)" };
@@ -83,6 +79,7 @@ function Tile({
 }
 
 export function ThemeDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const t = useText(themeText);
   const { theme: mode, themes, setTheme } = useTheme();
   const background = useUiPrefs((s) => s.background);
   const reactive = useUiPrefs((s) => s.backgroundReactive);
@@ -92,15 +89,15 @@ export function ThemeDialog({ open, onOpenChange }: { open: boolean; onOpenChang
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Theme</DialogTitle>
-          <DialogDescription>Changes apply as you pick them.</DialogDescription>
+          <DialogTitle>{t.title}</DialogTitle>
+          <DialogDescription>{t.description}</DialogDescription>
         </DialogHeader>
 
         <section className="grid gap-2">
-          <h3 className="text-muted-foreground text-xs font-medium tracking-wide uppercase">Mode</h3>
-          <div role="radiogroup" aria-label="Mode" className="grid auto-cols-fr grid-flow-col gap-2">
+          <h3 className="text-muted-foreground text-xs font-medium tracking-wide uppercase">{t.mode}</h3>
+          <div role="radiogroup" aria-label={t.mode} className="grid auto-cols-fr grid-flow-col gap-2">
             {themes.includes("system") && (
-              <Tile selected={mode === "system"} onSelect={() => setTheme("system")} label="System">
+              <Tile selected={mode === "system"} onSelect={() => setTheme("system")} label={t.modes.system}>
                 <span className="bg-background flex h-14 items-center justify-center gap-1 rounded-md border">
                   <SunIcon className="size-4" />
                   <MoonIcon className="size-4" />
@@ -108,7 +105,7 @@ export function ThemeDialog({ open, onOpenChange }: { open: boolean; onOpenChang
               </Tile>
             )}
             {(["light", "dark"] as const).map((m) => (
-              <Tile key={m} selected={mode === m} onSelect={() => setTheme(m)} label={m === "light" ? "Light" : "Dark"}>
+              <Tile key={m} selected={mode === m} onSelect={() => setTheme(m)} label={t.modes[m]}>
                 <span
                   className={cn(
                     "flex h-14 items-center justify-center rounded-md border",
@@ -123,17 +120,17 @@ export function ThemeDialog({ open, onOpenChange }: { open: boolean; onOpenChang
         </section>
 
         <section className="grid gap-2">
-          <h3 className="text-muted-foreground text-xs font-medium tracking-wide uppercase">Background</h3>
-          <div role="radiogroup" aria-label="Background" className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+          <h3 className="text-muted-foreground text-xs font-medium tracking-wide uppercase">{t.background}</h3>
+          <div role="radiogroup" aria-label={t.background} className="grid grid-cols-3 gap-2 sm:grid-cols-5">
             {BACKGROUNDS.map((b) => (
-              <Tile key={b.id} selected={background === b.id} onSelect={() => set({ background: b.id })} label={b.label}>
-                <span className="block h-12 rounded-md border" style={swatch(b.id)} aria-hidden />
+              <Tile key={b} selected={background === b} onSelect={() => set({ background: b })} label={t.backgrounds[b]}>
+                <span className="block h-12 rounded-md border" style={swatch(b)} aria-hidden />
               </Tile>
             ))}
           </div>
           <div className="mt-1 flex items-center justify-between gap-3">
             <Label htmlFor="theme-reactive" className={cn("text-sm", background === "none" && "opacity-50")}>
-              Moves with the pointer and sound
+              {t.reactive}
             </Label>
             <Switch
               id="theme-reactive"

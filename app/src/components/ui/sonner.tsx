@@ -1,9 +1,12 @@
 import { useTheme } from "next-themes"
+import { useText } from "@/i18n/app"
+import { sharedText } from "@/i18n/en/app/shared"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "@/lib/icons"
 
 const Toaster = ({ ...props }: ToasterProps) => {
   const { theme = "system" } = useTheme()
+  const t = useText(sharedText)
 
   return (
     <Sonner
@@ -34,7 +37,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
           "--border-radius": "var(--radius)",
         } as React.CSSProperties
       }
+      containerAriaLabel={t.notifications}
       toastOptions={{
+        closeButtonAriaLabel: t.closeToast,
         classNames: {
           toast: "cn-toast",
         },

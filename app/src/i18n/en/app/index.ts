@@ -1,0 +1,40 @@
+/**
+ * Every area of the app's English, for `scripts/i18n-check.ts`. Components
+ * read the one area they need, never this file, so a page carries only its
+ * own strings.
+ */
+import { cloudSignupText } from "./cloud-signup";
+import { exportText } from "./export";
+import { failureText } from "./failure";
+import { libraryText } from "./library";
+import { licenseText } from "./license";
+import { loadingText } from "./loading";
+import { modelsText } from "./models";
+import { onboardingText } from "./onboarding";
+import { playerText } from "./player";
+import { requestsText } from "./requests";
+import { settingsText } from "./settings";
+import { sharedText } from "./shared";
+import { shellText } from "./shell";
+import { soundText } from "./sound";
+import { themeText } from "./theme";
+import { toursText } from "./tours";
+
+export const appAreas = [
+  cloudSignupText,
+  exportText,
+  failureText,
+  libraryText,
+  licenseText,
+  loadingText,
+  modelsText,
+  onboardingText,
+  playerText,
+  requestsText,
+  settingsText,
+  sharedText,
+  shellText,
+  soundText,
+  themeText,
+  toursText,
+];

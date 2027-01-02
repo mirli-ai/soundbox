@@ -24,6 +24,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useCan, useCreateProfile, useDeleteProfile, useRenameProfile } from "@/lib/queries";
 import type { Profile } from "@/lib/api";
+import { useText } from "@/i18n/app";
+import { fmt } from "@/i18n/format";
+import { shellText } from "@/i18n/en/app/shell";
 
 /** Kept out of the dropdown itself — a menu that switches profile on click
  *  is not a place to also put a delete button. */
@@ -36,6 +39,7 @@ export function ProfileManagerDialog({
   onOpenChange: (open: boolean) => void;
   profiles: Profile[];
 }) {
+  const t = useText(shellText);
   const [name, setName] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
@@ -61,11 +65,9 @@ export function ProfileManagerDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Profiles</DialogTitle>
+          <DialogTitle>{t.profiles.title}</DialogTitle>
           <DialogDescription>
-            Each profile is its own library — sounds, voices, stories and settings, in its
-            own folder. Downloaded models and runtimes are shared, so switching is quick
-            and costs no extra disk.
+            {t.profiles.description}
           </DialogDescription>
         </DialogHeader>
 
@@ -83,7 +85,7 @@ export function ProfileManagerDialog({
                     if (e.key === "Escape") setEditing(null);
                   }}
                   className="h-8"
-                  aria-label="Profile name"
+                  aria-label={t.profiles.nameLabel}
                 />
               ) : (
                 <div className="min-w-0 flex-1">
@@ -91,7 +93,7 @@ export function ProfileManagerDialog({
                     <span className="truncate text-sm font-medium">{profile.name}</span>
                     {profile.active && (
                       <span className="label-caps text-muted-foreground border-border rounded border px-1.5 py-0.5">
-                        Open
+                        {t.profiles.open}
                       </span>
                     )}
                   </div>
@@ -107,7 +109,7 @@ export function ProfileManagerDialog({
               <Button
                 variant="ghost"
                 size="icon"
-                aria-label={`Rename ${profile.name}`}
+                aria-label={fmt(t.profiles.rename, { name: profile.name })}
                 onClick={() => {
                   setEditing(profile.id);
                   setDraft(profile.name);
@@ -118,7 +120,7 @@ export function ProfileManagerDialog({
               <Button
                 variant="ghost"
                 size="icon"
-                aria-label={`Delete ${profile.name}`}
+                aria-label={fmt(t.profiles.delete, { name: profile.name })}
                 // The default profile is the data directory itself, and the
                 // open one has a live database attached. Both are refused
                 // server-side too; this only saves the round trip.
@@ -128,9 +130,7 @@ export function ProfileManagerDialog({
                 hidden={!can.filesystem}
                 onClick={() => {
                   const alsoData = window.confirm(
-                    `Delete "${profile.name}"?\n\nOK also deletes its folder and every sound ` +
-                      `in it (${profile.data_dir}).\nCancel just removes it from this list, ` +
-                      `leaving the folder on disk.`,
+                    fmt(t.profiles.confirmDelete, { name: profile.name, folder: profile.data_dir }),
                   );
                   remove.mutate({ id: profile.id, deleteData: alsoData });
                 }}
@@ -145,11 +145,11 @@ export function ProfileManagerDialog({
           <DialogFooter className="sm:justify-start">
             <div className="flex w-full items-end gap-2">
               <div className="flex-1 space-y-1.5">
-                <Label htmlFor="new-profile">New profile</Label>
+                <Label htmlFor="new-profile">{t.profiles.newLabel}</Label>
                 <Input
                   id="new-profile"
                   value={name}
-                  placeholder="Demo"
+                  placeholder={t.profiles.namePlaceholder}
                   onChange={(e) => setName(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") submitNew();
@@ -158,7 +158,7 @@ export function ProfileManagerDialog({
               </div>
               <Button onClick={submitNew} disabled={!name.trim() || create.isPending}>
                 <Plus className="size-4" />
-                Create
+                {t.profiles.create}
               </Button>
             </div>
           </DialogFooter>
