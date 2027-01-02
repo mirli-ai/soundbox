@@ -56,7 +56,7 @@ const developers: Messages["developers"] = {
         when: "Bir kişinin kendi Windows 10/11 x64 ya da macOS bilgisayarı (Apple silicon veya Intel).",
         steps: [
           "Bilgisayara uygun yükleyiciyi https://mirli.app/download/ adresinden indirin (en son GitHub sürümü: bir `x64-setup.exe`, bir `aarch64.dmg` ya da bir `x64.dmg`) ve çalıştırın. Uygulama kendi Node'unu ve sunucusunu içinde taşır.",
-          "Sürümler henüz kod imzalı değil, bu yüzden ilk açılışta SmartScreen (Windows) ya da Gatekeeper (macOS) görünür. Bir ajan bunu geçemez; kişiden onaylamasını isteyin.",
+          "Windows yükleyicisi henüz imzalı değil, bu yüzden ilk açılışta SmartScreen görünür. Bir ajan bunu geçemez; kişiden onaylamasını isteyin. macOS uygulaması imzalı ve Apple tarafından onaylı.",
           "Uygulama açıkken sunucu `127.0.0.1:17494` adresinde yanıt verir:",
         ],
       },
