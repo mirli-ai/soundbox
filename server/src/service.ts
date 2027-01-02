@@ -4243,6 +4243,7 @@ export class MirliService {
     });
 
     const clips: Spoken[] = [];
+    let spokenRate: number | null = null;
     const retryReasons: string[] = [];
     const lineFaults: string[] = [];
     const lineWarnings: string[] = [];
@@ -4304,6 +4305,7 @@ export class MirliService {
         listener ? (c) => this.listenTo(c, this.scriptsFor(line.text, lineInfo, line.voice_id, { ...req.load_options, ...requestOptions }, req), listener, budget) : undefined,
       );
       clips.push(spoken.clip);
+      spokenRate ??= spoken.clip.sampleRate;
       const where = n > 1 ? `line ${i + 1}: ` : "";
       if (spoken.retryReasons) retryReasons.push(...spoken.retryReasons.map((r) => where + r));
       // One line's silence or clipping is invisible in a whole dialogue, so a
@@ -4319,9 +4321,10 @@ export class MirliService {
     handle.checkCancelled();
     handle.progress(0.93, "Joining lines", "encoding");
 
-    const sampleRate = clips[0]!.sampleRate;
+    const sampleRate = spokenRate ?? clips[0]!.sampleRate;
     // Lines can come from different families at different rates; the join has
-    // to happen at one rate, and the first line's is as good a choice as any.
+    // to happen at one rate, and the first spoken line's is as good a choice
+    // as any. Silence has only the rate its model is listed with.
     const parts = clips.map((c) =>
       c.sampleRate === sampleRate ? c.audio : dsp.resampleAudio(c.audio, c.sampleRate, sampleRate),
     );

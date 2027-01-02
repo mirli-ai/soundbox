@@ -158,10 +158,13 @@ export class TakeStore {
       .all() as { model_id: string; gen_ms: number; audio_s: number; spoken_text: string }[];
     const by = new Map<string, { rtf: number[]; cps: number[] }>();
     for (const r of rows) {
+      // A take of only tags says nothing about how fast the model reads.
+      const said = stripTags(r.spoken_text);
+      if (!/[\p{L}\p{N}]/u.test(said)) continue;
       const e = by.get(r.model_id) ?? { rtf: [], cps: [] };
       e.rtf.push(r.gen_ms / 1000 / r.audio_s);
       // Without the tags, and the silence they asked for.
-      e.cps.push(stripTags(r.spoken_text).length / Math.max(0.1, r.audio_s - pauseSeconds(r.spoken_text)));
+      e.cps.push(said.length / Math.max(0.1, r.audio_s - pauseSeconds(r.spoken_text)));
       by.set(r.model_id, e);
     }
     const median = (xs: number[]) => {

@@ -8,7 +8,7 @@
  * Auto-Regenerate, research §4). Pure, tested on synthetic audio.
  */
 
-import { stripTags, pauseSeconds } from "../speech/tags.js";
+import { hasWords, pauseSeconds, planSpeech, stripTags } from "../speech/tags.js";
 import type { Audio } from "../audio/dsp.js";
 
 export interface QcResult {
@@ -107,12 +107,15 @@ export interface QcOptions {
   charsPerS?: number;
   /** What an ASR model heard, when the word check ran. */
   transcript?: string | null;
+  /** The model's family, which says what tags it performs. */
+  family?: string;
 }
 
 export function qcClip(audio: Audio, sampleRate: number, written: string, opts: QcOptions = {}): QcResult {
   // Tags are not words, and a pause that was asked for is not a slow read.
   const text = stripTags(written);
-  const onlyTags = text !== written && !/[\p{L}\p{N}]/u.test(text);
+  // A line of pauses, or of tags this model can't do, is meant to be silent.
+  const quiet = opts.family !== undefined && !hasWords(planSpeech(written, opts.family));
   const n = audio[0]?.length ?? 0;
   const duration = n / sampleRate;
   let peak = 0;
@@ -124,7 +127,7 @@ export function qcClip(audio: Audio, sampleRate: number, written: string, opts: 
   const warnings: string[] = [];
   const notes: string[] = [];
 
-  if (onlyTags) notes.push("only tags, no words");
+  if (quiet) notes.push("nothing to hear in this line");
   else if (voiced < Math.min(0.25, expected * 0.3) || dbfs(peak) < -40) {
     failed.push("silence");
     notes.push(`almost no speech (${voiced.toFixed(2)} s above -45 dBFS)`);
@@ -136,7 +139,7 @@ export function qcClip(audio: Audio, sampleRate: number, written: string, opts: 
   // Short lines vary a lot, so they get an absolute allowance too.
   const lo = Math.min(expected * 0.4, expected - 1.5);
   const hi = Math.max(expected * 2.5, expected + 3) + pauseSeconds(written);
-  if (!onlyTags && !failed.includes("silence") && (voiced < lo || duration > hi)) {
+  if (!quiet && !failed.includes("silence") && (voiced < lo || duration > hi)) {
     failed.push("length");
     notes.push(`${duration.toFixed(1)} s where about ${expected.toFixed(1)} s was expected`);
   }
