@@ -43,7 +43,9 @@ the original is not changed.
 | **Room echo** | Turns the echo down. It does not remove a strong echo. Needs 1 second or more. |
 
 It is made for speech. Music loses detail, because the noise remover takes
-instruments for noise. Recordings can be up to 30 minutes long.
+instruments for noise. Recordings can be up to 30 minutes long, and a long one takes
+several minutes. The queue at the top of the app shows progress and has
+**Stop**.
 
 ## Master a song
 
