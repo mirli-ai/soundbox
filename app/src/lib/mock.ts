@@ -1388,6 +1388,7 @@ let settings: Settings = {
   output_format: "wav",
   normalize_lufs: -16,
   trim_silence: true,
+  read_numbers: "auto",
   auto_unload_minutes: 10,
   device: "auto",
   otel_endpoint: "",

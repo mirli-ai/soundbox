@@ -182,4 +182,56 @@ export default {
     ],
     links: { splitter: "브라우저에서 쓰는 무료 중앙·측면 분리기", mastering: "노래 마스터링" },
   },
+  gameExport: {
+    link: "게임 엔진용으로 내보내기",
+    seo: {
+      title: "Godot, Unity, Unreal용 사운드 내보내기 | Mirli",
+      description:
+        "게임 소리 네 개를 듣고, Mirli가 Godot, Unity, Unreal, 웹, 모바일용으로 어떻게 내보내는지 확인한 뒤 파일을 받아 내 프로젝트에서 써 보세요.",
+    },
+    title: "엔진에 바로 쓰는 소리",
+    lede: "엔진을 고르면 Mirli가 그 엔진이 잘 가져오는 형식과 어울리는 파일 이름으로 내보냅니다. 팩을 받아 프로젝트에서 써 보세요.",
+    demo: {
+      preset: "내보내기 프리셋",
+      web: "웹",
+      mobile: "모바일",
+      mono: "모노",
+      stereo: "원본과 같은 채널",
+      ffmpeg: "ffmpeg 필요",
+      download: "{preset}용 파일 다운로드",
+    },
+    note: "각 zip은 Mirli가 내보낸 그대로이며, 모든 파일을 나열한 manifest.json이 들어 있습니다. 소리는 Stable Audio 3로 만들었습니다.",
+    steps: {
+      title: "하는 법",
+      items: [
+        "라이브러리에서 원하는 소리만 남도록 목록을 좁히고 Export를 클릭합니다.",
+        "프리셋을 고르고 원하는 대로 바꿉니다.",
+        "Export를 클릭합니다. 파일이 새 폴더 하나에 모입니다.",
+      ],
+    },
+    questions: [
+      {
+        question: "설정은 어디서 온 건가요?",
+        answer:
+          "대부분 각 엔진의 공식 매뉴얼입니다. Godot 매뉴얼은 짧은 효과음에 WAV를 권하고 대부분 모노로 충분하다고 하며, Unreal 매뉴얼은 16비트 파일을 권장합니다.",
+      },
+      {
+        question: "프리셋을 바꿀 수 있나요?",
+        answer: "네. 내보내기 창에서 설정을 바꾸고 나만의 프리셋으로 저장하세요.",
+      },
+      {
+        question: "음악은요?",
+        answer: "음악용 Godot 프리셋이 하나 더 있습니다. OGG Vorbis로 저장하고 스테레오 트랙은 스테레오로 유지합니다.",
+      },
+      {
+        question: "따로 설치할 것이 있나요?",
+        answer: "MP3와 OGG 파일에만 필요합니다. 웹, 모바일, Godot 음악 프리셋이 해당합니다. Mirli는 이 파일을 ffmpeg로 만들지만 ffmpeg는 포함되어 있지 않습니다. WAV는 바로 쓸 수 있습니다.",
+      },
+      {
+        question: "루프는 계속 반복되나요?",
+        answer: "내보낸 파일에는 루프 지점이 남지 않습니다. 루프가 필요하면 라이브러리에서 소리의 WAV를 다운로드하세요.",
+      },
+    ],
+    links: { loops: "끊김 없는 루프 만들기", games: "게임 제작자를 위한 Mirli" },
+  },
 };

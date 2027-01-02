@@ -51,6 +51,11 @@ const voices: TranslationOf<typeof voicesText> = {
       language: "任意语言",
       use_case: "任意用途",
     },
+    accents: {
+      american: "美式",
+      british: "英式",
+      brazilian: "巴西",
+    },
     values: {
       female: "女声",
       male: "男声",
@@ -93,7 +98,10 @@ const voices: TranslationOf<typeof voicesText> = {
     fewer: "收起部分设置",
     everythingElse: "此模型支持的其他所有设置",
     nothingSet: "未做设置，朗读时使用模型的默认值。",
-    nothingSetFrom: "未做设置，朗读时使用{source}。",
+    nothingSetFrom: {
+      book: "未做设置，朗读时使用本书的设置。",
+      story: "未做设置，朗读时使用故事的演绎方式。",
+    },
     changed: { other: "本次朗读有 {count} 项设置。" },
     resetAll: "全部重置",
     reset: "重置“{name}”",
@@ -176,6 +184,18 @@ const voices: TranslationOf<typeof voicesText> = {
     unpinned: "未设置：使用第一个可用的模型",
     pinnedMissing: "{model}（未安装）",
     modelHint: "剧本、故事和有声书中，这个声音都用此模型朗读。这里只列出能用参考音频克隆的模型。",
+  },
+
+  recorder: {
+    insecure: "录音需要安全的页面。请通过 localhost（或 https）打开 Mirli，然后重试。",
+    unsupported: "此浏览器无法录音。",
+    inputGone: "该输入设备已不可用，已切换回默认设备。",
+    denied: "麦克风权限被拒绝。请在浏览器的网站设置中允许访问，然后重试。",
+    none: "未找到麦克风。",
+    inUse: "麦克风正被其他应用占用。",
+    failed: "无法开始录音。",
+    failedWith: "无法开始录音（{error}）。",
+    empty: "这次没有录到任何声音。请检查输入设备，然后重试。",
   },
 
   make: {

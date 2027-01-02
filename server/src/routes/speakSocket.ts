@@ -37,7 +37,7 @@ const BUSY_WAIT_MS = 30_000;
 const idSchema = z.string().min(1).max(200);
 const messageSchema = z.discriminatedUnion("type", [
   speakStreamRequestSchema
-    .pick({ model: true, voice_id: true, seed: true, steps: true, cfg: true, request_options: true })
+    .pick({ model: true, voice_id: true, seed: true, steps: true, cfg: true, request_options: true, read_numbers: true })
     .extend({ type: z.literal("config"), format: z.literal("pcm").default("pcm") }),
   z.object({ type: z.literal("text"), id: idSchema, text: z.string(), flush: z.boolean().default(false) }),
   z.object({ type: z.literal("cancel"), id: idSchema }),

@@ -5,6 +5,7 @@
 
 import { Link } from "react-router-dom";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CopyBlock } from "@/components/docs-primitives";
 import { MarketingLink } from "@/components/marketing-link";
@@ -27,6 +28,23 @@ with client.audio.speech.with_streaming_response.create(
     response_format="wav",
 ) as response:
     response.stream_to_file("juno.wav")`;
+
+/** From `docs/API-ELEVENLABS.md`. */
+const ELEVENLABS_SNIPPET = `import { createWriteStream } from "node:fs";
+import { Readable } from "node:stream";
+import { ElevenLabsClient } from "@elevenlabs/elevenlabs-js";
+
+const client = new ElevenLabsClient({
+  baseUrl: "http://127.0.0.1:17494/elevenlabs",
+  apiKey: "mirli",
+});
+
+const audio = await client.textToSpeech.convert("default", {
+  text: "Hello from Mirli.",
+  modelId: "eleven_multilingual_v2",
+  outputFormat: "wav_44100",
+});
+Readable.fromWeb(audio).pipe(createWriteStream("hello.wav"));`;
 
 const ROUTES = [
   { route: "POST /v1/audio/speech", does: "Text to speech, as WAV, MP3 or PCM" },
@@ -85,6 +103,19 @@ export function VoicesApiPage() {
             </div>
           ))}
         </dl>
+      </Section>
+
+      <Section id="elevenlabs" title="Apps written for ElevenLabs">
+        {/* Not in 0.11.1. Drop the badge when the release with it is out. */}
+        <Badge variant="outline">Coming in the next version</Badge>
+        <p className="text-muted-foreground mt-3 mb-6 max-w-2xl text-base leading-relaxed">
+          Change the base URL here too. It covers speech, whole or streamed, sound effects, transcription, voices and
+          models. Voice IDs are Mirli&rsquo;s own, so swap those as well.
+        </p>
+        <CopyBlock code={ELEVENLABS_SNIPPET} language="js" label="Copy the JavaScript example" />
+        <Button variant="ghost" className="mt-4" asChild>
+          <Link to="/docs/api-elevenlabs">ElevenLabs-compatible endpoints</Link>
+        </Button>
       </Section>
 
       <Section id="more" title="More">

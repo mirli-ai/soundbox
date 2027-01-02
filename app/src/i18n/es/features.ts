@@ -182,4 +182,56 @@ export default {
     ],
     links: { splitter: "Separador de centro y lados gratis en tu navegador", mastering: "Masteriza una canción" },
   },
+  gameExport: {
+    link: "Exporta para motores de juego",
+    seo: {
+      title: "Exporta sonidos para Godot, Unity y Unreal | Mirli",
+      description:
+        "Escucha cuatro sonidos de juego, mira cómo los exporta Mirli para Godot, Unity, Unreal, la web y el móvil, y descarga los archivos para probarlos en tu proyecto.",
+    },
+    title: "Sonidos listos para tu motor",
+    lede: "Elige un motor y Mirli exporta tus sonidos en un formato que importa bien, con nombres de archivo a juego. Descarga un paquete y pruébalo en tu proyecto.",
+    demo: {
+      preset: "Preajuste de exportación",
+      web: "Web",
+      mobile: "Móvil",
+      mono: "mono",
+      stereo: "los mismos canales que el original",
+      ffmpeg: "necesita ffmpeg",
+      download: "Descargar los archivos de {preset}",
+    },
+    note: "Cada zip es exactamente lo que exportó Mirli, con un manifest.json que enumera todos los archivos. Hicimos los sonidos con Stable Audio 3.",
+    steps: {
+      title: "Cómo se hace",
+      items: [
+        "En la biblioteca, filtra la lista hasta tener los sonidos que quieres y haz clic en Export.",
+        "Elige un preajuste y cambia lo que quieras.",
+        "Haz clic en Export. Los archivos quedan juntos en una carpeta nueva.",
+      ],
+    },
+    questions: [
+      {
+        question: "¿De dónde salen los ajustes?",
+        answer:
+          "Sobre todo de los manuales de los propios motores. El de Godot aconseja WAV para efectos cortos y dice que la mayoría pueden ser mono, y el de Unreal recomienda archivos de 16 bits.",
+      },
+      {
+        question: "¿Puedo cambiar un preajuste?",
+        answer: "Sí. Cambia los ajustes en la ventana de exportación y guárdalos como tu propio preajuste.",
+      },
+      {
+        question: "¿Y la música?",
+        answer: "Hay un segundo preajuste de Godot para música que escribe OGG Vorbis y mantiene en estéreo las pistas estéreo.",
+      },
+      {
+        question: "¿Tengo que instalar algo más?",
+        answer: "Solo para archivos MP3 y OGG, es decir, los preajustes Web, Móvil y el de música para Godot. Mirli usa ffmpeg para crearlos y no lo incluye. WAV funciona tal cual.",
+      },
+      {
+        question: "¿Mis bucles seguirán repitiéndose?",
+        answer: "Los archivos exportados no conservan los puntos de bucle. Para un bucle, descarga el WAV del sonido desde la biblioteca.",
+      },
+    ],
+    links: { loops: "Crea un bucle sin cortes", games: "Mirli para quien hace juegos" },
+  },
 };
