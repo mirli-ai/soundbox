@@ -212,6 +212,76 @@ describe("suggestTerms", () => {
   });
 });
 
+describe("where a word ends", () => {
+  const read = (text: string, term: string, more: Partial<PronunciationRule> = {}) =>
+    applyPronunciations(text, [rule({ term, replacement: "X", ...more })], "m").text;
+
+  it.each([
+    ["Siobhan's coat", "Siobhan", "X's coat"],
+    ["Siobhan’s coat", "Siobhan", "X’s coat"],
+    ["SIOBHAN'S COAT", "SIOBHAN", "X'S COAT"],
+    ["Siobhan'll go", "Siobhan", "X'll go"],
+    ["'Siobhan' said", "Siobhan", "'X' said"],
+    ["‘Siobhan’ said", "Siobhan", "‘X’ said"],
+    ["the Siobhans'", "Siobhan", "the Siobhans'"],
+    ["O'Brien", "Brien", "O'Brien"],
+    ["O’Brien and Brien", "Brien", "O’Brien and X"],
+    ["O'Brien's", "O'Brien", "X's"],
+    ["I can't", "can", "I can't"],
+    ["Qur'an", "Qur", "Qur'an"],
+    ["O’Brien and O'Brien’s", "O'Brien", "X and X’s"],
+    ["O'Brien and O’Brien", "O’Brien", "X and X"],
+    ["rock ‘n’ roll, rock ’n’ roll", "rock 'n' roll", "X, X"],
+  ])("%s with a rule for %s", (text, term, out) => {
+    expect(read(text, term)).toBe(out);
+  });
+
+  it.each([
+    ["我在重庆工作。重庆 很好", "重庆", "我在X工作。X 很好"],
+    ["東京に行きます", "東京", "Xに行きます"],
+    ["ฉันรักกรุงเทพมาก", "กรุงเทพ", "ฉันรักXมาก"],
+    ["我用Mirli工作", "Mirli", "我用X工作"],
+    ["我用Mirlis工作", "Mirli", "我用Mirlis工作"],
+    ["ラーメン", "ラ", "Xーメン"],
+    ["कमल कम", "कम", "कमल X"],
+    ["서울에 갔다. 서울은 크다", "서울", "X에 갔다. X은 크다"],
+    ["남서울에", "서울", "남서울에"],
+    ["Mirli는 좋다", "Mirli", "X는 좋다"],
+  ])("finds a term in text with no spaces: %s", (text, term, out) => {
+    expect(read(text, term)).toBe(out);
+  });
+
+  it("does not split a letter from its accent, however it is written", () => {
+    expect(read("Jose\u0301 and Jos\u00e9", "Jose")).toBe("Jose\u0301 and Jos\u00e9");
+    expect(read("Jose\u0301 and Jos\u00e9", "Jos\u00e9")).toBe("X and X");
+    expect(read("Jose\u0301 and Jos\u00e9", "Jose\u0301")).toBe("X and X");
+    expect(read("שָׁלוֹם", "ש")).toBe("שָׁלוֹם");
+    expect(read("น้ำ", "น")).toBe("น้ำ");
+  });
+
+  it("keeps out of stage directions and markup unless told otherwise", () => {
+    expect(read("[laughs] She laughs.", "laughs")).toBe("[laughs] She X.");
+    expect(applyPronunciations("[laughs]", [rule({ term: "laughs", replacement: "X" })], "m", {}, () => []).text).toBe("[X]");
+  });
+
+  it.each([
+    ["Straße", "STRASSE", "Straße"],
+    ["STRAẞE", "straße", "X"],
+    ["ΣΑΣ", "σας", "X"],
+    ["new\n york", "New York", "X"],
+  ])("the quick look never hides a match: %s, %s", (text, term, out) => {
+    expect(read(text, term, { case_sensitive: false })).toBe(out);
+  });
+
+  it("stays quick with a long dictionary", () => {
+    const line = "The quick brown fox jumps over the lazy dog near Siobhan. ".repeat(9);
+    const rules = Array.from({ length: 5000 }, (_, i) => rule({ term: `Name${i}`, replacement: "n", case_sensitive: false }));
+    const started = performance.now();
+    applyPronunciations(line, rules, "m");
+    expect(performance.now() - started).toBeLessThan(300);
+  });
+});
+
 describe("affectedParagraphs", () => {
   it("lists paragraphs a rule matches", () => {
     const ids = affectedParagraphs(

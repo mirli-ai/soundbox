@@ -79,6 +79,10 @@ export const settingsText = area("settings", {
       /** "Auto" is the option `sound.numbersAuto`. */
       description: "Say numbers, dates, money and units as English words. Auto skips models that do it themselves.",
     },
+    pronunciation: {
+      label: "Pronunciation",
+      description: "How names and words are said, except in calls. A book's own rules come first.",
+    },
     device: {
       label: "Compute device",
       /** "Auto" is the option `performance.auto`. */
