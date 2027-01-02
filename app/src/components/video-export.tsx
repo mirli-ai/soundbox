@@ -91,7 +91,8 @@ export function useVideoExport(storyId: string, title: string, video: StoryVideo
   };
   const startStems = (): void => {
     asked.current = { region: null, video: null, title, kept: false };
-    follow(api.exportStems(storyId));
+    // The dialog said so.
+    follow(api.exportStems(storyId, { without_original: video?.audio === "pending" }));
   };
   const follow = (request: Promise<{ job_id: string }>): void => {
     setFinished(null);

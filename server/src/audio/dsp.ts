@@ -250,7 +250,7 @@ export function mixToMono(audio: Audio): Float32Array {
   return meanChannels(audio);
 }
 
-function maxAbs(audio: Audio): number {
+export function maxAbs(audio: Audio): number {
   let peak = 0;
   for (const ch of audio) {
     for (let i = 0; i < ch.length; i++) {

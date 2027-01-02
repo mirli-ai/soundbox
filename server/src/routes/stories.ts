@@ -291,9 +291,9 @@ export function registerStories(app: FastifyInstance, svc: MirliService): void {
   );
 
   app.post<StoryParams>("/api/stories/:story_id/export", async (request, reply) => {
-    const { mastering, file, stems } = storyExportSchema.parse(request.body ?? {});
+    const { mastering, file, stems, without_original } = storyExportSchema.parse(request.body ?? {});
     const job = stems
-      ? storyVideos(svc).submitStems(request.params.story_id)
+      ? storyVideos(svc).submitStems(request.params.story_id, { withoutOriginal: without_original })
       : svc.submitStoryExport(request.params.story_id, mastering ?? null, file ?? null);
     return reply.code(202).send({ job_id: job.id });
   });

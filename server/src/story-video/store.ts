@@ -30,7 +30,9 @@ CREATE TABLE IF NOT EXISTS story_videos (
     created_at      TEXT NOT NULL,
     removed_at      TEXT,
     -- The original-sound clips and lanes taken off with it (TakenOff).
-    removed_clips   TEXT
+    removed_clips   TEXT,
+    -- The video it took over from.
+    replaces        TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_story_videos_story ON story_videos(story_id);
 
@@ -61,6 +63,7 @@ export interface VideoRow {
   created_at: string;
   removed_at: string | null;
   removed_clips: string | null;
+  replaces: string | null;
 }
 
 export interface StoryMarker {
@@ -90,6 +93,8 @@ export class StoryVideoStore {
     private readonly now: () => string,
   ) {
     conn.exec(SCHEMA);
+    const columns = conn.pragma("table_info(story_videos)") as { name: string }[];
+    if (!columns.some((c) => c.name === "replaces")) conn.exec("ALTER TABLE story_videos ADD COLUMN replaces TEXT");
   }
 
   private prep(sql: string): Statement {
@@ -110,18 +115,17 @@ export class StoryVideoStore {
   }
 
   /** Attach a new video, taking off the one that was there. */
-  attach(row: Omit<VideoRow, "created_at" | "removed_at" | "removed_clips" | "audio_sound_id">): VideoRow {
+  attach(row: Omit<VideoRow, "created_at" | "removed_at" | "removed_clips" | "audio_sound_id" | "replaces">): VideoRow {
     this.conn.transaction(() => {
-      // One time for both: how `replaced` knows which one it took over from.
-      const at = this.now();
-      this.takeOff(row.story_id, at);
+      const replaces = this.current(row.story_id)?.id ?? null;
+      this.takeOff(row.story_id);
       this.prep(
         `INSERT INTO story_videos (id, story_id, name, filename, mime, size_bytes, duration_s,
-             width, height, fps, codec, has_audio, created_at)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+             width, height, fps, codec, has_audio, created_at, replaces)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       ).run(
         row.id, row.story_id, row.name, row.filename, row.mime, row.size_bytes, row.duration_s,
-        row.width, row.height, row.fps, row.codec, row.has_audio, at,
+        row.width, row.height, row.fps, row.codec, row.has_audio, this.now(), replaces,
       );
       this.touch(row.story_id);
     })();
@@ -137,7 +141,7 @@ export class StoryVideoStore {
     })();
   }
 
-  private takeOff(storyId: string, at = this.now()): boolean {
+  private takeOff(storyId: string): boolean {
     const video = this.current(storyId);
     if (video === null) return false;
     // Splitting, cleaning or separating the original sound puts a new sound in
@@ -161,7 +165,7 @@ export class StoryVideoStore {
       this.prep("DELETE FROM story_tracks WHERE story_id=? AND track_index=?").run(storyId, lane);
     }
     this.prep("UPDATE story_videos SET removed_at=?, removed_clips=? WHERE id=?").run(
-      at,
+      this.now(),
       JSON.stringify({ clips, tracks } satisfies TakenOff),
       video.id,
     );
@@ -218,19 +222,12 @@ export class StoryVideoStore {
    * and that lane's settings, for the new one to take over. Null when `video`
    * replaced nothing, or nothing it replaced had its sound on the timeline.
    */
-  replaced(
-    video: VideoRow,
-    seen: string[] = [],
-  ): { lane: number; track: Row | null; gain_db: number; muted: boolean } | null {
-    seen = [...seen, video.id];
-    const before = this.prep(
-      `SELECT * FROM story_videos WHERE story_id=? AND removed_at>=? AND id NOT IN (SELECT value FROM json_each(?))
-       ORDER BY removed_at DESC LIMIT 1`,
-    ).get(video.story_id, video.created_at, JSON.stringify(seen)) as VideoRow | undefined;
+  replaced(video: VideoRow): { lane: number; track: Row | null; gain_db: number; muted: boolean } | null {
+    const before = video.replaces === null ? null : this.get(video.story_id, video.replaces);
     if (!before?.removed_clips) return null;
     const { clips, tracks, owed } = JSON.parse(before.removed_clips) as TakenOff;
     // Taken off before its sound was placed: go by the one it took over from.
-    if (before.audio_sound_id === null || owed) return this.replaced(before, seen);
+    if (before.audio_sound_id === null || owed) return this.replaced(before);
     const clip = clips.find((c) => !c.muted) ?? clips[0];
     // Its clips had all been deleted: the new sound comes in silent.
     if (!clip) return { lane: -1, track: null, gain_db: 0, muted: true };

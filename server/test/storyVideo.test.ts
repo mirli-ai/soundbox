@@ -282,6 +282,32 @@ describe("the original sound", () => {
     expect(svc.listTracks(id)).toMatchObject([{ name: "Location", gain_db: -6 }]);
   });
 
+  it("goes by the video it replaced, also after undo", async () => {
+    const id = newStory();
+    await addSound(id, (await upload(id)).json().video.id);
+    svc.updateTrack(id, 0, { name: "Location", gain_db: -6 });
+    const second = (await upload(id)).json().video;
+    await new Promise((r) => setTimeout(r, 5));
+    await upload(id);
+    storyVideos(svc).restore(id, second.id);
+    await addSound(id, second.id);
+    expect(svc.listTracks(id)).toMatchObject([{ track_index: 0, name: "Location", gain_db: -6 }]);
+  });
+
+  it("leaves a track added in its place while it loaded alone", async () => {
+    const id = newStory();
+    await addSound(id, (await upload(id)).json().video.id);
+    svc.updateTrack(id, 0, { name: "Location", gain_db: -6 });
+    const second = (await upload(id)).json().video;
+    svc.updateTrack(id, 0, { name: "Foley", muted: true });
+    await addSound(id, second.id);
+    expect(svc.listSegments(id)).toMatchObject([{ track_index: 1 }]);
+    expect(svc.listTracks(id)).toMatchObject([
+      { track_index: 0, name: "Foley", muted: true },
+      { track_index: 1, name: "Location", gain_db: -6, muted: false },
+    ]);
+  });
+
   it("is heard when the first video's sound came too late to be placed", async () => {
     for (const lateFirst of [true, false]) {
       const id = newStory();
@@ -508,8 +534,8 @@ describe("stems", () => {
     svc.updateTrack(id, 3, { muted: true });
     return id;
   }
-  async function unpack(storyId: string) {
-    const res = await app.inject({ method: "POST", url: `/api/stories/${storyId}/export`, payload: { stems: true } });
+  async function unpack(storyId: string, payload: object = {}) {
+    const res = await app.inject({ method: "POST", url: `/api/stories/${storyId}/export`, payload: { stems: true, ...payload } });
     expect(res.statusCode).toBe(202);
     const job = await finished(res.json().job_id);
     expect(job.error ?? null).toBeNull();
@@ -542,8 +568,21 @@ describe("stems", () => {
     expect([...files.keys()]).toEqual(["01 Music Bed.wav", "02 Track 2.wav", "Mix.wav"]);
     expect(made.files).toEqual([...files.keys()]);
     expect([...files.values()].map((f) => f.length)).toEqual([1.5 * RATE, 1.5 * RATE, 1.5 * RATE]);
-    expect(Math.max(...files.get("01 Music Bed.wav")!)).toBeCloseTo(0.1, 2);
+    // The bed is 6 dB down, before and after the gain they share.
+    expect(Math.max(...files.get("01 Music Bed.wav")!) / Math.max(...files.get("02 Track 2.wav")!)).toBeCloseTo(0.5, 2);
     expect(files.get("02 Track 2.wav")!.subarray(0, 0.49 * RATE).every((v) => v === 0)).toBe(true);
+    expect(gap(files)).toBeLessThan(1e-5);
+  });
+
+  it("are as loud as the other exports", async () => {
+    const id = story(0.01);
+    const job = await finished(svc.submitStoryExport(id).id);
+    const { audio } = dsp.readWav(svc.absolutePath((job.result!.sounds as string[])[0]!)!);
+    const { files } = await unpack(id);
+    const mix = files.get("Mix.wav")!;
+    expect(mix.length).toBe(audio[0]!.length);
+    expect(Math.max(...mix.map((v, i) => Math.abs(v - audio[0]![i]!)))).toBeLessThan(1e-3);
+    expect(Math.max(...mix)).toBeGreaterThan(0.05);
     expect(gap(files)).toBeLessThan(1e-5);
   });
 
@@ -553,7 +592,7 @@ describe("stems", () => {
     svc.updateTrack(id, 0, { duck: { depth_db: 20, hold_ms: 400, threshold_db: -45 } });
     const { files } = await unpack(id);
     const music = files.get("01 Music Bed.wav")!;
-    expect(Math.max(...music.subarray(0.8 * RATE, 0.95 * RATE))).toBeLessThan(0.02);
+    expect(Math.max(...music.subarray(0.8 * RATE, 0.95 * RATE))).toBeLessThan(0.2 * Math.max(...music.subarray(0, 0.2 * RATE)));
     expect(gap(files)).toBeLessThan(1e-5);
   });
 
@@ -561,17 +600,35 @@ describe("stems", () => {
     const id = story(0.9);
     svc.updateTrack(id, 0, { gain_db: 0 });
     const { files } = await unpack(id);
-    expect(Math.max(...files.get("Mix.wav")!)).toBeCloseTo(0.99, 2);
+    expect(Math.max(...files.get("Mix.wav")!)).toBeLessThanOrEqual(0.99);
     expect(gap(files)).toBeLessThan(1e-5);
   });
 
   it("are as long as the video", async () => {
     const id = story();
     await upload(id);
-    const { made, files } = await unpack(id);
+    const { made, files } = await unpack(id, { without_original: true });
     expect(made.duration_s).toBeCloseTo(2, 1);
     expect(new Set([...files.values()].map((f) => f.length)).size).toBe(1);
     expect(files.get("Mix.wav")!.length / RATE).toBeCloseTo(made.duration_s, 2);
+  });
+
+  it("don't leave out the video's own sound without being told to", async () => {
+    const id = story();
+    const { video } = (await upload(id)).json();
+    const res = await app.inject({ method: "POST", url: `/api/stories/${id}/export`, payload: { stems: true } });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().detail).toContain("without_original");
+    await addSound(id, video.id);
+    expect([...(await unpack(id)).files.keys()]).toContain("02 Original sound.wav");
+  });
+
+  it("stay in the exports folder when kept, and are still served", async () => {
+    const job = await finished(storyVideos(svc).submitStems(story(), { keep: true }).id);
+    const made = job.result!.export as { url: string; path: string };
+    expect(basename(made.path)).toMatch(/^Trailer v2 stems [0-9a-f]{8}\.zip$/);
+    expect(await readdir(dirname(made.path))).toEqual([basename(made.path)]);
+    expect((await app.inject(made.url)).rawPayload).toEqual(await readFile(made.path));
   });
 
   it("cannot be mastered, and need something to hear", async () => {

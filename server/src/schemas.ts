@@ -563,6 +563,8 @@ export const storyExportSchema = z
     /** Write the result to a file of this format too, in the exports folder. */
     file: z.enum(["wav", "mp3", "ogg", "opus"]).nullish(),
     stems: z.boolean().default(false),
+    /** With `stems`: go ahead while the video's own sound is still inside it. */
+    without_original: z.boolean().default(false),
   })
   .refine((o) => !(o.stems && o.mastering), { path: ["stems"], message: "Stems cannot be mastered." })
   .refine((o) => !(o.stems && o.file), { path: ["stems"], message: "Stems are already a file." });

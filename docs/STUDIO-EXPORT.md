@@ -40,8 +40,8 @@ Stems are the tracks as separate files, for finishing in another editor.
 
 The zip has a 24-bit WAV for each track you can hear, named after the track, and *Mix.wav*. They all start at 0:00 and
 have the same length, which is the video's if the story has one, so they line up when you place them at the start.
-Devices and volumes are included, and the tracks add up to the mix. The level is left as it is, or lowered equally on
-every file when the mix would clip.
+Devices and volumes are included, and the tracks add up to the mix. The mix is as loud as an
+export without a master, and every file is turned up or down by the same amount.
 
 ## Export captions
 

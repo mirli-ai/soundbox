@@ -284,13 +284,16 @@ disk. Devices on the lanes are applied, except bypassed ones.
 | `captions` | string | No | `srt` or `vtt`: also return the spoken lines as captions, timed to the new sound |
 | `speaker_names` | boolean | No | Put speaker names in the captions. Default `true` |
 | `stems` | boolean | No | Instead of a sound, write every heard lane as a full-length WAV, and their mix, in one zip. Not with `mastering` or `captions` |
+| `without_original` | boolean | No | With `stems`, export although the video's own sound is not on the timeline yet. Default `false` |
 
 **Result:** the new sound and `open_in_studio`. With `captions`, also `captions`: its `format`, a suggested
 `filename`, and the file's text in `content`. Save `content` to write the file. With `mastering`,
 the sound is the master and its `parent_id` is the plain mix. With `stems`: the zip's `path`, the `files` in it,
-`duration_s` and `size_bytes`.
+`duration_s`, `size_bytes` and `url`, where the server offers it for a day. The zip stays in `exports/stems` in the data
+folder, and takes up space, until you delete it.
 
-**Errors:** the export failed or produced no audio; `captions` was asked for and no spoken line is heard.
+**Errors:** the export failed or produced no audio; `captions` was asked for and no spoken line is heard;
+with `stems`, the video's own sound is not on the timeline yet.
 
 ## Video
 
