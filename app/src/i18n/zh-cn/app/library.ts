@@ -45,6 +45,7 @@ const library: TranslationOf<typeof libraryText> = {
     selectAll: "全选",
     selectFirst: "选择前 {n} 个",
     exportFirst: "导出前 {n} 个",
+    exportLimit: "每次导出或批处理最多 {n} 个",
     setLimit: "每个变体组最多 {n} 个声音",
     batch: "批量处理",
     loadFailed: "无法加载作品库",

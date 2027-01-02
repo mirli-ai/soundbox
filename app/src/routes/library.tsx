@@ -435,22 +435,30 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
 
       {selected && (
         <div className="bg-card border-border sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2">
-          <span role="status" className="mr-auto text-sm">{count(t.selected, selected.size)}</span>
+          <span role="status" className="mr-auto text-sm">
+            {count(t.selected, selected.size)}
+            {selected.size > MAX_SET_SOUNDS && (
+              <span className="text-muted-foreground">
+                {" · "}
+                {selected.size > MAX_SOUNDS ? fmt(t.exportLimit, { n: MAX_SOUNDS }) : fmt(t.setLimit, { n: MAX_SET_SOUNDS })}
+              </span>
+            )}
+          </span>
           <Button variant="ghost" size="sm" disabled={gathering} onClick={() => void gather((all) => setSelected((was) => was && new Map([...was, ...all.map((s) => [s.id, s] as const)])))}>
             {total > MAX_SOUNDS ? fmt(t.selectFirst, { n: MAX_SOUNDS }) : t.selectAll}
           </Button>
-          <Button variant="outline" size="sm" disabled={!selected.size || selected.size > MAX_SET_SOUNDS} title={selected.size > MAX_SET_SOUNDS ? fmt(t.setLimit, { n: MAX_SET_SOUNDS }) : undefined} onClick={() => setAddingToSet(true)}>
+          <Button variant="outline" size="sm" disabled={!selected.size || selected.size > MAX_SET_SOUNDS} onClick={() => setAddingToSet(true)}>
             <LayersIcon />
             {sets.addToSet}
           </Button>
-          <Button variant="outline" size="sm" disabled={!selected.size} onClick={() => setExporting([...selected.values()])}>
+          <Button variant="outline" size="sm" disabled={!selected.size || selected.size > MAX_SOUNDS} onClick={() => setExporting([...selected.values()])}>
             <DownloadIcon />
             {t.export}
           </Button>
           <Button
             variant="outline"
             size="sm"
-            disabled={!selected.size}
+            disabled={!selected.size || selected.size > MAX_SOUNDS}
             onClick={() => navigate("/library/batch", { state: { sound_ids: [...selected.keys()] } satisfies BatchState })}
           >
             {t.batch}
