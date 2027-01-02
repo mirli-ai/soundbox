@@ -30,6 +30,8 @@
 
 import * as Tone from "tone";
 
+import { getText } from "@/i18n/app";
+import { midiText } from "@/i18n/en/app/midi";
 import { libraryId, loadInstrument, sampledVoice } from "@/lib/sampler";
 
 /* --------------------------------------------------------------- notes */
@@ -93,10 +95,10 @@ export interface InstrumentPreset {
 }
 
 export const INSTRUMENTS: InstrumentPreset[] = [
-  { id: "bowed", label: "Bowed", hint: "Slow attack, vibrato — strings and pads" },
-  { id: "plucked", label: "Plucked", hint: "Short decay — guitar, harp, pizzicato" },
-  { id: "keys", label: "Keys", hint: "Struck and decaying — piano, mallets" },
-  { id: "reed", label: "Reed", hint: "Breathy and nasal — winds and brass" },
+  { id: "bowed", get label() { return getText(midiText).instruments.bowed; }, hint: "Slow attack, vibrato — strings and pads" },
+  { id: "plucked", get label() { return getText(midiText).instruments.plucked; }, hint: "Short decay — guitar, harp, pizzicato" },
+  { id: "keys", get label() { return getText(midiText).instruments.keys; }, hint: "Struck and decaying — piano, mallets" },
+  { id: "reed", get label() { return getText(midiText).instruments.reed; }, hint: "Breathy and nasal — winds and brass" },
 ];
 
 export const DEFAULT_INSTRUMENT = "bowed";
@@ -273,7 +275,7 @@ export async function renderNotes(
   instrumentId: string,
   tailS = 1.5,
 ): Promise<AudioBuffer> {
-  if (!notes.length) throw new Error("There are no notes to render.");
+  if (!notes.length) throw new Error(getText(midiText).errors.noNotes);
   const duration = notesDuration(notes) + tailS;
 
   // Loaded before the offline pass: Tone.Offline's callback schedules
@@ -376,7 +378,7 @@ export function parseMidiFile(bytes: ArrayBuffer): MidiNote[] {
     }
   };
 
-  if (ascii(4) !== "MThd") throw new Error("That does not look like a MIDI file.");
+  if (ascii(4) !== "MThd") throw new Error(getText(midiText).errors.notMidi);
   const headerLength = u32();
   u16(); // format — 0, 1 and 2 all merge to the same flat list here
   const trackCount = u16();
@@ -387,9 +389,7 @@ export function parseMidiFile(bytes: ArrayBuffer): MidiNote[] {
     // SMPTE timing, frames per second in the high byte. Vanishingly rare
     // outside film scoring, and guessing at it would put every note in the
     // wrong place silently — worse than saying so.
-    throw new Error(
-      "SMPTE-timed MIDI files aren't supported. Export with ticks-per-beat timing.",
-    );
+    throw new Error(getText(midiText).errors.smpte);
   }
   const ticksPerBeat = division;
 
@@ -485,7 +485,7 @@ export function parseMidiFile(bytes: ArrayBuffer): MidiNote[] {
     }
   }
 
-  if (!notes.length) throw new Error("That MIDI file has no notes in it.");
+  if (!notes.length) throw new Error(getText(midiText).errors.emptyFile);
   notes.sort((a, b) => a.start_s - b.start_s);
 
   // Zero the take: a file whose first note is eight bars in would otherwise

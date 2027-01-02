@@ -233,7 +233,6 @@ const sound: TranslationOf<typeof soundText> = {
   },
 
   take: {
-    clipName: "{instrument} 演奏",
     sampled: "采样乐器",
     renderedOnSynth: "{error}。已改用合成器渲染。",
     renderFailed: "无法渲染这段演奏",

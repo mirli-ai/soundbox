@@ -38,6 +38,7 @@ to follow [Semantic Versioning](https://semver.org/).
 - **Describe a voice.** Write what a voice sounds like, hear three takes and save one as a voice you can use anywhere. Works with VoxCPM2, Qwen3 TTS VoiceDesign and the Irodori VoiceDesign models. Also `POST /api/voices/design` and `mirli.design_voice`.
 - Apps written for ElevenLabs can use Mirli by changing their base URL to `http://127.0.0.1:17494/elevenlabs`. Text to speech (whole or streamed), sound effects, speech to text, voices and models are covered, with the access token as `xi-api-key`. See [ElevenLabs-compatible endpoints](docs/API-ELEVENLABS.md).
 - **Master a song or a studio mix.** **Master…** in a sound's menu, and **Export** in the studio, offer three characters (Warm, Balanced, Bright) at three loudness levels. The master is a new sound that lists its integrated loudness, true peak (never above -1 dBTP) and loudness range, and it plays against the original at matched loudness. Also `POST /api/sounds/<SOUND_ID>/master` and `mirli.master`.
+- Lower music under speech in the studio: the microphone on a track turns it down while a voice is heard on another, shows the level as a line on the track, and has settings for how far, how long to hold through pauses and what to ignore. Exports match. Also `duck` and `speech` on tracks, over HTTP and in `mirli.mix_track`.
 - Voices have tags and attributes (gender, age, accent, language and use case). Filter by them in the Voice Lab, every voice picker and `mirli.list_voices`.
 - **Clean up speech.** Take background noise, mains hum and room echo out of a recording, from **Clean up speech…** in a sound's menu. The result is a new sound, ready to make a voice from. Also `POST /api/sounds/<SOUND_ID>/clean` and `mirli.clean_speech`.
 - Search the Kokoro voices on the website by name, language, accent or gender, and filter the list. A filtered list has its own link.
@@ -46,7 +47,7 @@ to follow [Semantic Versioning](https://semver.org/).
 - The website has a page for exporting sounds to Godot, Unity, Unreal, the web and mobile, with packs to download. The speech API page shows how to point an app written for ElevenLabs at Mirli.
 - Studio stories export captions of their spoken lines as SRT or VTT, with speaker names on or off. `mirli.export_story` takes `captions` too.
 - Download models where huggingface.co is blocked: set **Download mirror** in Settings, or `HF_ENDPOINT`. Files from a mirror are checked against checksums that ship with Mirli, and your Hugging Face token is never sent to one.
-- The create panel, the assistant chat, Voice Lab, Agents, audiobooks, Listen, Calls and the Console are in Simplified Chinese too.
+- The create panel, the assistant chat, Voice Lab, Agents, audiobooks, Listen, Calls, the Console and the Studio's MIDI, effects and history panels are in Simplified Chinese too. **Settings > Interface** says when a language is only partly translated.
 - Mix a split track's stems on its own page: volume, mute and solo for each stem as it plays, **Save this mix**, and **Download stems** as a zip. **Open stems in Studio** carries the balance across. New stems keep the level they had in the track instead of each being evened to the same loudness.
 - Repair a clipped or clicky sound without generating it again. The Library shows **Repair** next to the quality label, and it is available as the `declip`, `declick` and `repair` edits and the `mirli.repair_sound` MCP tool.
 - **Numbers are read the way you would say them.** English prices, dates, times, years, phone numbers, fractions and units are written as words before a speech model reads them: in Speech, the studio, audiobooks, the API and MCP. **Settings > Sound & files > Numbers in speech** has Auto, On and Off. Also `read_numbers` in the API and `apply_text_normalization` on the ElevenLabs-compatible routes.
@@ -95,7 +96,9 @@ to follow [Semantic Versioning](https://semver.org/).
 - On the website, going back from a sound's page keeps your search, and searching the sound library for "shot" no longer lists every one-shot group.
 - Cancelling a read before it starts no longer leaves an empty session in the library.
 - Speech to text from ElevenLabs' Python SDK no longer fails with `entity_detection is not supported`.
+- New sounds no longer land on a muted track in the studio.
 - When the prompt assistant can't be reached, takes too long, refuses the request or returns an error, the message says so instead of blaming Hugging Face.
+- In Mirli Web, the analytics notice is at the top of the page and no longer covers the **Load model** button.
 - Access checks are applied consistently to every route.
 - The studio works on a phone: one panel at a time at full width, with a tab for each, and **Export** no longer sits under the profile button.
 - **Generate & insert** no longer runs out of the studio's **Prompt** panel in a small window.

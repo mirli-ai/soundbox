@@ -23,7 +23,7 @@ import { catalogById } from "./models/audiocpp.js";
 import { HistoryStore } from "./history.js";
 import { AudiobookStore } from "./audiobook/store.js"; // [audiobooks:core]
 import { StoryVideoStore } from "./story-video/store.js";
-import { clipMidiSchema } from "./schemas.js";
+import { clipMidiSchema, trackDuckSchema } from "./schemas.js";
 import { VariationSetStore } from "./variations/store.js";
 import {
   NO_ATTRIBUTES,
@@ -47,6 +47,7 @@ import type {
   StorySegment,
   StoryTrack,
   TimelineClip,
+  TrackDuck,
   TrackPatch,
   TagCount,
   TrainedVoiceInfo,
@@ -409,6 +410,8 @@ interface TrackRow {
   soloed: number;
   gain_db: number;
   devices: string | null;
+  duck: string | null;
+  speech: number | null;
 }
 
 interface VoiceRow {
@@ -652,6 +655,9 @@ export class Database {
       // lanes are renumbered, which is what keeps a reverb on the part it was
       // put on.
       "ALTER TABLE story_tracks ADD COLUMN devices TEXT",
+      // Lowered under speech, as JSON, and whether the lane is speech.
+      "ALTER TABLE story_tracks ADD COLUMN duck TEXT",
+      "ALTER TABLE story_tracks ADD COLUMN speech INTEGER",
       // The notes a MIDI take was rendered from, as JSON (schemas.ts
       // `clipMidiSchema`). Null for every clip that is only audio, which is
       // every clip stored before takes kept their notes — so an old story
@@ -1579,6 +1585,14 @@ export class Database {
         fields.push("devices=?");
         params.push(patch.devices.length ? JSON.stringify(patch.devices) : null);
       }
+      if (patch.duck !== undefined) {
+        fields.push("duck=?");
+        params.push(patch.duck ? JSON.stringify(patch.duck) : null);
+      }
+      if (patch.speech !== undefined) {
+        fields.push("speech=?");
+        params.push(patch.speech === null ? null : patch.speech ? 1 : 0);
+      }
       if (fields.length) {
         params.push(storyId, trackIndex);
         this.prep(
@@ -2436,7 +2450,18 @@ function rowToTrack(row: TrackRow): StoryTrack {
     soloed: row.soloed !== 0,
     gain_db: row.gain_db,
     devices: parseDevices(row.devices),
+    duck: parseDuck(row.duck),
+    speech: row.speech === null ? null : row.speech !== 0,
   };
+}
+
+function parseDuck(raw: string | null): TrackDuck | null {
+  if (!raw) return null;
+  try {
+    return trackDuckSchema.parse(JSON.parse(raw));
+  } catch {
+    return null;
+  }
 }
 
 /** A stored chain, or none. The server only ever writes normalised chains,

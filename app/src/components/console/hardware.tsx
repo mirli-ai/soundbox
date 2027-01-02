@@ -79,6 +79,9 @@ export function Led({
 
 /* -------------------------------------------------------------- readout */
 
+/** Whether a readout can sit over ghost digits. A Chinese character cannot: it is two digits wide. */
+export const fitsSegments = (value: string): boolean => /^[\x20-\x7e]*$/.test(value);
+
 /** Seven-segment style readout. `digits` sets the ghost width. */
 export function Seg({
   value,
@@ -103,9 +106,11 @@ export function Seg({
       data-dim={dim ? "true" : undefined}
       style={{ textAlign: align, minWidth: `${ghost.length + 1.2}ch` }}
     >
-      <span className="ghost" aria-hidden="true">
-        {ghost}
-      </span>
+      {fitsSegments(value) && (
+        <span className="ghost" aria-hidden="true">
+          {ghost}
+        </span>
+      )}
       <span className="lit">{value}</span>
     </span>
   );
@@ -190,7 +195,8 @@ export function Meter({
   peak,
 }: {
   value: number;
-  label?: string;
+  /** What a screen reader says for the dial, its reading included. */
+  label: string;
   className?: string;
   /** Lights the red zone marker. */
   peak?: boolean;
@@ -199,7 +205,7 @@ export function Meter({
   const deg = -45 + v * 90;
   return (
     <div className={cn("flex flex-col items-center gap-1.5", className)}>
-      <div className="cx-meter" style={{ width: 150, height: 78 }} role="img" aria-label={`${label ?? "Progress"}: ${Math.round(v * 100)}%`}>
+      <div className="cx-meter" style={{ width: 150, height: 78 }} role="img" aria-label={label}>
         <svg viewBox="0 0 150 78" width="150" height="78" className="absolute inset-0" aria-hidden="true">
           {/* scale arc */}
           <path d="M 22 66 A 60 60 0 0 1 128 66" fill="none" stroke="oklch(0.2 0.02 30)" strokeWidth="1.5" />
@@ -252,7 +258,6 @@ export function Meter({
         <div className="pivot" />
         <div className="glass" />
       </div>
-      {label && <span className="cx-label">{label}</span>}
     </div>
   );
 }

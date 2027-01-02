@@ -17,6 +17,7 @@ import { LibraryIcon, PencilIcon, WandSparklesIcon } from "@/lib/icons";
 import { toast } from "sonner";
 
 import { count, getText, useText } from "@/i18n/app";
+import { midiText } from "@/i18n/en/app/midi";
 import { soundText } from "@/i18n/en/app/sound";
 import { fmt, rich } from "@/i18n/format";
 import { Button } from "@/components/ui/button";
@@ -109,7 +110,7 @@ export function useTakePlacement(onPlace: TakeActionsProps["onPlace"]): {
         toast.warning(fmt(getText(soundText).take.renderedOnSynth, { error: error.message }));
         buffer = await renderNotes(notes, used);
       }
-      await onPlace(encodeWav(buffer), fmt(getText(soundText).take.clipName, { instrument: instrumentLabel(used, sampled) }), cover, source);
+      await onPlace(encodeWav(buffer), `${englishLabel(used, sampled)} take`, cover, source);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : getText(soundText).take.renderFailed);
     } finally {
@@ -124,6 +125,14 @@ function instrumentLabel(id: string, sampled: InstrumentInfo[] | undefined): str
   const lib = libraryId(id);
   if (lib) return sampled?.find((i) => i.id === lib)?.label ?? getText(soundText).take.sampled;
   return INSTRUMENTS.find((i) => i.id === id)?.label ?? "MIDI";
+}
+
+/** The same in English, for the clip's saved name: the assistant and cover art read it. */
+function englishLabel(id: string, sampled: InstrumentInfo[] | undefined): string {
+  const lib = libraryId(id);
+  if (lib) return sampled?.find((i) => i.id === lib)?.label ?? "Sampled";
+  const names: Record<string, string> = midiText.en.instruments;
+  return names[id] ?? "MIDI";
 }
 
 export function TakeActions({
