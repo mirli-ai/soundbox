@@ -70,6 +70,25 @@ describe("buildFailure", () => {
     expect(f.terminal).toBe(false);
   });
 
+  it("does not call a working runtime missing when an update won't start", () => {
+    const f = buildFailure(
+      "audio.cpp v0.9.10 downloaded but did not start on this machine (audiocpp_cli.exe --version exited with code 3). Mirli keeps using v0.9.7.",
+    );
+    expect(f.topic).toBe("runtime_outdated");
+    expect(f.title).toBe("The audio.cpp update did not start");
+  });
+
+  it("names a missing engine rather than missing weights", () => {
+    for (const text of ["The artwork engine isn't installed yet.", "The artwork engine (sd-server) isn't installed. Install it from Settings", "The prompt-assistant engine isn't installed."]) {
+      expect(buildFailure(text).title).toBe("The engine for this isn't installed");
+    }
+  });
+
+  it("gives rules that share a topic their own cards", () => {
+    expect(buildFailure("X is a gated model. Accept the licence at https://huggingface.co/x/y").title).toBe("Hugging Face refused the download");
+    expect(buildFailure("The download mirror at https://mirror.test answered HTTP 403 for a/b.gguf.").title).toBe("The download mirror refused the file");
+  });
+
   it("still describes an unclassified error", () => {
     const f = buildFailure(new Error("Something odd\nsecond line"));
     expect(f.topic).toBeNull();

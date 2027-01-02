@@ -24,6 +24,7 @@ export type { Failure, FailureFix, FailureTopic };
 /** Fixes reused by several topics. The `to` is an app route. */
 const FIX = {
   models: { label: "Open Models", to: "/models" },
+  settings: { label: "Open Settings", to: "/settings" },
   smallerModel: { label: "Pick a smaller model", to: "/models" },
   downloadModel: { label: "Download it in Models", to: "/models" },
   installRuntime: { label: "Install the runtime in Models", to: "/models" },
@@ -119,6 +120,24 @@ const RULES: Rule[] = [
       "runtime from Models: the current version keeps working until the new one is " +
       "installed. Your sounds and settings are not affected.",
     fixes: [FIX.updateRuntime],
+    terminal: true,
+  },
+  {
+    // An update that won't start leaves the version in use alone, so this is
+    // not a missing runtime.
+    topic: "runtime_outdated",
+    all: [/did not start on this machine/i, /Mirli keeps using/i],
+    title: "The audio.cpp update did not start",
+    hint: "Mirli keeps using the version it had, and models that run on it still work. The cause is under Details.",
+    fixes: [FIX.activity],
+    terminal: true,
+  },
+  {
+    topic: "runtime_missing",
+    all: [/engine (\([^)]*\) )?isn'?t installed/i],
+    title: "The engine for this isn't installed",
+    hint: "Install the artwork engine from Settings, or the prompt assistant's engine from Models, then try again.",
+    fixes: [FIX.settings, FIX.models],
     terminal: true,
   },
   {
@@ -279,12 +298,14 @@ export function failureText(exc: unknown): string {
 
 /** The topic for an error or its text, or null when nothing matches. */
 export function classify(exc: unknown): FailureTopic | null {
-  const text = failureText(exc);
+  return matchRule(failureText(exc))?.topic ?? null;
+}
+
+/** The first rule that matches. Several can share a topic, so a card comes
+ *  from the rule itself, never from a lookup by topic. */
+function matchRule(text: string): Rule | null {
   if (!text) return null;
-  for (const rule of RULES) {
-    if (rule.all.every((re) => re.test(text))) return rule.topic;
-  }
-  return null;
+  return RULES.find((rule) => rule.all.every((re) => re.test(text))) ?? null;
 }
 
 /** The structured failure for anything thrown. Unclassified errors still get
@@ -292,10 +313,9 @@ export function classify(exc: unknown): FailureTopic | null {
  *  text under Details, so nothing is ever less than it was. */
 export function buildFailure(exc: unknown, opts: { stage?: string | null } = {}): Failure {
   const detail = failureText(exc) || (exc instanceof Error ? exc.name : "Unknown error");
-  const topic = classify(detail);
-  const rule = topic ? RULES.find((r) => r.topic === topic)! : null;
+  const rule = matchRule(detail);
   return {
-    topic,
+    topic: rule?.topic ?? null,
     title: rule ? rule.title : firstLine(detail),
     hint: rule ? rule.hint : null,
     fixes: rule ? rule.fixes.slice(0, 2) : [],

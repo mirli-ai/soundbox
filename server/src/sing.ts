@@ -21,11 +21,12 @@
  * GPU while it sings.
  */
 
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcessByStdio } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
+import type { Readable } from "node:stream";
 
 import * as dsp from "./audio/dsp.js";
 import { detectPitch } from "./audio/pitch.js";
@@ -34,6 +35,7 @@ import { envVar } from "./env.js";
 import { ModelError } from "./errors.js";
 import type { JobHandle } from "./jobs.js";
 import { getLogger } from "./logging.js";
+import { explainBlocked, type StartFailure } from "./models/appControl.js";
 import { backend } from "./models/audiocpp.js";
 import { findBinary } from "./models/audiocppBinary.js";
 
@@ -167,8 +169,20 @@ export function run(file: string, args: readonly string[], timeoutS = 900): Prom
   } catch (exc) {
     return Promise.reject(new ModelError((exc as Error).message));
   }
+  const name = basename(program);
+  /** An error when Windows refused to run audio.cpp, else null. */
+  const blockedError = async (why: StartFailure): Promise<ModelError | null> => {
+    const blocked = /^audiocpp/i.test(name) ? await explainBlocked(name, why) : null;
+    return blocked === null ? null : new ModelError(why.error ? `${blocked}\n\n${why.error}` : blocked);
+  };
   return new Promise((resolve, reject) => {
-    const child = spawn(program, argv, { shell: false, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
+    let child: ChildProcessByStdio<null, Readable, Readable>;
+    try {
+      child = spawn(program, argv, { shell: false, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
+    } catch (exc) {
+      void blockedError({ error: exc }).then((blocked) => reject(blocked ?? exc));
+      return;
+    }
     let out = "";
     child.stdout.on("data", (d) => (out += d.toString()));
     child.stderr.on("data", (d) => (out += d.toString()));
@@ -179,7 +193,7 @@ export function run(file: string, args: readonly string[], timeoutS = 900): Prom
     });
     child.on("close", (code) => {
       clearTimeout(timer);
-      resolve({ code: code ?? 1, out });
+      void blockedError({ code }).then((blocked) => (blocked ? reject(blocked) : resolve({ code: code ?? 1, out })));
     });
   });
 }

@@ -27,6 +27,7 @@ import { explainBlocked, parsePolicyState } from "../src/models/appControl.js";
 import { runChild } from "../src/models/audiocpp.js";
 import { BINARY_NAME, verifyRuntime } from "../src/models/audiocppBinary.js";
 import { buildFailure } from "../src/failure.js";
+import { run } from "../src/sing.js";
 
 const unknown = Object.assign(new Error("spawn UNKNOWN"), { code: "UNKNOWN", errno: -4094 });
 const on = async () => true;
@@ -98,6 +99,12 @@ describe.runIf(process.platform === "win32")("a runtime Windows will not start",
     expect(failure.topic).toBe("app_control_blocked");
     expect(failure.terminal).toBe(true);
     expect(failure.detail).toContain("spawn UNKNOWN");
+  });
+
+  it("says so when singing starts it", async () => {
+    reg.state = "0x1";
+    const exc = await run(binary, ["--version"]).catch((e: unknown) => e);
+    expect(buildFailure(exc).topic).toBe("app_control_blocked");
   });
 
   it("says so when an install checks it", async () => {

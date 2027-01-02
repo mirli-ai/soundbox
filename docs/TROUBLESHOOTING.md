@@ -54,7 +54,8 @@ so Windows can refuse to run them. A policy set by your organization can do the 
 - Until then, models that run on audio.cpp do not work on that PC.
 
 To check what was blocked, open **Windows Security**, go to **Virus & threat protection**, and click
-**Protection history**.
+**Protection history**. For the exact file, open **Event Viewer**, go to **Applications and Services Logs >
+Microsoft > Windows > CodeIntegrity > Operational**, and look for event 3077.
 
 ## You hear nothing
 
