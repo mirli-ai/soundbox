@@ -184,7 +184,7 @@ const developers: Messages["developers"] = {
     intro: "빌드할 때 <link>환경 변수 페이지</link>의 표에서 읽어 옵니다.",
   },
   limits: [
-    { label: "NVIDIA GPU", value: "CUDA. 검증된 모델은 VRAM 몇 GB면 충분하고, MiniMax Music 3는 약 10 GB가 필요합니다." },
+    { label: "NVIDIA GPU", value: "CUDA. 검증된 모델은 VRAM 8 GB면 충분하고, MiniMax Music 3는 약 10 GB가 필요합니다." },
     { label: "Apple silicon", value: "Metal. Apple silicon과 Intel용 설치 프로그램이 있습니다." },
     {
       label: "AMD 또는 Intel GPU",

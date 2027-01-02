@@ -49,7 +49,8 @@ to follow [Semantic Versioning](https://semver.org/).
 - The website has a page for exporting sounds to Godot, Unity, Unreal, the web and mobile, with packs to download. The speech API page shows how to point an app written for ElevenLabs at Mirli.
 - Studio stories export captions of their spoken lines as SRT or VTT, with speaker names on or off. `mirli.export_story` takes `captions` too.
 - Download models where huggingface.co is blocked: set **Download mirror** in Settings, or `HF_ENDPOINT`. Files from a mirror are checked against checksums that ship with Mirli, and your Hugging Face token is never sent to one.
-- The create panel, the assistant chat, Voice Lab, Agents, audiobooks, Listen, Calls, the Console and the Studio's MIDI, effects and history panels are in Simplified Chinese too. **Settings > Interface** says when a language is only partly translated.
+- The create panel, the assistant chat, Voice Lab, Agents, audiobooks, Listen, Calls, the Console and the Studio's script, MIDI, effects, history and video panels are in Simplified Chinese too. **Settings > Interface** says when a language is only partly translated.
+- Pasted Chinese scripts split at 。！？, keep to the length limit, and give lines like 小红：你好。 to their speaker.
 - Mix a split track's stems on its own page: volume, mute and solo for each stem as it plays, **Save this mix**, and **Download stems** as a zip. **Open stems in Studio** carries the balance across. New stems keep the level they had in the track instead of each being evened to the same loudness.
 - Repair a clipped or clicky sound without generating it again. The Library shows **Repair** next to the quality label, and it is available as the `declip`, `declick` and `repair` edits and the `mirli.repair_sound` MCP tool.
 - **Numbers are read the way you would say them.** English prices, dates, times, years, phone numbers, fractions and units are written as words before a speech model reads them: in Speech, the studio, audiobooks, the API and MCP. **Settings > Sound & files > Numbers in speech** has Auto, On and Off. Also `read_numbers` in the API and `apply_text_normalization` on the ElevenLabs-compatible routes.
@@ -103,6 +104,8 @@ to follow [Semantic Versioning](https://semver.org/).
 - When the prompt assistant can't be reached, takes too long, refuses the request or returns an error, the message says so instead of blaming Hugging Face.
 - In Mirli Web, the analytics notice is at the top of the page and no longer covers the **Load model** button.
 - Access checks are applied consistently to every route.
+- Models show how much video memory they need, measured on a graphics card: ACE-Step 1.5 Turbo said 4 GB and needed over 9, VibeVoice said 3 GB and needs 4.8, and Kokoro said 600 MB and needs 1.7 GB. First-run setup no longer picks ACE-Step for a 6 GB card.
+- ACE-Step uses about 2.5 GB less video memory, and sounds the same.
 - The studio works on a phone: one panel at a time at full width, with a tab for each, and **Export** no longer sits under the profile button.
 - **Generate & insert** no longer runs out of the studio's **Prompt** panel in a small window.
 - When Windows Smart App Control blocks the audio.cpp runtime, Mirli says so instead of showing "spawn UNKNOWN" or "The download stopped receiving data". The runtime still needs a signed build to run on those PCs.

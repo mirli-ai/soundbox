@@ -43,6 +43,9 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { DeliveryControls } from "@/components/delivery-controls";
 import { EmptyState } from "@/components/empty-state";
 import { ScriptImportPanel } from "@/components/script-import-panel";
+import { useText } from "@/i18n/app";
+import { studioText } from "@/i18n/en/app/studio";
+import { fmt, rich } from "@/i18n/format";
 import { autoCast, castVoices, SAMPLE_SCRIPT } from "@/lib/script-parse";
 import { PeakScrubber } from "@/components/peak-scrubber";
 import { VoiceAvatar } from "@/components/voice-avatar";
@@ -124,6 +127,7 @@ export function StoryScript({
   onAuditionSeek,
   onAudition,
 }: StoryScriptProps) {
+  const t = useText(studioText).script;
   /** Which row a command menu is open on, and what triggered it. */
   const [menu, setMenu] = useState<{ id: string; kind: "voice" } | null>(null);
   /** Set when a row should take focus after the list re-renders — creating a
@@ -163,24 +167,23 @@ export function StoryScript({
     return (
       <EmptyState
         icon={ClipboardPasteIcon}
-        title="No lines yet"
+        title={t.emptyTitle}
         size="sm"
         action={
           <div className="flex flex-wrap justify-center gap-2">
             <Button size="sm" disabled={readOnly} onClick={() => onCreate({})}>
-              Add first line
+              {t.addFirst}
             </Button>
             <Button size="sm" variant="outline" disabled={readOnly} onClick={() => setImportOpen(true)}>
-              Paste a script
+              {t.paste}
             </Button>
             <Button size="sm" variant="ghost" disabled={readOnly} onClick={loadSample}>
-              Load sample
+              {t.loadSample}
             </Button>
           </div>
         }
       >
-        Write a line, paste a scene and let Auto-cast hand out the voices, or load a short
-        sample to hear how it works.
+        {t.empty}
       </EmptyState>
     );
   }
@@ -196,8 +199,7 @@ export function StoryScript({
       )}
       <div className="flex items-start justify-between gap-2 px-1 pb-1">
         <p className="text-muted-foreground text-xs">
-          Type <Key>/</Key> to set a voice, <Key>#</Key> for a pause, <Key>Enter</Key> for a
-          new line.
+          {rich(t.hint, { key: (key) => <Key>{key}</Key> })}
         </p>
         {!importOpen && (
           <Button
@@ -208,14 +210,14 @@ export function StoryScript({
             className="text-muted-foreground hover:text-foreground h-6 shrink-0 gap-1 px-1.5 text-xs"
           >
             <ClipboardPasteIcon className="size-3.5" aria-hidden="true" />
-            Paste a script
+            {t.paste}
           </Button>
         )}
         {onStoryOptions && (
           <DeliveryButton
-            label="Delivery"
-            title={`How ${model?.name ?? "this model"} reads every line`}
-            description="Applies to every line that has no setting of its own."
+            label={t.delivery}
+            title={model ? fmt(t.deliveryAll, { model: model.name }) : t.deliveryAllNoModel}
+            description={t.deliveryAllAbout}
             params={params}
             value={storyOptions}
             onChange={onStoryOptions}
@@ -302,7 +304,7 @@ export function StoryScript({
         onClick={() => onCreate({})}
         className="text-muted-foreground hover:bg-accent/50 hover:text-foreground w-full rounded-md px-2 py-2 text-left text-sm transition-colors"
       >
-        Write another line…
+        {t.writeAnother}
       </button>
     </div>
   );
@@ -382,6 +384,7 @@ function LineRow({
   storyOptions: Record<string, string>;
   onOptions: (next: Record<string, string>) => void;
 }) {
+  const t = useText(studioText).script;
   const [text, setText] = useState(segment.text);
   const areaRef = useRef<HTMLTextAreaElement>(null);
   const timer = useRef<number | null>(null);
@@ -541,7 +544,7 @@ function LineRow({
               and it is the same tile the Lab and the composer show. A line
               with only a typed speaker name has no voice to draw. */}
           {voice && <VoiceAvatar voice={voice} className="-ml-0.5 size-4 rounded-full" />}
-          {segment.speaker || voice?.name || "voice"}
+          {segment.speaker || voice?.name || t.voice}
           <ChevronDownIcon className="size-3" />
         </button>
 
@@ -550,7 +553,7 @@ function LineRow({
           rows={1}
           value={text}
           readOnly={readOnly}
-          placeholder="Write the line…"
+          placeholder={t.writeLine}
           onChange={onChange}
           onKeyDown={onKeyDown}
           onFocus={onSelect}
@@ -565,7 +568,7 @@ function LineRow({
               durationS={segment.sound.duration_s}
               currentTime={auditionTime}
               onSeek={onAuditionSeek}
-              label="Seek this line"
+              label={t.seek}
               className="h-5 w-20 shrink-0"
             />
           )}
@@ -582,7 +585,7 @@ function LineRow({
                 "size-6 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 no-hover:opacity-100",
                 auditioning && "opacity-100",
               )}
-              aria-label={auditioning ? "Stop" : "Play this line"}
+              aria-label={auditioning ? t.stop : t.play}
               onClick={(e) => {
                 e.stopPropagation();
                 onAudition();
@@ -596,9 +599,9 @@ function LineRow({
               this editor exists to keep out of the way. */}
           <DeliveryButton
             icon
-            label="Delivery"
-            title={`How ${modelName ?? "this model"} reads this line`}
-            description="Overrides the story's delivery for this line only."
+            label={t.delivery}
+            title={modelName !== undefined ? fmt(t.deliveryLine, { model: modelName }) : t.deliveryLineNoModel}
+            description={t.deliveryLineAbout}
             params={params}
             value={segment.request_options}
             onChange={onOptions}
@@ -613,7 +616,7 @@ function LineRow({
               "size-6 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 no-hover:opacity-100",
               busy && "opacity-100",
             )}
-            aria-label={segment.sound_id ? "Read this line again" : "Read this line"}
+            aria-label={segment.sound_id ? t.readAgain : t.read}
             disabled={readOnly || busy || !text.trim()}
             onClick={(e) => {
               e.stopPropagation();
@@ -626,7 +629,7 @@ function LineRow({
             variant="ghost"
             size="icon-sm"
             className="size-6 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 no-hover:opacity-100"
-            aria-label="Delete this line"
+            aria-label={t.deleteLine}
             onClick={(e) => {
               e.stopPropagation();
               onDelete();
@@ -681,6 +684,7 @@ function VoiceMenu({
   onName: (name: string) => void;
   onClose: () => void;
 }) {
+  const t = useText(studioText).script;
   // Filter on whatever was typed after the slash, matching how every other
   // slash menu behaves.
   const q = filter.trim().toLowerCase();
@@ -695,7 +699,7 @@ function VoiceMenu({
         <VoiceFilterBar voices={voices} filter={attributes} onChange={setAttributes} className="p-1" />
         {allowModelDefault && (
           <MenuItem active={currentId === null} onClick={() => onPick(null)}>
-            Model default
+            {t.modelDefault}
           </MenuItem>
         )}
         {matches.map((v) => (
@@ -703,28 +707,31 @@ function VoiceMenu({
             <VoiceAvatar voice={v} className="size-5 rounded-full" />
             <span className="truncate">{v.name}</span>
             {v.kind === "builtin" && (
-              <span className="text-muted-foreground ml-auto text-[10px]">built-in</span>
+              <span className="text-muted-foreground ml-auto text-[10px]">{t.builtIn}</span>
             )}
           </MenuItem>
         ))}
         {matches.length === 0 && (
           <p className="text-muted-foreground px-2 py-2 text-xs">
-            {unknown ? (
-              <>
-                No voice matches “{q}”.{" "}
-                <button
-                  type="button"
-                  className="text-foreground underline underline-offset-2"
-                  onClick={() => onName(filter.trim())}
-                >
-                  Use it as a speaker name
-                </button>
-              </>
-            ) : filtering ? (
-              "No voices match."
-            ) : (
-              "No voices yet — make one in the Voice Lab."
-            )}
+            {unknown
+              ? rich(
+                  t.noVoiceNamed,
+                  {
+                    use: (label) => (
+                      <button
+                        type="button"
+                        className="text-foreground underline underline-offset-2"
+                        onClick={() => onName(filter.trim())}
+                      >
+                        {label}
+                      </button>
+                    ),
+                  },
+                  { query: q },
+                )
+              : filtering
+                ? t.noVoicesMatch
+                : t.noVoices}
           </p>
         )}
       </div>
@@ -774,6 +781,7 @@ function PauseRow({
   onCycle: () => void;
   onDelete: () => void;
 }) {
+  const t = useText(studioText).script;
   return (
     <div
       aria-current={active ? "true" : undefined}
@@ -792,7 +800,7 @@ function PauseRow({
           onCycle();
         }}
         className="text-muted-foreground hover:bg-accent hover:text-foreground flex items-center gap-1 rounded px-1.5 py-0.5 font-(family-name:--font-log) text-[10px] tabular-nums transition-colors"
-        title="Click to change the length"
+        title={t.changePause}
       >
         <PauseIcon className="size-2.5" />
         {(segment.duration_s ?? DEFAULT_PAUSE).toFixed(2).replace(/0$/, "")}s
@@ -802,7 +810,7 @@ function PauseRow({
         variant="ghost"
         size="icon-sm"
         className="size-6 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 no-hover:opacity-100"
-        aria-label="Delete this pause"
+        aria-label={t.deletePause}
         onClick={(e) => {
           e.stopPropagation();
           onDelete();
