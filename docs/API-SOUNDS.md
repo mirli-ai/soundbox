@@ -474,6 +474,47 @@ missing, the response is the WAV with the header
 | `404` | No such file |
 | `416` | The requested range is outside the file |
 
+## Variation sets
+
+A [variation set](./VARIATION-SETS.md) is an ordered list of sounds and how a game plays them:
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | string | |
+| `name` | string | Up to 120 characters |
+| `mode` | `shuffle`, `random`, `sequence` | `shuffle`, the default, never plays one twice in a row |
+| `pitch_semitones` | number | Random pitch on each play, 0–12. Default 0 |
+| `volume_db` | number | Random volume on each play, 0–12. Default 0 |
+| `sounds` | object[] | In order, up to 200, without any in the trash. The list has `sound_ids` instead |
+| `created_at`, `updated_at` | string | |
+
+| Request | What it does |
+|---|---|
+| `GET /api/variation-sets` | Lists the sets, last changed first |
+| `POST /api/variation-sets` | Makes one from `name`, and optionally `sound_ids` and the settings |
+| `GET /api/variation-sets/<SET_ID>` | Gets one |
+| `PATCH /api/variation-sets/<SET_ID>` | Changes what you send. `sound_ids` replaces the list |
+| `POST /api/variation-sets/<SET_ID>/sounds` | Adds `sound_ids` at the end |
+| `DELETE /api/variation-sets/<SET_ID>` | Deletes the set and keeps its sounds |
+
+### Make variants
+
+`POST /api/sounds/<SOUND_ID>/variants`
+
+Makes variants of a sound up to 60 seconds long, without a model, and puts them in a set with it.
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `count` | integer | No | 1–16. Default 4 |
+| `pitch_semitones` | number | No | The most each may move, 0–12. Default 1 |
+| `volume_db` | number | No | The most each may move, 0–12. Default 2 |
+| `tone_db` | number | No | Brighter or darker above 3 kHz by up to this much, 0–12. Default 3 |
+| `seed` | integer | No | The same seed makes the same variants |
+| `set_id` | string | No | Add them to this set rather than a new one |
+
+A successful response is `201 Created` with the `set`, the `seed` and `variants`, each with its `sound` and the `change`
+it got.
+
 ## Export presets
 
 `GET /api/export-presets` · `POST /api/export-presets` ·
@@ -518,7 +559,9 @@ every file is written.
 
 | Name | Type | Required | Description |
 |---|---|---|---|
-| `sound_ids` | string[] | Yes | 1–500 sound ids, in order |
+| `sound_ids` | string[] | Without `set_id` | 1–500 sound ids, in order |
+| `set_id` | string | No | Export this [variation set](#variation-sets), or the `sound_ids` picked from it |
+| `engine` | `godot`, `unity`, `unreal` or `null` | No | With `set_id`: the engine to write a [random-playback file](./VARIATION-SETS.md#export-a-set) for. Default: the one the preset is for |
 | `preset_id` | string | One of the two | A preset to use |
 | `settings` | object | One of the two | A preset's settings, for this export only |
 
@@ -535,8 +578,8 @@ A successful response is `201 Created` with `id`, `folder` and `manifest_path`
 
 | Status | Cause |
 |---|---|
-| `400` | The format needs `ffmpeg` and it is missing or lacks the encoder. Nothing is written |
-| `404` | A sound or the preset doesn't exist |
+| `400` | The format needs `ffmpeg` and it is missing or lacks the encoder, the set is empty, or the engine can't take the format or that many sounds. Nothing is written |
+| `404` | A sound, the set or the preset doesn't exist |
 | `422` | Neither or both of `preset_id` and `settings`, or a setting is out of range |
 
 `GET /api/sound-exports/<EXPORT_ID>/download` returns the folder as a ZIP, or

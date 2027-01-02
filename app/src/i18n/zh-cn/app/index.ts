@@ -1,3 +1,4 @@
+import agents from "./agents";
 import assistant from "./assistant";
 import cloudSignup from "./cloud-signup";
 import create from "./create";
@@ -21,6 +22,7 @@ import voices from "./voices";
 
 /** By area name (`en/app/*.ts`). Loaded when the app's language is this one. */
 export const app = {
+  agents,
   assistant,
   cloudSignup,
   create,

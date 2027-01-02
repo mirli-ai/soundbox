@@ -226,5 +226,27 @@
     "instrumental": {
       "model": "audiocpp-mel-band-roformer-sep"
     }
+  },
+  "game-export": {
+    "door-creak": {
+      "model": "audiocpp-stable-audio-3-sfx",
+      "prompt": "old wooden tavern door creaking open slowly, rusty hinge, small stone room",
+      "seed": 4
+    },
+    "coin": {
+      "model": "audiocpp-stable-audio-3-sfx",
+      "prompt": "single gold coin picked up, bright metallic ring, short, dry",
+      "seed": 5
+    },
+    "gravel-steps": {
+      "model": "audiocpp-stable-audio-3-sfx",
+      "prompt": "slow footsteps walking on loose gravel, close, outdoors, dry",
+      "seed": 4
+    },
+    "chest-open": {
+      "model": "audiocpp-stable-audio-3-sfx",
+      "prompt": "heavy wooden treasure chest lid opening, iron latch clack then creak",
+      "seed": 4
+    }
   }
 }

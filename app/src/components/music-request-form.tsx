@@ -380,7 +380,7 @@ export function MusicRequestForm({
 
       {/* ---------------------------------------------------------- lyrics */}
       <div className="border-border/60 bg-card rounded-2xl border p-4">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="text-sm font-medium">{vocal ? t.lyrics : t.lyricsDisabled}</span>
           <div className="flex items-center gap-2">
             {canSing ? (
@@ -793,7 +793,7 @@ export function MusicRequestForm({
           stays in reach however far the style and lyric fields run. The
           page-coloured band and the fade above it let the fields scroll under
           it without a hard edge. */}
-      <div className="bg-background before:from-background sticky bottom-0 z-10 flex items-center gap-2 pt-2 pb-3 before:pointer-events-none before:absolute before:inset-x-0 before:-top-4 before:h-4 before:bg-gradient-to-t before:to-transparent">
+      <div className="bg-background before:from-background sticky bottom-0 z-10 flex flex-wrap items-center gap-2 pt-2 pb-3 before:pointer-events-none before:absolute before:inset-x-0 before:-top-4 before:h-4 before:bg-gradient-to-t before:to-transparent">
         <div className="border-border/60 flex shrink-0 items-center gap-1 rounded-md border px-2 py-1">
           <span className="text-muted-foreground text-xs">{t.quantity}</span>
           <Button
@@ -823,10 +823,11 @@ export function MusicRequestForm({
             the first. Stop is its own control beside it rather than a state
             the primary button transposes into — one button that becomes its
             own opposite is how you cancel a render you meant to add to. */}
+        {/* Takes a row of its own when its words don't fit beside the count. */}
         {needsBrowserLoad(model) && !running ? (
           <BrowserLoadButton model={model} className="min-w-0 flex-1 px-3" />
         ) : (
-          <Button className="flex-1" disabled={!canSubmit} onClick={submit}>
+          <Button className="min-w-fit flex-1" disabled={!canSubmit} onClick={submit}>
             {running ? (
               <>
                 <PlusIcon />

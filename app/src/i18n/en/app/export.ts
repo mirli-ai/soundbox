@@ -26,6 +26,17 @@ export const exportText = area("export", {
     /** After a preset's name when its settings were changed. */
     edited: "edited",
     saved: "Saved {name}",
+    /** Choice: also write a file that plays the sounds at random in a game
+     *  engine. The options are engine names, and none. */
+    playbackFile: "Random playback file",
+    noPlaybackFile: "None",
+    /** After a Godot export with random volume, which goes up as well as down.
+     *  Volume dB is the field's name in Godot. */
+    godotVolume: "Volume dB on the player in Godot: -{amount}",
+    /** After an Unreal export: what the Sound Cue doesn't have. Sound Cue and
+     *  Modulator are Unreal's own names. */
+    unrealVariation: "Random pitch and volume in Unreal: Modulator node",
+    unrealOrder: "Order in the Sound Cue: random",
     format: "Format",
     sampleRate: "Sample rate",
     bitDepth: "Bit depth",

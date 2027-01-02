@@ -173,7 +173,9 @@ import type {
 } from "@/lib/api";
 import { StemPickerDialog } from "@/components/stem-picker";
 import { restorable, timelineEdits } from "@/lib/timeline-edits";
+import { useNarrow } from "@/hooks/use-narrow";
 import { useStoryVideo } from "@/hooks/use-story-video";
+import { PanelTabs } from "@/components/panel-tabs";
 import { VideoPanel, VideoPanelTools } from "@/components/video-panel";
 import { VideoExportRow, useVideoExport, type Region } from "@/components/video-export";
 import {
@@ -586,15 +588,52 @@ export function StudioEditor({
   /** On this page, in the columns or on the canvas: open and not popped out. */
   const inPage = (id: string): boolean => !closedPanels.has(id) && !popped.has(id);
   const layoutMode = useUiPrefs((s) => s.studioLayout);
+  /** Too narrow for columns or a canvas: one panel at a time, `front` first.
+   *  48rem is the `@3xl` the columns sit side by side from. */
+  const [narrow, pageRef] = useNarrow(768);
+  const [front, setFront] = useState<string>(() =>
+    usePrefillStore.getState().prefill !== null ? "insert" : "timeline",
+  );
   const setUiPrefs = useUiPrefs((s) => s.set);
   /** Bumped by "Tidy the canvas"; see `PanelCanvas`. */
   const [tidyRequest, setTidyRequest] = useState(0);
 
-  const showPanel = (id: string, show: boolean): void => {
+  /** The panel in front when `narrow`. Null when none is on the page. */
+  const frontId = !narrow
+    ? null
+    : ([front, "timeline", ...panels.map((p) => p.id)].find((id) => panels.some((p) => p.id === id) && inPage(id)) ?? null);
+  /** A column: its width when wide, the page or nothing when narrow. */
+  const columnClass = (holdsFront: boolean, wide: string): string =>
+    !narrow ? cn("flex", wide) : holdsFront ? "flex flex-1" : "hidden";
+  /** Open, and not behind another tab. */
+  const isShown = (id: string): boolean =>
+    !closedPanels.has(id) && (!narrow || popped.has(id) || id === frontId);
+
+  const bringForward = (id: string): void => {
+    setFront(id);
+    if (id === "chat" || id === "insert") setLeftTab(id);
+  };
+  /** The panel being worked in is the one a page turning narrow keeps. */
+  const followPanel = (event: React.SyntheticEvent): void => {
+    if (!(event.target instanceof Element)) return;
+    for (let el = event.target.closest("section"); el; el = el.parentElement?.closest("section") ?? null) {
+      const panel = allArtifacts.find((a) => a.label === el!.ariaLabel && inPage(a.id));
+      if (panel) return setFront(panel.id);
+    }
+  };
+  /** Before opening a panel behind the one in front. `front` can name a panel
+   *  that has closed since, which would come forward by opening again. */
+  const holdFront = (): string => {
+    if (frontId !== null) setFront(frontId);
+    return frontId ?? front;
+  };
+
+  const showPanel = (id: string, show: boolean, toFront = true): void => {
     // Opening one of the tabs brings it to the front. Otherwise Ctrl/⌘P on a
     // studio with the chat in front un-hides a panel behind another one and
     // looks like the shortcut did nothing.
     if (show && (id === "chat" || id === "insert")) setLeftTab(id);
+    if (show && toFront && !popped.has(id)) setFront(id);
     // A panel closed from anywhere takes its window with it, and opens docked
     // next time: a window that reappears on its own is one you did not ask for.
     if (!show) dock(id);
@@ -611,8 +650,9 @@ export function StudioEditor({
   const videoId = picture.video?.id ?? null;
   useEffect(() => {
     if (videoId === null) return;
-    showPanel("video", true);
-    showPanel("timeline", true);
+    const at = holdFront();
+    showPanel("video", true, false);
+    showPanel("timeline", true, at !== "chat" && at !== "insert");
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per video
   }, [videoId]);
 
@@ -1316,7 +1356,13 @@ export function StudioEditor({
       icon: panelIcon(id),
     }));
   const activeLeftTab: "chat" | "insert" =
-    leftTabs.some((t) => t.id === leftTab) ? leftTab : insertOpen ? "insert" : "chat";
+    frontId === "chat" || frontId === "insert"
+      ? frontId
+      : leftTabs.some((t) => t.id === leftTab)
+        ? leftTab
+        : insertOpen
+          ? "insert"
+          : "chat";
   /**
    * The column the work is in.
    *
@@ -1394,6 +1440,7 @@ export function StudioEditor({
    * path to drift from the first.
    */
   const applyStudioActions = (actions: StudioAction[], summary: string): void => {
+    const at = holdFront();
     for (const action of actions) {
       switch (action.type) {
         case "rename_track":
@@ -1529,6 +1576,8 @@ export function StudioEditor({
           showPanel(action.panel, action.open);
           break;
         case "start_recording":
+          // Always in front: Stop, the timer and the meter are on it.
+          showPanel("timeline", true);
           setRecordRequest((n) => n + 1);
           break;
       }
@@ -1538,7 +1587,10 @@ export function StudioEditor({
     // lines were written and the screen shows a timeline. The first action
     // decides, since a plan is nearly always about one thing.
     const target = actions.map(panelForAction).find((id): id is string => id !== null);
-    if (target) showPanel(target, true);
+    // One panel at a time on a phone, though, and you are talking to the chat:
+    // only a panel you asked for, or a recording, comes in front of it.
+    const asked = actions.some((a) => (a.type === "show_panel" && a.open) || a.type === "start_recording");
+    if (target) showPanel(target, true, at !== "chat" && !asked);
     // Into the history, in the same words the preview used. `describeAction`
     // resolves ids against the timeline as it was *then*, which is the whole
     // reason the record stores sentences rather than the actions themselves:
@@ -1636,7 +1688,7 @@ export function StudioEditor({
     // An unavailable panel is not "on", whatever `closedPanels` happens to
     // say about it — a tick beside a row you cannot choose is just confusing.
     active: !closedPanels.has(panel.id),
-    run: () => showPanel(panel.id, closedPanels.has(panel.id)),
+    run: () => showPanel(panel.id, !isShown(panel.id)),
   }));
 
   /**
@@ -1668,7 +1720,7 @@ export function StudioEditor({
       const panel = panels.find((p) => p.key === key);
       if (!panel) return;
       event.preventDefault();
-      showPanel(panel.id, closedPanels.has(panel.id));
+      showPanel(panel.id, !isShown(panel.id));
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -2575,7 +2627,7 @@ export function StudioEditor({
     // scrollbar and let the page drift under the header. `flex-1` inside the
     // shell's own column is exactly the space that is left, whatever the
     // header and the padding turn out to be.
-    <div className="@container flex min-h-0 w-full flex-1 flex-col overflow-hidden">
+    <div ref={pageRef} className="@container flex min-h-0 w-full flex-1 flex-col overflow-hidden">
       {/* The story's own controls, in the app's top bar beside the
           breadcrumbs — see `header-slot`. There is no back button: the crumb
           that names this builder is one, and it is where you would look for
@@ -2589,7 +2641,7 @@ export function StudioEditor({
           // costing us external changes. Safe while typing: the title is only
           // written on blur, so the key cannot change mid-edit.
           key={story.data.title}
-          className="focus-visible:border-input focus-visible:bg-background @3xl:w-72 @5xl:w-96 h-7 w-40 min-w-0 border-transparent bg-transparent px-1.5 text-sm font-medium shadow-none"
+          className="focus-visible:border-input focus-visible:bg-background @3xl:w-72 @5xl:w-96 h-7 w-40 min-w-0 border-transparent max-medium:flex-1 bg-transparent px-1.5 text-sm font-medium shadow-none"
           defaultValue={story.data.title}
           aria-label="Story title"
           onBlur={(e) => {
@@ -2641,6 +2693,7 @@ export function StudioEditor({
           <Button
             variant="ghost"
             size="icon-sm"
+            className={cn(narrow && "hidden")}
             aria-label={layoutMode === "canvas" ? "Use the column layout" : "Use the canvas layout"}
             title={layoutMode === "canvas" ? "Columns" : "Canvas: place panels anywhere"}
             onClick={() =>
@@ -2655,9 +2708,9 @@ export function StudioEditor({
               panel that has one already gives it the whole page. */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm">
+              <Button variant="outline" size="sm" aria-label="Panels">
                 <PanelRightOpenIcon />
-                Panels
+                <span className="max-medium:hidden">Panels</span>
               </Button>
             </DropdownMenuTrigger>
             {/* Drawn from `panels`, the same list the shortcuts and the
@@ -2669,7 +2722,7 @@ export function StudioEditor({
                 <DropdownMenuCheckboxItem
                   key={panel.id}
                   checked={!closedPanels.has(panel.id)}
-                  onCheckedChange={(on) => showPanel(panel.id, Boolean(on))}
+                  onCheckedChange={() => showPanel(panel.id, !isShown(panel.id))}
                 >
                   {/* The same glyph the panel's own header wears, so the menu
                       row and the thing it opens are recognisably one panel. */}
@@ -2687,6 +2740,7 @@ export function StudioEditor({
                   </kbd>
                 </DropdownMenuCheckboxItem>
               ))}
+              {!narrow && <>
               <DropdownMenuSeparator />
               <DropdownMenuLabel className="text-muted-foreground text-xs font-normal">
                 Layout
@@ -2709,6 +2763,7 @@ export function StudioEditor({
                   Tidy the canvas
                 </DropdownMenuItem>
               )}
+              </>}
               {popped.size > 0 && (
                 <DropdownMenuItem onSelect={() => setPopped(new Map())}>
                   Put every window back
@@ -2753,6 +2808,24 @@ export function StudioEditor({
           <VideoExportRow run={videoExport} />
         </div>
       )}
+      {/* When narrow, one frame with a tab per panel. Otherwise only a flex
+          box, so both widths are one tree and nothing remounts between. */}
+      <div
+        onFocusCapture={followPanel}
+        onPointerDownCapture={followPanel}
+        className={cn(
+          "flex min-h-0 flex-1 flex-col",
+          frontId !== null && !soloChat && "border-border bg-card overflow-hidden rounded-xl border",
+        )}
+      >
+      {frontId !== null && !soloChat && (
+        <PanelTabs
+          artifacts={allArtifacts.filter((a) => inPage(a.id))}
+          front={frontId}
+          onFront={bringForward}
+          onPopOut={popOut}
+        />
+      )}
       {layoutMode === "canvas" ? (
         /* The same panels as cards you place yourself. `soloChat` does not
            apply: on a canvas a lone chat is a card like any other, where you
@@ -2764,6 +2837,7 @@ export function StudioEditor({
             columnOf={columnOf}
             onPopOut={popOut}
             tidyRequest={tidyRequest}
+            only={frontId}
           />
         ) : (
           <AllPanelsAway
@@ -2780,14 +2854,14 @@ export function StudioEditor({
           <AssistantChat threadKey={studioThread(storyId)} />
         </div>
       ) : (
-      <div ref={rowRef} className="flex min-h-0 flex-1 flex-col gap-4 @3xl:flex-row @3xl:gap-2">
+      <div ref={rowRef} className={cn("flex min-h-0 flex-1", narrow ? "flex-col" : "flex-row gap-2")}>
       {/* Three columns: what the story says, what it is, and what you are
           working on it with. The timeline takes the middle and the larger
           share, because it is the one you are always looking at; the script
           and the panels are quarters either side of it, each draggable.
 
-          Below @3xl they stack — script, timeline, panels — rather than any of
-          them disappearing. Arranging is half the job on a narrow window too.
+          Too narrow for that, and the one with the panel in front takes the
+          page while the others are hidden, still mounted.
 
           A column with nothing in it is not rendered at all: close the script
           and the timeline simply moves left. */}
@@ -2825,15 +2899,18 @@ export function StudioEditor({
           timeline, so it lives in the middle with it. */}
       {leftOpen && (
         <div
-          className="flex h-[18rem] min-h-0 w-full min-w-0 flex-col @3xl:h-auto @3xl:flex-none"
+          className={cn("min-h-0 min-w-0 flex-col", columnClass(leftTabs.some((t) => t.id === frontId), "flex-none"))}
           // `flexBasis` alone loses to the panels' own content width — the
           // column cannot shrink past what its header needs — so the cap is
           // what actually makes a fifth a fifth.
-          style={{ flexBasis: `${leftPct}%`, maxWidth: `${leftPct}%` }}
+          style={narrow ? undefined : { flexBasis: `${leftPct}%`, maxWidth: `${leftPct}%` }}
         >
           <div
             data-left-column
-            className="border-border bg-card flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border"
+            className={cn(
+              "flex min-h-0 flex-1 flex-col overflow-hidden",
+              !narrow && "border-border bg-card rounded-xl border",
+            )}
           >
             {/* One tab per panel that is *open*, not one per panel that
                 exists: closing the Prompt should leave the chat filling the
@@ -2844,7 +2921,10 @@ export function StudioEditor({
             <div
               role="tablist"
               aria-label="Chat and prompt"
-              className="border-border/60 flex shrink-0 items-center gap-0.5 border-b px-1.5 py-1"
+              className={cn(
+                "border-border/60 shrink-0 items-center gap-0.5 border-b px-1.5 py-1",
+                narrow ? "hidden" : "flex",
+              )}
             >
               {leftTabs.map((tab) => (
                 <Button
@@ -2970,10 +3050,11 @@ export function StudioEditor({
           the last of them does: an empty frame where the arrangement used to
           be is worse than the space going to the panels still open. */}
       {centreOpen && (
-      <div className="flex h-[26rem] min-h-0 w-full min-w-0 flex-col @3xl:h-auto @3xl:flex-1">
+      <div className={cn("min-h-0 min-w-0 flex-col", columnClass(centreArtifacts.some((a) => a.id === frontId), "flex-1"))}>
         <ArtifactStack
           className="flex-1"
           artifacts={withPopOut(centreArtifacts.filter((a) => inPage(a.id)))}
+          only={frontId}
         />
       </div>
       )}
@@ -2994,18 +3075,20 @@ export function StudioEditor({
       {/* ----------------------------------------------- right: the panels */}
       {panelsOpen && (
         <div
-          className="flex h-[22rem] min-h-0 w-full min-w-0 flex-col @3xl:h-auto @3xl:flex-none"
-          style={{ flexBasis: `${rightPct}%`, maxWidth: `${rightPct}%` }}
+          className={cn("min-h-0 min-w-0 flex-col", columnClass(rightArtifacts.some((a) => a.id === frontId), "flex-none"))}
+          style={narrow ? undefined : { flexBasis: `${rightPct}%`, maxWidth: `${rightPct}%` }}
         >
           <ArtifactStack
             className="flex-1"
             artifacts={withPopOut(rightArtifacts.filter((a) => inPage(a.id)))}
+            only={frontId}
           />
         </div>
       )}
 
       </div>
       )}
+      </div>
 
       {/* Panels in windows of their own. Rendered here, in the studio's own
           tree, so they share its state — see `lib/popout.ts`. */}

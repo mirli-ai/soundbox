@@ -123,6 +123,7 @@ downloaded again.
 
 ## What's next
 
+- [Vary a sound for a game](./VARIATION-SETS.md): quick variants, and sets a game plays at random.
 - [Edit a sound and split stems](./LIBRARY-EDITING.md).
 - Arrange your sounds on a timeline in the [studio](./STUDIO.md).
 - [Make sound effects](./GENERATING-SFX.md) or [make music](./GENERATING-MUSIC.md).

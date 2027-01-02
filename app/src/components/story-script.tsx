@@ -224,7 +224,6 @@ export function StoryScript({
             params={params}
             value={storyOptions}
             onChange={onStoryOptions}
-            inheritedLabel="the model's defaults"
             disabled={readOnly}
           />
         )}
@@ -624,9 +623,7 @@ function LineRow({
             value={segment.request_options}
             onChange={onOptions}
             inherited={storyOptions}
-            inheritedLabel={
-              Object.keys(storyOptions).length > 0 ? "the story's delivery" : "the model's defaults"
-            }
+            inheritedFrom={Object.keys(storyOptions).length > 0 ? "story" : undefined}
             disabled={readOnly}
           />
           <Button
@@ -865,7 +862,7 @@ function DeliveryButton({
   value,
   onChange,
   inherited,
-  inheritedLabel,
+  inheritedFrom,
   disabled = false,
   icon = false,
 }: {
@@ -876,7 +873,7 @@ function DeliveryButton({
   value: Record<string, string>;
   onChange: (next: Record<string, string>) => void;
   inherited?: Record<string, string>;
-  inheritedLabel: string;
+  inheritedFrom?: "story";
   disabled?: boolean;
   icon?: boolean;
 }) {
@@ -921,7 +918,7 @@ function DeliveryButton({
           value={value}
           onChange={onChange}
           inherited={inherited}
-          inheritedLabel={inheritedLabel}
+          inheritedFrom={inheritedFrom}
           disabled={disabled}
         />
       </PopoverContent>

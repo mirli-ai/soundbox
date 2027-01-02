@@ -188,4 +188,57 @@ export default {
     ],
     links: { splitter: "Free centre and side splitter in your browser", mastering: "Master a song" },
   },
+  gameExport: {
+    link: "Export for game engines",
+    seo: {
+      title: "Export sounds for Godot, Unity and Unreal | Mirli",
+      description:
+        "Hear four game sounds, see how Mirli exports them for Godot, Unity, Unreal, the web and mobile, and download the files to try in your own project.",
+    },
+    title: "Sounds ready for your engine",
+    lede: "Pick an engine and Mirli exports your sounds in a format it imports well, with file names to match. Download a pack and try it in your project.",
+    demo: {
+      preset: "Export preset",
+      web: "Web",
+      mobile: "Mobile",
+      mono: "mono",
+      stereo: "same channels as the original",
+      ffmpeg: "needs ffmpeg",
+      /** `{preset}` is Godot, Unity, Unreal, Web or Mobile. */
+      download: "Download the {preset} files",
+    },
+    note: "Each zip is exactly what Mirli exported, with a manifest.json that lists every file. We made the sounds with Stable Audio 3.",
+    steps: {
+      title: "How to do it",
+      items: [
+        "In the library, narrow the list to the sounds you want and click Export.",
+        "Pick a preset and change anything you like.",
+        "Click Export. The files land together in one new folder.",
+      ],
+    },
+    questions: [
+      {
+        question: "Where do the settings come from?",
+        answer:
+          "Mostly from the engines' own manuals. Godot's suggests WAV for short effects and says most of them can be mono, and Unreal's recommends 16-bit files.",
+      },
+      {
+        question: "Can I change a preset?",
+        answer: "Yes. Change the settings in the export window and save them as your own preset.",
+      },
+      {
+        question: "What about music?",
+        answer: "There's a second Godot preset for music that writes OGG Vorbis and keeps stereo tracks in stereo.",
+      },
+      {
+        question: "Do I need to install anything else?",
+        answer: "Only for MP3 and OGG files, so the Web, Mobile and Godot music presets. Mirli uses ffmpeg to write those and doesn't include it. WAV works as it is.",
+      },
+      {
+        question: "Will my loops still loop?",
+        answer: "Exported files don't keep their loop points. For a loop, download the sound's WAV from the library instead.",
+      },
+    ],
+    links: { loops: "Make a seamless loop", games: "Mirli for game makers" },
+  },
 };
