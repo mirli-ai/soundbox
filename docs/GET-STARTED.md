@@ -17,20 +17,17 @@ If you are not sure your computer qualifies, check the [system requirements](./R
 
 Download the installer from the [Mirli download page](https://mirli.app/download/), which picks the right one for
 your system. Linux packages are on the [latest release](https://github.com/mirli-ai/soundbox/releases/latest)
-page. Mirli used to be called Soundbox, and the installer files still carry that name.
-
-The installers are not signed yet, so your system asks you to confirm the first launch.
+page. Mirli used to be called Soundbox, and the installed app still has that name.
 
 **Windows:**
 
-1. Run `Soundbox_<VERSION>_x64-setup.exe`, where `<VERSION>` is the version number in the file you downloaded.
-2. In the **Windows protected your PC** dialog, click **More info**, and then click **Run anyway**.
+1. Run `Mirli_<VERSION>_x64-setup.exe`, where `<VERSION>` is the version number in the file you downloaded.
+2. The installer is not signed yet, so Windows may warn you. In the **Windows protected your PC** dialog, click **More info**, and then click **Run anyway**.
 
 **macOS:**
 
 1. Open the `.dmg` file and drag **Soundbox** to **Applications**.
-2. Open **Soundbox**. macOS refuses to open it the first time.
-3. Go to **System Settings > Privacy & Security**, find the message about Soundbox, and click **Open Anyway**.
+2. Open **Soundbox**.
 
 **Linux:**
 
