@@ -274,7 +274,7 @@ const press: Messages["press"] = {
         caption: "Die Startseite im hellen Design.",
       },
       voiceLab: {
-        alt: "Das Voice Lab: gespeicherte Stimmen als Karten und in einer Tabelle, aus einem Clip geklont oder in ein Modell eingebaut, mit der Anzahl ihrer Lesungen",
+        alt: "Das Voice Lab: gespeicherte Stimmen als Karten, aus einem Clip geklont oder in ein Modell eingebaut, darunter ein Feld zum Vergleichen mehrerer Stimmen mit derselben Zeile",
         caption: "Das Voice Lab, in dem Starterstimmen, eingebaute und geklonte Stimmen liegen.",
       },
       voiceClone: {
@@ -290,7 +290,7 @@ const press: Messages["press"] = {
         caption: "Die Musikseite nimmt einen Style-Prompt oder einen Songtext.",
       },
       sfx: {
-        alt: "Die SFX-Seite: der Prompt-Editor neben zehn Soundeffekten mit Lizenzbadges, Modellen und Längen",
+        alt: "Die SFX-Seite: der Prompt-Editor neben elf Soundeffekten mit Modellen, Tags und Längen",
         caption: "Die Soundeffekt-Seite. Jeder Take behält Prompt, Modell und Seed.",
       },
       audiobookCast: {
