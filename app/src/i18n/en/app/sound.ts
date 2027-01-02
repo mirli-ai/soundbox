@@ -13,6 +13,8 @@ export const soundText = area("sound", {
     splitIntoStemsChoose: "Split into stems…",
     /** Menu item, a verb: master this sound (finish its loudness and tone). */
     master: "Master…",
+    /** Menu item: take noise, hum and echo out of a recording of speech. */
+    clean: "Clean up speech…",
     makeVoice: "Make a voice from this",
     reusePrompt: "Reuse prompt",
     addToProject: "Add to a project",
@@ -31,6 +33,20 @@ export const soundText = area("sound", {
     studioFailed: "Could not open this in the studio",
     /** Stands for the program that made a sound, when it gave no name. */
     agent: "agent",
+  },
+
+  /** The window that cleans up a recording of speech. */
+  clean: {
+    title: "Clean up speech",
+    noise: "Background noise",
+    /** Beside "Background noise" until its model is here. `{size}` is "11 MB". */
+    noiseDownload: "Downloads {size} once",
+    hum: "Mains hum",
+    echo: "Room echo",
+    /** Button that starts it. */
+    start: "Clean up",
+    done: "Recording cleaned up",
+    failed: "Could not clean up the recording",
   },
 
   /** The sound's own page. */

@@ -44,7 +44,7 @@ import type {
   SoundMastering,
   StorySegment,
 } from "../schemas.js";
-import { masterSettingsSchema } from "../schemas.js";
+import { cleanSettingsSchema, masterSettingsSchema } from "../schemas.js";
 import type { MirliService } from "../service.js";
 import { storyCaptions } from "../story-captions.js";
 import { findSections } from "../llm/docs.js";
@@ -455,6 +455,16 @@ export const MCP_TOOLS: McpToolInfo[] = [
       "name into a single \"rest\" sound, which is the original minus what " +
       "you took out. Blocks until the audio is on disk. Needs a separation " +
       "model installed (`task: \"sep\"` in mirli.list_models).",
+    calls: 0,
+  },
+  {
+    name: "mirli.clean_speech",
+    title: "Clean up a speech recording",
+    description:
+      "Take background noise, mains hum and room echo out of a recording of " +
+      "speech in the library. Use it before making a voice from a noisy clip. " +
+      "Not for music. Saves the clean version as a new sound; the original is " +
+      "not changed. The first time noise is removed, an 11 MB model is downloaded.",
     calls: 0,
   },
   {
@@ -935,6 +945,7 @@ export const TOOL_ANNOTATIONS: Record<string, ToolAnnotations> = {
   "mirli.generate": ADDS,
   "mirli.master": ADDS,
   "mirli.separate": ADDS,
+  "mirli.clean_speech": ADDS,
   "mirli.repair_sound": ADDS,
   "mirli.list_models": READ_ONLY,
   "mirli.list_sounds": READ_ONLY,
@@ -2173,6 +2184,34 @@ export function buildMcp(
         const sound = ids[0] ? svc.getSound(ids[0]) : null;
         if (sound === null) throw new Error("Mastering produced no audio.");
         return json(toResult(svc, sound));
+      }),
+  );
+
+  mcp.registerTool(
+    "mirli.clean_speech",
+    {
+      title: meta["mirli.clean_speech"].title ?? undefined,
+      annotations: TOOL_ANNOTATIONS["mirli.clean_speech"],
+      description: meta["mirli.clean_speech"].description,
+      inputSchema: {
+        sound_id: z.string().describe("Library sound to clean up, up to 30 minutes long."),
+        noise: z.boolean().default(true).describe("Remove background noise."),
+        hum: z.boolean().default(true).describe("Remove 50 or 60 Hz mains hum."),
+        echo: z.boolean().default(false).describe("Turn down the echo of the room."),
+      },
+    },
+    async ({ sound_id, noise, hum, echo }, extra) =>
+      await track(extra, "mirli.clean_speech", { sound_id, noise, hum, echo }, async (rec) => {
+        const settings = cleanSettingsSchema.parse({ noise, hum, echo });
+        const svc = getService();
+        const progress = new ProgressReporter(extra);
+        const job = await awaitJob(svc, svc.submitClean(sound_id, settings).id, (j) => progress.job(j));
+        if (job.status !== "done") throw new Error(job.error || "Clean-up " + job.status);
+        const ids = (job.result?.sounds as string[]) ?? [];
+        rec.setSounds(ids);
+        const sound = ids[0] ? svc.getSound(ids[0]) : null;
+        if (sound === null) throw new Error("Clean-up produced no audio.");
+        return json({ ...toResult(svc, sound), hum_hz: job.result?.hum_hz ?? null });
       }),
   );
 

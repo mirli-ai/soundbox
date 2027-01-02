@@ -27,6 +27,7 @@ import {
   StarIcon,
   Trash2Icon,
   UserRoundIcon,
+  WandSparklesIcon,
 } from "@/lib/icons";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
@@ -52,6 +53,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { CleanDialog } from "@/components/clean-dialog";
 import { MasterDialog } from "@/components/master-dialog";
 import { SoundExportDialog } from "@/components/sound-export-dialog";
 import { OpenInStudioDialog, StemPickerDialog } from "@/components/stem-picker";
@@ -192,6 +194,7 @@ export function SoundCard({
    *  onto lanes). */
   const [stemPicker, setStemPicker] = useState(false);
   const [studioDialog, setStudioDialog] = useState(false);
+  const [cleanDialog, setCleanDialog] = useState(false);
   const [masterDialog, setMasterDialog] = useState(false);
   const [exporting, setExporting] = useState(false);
   const qc = useQueryClient();
@@ -524,7 +527,11 @@ export function SoundCard({
                   {card.coverTrack}
                 </DropdownMenuItem>
               )}
-              {!can.browser_only && <><DropdownMenuItem onClick={() => navigate(`/voice/new/clone?from=${sound.id}`)}>
+              {!can.browser_only && <><DropdownMenuItem onClick={() => setCleanDialog(true)}>
+                <WandSparklesIcon />
+                {t.clean}
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => navigate(`/voice/new/clone?from=${sound.id}`)}>
                 <MicIcon />
                 {t.makeVoice}
               </DropdownMenuItem></>}
@@ -619,6 +626,7 @@ export function SoundCard({
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          {cleanDialog && <CleanDialog sound={sound} onClose={() => setCleanDialog(false)} />}
           {masterDialog && <MasterDialog sound={sound} open onOpenChange={setMasterDialog} />}
     </>
   );

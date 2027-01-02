@@ -350,6 +350,40 @@ A successful response is `200 OK` with `application/zip`.
 | `400` | `ids` is missing, a sound is not a stem of this one, or a stem's file is missing |
 | `404` | No sound has this id |
 
+## Clean up a recording
+
+`POST /api/sounds/<SOUND_ID>/clean`
+
+Starts a `clean` job that takes noise, hum and echo out of a recording of
+speech, as a new sound. The original is not changed, and the new sound's
+`parent_id` points at it. It keeps the length, sample rate and channels.
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `<SOUND_ID>` | string | Yes | The recording, up to 30 minutes long |
+| `noise` | boolean | No | Background noise. Needs audio.cpp 0.8.0 or newer. Default `true` |
+| `hum` | boolean | No | Mains hum at 50 or 60 Hz and its harmonics. Default `true` |
+| `echo` | boolean | No | The echo of the room. Default `false` |
+
+```bash
+curl -X POST "http://127.0.0.1:17494/api/sounds/<SOUND_ID>/clean" \
+  -H 'Content-Type: application/json' \
+  -d '{"echo": true}'
+```
+
+A successful response is `202 Accepted` with a `job_id`. The finished job's
+`result.sounds` holds the new sound's id, and `result.hum_hz` the hum that was
+removed, or null. A job with only `hum` on fails when there is no hum.
+
+Removing noise downloads an 11 MB model the first time. `GET /api/clean` says
+whether it is here: `noise.installed` and `noise.size_bytes`.
+
+| Status | Cause |
+|---|---|
+| `400` | The recording is longer than 30 minutes |
+| `404` | No sound has this id |
+| `422` | `noise`, `hum` and `echo` are all false |
+
 ## Master a sound
 
 `POST /api/sounds/<SOUND_ID>/master`

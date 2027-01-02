@@ -19,7 +19,7 @@ This reference covers the transports and every tool. To connect a particular ass
 | Page | What it covers |
 |---|---|
 | [Transports](./MCP-CONNECT.md) | Streamable HTTP, the stdio bridge, access tokens, allowed hosts, progress notifications |
-| [Sound tools](./MCP-SOUNDS.md) | `generate`, `separate`, `master`, `repair_sound`, `enhance_prompt`, `list_models`, the library and trash tools, `search_docs` |
+| [Sound tools](./MCP-SOUNDS.md) | `generate`, `separate`, `master`, `clean_speech`, `repair_sound`, `enhance_prompt`, `list_models`, the library and trash tools, `search_docs` |
 | [Voice and story tools](./MCP-STORIES.md) | `list_voices`, `speak`, model selection, `delivery`, and the nine story tools |
 | [Studio tools](./MCP-STUDIO.md) | Lanes, the device rack, and reading and editing the open studio |
 | [Audiobook tools](./MCP-AUDIOBOOKS.md) | Import, cast, edit, voice, beds, and master and export a book |
@@ -31,7 +31,7 @@ There are fifty-four tools in ten groups. Every name is prefixed `soundbox.`, wh
 
 | Group | Tools | Page |
 |---|---|---|
-| Sounds | `generate`, `separate`, `master`, `repair_sound`, `enhance_prompt`, `list_models`, `list_sounds`, `get_sound`, `delete_sound`, `list_export_presets`, `export_sounds` | [Sound tools](./MCP-SOUNDS.md) |
+| Sounds | `generate`, `separate`, `master`, `clean_speech`, `repair_sound`, `enhance_prompt`, `list_models`, `list_sounds`, `get_sound`, `delete_sound`, `list_export_presets`, `export_sounds` | [Sound tools](./MCP-SOUNDS.md) |
 | Trash | `list_trash`, `restore_from_trash` | [Sound tools](./MCP-SOUNDS.md#soundboxlist_trash) |
 | Voices | `list_voices`, `design_voice`, `speak` | [Voice and story tools](./MCP-STORIES.md#voices) |
 | Stories | `create_story`, `list_stories`, `get_story`, `add_lines`, `update_line`, `speak_story`, `delete_line`, `split_line`, `export_story` | [Voice and story tools](./MCP-STORIES.md#stories) |
@@ -42,7 +42,7 @@ There are fifty-four tools in ten groups. Every name is prefixed `soundbox.`, wh
 | Voicing and export | `render_audiobook`, `add_bed`, `master_and_export_audiobook` | [Audiobook tools](./MCP-AUDIOBOOKS.md#voicing-and-export) |
 | Documentation | `search_docs` | [Sound tools](./MCP-SOUNDS.md#soundboxsearch_docs) |
 
-Twelve of them wait on a render, a split or an export before they answer: `generate`, `separate`, `master`, `design_voice`, `speak`,
+Thirteen of them wait on a render, a split or an export before they answer: `generate`, `separate`, `master`, `clean_speech`, `design_voice`, `speak`,
 `speak_story`, `export_story`, `export_sounds`, `open_in_studio`, `render_audiobook`,
 `master_and_export_audiobook`, and `add_bed` with a prompt. They send [progress notifications](./MCP-CONNECT.md#progress-and-timeouts) while they wait.
 `delete_sound` and `delete_audiobook` move things to the trash, where `restore_from_trash` brings them back. Four

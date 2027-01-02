@@ -44,6 +44,7 @@ import {
   SlidersHorizontalIcon,
   StarIcon,
   Trash2Icon,
+  WandSparklesIcon,
 } from "@/lib/icons";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
@@ -68,6 +69,7 @@ import { LicenseChip } from "@/components/license-badge";
 import { PeakGlyph } from "@/components/peak-glyph";
 import { SoundTileArt } from "@/components/sound-card";
 import { MasterCompare } from "@/components/master-compare";
+import { CleanDialog } from "@/components/clean-dialog";
 import { MasterDialog } from "@/components/master-dialog";
 import { SoundEditor, type SoundEditorHandle } from "@/components/sound-editor";
 import { StemMixer } from "@/components/stem-mixer";
@@ -357,6 +359,7 @@ function SoundDetail() {
    *  closed and let go of focus (the same handoff as `sound-card.tsx`). */
   const renameAfterMenu = useRef(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [cleanOpen, setCleanOpen] = useState(false);
   const [masterOpen, setMasterOpen] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [work, setWork] = useState<Work | null>(null);
@@ -684,7 +687,11 @@ function SoundDetail() {
               <RotateCcwIcon />
               {actions.reusePrompt}
             </DropdownMenuItem>}
-            {!can.browser_only && <><DropdownMenuItem onClick={() => navigate(`/voice/new/clone?from=${sound.id}`)}>
+            {!can.browser_only && <><DropdownMenuItem onClick={() => setCleanOpen(true)}>
+              <WandSparklesIcon />
+              {actions.clean}
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => navigate(`/voice/new/clone?from=${sound.id}`)}>
               <MicIcon />
               {actions.makeVoice}
             </DropdownMenuItem>
@@ -786,6 +793,7 @@ function SoundDetail() {
           <MasterCompare sound={sound} className="mt-3" />
         </section>
       )}
+      {cleanOpen && <CleanDialog sound={sound} onClose={() => setCleanOpen(false)} />}
       {masterOpen && <MasterDialog sound={sound} open onOpenChange={setMasterOpen} />}
 
       <div className={cn("mt-8 grid gap-8", hasMain && "lg:grid-cols-[minmax(0,1fr)_21rem]")}>

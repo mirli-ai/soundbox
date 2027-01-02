@@ -19,6 +19,9 @@ import { repairAudio } from "./audio/repair.js";
 import type { GenerationModel } from "./models/types.js";
 import { partGapS, type SpokenPart } from "./audiobook/dialogue-parts.js"; // [audiobooks:voice]
 import { runMusicMaster } from "./audio/music-master-worker.js";
+import { runClean } from "./audio/clean-worker.js";
+import type { Hum } from "./audio/clean.js";
+import { NoiseRemover } from "./audio/noise-remover.js";
 import { extendWindowed as extendInPasses } from "./audio/extendWindowed.js";
 import * as reference from "./audio/reference.js";
 import {
@@ -130,6 +133,7 @@ import type {
   SegmentGenerate,
   SegmentPatch,
   RepaintRequest,
+  CleanSettings,
   MasterSettings,
   SeparateRequest,
   Session,
@@ -224,6 +228,9 @@ function reporter(
   };
   return Object.assign(fn, { handle });
 }
+
+/** The longest recording clean-up takes: it is held in memory whole. */
+const CLEAN_MAX_S = 30 * 60;
 
 /**
  * The quality check on a repaired sound. What the first check found by
@@ -496,6 +503,7 @@ export class MirliService {
   /** Sampled instruments for the MIDI dry render — see instruments/index.ts.
    *  Reads the models directory at call time, like everything under `paths`. */
   readonly instruments = new InstrumentLibrary(() => this.config.paths.models);
+  readonly noiseRemover = new NoiseRemover(() => this.config.paths.models);
 
   /** Takes of designed voices nobody has saved yet — see voices/design.ts. */
   readonly designTakes = new DesignTakes(() => join(this.config.paths.cache, "voice-design"));
@@ -1601,6 +1609,74 @@ export class MirliService {
     };
     this.db.insertSound(sound, `${id}.wav`);
     return sound;
+  }
+
+  /** Take noise, hum and echo out of a recording, into a new sound. */
+  submitClean(soundId: string, settings: CleanSettings): Job {
+    const source = this.db.getSound(soundId);
+    if (source === null) throw new ModelError(`Sound '${soundId}' not found.`);
+    if (source.duration_s > CLEAN_MAX_S) {
+      throw new ModelError(`Clean-up takes recordings up to ${CLEAN_MAX_S / 60} minutes long.`);
+    }
+    return this.jobs.submit("clean", { sound_id: soundId, ...settings }, (handle) => this.runClean(source, settings, handle));
+  }
+
+  private async runClean(source: Sound, settings: CleanSettings, handle: JobHandle): Promise<Record<string, unknown>> {
+    const sourcePath = this.absolutePath(source.id);
+    if (sourcePath === null) throw new ModelError(`Sound '${source.id}' has no file on disk.`);
+    // Asked first, so a missing runtime is not found out after the echo pass.
+    if (settings.noise) await this.noiseRemover.runtime();
+    const tmp = await mkdtemp(join(tmpdir(), "mirli-clean-"));
+    try {
+      let from = sourcePath;
+      let hum: Hum | null = null;
+      if (settings.hum || settings.echo) {
+        handle.progress(0.05, settings.echo ? "Reducing echo" : "Removing hum", "generating");
+        from = join(tmp, "still-noisy.wav");
+        ({ hum } = await runClean(
+          { source: sourcePath, target: from, hum: settings.hum, echo: settings.echo },
+          handle.signal,
+          (f) => handle.progress(0.05 + 0.45 * f, "Reducing echo", "generating"),
+        ));
+        handle.checkCancelled();
+      }
+      if (!settings.noise && !settings.echo && hum === null) throw new ModelError("No hum found.");
+      const { audio, sampleRate } = dsp.readWav(from);
+      const clean = settings.noise
+        ? await this.noiseRemover.run(audio, sampleRate, handle.signal, reporter(handle, 0.5, 0.45, "Removing noise"))
+        : audio;
+      handle.checkCancelled();
+
+      // The recording can be deleted for good while this runs.
+      const original = this.db.getSound(source.id);
+      if (original === null) throw new ModelError("The recording was deleted while it was being cleaned.");
+      const id = randomUUID();
+      const made = dsp.writeProcessed(dsp.clip(clean), sampleRate, join(this.config.paths.sounds, `${id}.wav`));
+      const sound: Sound = {
+        ...original,
+        id,
+        created_at: now(),
+        name: `${original.name} (cleaned)`,
+        file: `/files/${id}.wav`,
+        peaks: made.peaks,
+        size_bytes: made.sizeBytes,
+        duration_s: round3(made.durationS),
+        sample_rate: sampleRate,
+        channels: made.channels,
+        favorite: false,
+        parent_id: original.id,
+        split_id: null,
+        edit: null,
+        loop_points: null,
+        artwork: null,
+        qa: null,
+        mastering: null,
+      };
+      this.db.insertSound(sound, `${id}.wav`);
+      return { sounds: [id], hum_hz: hum && Math.round(hum.hz * 10) / 10 };
+    } finally {
+      await rm(tmp, { recursive: true, force: true }).catch(() => {});
+    }
   }
 
   /**

@@ -1,0 +1,245 @@
+/**
+ * Clean-up of speech recordings: hum and echo measured against the recording
+ * they were added to, and noise removal with a stand-in for audio.cpp.
+ */
+
+import { existsSync } from "node:fs";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import type { FastifyInstance } from "fastify";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
+import { buildApp } from "../src/app.js";
+import { findHum, reduceEcho, removeHum } from "../src/audio/clean.js";
+import { runClean } from "../src/audio/clean-worker.js";
+import { type Audio, readWav, writeWav } from "../src/audio/dsp.js";
+import { prng } from "../src/audio/master.js";
+import { NoiseRemover } from "../src/audio/noise-remover.js";
+import { Config } from "../src/config.js";
+import { CancelledJob } from "../src/errors.js";
+import type { Sound } from "../src/schemas.js";
+import type { MirliService } from "../src/service.js";
+
+const RATE = 24_000;
+
+/** A stand-in for a voice: short syllables with a moving pitch, and pauses. */
+function voice(seconds: number, rate = RATE): Float32Array {
+  const rand = prng(3);
+  const out = new Float32Array(Math.round(seconds * rate));
+  let at = 0;
+  while (at < out.length) {
+    const length = Math.round((0.12 + 0.15 * rand()) * rate);
+    const from = 105 + 70 * rand();
+    const glide = (rand() - 0.5) * 60;
+    let phase = 0;
+    for (let i = 0; i < length && at + i < out.length; i++) {
+      const p = i / length;
+      phase += (2 * Math.PI * (from + glide * p)) / rate;
+      let v = 0;
+      for (let h = 1; h <= 20; h++) v += Math.sin(phase * h) / h ** 1.2;
+      out[at + i] = 0.12 * v * Math.sin(Math.PI * p);
+    }
+    at += length + Math.round((rand() < 0.2 ? 0.4 : 0.05) * rate);
+  }
+  return out;
+}
+
+/** How far `got` stands over its difference from `want`, in dB. */
+function match(want: Float32Array, got: Float32Array): number {
+  let dot = 0, power = 0;
+  for (let i = 0; i < want.length; i++) {
+    dot += want[i] * got[i];
+    power += want[i] ** 2;
+  }
+  const g = dot / power;
+  let signal = 0, rest = 0;
+  for (let i = 0; i < want.length; i++) {
+    signal += (g * want[i]) ** 2;
+    rest += (got[i] - g * want[i]) ** 2;
+  }
+  return 10 * Math.log10(signal / (rest + 1e-20));
+}
+
+const withHum = (x: Float32Array, hz: number, rate = RATE): Float32Array =>
+  x.map((v, i) => {
+    let hum = 0;
+    for (const [h, level] of [[1, 0.05], [2, 0.03], [3, 0.03], [5, 0.02]]) hum += level * Math.sin((2 * Math.PI * hz * h * i) / rate + h);
+    return v + hum;
+  });
+
+describe("mains hum", { timeout: 120_000 }, () => {
+  it.each([50, 60, 59.9])("finds %d Hz and takes it out of the voice", (hz) => {
+    const clean = voice(9);
+    const noisy = withHum(clean, hz);
+    const hum = findHum([noisy], RATE)!;
+    expect(Math.abs(hum.hz - hz)).toBeLessThanOrEqual(0.15);
+    expect(hum.harmonics).toEqual(expect.arrayContaining([1, 2, 3, 5]));
+    const [out] = removeHum([noisy], RATE, hum);
+    expect(out).toHaveLength(noisy.length);
+    expect(match(clean, out)).toBeGreaterThan(match(clean, noisy) + 8);
+  });
+
+  it("finds none in a clean voice, silence or a short clip", () => {
+    expect(findHum([voice(9)], RATE)).toBeNull();
+    expect(findHum([new Float32Array(9 * RATE)], RATE)).toBeNull();
+    expect(findHum([withHum(voice(1), 50)], RATE)).toBeNull();
+  });
+});
+
+describe("room echo", { timeout: 120_000 }, () => {
+  const rand = prng(11);
+  const room = Float32Array.from({ length: Math.round(0.35 * RATE) }, (_, i) => (i ? 0.05 * (rand() * 2 - 1) * Math.exp((-6.9 * i) / (0.4 * RATE)) : 1));
+  const inRoom = (x: Float32Array): Float32Array => {
+    const out = new Float32Array(x.length);
+    for (let k = 0; k < room.length; k++) for (let i = k; i < x.length; i++) out[i] += x[i - k] * room[k];
+    return out;
+  };
+
+  it("is turned down, in a recording longer than one block too", () => {
+    const clean = voice(20);
+    const wet = inRoom(clean);
+    const seen: number[] = [];
+    const [out] = reduceEcho([wet], RATE, (f) => seen.push(f));
+    expect(out).toHaveLength(wet.length);
+    expect(match(clean, out)).toBeGreaterThan(match(clean, wet) + 1);
+    expect(seen.at(-1)).toBe(1);
+  });
+
+  it("leaves silence silent and keeps very short clips", () => {
+    expect(reduceEcho([new Float32Array(RATE)], RATE)[0].every((v) => v === 0)).toBe(true);
+    const [out] = reduceEcho([voice(0.05)], RATE);
+    expect(out).toHaveLength(Math.round(0.05 * RATE));
+    expect(out.every(Number.isFinite)).toBe(true);
+  });
+});
+
+describe("noise", () => {
+  let dir: string;
+  const progress = Object.assign(() => {}, {});
+  beforeEach(async () => {
+    dir = await mkdtemp(join(tmpdir(), "mirli-rnnoise-"));
+    return () => rm(dir, { recursive: true, force: true });
+  });
+
+  /** audio.cpp's RNNoise without the model: 20 ms late, and nothing else. */
+  const remover = (version: string | null, binary: string | null = "audiocpp_cli") => {
+    const calls = { downloads: [] as string[], args: [] as string[][] };
+    const made = new NoiseRemover(() => dir, {
+      findBinary: async () => binary,
+      runtimeVersion: async () => ({ version, older_than: null }),
+      downloadToFile: async (url, dest, options) => {
+        calls.downloads.push(url);
+        expect(options?.expectedSha256).toMatch(/^[0-9a-f]{64}$/);
+        await writeFile(dest, Buffer.alloc(options!.expectedBytes!));
+        return { bytes: 0, sha256: "", resumedFrom: 0, attempts: 1 };
+      },
+      runChild: async (_file, args) => {
+        calls.args.push([...args]);
+        const { audio, sampleRate } = readWav(args[args.indexOf("--audio") + 1]);
+        expect(sampleRate).toBe(48_000);
+        const late = new Float32Array(audio[0].length);
+        late.set(audio[0].subarray(0, late.length - 960), 960);
+        writeWav(args[args.indexOf("--out") + 1], [late], sampleRate);
+        return "";
+      },
+    });
+    return { made, calls };
+  };
+
+  it("keeps length, rate, channels and timing, and downloads the model once", async () => {
+    const { made, calls } = remover("0.9.6");
+    const input: Audio = [voice(2), voice(2).map((v) => v * 0.5)];
+    expect(made.status().installed).toBe(false);
+    const out = await made.run(input, RATE, new AbortController().signal, progress);
+    expect(out.map((ch) => ch.length)).toEqual(input.map((ch) => ch.length));
+    for (const c of [0, 1]) expect(match(input[c], out[c])).toBeGreaterThan(25);
+    expect(made.status().installed).toBe(true);
+    await made.run([input[0]], RATE, new AbortController().signal, progress);
+    expect(calls.downloads).toHaveLength(1);
+    expect(calls.args).toHaveLength(3);
+    expect(calls.args[0].join(" ")).toContain("--load-option utility=rnnoise --backend cpu");
+  });
+
+  it("says what is missing before it downloads anything", async () => {
+    for (const [r, message] of [
+      [remover("0.9.6", null), /needs audio\.cpp\. Install/],
+      [remover("0.7.3"), /0\.8\.0 or newer.*0\.7\.3/],
+    ] as const) {
+      await expect(r.made.run([voice(1)], RATE, new AbortController().signal, progress)).rejects.toThrow(message);
+      expect(r.calls.downloads).toEqual([]);
+    }
+  });
+});
+
+describe("in the library", { timeout: 120_000 }, () => {
+  let dir: string;
+  let app: FastifyInstance;
+  let svc: MirliService;
+  let source: Sound;
+  const ended = async (jobId: string) => {
+    for (;;) {
+      const job = svc.jobs.get(jobId)!;
+      if (["error", "done", "cancelled"].includes(job.status)) return job;
+      await new Promise((r) => setTimeout(r, 25));
+    }
+  };
+  const clean = (id: string, payload: object = {}) => app.inject({ method: "POST", url: `/api/sounds/${id}/clean`, payload });
+
+  beforeAll(async () => {
+    dir = await mkdtemp(join(tmpdir(), "mirli-clean-test-"));
+    app = buildApp(new Config(dir), { serveUi: false });
+    await app.ready();
+    svc = (app as unknown as { soundbox: MirliService }).soundbox;
+    source = svc.importSound([withHum(voice(9), 50)], RATE, { name: "Interview", source: "import", normalize: false });
+  });
+  afterAll(async () => {
+    await app.close();
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  it("saves the clean version beside the original", async () => {
+    const res = await clean(source.id, { noise: false, hum: true, echo: true });
+    expect(res.statusCode).toBe(202);
+    const job = await ended(res.json().job_id);
+    expect(job.error ?? null).toBeNull();
+    const result = job.result as { sounds: string[]; hum_hz: number };
+    expect(result.hum_hz).toBeCloseTo(50, 0);
+    const made = svc.getSound(result.sounds[0])!;
+    expect(made).toMatchObject({ name: "Interview (cleaned)", parent_id: source.id, sample_rate: RATE, duration_s: source.duration_s });
+    expect(findHum(readWav(svc.absolutePath(made.id)!).audio, RATE)).toBeNull();
+    expect(svc.getSound(source.id)!.name).toBe("Interview");
+  });
+
+  it("says so when there was no hum to remove", async () => {
+    const plain = svc.importSound([voice(9)], RATE, { name: "Plain", source: "import", normalize: false });
+    const job = await ended((await clean(plain.id, { noise: false })).json().job_id);
+    expect(job.error).toContain("No hum found");
+  });
+
+  it("refuses nothing to do, unknown sounds and very long recordings", async () => {
+    expect((await clean(source.id, { noise: false, hum: false })).statusCode).toBe(422);
+    expect((await clean("nope")).statusCode).toBe(404);
+    const real = svc.db.getSound.bind(svc.db);
+    svc.db.getSound = (id) => ({ ...real(id)!, duration_s: 1801 });
+    try {
+      expect((await clean(source.id)).statusCode).toBe(400);
+    } finally {
+      svc.db.getSound = real;
+    }
+  });
+
+  it("says whether the noise model is here", async () => {
+    expect((await app.inject({ method: "GET", url: "/api/clean" })).json()).toEqual({ noise: { installed: false, size_bytes: 11_540_996 } });
+  });
+
+  it("stops its worker when cancelled", async () => {
+    const abort = new AbortController();
+    const target = join(dir, "cancelled.wav");
+    const running = runClean({ source: svc.absolutePath(source.id)!, target, hum: true, echo: true }, abort.signal);
+    abort.abort();
+    await expect(running).rejects.toBeInstanceOf(CancelledJob);
+    expect(existsSync(target)).toBe(false);
+  });
+});

@@ -26,6 +26,25 @@ Every edit saves a new version and leaves the original in your library.
 | **EQ** | Whole clip | Cuts rumble below a frequency, or hiss above one. |
 | **Pitch & speed** | Whole clip | Shifts the pitch without changing the length, or the speed without changing the pitch. |
 
+## Clean up speech
+
+Take background noise, hum and echo out of a recording of someone speaking,
+for example before you make a voice from it. The clean version is a new sound;
+the original is not changed.
+
+1. Click **⋯** on the recording and select **Clean up speech…**.
+2. Turn on what you want to remove.
+3. Click **Clean up**. When it is done, click **Open** in the message.
+
+| Option | What it does |
+| --- | --- |
+| **Background noise** | Removes fans, hiss, traffic and typing. Needs audio.cpp, and downloads an 11 MB model the first time. |
+| **Mains hum** | Removes the steady hum of power lines at 50 or 60 Hz. A recording without hum is left as it is. |
+| **Room echo** | Turns the echo down. It does not remove a strong echo. |
+
+It is made for speech. Music loses detail, because the noise remover takes
+instruments for noise. Recordings can be up to 30 minutes long.
+
 ## Master a song
 
 Mastering sets the tone, dynamics, stereo width and loudness of a finished mix. The master is a new sound; the

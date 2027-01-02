@@ -26,6 +26,7 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Clean up speech.** Take background noise, mains hum and room echo out of a recording, from **Clean up speech…** in a sound's menu. The result is a new sound, ready to make a voice from. Also `POST /api/sounds/<SOUND_ID>/clean` and `mirli.clean_speech`.
 - **Speak text while it is being written.** `GET /api/speak/socket` is a WebSocket that takes text a few words at a time, reads each sentence as soon as it is complete, and stops when you cancel. See [Stream text into speech](docs/API-SPEECH.md#stream-text-into-speech).
 - Apps that use ElevenLabs' `stream-input` WebSocket, including the Python SDK's `convert_realtime`, can use Mirli. See [ElevenLabs-compatible endpoints](docs/API-ELEVENLABS.md#stream-text-into-speech).
 - **The app in Simplified Chinese.** It follows your system's language, or pick one under **Settings → Interface → Language**. Navigation, first-run setup, Settings, Models, the Library and a sound's own page are translated; the remaining pages still show in English.

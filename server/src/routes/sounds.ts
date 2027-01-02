@@ -14,7 +14,7 @@ import * as dsp from "../audio/dsp.js";
 import { masterPresets } from "../audio/music-master.js";
 import { SOUND_SORTS, UNSET, type UpdateSoundPatch } from "../db.js";
 import type { Source } from "../schemas.js";
-import { masterSettingsSchema, soundEditRequestSchema, soundPatchSchema } from "../schemas.js";
+import { cleanSettingsSchema, masterSettingsSchema, soundEditRequestSchema, soundPatchSchema } from "../schemas.js";
 import type { MirliService } from "../service.js";
 import { trashItem } from "../trash.js";
 import { HttpError, boolQuery, enumQuery, intQuery, listQuery, permanent, strQuery } from "./helpers.js";
@@ -174,6 +174,16 @@ export function registerSounds(app: FastifyInstance, svc: MirliService): void {
   });
 
   app.get("/api/master/presets", async () => masterPresets());
+
+  /** Take noise, hum and echo out of a recording, as a new sound. */
+  app.post<IdParams>("/api/sounds/:sound_id/clean", async (request, reply) => {
+    const settings = cleanSettingsSchema.parse(request.body ?? {});
+    if (svc.getSound(request.params.sound_id) === null) throw new HttpError(404, "Sound not found");
+    return reply.code(202).send({ job_id: svc.submitClean(request.params.sound_id, settings).id });
+  });
+
+  /** Whether removing noise will download its model first. */
+  app.get("/api/clean", async () => ({ noise: svc.noiseRemover.status() }));
 
   /** Reveal the WAV on disk in the OS file manager — Explorer, Finder, or
    *  whatever the desktop's default is on Linux. Only meaningful because

@@ -2,6 +2,7 @@
 
 import { count, getText } from "@/i18n/app";
 import { requestsText } from "@/i18n/en/app/requests";
+import { soundText } from "@/i18n/en/app/sound";
 import { fmt } from "@/i18n/format";
 import {
   useMutation,
@@ -47,6 +48,7 @@ import {
   type UpdateStatus,
   type Job,
   type JobRef,
+  type CleanSettings,
   type MasterSettings,
   type ImageStatus,
   type InstrumentInfo,
@@ -118,6 +120,7 @@ export const qk = {
   historyEntries: (id: string) => ["conversation", id, "entries"] as const,
   imageStatus: ["image-status"] as const,
   instruments: ["instruments"] as const,
+  cleanInfo: ["clean"] as const,
   endpoints: ["endpoints"] as const,
   mcpStatus: ["mcp-status"] as const,
   mcpCalls: (query: McpCallQuery) => ["mcp-calls", query] as const,
@@ -763,6 +766,38 @@ export function useEditSound() {
       void qc.invalidateQueries({ queryKey: ["sounds"] });
     },
   });
+}
+
+/** Clean up a recording. The result is offered in a toast, wherever the app is by then. */
+export function useCleanSound() {
+  const qc = useQueryClient();
+  return useMutation<JobRef, Error, { id: string; settings: CleanSettings }>({
+    mutationFn: ({ id, settings }) => api.cleanSound(id, settings),
+    onSuccess: ({ job_id }) => {
+      const t = getText(soundText);
+      const failed = (message?: string | null) => void toast.error(t.clean.failed, { description: message || undefined });
+      api.subscribeJob(
+        job_id,
+        (job) => {
+          if (job.status === "error") return failed(job.error);
+          const id = job.status === "done" ? job.result?.sounds?.[0] : undefined;
+          if (!id) return;
+          void qc.invalidateQueries({ queryKey: ["sounds"] });
+          void qc.invalidateQueries({ queryKey: qk.cleanInfo });
+          toast.success(t.clean.done, {
+            action: { label: t.actions.open, onClick: () => useDock.getState().open({ kind: "sound", id }) },
+          });
+        },
+        (error) => failed(errorMessage(error)),
+      );
+    },
+    onError: fail(getText(soundText).clean.failed),
+  });
+}
+
+/** Whether removing noise will download its model first. */
+export function useCleanInfo() {
+  return useQuery({ queryKey: qk.cleanInfo, queryFn: () => api.cleanInfo() });
 }
 
 /** Master a sound. The job is followed in `lib/master-jobs`. */
