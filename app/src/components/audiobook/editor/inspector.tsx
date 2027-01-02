@@ -19,6 +19,10 @@ import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { count, useText } from "@/i18n/app";
+import { audiobookText } from "@/i18n/en/app/audiobook";
+import { audiobookEditorText } from "@/i18n/en/app/audiobook-editor";
+import { fmt } from "@/i18n/format";
 import { api, errorMessage } from "@/lib/api";
 import {
   CHAPTER_KIND_LABELS,
@@ -56,6 +60,8 @@ function ParagraphInspector({
   number: number;
   ops: BookOps;
 }) {
+  const all = useText(audiobookEditorText);
+  const t = all.inspector;
   const qc = useQueryClient();
   const tts = useTts();
   const story = useStory(chapter.story_id);
@@ -77,29 +83,29 @@ function ParagraphInspector({
     mutationFn: (options: Record<string, string>) =>
       api.updateSegment(chapter.story_id, paragraph.id, { request_options: options }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: abk.paragraphs(book.id, chapter.id) }),
-    onError: (err) => toast.error("Could not save the delivery", { description: errorMessage(err) }),
+    onError: (err) => toast.error(t.deliveryFailed, { description: errorMessage(err) }),
   });
 
   return (
     <div>
-      <PanelSection title={`Paragraph ${number}`} action={<StatusBadge status={paragraph.status} />}>
+      <PanelSection title={fmt(t.paragraph, { number })} action={<StatusBadge status={paragraph.status} />}>
         <PanelField
-          label="Read by"
+          label={all.readBy}
           hint={
             <>
-              {voice?.name ?? "No voice set"}
-              {modelId ? ` · ${model?.name ?? `${modelId}, which is not installed`}` : " · no text-to-speech model is installed"}
-              {book.settings.cast_mode === "single" && character ? " · single cast, so the narrator reads it" : ""}
+              {voice?.name ?? t.noVoice}
+              {modelId ? ` · ${model?.name ?? fmt(t.modelNotInstalled, { model: modelId })}` : ` · ${t.noModel}`}
+              {book.settings.cast_mode === "single" && character ? ` · ${t.singleCast}` : ""}
             </>
           }
         >
           <Combobox
-            aria-label="Read by"
+            aria-label={all.readBy}
             value={paragraph.character_id ?? NARRATOR}
             onChange={(v) => void ops.cast([paragraph], v === NARRATOR ? null : v)}
-            searchPlaceholder="Search the cast"
+            searchPlaceholder={t.searchCast}
             options={[
-              { value: NARRATOR, label: "Narrator", icon: <CastDot color={0} /> },
+              { value: NARRATOR, label: all.narrator, icon: <CastDot color={0} />, keywords: audiobookEditorText.en.narrator },
               ...book.characters.map((c) => ({
                 value: c.id,
                 label: c.name,
@@ -111,11 +117,11 @@ function ParagraphInspector({
         </PanelField>
         <div>
           <PanelRow>
-            Locked
+            {t.locked}
             <Switch checked={paragraph.locked} onCheckedChange={(locked) => void ops.setLocked([paragraph], locked)} />
           </PanelRow>
           <PanelRow>
-            Chapter heading
+            {all.chapterHeading}
             <Switch
               checked={paragraph.is_heading}
               onCheckedChange={(is_heading) => update.mutate({ id: paragraph.id, patch: { is_heading } })}
@@ -124,41 +130,41 @@ function ParagraphInspector({
         </div>
       </PanelSection>
 
-      <PanelSection title="Delivery">
+      <PanelSection title={t.delivery}>
         {model ? (
           <DeliveryControls
             params={model.params}
             value={paragraph.request_options}
             inherited={story.data?.request_options ?? {}}
-            inheritedLabel="the book"
+            inheritedFrom="book"
             disabled={paragraph.locked || delivery.isPending}
             onChange={(next) => delivery.mutate(next)}
           />
         ) : (
-          <p className="text-muted-foreground text-sm">Install a text-to-speech model to set how this paragraph is read.</p>
+          <p className="text-muted-foreground text-sm">{t.deliveryNoModel}</p>
         )}
         {/* A voice reads on the model it was made on; overriding that is rare,
             so it folds away. */}
         <details className="group" open={paragraph.model_id ? true : undefined}>
           <summary className="text-muted-foreground hover:text-foreground cursor-pointer text-xs select-none">
-            Model{paragraph.model_id ? " · overridden" : ""}
+            {paragraph.model_id ? t.modelOverridden : t.model}
           </summary>
           <div className="mt-2">
             <PanelField
-              label="Model for this paragraph"
+              label={t.modelForParagraph}
               hint={
                 paragraph.model_id
-                  ? "A cloned voice may not sound like itself on another model."
-                  : "Change this only for a line the voice's model gets wrong."
+                  ? t.overriddenHint
+                  : t.modelHint
               }
             >
               <Combobox
-                aria-label="Model for this paragraph"
+                aria-label={t.modelForParagraph}
                 value={paragraph.model_id ?? VOICE_MODEL}
                 onChange={(v) => update.mutate({ id: paragraph.id, patch: { model_id: v === VOICE_MODEL ? null : v } })}
-                searchPlaceholder="Search models"
+                searchPlaceholder={t.searchModels}
                 options={[
-                  { value: VOICE_MODEL, label: "The voice's own model" },
+                  { value: VOICE_MODEL, label: t.voicesOwnModel },
                   ...tts.models.map((m) => ({ value: m.id, label: m.name })),
                 ]}
               />
@@ -171,6 +177,8 @@ function ParagraphInspector({
 }
 
 function ChapterInspector({ book, chapter }: { book: BookDetail; chapter: ChapterWithStats }) {
+  const t = useText(audiobookEditorText).inspector;
+  const kindNames = useText(audiobookText).kinds;
   const update = useUpdateChapter(book.id);
   const s = chapter.stats;
   const kinds = Object.keys(CHAPTER_KIND_LABELS) as ChapterKind[];
@@ -180,21 +188,21 @@ function ChapterInspector({ book, chapter }: { book: BookDetail; chapter: Chapte
         <h3 className="truncate text-sm font-medium">{chapter.title}</h3>
         {/* One line of readouts, not a grid of tiles. */}
         <p className="readout text-muted-foreground leading-relaxed">
-          {s.voiced}/{s.paragraphs} voiced
-          {s.locked ? ` · ${s.locked} locked` : ""}
-          {s.duration_s > 0 ? ` · ${formatDuration(s.duration_s)}` : ""} · {s.characters.toLocaleString()} characters
+          {count(t.voiced, s.paragraphs, { voiced: s.voiced })}
+          {s.locked ? ` · ${count(t.lockedCount, s.locked)}` : ""}
+          {s.duration_s > 0 ? ` · ${formatDuration(s.duration_s)}` : ""} · {count(t.characters, s.characters)}
         </p>
-        <PanelField label="Kind">
+        <PanelField label={t.kind}>
           <Combobox
-            aria-label="Chapter kind"
+            aria-label={t.chapterKind}
             value={chapter.kind}
             onChange={(kind) => update.mutate({ id: chapter.id, patch: { kind: kind as ChapterKind } })}
-            searchPlaceholder="Search kinds"
-            options={kinds.map((k) => ({ value: k, label: CHAPTER_KIND_LABELS[k] }))}
+            searchPlaceholder={t.searchKinds}
+            options={kinds.map((k) => ({ value: k, label: kindNames[k], keywords: CHAPTER_KIND_LABELS[k] }))}
           />
         </PanelField>
         <PanelRow>
-          Include in render and export
+          {t.include}
           <Switch checked={chapter.included} onCheckedChange={(included) => update.mutate({ id: chapter.id, patch: { included } })} />
         </PanelRow>
       </PanelSection>
@@ -220,34 +228,36 @@ export function Inspector({
   ops: BookOps;
   paragraphNumber: number;
 }) {
+  const all = useText(audiobookEditorText);
+  const t = all.inspector;
   return (
     <Tabs defaultValue="inspect" className="flex min-h-0 flex-1 flex-col gap-0">
       <TabsList className="mx-4 mt-3 w-auto">
         <TabsTrigger value="inspect" data-tour="ab-tab-inspect">
-          Inspect
+          {t.tabs.inspect}
         </TabsTrigger>
         <TabsTrigger value="cast" data-tour="ab-tab-cast">
-          Cast
+          {t.tabs.cast}
         </TabsTrigger>
         <TabsTrigger value="pronounce" data-tour="ab-tab-pronounce">
-          Pronounce
+          {t.tabs.pronounce}
         </TabsTrigger>
       </TabsList>
       <TabsContent value="inspect" className="min-h-0 flex-1 overflow-y-auto">
         {selectedCount > 1 ? (
           <div className="space-y-3 p-4">
-            <h3 className="text-sm font-medium">{selectedCount} paragraphs selected</h3>
+            <h3 className="text-sm font-medium">{count(t.selected, selectedCount)}</h3>
             <p className="text-muted-foreground text-sm">
-              Use the bar above the paragraphs to assign a character, or lock them all.
+              {t.selectedHint}
             </p>
             <div className="flex gap-2">
               <Button size="sm" variant="outline" onClick={() => onLockSelection(true)}>
                 <LockIcon />
-                Lock
+                {all.lock}
               </Button>
               <Button size="sm" variant="outline" onClick={() => onLockSelection(false)}>
                 <UnlockIcon />
-                Unlock
+                {all.unlock}
               </Button>
             </div>
           </div>
@@ -265,11 +275,11 @@ export function Inspector({
       </TabsContent>
       <TabsContent value="cast" className="min-h-0 flex-1 overflow-y-auto">
         <CastPanel bookId={book.id} />
-        <SlotPlaceholder>Characters and their voices appear here.</SlotPlaceholder>
+        <SlotPlaceholder>{t.castPlaceholder}</SlotPlaceholder>
       </TabsContent>
       <TabsContent value="pronounce" className="min-h-0 flex-1 overflow-y-auto">
         <PronunciationPanel bookId={book.id} />
-        <SlotPlaceholder>The pronunciation dictionary appears here.</SlotPlaceholder>
+        <SlotPlaceholder>{t.pronouncePlaceholder}</SlotPlaceholder>
       </TabsContent>
     </Tabs>
   );

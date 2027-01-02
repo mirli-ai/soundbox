@@ -101,11 +101,14 @@ const COSTLY = new Set([
   "mirli.speak_story",
   "mirli.separate",
   "mirli.master",
+  "mirli.clean_speech",
   "mirli.open_in_studio",
   "mirli.render_audiobook",
   "mirli.master_and_export_audiobook",
   "mirli.export_story",
   "mirli.import_manuscript",
+  "mirli.attach_video",
+  "mirli.export_video",
 ]);
 
 const DESTRUCTIVE = new Set([

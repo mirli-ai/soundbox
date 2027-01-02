@@ -19,6 +19,8 @@ import { repairAudio } from "./audio/repair.js";
 import type { GenerationModel } from "./models/types.js";
 import { partGapS, type SpokenPart } from "./audiobook/dialogue-parts.js"; // [audiobooks:voice]
 import { runMusicMaster } from "./audio/music-master-worker.js";
+import { runClean } from "./audio/clean-worker.js";
+import { NoiseRemover } from "./audio/noise-remover.js";
 import { extendWindowed as extendInPasses } from "./audio/extendWindowed.js";
 import * as reference from "./audio/reference.js";
 import {
@@ -52,7 +54,9 @@ import {
 import { listGpus, pickGpu } from "./gpu.js";
 import { HistoryStore } from "./history.js";
 import { beds } from "./audiobook/beds.js"; // [audiobooks:soundscape]
+import { duckLanes } from "./duck-lanes.js";
 import { EmptyMixError, type MixPlan, type PlannedClip, renderMixLanes, runLaneBusses, sumLanes } from "./audiobook/export-mix.js"; // [audiobooks:export]
+import { storyVideos } from "./story-video/service.js";
 import { DOWNLOAD_FAILURES_FILE, DownloadFailureStore } from "./models/downloadFailures.js";
 import { ModelManager } from "./models/manager.js";
 import * as audiocppBinary from "./models/audiocppBinary.js";
@@ -130,6 +134,7 @@ import type {
   SegmentGenerate,
   SegmentPatch,
   RepaintRequest,
+  CleanSettings,
   MasterSettings,
   SeparateRequest,
   Session,
@@ -170,14 +175,18 @@ import {
   type StemSelection,
 } from "./stems.js";
 import { audibleLevels, mixStems } from "./stem-mix.js";
-import { currentStems, PARTIAL_SPLIT } from "./stem-set.js";
+import { currentStems, isStemOf, PARTIAL_SPLIT } from "./stem-set.js";
 import { StoryHub } from "./story-hub.js";
 import { McpTelemetry } from "./telemetry.js";
+import { SimilarSounds } from "./similar/index.js";
 import { UpdateChecker } from "./updateCheck.js";
 import { envVar } from "./env.js";
 import { InstrumentLibrary, instrumentManifest } from "./instruments/index.js";
 import { newVoiceLabels } from "./voices/attributes.js";
 import { DesignTakes, designRequest } from "./voices/design.js";
+import { applyDictionary, prepareSpeech, type ReadNumbers } from "./speech/prepare.js";
+import { voiceStores } from "./audiobook/render-access.js";
+import type { PronunciationRule } from "./audiobook/types.js";
 import { seedStarterVoices } from "./voices/starters.js";
 
 const log = getLogger("mirli.service");
@@ -225,25 +234,10 @@ function reporter(
   return Object.assign(fn, { handle });
 }
 
-/**
- * The quality check on a repaired sound. What the first check found by
- * listening to the words, or in one line of a dialogue, still holds: a repair
- * does not touch it and the signal check cannot see it, so it is carried over.
- *
- * The check looks for clipping in the model's own output, which is hotter than
- * the levelled file. At full scale the file stands in for it, so a peak that
- * could not be rebuilt is still reported.
- */
-function recheck(audio: dsp.Audio, sampleRate: number, before: qa.AudioQa | null | undefined): qa.AudioQa {
-  const kept = (before?.reasons ?? []).filter((r) => /garbled|unclear speech|^line \d+: (silent|empty render)/.test(r));
-  const soft = (r: string): boolean => r.includes("unclear speech");
-  const report = qa.withFindings(
-    qa.analyseRender(dsp.peakNormalize(audio, 0), audio, sampleRate),
-    kept.filter((r) => !soft(r)),
-    kept.filter(soft),
-  );
-  return before?.speech ? { ...report, speech: before.speech } : report;
-}
+/** The longest recording clean-up takes: it is held in memory whole. */
+const CLEAN_MAX_S = 30 * 60;
+/** That long, in stereo at 48 kHz. */
+const CLEAN_MAX_SAMPLES = CLEAN_MAX_S * 48_000 * 2;
 
 const EDIT_LABELS: Record<SoundEditRequest["op"], string> = {
   trim: "trimmed",
@@ -377,6 +371,9 @@ function chooseSeed(seed: number | null | undefined): number {
   return Math.floor(Math.random() * 2 ** 31);
 }
 
+/** Nothing on the timeline is heard. A video export goes out silent instead. */
+export class NothingToMixError extends ModelError {}
+
 /** What "New story" names a story before you name it yourself. Also the
  *  marker `pruneEmptyStories` uses to tell an abandoned one from a deliberate
  *  blank. */
@@ -496,12 +493,15 @@ export class MirliService {
   /** Sampled instruments for the MIDI dry render — see instruments/index.ts.
    *  Reads the models directory at call time, like everything under `paths`. */
   readonly instruments = new InstrumentLibrary(() => this.config.paths.models);
+  readonly noiseRemover = new NoiseRemover(() => this.config.paths.models);
 
   /** Takes of designed voices nobody has saved yet — see voices/design.ts. */
   readonly designTakes = new DesignTakes(() => join(this.config.paths.cache, "voice-design"));
 
   /** The daily "is there a newer version?" question — see updateCheck.ts. */
   readonly updates: UpdateChecker;
+  /** Sounds like a sound, and the background measuring behind it. */
+  similar: SimilarSounds;
 
   constructor(config: Config) {
     this.config = config;
@@ -533,6 +533,7 @@ export class MirliService {
     this.image = new ImageService(config);
     this.telemetry = new McpTelemetry(this.db, config);
     this.updates = new UpdateChecker(config);
+    this.similar = new SimilarSounds(this.db, (id) => this.absolutePath(id));
   }
 
   /** Start the background machinery. The Python took the event loop to bind
@@ -543,6 +544,8 @@ export class MirliService {
     // Tests count voices from an empty library; test/starterVoices.test.ts
     // covers the seed itself.
     if (!process.env.VITEST) this.seedStarters();
+    // Tests start it themselves: test/similar.test.ts.
+    if (!process.env.VITEST) this.similar.start();
     // Tests and the dev server must not phone anyone: the endpoint counts
     // requests, and a contributor's restarts are not installs.
     if (!process.env.VITEST && this.serverCapabilities.updates) this.updates.start();
@@ -563,9 +566,11 @@ export class MirliService {
 
   async close(): Promise<void> {
     this.jobs.stop();
+    await this.jobs.cancelAll("batch", 5000);
     this.designTakes.clear();
     this.updates.stop();
     this.telemetry.close();
+    await this.similar.close();
     await this.models.unload();
     // Our child process, so it does not outlive us.
     await this.models.runtime.stop();
@@ -867,9 +872,7 @@ export class MirliService {
         // Cancelled or failed before writing anything: don't strand an empty
         // session in the sidebar. deleteIfEmpty only prunes a session with no
         // sounds, so a partly-successful batch stays.
-        if (req.session_id && this.db.deleteIfEmpty(req.session_id)) {
-          log.info(`pruned empty session ${req.session_id}`);
-        }
+        if (req.session_id) this.pruneSession(req.session_id, handle.id);
         throw exc;
       }
     };
@@ -1235,9 +1238,11 @@ export class MirliService {
    *  with it or stays in the library unfiled — see `Database.deleteStory`. */
   async deleteStory(storyId: string, deleteSounds = false): Promise<boolean> {
     if (this.db.getStory(storyId) === null) return false;
+    const videoFiles = this.db.storyVideos.filenames(storyId);
     for (const filename of this.db.deleteStory(storyId, deleteSounds)) {
       await this.unlinkSoundFiles(filename);
     }
+    await storyVideos(this).removeFiles(videoFiles);
     return true;
   }
 
@@ -1310,8 +1315,17 @@ export class MirliService {
     return this.db.listTracks(storyId);
   }
 
+  /** Whether a story is a chapter of an audiobook. */
+  isChapter(storyId: string): boolean {
+    return this.db.audiobooks.chapterForStory(storyId) !== null;
+  }
+
   updateTrack(storyId: string, trackIndex: number, patch: TrackPatch): StoryTrack | null {
     if (this.db.getStory(storyId) === null) return null;
+    // A book's export and player lower its music by the bed's own settings.
+    if (patch.duck && this.isChapter(storyId)) {
+      throw new ModelError("An audiobook chapter's music is lowered with its own settings, in the book.");
+    }
     // Every chain is normalised on the way in, whoever sent it, so what reads
     // back is always a chain the studio's rack can build.
     if (patch.devices !== undefined) patch = { ...patch, devices: normalizeChain(patch.devices) };
@@ -1406,7 +1420,7 @@ export class MirliService {
       () =>
         parts?.length // [audiobooks:voice] dialogue in the character's voice, the rest narrated
           ? this.speakParts(segment, parts, req, handle)
-          : model.speak(spoken, { // [audiobooks:voice]
+          : model.speak(this.spokenText(spoken, info, segment.voice_id, { ...req.load_options, ...requestOptions }, req, segment), { // [audiobooks:voice]
               voiceRefPath: refPath,
               voiceId: builtinId,
               seed: req.seed ?? null,
@@ -1418,7 +1432,7 @@ export class MirliService {
             }),
       req.seed !== null && req.seed !== undefined,
       (f) => handle?.phase("generating", `Speaking: trying again, the first take was ${f[0]}`),
-      listener ? (c) => this.listenTo(c, spoken, listener, budget) : undefined,
+      listener ? (c) => this.listenTo(c, [spoken, applyDictionary(spoken, this.rulesFor(req, segment), info.family)], listener, budget) : undefined,
     );
 
     handle?.progress(0.93, "Writing audio", "encoding");
@@ -1515,25 +1529,52 @@ export class MirliService {
   /**
    * Mix a story down to the library. With `mastering`, the mix is mastered
    * too and both are kept: the master first, with the mix as its `parent_id`
-   * so the two can be compared.
+   * so the two can be compared. With `file`, the first of them is written out
+   * in that format as well.
    */
-  submitStoryExport(storyId: string, mastering: MasterSettings | null = null): Job {
+  submitStoryExport(
+    storyId: string,
+    mastering: MasterSettings | null = null,
+    file: "wav" | "mp3" | "ogg" | "opus" | null = null,
+  ): Job {
     if (this.db.getStory(storyId) === null) {
       throw new ModelError("Story not found.");
     }
-    const request = { story_id: storyId, ...(mastering ? { mastering } : {}) };
+    const request = { story_id: storyId, ...(mastering ? { mastering } : {}), ...(file ? { file } : {}) };
     return this.jobs.submit("export", request, async (handle) => {
+      /** The sound is in the library by now, so a file that can't be written
+       *  is reported beside it rather than failing the job. */
+      const written = async (sound: Sound) => {
+        if (file === null) return {};
+        handle.progress(0.95, "Writing the file", "encoding");
+        const { exportSounds } = await import("./soundExport/index.js");
+        try {
+          return {
+            file: await exportSounds(this, [sound.id], {
+              format: file, sample_rate: 48_000, bit_depth: 24, channels: "source",
+              // As mixed: 0 only stops the resampling from clipping it.
+              peak_db: 0, naming: "{name}", name_case: "keep", name: "story",
+              // Cancelled while it was written: the file goes too.
+            }, () => handle.checkCancelled()),
+          };
+        } catch (exc) {
+          if (handle.cancelled) throw exc;
+          return { file_error: exc instanceof Error ? exc.message : String(exc) };
+        }
+      };
       const sound = this.exportStory(storyId, handle);
-      if (sound === null || mastering === null) {
-        return { sounds: sound ? [sound.id] : [], story_id: storyId };
-      }
+      if (sound === null) return { sounds: [], story_id: storyId };
+      /** What this export made, newest first. */
+      const made = [sound];
       try {
-        const master = await this.masterSound(sound, mastering, handle);
-        return { sounds: [master.id, sound.id], story_id: storyId };
+        if (mastering) made.unshift(await this.masterSound(sound, mastering, handle));
+        return { sounds: made.map((s) => s.id), story_id: storyId, ...(await written(made[0]!)) };
       } catch (exc) {
-        // A mastered export is both sounds or neither: a failed or cancelled
-        // one must not leave a mix behind that nothing reports.
-        await this.discardSound(sound.id).catch((e) => log.info(`kept the mix ${sound.id}: ${String(e)}`));
+        // All of it or none: a failed or cancelled export must not leave a
+        // sound behind that nothing reports.
+        for (const s of made) {
+          await this.discardSound(s.id).catch((e) => log.info(`kept the export ${s.id}: ${String(e)}`));
+        }
         throw exc;
       }
     });
@@ -1601,6 +1642,100 @@ export class MirliService {
     };
     this.db.insertSound(sound, `${id}.wav`);
     return sound;
+  }
+
+  /** Take noise, hum and echo out of a recording, into a new sound. */
+  submitClean(soundId: string, settings: CleanSettings): Job {
+    const source = this.db.getSound(soundId);
+    if (source === null) throw new ModelError(`Sound '${soundId}' not found.`);
+    const samples = source.duration_s * source.sample_rate * source.channels;
+    if (source.duration_s > CLEAN_MAX_S || samples > CLEAN_MAX_SAMPLES) {
+      const minutes = Math.floor(Math.min(CLEAN_MAX_S, CLEAN_MAX_SAMPLES / (source.sample_rate * source.channels)) / 60);
+      throw new ModelError(`Clean-up takes recordings like this up to ${minutes} minutes long.`);
+    }
+    // Hum and echo are arithmetic in this server. Noise starts a program here,
+    // and the first time fetches its model.
+    if (settings.noise && !(this.capabilities.local_models && (this.capabilities.downloads || this.noiseRemover.status().installed))) {
+      throw new ModelError("This server can't remove noise. Hum and echo still work.");
+    }
+    return this.jobs.submit("clean", { sound_id: soundId, ...settings }, (handle) => this.runClean(source, settings, handle));
+  }
+
+  private async runClean(source: Sound, settings: CleanSettings, handle: JobHandle): Promise<Record<string, unknown>> {
+    const sourcePath = this.absolutePath(source.id);
+    if (sourcePath === null) throw new ModelError(`Sound '${source.id}' has no file on disk.`);
+    // Asked first, so a missing runtime is not found out after the echo pass.
+    if (settings.noise) await this.noiseRemover.runtime();
+    const id = randomUUID();
+    const target = join(this.config.paths.sounds, `${id}.wav`);
+    const tmp = await mkdtemp(join(tmpdir(), "mirli-clean-"));
+    // The server closing does not wait for this job to tidy up.
+    const sweep = () => {
+      try {
+        rmSync(tmp, { recursive: true, force: true });
+      } catch {
+        // Windows, while audio.cpp still has a file there open.
+      }
+    };
+    process.once("exit", sweep);
+    let kept = false;
+    try {
+      const message = settings.echo ? "Reducing echo" : settings.hum ? "Removing hum" : "Removing noise";
+      handle.progress(0.05, message, "generating");
+      const first = await runClean(
+        { step: "before", source: sourcePath, hum: settings.hum, echo: settings.echo, target, parts: settings.noise ? join(tmp, "ch") : null },
+        handle.signal,
+        (f) => handle.progress(0.05 + 0.45 * f, message, "generating"),
+      );
+      if (!settings.noise && first.humHz === null && !(settings.echo && first.echoable)) {
+        throw new ModelError(
+          settings.hum && first.hummable ? "No hum found." : `The recording is too short to remove ${settings.hum ? "hum" : "echo"} from.`,
+        );
+      }
+      let made = first.made;
+      if (made === null) {
+        const parts = await this.noiseRemover.run(first.parts, handle.signal, reporter(handle, 0.5, 0.35, "Removing noise"));
+        handle.checkCancelled();
+        ({ made } = await runClean(
+          { step: "after", parts, frames: first.frames, sampleRate: first.sampleRate, target },
+          handle.signal,
+          (f) => handle.progress(0.85 + 0.1 * f, "Removing noise", "generating"),
+        ));
+      }
+      handle.checkCancelled();
+
+      // The recording can be deleted for good while this runs.
+      const original = this.db.getSound(source.id);
+      if (original === null) throw new ModelError("The recording was deleted while it was being cleaned.");
+      const sound: Sound = {
+        ...original,
+        id,
+        created_at: now(),
+        name: `${original.name} (cleaned)`,
+        file: `/files/${id}.wav`,
+        peaks: made!.peaks,
+        size_bytes: made!.sizeBytes,
+        duration_s: round3(made!.durationS),
+        sample_rate: first.sampleRate,
+        channels: made!.channels,
+        favorite: false,
+        parent_id: original.id,
+        split_id: null,
+        edit: null,
+        edit_options: null,
+        loop_points: null,
+        artwork: null,
+        qa: null,
+        mastering: null,
+      };
+      this.db.insertSound(sound, `${id}.wav`);
+      kept = true;
+      return { sounds: [id], hum_hz: first.humHz && Math.round(first.humHz * 10) / 10 };
+    } finally {
+      process.off("exit", sweep);
+      if (!kept) await rm(target, { force: true }).catch(() => {});
+      await rm(tmp, { recursive: true, force: true }).catch(() => {});
+    }
   }
 
   /**
@@ -1834,7 +1969,7 @@ export class MirliService {
           !s.muted && s.sound_id && trackGain(s.track_index) !== null && (options.tracks?.(s.track_index) ?? true),
       );
     if (segments.length === 0) {
-      throw new ModelError("Nothing to export: no line in this story has audio yet.");
+      throw new NothingToMixError("Nothing to export: no line in this story has audio yet.");
     }
 
     /**
@@ -1938,7 +2073,7 @@ export class MirliService {
     try {
       rendered = renderMixLanes(plan, dsp.readWav);
     } catch (exc) {
-      if (exc instanceof EmptyMixError) throw new ModelError(exc.message);
+      if (exc instanceof EmptyMixError) throw new NothingToMixError(exc.message);
       throw exc;
     }
     const { sampleRate } = rendered;
@@ -1950,6 +2085,12 @@ export class MirliService {
     const bussed = runLaneBusses(rendered.lanes, plan.lanes, sampleRate);
     let lanes = bussed.lanes;
     lanes = beds(this).duckChapterLanes(story.id, lanes, sampleRate, options.includeBeds ?? true); // [audiobooks:soundscape]
+    const bedLanes = new Set(plan.beds.map(([lane]) => lane));
+    const faders = new Map(plan.lanes!.map(([lane, bus]) => [lane, bus.gain_db]));
+    lanes = duckLanes(
+      lanes, rendered.lanes, (lane) => faders.get(lane) ?? 0, this.db.listTracks(storyId),
+      this.db.listSegments(storyId), sampleRate, (lane) => bedLanes.has(lane),
+    );
     return { story, segments, audio: dsp.trimTail(sumLanes(lanes), bussed.dryFrames), sampleRate };
   }
 
@@ -1987,7 +2128,7 @@ export class MirliService {
       }
       this.models.touch();
       const v = this.resolveVoice(part.voice_id, info.family, this.deliveryFor(segment, info.family, req.request_options));
-      const clip = await m.speak(part.text, {
+      const clip = await m.speak(this.spokenText(part.text, info, part.voice_id, { ...req.load_options, ...v.requestOptions }, req, segment), {
         voiceRefPath: v.refPath,
         voiceId: v.builtinId,
         seed: req.seed ?? null,
@@ -2010,6 +2151,44 @@ export class MirliService {
       joined.push(p.audio);
     });
     return { audio: dsp.concatAudio(joined, rate), sampleRate: rate };
+  }
+
+  /** `text` as the model should get it: the one step every read goes through. */
+  private spokenText(
+    text: string,
+    info: ModelInfo,
+    voiceId: string | null | undefined,
+    options: Record<string, string>,
+    how: { read_numbers?: ReadNumbers | null; use_dictionary?: boolean | null },
+    segment?: StorySegment,
+  ): string {
+    const builtin = voiceId?.startsWith(BUILTIN_VOICE_PREFIX) ? voiceId.slice(BUILTIN_VOICE_PREFIX.length) : null;
+    const saved = voiceId && !builtin ? this.db.getVoice(voiceId) : null;
+    const about = saved?.attributes ?? info.voice_attributes?.[builtin ?? "default"];
+    return prepareSpeech(text, {
+      family: info.family,
+      language: options.language ?? options.lang,
+      textLanguage: this.textLanguage(segment),
+      voiceLanguage: about?.language,
+      voiceAccent: about?.accent,
+      readNumbers: how.read_numbers ?? this.config.settings.read_numbers,
+      rules: this.rulesFor(how, segment),
+    });
+  }
+
+  /** The dictionary for a read: in a book's chapter, the book's own rules come first. */
+  private rulesFor(how: { use_dictionary?: boolean | null }, segment?: StorySegment): PronunciationRule[] | undefined {
+    if (how.use_dictionary === false) return undefined;
+    const store = voiceStores(this.db).pronunciations;
+    const book = segment && store.bookOfStory(segment.story_id);
+    return book ? store.rulesFor(book.id) : store.list(null);
+  }
+
+  /** What a line is marked as. Its book says so when the line has only the default. */
+  private textLanguage(segment?: StorySegment): string | null {
+    if (!segment) return null;
+    if (segment.language && !/^en/i.test(segment.language)) return segment.language;
+    return voiceStores(this.db).pronunciations.bookOfStory(segment.story_id)?.language ?? segment.language ?? null;
   }
 
   private resolveVoice(
@@ -2225,7 +2404,7 @@ export class MirliService {
   async discardSound(soundId: string): Promise<boolean> {
     const sessionId = this.db.getSound(soundId)?.session_id ?? null;
     const deleted = await this.deleteSound(soundId);
-    if (deleted && sessionId) this.db.deleteIfEmpty(sessionId);
+    if (deleted && sessionId) this.pruneSession(sessionId);
     return deleted;
   }
 
@@ -2303,7 +2482,7 @@ export class MirliService {
             );
           }
           a = done.audio;
-          report = recheck(a, sampleRate, source.qa);
+          report = qa.recheck(a, sampleRate, source.qa);
           break;
         }
         default:
@@ -2317,40 +2496,89 @@ export class MirliService {
       throw new ModelError(exc instanceof Error ? exc.message : String(exc));
     }
 
-    a = dsp.clip(a);
-    const newId = randomUUID();
-    const path = join(this.config.paths.sounds, `${newId}.wav`);
-    const size = dsp.writeWav(path, a, sampleRate);
-    const peaks = dsp.computePeaks(a);
-    const duration = dsp.frameCount(a) / sampleRate;
+    return this.saveDerived(source, a, sampleRate, {
+      name: `${source.name} (${EDIT_LABELS[req.op]})`,
+      // A repair is the same take in better shape, so it stays where the take
+      // is filed and keeps its voice.
+      ...(report ? { project_id: source.project_id, voice_id: source.voice_id, qa: report } : {}),
+    });
+  }
 
-    const sound: Sound = {
-      id: newId,
+  /** Save audio made from a library sound as a new sound beside it. */
+  saveDerived(
+    source: Sound,
+    audio: dsp.Audio,
+    sampleRate: number,
+    fields: Pick<Sound, "name"> & Partial<Pick<Sound, "project_id" | "voice_id" | "qa">>,
+  ): Sound {
+    const id = randomUUID();
+    const path = join(this.config.paths.sounds, `${id}.wav`);
+    return this.addDerived(source, id, { ...dsp.writeProcessed(dsp.clip(audio), sampleRate, path), sampleRate }, fields);
+  }
+
+  /** The same for audio already written as `<id>.wav` in the sounds folder. */
+  addDerived(
+    source: Sound,
+    id: string,
+    written: dsp.ProcessResult & { sampleRate: number },
+    fields: Pick<Sound, "name"> & Partial<Pick<Sound, "project_id" | "voice_id" | "qa">>,
+  ): Sound {
+    return this.addWritten(id, written, {
       created_at: now(),
       model: source.model,
       prompt: source.prompt,
       negative_prompt: source.negative_prompt,
-      duration_s: round3(duration),
       seed: source.seed,
       steps: source.steps,
       cfg: source.cfg,
-      sample_rate: sampleRate,
-      channels: a.length,
-      file: `/files/${newId}.wav`,
-      peaks,
       favorite: false,
       tags: source.tags,
-      name: `${source.name} (${EDIT_LABELS[req.op]})`,
-      size_bytes: size,
       session_id: source.session_id,
       source: source.source,
       client: source.client,
       parent_id: source.id,
-      // A repair is the same take in better shape, so it stays where the take
-      // is filed and keeps its voice.
-      ...(report ? { project_id: source.project_id, voice_id: source.voice_id, qa: report } : {}),
+      ...fields,
+    });
+  }
+
+  /** `importSound` for audio already written as `<id>.wav` in the sounds folder. */
+  addImported(id: string, written: dsp.ProcessResult & { sampleRate: number }, name: string): Sound {
+    return this.addWritten(id, written, {
+      created_at: now(),
+      model: "import",
+      prompt: "",
+      name,
+      seed: null,
+      steps: null,
+      cfg: null,
+      favorite: false,
+      tags: [],
+      source: "app",
+    });
+  }
+
+  private addWritten(
+    id: string,
+    written: dsp.ProcessResult & { sampleRate: number },
+    fields: Omit<Sound, "id" | "file" | "duration_s" | "sample_rate" | "channels" | "peaks" | "size_bytes">,
+  ): Sound {
+    const sound: Sound = {
+      ...fields,
+      id,
+      file: `/files/${id}.wav`,
+      duration_s: round3(written.durationS),
+      sample_rate: written.sampleRate,
+      channels: written.channels,
+      peaks: written.peaks,
+      size_bytes: written.sizeBytes,
     };
-    this.db.insertSound(sound, `${newId}.wav`);
+    try {
+      this.db.insertSound(sound, `${id}.wav`);
+    } catch (exc) {
+      // The source was deleted for good meanwhile. Nothing may point at the file.
+      rmSync(join(this.config.paths.sounds, `${id}.wav`), { force: true });
+      throw exc;
+    }
     return sound;
   }
 
@@ -2484,21 +2712,21 @@ export class MirliService {
     return this.jobs.submit("separate", { ...request }, runner);
   }
 
-  private async runSeparate(
+  /** Split a WAV file into the stems asked for, without saving them. `rest` is
+   *  what was left out of `write`, or summed into its last. */
+  async separateFile(
     handle: JobHandle,
-    req: SeparateRequest,
-    source: Sound,
-  ): Promise<Record<string, unknown>> {
-    const model = this.models.get(req.model);
+    modelId: string,
+    sourcePath: string,
+    wanted: StemSelection | null,
+  ) {
+    const model = this.models.get(modelId);
 
     if (!model.loaded) {
       handle.phase("loading", `Loading ${model.describe().name}`);
-      await this.models.load(req.model, (f, m) => handle.progress(f * 0.3, m, "loading"));
+      await this.models.load(modelId, (f, m) => handle.progress(f * 0.3, m, "loading"));
     }
     this.models.touch();
-
-    const sourcePath = this.absolutePath(source.id);
-    if (sourcePath === null) throw new ModelError(`Source sound '${source.id}' has no file on disk.`);
 
     // htdemucs (and presumably its sibling loaders) reject anything that
     // isn't exactly their trained rate — confirmed live: a 48kHz ACE-Step
@@ -2535,7 +2763,6 @@ export class MirliService {
     // What comes back is always the full set — the separator has no idea only
     // the vocal was wanted — so choosing happens here, before anything is
     // written. A discarded stem never becomes a library sound at all.
-    const wanted = req.stems ?? null;
     const { kept, rest, missing } = selectStems(stems, wanted);
     if (kept.length === 0) {
       throw new ModelError(
@@ -2560,53 +2787,75 @@ export class MirliService {
         },
       });
     }
+    return { write, rest };
+  }
+
+  /** Split `source` and file its stems under it. Used by `submitSeparate`, a
+   *  batch and the studio. */
+  async runSeparate(
+    handle: JobHandle,
+    req: SeparateRequest,
+    source: Sound,
+  ): Promise<Record<string, unknown>> {
+    const sourcePath = this.absolutePath(source.id);
+    if (sourcePath === null) throw new ModelError(`Source sound '${source.id}' has no file on disk.`);
+    const wanted = req.stems ?? null;
+    const { write, rest } = await this.separateFile(handle, req.model, sourcePath, wanted);
 
     handle.progress(0.95, "Writing stems", "encoding");
 
     // One id for the whole split, marked when stems were thrown away.
     const splitId = randomUUID() + (rest.length && wanted?.rest !== "merge" ? PARTIAL_SPLIT : "");
     const soundIds: string[] = [];
-    for (const { stemName, audio } of write) {
-      const soundId = randomUUID();
-      const path = join(this.config.paths.sounds, `${soundId}.wav`);
-      const { sizeBytes, durationS, peaks, channels } = dsp.processAndWrite(
-        audio.audio,
-        audio.sampleRate,
-        path,
-        // Stems are already normalized/trimmed as part of the source — don't
-        // re-trim silence out of a stem that's legitimately silent for long
-        // stretches (e.g. "vocals" on an instrumental section), and don't
-        // level each one on its own: that lifts a quiet part to the loudness
-        // of a loud one, and the stems no longer add up to the track.
-        { trim: false, normalizeLufs: null },
-      );
+    let path = "";
+    try {
+      for (const { stemName, audio } of write) {
+        const soundId = randomUUID();
+        path = join(this.config.paths.sounds, `${soundId}.wav`);
+        const { sizeBytes, durationS, peaks, channels } = dsp.processAndWrite(
+          audio.audio,
+          audio.sampleRate,
+          path,
+          // Stems are already normalized/trimmed as part of the source — don't
+          // re-trim silence out of a stem that's legitimately silent for long
+          // stretches (e.g. "vocals" on an instrumental section), and don't
+          // level each one on its own: that lifts a quiet part to the loudness
+          // of a loud one, and the stems no longer add up to the track.
+          { trim: false, normalizeLufs: null },
+        );
 
-      const sound: Sound = {
-        id: soundId,
-        created_at: now(),
-        model: req.model,
-        prompt: source.prompt,
-        negative_prompt: source.negative_prompt,
-        duration_s: round3(durationS),
-        seed: source.seed,
-        steps: null,
-        cfg: null,
-        sample_rate: audio.sampleRate,
-        channels,
-        file: `/files/${soundId}.wav`,
-        peaks,
-        favorite: false,
-        tags: source.tags,
-        name: `${source.name} (${stemName})`,
-        size_bytes: sizeBytes,
-        session_id: source.session_id,
-        source: source.source,
-        client: source.client,
-        parent_id: source.id,
-        split_id: splitId,
-      };
-      this.db.insertSound(sound, `${soundId}.wav`);
-      soundIds.push(soundId);
+        const sound: Sound = {
+          id: soundId,
+          created_at: now(),
+          model: req.model,
+          prompt: source.prompt,
+          negative_prompt: source.negative_prompt,
+          duration_s: round3(durationS),
+          seed: source.seed,
+          steps: null,
+          cfg: null,
+          sample_rate: audio.sampleRate,
+          channels,
+          file: `/files/${soundId}.wav`,
+          peaks,
+          favorite: false,
+          tags: source.tags,
+          name: `${source.name} (${stemName})`,
+          size_bytes: sizeBytes,
+          session_id: source.session_id,
+          source: source.source,
+          client: source.client,
+          parent_id: source.id,
+          split_id: splitId,
+        };
+        this.db.insertSound(sound, `${soundId}.wav`);
+        soundIds.push(soundId);
+      }
+    } catch (exc) {
+      // All of the stems, or none: some of them look like a whole split.
+      rmSync(path, { force: true });
+      for (const id of soundIds) await this.deleteSound(id);
+      throw exc;
     }
 
     this.models.touch();
@@ -2630,7 +2879,8 @@ export class MirliService {
     );
     if (separators.size === 0) return [];
     const [children] = this.db.listSounds({ parent_id: soundId, limit: 64 });
-    const stems = children.filter((c) => separators.has(c.model) && !c.mastering);
+    const parentModel = this.db.getSound(soundId)?.model;
+    const stems = children.filter((c) => isStemOf(c, parentModel, separators));
 
     // One set, not every set ever made: the one the sound's page shows.
     return currentStems(stems)
@@ -2708,15 +2958,18 @@ export class MirliService {
    * Transcribe one spoken take and judge it against its script. Null when
    * the take would overrun the job's budget or the transcription failed: an
    * unheard line is unjudged, never failed.
+   *
+   * `scripts` are the ways a right read can be written down: a name as typed
+   * and as the dictionary respells it. The closest one counts.
    */
   private async listenTo(
     clip: { audio: dsp.Audio; sampleRate: number },
-    script: string,
+    scripts: string[],
     listener: { id: string; model: GenerationModel },
     budget: { seconds: number },
   ): Promise<qa.SpeechCheck | null> {
     const seconds = dsp.frameCount(clip.audio) / clip.sampleRate;
-    if (seconds > budget.seconds || qa.werTokens(script).length < qa.WER_MIN_WORDS) return null;
+    if (seconds > budget.seconds || qa.werTokens(scripts[0]!).length < qa.WER_MIN_WORDS) return null;
     budget.seconds -= seconds;
     const tmp = await mkdtemp(join(tmpdir(), "soundbox-qa-listen-"));
     try {
@@ -2727,7 +2980,8 @@ export class MirliService {
           : clip.audio;
       dsp.writeWav(path, dsp.resampleAudio(mono, clip.sampleRate, 16000), 16000);
       const heard = await listener.model.transcribeOnCpu!(path);
-      return heard === null ? null : qa.judgeSpeech(script, heard);
+      if (heard === null) return null;
+      return scripts.map((s) => qa.judgeSpeech(s, heard)).reduce((best, c) => (c.wer < best.wer ? c : best));
     } catch (exc) {
       log.info(`speech check skipped a line: ${exc instanceof Error ? exc.message : String(exc)}`);
       return null;
@@ -2789,6 +3043,14 @@ export class MirliService {
       }
     };
     return this.jobs.submit("transcribe", { model: modelId, language }, runner);
+  }
+
+  /** The id of the separator asked for, or of one that is installed. */
+  async separatorFor(modelId?: string | null): Promise<string> {
+    if (!modelId) return this.pickSeparator();
+    const info = this.models.get(modelId).describe(); // throws ModelError on unknown id
+    if (info.task !== "sep") throw new ModelError(`${info.name} does not support stem separation.`);
+    return modelId;
   }
 
   /** A ready stem-separation model, preferring one already loaded. Named
@@ -3387,7 +3649,7 @@ export class MirliService {
             },
             pinned,
             (f) => log.info(`${label} of a designed voice failed its check (${f.join("; ")}); making it again`),
-            listener ? (c) => this.listenTo(c, text, listener, budget) : undefined,
+            listener ? (c) => this.listenTo(c, [text], listener, budget) : undefined,
           );
           // A take with a fault would make a voice with that fault, and one
           // that says other words would be saved with the wrong transcript.
@@ -3851,6 +4113,13 @@ export class MirliService {
 
   /* ------------------------------------------------------------------- speak */
 
+  /** Delete a session with no sounds in it, unless a job other than `except`
+   *  is still to fill it. */
+  private pruneSession(sessionId: string, except?: string): void {
+    if (this.jobs.needsSession(sessionId, except)) return;
+    if (this.db.deleteIfEmpty(sessionId)) log.info(`pruned empty session ${sessionId}`);
+  }
+
   submitSpeak(request: SpeakRequest): Job {
     // Every model the read touches, checked before queueing: throws
     // ModelError on an unknown id or one that cannot speak.
@@ -3879,13 +4148,21 @@ export class MirliService {
       try {
         return await this.runSpeak(handle, req, sessionId);
       } catch (exc) {
-        if (this.db.deleteIfEmpty(sessionId)) {
-          log.info(`pruned empty session ${sessionId}`);
-        }
+        this.pruneSession(sessionId, handle.id);
         throw exc;
       }
     };
-    return this.jobs.submit("speak", { ...req }, runner);
+    // A read that never starts must not leave the session made for it. One the
+    // caller named is theirs, and stays.
+    const dropSession = () => {
+      if (!request.session_id) this.pruneSession(sessionId);
+    };
+    try {
+      return this.jobs.submit("speak", { ...req }, runner, dropSession);
+    } catch (exc) {
+      dropSession();
+      throw exc;
+    }
   }
 
   /**
@@ -3947,12 +4224,14 @@ export class MirliService {
       this.models.touch();
       handle.phase("generating", label);
 
+      const said = this.spokenText(line.text, lineInfo, line.voice_id,
+        { ...req.load_options, ...requestOptions }, req);
       // Each line is checked on its own: one silent line in a dialogue would
       // never show in a whole-file check, and re-speaking one line is cheaper
       // than re-speaking the read.
       const spoken = await speakChecked(
         () =>
-          lineModel.speak(line.text, {
+          lineModel.speak(said, {
             voiceRefPath: refPath,
             voiceId: builtinId,
             // One delivery for the whole read: `speak` is the one-off path with
@@ -3971,7 +4250,7 @@ export class MirliService {
           log.info(`line ${i + 1} of a ${req.model} read failed its check (${f.join("; ")}); speaking it again`);
           handle.phase("generating", `${label}: trying again, the first take was ${f[0]}`);
         },
-        listener ? (c) => this.listenTo(c, line.text, listener, budget) : undefined,
+        listener ? (c) => this.listenTo(c, [line.text, applyDictionary(line.text, this.rulesFor(req), lineInfo.family)], listener, budget) : undefined,
       );
       clips.push(spoken.clip);
       const where = n > 1 ? `line ${i + 1}: ` : "";
@@ -4100,7 +4379,8 @@ export class MirliService {
     try {
       if (!model.loaded) await this.models.load(req.model, () => {});
       this.models.touch();
-      const chunks = model.speakStream(req.text, {
+      const said = this.spokenText(req.text, info, req.voice_id, requestOptions, req);
+      const chunks = model.speakStream(said, {
         voiceRefPath: refPath,
         voiceId: builtinId,
         seed: req.seed ?? null,
@@ -4422,12 +4702,18 @@ export class MirliService {
     return this.config.settings.public(this.config.paths);
   }
 
+  /** Run when settings change, or a profile switch brings other ones, before
+   *  anything that can fail: one of them closes a port. For what app.ts owns
+   *  and this service does not know about. */
+  readonly onSettings: (() => Promise<void>)[] = [];
+
   async updateSettings(patch: Partial<SettingsData>): Promise<PublicSettings> {
     // Read before the patch lands: once the config has taken it, the folder we
     // would be migrating *from* is gone.
     const previousSounds = "sounds_dir" in patch ? this.config.paths.sounds : null;
     if (previousSounds !== null) this.assertSoundsDirUsable(patch.sounds_dir ?? null);
     this.config.updateSettings(patch);
+    for (const hook of this.onSettings) await hook();
     if (previousSounds !== null && previousSounds !== this.config.paths.sounds) {
       await this.moveSounds(previousSounds, this.config.paths.sounds);
     }
@@ -4690,10 +4976,15 @@ export class MirliService {
 
     const previous = this.config.profile;
     this.designTakes.clear();
+    const { started } = this.similar;
+    void this.similar.close();
     this.db.close();
     this.config.useProfile(id);
     this.db = openDatabase(this.config.paths.db, false);
     this.telemetry.useDatabase(this.db);
+    this.similar = new SimilarSounds(this.db, (soundId) => this.absolutePath(soundId));
+    if (started) this.similar.start();
+    for (const hook of this.onSettings) await hook();
 
     // Settings are per-profile, so the ones that describe the shared model
     // pool have to be re-applied: which audio.cpp models are on and the token

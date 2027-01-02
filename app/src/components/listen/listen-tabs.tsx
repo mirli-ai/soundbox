@@ -6,22 +6,25 @@
 
 import { NavLink } from "react-router-dom";
 
+import { useText } from "@/i18n/app";
+import { listenText } from "@/i18n/en/app/listen";
 import { cn } from "@/lib/utils";
 
 const TABS = [
-  { to: "/audiobooks", label: "Make", end: true }, // [audiobooks:core]
-  { to: "/listen", label: "Listen", end: true },
-  { to: "/listen/explore", label: "Explore", end: false },
-];
+  { to: "/audiobooks", key: "make", end: true }, // [audiobooks:core]
+  { to: "/listen", key: "listen", end: true },
+  { to: "/listen/explore", key: "explore", end: false },
+] as const;
 
 export function ListenTabs() {
+  const t = useText(listenText).tabs;
   return (
-    <nav data-tour="ln-tabs" aria-label="Audiobooks" className="bg-muted inline-flex rounded-lg p-0.5">
-      {TABS.map((t) => (
+    <nav data-tour="ln-tabs" aria-label={t.label} className="bg-muted inline-flex rounded-lg p-0.5">
+      {TABS.map((tab) => (
         <NavLink
-          key={t.to}
-          to={t.to}
-          end={t.end}
+          key={tab.to}
+          to={tab.to}
+          end={tab.end}
           className={({ isActive }) =>
             cn(
               "rounded-md px-3 py-1 text-sm font-medium transition-colors",
@@ -29,7 +32,7 @@ export function ListenTabs() {
             )
           }
         >
-          {t.label}
+          {t[tab.key]}
         </NavLink>
       ))}
     </nav>

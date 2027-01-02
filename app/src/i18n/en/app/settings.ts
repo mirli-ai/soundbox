@@ -21,6 +21,10 @@ export const settingsText = area("settings", {
       title: "Prompt assistant & artwork",
       description: "Optional helper models. Both are off by default.",
     },
+    home: {
+      title: "Home Assistant",
+      description: "Speech for Home Assistant and other Wyoming clients. Off by default.",
+    },
     setup: {
       title: "Setup",
       description: "Where sounds are made: with models on this computer, or only with models that run elsewhere.",
@@ -69,6 +73,15 @@ export const settingsText = area("settings", {
     "trim-silence": {
       label: "Trim silence",
       description: "Strip leading and trailing silence from generated audio.",
+    },
+    "read-numbers": {
+      label: "Numbers in speech",
+      /** "Auto" is the option `sound.numbersAuto`. */
+      description: "Say numbers, dates, money and units as English words. Auto skips models that do it themselves.",
+    },
+    pronunciation: {
+      label: "Pronunciation",
+      description: "How names and words are said, except in calls. A book's own rules come first.",
     },
     device: {
       label: "Compute device",
@@ -142,6 +155,18 @@ export const settingsText = area("settings", {
       label: "Reactive background",
       description: "The pointer pushes the background and whatever is playing moves it. Off, it just drifts on its own.",
     },
+    wyoming: {
+      label: "Wyoming server",
+      description: "Text to speech and speech to text. No password: anything that can reach the port can use it.",
+    },
+    "wyoming-lan": {
+      label: "Allow other devices",
+      description: "Any device on your network, without a password. Off: this computer only.",
+    },
+    "wyoming-port": {
+      label: "Port",
+      description: "1024 to 65535.",
+    },
     "update-check": {
       label: "Check for updates",
       description: "Ask once a day whether a newer version is out.",
@@ -208,8 +233,16 @@ export const settingsText = area("settings", {
     useIt: "Use it",
   },
 
+  /** The "Home Assistant" panel. */
+  home: {
+    address: "Address",
+  },
+
   sound: {
     targetLoudness: "Target loudness in LUFS",
+    numbersAuto: "Auto",
+    numbersOn: "On",
+    numbersOff: "Off",
   },
 
   /** The "Playback device" panel. */
@@ -464,6 +497,8 @@ export const settingsText = area("settings", {
   interface: {
     /** First option of the language menu. {language} is the system's, in its own name. */
     languageSystem: "System ({language})",
+    /** Beside the language menu, while some pages in that language are still English. */
+    languagePartial: "Partly translated",
     languageFailed: "Could not change the language",
     /** What moves behind the panels. */
     backgrounds: {

@@ -13,6 +13,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { SeoHead, breadcrumbJsonLd } from "@/components/seo-head";
 import { useSiteAudio } from "@/components/site/site-tracks";
 import { cn } from "@/lib/utils";
+import { matchesWords, queryWords } from "@/lib/match-words";
 import {
   AlbumStack,
   MUSIC_KIND_LABELS,
@@ -47,12 +48,12 @@ export function MusicLibraryPage() {
   const kind = params.get("kind") as MusicKind | null;
   const model = params.get("model");
   const query = params.get("q") ?? "";
-  const needle = query.trim().toLowerCase();
+  const words = queryWords(query);
 
   const kinds = (Object.keys(MUSIC_KIND_LABELS) as MusicKind[]).filter((k) => items.some((i) => i.kind === k));
   const models = [...new Map(items.map((i) => [i.modelId, i.modelLabel])).entries()];
   const shown = items.filter((i) => (!kind || i.kind === kind) && (!model || i.modelId === model)
-    && (!needle || `${i.title} ${i.genre} ${i.prompt}`.toLowerCase().includes(needle)));
+    && matchesWords(`${i.title} ${i.genre} ${i.prompt}`, words));
   const player = useSiteAudio(shown);
   useEffect(() => {
     if (!player.current && (player.playing || player.duration)) player.close();

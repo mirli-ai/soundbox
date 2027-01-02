@@ -15,7 +15,7 @@
  */
 
 import { spawn } from "node:child_process";
-import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { closeSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 // wavefile is CommonJS and has no named ESM export, so the interop default
 // import is the only form that resolves at runtime under NodeNext.
@@ -280,9 +280,11 @@ function sliceChannels(audio: Audio, start: number, end: number): Audio {
  *
  * Models routinely pad the tail of a short SFX with a second of nothing;
  * trimming is what makes generated clips usable as-is in an NLE.
+ *
+ * `level` is what is compared with the threshold, a value for each frame.
  */
-export function trimSilence(audio: Audio, sampleRate: number, thresholdDb = -50.0): Audio {
-  const mono = meanChannels(audio);
+export function trimSilence(audio: Audio, sampleRate: number, thresholdDb = -50.0, level = meanChannels(audio)): Audio {
+  const mono = level;
   if (mono.length === 0) return audio;
   const ampThreshold = Math.pow(10, thresholdDb / 20.0);
   let first = -1;
@@ -817,6 +819,54 @@ export function readWav(path: string): { audio: Audio; sampleRate: number } {
   return decodeWav(readFileSync(path));
 }
 
+/**
+ * `seconds` of a WAV from frame `start`, without reading the rest: an hour of
+ * audio is hundreds of megabytes once decoded. `whole` when it is all of the
+ * file, which it also is for a header this can't cut up. Null past the end.
+ */
+export function readWavPart(
+  path: string,
+  seconds: number,
+  start = 0,
+): { audio: Audio; sampleRate: number; whole: boolean } | null {
+  const fd = openSync(path, "r");
+  let bytes: Buffer | null = null;
+  try {
+    const fileSize = fstatSync(fd).size;
+    const head = Buffer.alloc(64 * 1024);
+    const got = readSync(fd, head, 0, head.length, 0);
+    let sampleRate = 0;
+    let blockAlign = 1;
+    for (let at = 12; at + 8 <= got && head.toString("latin1", 0, 4) === "RIFF"; ) {
+      const id = head.toString("latin1", at, at + 4);
+      const size = head.readUInt32LE(at + 4);
+      if (id === "fmt " && at + 24 <= got) {
+        sampleRate = head.readUInt32LE(at + 12);
+        blockAlign = Math.max(1, head.readUInt16LE(at + 20));
+      }
+      if (id === "data") {
+        const from = at + 8 + start * blockAlign;
+        // A file cut short, or still being written, can claim more than it has.
+        const left = Math.min(size, fileSize - at - 8) - start * blockAlign;
+        const want = Math.min(Math.floor(seconds * sampleRate) * blockAlign, left - (left % blockAlign));
+        if (start && want <= 0) return null;
+        if (want <= 0 || (!start && left <= want)) break;
+        bytes = Buffer.alloc(at + 8 + want);
+        head.copy(bytes, 0, 0, at + 8);
+        readSync(fd, bytes, at + 8, want, from);
+        bytes.writeUInt32LE(bytes.length - 8, 4);
+        bytes.writeUInt32LE(want, at + 4);
+        break;
+      }
+      at += 8 + size + (size % 2);
+    }
+  } finally {
+    closeSync(fd);
+  }
+  if (bytes) return { ...decodeWav(bytes), whole: false };
+  return start ? null : { ...readWav(path), whole: true };
+}
+
 /** dwChannelMask wavefile writes for WAVE_FORMAT_EXTENSIBLE. */
 const channelMask = (n: number): number =>
   n === 1 ? 0x4 : n === 2 ? 0x3 : n === 4 ? 0x33 : n === 6 ? 0x3f : n === 8 ? 0x63f : 0;
@@ -1263,9 +1313,57 @@ export function pitchShift(audio: Audio, _sampleRate: number, semitones: number)
  */
 export function resampleAudio(audio: Audio, fromRate: number, toRate: number): Audio {
   if (fromRate === toRate) return audio;
-  const ratio = toRate / fromRate;
-  return audio.map((ch) => Float32Array.from(resample(Float64Array.from(ch), ratio)));
+  // Whole rates repeat the same few filters (160 of them from 44.1 to 48 kHz),
+  // so each is worked out once instead of for every sample. Odd rates from a
+  // broken header would need too much memory for that.
+  let [a, b] = [fromRate, toRate];
+  while (b) [a, b] = [b, a % b];
+  const [down, up] = [fromRate / a, toRate / a];
+  const taps = up * 2 * RESAMPLE_ZEROS * Math.max(1, fromRate / toRate);
+  if (Number.isInteger(down) && Number.isInteger(up) && taps <= 1_000_000) {
+    const filters = Array.from({ length: up }, (_, phase) => sincFilter(phase / up, toRate / fromRate));
+    // Rounded as `resample` and master.ts's `resampleFast` do, so the lengths agree.
+    return audio.map((ch) => resampleBy(ch, filters, down, up, Math.ceil(ch.length * (toRate / fromRate))));
+  }
+  return audio.map((ch) => Float32Array.from(resample(Float64Array.from(ch), toRate / fromRate)));
 }
+
+interface SincFilter {
+  /** The first input sample it takes, from the one at or before its place. */
+  from: number;
+  taps: Float64Array;
+}
+
+/** The filter `resample` uses `at` of the way between two input samples. */
+function sincFilter(at: number, ratio: number): SincFilter {
+  const cutoff = Math.min(1, ratio);
+  const halfWidth = RESAMPLE_ZEROS / cutoff;
+  const from = Math.ceil(at - halfWidth);
+  const taps = Float64Array.from({ length: Math.floor(at + halfWidth) - from + 1 }, (_, i) => {
+    const d = at - (from + i);
+    const r = d / halfWidth;
+    if (r <= -1 || r >= 1) return 0;
+    return cutoff * sinc(cutoff * d) * (besselI0(RESAMPLE_BETA * Math.sqrt(1 - r * r)) / besselI0(RESAMPLE_BETA));
+  });
+  const norm = taps.reduce((sum, v) => sum + v, 0);
+  return { from, taps: taps.map((v) => v / norm) };
+}
+
+function resampleBy(x: Float32Array, filters: SincFilter[], down: number, up: number, length: number): Float32Array {
+  const out = new Float32Array(length);
+  for (let i = 0; i < out.length; i++) {
+    const at = i * down;
+    const { from, taps } = filters[at % up]!;
+    const first = Math.floor(at / up) + from;
+    let sum = 0;
+    for (let k = Math.max(0, -first), end = Math.min(taps.length, x.length - first); k < end; k++) sum += taps[k]! * x[first + k]!;
+    out[i] = sum;
+  }
+  return out;
+}
+
+const RESAMPLE_ZEROS = 16;
+const RESAMPLE_BETA = 8.6;
 
 /**
  * Band-limited resampler: windowed-sinc interpolation with a Kaiser window.
@@ -1279,9 +1377,8 @@ function resample(x: Float64Array, ratio: number): Float64Array {
   if (Math.abs(ratio - 1) < 1e-12 || x.length === 0) return x.slice();
   const nOut = Math.ceil(x.length * ratio);
   const cutoff = Math.min(1.0, ratio);
-  const zeros = 16;
-  const halfWidth = zeros / cutoff;
-  const beta = 8.6;
+  const halfWidth = RESAMPLE_ZEROS / cutoff;
+  const beta = RESAMPLE_BETA;
   const i0beta = besselI0(beta);
   const out = new Float64Array(nOut);
   for (let i = 0; i < nOut; i++) {

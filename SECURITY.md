@@ -46,6 +46,12 @@ following assumptions. Please report any way to break one of them.
   are rate limited per address: after 30 in ten minutes the address gets 429
   for the rest of the window, right token included. The token
   travels in the clear over plain HTTP, so serve it over HTTPS.
+- **The Wyoming server has no authentication at all.** The protocol has nowhere
+  to send a token, so `SOUNDBOX_API_TOKEN` does not cover it. It is off by
+  default, and listens on `127.0.0.1` only until `wyoming_lan` is set; then it
+  answers any private address. It can only list voices, speak and transcribe:
+  it never reaches the library, files or settings, and never uses a model that
+  may charge.
 - **Host-header allowlist.** Requests whose `Host` header is not a loopback
   name (`localhost`, `127.0.0.1`, `::1`, any port) are rejected with 403,
   which defends against DNS rebinding from web pages in your browser. Two

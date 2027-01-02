@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 
+import { getText, useText } from "@/i18n/app";
+import { voicesText } from "@/i18n/en/app/voices";
+
 import { FilterChip } from "@/components/filter-pills";
 import { Combobox } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
@@ -13,6 +16,7 @@ import {
   ATTRIBUTE_VALUES,
   VOICE_LANGUAGES,
   attributeLabel,
+  englishLabel,
   type AttributeKey,
 } from "@/lib/voice-attributes";
 
@@ -27,12 +31,13 @@ function choices(key: Exclude<AttributeKey, "accent">, current: string | null) {
         )
       : [...ATTRIBUTE_VALUES[key]];
   return [
-    { value: UNSET, label: "Not set" },
-    ...values.map((v) => ({ value: v, label: attributeLabel(key, v), keywords: v })),
+    { value: UNSET, label: getText(voicesText).attributes.notSet },
+    ...values.map((v) => ({ value: v, label: attributeLabel(key, v), keywords: `${v} ${englishLabel(key, v)}` })),
   ];
 }
 
 export function VoiceAttributesEditor({ voice }: { voice: Voice }) {
+  const t = useText(voicesText).attributes;
   const update = useUpdateVoice();
   const attributes = voice.attributes;
   const tags = voice.tags ?? [];
@@ -66,7 +71,7 @@ export function VoiceAttributesEditor({ voice }: { voice: Voice }) {
                   className="h-8"
                   value={accent}
                   maxLength={60}
-                  placeholder="Not set"
+                  placeholder={t.notSet}
                   onChange={(e) => setAccent(e.target.value)}
                   onBlur={saveAccent}
                   onKeyDown={(e) => {
@@ -90,7 +95,7 @@ export function VoiceAttributesEditor({ voice }: { voice: Voice }) {
       </div>
       <div className="grid gap-1.5">
         <Label htmlFor={`voice-tag-${voice.id}`} className="text-muted-foreground text-xs leading-none">
-          Tags
+          {t.tags}
         </Label>
         {tags.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
@@ -105,7 +110,7 @@ export function VoiceAttributesEditor({ voice }: { voice: Voice }) {
             className="h-8"
             value={tag}
             maxLength={40}
-            placeholder="Add a tag"
+            placeholder={t.addTag}
             onChange={(e) => setTag(e.target.value)}
             onBlur={addTag}
             onKeyDown={(e) => {

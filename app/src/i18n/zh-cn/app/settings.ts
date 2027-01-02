@@ -19,6 +19,10 @@ const settings: TranslationOf<typeof settingsText> = {
       title: "提示词助手与图像",
       description: "可选的辅助模型，默认都关闭。",
     },
+    home: {
+      title: "Home Assistant",
+      description: "为 Home Assistant 和其他 Wyoming 客户端提供语音。默认关闭。",
+    },
     setup: {
       title: "使用方式",
       description: "音频在哪里生成：用这台电脑上的模型，或只用在别处运行的模型。",
@@ -65,6 +69,14 @@ const settings: TranslationOf<typeof settingsText> = {
     "trim-silence": {
       label: "裁剪静音",
       description: "去除生成音频开头和结尾的静音。",
+    },
+    "read-numbers": {
+      label: "语音中的数字",
+      description: "将数字、日期、金额和单位读作英文单词。“自动”会跳过能自行处理的模型。",
+    },
+    pronunciation: {
+      label: "读音",
+      description: "名称和单词在语音中的读法（通话除外）。有声书自己的规则优先。",
     },
     device: {
       label: "计算设备",
@@ -131,6 +143,18 @@ const settings: TranslationOf<typeof settingsText> = {
       label: "互动背景",
       description: "背景会随指针和正在播放的内容而动。关闭后只会自行缓缓飘动。",
     },
+    wyoming: {
+      label: "Wyoming 服务器",
+      description: "文字转语音和语音转文字。没有密码：能连接到该端口的任何设备都可以使用。",
+    },
+    "wyoming-lan": {
+      label: "允许其他设备",
+      description: "网络中的任何设备，无需密码。关闭时仅限这台电脑。",
+    },
+    "wyoming-port": {
+      label: "端口",
+      description: "1024 到 65535。",
+    },
     "update-check": {
       label: "检查更新",
       description: "每天查询一次是否有新版本。",
@@ -183,8 +207,15 @@ const settings: TranslationOf<typeof settingsText> = {
     useIt: "使用",
   },
 
+  home: {
+    address: "地址",
+  },
+
   sound: {
     targetLoudness: "目标响度（LUFS）",
+    numbersAuto: "自动",
+    numbersOn: "开启",
+    numbersOff: "关闭",
   },
 
   output: {
@@ -383,6 +414,7 @@ const settings: TranslationOf<typeof settingsText> = {
 
   interface: {
     languageSystem: "跟随系统（{language}）",
+    languagePartial: "尚未全部翻译",
     languageFailed: "无法更改语言",
     backgrounds: {
       smoke: "烟雾",

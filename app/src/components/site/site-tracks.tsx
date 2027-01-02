@@ -30,6 +30,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useMessages } from "@/i18n/context";
 import { fmt } from "@/i18n/format";
+import { scrollBehavior } from "@/lib/scroll-behavior";
 import { SQUIRCLE_BOX } from "@/lib/squircle";
 import { cn } from "@/lib/utils";
 
@@ -70,12 +71,23 @@ export interface SiteAudio {
   element: ReactNode;
 }
 
+/** The element sounding now. A page can have two players (a preview and a
+ *  list); starting one pauses the other. */
+let sounding: HTMLAudioElement | null = null;
+
 /**
  * One `<audio>` element for a page. Nothing is fetched until something plays;
  * the playhead is read every animation frame while playing (not from the
  * 4 Hz `timeupdate`), which is what lets the scrubber move smoothly.
+ *
+ * A clip that ends starts the next one, round and round. `advance: false`
+ * stops there instead, for clips played one at a time without a dock.
  */
-export function useSiteAudio(queue: SiteTrack[], initialId?: string): SiteAudio {
+export function useSiteAudio(
+  queue: SiteTrack[],
+  initialId?: string,
+  { advance = true }: { advance?: boolean } = {},
+): SiteAudio {
   const audioRef = useRef<HTMLAudioElement>(null);
   const loaded = useRef<string | null>(null);
   const dragging = useRef(false);
@@ -161,7 +173,11 @@ export function useSiteAudio(queue: SiteTrack[], initialId?: string): SiteAudio 
       <audio
         ref={audioRef}
         preload="none"
-        onPlay={() => setPlaying(true)}
+        onPlay={(e) => {
+          if (sounding !== e.currentTarget) sounding?.pause();
+          sounding = e.currentTarget;
+          setPlaying(true);
+        }}
         onPause={() => setPlaying(false)}
         onTimeUpdate={(e) => {
           if (!dragging.current) setTime(e.currentTarget.currentTime);
@@ -169,7 +185,7 @@ export function useSiteAudio(queue: SiteTrack[], initialId?: string): SiteAudio 
         onLoadedMetadata={(e) => setLoadedDuration(e.currentTarget.duration || 0)}
         onEnded={() => {
           setPlaying(false);
-          if (queue.length > 1) step(1);
+          if (advance && queue.length > 1) step(1);
         }}
       />
     ),
@@ -616,7 +632,7 @@ export function SiteShelf({
       dir > 0
         ? starts.find((s, i) => s + tiles[i].offsetWidth > el.scrollLeft + view + 1)
         : starts.find((s) => s >= el.scrollLeft - view - 1);
-    el.scrollTo({ left: Math.max(0, target ?? el.scrollLeft + dir * view), behavior: "smooth" });
+    el.scrollTo({ left: Math.max(0, target ?? el.scrollLeft + dir * view), behavior: scrollBehavior() });
   };
 
   const fits = edges.start && edges.end;

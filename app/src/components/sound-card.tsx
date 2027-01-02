@@ -17,16 +17,20 @@ import {
   ImageIcon,
   MicIcon,
   MoreHorizontalIcon,
+  DicesIcon,
+  LayersIcon,
   PencilIcon,
   PlayIcon,
   ScrollTextIcon,
   SendIcon,
   RotateCcwIcon,
+  ScanSearchIcon,
   ScissorsIcon,
   SlidersHorizontalIcon,
   StarIcon,
   Trash2Icon,
   UserRoundIcon,
+  WandSparklesIcon,
 } from "@/lib/icons";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
@@ -52,8 +56,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { CleanDialog } from "@/components/clean-dialog";
 import { MasterDialog } from "@/components/master-dialog";
+import { AddToSetDialog } from "@/components/add-to-set-dialog";
 import { SoundExportDialog } from "@/components/sound-export-dialog";
+import { VariantsDialog } from "@/components/variants-dialog";
 import { OpenInStudioDialog, StemPickerDialog } from "@/components/stem-picker";
 import { stockPortrait } from "@/lib/stock-voices";
 import { useVoice } from "@/components/voice-avatar";
@@ -77,8 +84,9 @@ import {
   useImageStatus,
   useSoundArtwork,
 } from "@/lib/queries";
-import { api } from "@/lib/api";
+import { api, canCleanSound } from "@/lib/api";
 import { usePlayerStore } from "@/lib/player-store";
+import { MAX_VARIANT_SOURCE_S } from "@/lib/variation-sets";
 import { useDock } from "@/lib/dock";
 import { instrumentIcon } from "@/lib/instrument-icons";
 import { recipeLine } from "@/lib/recipe";
@@ -109,6 +117,11 @@ interface SoundCardProps {
    *  composer to put the edit into (the Music studio) passes this; the menu
    *  only shows each entry when some generation model can run it. */
   onEdit?: (kind: EditKind, sound: Sound) => void;
+  /** A track row in a list being selected from: the tile is a checkbox, and a
+   *  click anywhere on the row ticks it. */
+  selection?: { selected: boolean; onToggle: () => void };
+  /** At the end of a track row, before the ··· menu. */
+  extraAction?: ReactNode;
   className?: string;
   style?: CSSProperties;
 }
@@ -134,6 +147,8 @@ export function SoundCard({
   dense,
   track,
   onEdit,
+  selection,
+  extraAction,
   className,
   style,
 }: SoundCardProps) {
@@ -192,8 +207,10 @@ export function SoundCard({
    *  onto lanes). */
   const [stemPicker, setStemPicker] = useState(false);
   const [studioDialog, setStudioDialog] = useState(false);
+  const [cleanDialog, setCleanDialog] = useState(false);
   const [masterDialog, setMasterDialog] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [setDialog, setSetDialog] = useState<"variants" | "add" | null>(null);
   const qc = useQueryClient();
   // First available stem-separation model, if any — sep models aren't
   // model-per-sound configurable from here, so "split into stems" always
@@ -340,7 +357,13 @@ export function SoundCard({
     />
   );
 
-  const exportDialogEl = exporting && <SoundExportDialog sounds={[sound]} onClose={() => setExporting(false)} />;
+  const exportDialogEl = (
+    <>
+      {exporting && <SoundExportDialog sounds={[sound]} onClose={() => setExporting(false)} />}
+      {setDialog === "variants" && <VariantsDialog sound={sound} onClose={() => setSetDialog(null)} />}
+      {setDialog === "add" && <AddToSetDialog sounds={[sound]} onClose={() => setSetDialog(null)} />}
+    </>
+  );
 
   /** The library split: each stem kept becomes its own sound. */
   const stemDialog = sepModel && (
@@ -512,6 +535,12 @@ export function SoundCard({
                   {t.master}
                 </DropdownMenuItem>
               )}
+              {!can.browser_only && sound.duration_s <= MAX_VARIANT_SOURCE_S && (
+                <DropdownMenuItem onSelect={() => setSetDialog("variants")}>
+                  <DicesIcon />
+                  {card.makeVariants}
+                </DropdownMenuItem>
+              )}
               {canExtend && (
                 <DropdownMenuItem onClick={() => onEdit!("extend", sound)}>
                   <ExpandIcon />
@@ -522,6 +551,12 @@ export function SoundCard({
                 <DropdownMenuItem onClick={() => onEdit!("cover", sound)}>
                   <RepeatIcon />
                   {card.coverTrack}
+                </DropdownMenuItem>
+              )}
+              {!can.browser_only && canCleanSound(models?.find((m) => m.id === sound.model)) && (
+                <DropdownMenuItem onClick={() => setCleanDialog(true)}>
+                  <WandSparklesIcon />
+                  {t.clean}
                 </DropdownMenuItem>
               )}
               {!can.browser_only && <><DropdownMenuItem onClick={() => navigate(`/voice/new/clone?from=${sound.id}`)}>
@@ -539,6 +574,14 @@ export function SoundCard({
                   {card.fullPage}
                 </Link>
               </DropdownMenuItem>
+              {!can.browser_only && (
+                <DropdownMenuItem asChild>
+                  <Link to={`/sounds/${sound.id}/similar`}>
+                    <ScanSearchIcon />
+                    {t.findSimilar}
+                  </Link>
+                </DropdownMenuItem>
+              )}
               {can.browser_only && <BrowserArtworkAction sound={sound} />}
               {webEvents.share && sound.prompt.trim() && sound.model !== "browser-htdemucs" && (
                 <DropdownMenuItem onSelect={() => webEvents.share?.(sound)}>
@@ -587,6 +630,12 @@ export function SoundCard({
                   {card.export}
                 </DropdownMenuItem>
               )}
+              {!can.browser_only && (
+                <DropdownMenuItem onSelect={() => setSetDialog("add")}>
+                  <LayersIcon />
+                  {card.addToSet}
+                </DropdownMenuItem>
+              )}
               {can.reveal && (
                 <DropdownMenuItem onClick={() => reveal.mutate(sound.id)}>
                   <FolderOpenIcon />
@@ -619,6 +668,7 @@ export function SoundCard({
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          {cleanDialog && <CleanDialog sound={sound} onClose={() => setCleanDialog(false)} />}
           {masterDialog && <MasterDialog sound={sound} open onOpenChange={setMasterDialog} />}
     </>
   );
@@ -767,7 +817,8 @@ export function SoundCard({
         }}
         onClick={(e) => {
           // Buttons and menus inside the row do their own thing.
-          if ((e.target as Element).closest("button, a, input, [role=menu], [role=dialog]")) return;
+          if ((e.target as Element).closest("button, a, input, label, [role=menu], [role=dialog]")) return;
+          if (selection) return selection.onToggle();
           // A click on the row plays it in the bottom player; the title and
           // the ··· menus open details.
           playInBar();
@@ -787,7 +838,17 @@ export function SoundCard({
         )}
         style={style}
       >
-        <button
+        {selection ? (
+          <label className="flex size-13 cursor-pointer items-center justify-center">
+            <input
+              type="checkbox"
+              className="accent-primary size-4"
+              aria-label={fmt(card.select, { name: sound.name })}
+              checked={selection.selected}
+              onChange={selection.onToggle}
+            />
+          </label>
+        ) : <button
           type="button"
           onClick={playInBar}
           aria-label={fmt(card.play, { name: sound.name })}
@@ -802,7 +863,7 @@ export function SoundCard({
           >
             <PlayIcon className="size-5 fill-current" />
           </span>
-        </button>
+        </button>}
         <div className="min-w-0">
           {editableName(
             (name) => (
@@ -840,6 +901,7 @@ export function SoundCard({
               actions head the ··· menu. */}
           {splitAction}
           <span className="hidden @xl:contents">{quickActions}</span>
+          {extraAction}
           {actions}
         </div>
         {stemDialog}

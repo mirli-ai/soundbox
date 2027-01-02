@@ -16,6 +16,10 @@ import { Combobox } from "@/components/ui/combobox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Progress } from "@/components/ui/progress";
 import { Switch } from "@/components/ui/switch";
+import { count, getText, useText } from "@/i18n/app";
+import { audiobookText } from "@/i18n/en/app/audiobook";
+import { sharedText } from "@/i18n/en/app/shared";
+import { fmt } from "@/i18n/format";
 import { errorMessage } from "@/lib/api";
 import { audiobookApi } from "@/lib/audiobook-api";
 import { abk, useBook } from "@/lib/audiobook-queries";
@@ -26,15 +30,12 @@ import { formatDuration, voiceApi, type RenderRunView } from "./voice-api";
 
 const BOOK = "__book__";
 const ACTIVE = new Set(["queued", "running", "paused"]);
-const CHECK_LABEL: Record<string, string> = {
-  silence: "silence",
-  clipping: "clipping",
-  length: "length",
-  words: "word check",
-  error: "error",
-};
+
+/** A going run's state: anything that is not waiting or paused is rendering. */
+const stateOf = (run: RenderRunView) => (run.status === "paused" || run.status === "queued" ? run.status : "running");
 
 export function RenderBar({ bookId }: { bookId: string }) {
+  const t = useText(audiobookText).render;
   const qc = useQueryClient();
   const book = useBook(bookId);
   const [open, setOpen] = useState(false);
@@ -79,7 +80,7 @@ export function RenderBar({ bookId }: { bookId: string }) {
       return voiceApi.startRender(bookId, { scope, overwrite, asr_check: asr });
     },
     onSuccess: (run) => qc.setQueryData<RenderRunView[]>(runsKey, (p) => [run, ...(p ?? [])]),
-    onError: (e) => toast.error(`Could not start the render: ${errorMessage(e)}`),
+    onError: (e) => toast.error(fmt(t.startFailed, { error: errorMessage(e) })),
   });
   const act = useMutation({
     mutationFn: ({ id, action }: { id: string; action: "pause" | "resume" | "cancel" }) => voiceApi.renderAction(bookId, id, action),
@@ -108,12 +109,12 @@ export function RenderBar({ bookId }: { bookId: string }) {
         {active ? (
           <Button size="sm" variant="outline" data-tour="ab-render">
             <Loader2Icon className={active.status === "running" ? "animate-spin" : ""} />
-            {active.status === "paused" ? "Paused" : active.status === "queued" ? "Queued" : "Rendering"} {pct}%
+            {t.statuses[stateOf(active)]} {pct}%
           </Button>
         ) : (
           <Button size="sm" data-tour="ab-render">
             {warn ? <AlertTriangleIcon /> : <WandSparklesIcon />}
-            Render
+            {t.render}
           </Button>
         )}
       </PopoverTrigger>
@@ -123,42 +124,41 @@ export function RenderBar({ bookId }: { bookId: string }) {
         ) : (
           <div className="space-y-4 p-4">
             <div className="space-y-1.5">
-              <p className="text-muted-foreground text-xs">What to render</p>
+              <p className="text-muted-foreground text-xs">{t.what}</p>
               <Combobox
-                aria-label="What to render"
+                aria-label={t.what}
                 value={target}
                 onChange={setTarget}
-                searchPlaceholder="Search chapters"
+                searchPlaceholder={t.searchChapters}
                 options={[
-                  { value: BOOK, label: "Whole book" },
-                  ...chapters.map((c) => ({ value: c.id, label: c.title || "Untitled chapter", group: "Chapters" })),
+                  { value: BOOK, label: t.wholeBook, keywords: audiobookText.en.render.wholeBook },
+                  ...chapters.map((c) => ({ value: c.id, label: c.title || t.untitledChapter, group: t.chapters })),
                 ]}
               />
             </div>
             <div className="space-y-2">
-              <label className="flex items-center justify-between gap-3 text-sm" title="Locked paragraphs are never touched">
-                Re-voice paragraphs that have audio
+              <label className="flex items-center justify-between gap-3 text-sm" title={t.overwriteHint}>
+                {t.overwrite}
                 <Switch size="sm" checked={overwrite} onCheckedChange={setOverwrite} />
               </label>
               {est?.asr_model ? (
-                <label className="flex items-center justify-between gap-3 text-sm" title="Slower: the models swap per paragraph.">
-                  Check the words with speech recognition
+                <label className="flex items-center justify-between gap-3 text-sm" title={t.checkWordsHint}>
+                  {t.checkWords}
                   <Switch size="sm" checked={asr} onCheckedChange={setAsr} />
                 </label>
               ) : null}
             </div>
             <p className="readout text-muted-foreground leading-relaxed" aria-live="polite">
               {estimate.isLoading ? (
-                "Estimating…"
+                t.estimating
               ) : est ? (
                 est.total.to_voice === 0 ? (
-                  `Nothing to voice · ${formatDuration(est.total.audio_s)} of audio`
+                  fmt(t.nothingToVoice, { audio: formatDuration(est.total.audio_s) })
                 ) : (
-                  <>
-                    {est.total.to_voice} paragraph{est.total.to_voice === 1 ? "" : "s"} · about {formatDuration(est.total.audio_s)} of
-                    audio · about {formatDuration(est.total.render_s)} to render
-                    {measured ? "" : " (a first guess; it improves once some paragraphs are voiced)"}
-                  </>
+                  count(measured ? t.estimate : t.estimateGuess, est.total.to_voice, {
+                    audio: formatDuration(est.total.audio_s),
+                    render: formatDuration(est.total.render_s),
+                  })
                 )
               ) : null}
             </p>
@@ -169,7 +169,7 @@ export function RenderBar({ bookId }: { bookId: string }) {
               disabled={start.isPending || !est || est.total.to_voice === 0}
             >
               {start.isPending ? <Loader2Icon className="animate-spin" /> : <WandSparklesIcon />}
-              Start render
+              {t.start}
             </Button>
           </div>
         )}
@@ -189,34 +189,35 @@ function RunProgress({
   onAction: (a: "pause" | "resume" | "cancel") => void;
   busy: boolean;
 }) {
+  const t = useText(audiobookText).render;
   const handled = run.done + run.failed + run.skipped;
   return (
     <div className="space-y-3 p-4">
       <div className="flex items-center justify-between gap-2 text-sm font-medium">
-        {run.status === "paused" ? "Paused" : run.status === "queued" ? "Queued" : "Rendering"}
+        {t.statuses[stateOf(run)]}
         <span className="readout text-muted-foreground">{pct}%</span>
       </div>
-      <Progress value={pct} className="h-1.5" aria-label="Render progress" />
+      <Progress value={pct} className="h-1.5" aria-label={t.progress} />
       <p className="readout text-muted-foreground">
-        {handled} of {run.total} paragraphs · {run.done} voiced
-        {run.skipped ? ` · ${run.skipped} skipped` : ""}
-        {run.failed ? ` · ${run.failed} failed QC` : ""}
+        {count(t.handled, run.total, { handled, voiced: run.done })}
+        {run.skipped ? ` · ${count(t.skipped, run.skipped)}` : ""}
+        {run.failed ? ` · ${count(t.failedQc, run.failed)}` : ""}
       </p>
       <div className="flex items-center gap-2">
         {run.status === "paused" ? (
           <Button size="sm" variant="outline" onClick={() => onAction("resume")} disabled={busy}>
             <PlayIcon />
-            Resume
+            {t.resume}
           </Button>
         ) : (
           <Button size="sm" variant="outline" onClick={() => onAction("pause")} disabled={busy}>
             <PauseIcon />
-            Pause
+            {t.pause}
           </Button>
         )}
         <Button size="sm" variant="ghost" onClick={() => onAction("cancel")} disabled={busy}>
           <SquareIcon />
-          Cancel
+          {getText(sharedText).cancel}
         </Button>
         <span className="flex-1" />
         <QcLog run={run} />
@@ -226,38 +227,40 @@ function RunProgress({
 }
 
 function LastRun({ run }: { run: RenderRunView }) {
+  const t = useText(audiobookText).render;
   if (run.status === "done" && !run.failed && !run.log.length) return null;
   return (
     <p className="text-muted-foreground flex flex-wrap items-center gap-1 text-xs">
       {run.status === "failed" ? <AlertTriangleIcon className="text-destructive size-3.5" /> : null}
-      Last run {run.status === "done" ? "finished" : run.status}
-      {run.failed ? `, ${run.failed} failed QC` : ""}
-      {run.error ? `: ${run.error}` : ""}
+      {t.lastRun[run.status as keyof typeof t.lastRun] ?? run.status}
+      {run.failed ? count(t.lastRunFailedQc, run.failed) : ""}
+      {run.error ? fmt(t.lastRunError, { error: run.error }) : ""}
       <QcLog run={run} />
     </p>
   );
 }
 
 function QcLog({ run }: { run: RenderRunView }) {
+  const t = useText(audiobookText).render;
   if (!run.log.length) return null;
   const retries = run.log.filter((l) => l.outcome === "retry").length;
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button size="xs" variant="ghost" aria-label="QC log">
+        <Button size="xs" variant="ghost" aria-label={t.log}>
           <ClipboardListIcon />
-          {retries} retr{retries === 1 ? "y" : "ies"}
+          {count(t.retries, retries)}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-96 p-0">
-        <div className="border-border/70 border-b px-3 py-2 text-sm font-medium">Quality checks</div>
+        <div className="border-border/70 border-b px-3 py-2 text-sm font-medium">{t.checksTitle}</div>
         <ul className="max-h-80 overflow-y-auto p-2 text-xs">
           {run.log.slice().reverse().map((l, i) => (
             <li key={`${l.segment_id}-${l.attempt}-${i}`} className="border-border/50 border-b py-1.5 last:border-0">
               <span className={l.outcome === "failed" ? "text-destructive font-medium" : "font-medium"}>
-                {l.outcome === "retry" ? `Retry ${l.attempt}` : l.outcome === "failed" ? "Kept best of 3" : "Note"}
+                {l.outcome === "retry" ? fmt(t.retry, { number: l.attempt }) : l.outcome === "failed" ? t.keptBest : t.note}
               </span>
-              {l.checks.length ? <span className="text-muted-foreground"> · {l.checks.map((c) => CHECK_LABEL[c] ?? c).join(", ")}</span> : null}
+              {l.checks.length ? <span className="text-muted-foreground"> · {l.checks.map((c) => t.checks[c as keyof typeof t.checks] ?? c).join(", ")}</span> : null}
               <div className="text-muted-foreground">{l.message}</div>
             </li>
           ))}

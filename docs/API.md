@@ -27,7 +27,7 @@ the server.
 | Check | Rule | Refused with |
 |---|---|---|
 | Host | The `Host` header must name `localhost`, `127.0.0.1` or `[::1]` (any port), the host passed to `soundbox --host`, or a name in `MIRLI_ALLOWED_HOSTS`. Binding a wildcard (`--host 0.0.0.0`) turns this off, except on `/mcp` | `403` |
-| Mutating requests | `POST`, `PUT`, `PATCH` and `DELETE` under `/api/` need a non-simple `Content-Type` (`application/json`, or `audio/wav` or `application/octet-stream` on uploads) or an `X-Soundbox` header with any value. The `/v1/` and `/elevenlabs/` routes have [their own rule](./API-OPENAI.md#requests-from-a-browser) | `403` |
+| Mutating requests | `POST`, `PUT`, `PATCH` and `DELETE` under `/api/` need a non-simple `Content-Type` (`application/json`, or `audio/wav`, `application/octet-stream` or a `video/` type on uploads) or an `X-Soundbox` header with any value. The `/v1/` and `/elevenlabs/` routes have [their own rule](./API-OPENAI.md#requests-from-a-browser) | `403` |
 | Access token | When the server runs with `MIRLI_API_TOKEN`, every `/api/`, `/v1/`, `/elevenlabs/`, `/mcp`, `/files/` and `/artwork/` request needs `Authorization: Bearer <TOKEN>` or the session cookie from [signing in](./API-SERVER.md). Health and the three sign-in endpoints stay open | `401` |
 
 A request with no body therefore sends the header:
@@ -63,6 +63,7 @@ The endpoints are grouped as `server/src/routes/` registers them:
 | [Sessions and projects](./API-SESSIONS.md) | Grouping sounds |
 | [Trash](./API-TRASH.md) | Deleted sounds, sessions and audiobooks, restoring them, and emptying the trash |
 | [Stories](./API-STORIES.md) | Scripts and studio timelines |
+| [Story video](./API-STORY-VIDEO.md) | A story's video, its markers and the video export |
 | [Story segments](./API-SEGMENTS.md) | Lines, pauses, clips, MIDI takes |
 | [Story tracks](./API-TRACKS.md) | Lanes and device chains |
 | [Audiobooks](./API-AUDIOBOOKS.md) | Books, chapters, paragraphs, import, cast, rendering, beds, export and listening |

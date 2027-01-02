@@ -23,6 +23,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ExternalLinkIcon, GripVerticalIcon, XIcon } from "@/lib/icons";
 
 import type { Artifact } from "@/components/artifact-stack";
+import { TITLE_IS_CONTROLS } from "@/components/panel-tabs";
 import { Button } from "@/components/ui/button";
 import { NOT_A_GRIP, isOutsideWindow, type PopOutAt } from "@/lib/popout";
 import { cn } from "@/lib/utils";
@@ -121,6 +122,7 @@ export function PanelCanvas({
   columnOf,
   onPopOut,
   tidyRequest,
+  only,
   className,
 }: {
   artifacts: Artifact[];
@@ -132,6 +134,9 @@ export function PanelCanvas({
   /** Bumped to ask for the column layout back. A counter, like the
    *  timeline's record request: two in a row must both be heard. */
   tidyRequest?: number;
+  /** Show just this card, filling the page, under tabs of its own (see
+   *  `PanelTabs`). The rest stay mounted, and every card keeps its place. */
+  only?: string | null;
   className?: string;
 }) {
   const [layout, setLayout] = useState<Layout>(() => loadLayout(layoutKey));
@@ -148,9 +153,12 @@ export function PanelCanvas({
     }
   }, [layoutKey, layout]);
 
-  const tile = (only?: Artifact[]): Record<string, CanvasRect> => {
+  /** A page showing one card at a time is no measure of the canvas. */
+  const wideOf = (el: HTMLElement | null, fallback: number): number =>
+    only != null ? 1200 : (el?.clientWidth ?? fallback);
+  const tile = (cards?: Artifact[]): Record<string, CanvasRect> => {
     const el = viewport.current;
-    return tileLayout(only ?? artifacts, columnOf, el?.clientWidth ?? 1200, el?.clientHeight ?? 800);
+    return tileLayout(cards ?? artifacts, columnOf, wideOf(el, 1200), el?.clientHeight ?? 800);
   };
 
   // Give every card that has never been placed somewhere to be. An empty
@@ -168,7 +176,7 @@ export function PanelCanvas({
       ? Object.fromEntries(
           homeless.map((a) => {
             const step = (cascade.current++ % 8) * GRID * 2;
-            const w = snap(Math.min(GRID * 36, (el?.clientWidth ?? 800) - GRID * 4), false);
+            const w = snap(Math.min(GRID * 36, wideOf(el, 800) - GRID * 4), false);
             const h = snap(Math.max(GRID * 22, a.minOpenPx ?? 0), false);
             return [
               a.id,
@@ -327,16 +335,18 @@ export function PanelCanvas({
   const visible = artifacts.filter((a) => a.id in layout.rects);
   const extentW = Math.max(0, ...visible.map((a) => layout.rects[a.id].x + layout.rects[a.id].w)) + SLACK;
   const extentH = Math.max(0, ...visible.map((a) => layout.rects[a.id].y + layout.rects[a.id].h)) + SLACK;
+  const alone = only != null;
   const z = (id: string): number => Math.max(0, layout.order.indexOf(id)) + 1;
 
   return (
     <div
       ref={viewport}
       className={cn(
-        "border-border/60 relative min-h-0 flex-1 overflow-auto rounded-xl border",
+        "relative min-h-0 flex-1",
+        alone ? "overflow-hidden" : "border-border/60 overflow-auto rounded-xl border",
         className,
       )}
-      style={{
+      style={alone ? undefined : {
         backgroundImage: "radial-gradient(var(--border) 1px, transparent 1px)",
         backgroundSize: `${GRID}px ${GRID}px`,
         backgroundPosition: `-${GRID / 2}px -${GRID / 2}px`,
@@ -345,7 +355,7 @@ export function PanelCanvas({
     >
       {/* Sizes the scroll area to the furthest card, so a card dragged off
           to the right or the bottom can be scrolled to and dragged back. */}
-      <div aria-hidden="true" style={{ width: extentW, height: extentH }} />
+      <div aria-hidden="true" hidden={alone} style={{ width: extentW, height: extentH }} />
 
       {visible.map((artifact) => {
         const rect = layout.rects[artifact.id];
@@ -360,39 +370,57 @@ export function PanelCanvas({
               if (node) cards.current.set(artifact.id, node);
               else cards.current.delete(artifact.id);
             }}
-            className="absolute"
-            style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h, zIndex: z(artifact.id) }}
+            className={cn("absolute", alone && (only === artifact.id ? "inset-0" : "hidden"))}
+            style={alone ? undefined : { left: rect.x, top: rect.y, width: rect.w, height: rect.h, zIndex: z(artifact.id) }}
             onPointerDownCapture={() => raise(artifact.id)}
           >
           <section
             aria-label={artifact.label}
             className={cn(
-              "border-border bg-card flex h-full flex-col overflow-hidden rounded-xl border transition-shadow",
-              front ? "shadow-lg" : "shadow-sm",
+              "flex h-full flex-col overflow-hidden",
+              !alone && "border-border bg-card rounded-xl border transition-shadow",
+              !alone && (front ? "shadow-lg" : "shadow-sm"),
               outside === artifact.id && "ring-primary opacity-70 ring-2",
             )}
           >
             <div
               // The header is the grip. Focusable so the arrow keys can move
               // the card; its own buttons are excluded by `NOT_A_GRIP`.
-              tabIndex={0}
-              aria-roledescription="movable panel header"
-              aria-label={`${artifact.label}. Arrow keys move it, Shift and arrow keys resize it.`}
-              className="focus-visible:ring-ring/60 flex shrink-0 cursor-grab touch-none items-center gap-2 px-2 py-1.5 outline-none select-none focus-visible:ring-2 focus-visible:ring-inset active:cursor-grabbing"
+              tabIndex={alone ? undefined : 0}
+              aria-roledescription={alone ? undefined : "movable panel header"}
+              aria-label={
+                alone ? undefined : `${artifact.label}. Arrow keys move it, Shift and arrow keys resize it.`
+              }
+              className={cn(
+                "focus-visible:ring-ring/60 flex shrink-0 items-center gap-2 px-2 py-1.5 outline-none select-none focus-visible:ring-2 focus-visible:ring-inset",
+                !alone && "cursor-grab touch-none active:cursor-grabbing",
+                alone && artifact.trailing == null && !TITLE_IS_CONTROLS.has(artifact.id) && "hidden",
+              )}
               onPointerDown={(e) => {
+                if (alone) return;
                 remember(artifact.id);
                 begin(e, artifact.id, "move");
               }}
               onPointerMove={track}
               onPointerUp={end}
               onPointerCancel={end}
-              onKeyDown={(e) => onHeaderKey(e, artifact.id)}
+              onKeyDown={(e) => {
+                if (!alone) onHeaderKey(e, artifact.id);
+              }}
             >
-              <GripVerticalIcon className="text-muted-foreground/60 size-3.5 shrink-0" aria-hidden="true" />
-              {artifact.icon && (
+              {!alone && (
+                <GripVerticalIcon className="text-muted-foreground/60 size-3.5 shrink-0" aria-hidden="true" />
+              )}
+              {artifact.icon && !alone && (
                 <artifact.icon className="text-muted-foreground size-3.5 shrink-0" aria-hidden="true" />
               )}
-              <div className={cn("min-w-0", artifact.trailing ? "shrink-0" : "flex-1")}>
+              <div
+                className={cn(
+                  "min-w-0",
+                  artifact.trailing ? "shrink-0" : "flex-1",
+                  alone && !TITLE_IS_CONTROLS.has(artifact.id) && "hidden",
+                )}
+              >
                 {outside === artifact.id ? (
                   <span className="text-primary text-xs font-medium">Release to open in a new window</span>
                 ) : (
@@ -404,7 +432,7 @@ export function PanelCanvas({
                   {artifact.trailing}
                 </div>
               )}
-              {onPopOut && (
+              {onPopOut && !alone && (
                 <Button
                   variant="ghost"
                   size="icon-sm"
@@ -423,7 +451,7 @@ export function PanelCanvas({
                   <ExternalLinkIcon />
                 </Button>
               )}
-              {artifact.onClose && (
+              {artifact.onClose && !alone && (
                 <Button
                   variant="ghost"
                   size="icon-sm"
@@ -440,6 +468,7 @@ export function PanelCanvas({
             {/* Resize from the right edge, the bottom edge, or the corner. */}
             <div
               aria-hidden="true"
+              hidden={alone}
               className="absolute top-3 -right-1 bottom-3 w-2 cursor-ew-resize touch-none"
               onPointerDown={(e) => begin(e, artifact.id, "resize", { right: true, bottom: false })}
               onPointerMove={track}
@@ -448,6 +477,7 @@ export function PanelCanvas({
             />
             <div
               aria-hidden="true"
+              hidden={alone}
               className="absolute right-3 -bottom-1 left-3 h-2 cursor-ns-resize touch-none"
               onPointerDown={(e) => begin(e, artifact.id, "resize", { right: false, bottom: true })}
               onPointerMove={track}
@@ -456,6 +486,7 @@ export function PanelCanvas({
             />
             <div
               aria-hidden="true"
+              hidden={alone}
               className="hover:bg-primary/40 absolute -right-1 -bottom-1 size-4 cursor-nwse-resize touch-none rounded-full"
               onPointerDown={(e) => begin(e, artifact.id, "resize")}
               onPointerMove={track}

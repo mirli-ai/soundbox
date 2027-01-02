@@ -24,7 +24,8 @@
  * has the same `{ sounds: [id] }` shape.
  */
 
-import { getText } from "@/i18n/app";
+import { count, getText } from "@/i18n/app";
+import { createText } from "@/i18n/en/app/create";
 import { requestsText } from "@/i18n/en/app/requests";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -329,7 +330,7 @@ export function useGenerateSession({ hotkey = true }: GenerateSessionOptions = {
     [model, variations],
   );
   const estimateNote = model?.avg_duration_s
-    ? `Measured from this model's recent runs${variations > 1 ? `, times ${variations} variations` : ""}.`
+    ? count(getText(createText).estimateMeasured, variations)
     : null;
 
   const generate = useGenerate();

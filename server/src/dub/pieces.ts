@@ -36,8 +36,9 @@ export function quietest(audio: dsp.Audio, sampleRate: number): number {
 export const isSilent = (audio: dsp.Audio, sampleRate: number): boolean =>
   dsp.frameCount(audio) < 0.4 * sampleRate || dsp.integratedLoudness(audio, sampleRate) === -Infinity;
 
-/** Shortest and longest piece the aligner is given. Its memory was measured: 4 GB
- *  for 15 s, 6 GB for 20 s, 9 GB for 30 s, and 39 GB for 94 s. */
+/** Shortest and longest piece the aligner is given. With audio.cpp 0.6.1 its
+ *  memory grew fast: 6 GB for 20 s, 9 GB for 30 s, 39 GB for 94 s. With 0.9.6,
+ *  20 s takes 2 GB and 94 s takes 3.9 GB, but it refuses a clip of 240 s. */
 const PIECE_FROM_S = 12;
 const PIECE_TO_S = 20;
 

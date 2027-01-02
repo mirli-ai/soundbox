@@ -14,6 +14,9 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { count, getText, useText } from "@/i18n/app";
+import { audiobookFilesText } from "@/i18n/en/app/audiobook-files";
+import { fmt, rich } from "@/i18n/format";
 import { errorMessage } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -21,28 +24,26 @@ import { importApi, type ClassicSummary } from "./api";
 
 type Form = ClassicSummary["form"] | "all";
 
-const FORMS: { id: Form; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "story", label: "Short stories" },
-  { id: "children", label: "For children" },
-  { id: "novella", label: "Novellas" },
-  { id: "poem", label: "Poems" },
-];
-
-const FORM_LABEL: Record<ClassicSummary["form"], string> = {
-  story: "Short story",
-  children: "For children",
-  novella: "Novella",
-  poem: "Poem",
-};
+const FORMS: Form[] = ["all", "story", "children", "novella", "poem"];
 
 function length(w: ClassicSummary): string {
+  const t = getText(audiobookFilesText).import.classics;
   const m = w.minutes;
-  const t = m < 60 ? `about ${m} min` : `about ${Math.floor(m / 60)} h ${m % 60} min`;
-  return w.chapters > 1 ? `${t} · ${w.chapters} chapters` : t;
+  const time = m < 60 ? fmt(t.aboutMinutes, { minutes: m }) : fmt(t.aboutHours, { hours: Math.floor(m / 60), minutes: m % 60 });
+  return w.chapters > 1 ? `${time} · ${count(t.chapters, w.chapters)}` : time;
+}
+
+function SourceLink({ href, children }: { href: string; children: string }) {
+  return (
+    <a href={href} target="_blank" rel="noreferrer" className="hover:text-foreground inline-flex items-center gap-0.5 underline">
+      {children}
+      <ExternalLinkIcon className="size-3" />
+    </a>
+  );
 }
 
 export function ClassicsLibrary({ busy, picking, onPick }: { busy: boolean; picking: string | null; onPick: (id: string) => void }) {
+  const t = useText(audiobookFilesText).import.classics;
   const library = useQuery({ queryKey: ["audiobooks", "classics"], queryFn: () => importApi.listClassics(), staleTime: Infinity });
   const [form, setForm] = useState<Form>("all");
   const [search, setSearch] = useState("");
@@ -59,7 +60,7 @@ export function ClassicsLibrary({ busy, picking, onPick }: { busy: boolean; pick
   if (library.isError) {
     return (
       <p role="alert" className="text-destructive text-sm">
-        Could not load the library: {errorMessage(library.error)}
+        {fmt(t.loadFailed, { error: errorMessage(library.error) })}
       </p>
     );
   }
@@ -67,14 +68,14 @@ export function ClassicsLibrary({ busy, picking, onPick }: { busy: boolean; pick
   return (
     <div className="space-y-3">
       <p className="text-muted-foreground text-sm">
-        Public-domain short stories, poems and novellas, ready to voice. Pick one to review its sections, then cast it like any book.
+        {t.about}
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <Tabs value={form} onValueChange={(v) => setForm(v as Form)}>
           <TabsList className="h-auto flex-wrap">
             {FORMS.map((f) => (
-              <TabsTrigger key={f.id} value={f.id}>
-                {f.label}
+              <TabsTrigger key={f} value={f}>
+                {t.forms[f]}
               </TabsTrigger>
             ))}
           </TabsList>
@@ -84,8 +85,8 @@ export function ClassicsLibrary({ busy, picking, onPick }: { busy: boolean; pick
           <Input
             className="pl-8"
             value={search}
-            aria-label="Search the classics"
-            placeholder="Title, author, genre…"
+            aria-label={t.search}
+            placeholder={t.searchPlaceholder}
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
@@ -98,9 +99,9 @@ export function ClassicsLibrary({ busy, picking, onPick }: { busy: boolean; pick
           ))}
         </div>
       ) : works.length === 0 ? (
-        <p className="text-muted-foreground py-8 text-center text-sm">Nothing in the library matches that.</p>
+        <p className="text-muted-foreground py-8 text-center text-sm">{t.noMatches}</p>
       ) : (
-        <ul className="grid gap-2 sm:grid-cols-2" aria-label="Classics">
+        <ul className="grid gap-2 sm:grid-cols-2" aria-label={t.list}>
           {works.map((w) => (
             <li key={w.id}>
               <button
@@ -117,12 +118,13 @@ export function ClassicsLibrary({ busy, picking, onPick }: { busy: boolean; pick
                   {picking === w.id && <Loader2Icon className="text-muted-foreground size-4 shrink-0 animate-spin" />}
                 </span>
                 <span className="text-muted-foreground text-xs">
-                  {w.author}
-                  {w.translator ? `, translated by ${w.translator}` : ""} · {w.year}
+                  {w.translator
+                    ? fmt(t.byTranslated, { author: w.author, translator: w.translator, year: w.year })
+                    : fmt(t.by, { author: w.author, year: w.year })}
                 </span>
                 <span className="text-foreground/80 line-clamp-2 text-sm">{w.description}</span>
                 <span className="mt-auto flex flex-wrap items-center gap-1.5 pt-1">
-                  <Badge variant="secondary">{FORM_LABEL[w.form]}</Badge>
+                  <Badge variant="secondary">{t.form[w.form]}</Badge>
                   <span className="text-muted-foreground text-xs">{length(w)}</span>
                 </span>
               </button>
@@ -133,17 +135,11 @@ export function ClassicsLibrary({ busy, picking, onPick }: { busy: boolean; pick
 
       {library.data && (
         <p className="text-muted-foreground text-xs">
-          {library.data.rights} Texts from{" "}
-          <a href="https://standardebooks.org" target="_blank" rel="noreferrer" className="hover:text-foreground inline-flex items-center gap-0.5 underline">
-            Standard Ebooks
-            <ExternalLinkIcon className="size-3" />
-          </a>
-          {" "}(editing released under CC0) and{" "}
-          <a href="https://www.gutenberg.org" target="_blank" rel="noreferrer" className="hover:text-foreground inline-flex items-center gap-0.5 underline">
-            Project Gutenberg
-            <ExternalLinkIcon className="size-3" />
-          </a>
-          .
+          {library.data.rights}{" "}
+          {rich(t.sources, {
+            standard: (name) => <SourceLink href="https://standardebooks.org">{name}</SourceLink>,
+            gutenberg: (name) => <SourceLink href="https://www.gutenberg.org">{name}</SourceLink>,
+          })}
         </p>
       )}
     </div>

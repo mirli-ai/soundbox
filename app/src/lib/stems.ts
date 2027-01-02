@@ -5,7 +5,7 @@ import { getText } from "@/i18n/app";
 import { exportText } from "@/i18n/en/app/export";
 import type { Model, Sound, StemLevel } from "@/lib/api";
 
-export { currentStems } from "../../../server/src/stem-set";
+export { currentStems, isStemOf } from "../../../server/src/stem-set";
 
 /** Whatever these made is a stem; every other child of a sound is an edit. */
 export function separatorIds(models: readonly Model[] | undefined): Set<string> {

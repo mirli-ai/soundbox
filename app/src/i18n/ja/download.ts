@@ -2,7 +2,7 @@ import type { Messages } from "../en";
 
 const download: Messages["download"] = {
   seo: {
-    title: "Mirli を Windows・macOS・Linux 向けにダウンロード | Mirli",
+    title: "Mirli を無料ダウンロード（Windows・macOS・Linux）",
     description:
       "Windows 10/11、macOS、Linux 向けの Mirli デスクトップアプリをダウンロード。無料、オープンソース、アカウント不要。モデルはアプリ内からダウンロードします。",
   },

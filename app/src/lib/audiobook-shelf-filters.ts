@@ -16,6 +16,8 @@
  */
 
 import type { ClassicSummary } from "@/components/audiobook/import/api";
+import { getText } from "@/i18n/app";
+import { audiobookText } from "@/i18n/en/app/audiobook";
 
 import { bookProgress, type BookSummary } from "./audiobook-api";
 import { ANY, classicOf, LENGTHS } from "./listen-explore";
@@ -25,11 +27,11 @@ export { ANY, LENGTHS };
 export type BookType = "novel" | "novella" | "story" | "poem" | "children";
 
 export const TYPES: { id: BookType; label: string }[] = [
-  { id: "novel", label: "Novels" },
-  { id: "novella", label: "Novellas" },
-  { id: "story", label: "Short stories" },
-  { id: "poem", label: "Poetry" },
-  { id: "children", label: "Children's" },
+  { id: "novel", get label() { return getText(audiobookText).shelf.types.novel; } },
+  { id: "novella", get label() { return getText(audiobookText).shelf.types.novella; } },
+  { id: "story", get label() { return getText(audiobookText).shelf.types.story; } },
+  { id: "poem", get label() { return getText(audiobookText).shelf.types.poem; } },
+  { id: "children", get label() { return getText(audiobookText).shelf.types.children; } },
 ];
 
 /** Genres that name a form rather than a subject. */
@@ -48,20 +50,20 @@ const FORM_GENRES: [string, BookType][] = [
 
 export type Status = typeof ANY | "new" | "progress" | "voiced";
 export const STATUSES: { id: Exclude<Status, typeof ANY>; label: string }[] = [
-  { id: "new", label: "Not started" },
-  { id: "progress", label: "In progress" },
-  { id: "voiced", label: "Voiced" },
+  { id: "new", get label() { return getText(audiobookText).shelf.statuses.new; } },
+  { id: "progress", get label() { return getText(audiobookText).shelf.statuses.progress; } },
+  { id: "voiced", get label() { return getText(audiobookText).shelf.statuses.voiced; } },
 ];
 
 export type SortKey = "edited" | "added" | "title" | "author" | "length" | "year" | "voiced";
 export const SORTS: { id: SortKey; label: string }[] = [
-  { id: "edited", label: "Recently edited" },
-  { id: "added", label: "Recently added" },
-  { id: "title", label: "Title" },
-  { id: "author", label: "Author" },
-  { id: "length", label: "Shortest first" },
-  { id: "year", label: "Oldest first" },
-  { id: "voiced", label: "Most voiced" },
+  { id: "edited", get label() { return getText(audiobookText).shelf.sorts.edited; } },
+  { id: "added", get label() { return getText(audiobookText).shelf.sorts.added; } },
+  { id: "title", get label() { return getText(audiobookText).shelf.sorts.title; } },
+  { id: "author", get label() { return getText(audiobookText).shelf.sorts.author; } },
+  { id: "length", get label() { return getText(audiobookText).shelf.sorts.length; } },
+  { id: "year", get label() { return getText(audiobookText).shelf.sorts.year; } },
+  { id: "voiced", get label() { return getText(audiobookText).shelf.sorts.voiced; } },
 ];
 
 export interface ShelfFilters {

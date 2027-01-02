@@ -22,19 +22,22 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { getText, useText } from "@/i18n/app";
+import { audiobookText } from "@/i18n/en/app/audiobook";
+import { fmt } from "@/i18n/format";
 import { errorMessage } from "@/lib/api";
 
 import { bedsApi } from "./api";
 import type { BedInput, BedKind, SoundscapeResult, SoundscapeSuggestion } from "./types";
 
 const KIND_ICON: Record<BedKind, typeof MusicIcon> = { music: MusicIcon, ambience: WavesIcon, sfx: AudioLinesIcon };
-const KIND_LABEL: Record<BedKind, string> = { music: "Music", ambience: "Ambience", sfx: "SFX" };
 
 /** The bed a suggestion becomes when it is accepted. */
 function suggestionToBed(s: SoundscapeSuggestion, prompt: string): BedInput {
+  const t = getText(audiobookText);
   const common = {
     kind: s.kind,
-    label: `${KIND_LABEL[s.kind]}: ${s.label}`.slice(0, 80),
+    label: fmt(t.soundscape.bedName, { kind: t.beds.kinds[s.kind], name: s.label }).slice(0, 80),
     prompt,
     duration_s: s.duration_s,
     gain_db: s.gain_db,
@@ -59,6 +62,7 @@ export function SoundscapeSuggestions({
   /** Creates the bed; resolves once it is added (generation carries on). */
   onAccept: (input: BedInput) => Promise<unknown>;
 }) {
+  const { beds: bedsText, soundscape: t } = useText(audiobookText);
   // Keyed by chapter, so another chapter never shows this one's list.
   const [state, setState] = useState<{ chapterId: string; result: SoundscapeResult } | null>(null);
   const [prompts, setPrompts] = useState<Record<string, string>>({});
@@ -72,9 +76,9 @@ export function SoundscapeSuggestions({
       setState({ chapterId, result: r });
       setPrompts({});
       setEditing(null);
-      if (!r.suggestions.length) toast.info("Nothing to suggest", { description: r.note ?? undefined });
+      if (!r.suggestions.length) toast.info(t.nothing, { description: r.note ?? undefined });
     },
-    onError: (err) => toast.error("Could not suggest a soundscape", { description: errorMessage(err) }),
+    onError: (err) => toast.error(t.failed, { description: errorMessage(err) }),
   });
 
   const drop = (id: string) =>
@@ -115,11 +119,11 @@ export function SoundscapeSuggestions({
         onClick={() => suggest.mutate()}
       >
         {suggest.isPending ? <Loader2Icon className="animate-spin" /> : <SparklesIcon />}
-        {result ? "Suggest again" : "Suggest soundscape"}
+        {result ? t.again : t.suggest}
       </Button>
 
       {result && (
-        <div className="space-y-2" aria-label="Soundscape suggestions">
+        <div className="space-y-2" aria-label={t.list}>
           {result.note && <p className="text-muted-foreground text-xs">{result.note}</p>}
           {list.length > 1 && (
             <div className="flex gap-2">
@@ -132,10 +136,10 @@ export function SoundscapeSuggestions({
                   for (const s of list) void accept(s);
                 }}
               >
-                Accept all ({list.length})
+                {fmt(t.acceptAll, { count: list.length })}
               </Button>
               <Button size="sm" variant="ghost" className="h-7" onClick={() => setState(null)}>
-                Dismiss
+                {t.dismiss}
               </Button>
             </div>
           )}
@@ -150,7 +154,7 @@ export function SoundscapeSuggestions({
                     <Icon className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm">
-                        <span className="text-muted-foreground">{KIND_LABEL[s.kind]}:</span> {s.label}
+                        <span className="text-muted-foreground">{fmt(t.kindPrefix, { kind: bedsText.kinds[s.kind] })}</span> {s.label}
                       </p>
                       <p className="text-muted-foreground text-xs break-words">{s.reason}</p>
                     </div>
@@ -158,7 +162,7 @@ export function SoundscapeSuggestions({
                       size="icon"
                       variant="ghost"
                       className="size-7"
-                      aria-label={`Edit the prompt for ${s.label}`}
+                      aria-label={fmt(t.editPrompt, { name: s.label })}
                       onClick={() => setEditing(editing === s.id ? null : s.id)}
                     >
                       <PencilIcon />
@@ -168,7 +172,7 @@ export function SoundscapeSuggestions({
                       variant="ghost"
                       className="size-7"
                       disabled={working || !prompt.trim()}
-                      aria-label={`Accept ${s.label}`}
+                      aria-label={fmt(t.accept, { name: s.label })}
                       onClick={() => void accept(s)}
                     >
                       {working ? <Loader2Icon className="animate-spin" /> : <CheckIcon />}
@@ -178,7 +182,7 @@ export function SoundscapeSuggestions({
                       variant="ghost"
                       className="size-7"
                       disabled={working}
-                      aria-label={`Reject ${s.label}`}
+                      aria-label={fmt(t.reject, { name: s.label })}
                       onClick={() => drop(s.id)}
                     >
                       <XIcon />
@@ -190,13 +194,13 @@ export function SoundscapeSuggestions({
                       className="mt-1.5 text-xs"
                       value={prompt}
                       onChange={(e) => setPrompts((p) => ({ ...p, [s.id]: e.target.value }))}
-                      aria-label={`Prompt for ${s.label}`}
+                      aria-label={fmt(t.promptFor, { name: s.label })}
                     />
                   ) : (
                     <p className="text-muted-foreground mt-1 text-xs break-words italic">{prompt}</p>
                   )}
                   <p className="text-muted-foreground mt-1 text-xs tabular-nums">
-                    {s.gain_db} dB{s.duck_db > 0 ? `, ducked ${s.duck_db} dB` : ""}
+                    {s.duck_db > 0 ? fmt(t.gainDucked, { gain: s.gain_db, duck: s.duck_db }) : fmt(t.gain, { gain: s.gain_db })}
                   </p>
                 </li>
               );

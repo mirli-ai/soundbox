@@ -31,6 +31,10 @@ import {
 } from "@/lib/icons";
 
 import { Button } from "@/components/ui/button";
+import { useText } from "@/i18n/app";
+import { assistantText } from "@/i18n/en/app/assistant";
+import { sharedText } from "@/i18n/en/app/shared";
+import { fmt } from "@/i18n/format";
 import { cn } from "@/lib/utils";
 
 export type ProposalStatus = "proposed" | "applying" | "applied" | "rejected" | "failed" | "undone";
@@ -58,15 +62,6 @@ const STATUS_ICON: Record<ProposalStatus, ReactNode> = {
   undone: <RotateCcwIcon className="text-muted-foreground size-3.5" aria-hidden="true" />,
 };
 
-const STATUS_WORD: Record<ProposalStatus, string> = {
-  proposed: "Proposed",
-  applying: "Running",
-  applied: "Done",
-  rejected: "Rejected",
-  failed: "Failed",
-  undone: "Undone",
-};
-
 export function ProposalCard({
   title,
   summary,
@@ -84,6 +79,7 @@ export function ProposalCard({
   onRejectItem,
   onOpen,
   openLabel,
+  openHint,
   waitingNote,
   className,
 }: {
@@ -109,9 +105,13 @@ export function ProposalCard({
   /** Make the whole card a way back to where the change landed. */
   onOpen?: (() => void) | null;
   openLabel?: string;
+  /** The line on the card that says it can be clicked, a whole sentence. */
+  openHint?: string;
   waitingNote?: ReactNode;
   className?: string;
 }) {
+  const t = useText(assistantText).proposal;
+  const shared = useText(sharedText);
   const proposed = status === "proposed";
   const batch = items.length > 1 && proposed && onAcceptItem !== undefined;
   const openable = Boolean(onOpen) && status === "applied";
@@ -121,37 +121,37 @@ export function ProposalCard({
     status === "applied" ? (
       <>
         <CheckIcon className="text-ok size-3.5" aria-hidden="true" />
-        {receipt ?? "Done"}
+        {receipt ?? t.done}
       </>
     ) : status === "applying" ? (
       <>
         <Loader2Icon className="size-3.5 animate-spin" aria-hidden="true" />
-        Working…
+        {t.working}
       </>
     ) : status === "rejected" ? (
       <>
         <XIcon className="size-3.5" aria-hidden="true" />
-        Rejected, nothing was changed
+        {t.rejected}
       </>
     ) : status === "undone" ? (
       <>
         <RotateCcwIcon className="size-3.5" aria-hidden="true" />
-        Undone
+        {t.undone}
       </>
     ) : status === "failed" ? (
       <>
         <TriangleAlertIcon className="text-destructive size-3.5" aria-hidden="true" />
-        Something didn't go through
+        {t.failed}
       </>
     ) : destructive ? (
       <>
         <TriangleAlertIcon className="text-destructive size-3.5" aria-hidden="true" />
-        Waiting for you: this deletes something
+        {t.waitingDestructive}
       </>
     ) : (
       <>
         <CircleDashedIcon className="size-3.5" aria-hidden="true" />
-        {risk === "costly" ? "Waiting for you: this makes audio" : "Waiting for you"}
+        {risk === "costly" ? t.waitingCostly : t.waiting}
       </>
     );
 
@@ -186,9 +186,9 @@ export function ProposalCard({
         {items.map((item) => (
           <li key={item.id} className="flex items-start gap-1.5">
             {items.length > 1 || item.status ? (
-              <span className="mt-px shrink-0" title={STATUS_WORD[item.status ?? status]}>
+              <span className="mt-px shrink-0" title={t.status[item.status ?? status]}>
                 {STATUS_ICON[item.status ?? status]}
-                <span className="sr-only">{STATUS_WORD[item.status ?? status]}: </span>
+                <span className="sr-only">{fmt(t.statusPrefix, { status: t.status[item.status ?? status] })} </span>
               </span>
             ) : null}
             <span className="min-w-0 flex-1">
@@ -213,8 +213,8 @@ export function ProposalCard({
                 <Button
                   size="icon-xs"
                   variant="ghost"
-                  aria-label="Accept this one"
-                  title="Accept this one"
+                  aria-label={t.acceptOne}
+                  title={t.acceptOne}
                   disabled={!onAccept}
                   onClick={(e) => {
                     e.stopPropagation();
@@ -226,8 +226,8 @@ export function ProposalCard({
                 <Button
                   size="icon-xs"
                   variant="ghost"
-                  aria-label="Reject this one"
-                  title="Reject this one"
+                  aria-label={t.rejectOne}
+                  title={t.rejectOne}
                   onClick={(e) => {
                     e.stopPropagation();
                     onRejectItem?.(item.id);
@@ -240,7 +240,7 @@ export function ProposalCard({
           </li>
         ))}
       </ul>
-      {openable && openLabel && <p className="text-muted-foreground mt-2 text-[11px]">Click to {openLabel.charAt(0).toLowerCase() + openLabel.slice(1)}.</p>}
+      {openable && openHint && <p className="text-muted-foreground mt-2 text-[11px]">{openHint}</p>}
       {proposed && (
         <div className="mt-2.5 flex flex-wrap items-center gap-2">
           {onAccept ? (
@@ -252,7 +252,7 @@ export function ProposalCard({
                 onAccept();
               }}
             >
-              {acceptLabel ?? (batch ? "Accept all" : "Accept")}
+              {acceptLabel ?? (batch ? t.acceptAll : t.accept)}
             </Button>
           ) : (
             waitingNote && <p className="text-muted-foreground text-xs">{waitingNote}</p>
@@ -266,7 +266,7 @@ export function ProposalCard({
                 onTweak();
               }}
             >
-              Tweak
+              {t.tweak}
             </Button>
           )}
           {onReject && (
@@ -278,7 +278,7 @@ export function ProposalCard({
                 onReject();
               }}
             >
-              Reject
+              {t.reject}
             </Button>
           )}
         </div>
@@ -295,7 +295,7 @@ export function ProposalCard({
               }}
             >
               <Undo2Icon />
-              Undo
+              {shared.undo}
             </Button>
           )}
           {undoNote && <p className="text-muted-foreground text-[11px]">{undoNote}</p>}

@@ -75,6 +75,7 @@ import type {
   Unsubscribe,
 } from "./api";
 import { ApiError, DESKTOP_CAPABILITIES } from "./api";
+import type { StoryMarker, StoryPicture, StoryVideo } from "./api";
 import type { AgentCall, AgentPlan, AgentPlanRequest, AgentRunResult, TrashItem, TrashKind } from "./api";
 
 /** `npm run dev:mock:sandboxed`: play a sandboxed server (MIRLI_SANDBOXED=1). */
@@ -106,7 +107,7 @@ import {
   demoVoices,
 } from "./mock-demo";
 import { mockZip } from "./mock-zip";
-import { currentStems, separatorIds, stemGains, stemLabel } from "./stems";
+import { currentStems, isStemOf, separatorIds, stemGains, stemLabel } from "./stems";
 import { PARTIAL_SPLIT } from "../../../server/src/stem-set";
 import { followPlacement } from "./reading-order";
 
@@ -1125,6 +1126,15 @@ function estimateDuration(text: string): number {
 const stories: Story[] = [];
 const segments: StorySegment[] = [];
 const tracks: StoryTrack[] = [];
+/** Every video a story has had, newest last; `videoOf` names the one it shows.
+ *  A removed one is kept, as the server keeps it, so undo has it. */
+const videos: StoryVideo[] = [];
+const videoOf = new Map<string, string>();
+const markers: StoryMarker[] = [];
+const pictureOf = (storyId: string): StoryPicture => ({
+  video: videos.find((v) => v.id === videoOf.get(storyId)) ?? null,
+  markers: markers.filter((m) => m.story_id === storyId).sort((a, b) => a.at_s - b.at_s),
+});
 
 /** Set a clip's start without re-reading the script order from it, as the
  *  server's chapter layout does (`db.updateSegment` without
@@ -1378,6 +1388,7 @@ let settings: Settings = {
   output_format: "wav",
   normalize_lufs: -16,
   trim_silence: true,
+  read_numbers: "auto",
   auto_unload_minutes: 10,
   device: "auto",
   otel_endpoint: "",
@@ -1402,6 +1413,9 @@ let settings: Settings = {
   auto_update: false,
   setup: "full",
   setup_include_local: false,
+  wyoming_enabled: false,
+  wyoming_port: 10200,
+  wyoming_lan: false,
 };
 
 function mockUpdateStatus(): UpdateStatus {
@@ -1968,7 +1982,7 @@ const cancelled = new Set<string>();
  * start them stream progress and act on completion, so they still need a real
  * job to follow. `finish` runs at the end and returns the job's result.
  */
-function startMockJob(
+export function startMockJob(
   kind: Job["kind"],
   finish: () => { sounds: string[]; [key: string]: unknown },
   request: unknown = {},
@@ -2003,6 +2017,8 @@ function startMockJob(
   return { job_id: job.id };
 }
 
+
+let mockNoiseInstalled = false;
 
 /** A master's shape without its DSP: a tilt per character and a peak-safe
  *  gain, with readings taken from plain RMS. */
@@ -3350,6 +3366,32 @@ export const mockApi: MirliApi = {
     await wait(80);
   },
 
+  async cleanSound(id, settings): Promise<JobRef> {
+    await ensureAudio();
+    const source = sounds.find((s) => s.id === id);
+    if (!source) throw new Error(`Unknown sound ${id}`);
+    return startMockJob("clean", () => {
+      const clean = {
+        ...source,
+        id: nextId("snd"),
+        created_at: new Date().toISOString(),
+        favorite: false,
+        name: `${source.name} (cleaned)`,
+        parent_id: source.id,
+        qa: null,
+        mastering: null,
+      };
+      sounds.unshift(clean);
+      mockNoiseInstalled ||= settings.noise;
+      return { sounds: [clean.id], hum_hz: null };
+    }, { sound_id: id, ...settings });
+  },
+
+  async cleanInfo() {
+    await wait(40);
+    return { noise: { installed: mockNoiseInstalled, size_bytes: 11_540_996, runtime: "ready" as const } };
+  },
+
   async masterSound(id, settings): Promise<JobRef> {
     const master = await mockMaster(id, settings);
     return startMockJob("master", () => {
@@ -3897,7 +3939,7 @@ export const mockApi: MirliApi = {
     const split = separate && source.parent_id == null;
     const existing = (): MockSound[] => {
       const separators = separatorIds(models);
-      return currentStems(sounds.filter((s) => s.parent_id === source.id && separators.has(s.model) && !s.mastering)).sort(
+      return currentStems(sounds.filter((s) => s.parent_id === source.id && isStemOf(s, source.model, separators))).sort(
         (a, b) => a.name.localeCompare(b.name),
       );
     };
@@ -3924,7 +3966,7 @@ export const mockApi: MirliApi = {
         });
       });
       levels?.forEach(({ gain_db, muted, soloed }, lane) => {
-        tracks.push({ story_id: story.id, track_index: lane, name: null, gain_db, muted, soloed, devices: [] });
+        tracks.push({ story_id: story.id, track_index: lane, name: null, gain_db, muted, soloed, devices: [], duck: null, speech: null });
       });
       return { sounds: lanes.map((l) => l.id), story_id: story.id };
     };
@@ -3950,7 +3992,7 @@ export const mockApi: MirliApi = {
     if (!track) {
       track = {
         story_id: storyId, track_index: trackIndex,
-        name: null, muted: false, soloed: false, gain_db: 0, devices: [],
+        name: null, muted: false, soloed: false, gain_db: 0, devices: [], duck: null, speech: null,
       };
       tracks.push(track);
     }
@@ -3997,6 +4039,100 @@ export const mockApi: MirliApi = {
       .sort((a, b) => a.position - b.position)
       .forEach((s, i) => (s.position = i));
     return { removed_clips: doomed.length };
+  },
+
+  async getStoryPicture(storyId): Promise<StoryPicture> {
+    await wait(60);
+    return pictureOf(storyId);
+  },
+
+  // The file itself is the preview. The mock has no server to take its sound
+  // apart, so the video comes in silent.
+  async attachVideo(storyId, file, onProgress): Promise<StoryPicture> {
+    for (const done of [0.3, 0.7, 1]) {
+      await wait(120);
+      onProgress?.(done);
+    }
+    const url = URL.createObjectURL(file);
+    const probe = document.createElement("video");
+    await new Promise<void>((resolve, reject) => {
+      probe.onloadedmetadata = () => resolve();
+      probe.onerror = () => reject(new ApiError("That file isn't a video Mirli can read.", 400));
+      probe.src = url;
+    });
+    const video: StoryVideo = {
+      id: nextId("vid"),
+      story_id: storyId,
+      name: file.name,
+      url,
+      mime: file.type || "video/mp4",
+      size_bytes: file.size,
+      duration_s: probe.duration,
+      width: probe.videoWidth,
+      height: probe.videoHeight,
+      fps: null,
+      codec: null,
+      audio: "none",
+      audio_sound_id: null,
+      created_at: new Date().toISOString(),
+    };
+    videos.push(video);
+    videoOf.set(storyId, video.id);
+    return pictureOf(storyId);
+  },
+
+  async detachVideo(storyId) {
+    await wait(60);
+    videoOf.delete(storyId);
+  },
+
+  async restoreVideo(storyId, videoId): Promise<StoryPicture> {
+    await wait(60);
+    videoOf.set(storyId, videoId);
+    return pictureOf(storyId);
+  },
+
+  async addVideoSound(storyId): Promise<StoryPicture> {
+    return pictureOf(storyId);
+  },
+
+  async addMarker(storyId, { id, at_s, name }): Promise<StoryMarker> {
+    await wait(40);
+    const count = markers.filter((m) => m.story_id === storyId).length;
+    const marker: StoryMarker = {
+      id: id ?? nextId("mark"),
+      story_id: storyId,
+      at_s,
+      name: name || `Marker ${count + 1}`,
+    };
+    markers.push(marker);
+    return { ...marker };
+  },
+
+  async addMarkers(storyId, list): Promise<StoryMarker[]> {
+    return await Promise.all(list.map((marker) => this.addMarker(storyId, marker)));
+  },
+
+  async updateMarker(storyId, markerId, patch): Promise<StoryMarker> {
+    await wait(40);
+    const marker = markers.find((m) => m.story_id === storyId && m.id === markerId);
+    if (!marker) throw new ApiError("Marker not found", 404);
+    Object.assign(marker, patch);
+    return { ...marker };
+  },
+
+  async deleteMarkers(storyId, ids) {
+    await Promise.all(ids.map((id) => this.deleteMarker(storyId, id)));
+  },
+
+  async deleteMarker(storyId, markerId) {
+    await wait(40);
+    const i = markers.findIndex((m) => m.story_id === storyId && m.id === markerId);
+    if (i >= 0) markers.splice(i, 1);
+  },
+
+  async exportVideo(): Promise<JobRef> {
+    throw new ApiError("Video export needs the Mirli app.", 501);
   },
 
   async exportStory(storyId, mastering = null): Promise<JobRef> {
@@ -4503,9 +4639,16 @@ export const mockApi: MirliApi = {
       skills_install: false,
       logs: false,
       setup_wizard: false,
+      wyoming: false,
       setup: "simple" as const,
       setup_locked: true,
     };
+  },
+
+  async getWyomingStatus() {
+    const on = settings.wyoming_enabled ?? false;
+    const host = settings.wyoming_lan ? "192.168.1.20" : "127.0.0.1";
+    return { enabled: on, listening: on, addresses: on ? [`${host}:${settings.wyoming_port}`] : [], error: null };
   },
 
   async getUpdateStatus() {

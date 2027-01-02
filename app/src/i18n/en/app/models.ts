@@ -104,6 +104,13 @@ export const modelsText = area("models", {
     deleteNamed: "Delete {model}",
   },
 
+  /** The button in place of Generate until a browser model is loaded. */
+  browserLoad: {
+    load: "Load model",
+    loading: "Loading {percent}%",
+    resume: "Resume loading",
+    retry: "Retry",
+  },
   downloadingWeights: "Downloading weights",
 
   /** The menu that picks a model running in the web browser. */

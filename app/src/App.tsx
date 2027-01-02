@@ -3,7 +3,7 @@ import { NavRail } from "@/components/nav-rail";
 import { YouSheet } from "@/components/you-sheet";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider } from "next-themes";
-import { Suspense, lazy, useEffect, type CSSProperties } from "react";
+import { Suspense, lazy, useEffect, useMemo, type CSSProperties } from "react";
 import {
   Navigate,
   Route,
@@ -17,6 +17,7 @@ import { AppCommandPalette } from "@/components/app-command-palette";
 import { AppHeader } from "@/components/app-header";
 import { WindowTitleBar, WINDOW_TITLE_BAR_HEIGHT_PX } from "@/components/window-title-bar";
 import { isDesktop, routeExternalLinksToBrowser } from "@/lib/desktop";
+import { BatchNotice } from "@/components/batch-notice";
 import { JobAnnouncer } from "@/components/job-announcer";
 import { PageTitle } from "@/components/page-title";
 import { MAIN_ID, SkipLink } from "@/components/skip-link";
@@ -35,14 +36,18 @@ import { Button } from "@/components/ui/button";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { PLAYER_DOCK_HEIGHT_PX } from "@/components/player-dock";
 import { usePlayerStore } from "@/lib/player-store";
+import { useSidebarOpen } from "@/hooks/use-sidebar-open";
 import { useCapabilities } from "@/lib/queries";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
 import { DashboardPage } from "@/routes/dashboard";
 import { CALLS_ENABLED, SING_ENABLED } from "@/lib/features";
 import { useAppLocale, useText } from "@/i18n/app";
+import { I18nProvider } from "@/i18n/context";
+import { en } from "@/i18n/en";
 import { sharedText } from "@/i18n/en/app/shared";
 import { shellText } from "@/i18n/en/app/shell";
+import { siteTracksText } from "@/i18n/en/app/site-tracks";
 
 /*
  * Every page but the landing one loads on first visit. As one bundle the app
@@ -50,6 +55,10 @@ import { shellText } from "@/i18n/en/app/shell";
  * (timeline, MIDI, Tone.js, the device rack) is most of that, and plenty of
  * sessions never open it.
  */
+const SimilarSoundsPage = lazy(() => import("@/routes/similar-sounds").then((m) => ({ default: m.SimilarSoundsPage })));
+const BatchPage = lazy(() => import("@/routes/batch").then((m) => ({ default: m.BatchPage })));
+const VariationSetsPage = lazy(() => import("@/routes/variation-sets").then((m) => ({ default: m.VariationSetsPage })));
+const VariationSetPage = lazy(() => import("@/routes/variation-sets").then((m) => ({ default: m.VariationSetPage })));
 const ModelsPage = lazy(() => import("@/routes/models").then((m) => ({ default: m.ModelsPage })));
 const GeneratePage = lazy(() => import("@/routes/generate").then((m) => ({ default: m.GeneratePage })));
 const ConsolePage = lazy(() => import("@/routes/console").then((m) => ({ default: m.ConsolePage })));
@@ -147,6 +156,7 @@ function AppShell() {
 function AppShellReady() {
   const { pathname } = useLocation();
   const fullBleed = isFullBleed(pathname);
+  const sidebar = useSidebarOpen(pathname);
   const nowPlaying = usePlayerStore((s) => s.sound !== null);
   // The desktop app has no native title bar: it draws its own across the top
   // of the window, and every panel starts below it.
@@ -160,7 +170,7 @@ function AppShellReady() {
     // along the bottom under both, outside either panel. `--dock-h` is how
     // much room that strip takes, so both panels stop above it.
     <SidebarProvider
-      defaultOpen={false}
+      {...sidebar}
       // --top-h: the slim header bar above every panel. --panel-h: what is
       // left for a panel between that bar and the player, less the panels'
       // own 8px margins. Every panel's height reads it.
@@ -181,6 +191,7 @@ function AppShellReady() {
       <HeaderSlotProvider>
       <SkipLink />
       <JobAnnouncer />
+      <BatchNotice />
       <PageTitle />
       {/* The moving ground, behind every panel: see ambient-background.tsx. */}
       <AmbientBackground />
@@ -304,6 +315,11 @@ function AppShellReady() {
             <Route path="/dubs" element={<DubsPage />} />
             <Route path="/dubs/:id" element={<DubPage />} />
             {libraryRoutes}
+            {/* Not in libraryRoutes, which Mirli Web shares: these need the server. */}
+            <Route path="/library/batch" element={<BatchPage />} />
+            <Route path="/library/sets" element={<VariationSetsPage />} />
+            <Route path="/library/sets/:id" element={<VariationSetPage />} />
+            <Route path="/sounds/:id/similar" element={<SimilarSoundsPage />} />
             <Route path="/models" element={<ModelsPage />} />
             <Route path="/audiobooks" element={<AudiobooksPage />} /> {/* [audiobooks:core] */}
             <Route path="/audiobooks/:id" element={<AudiobookPage />} /> {/* [audiobooks:core] */}
@@ -348,7 +364,12 @@ function AppShellReady() {
 export default function App() {
   // Plain helpers read text while rendering, so a new language redraws the whole tree.
   useAppLocale();
+  const tracks = useText(siteTracksText);
+  // Components shared with the website read their words from this provider.
+  // Its locale decides addresses, and the app has no translated ones.
+  const siteMessages = useMemo(() => ({ ...en, tracks }), [tracks]);
   return (
+    <I18nProvider locale="en" messages={siteMessages}>
     <QueryClientProvider client={queryClient}>
       <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false}>
         <TooltipProvider>
@@ -371,5 +392,6 @@ export default function App() {
         </TooltipProvider>
       </ThemeProvider>
     </QueryClientProvider>
+    </I18nProvider>
   );
 }

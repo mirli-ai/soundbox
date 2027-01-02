@@ -8,6 +8,10 @@ import { useState } from "react";
 import { CheckCircle2Icon, CircleAlertIcon, CircleIcon, DownloadIcon, GlobeIcon, RssIcon } from "@/lib/icons";
 import { toast } from "sonner";
 
+import { count, useText } from "@/i18n/app";
+import { listenText } from "@/i18n/en/app/listen";
+import { sharedText } from "@/i18n/en/app/shared";
+import { fmt } from "@/i18n/format";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
@@ -25,6 +29,7 @@ import type { ChecklistTarget, PublishResult } from "@/lib/listen-types";
 import { cn } from "@/lib/utils";
 
 function TargetRow({ target }: { target: ChecklistTarget }) {
+  const t = useText(listenText).publish;
   const required = target.items.filter((i) => i.level === "required");
   const passed = required.filter((i) => i.pass).length;
   return (
@@ -37,7 +42,7 @@ function TargetRow({ target }: { target: ChecklistTarget }) {
         )}
         <span className="min-w-0 flex-1 truncate font-medium">{target.name}</span>
         <span className="text-muted-foreground text-xs tabular-nums">
-          {target.ready ? "Ready" : `${passed}/${required.length}`}
+          {target.ready ? t.ready : `${passed}/${required.length}`}
         </span>
       </CollapsibleTrigger>
       <CollapsibleContent>
@@ -51,7 +56,7 @@ function TargetRow({ target }: { target: ChecklistTarget }) {
               )}
               <span className="min-w-0 flex-1">
                 <span className={cn(!i.pass && i.level === "required" && "font-medium")}>{i.label}</span>
-                {i.level === "recommended" && <span className="text-muted-foreground"> (recommended)</span>}
+                {i.level === "recommended" && <span className="text-muted-foreground"> {t.recommended}</span>}
                 <span className="text-muted-foreground block truncate">{i.detail}</span>
               </span>
             </li>
@@ -59,7 +64,7 @@ function TargetRow({ target }: { target: ChecklistTarget }) {
           {target.source_url && (
             <li className="pt-1 text-xs">
               <a href={target.source_url} target="_blank" rel="noreferrer" className="text-muted-foreground underline underline-offset-2">
-                Requirements source
+                {t.source}
               </a>
             </li>
           )}
@@ -70,10 +75,14 @@ function TargetRow({ target }: { target: ChecklistTarget }) {
 }
 
 function ResultNote({ result }: { result: PublishResult }) {
+  const t = useText(listenText).publish;
   return (
     <div className="bg-muted/50 space-y-1 rounded-md p-2.5 text-xs">
       <p className="font-medium">
-        {result.kind === "webplayer" ? "Web player" : "Podcast feed"}: {result.chapters} chapters, {result.files.length} files
+        {fmt(result.kind === "webplayer" ? t.webPlayerResult : t.podcastFeedResult, {
+          chapters: count(t.chapters, result.chapters),
+          files: count(t.files, result.files.length),
+        })}
       </p>
       <p className="text-muted-foreground break-all">{result.zip_path ?? result.dir}</p>
       {result.warnings.map((w) => (
@@ -83,7 +92,7 @@ function ResultNote({ result }: { result: PublishResult }) {
       ))}
       {result.download_url && (
         <a href={result.download_url} className="text-foreground inline-flex items-center gap-1 underline underline-offset-2">
-          <DownloadIcon className="size-3" /> Download zip
+          <DownloadIcon className="size-3" /> {t.downloadZip}
         </a>
       )}
     </div>
@@ -91,6 +100,8 @@ function ResultNote({ result }: { result: PublishResult }) {
 }
 
 export function PublishPanel({ bookId }: { bookId: string }) {
+  const t = useText(listenText).publish;
+  const shared = useText(sharedText);
   const checklist = useChecklist(bookId);
   const web = usePublishWebPlayer(bookId);
   const rss = usePublishRss(bookId);
@@ -100,7 +111,7 @@ export function PublishPanel({ bookId }: { bookId: string }) {
 
   const done = (r: PublishResult) => {
     setResult(r);
-    toast.success(r.kind === "webplayer" ? "Web player exported" : "Podcast feed exported", { description: r.zip_path ?? r.dir });
+    toast.success(r.kind === "webplayer" ? t.webPlayerExported : t.podcastFeedExported, { description: r.zip_path ?? r.dir });
   };
 
   let validUrl = false;
@@ -114,23 +125,23 @@ export function PublishPanel({ bookId }: { bookId: string }) {
   return (
     <section className="space-y-3">
       <div>
-        <h2 className="font-heading text-lg font-semibold">Publish and share</h2>
+        <h2 className="font-heading text-lg font-semibold">{t.title}</h2>
         <p className="text-muted-foreground text-xs">
-          What each route asks for, checked against this book. Exports are written to your data folder.
+          {t.intro}
         </p>
       </div>
       <div className="space-y-1.5">
-        {checklist.data?.map((t) => <TargetRow key={t.id} target={t} />)}
+        {checklist.data?.map((target) => <TargetRow key={target.id} target={target} />)}
         {checklist.isError && <p className="text-muted-foreground text-xs">{checklist.error.message}</p>}
       </div>
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="outline" disabled={web.isPending} onClick={() => web.mutate({}, { onSuccess: done })}>
           <GlobeIcon />
-          {web.isPending ? "Exporting…" : "Web player"}
+          {web.isPending ? t.exporting : t.webPlayer}
         </Button>
         <Button size="sm" variant="outline" disabled={rss.isPending} onClick={() => setRssOpen(true)}>
           <RssIcon />
-          Podcast feed
+          {t.podcastFeed}
         </Button>
       </div>
       {result && <ResultNote result={result} />}
@@ -138,14 +149,13 @@ export function PublishPanel({ bookId }: { bookId: string }) {
       <Dialog open={rssOpen} onOpenChange={setRssOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Export a podcast feed</DialogTitle>
+            <DialogTitle>{t.feedTitle}</DialogTitle>
             <DialogDescription>
-              One episode per chapter, in order. Upload the folder to any static host; feed and audio links point at the
-              address below.
+              {t.feedAbout}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
-            <Label htmlFor="rss-base">Where the folder will be hosted</Label>
+            <Label htmlFor="rss-base">{t.feedAddress}</Label>
             <Input
               id="rss-base"
               placeholder="https://example.com/my-book/"
@@ -155,7 +165,7 @@ export function PublishPanel({ bookId }: { bookId: string }) {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setRssOpen(false)}>
-              Cancel
+              {shared.cancel}
             </Button>
             <Button
               disabled={!validUrl || rss.isPending}
@@ -171,7 +181,7 @@ export function PublishPanel({ bookId }: { bookId: string }) {
                 )
               }
             >
-              {rss.isPending ? "Exporting…" : "Export feed"}
+              {rss.isPending ? t.exporting : t.exportFeed}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -23,6 +23,7 @@ import { EXAMPLES } from "@/content/examples";
 import { assetUrl } from "@/lib/asset-url";
 import { useListenPlayer } from "@/lib/listen-player-store";
 import { usePlayerStore } from "@/lib/player-store";
+import { scrollBehavior } from "@/lib/scroll-behavior";
 import { cn } from "@/lib/utils";
 
 import {
@@ -169,7 +170,7 @@ export function ReadAlong({
     if (!line) return;
     box.scrollTo({
       top: Math.max(0, line.offsetTop - box.clientHeight / 3),
-      behavior: "smooth",
+      behavior: scrollBehavior(),
     });
   }, [current]);
 

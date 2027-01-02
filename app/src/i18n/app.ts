@@ -27,6 +27,14 @@ const LOADERS: Partial<Record<Locale, () => Promise<{ app: AppTranslation }>>> =
 
 export const APP_LOCALES = LOCALES.filter((l) => l.code === DEFAULT_LOCALE || l.code in LOADERS);
 
+/** Languages with pages still in English. Take one out when its last page is done. */
+const PARTIAL: readonly Locale[] = ["zh-cn"];
+
+/** Whether the language the app is in now still has English pages. */
+export function useIsPartlyTranslated(): boolean {
+  return PARTIAL.includes(useAppLocale());
+}
+
 /** What Settings stores: a language, or "system" to follow the computer. */
 export type LanguageChoice = Locale | "system";
 

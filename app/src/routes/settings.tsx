@@ -12,6 +12,7 @@ import { AlertTriangleIcon, CheckCircle2Icon, CheckIcon, CopyIcon, EyeOffIcon, F
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { PronunciationPanel } from "@/components/audiobook/pronounce";
 import { Combobox } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -45,6 +46,7 @@ import {
   count,
   setLanguage,
   systemLocale,
+  useIsPartlyTranslated,
   useLanguageChoice,
   useText,
   type LanguageChoice,
@@ -62,6 +64,7 @@ import {
   useMcpStatus,
   useSettings,
   useUpdateStatus,
+  useWyomingStatus,
   qk,
 } from "@/lib/queries";
 import { reversible, undoable } from "@/lib/undo";
@@ -72,6 +75,7 @@ const DEFAULTS = {
   output_format: "wav",
   normalize_lufs: -16,
   trim_silence: true,
+  read_numbers: "auto",
   auto_unload_minutes: 10,
   device: "auto",
   audiocpp_mode: "managed",
@@ -79,6 +83,9 @@ const DEFAULTS = {
   otel_endpoint: "",
   update_check: true,
   auto_update: false,
+  wyoming_enabled: false,
+  wyoming_port: 10200,
+  wyoming_lan: false,
 } as const;
 
 export function SettingsPage() {
@@ -115,6 +122,7 @@ export function SettingsPage() {
         <PerformanceGroup settings={settings} />
         <ModelsGroup settings={settings} />
         <HelpersGroup settings={settings} />
+        <HomeGroup settings={settings} />
         <SetupGroup settings={settings} />
         <StorageGroup settings={settings} />
         <InterfaceGroup />
@@ -237,6 +245,34 @@ function SoundGroup({ settings }: { settings: Settings }) {
           />
         }
       />
+
+      <SettingRow
+        id="read-numbers"
+        htmlFor="read-numbers"
+        modified={settings.read_numbers !== DEFAULTS.read_numbers}
+        onReset={() => save("read-numbers", { read_numbers: DEFAULTS.read_numbers })}
+        control={
+          <Select
+            value={settings.read_numbers}
+            onValueChange={(v) => save("read-numbers", { read_numbers: v as Settings["read_numbers"] })}
+          >
+            <SelectTrigger id="read-numbers" className="w-32">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="auto">{t.sound.numbersAuto}</SelectItem>
+              <SelectItem value="on">{t.sound.numbersOn}</SelectItem>
+              <SelectItem value="off">{t.sound.numbersOff}</SelectItem>
+            </SelectContent>
+          </Select>
+        }
+      />
+
+      <SettingRow id="pronunciation" stack>
+        <Embedded>
+          <PronunciationPanel bookId={null} />
+        </Embedded>
+      </SettingRow>
     </SettingsGroup>
   );
 }
@@ -782,6 +818,7 @@ function languageOptions(system: string) {
 function InterfaceGroup() {
   const t = useText(settingsText);
   const language = useLanguageChoice();
+  const partial = useIsPartlyTranslated();
   const keep = useUiPrefs((s) => s.sidebarKeepExpanded);
   const background = useUiPrefs((s) => s.background);
   const backgroundReactive = useUiPrefs((s) => s.backgroundReactive);
@@ -810,13 +847,16 @@ function InterfaceGroup() {
         modified={language !== "system"}
         onReset={() => changeLanguage("system")}
         control={
-          <Combobox
-            value={language}
-            onChange={(v) => changeLanguage(v as LanguageChoice)}
-            options={languageOptions(t.interface.languageSystem)}
-            aria-label={t.settings.language.label}
-            className="w-48 sm:w-56"
-          />
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            {partial && <span className="text-muted-foreground text-xs">{t.interface.languagePartial}</span>}
+            <Combobox
+              value={language}
+              onChange={(v) => changeLanguage(v as LanguageChoice)}
+              options={languageOptions(t.interface.languageSystem)}
+              aria-label={t.settings.language.label}
+              className="w-48 sm:w-56"
+            />
+          </div>
         }
       />
       <SettingRow
@@ -857,6 +897,76 @@ function InterfaceGroup() {
             checked={backgroundReactive}
             disabled={background === "none"}
             onCheckedChange={changeBackgroundReactive}
+          />
+        }
+      />
+    </SettingsGroup>
+  );
+}
+
+// ------------------------------------------------------ home assistant
+
+function HomeGroup({ settings }: { settings: Settings }) {
+  const t = useText(settingsText);
+  const { save } = useSettingSave();
+  const on = settings.wyoming_enabled ?? DEFAULTS.wyoming_enabled;
+  const lan = settings.wyoming_lan ?? DEFAULTS.wyoming_lan;
+  const savedPort = settings.wyoming_port ?? DEFAULTS.wyoming_port;
+  const [port, setPort] = useDraft(String(savedPort));
+  const { data: status } = useWyomingStatus(settings);
+
+  const savePort = () => {
+    const wanted = Number(port);
+    if (!Number.isInteger(wanted) || wanted < 1024 || wanted > 65535) setPort(String(savedPort));
+    else if (wanted !== savedPort) save("wyoming-port", { wyoming_port: wanted });
+  };
+
+  return (
+    <SettingsGroup id="home">
+      <SettingRow
+        id="wyoming"
+        htmlFor="wyoming"
+        modified={on}
+        onReset={() => save("wyoming", { wyoming_enabled: false })}
+        control={
+          <Switch id="wyoming" checked={on} onCheckedChange={(v) => save("wyoming", { wyoming_enabled: v })} />
+        }
+      >
+        {on && status?.error && <p className="text-danger text-xs">{status.error}</p>}
+        {on && status?.listening && (
+          <dl className="text-muted-foreground flex gap-2 text-xs">
+            <dt>{t.home.address}</dt>
+            {status.addresses.map((address) => (
+              <dd key={address} className="font-mono select-all">
+                {address}
+              </dd>
+            ))}
+          </dl>
+        )}
+      </SettingRow>
+      <SettingRow
+        id="wyoming-lan"
+        htmlFor="wyoming-lan"
+        modified={lan}
+        onReset={() => save("wyoming-lan", { wyoming_lan: false })}
+        control={
+          <Switch id="wyoming-lan" checked={lan} onCheckedChange={(v) => save("wyoming-lan", { wyoming_lan: v })} />
+        }
+      />
+      <SettingRow
+        id="wyoming-port"
+        htmlFor="wyoming-port"
+        modified={savedPort !== DEFAULTS.wyoming_port}
+        onReset={() => save("wyoming-port", { wyoming_port: DEFAULTS.wyoming_port })}
+        control={
+          <Input
+            id="wyoming-port"
+            inputMode="numeric"
+            value={port}
+            className="w-24 font-mono"
+            onChange={(e) => setPort(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+            onBlur={savePort}
           />
         }
       />

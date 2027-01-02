@@ -25,6 +25,9 @@
 
 import * as Tone from "tone";
 
+import { getText } from "@/i18n/app";
+import { midiText } from "@/i18n/en/app/midi";
+import { fmt } from "@/i18n/format";
 import { api, type InstrumentRegions, type SfzRegion } from "@/lib/api";
 
 /** Instrument ids in the MIDI store: synth presets are bare (`bowed`),
@@ -100,7 +103,7 @@ function regionsFor(id: string): Promise<InstrumentRegions> {
     cached = api.getInstrument(id).catch((error: unknown) => {
       regionCache.delete(id);
       throw new SamplesUnavailable(
-        error instanceof Error ? error.message : `The ${id} samples are not installed`,
+        error instanceof Error ? error.message : fmt(getText(midiText).samples.notInstalled, { id }),
       );
     });
     regionCache.set(id, cached);
@@ -119,7 +122,7 @@ function bufferFor(filesUrl: string, sample: string): Promise<AudioBuffer> {
     })().catch((error: unknown) => {
       bufferCache.delete(key);
       throw new SamplesUnavailable(
-        error instanceof Error ? error.message : `Could not load ${sample}`,
+        error instanceof Error ? error.message : fmt(getText(midiText).samples.loadFailed, { file: sample }),
       );
     });
     bufferCache.set(key, cached);

@@ -21,6 +21,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
+import { count, useText } from "@/i18n/app";
+import { voicesText } from "@/i18n/en/app/voices";
+import { fmt, rich } from "@/i18n/format";
 import {
   MicIcon,
   MoreHorizontalIcon,
@@ -97,6 +100,15 @@ const SEARCH_THRESHOLD = 6;
 
 /** "all", "clone" or "builtin". */
 type KindFilter = string;
+
+/** `<models>` in a message: a link to the Models page. */
+const modelsLink = {
+  models: (c: string) => (
+    <Link to="/models" className="text-foreground underline underline-offset-4">
+      {c}
+    </Link>
+  ),
+};
 
 /** Case-insensitive match against the fields a voice carries any memorable
  *  words in. */
@@ -196,6 +208,8 @@ function ComparePanel({
   line: string;
   onLineChange: (v: string) => void;
 }) {
+  const text = useText(voicesText);
+  const t = text.compare;
   /** Picked voice ids, in the order they were picked — that order is A, B, C. */
   const [picked, setPicked] = useState<string[]>([]);
   const [takes, setTakes] = useState<Take[]>([]);
@@ -258,7 +272,7 @@ function ComparePanel({
         setTakes((all) =>
           all.map((t, i) =>
             i === next
-              ? { ...t, skipped: err instanceof Error ? err.message : "Could not start." }
+              ? { ...t, skipped: err instanceof Error ? err.message : text.compare.couldNotStart }
               : t,
           ),
         );
@@ -310,22 +324,20 @@ function ComparePanel({
     setStopped(true);
     if (inFlight?.jobId) cancel.mutate(inFlight.jobId);
     setTakes((all) =>
-      all.map((t) => (!t.jobId && !t.skipped ? { ...t, skipped: "Stopped before its turn." } : t)),
+      all.map((t) => (!t.jobId && !t.skipped ? { ...t, skipped: text.compare.stopped } : t)),
     );
   };
 
   return (
     <div className="border-border space-y-4 rounded-xl border p-4">
       <div>
-        <h2 className="font-heading text-sm font-semibold tracking-tight">Compare voices</h2>
+        <h2 className="font-heading text-sm font-semibold tracking-tight">{t.title}</h2>
         <p className="text-muted-foreground mt-1 text-sm">
-          Pick two to four voices and one line — each reads it through its own model, one
-          after another, and the takes land side by side. Hearing them back to back on the
-          same words is the quickest way to choose.
+          {t.about}
         </p>
       </div>
 
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Voices to compare">
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label={t.group}>
         {voices.filter((v) => offered.includes(v) || picked.includes(v.id)).map((voice) => {
           const at = picked.indexOf(voice.id);
           const model = modelFor(voice, models);
@@ -340,10 +352,10 @@ function ComparePanel({
               title={
                 !model
                   ? voice.model_id
-                    ? `${voice.model_id} isn't installed`
-                    : "No text-to-speech model is ready"
+                    ? fmt(t.modelMissing, { model: voice.model_id })
+                    : t.noModel
                   : full
-                    ? `Four at most — drop one to add ${voice.name}`
+                    ? fmt(t.full, { name: voice.name })
                     : undefined
               }
               onClick={() => toggle(voice.id)}
@@ -364,7 +376,7 @@ function ComparePanel({
       <Textarea
         className="min-h-14 text-sm"
         value={line}
-        placeholder="One line for every voice to say…"
+        placeholder={t.linePlaceholder}
         onChange={(e) => onLineChange(e.target.value)}
       />
 
@@ -372,19 +384,19 @@ function ComparePanel({
         {running ? (
           <Button variant="outline" onClick={stop}>
             <SquareIcon />
-            Stop
+            {text.stop}
           </Button>
         ) : (
           <Button disabled={!line.trim() || chosen.length < COMPARE_MIN} onClick={start}>
             <MicIcon />
             {chosen.length < COMPARE_MIN
-              ? `Pick ${COMPARE_MIN - chosen.length} more`
-              : `Read it in ${chosen.length} voices`}
+              ? count(t.pickMore, COMPARE_MIN - chosen.length)
+              : count(t.read, chosen.length)}
           </Button>
         )}
         {picked.length > 0 && !running && (
           <Button variant="ghost" onClick={() => setPicked([])}>
-            Clear
+            {t.clear}
           </Button>
         )}
       </div>
@@ -419,7 +431,7 @@ function ComparePanel({
                   <JobResult job={job} />
                 ) : (
                   <p className="text-muted-foreground bg-muted/25 ring-border rounded-xl px-3 py-2.5 text-sm ring-1 ring-inset">
-                    {i === 0 ? "Starting…" : `Queued — reads after ${TAKE_LABELS[i - 1]}.`}
+                    {i === 0 ? text.starting : fmt(t.queued, { letter: TAKE_LABELS[i - 1]! })}
                   </p>
                 )}
               </div>
@@ -443,6 +455,8 @@ function ComparePanel({
  * cloned voices with reference audio behind them.
  */
 function VoiceConvertPanel({ models, voices }: { models: Model[]; voices: Voice[] }) {
+  const text = useText(voicesText);
+  const t = text.convert;
   const ready = models.filter(isReady);
   const [modelId, setModelId] = useState<string>("");
   const [soundId, setSoundId] = useState("");
@@ -474,16 +488,15 @@ function VoiceConvertPanel({ models, voices }: { models: Model[]; voices: Voice[
   return (
     <div className="border-border space-y-4 rounded-xl border p-4">
       <div>
-        <h2 className="font-heading text-sm font-semibold tracking-tight">Convert a voice</h2>
+        <h2 className="font-heading text-sm font-semibold tracking-tight">{t.title}</h2>
         <p className="text-muted-foreground mt-1 text-sm">
-          Keep the performance, change the speaker: a sound from your Library is re-sung in
-          one of your cloned voices.
+          {t.about}
         </p>
       </div>
 
       <div className="flex flex-wrap items-end gap-3">
         <div className="w-56 space-y-1.5">
-          <Label htmlFor="voice-vc-model">Model</Label>
+          <Label htmlFor="voice-vc-model">{text.model}</Label>
           <Select value={model.id} onValueChange={setModelId}>
             <SelectTrigger id="voice-vc-model" className="w-full">
               <SelectValue />
@@ -499,10 +512,10 @@ function VoiceConvertPanel({ models, voices }: { models: Model[]; voices: Voice[
         </div>
 
         <div className="min-w-56 flex-1 space-y-1.5">
-          <Label htmlFor="voice-vc-source">Source sound</Label>
+          <Label htmlFor="voice-vc-source">{t.source}</Label>
           <Select value={soundId} onValueChange={setSoundId}>
             <SelectTrigger id="voice-vc-source" className="w-full">
-              <SelectValue placeholder={sounds.isLoading ? "Loading…" : "Pick a sound"} />
+              <SelectValue placeholder={sounds.isLoading ? text.loading : t.pickSound} />
             </SelectTrigger>
             <SelectContent>
               {items.map((s) => (
@@ -515,27 +528,26 @@ function VoiceConvertPanel({ models, voices }: { models: Model[]; voices: Voice[
         </div>
 
         <div className="w-48 space-y-1.5">
-          <Label>Target voice</Label>
+          <Label>{t.target}</Label>
           <VoiceCombobox
-            aria-label="Target voice"
+            aria-label={t.target}
             voices={clones}
             options={clones.map((v) => ({ value: v.id, label: v.name }))}
             value={voiceId || null}
             onChange={setVoiceId}
             disabled={!clones.length}
-            placeholder={clones.length ? "Pick a voice" : "No clones"}
+            placeholder={clones.length ? text.pickVoice : t.noClones}
           />
         </div>
       </div>
 
       <p className="text-muted-foreground text-xs">
-        Only cloned voices can be a conversion target — the model needs the reference clip to
-        match against, which a built-in voice has no equivalent of.
+        {t.hint}
       </p>
 
       <Button disabled={!soundId || !voiceId || convert.isPending} onClick={submit}>
         <UserRoundIcon />
-        {convert.isPending ? "Starting…" : "Convert"}
+        {convert.isPending ? text.starting : t.convert}
       </Button>
 
       <JobResult job={job} />
@@ -544,6 +556,8 @@ function VoiceConvertPanel({ models, voices }: { models: Model[]; voices: Voice[
 }
 
 export function VoiceLabPage() {
+  const text = useText(voicesText);
+  const t = text.lab;
   const voices = useVoices();
   const models = useModels();
 
@@ -608,11 +622,11 @@ export function VoiceLabPage() {
 
   const tabs: VoiceKindTab[] = useMemo(
     () => [
-      { value: "all", label: "All", count: all.length },
-      { value: "clone", label: "Cloned", count: all.filter((v) => v.kind === "clone").length },
-      { value: "builtin", label: "Built-in", count: all.filter((v) => v.kind === "builtin").length },
+      { value: "all", label: t.tabs.all, count: all.length },
+      { value: "clone", label: t.tabs.clone, count: all.filter((v) => v.kind === "clone").length },
+      { value: "builtin", label: t.tabs.builtin, count: all.filter((v) => v.kind === "builtin").length },
     ],
-    [all],
+    [all, t],
   );
 
   /** The models the voices speak through, by name, for the Model filter. */
@@ -645,9 +659,9 @@ export function VoiceLabPage() {
     <div className="@container space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-heading text-2xl font-semibold tracking-tight">Voice Lab</h1>
+          <h1 className="font-heading text-2xl font-semibold tracking-tight">{text.voiceLab}</h1>
           <p className="text-muted-foreground text-sm">
-            {voices.data ? `${all.length} voice${all.length === 1 ? "" : "s"}` : " "}
+            {voices.data ? count(text.voices, all.length) : " "}
           </p>
         </div>
         <div className="flex items-center gap-1.5">
@@ -666,18 +680,18 @@ export function VoiceLabPage() {
           />
           {SING_ENABLED && (
             <Button variant="ghost" asChild>
-              <Link to="/voice/singing">Singing voices</Link>
+              <Link to="/voice/singing">{t.singing}</Link>
             </Button>
           )}
           <Button asChild>
             <Link to="/voice/new">
               <PlusIcon />
-              New voice
+              {t.newVoice}
             </Link>
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label="More voice actions">
+              <Button variant="ghost" size="icon" aria-label={t.moreActions}>
                 <MoreHorizontalIcon />
               </Button>
             </DropdownMenuTrigger>
@@ -687,7 +701,7 @@ export function VoiceLabPage() {
                 onSelect={() => importInput.current?.click()}
               >
                 <UploadIcon />
-                {importer.isPending ? "Importing…" : "Import a voice file"}
+                {importer.isPending ? text.importing : t.importFile}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -695,7 +709,7 @@ export function VoiceLabPage() {
       </div>
 
       {models.isError && (
-        <ErrorPanel title="Could not load the model catalog" error={models.error} />
+        <ErrorPanel title={t.catalogFailed} error={models.error} />
       )}
 
       {/* Voices can still be created and curated with no TTS model on disk —
@@ -703,12 +717,7 @@ export function VoiceLabPage() {
           state like the Studio's. */}
       {!models.isLoading && !models.isError && readyTts.length === 0 && (
         <p className="bg-warn/5 ring-warn/30 text-muted-foreground rounded-xl px-4 py-3 text-sm ring-1 ring-inset">
-          No text-to-speech model is installed, so voices can be saved but not
-          previewed here.{" "}
-          <Link to="/models" className="text-foreground underline underline-offset-4">
-            Go to Models
-          </Link>
-          .
+          {rich(t.noModel, modelsLink)}
         </p>
       )}
 
@@ -720,15 +729,15 @@ export function VoiceLabPage() {
           <div className="flex flex-wrap items-center gap-1.5">
             {showSearch && (
               <div className="min-w-48 flex-1">
-                <SearchInput value={query} onChange={setQuery} placeholder="Search voices…" />
+                <SearchInput value={query} onChange={setQuery} placeholder={t.searchPlaceholder} />
               </div>
             )}
             {modelOptions.length > 1 && (
               <FilterMenu
-                label="Model"
+                label={text.model}
                 value={modelFilter}
                 valueLabel={modelOptions.find((o) => o.value === modelFilter)?.label}
-                anyLabel="Any model"
+                anyLabel={t.anyModel}
                 options={modelOptions}
                 onChange={setModelFilter}
               />
@@ -748,43 +757,42 @@ export function VoiceLabPage() {
           ))}
         </div>
       ) : voices.isError ? (
-        <ErrorPanel title="Could not load voices" error={voices.error} />
+        <ErrorPanel title={t.loadFailed} error={voices.error} />
       ) : all.length === 0 ? (
         <EmptyState
           icon={UsersRoundIcon}
-          title="No voices yet"
+          title={t.empty}
           action={
             <Button asChild>
               <Link to="/voice/new">
                 <PlusIcon />
-                Add your first voice
+                {t.addFirst}
               </Link>
             </Button>
           }
         >
           <p>
-            There are three ways to get one: <strong>upload</strong> a few seconds
-            of clean, single-speaker audio to clone; <strong>record</strong> a clip
-            straight from your microphone; or save one of the{" "}
-            <strong>built-in</strong> voices a text-to-speech model already ships.
+            {rich(t.emptyHint, { b: (c) => <strong>{c}</strong> })}
           </p>
         </EmptyState>
       ) : filtered.length === 0 ? (
         <EmptyState>
-          No voices match.{" "}
-          <button
-            type="button"
-            onClick={() => {
-              setQuery("");
-              setKind("all");
-              setModelFilter(null);
-              setAttributes({});
-            }}
-            className="text-foreground underline underline-offset-4"
-          >
-            Clear the filters
-          </button>
-          .
+          {rich(t.noMatches, {
+            clear: (c) => (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery("");
+                  setKind("all");
+                  setModelFilter(null);
+                  setAttributes({});
+                }}
+                className="text-foreground underline underline-offset-4"
+              >
+                {c}
+              </button>
+            ),
+          })}
         </EmptyState>
       ) : (
         view === "grid" ? (
@@ -805,7 +813,7 @@ export function VoiceLabPage() {
           <section className="@container grid min-w-0 gap-1">
             {narrowed && (
               <h2 className="label-caps text-muted-foreground mb-1">
-                {`${filtered.length} voice${filtered.length === 1 ? "" : "s"}`}
+                {count(text.voices, filtered.length)}
               </h2>
             )}
             <VoiceTableHeader />
@@ -826,7 +834,7 @@ export function VoiceLabPage() {
                       onClick={() => setDetailId(voice.id)}
                     >
                       <MicIcon />
-                      Try it
+                      {text.tryIt}
                     </Button>
                     <VoiceMenu voice={voice} />
                   </>
