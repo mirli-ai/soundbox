@@ -11,6 +11,8 @@ import { createServer as createHttpServer, type Server } from "node:http";
 import { connect, createServer, type AddressInfo, type Server as NetServer, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 
 import type { FastifyInstance } from "fastify";
 import { WaveFile } from "wavefile";
@@ -556,6 +558,38 @@ describe("requests from many clients", () => {
     settle();
     await vi.waitFor(() => expect(load.held).toBe(0));
     expect(submitted).toHaveBeenCalledTimes(MAX_WORKING);
+  });
+
+  it("lets go of the audio when a transcription fails, even while the client stays", async () => {
+    setFlagsFromString("--expose_gc");
+    const gc = runInNewContext("gc") as () => void;
+    const svc = app.soundbox;
+    vi.spyOn(svc, "pickTranscriber").mockResolvedValue(ASR_ID);
+    const real = svc.submitTranscribe;
+    // Not a spy, which would keep the clips itself.
+    svc.submitTranscribe = () => {
+      throw new Error("no");
+    };
+    try {
+      const sockets = await Promise.all(
+        Array.from({ length: 4 }, async () => {
+          const socket = connect({ port, host: "127.0.0.1", allowHalfOpen: true });
+          socket.on("error", () => {});
+          socket.write(encodeEvent("audio-start"));
+          for (let i = 0; i < 15; i++) socket.write(encodeEvent("audio-chunk", { rate: 48_000, width: 2, channels: 2 }, Buffer.alloc(1_000_000)));
+          socket.write(encodeEvent("audio-stop"));
+          await new Promise((r) => socket.resume().once("end", r));
+          return socket;
+        }),
+      );
+      await vi.waitFor(() => {
+        gc();
+        expect(process.memoryUsage().arrayBuffers).toBeLessThan(20_000_000);
+      }, 2000);
+      for (const socket of sockets) socket.destroy();
+    } finally {
+      svc.submitTranscribe = real;
+    }
   });
 
   it("leaves no empty session when a client hangs up before its read starts", async () => {

@@ -206,7 +206,8 @@ export class WyomingConnection {
     // `end` sends what is queued first. The timer covers a peer that never
     // closes its own side.
     this.socket.end();
-    setTimeout(() => this.socket.destroy(), 5_000).unref();
+    const timer = setTimeout(() => this.socket.destroy(), 5_000).unref();
+    this.socket.once("close", () => clearTimeout(timer));
   }
 
   private receive(chunk: Buffer): void {
@@ -416,7 +417,11 @@ export class WyomingConnection {
       const audio = { audio: fromPcm16(clip.pcm.view(), channels), sampleRate: rate };
       const { result } = await transcribeClip(this.svc, this.abort.signal, audio, clip.model, clip.language);
       this.send("transcript", { text: String(result["text"] ?? ""), ...(clip.language ? { language: clip.language } : {}) });
-    }, () => this.release(bytes));
+    }, () => {
+      // Dropped here, not left to whatever still refers to this connection.
+      clip.pcm = new Bytes();
+      this.release(bytes);
+    });
   }
 }
 
