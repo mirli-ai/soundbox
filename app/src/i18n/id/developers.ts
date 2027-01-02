@@ -56,7 +56,7 @@ const developers: Messages["developers"] = {
         when: "Komputer pribadi dengan Windows 10/11 x64 atau macOS (Apple silicon atau Intel).",
         steps: [
           "Unduh installer untuk komputer tersebut dari https://mirli.app/download/ (rilis GitHub terbaru: `x64-setup.exe`, `aarch64.dmg`, atau `x64.dmg`) lalu jalankan. Aplikasinya sudah membawa Node dan server sendiri.",
-          "Build-nya belum ditandatangani kode, jadi saat pertama dibuka akan muncul SmartScreen (Windows) atau Gatekeeper (macOS). Agen tidak bisa mengkliknya; minta pengguna untuk mengonfirmasi.",
+          "Installer Windows belum ditandatangani, jadi saat pertama dibuka akan muncul SmartScreen. Agen tidak bisa mengkliknya; minta pengguna untuk mengonfirmasi. Aplikasi macOS sudah ditandatangani dan dinotarisasi.",
           "Selama aplikasi terbuka, server menjawab di `127.0.0.1:17494`:",
         ],
       },

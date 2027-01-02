@@ -45,7 +45,7 @@ export default {
   downloadCta: {
     downloadFor: "Download for {os}",
     download: "Download",
-    windowsAndMac: "Windows and macOS",
+    allPlatforms: "Windows, macOS, Linux",
     otherPlatforms: "other platforms",
     pickPlatform: "pick a platform",
     yourSystem: "Your system",
