@@ -73,7 +73,7 @@ const consoleDesk: TranslationOf<typeof consoleText> = {
     stop: "停止",
     stopLabel: "停止正在运行的任务",
     estimate: "预计",
-    takes: "版本数",
+    takes: "变体数",
     out: "输出",
     queuePosition: "队列中第 {position} 位",
   },
@@ -82,7 +82,7 @@ const consoleDesk: TranslationOf<typeof consoleText> = {
     title: "参数",
     hint: "{model} · 双击控件可重置",
     length: "时长",
-    takes: "版本数",
+    takes: "变体数",
     steps: "步数",
     guidance: "引导强度",
     seed: "种子",
@@ -118,7 +118,7 @@ const consoleDesk: TranslationOf<typeof consoleText> = {
 
   monitor: {
     title: "监听",
-    takes: { other: "{count} 个版本" },
+    takes: { other: "{count} 个声音" },
     none: "空",
     empty: "输出会显示在这里。你渲染的所有内容也会保存在作品库中。",
     lostContact: "与任务流的连接已断开：{error}",
