@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { createBrowserRouter, Link, RouterProvider } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { SitePanel } from "../../app/src/components/site/site-frame";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../../app/src/components/ui/dropdown-menu";
 import { LanguageLinks } from "../../app/src/i18n/language-links";
 import { useUrlText } from "../../app/src/lib/url-query";
 
@@ -22,7 +23,10 @@ function Search() {
     h("a", { href: "#collections" }, "Browse"),
     h("div", { id: "collections" }),
     h(Link, { to: "/sound" }, "Result"),
-    h(Link, { to: "/sfx" }, "Header"),
+    // As in the site's header.
+    h(DropdownMenu, { modal: false },
+      h(DropdownMenuTrigger, null, "Explore"),
+      h(DropdownMenuContent, null, h(DropdownMenuItem, { asChild: true }, h(Link, { to: "/sfx" }, "Header")))),
     h(LanguageLinks));
 }
 
@@ -109,9 +113,14 @@ it("leaves another page's address alone when Back takes the box away", async () 
 
 it("brings the search back after the header's link to the same page", async () => {
   await type("door slam");
-  await act(async () => [...document.querySelectorAll("a")].find((a) => a.textContent === "Header")!.click());
+  await act(async () => $("[aria-haspopup=menu]").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+  await settle();
+  const before = history.state?.idx ?? 0;
+  await act(async () => $("[role=menuitem]").click());
   await settle();
   expect(address()).toBe("/sfx");
+  expect($("[role=menu]")).toBe(null);
+  expect(history.state.idx).toBe(before + 1);
   expect($<HTMLInputElement>("input").value).toBe("");
   await act(async () => history.back());
   await settle();
@@ -128,11 +137,23 @@ it("writes the search on a site with a base path", async () => {
   expect(address()).toBe("/soundbox/sfx?q=door");
 });
 
-it("takes the search along to another language", async () => {
+it.each(["click", "auxclick", "contextmenu"])("takes the search along to another language on %s", async (event) => {
   await type("door");
+  await act(async () => $("input").blur());
   const spanish = $<HTMLAnchorElement>('a[hreflang="es"]');
   // jsdom can't load another page.
-  spanish.addEventListener("click", (event) => event.preventDefault());
-  await act(async () => spanish.click());
+  spanish.addEventListener("click", (e) => e.preventDefault());
+  await act(async () => spanish.dispatchEvent(new MouseEvent(event, { bubbles: true, cancelable: true })));
   expect(spanish.getAttribute("href")).toMatch(/\/es\/sfx\/\?q=door$/);
+});
+
+it("keeps the search when someone picks the language they are on", async () => {
+  await type("door");
+  await act(async () => $("input").blur());
+  const current = $<HTMLAnchorElement>('a[hreflang][aria-current="true"]');
+  current.addEventListener("click", (e) => e.preventDefault());
+  await act(async () => current.click());
+  await settle();
+  expect(current.getAttribute("href")).toMatch(/\/sfx\/\?q=door$/);
+  expect(address()).toBe("/sfx?q=door");
 });

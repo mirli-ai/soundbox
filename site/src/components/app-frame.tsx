@@ -141,7 +141,7 @@ function LanguageButton() {
               hrefLang={l.tag}
               lang={l.tag}
               aria-current={l.code === current ? "true" : undefined}
-              onClick={keepSearch}
+              {...keepSearch}
               className={cn(l.code === current && "font-semibold")}
             >
               {l.name}

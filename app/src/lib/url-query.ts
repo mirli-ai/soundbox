@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useHref, useLocation, useNavigate } from "react-router-dom";
+import { useHref, useLocation } from "react-router-dom";
 
 const TEXT_BOX = 'input:not([type="checkbox"], [type="radio"], [type="button"]), textarea';
 
@@ -20,7 +20,6 @@ export function useUrlQuery<K extends string>(keys: readonly K[]) {
   const location = useLocation();
   // With the site's base path, which the router leaves out of `location`.
   const here = useHref(location.pathname);
-  const navigate = useNavigate();
   const [values, setValues] = useState<Values>({});
   // The prerendered page has the full list, so the first render has to as well.
   const [ready, setReady] = useState(false);
@@ -65,12 +64,14 @@ export function useUrlQuery<K extends string>(keys: readonly K[]) {
       if (!link) return;
       write();
       // The router hasn't heard of the search, so it takes a link to this page
-      // for the address it is on and replaces it. Back should return to the search.
+      // for the address it is on and replaces that entry. It gets a copy to
+      // replace, so Back returns to the search. Stopping the click instead would
+      // leave the menu the link is in open. A language link loads the page afresh.
       const plain = event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
-      if (!plain || link.target || link.origin !== window.location.origin) return;
+      if (!plain || link.target || link.hreflang || link.origin !== window.location.origin) return;
       if (link.pathname !== here || link.search || link.hash || !window.location.search || location.search) return;
-      event.preventDefault();
-      navigate(location.pathname);
+      const { state } = window.history;
+      window.history.pushState({ ...state, idx: (state?.idx ?? 0) + 1 }, "", window.location.href);
     };
     document.addEventListener("focusout", write);
     document.addEventListener("click", onClick, true);
@@ -78,7 +79,7 @@ export function useUrlQuery<K extends string>(keys: readonly K[]) {
       document.removeEventListener("focusout", write);
       document.removeEventListener("click", onClick, true);
     };
-  }, [ready, values, location, here, navigate, keys]);
+  }, [ready, values, location, here, keys]);
 
   return {
     values,
