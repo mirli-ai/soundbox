@@ -110,15 +110,17 @@ generation.
 
 | Property | Behaviour |
 |---|---|
-| When | Once per launch, on the splash screen, before the app window opens. The check waits at most 5 seconds. |
+| Notice | When the [daily check](./PRIVACY.md#the-daily-update-check) finds a newer version, the open app says so in a small notice at the bottom left, and the sidebar shows **Update to X.Y.Z**. Closing the notice hides it for that version. Nothing downloads yet. |
+| Install | Either one opens the release notes. **Download and restart** downloads the update, stops the server, runs the installer and reopens Mirli on the new version. Closing the window before the download finishes cancels the install. |
+| Automatic installs | Off by default. With **Settings > Updates & telemetry > Install updates automatically** on, Mirli checks at each launch, waits at most 5 seconds for the answer, and installs on the splash screen before the app opens. |
 | Source | `latest.json` from the newest published GitHub Release. A draft release reaches nobody. |
-| Install | When a newer version exists, the splash shows the download's progress, the server stops, the installer runs (silently on Windows) and Mirli reopens on the new version. |
-| Failure | A failed check or download, offline or rate-limited, is logged and the app opens as usual. |
-| Turning it off | **Settings > Updates & telemetry > Check for updates**. With it off, the app makes no update request at all, not even to GitHub. |
+| Failure | A failed check or download is logged, and the app keeps running on the version it has. A download that receives nothing for 30 seconds fails. In the update window, both can be tried again. After a failed install, the next launch within 10 minutes says so and skips the automatic install. |
+| Turning it off | **Settings > Updates & telemetry > Check for updates**. With it off, the app makes no update request at all, not even to GitHub, and installs nothing. |
+| 0.11.1 and earlier | Installed updates at launch without asking, unless **Check for updates** was off. |
 | Checkouts | `npm run desktop` never checks. |
 | What is replaced | The app only. Models and projects in the data folder are kept. |
 | Verification | Every update is signed with the updater key, separate from Apple and Windows code signing. The app rejects anything that doesn't verify against the public key in `src-tauri/tauri.conf.json`. [RELEASING.md](./RELEASING.md#updater-key) covers the key. |
-| Linux | Signed update bundles exist for both the AppImage and the `.deb`, but neither path has been tried on a real install. If an in-app update fails, download the newer package from the releases page. |
+| Linux | Signed update bundles exist for both the AppImage and the `.deb`, but neither path has been tried on a real install. If an update fails, download the newer package from the releases page. |
 
 The server's own daily version check is separate; see
 [PRIVACY.md](./PRIVACY.md).

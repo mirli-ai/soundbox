@@ -1630,6 +1630,9 @@ export interface Settings {
   onboarded_at: string | null;
   /** Ask once a day whether a newer version exists. See Settings → Updates. */
   update_check: boolean;
+  /** Let the desktop app install a newer version by itself at launch. Off by
+   *  default, and absent from an older server. */
+  auto_update?: boolean;
   /** Absent from an older server, which only had the full setup. */
   setup?: SetupMode;
   setup_include_local?: boolean;
@@ -1694,6 +1697,7 @@ export interface SettingsPatch {
    *  wizard opens again. */
   onboarded_at?: string;
   update_check?: boolean;
+  auto_update?: boolean;
   setup?: SetupMode;
   setup_include_local?: boolean;
 }
