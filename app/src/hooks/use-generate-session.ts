@@ -51,6 +51,7 @@ import { isNotReady, notReadyReason } from "@/lib/model-ready";
 import {
   clampDuration,
   clampExtendTotal,
+  modelChange,
   nextTurnId,
   preferredModel,
   useSessionStore,
@@ -430,47 +431,15 @@ export function useGenerateSession({ hotkey = true, kind }: GenerateSessionOptio
     });
   }, [models, settings.modelId, patch]);
 
-  /* Apply defaults + duration clamp whenever the model changes. */
+  /* Apply defaults + duration clamp whenever the model changes. Not `model`:
+     that leaves out a model of another kind, so a page just arrived at would
+     take its own model for the first one and keep the last page's settings. */
   const prevModelId = useRef("");
   useEffect(() => {
-    if (!model || model.id === prevModelId.current) return;
-    const first = prevModelId.current === "";
-    prevModelId.current = model.id;
-    if (first) return; // initial selection already applied its defaults
-    const s = useSessionStore.getState().settings;
-    patch({
-      duration: clampDuration(s.duration || model.defaults.duration_s, model),
-      // Always take the new model's own tuned defaults here, never the
-      // previous model's value. steps and cfg are not portable settings the
-      // way duration roughly is — they're tuned per model, and a value that
-      // was fine for one model can be badly out of its regime for another.
-      // This was a real bug: switching from Stable Audio Open 1.0 (100 steps)
-      // to Stable Audio 3 SFX (an 8-step distilled model) kept steps=100,
-      // which is far outside what the distilled model was trained for and
-      // rendered broadband noise instead of the requested sound — every
-      // generation done this way came out broken, with no error to explain
-      // why, because 100 is a perfectly valid step count for *some* model.
-      steps: model.supports.steps ? (model.defaults.steps ?? null) : null,
-      cfg: model.supports.cfg ? (model.defaults.cfg ?? null) : null,
-      // Same reasoning extends to everything else that isn't the prompt: a
-      // seed locked for one model reproduces nothing meaningful on another,
-      // and a negative prompt or tags carried over describe the old take,
-      // not the new one. The prompt is the only thing worth reusing across
-      // models — everything else resets, even params the new model also
-      // happens to support.
-      negativePrompt: "",
-      // An edit in progress is the exception: its words belong to the
-      // source sound, not to the model, so switching models to one that
-      // can still run the edit keeps them. A model that can't loses the
-      // edit itself — and then the words with it, as for any switch.
-      ...(s.edit && model.supports[s.edit]
-        ? {}
-        : { lyrics: "", trackName: "", edit: null, sourceSound: null, editOptions: {} }),
-      seed: null,
-      seedLocked: false,
-      tags: [],
-    });
-  }, [model, patch]);
+    const change = modelChange(prevModelId.current, models, useSessionStore.getState().settings);
+    prevModelId.current = change.modelId;
+    if (change.patch) patch(change.patch);
+  }, [models, settings.modelId, patch]);
 
   /* "Reuse prompt" handoff from the Library and the sidebar's Recent list. */
   const prefill = usePrefillStore((s) => s.prefill);
