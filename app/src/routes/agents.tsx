@@ -308,7 +308,7 @@ function CallRow({ call }: { call: McpCall }) {
               </>
             )}
           </p>
-          {call.error && <p className="text-red-500">{call.error}</p>}
+          {call.error && <p className="text-danger">{call.error}</p>}
           <pre className="bg-muted/50 overflow-x-auto rounded p-2 font-mono text-[0.7rem]">
             {JSON.stringify(call.args, null, 2)}
           </pre>
@@ -478,9 +478,9 @@ export function AgentsPage() {
             </div>
           )}
           {status?.otel.error && (
-            <div className="flex items-start gap-2 rounded-lg border border-red-500/30 px-3 py-2.5 text-sm">
+            <div className="flex items-start gap-2 rounded-lg border border-danger/30 px-3 py-2.5 text-sm">
               <CircleSlashIcon
-                className="mt-0.5 size-4 shrink-0 text-red-500"
+                className="mt-0.5 size-4 shrink-0 text-danger"
                 aria-hidden="true"
               />
               <p className="text-muted-foreground">{status.otel.error}</p>
