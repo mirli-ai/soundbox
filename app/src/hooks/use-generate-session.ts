@@ -936,7 +936,8 @@ export function useGenerateSession({ hotkey = true }: GenerateSessionOptions = {
   const enhanceLyricsMutation = useEnhanceLyrics();
   const [lyricsError, setLyricsError] = useState<string | null>(null);
 
-  const writeLyrics = useCallback(() => {
+  /** `keep` takes the lyrics if Music has been left by the time they come. */
+  const writeLyrics = useCallback((keep?: (lyrics: string) => void) => {
     const theme = settings.lyrics.trim() || settings.prompt.trim();
     if (!theme) return;
     setLyricsError(null);
@@ -944,12 +945,15 @@ export function useGenerateSession({ hotkey = true }: GenerateSessionOptions = {
       { theme, style: settings.prompt.trim() || undefined },
       {
         onSuccess: (res) => {
-          if (res.lyrics) patch({ lyrics: res.lyrics });
+          if (!res.lyrics) return;
+          const now = useSessionStore.getState().settings.modelId;
+          if (keep && models?.find((m) => m.id === now)?.category !== "music") keep(res.lyrics);
+          else patch({ lyrics: res.lyrics });
         },
         onError: (err) => setLyricsError(errorMessage(err)),
       },
     );
-  }, [settings.lyrics, settings.prompt, patch, enhanceLyricsMutation]);
+  }, [settings.lyrics, settings.prompt, models, patch, enhanceLyricsMutation]);
 
   return {
     models,

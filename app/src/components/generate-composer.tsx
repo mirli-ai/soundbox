@@ -1134,7 +1134,7 @@ export function GenerateComposer({
                           (!settings.lyrics.trim() && !settings.prompt.trim()) ||
                           lyricsAssist.pending
                         }
-                        onClick={lyricsAssist.write}
+                        onClick={() => lyricsAssist.write()}
                         className="text-muted-foreground hover:text-foreground h-6 shrink-0 gap-1 rounded-full px-2 text-xs font-normal"
                       >
                         <SparklesIcon

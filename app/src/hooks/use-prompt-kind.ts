@@ -51,6 +51,8 @@ export function usePromptKind({
   setKind: (kind: PromptKind) => void;
   /** Switches to Music with a prompt worked out from the one it had. */
   setMusicPrompt: (change: (prompt: string) => string) => void;
+  /** Lyrics written for Music after it was left, for when it is opened again. */
+  keepLyrics: (lyrics: string) => void;
   models: Model[];
   /** The chosen model, when it makes this kind. */
   model: Model | undefined;
@@ -128,8 +130,13 @@ export function usePromptKind({
     setKind("music", { prompt: change(left.current.music?.prompt ?? "") });
   };
 
+  const keepLyrics = (lyrics: string): void => {
+    if (left.current.music) left.current.music = { ...left.current.music, lyrics };
+  };
+
   return {
     kind,
+    keepLyrics,
     setKind: (next) => setKind(next),
     setMusicPrompt,
     models: byKind[kind],

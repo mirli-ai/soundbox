@@ -883,6 +883,8 @@ export function StudioEditor({
   // one, same reasoning as the Music studio's own effect.
   useEffect(() => {
     if (!soundModels.length) return;
+    // A prompt being reused has just chosen its own.
+    if (useSessionStore.getState().settings.modelId !== musicSession.settings.modelId) return;
     if (musicSession.model && musicSession.model.category !== "voice") return;
     const preferred = preferredModel(soundModels)!;
     musicSession.patch({
@@ -2109,7 +2111,7 @@ export function StudioEditor({
           enhance={musicSession.enhance}
           enhancing={musicSession.enhancing}
           enhanceError={musicSession.enhanceError}
-          writeLyrics={musicSession.writeLyrics}
+          writeLyrics={() => musicSession.writeLyrics(promptKind.keepLyrics)}
           writingLyrics={musicSession.writingLyrics}
           lyricsError={musicSession.lyricsError}
           running={musicSession.running}
