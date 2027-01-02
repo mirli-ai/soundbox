@@ -14,6 +14,9 @@ import {
   SkipForwardIcon,
 } from "@/lib/icons";
 
+import { count, useText } from "@/i18n/app";
+import { listenText } from "@/i18n/en/app/listen";
+import { fmt } from "@/i18n/format";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -41,13 +44,14 @@ import { cn } from "@/lib/utils";
 
 /** A back/forward skip with the seconds printed inside the arc, like most players. */
 function SkipButton({ seconds, size = "md" }: { seconds: number; size?: "sm" | "md" }) {
+  const t = useText(listenText).player;
   const skip = useListenPlayer((s) => s.skip);
   const back = seconds < 0;
   return (
     <Button
       variant="ghost"
       size={size === "sm" ? "icon-sm" : "icon-lg"}
-      aria-label={`${back ? "Back" : "Forward"} ${Math.abs(seconds)} seconds`}
+      aria-label={count(back ? t.back : t.forward, Math.abs(seconds))}
       onClick={() => skip(seconds)}
       className="relative"
     >
@@ -69,6 +73,7 @@ function SkipButton({ seconds, size = "md" }: { seconds: number; size?: "sm" | "
 }
 
 export function PlayPauseButton({ size = "lg" }: { size?: "sm" | "lg" }) {
+  const t = useText(listenText).player;
   const playing = useListenPlayer((s) => s.playing);
   const buffering = useListenPlayer((s) => s.buffering && s.playing);
   const toggle = useListenPlayer((s) => s.toggle);
@@ -76,7 +81,7 @@ export function PlayPauseButton({ size = "lg" }: { size?: "sm" | "lg" }) {
     <Button
       size={size === "lg" ? "icon-lg" : "icon"}
       className={cn("rounded-full", size === "lg" && "size-14 [&_svg:not([class*='size-'])]:size-6")}
-      aria-label={playing ? "Pause" : "Play"}
+      aria-label={playing ? t.pause : t.play}
       onClick={toggle}
     >
       {buffering ? <Loader2Icon className="animate-spin" /> : playing ? <PauseIcon className="fill-current" /> : <PlayIcon className="fill-current" />}
@@ -85,11 +90,12 @@ export function PlayPauseButton({ size = "lg" }: { size?: "sm" | "lg" }) {
 }
 
 export function Transport({ size = "md" }: { size?: "sm" | "md" }) {
+  const t = useText(listenText).player;
   const prev = useListenPlayer((s) => s.prev);
   const next = useListenPlayer((s) => s.next);
   return (
     <div className="flex items-center justify-center gap-1 sm:gap-2">
-      <Button variant="ghost" size={size === "sm" ? "icon-sm" : "icon-lg"} aria-label="Previous chapter" onClick={prev}>
+      <Button variant="ghost" size={size === "sm" ? "icon-sm" : "icon-lg"} aria-label={t.previousChapter} onClick={prev}>
         <SkipBackIcon />
       </Button>
       {size === "md" && <SkipButton seconds={-30} />}
@@ -97,7 +103,7 @@ export function Transport({ size = "md" }: { size?: "sm" | "md" }) {
       <PlayPauseButton size={size === "sm" ? "sm" : "lg"} />
       <SkipButton seconds={15} size={size} />
       {size === "md" && <SkipButton seconds={30} />}
-      <Button variant="ghost" size={size === "sm" ? "icon-sm" : "icon-lg"} aria-label="Next chapter" onClick={next}>
+      <Button variant="ghost" size={size === "sm" ? "icon-sm" : "icon-lg"} aria-label={t.nextChapter} onClick={next}>
         <SkipForwardIcon />
       </Button>
     </div>
@@ -106,6 +112,7 @@ export function Transport({ size = "md" }: { size?: "sm" | "md" }) {
 
 /** The chapter scrubber, drawn from the audio clock every frame while playing. */
 export function Scrubber() {
+  const text = useText(listenText).player;
   const duration = useListenPlayer((s) => s.duration);
   const speed = useListenPlayer((s) => s.speed);
   const seek = useListenPlayer((s) => s.seek);
@@ -116,8 +123,8 @@ export function Scrubber() {
   return (
     <div className="space-y-1.5">
       <Slider
-        aria-label="Position in chapter"
-        aria-valuetext={`${clock(shown)} of ${clock(duration)}`}
+        aria-label={text.position}
+        aria-valuetext={`${clock(shown)} / ${clock(duration)}`}
         min={0}
         max={Math.max(duration, 0.1)}
         step={0.1}
@@ -130,7 +137,7 @@ export function Scrubber() {
       />
       <div className="text-muted-foreground flex justify-between text-xs tabular-nums">
         <span>{clock(shown)}</span>
-        <span title="Time left in this chapter at the current speed">
+        <span title={text.timeLeft}>
           -{clock(left / speed)}
         </span>
       </div>
@@ -139,27 +146,28 @@ export function Scrubber() {
 }
 
 export function SpeedControl() {
+  const t = useText(listenText).player;
   const speed = useListenPlayer((s) => s.speed);
   const setSpeed = useListenPlayer((s) => s.setSpeed);
   const presets = [0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3];
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="sm" className="tabular-nums" aria-label={`Speed ${speed}x`}>
+        <Button variant="ghost" size="sm" className="tabular-nums" aria-label={fmt(t.speedNow, { speed })}>
           {speed.toFixed(2).replace(/0$/, "")}x
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-72 space-y-3">
         <div className="flex items-center justify-between">
-          <p className="text-sm font-medium">Speed</p>
+          <p className="text-sm font-medium">{t.speed}</p>
           <p className="text-sm tabular-nums">{speed.toFixed(2)}x</p>
         </div>
         <div className="flex items-center gap-2">
-          <Button size="icon-xs" variant="outline" aria-label="Slower" onClick={() => setSpeed(speed - SPEED_STEP)}>
+          <Button size="icon-xs" variant="outline" aria-label={t.slower} onClick={() => setSpeed(speed - SPEED_STEP)}>
             −
           </Button>
           <Slider
-            aria-label="Playback speed"
+            aria-label={t.playbackSpeed}
             aria-valuetext={`${speed}×`}
             min={SPEED_MIN}
             max={SPEED_MAX}
@@ -167,7 +175,7 @@ export function SpeedControl() {
             value={[speed]}
             onValueChange={([v]) => setSpeed(v)}
           />
-          <Button size="icon-xs" variant="outline" aria-label="Faster" onClick={() => setSpeed(speed + SPEED_STEP)}>
+          <Button size="icon-xs" variant="outline" aria-label={t.faster} onClick={() => setSpeed(speed + SPEED_STEP)}>
             +
           </Button>
         </div>
@@ -178,7 +186,7 @@ export function SpeedControl() {
             </Button>
           ))}
         </div>
-        <p className="text-muted-foreground text-xs">Pitch is kept at every speed.</p>
+        <p className="text-muted-foreground text-xs">{t.pitchKept}</p>
       </PopoverContent>
     </Popover>
   );
@@ -186,6 +194,7 @@ export function SpeedControl() {
 
 /** Counts down in the button while a timer runs. */
 function useSleepLabel(): string | null {
+  const t = useText(listenText).player;
   const sleep = useListenPlayer((s) => s.sleep);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -194,34 +203,35 @@ function useSleepLabel(): string | null {
     return () => clearInterval(id);
   }, [sleep]);
   if (!sleep) return null;
-  if (sleep.kind === "chapter") return "End of chapter";
+  if (sleep.kind === "chapter") return t.endOfChapter;
   return clock(Math.max(0, (sleep.until - now) / 1000));
 }
 
 export function SleepTimer() {
+  const t = useText(listenText).player;
   const sleep = useListenPlayer((s) => s.sleep);
   const setSleep = useListenPlayer((s) => s.setSleep);
   const label = useSleepLabel();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant={sleep ? "secondary" : "ghost"} size="sm" aria-label="Sleep timer" className="tabular-nums">
+        <Button variant={sleep ? "secondary" : "ghost"} size="sm" aria-label={t.sleepTimer} className="tabular-nums">
           <MoonIcon />
           {label}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuLabel>Sleep timer</DropdownMenuLabel>
+        <DropdownMenuLabel>{t.sleepTimer}</DropdownMenuLabel>
         {SLEEP_MINUTES.map((m) => (
           <DropdownMenuItem key={m} onSelect={() => setSleep(m)}>
-            {m} minutes
+            {count(t.minutes, m)}
           </DropdownMenuItem>
         ))}
-        <DropdownMenuItem onSelect={() => setSleep("chapter")}>End of chapter</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => setSleep("chapter")}>{t.endOfChapter}</DropdownMenuItem>
         {sleep && (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => setSleep(null)}>Turn off</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setSleep(null)}>{t.turnOff}</DropdownMenuItem>
           </>
         )}
       </DropdownMenuContent>
@@ -230,6 +240,7 @@ export function SleepTimer() {
 }
 
 export function AddBookmarkButton({ withLabel = false }: { withLabel?: boolean }) {
+  const text = useText(listenText).player;
   const manifest = useListenPlayer((s) => s.manifest);
   const chapterIndex = useListenPlayer((s) => s.chapterIndex);
   const { add } = useBookmarkMutations(manifest?.book.id ?? "");
@@ -241,9 +252,9 @@ export function AddBookmarkButton({ withLabel = false }: { withLabel?: boolean }
     add.mutate({ chapter_id: chapter.id, position_s: t, segment_id: p >= 0 ? chapter.paragraphs[p].segment_id : null });
   };
   return (
-    <Button variant="ghost" size={withLabel ? "sm" : "icon-sm"} aria-label="Add bookmark" onClick={mark} disabled={add.isPending}>
+    <Button variant="ghost" size={withLabel ? "sm" : "icon-sm"} aria-label={text.addBookmark} onClick={mark} disabled={add.isPending}>
       <BookmarkPlusIcon />
-      {withLabel && "Bookmark"}
+      {withLabel && text.bookmark}
     </Button>
   );
 }

@@ -15,6 +15,8 @@
 import { useEffect, useState } from "react";
 import { create } from "zustand";
 
+import { getText } from "@/i18n/app";
+import { listenText } from "@/i18n/en/app/listen";
 import { listenApi } from "./listen-api";
 import type { Bookmark, ListenChapter, ListenManifest, ListenProgress } from "./listen-types";
 import { usePlayerStore } from "./player-store";
@@ -120,7 +122,7 @@ export const useListenPlayer = create<ListenPlayerState>((set, get) => {
     audio.addEventListener("waiting", () => set({ buffering: true }));
     audio.addEventListener("playing", () => set({ buffering: false }));
     audio.addEventListener("ended", onEnded);
-    audio.addEventListener("error", () => set({ playing: false, buffering: false, error: "This chapter's audio could not be played." }));
+    audio.addEventListener("error", () => set({ playing: false, buffering: false, error: getText(listenText).player.failed }));
     // Another player claiming playback pauses the book.
     usePlayerStore.subscribe((s) => {
       if (s.playingId !== PLAYER_ID && audio && !audio.paused) audio.pause();

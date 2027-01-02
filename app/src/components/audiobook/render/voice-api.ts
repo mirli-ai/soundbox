@@ -5,6 +5,9 @@
  * `voice-mock.ts`.
  */
 
+import { getText } from "@/i18n/app";
+import { audiobookText } from "@/i18n/en/app/audiobook";
+import { fmt } from "@/i18n/format";
 import { IS_MOCK, request, type Job, type JobRef } from "@/lib/api";
 import type { Character, PronunciationKind, PronunciationRule, RenderScope, RenderStatus, Take } from "@/lib/audiobook-types";
 
@@ -200,11 +203,12 @@ export const voiceApi: VoiceApi = IS_MOCK ? mockVoiceApi : httpVoiceApi;
 
 /** "1 h 04 min", "3 min 20 s", "12 s". */
 export function formatDuration(s: number): string {
+  const text = getText(audiobookText).render.durations;
   const t = Math.max(0, Math.round(s));
   const h = Math.floor(t / 3600);
   const m = Math.floor((t % 3600) / 60);
   const sec = t % 60;
-  if (h) return `${h} h ${String(m).padStart(2, "0")} min`;
-  if (m) return sec ? `${m} min ${sec} s` : `${m} min`;
-  return `${sec} s`;
+  if (h) return fmt(text.hours, { hours: h, minutes: String(m).padStart(2, "0") });
+  if (m) return sec ? fmt(text.minutesSeconds, { minutes: m, seconds: sec }) : fmt(text.minutes, { minutes: m });
+  return fmt(text.seconds, { seconds: sec });
 }

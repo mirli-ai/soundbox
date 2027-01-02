@@ -47,6 +47,11 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useTts } from "@/components/audiobook/editor/use-tts";
+import { appIntl, count, useText } from "@/i18n/app";
+import { audiobookText } from "@/i18n/en/app/audiobook";
+import { audiobookFilesText } from "@/i18n/en/app/audiobook-files";
+import { sharedText } from "@/i18n/en/app/shared";
+import { fmt, rich } from "@/i18n/format";
 import { errorMessage } from "@/lib/api";
 import { abk } from "@/lib/audiobook-queries";
 import type { ChapterKind } from "@/lib/audiobook-types";
@@ -58,7 +63,7 @@ import {
   breaksFor,
   countParagraphs,
   initialSections,
-  KIND_LABEL,
+  KINDS,
   mergeWithNext,
   moveSection,
   paragraphsFor,
@@ -96,19 +101,15 @@ export interface ImportWizardProps {
 }
 
 type Step = "source" | "sections" | "details" | "voice";
-const STEPS: { id: Step; label: string }[] = [
-  { id: "source", label: "Text" },
-  { id: "sections", label: "Sections" },
-  { id: "details", label: "Details" },
-  { id: "voice", label: "Voice" },
-];
+const STEPS: Step[] = ["source", "sections", "details", "voice"];
 export type SourceMode = "file" | "paste" | "url" | "classics";
 
 const NONE = "__none__";
 const AUTO = "__auto__";
-const KINDS = Object.keys(KIND_LABEL) as ChapterKind[];
 
 export function ImportWizard({ open, onOpenChange, onImported, initialSource = "file" }: ImportWizardProps) {
+  const t = useText(audiobookFilesText).import;
+  const shared = useText(sharedText);
   const qc = useQueryClient();
   const [step, setStep] = useState<Step>("source");
   const [preview, setPreview] = useState<ImportPreview | null>(null);
@@ -160,7 +161,7 @@ export function ImportWizard({ open, onOpenChange, onImported, initialSource = "
 
   const create = async () => {
     if (!preview || !meta) return;
-    const book = await run("Creating the book…", () =>
+    const book = await run(t.busy.creating, () =>
       importApi.commit({
         preview_id: preview.id,
         edits: { metadata: meta, sections: toEditSections(sections), cover: preview.cover ? "keep" : "remove" },
@@ -174,7 +175,7 @@ export function ImportWizard({ open, onOpenChange, onImported, initialSource = "
     onImported?.(book.id);
   };
 
-  const stepIndex = STEPS.findIndex((s) => s.id === step);
+  const stepIndex = STEPS.indexOf(step);
   const included = sections.filter((s) => s.included);
   const canNext =
     step === "sections" ? included.length > 0 && sections.every((s) => s.title.trim()) : step === "details" ? !!meta?.title?.trim() : true;
@@ -183,26 +184,25 @@ export function ImportWizard({ open, onOpenChange, onImported, initialSource = "
     <Dialog open={open} onOpenChange={close}>
       <DialogContent className="flex max-h-[min(90vh,820px)] flex-col gap-0 p-0 sm:max-w-5xl">
         <DialogHeader className="border-b p-4 pr-12">
-          <DialogTitle>Import a manuscript</DialogTitle>
+          <DialogTitle>{t.title}</DialogTitle>
           <DialogDescription>
-            EPUB, PDF, Word, OpenDocument, RTF, FB2, text, Markdown, HTML, a web page, or a public-domain classic. Chapters, front matter and
-            the cover are detected for you to check.
+            {t.about}
           </DialogDescription>
-          <ol className="mt-2 flex flex-wrap gap-1.5" aria-label="Steps">
+          <ol className="mt-2 flex flex-wrap gap-1.5" aria-label={t.stepsLabel}>
             {STEPS.map((s, i) => (
               <li
-                key={s.id}
-                aria-current={s.id === step ? "step" : undefined}
+                key={s}
+                aria-current={s === step ? "step" : undefined}
                 className={cn(
                   "rounded-full border px-2.5 py-0.5 text-xs",
-                  s.id === step
+                  s === step
                     ? "border-primary bg-primary text-primary-foreground"
                     : i < stepIndex
                       ? "border-border text-foreground"
                       : "border-border text-muted-foreground",
                 )}
               >
-                {i + 1}. {s.label}
+                {i + 1}. {t.steps[s]}
               </li>
             ))}
           </ol>
@@ -249,21 +249,21 @@ export function ImportWizard({ open, onOpenChange, onImported, initialSource = "
             </span>
           )}
           {stepIndex > 0 && (
-            <Button variant="outline" onClick={() => setStep(STEPS[stepIndex - 1]!.id)} disabled={!!busy}>
+            <Button variant="outline" onClick={() => setStep(STEPS[stepIndex - 1]!)} disabled={!!busy}>
               <ArrowLeftIcon />
-              Back
+              {shared.back}
             </Button>
           )}
           {step !== "source" && step !== "voice" && (
-            <Button onClick={() => setStep(STEPS[stepIndex + 1]!.id)} disabled={!canNext || !!busy}>
-              Next
+            <Button onClick={() => setStep(STEPS[stepIndex + 1]!)} disabled={!canNext || !!busy}>
+              {shared.next}
               <ArrowRightIcon />
             </Button>
           )}
           {step === "voice" && (
             <Button onClick={() => void create()} disabled={!!busy}>
               <BookOpenIcon />
-              Create book
+              {t.createBook}
             </Button>
           )}
         </DialogFooter>
@@ -287,6 +287,7 @@ function SourceStep({
   run: Run;
   onParsed: (p: ImportPreview) => void;
 }) {
+  const { busy: busyText, source: t } = useText(audiobookFilesText).import;
   const [mode, setMode] = useState<SourceMode>(initial);
   const [picking, setPicking] = useState<string | null>(null);
   const [text, setText] = useState("");
@@ -296,7 +297,7 @@ function SourceStep({
   const fileInput = useRef<HTMLInputElement>(null);
 
   const parseFile = async (file: File) => {
-    const p = await run(`Reading ${file.name}…`, () => importApi.parseFile(file));
+    const p = await run(fmt(busyText.readingFile, { name: file.name }), () => importApi.parseFile(file));
     if (p) onParsed(p);
   };
 
@@ -306,19 +307,19 @@ function SourceStep({
         <TabsList>
           <TabsTrigger value="file">
             <FileUpIcon />
-            File
+            {t.file}
           </TabsTrigger>
           <TabsTrigger value="paste">
             <ClipboardPasteIcon />
-            Paste text
+            {t.paste}
           </TabsTrigger>
           <TabsTrigger value="url">
             <LinkIcon />
-            Web page
+            {t.webPage}
           </TabsTrigger>
           <TabsTrigger value="classics">
             <LibraryIcon />
-            Classics
+            {t.classics}
           </TabsTrigger>
         </TabsList>
       </Tabs>
@@ -345,8 +346,8 @@ function SourceStep({
           )}
         >
           {busy ? <Loader2Icon className="text-muted-foreground size-8 animate-spin" /> : <UploadIcon className="text-muted-foreground size-8" />}
-          <span className="font-medium">Drop a manuscript here, or choose a file</span>
-          <span className="text-muted-foreground text-xs">EPUB, PDF, DOCX, ODT, RTF, FB2, TXT, Markdown or HTML, up to 256 MB</span>
+          <span className="font-medium">{t.drop}</span>
+          <span className="text-muted-foreground text-xs">{t.dropHint}</span>
           <input
             ref={fileInput}
             type="file"
@@ -364,31 +365,31 @@ function SourceStep({
       {mode === "paste" && (
         <div className="space-y-3">
           <div className="space-y-1.5">
-            <Label htmlFor="import-title">Title</Label>
-            <Input id="import-title" value={title} placeholder="Untitled book" onChange={(e) => setTitle(e.target.value)} />
+            <Label htmlFor="import-title">{t.title}</Label>
+            <Input id="import-title" value={title} placeholder={t.untitledBook} onChange={(e) => setTitle(e.target.value)} />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="import-text">Text</Label>
+            <Label htmlFor="import-text">{t.text}</Label>
             <Textarea
               id="import-text"
               className="min-h-56 font-serif"
               value={text}
-              placeholder={"Chapter 1\n\nIt is a truth universally acknowledged…"}
+              placeholder={t.textExample}
               onChange={(e) => setText(e.target.value)}
             />
             <p className="text-muted-foreground text-xs">
-              Blank lines separate paragraphs. Lines like “Chapter 1”, “Prologue” or “# Part One” start a new section.
+              {t.textHint}
             </p>
           </div>
           <Button
             disabled={!text.trim() || !!busy}
             onClick={async () => {
-              const p = await run("Reading the text…", () => importApi.parseText(text, title.trim() || null));
+              const p = await run(busyText.readingText, () => importApi.parseText(text, title.trim() || null));
               if (p) onParsed(p);
             }}
           >
             <ArrowRightIcon />
-            Continue
+            {t.continue}
           </Button>
         </div>
       )}
@@ -399,7 +400,7 @@ function SourceStep({
           picking={picking}
           onPick={async (id) => {
             setPicking(id);
-            const p = await run("Opening the classic…", () => importApi.parseClassic(id));
+            const p = await run(busyText.openingClassic, () => importApi.parseClassic(id));
             setPicking(null);
             if (p) onParsed(p);
           }}
@@ -411,20 +412,20 @@ function SourceStep({
           className="space-y-3"
           onSubmit={async (e) => {
             e.preventDefault();
-            const p = await run("Fetching the page…", () => importApi.parseUrl(url.trim()));
+            const p = await run(busyText.fetchingPage, () => importApi.parseUrl(url.trim()));
             if (p) onParsed(p);
           }}
         >
           <div className="space-y-1.5">
-            <Label htmlFor="import-url">Address</Label>
+            <Label htmlFor="import-url">{t.address}</Label>
             <Input id="import-url" type="url" inputMode="url" value={url} placeholder="https://" onChange={(e) => setUrl(e.target.value)} />
             <p className="text-muted-foreground text-xs">
-              The page's main text is kept; menus, sidebars and footers are left out. A link to an EPUB, PDF or Word file works too.
+              {t.addressHint}
             </p>
           </div>
           <Button type="submit" disabled={!/^https?:\/\/\S+/i.test(url.trim()) || !!busy}>
             <ArrowRightIcon />
-            Fetch
+            {t.fetch}
           </Button>
         </form>
       )}
@@ -443,6 +444,8 @@ function SectionsStep({
   sections: WorkingSection[];
   onChange: (next: WorkingSection[]) => void;
 }) {
+  const t = useText(audiobookFilesText).import.sections;
+  const kinds = useText(audiobookText).kinds;
   const [selected, setSelected] = useState<string | null>(sections[0]?.key ?? null);
   const index = Math.max(0, sections.findIndex((s) => s.key === selected));
   const current = sections[index];
@@ -464,11 +467,10 @@ function SectionsStep({
         </ul>
       )}
       <p className="text-muted-foreground text-sm">
-        {sections.length} sections found, {included} included. Detection isn't perfect: check what's read aloud, rename
-        sections, and merge or split them where the text runs together.
+        {count(t.found, sections.length, { included })}
       </p>
       <div className="grid gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <ul className="space-y-1.5" aria-label="Sections">
+        <ul className="space-y-1.5" aria-label={t.list}>
           {sections.map((s, i) => (
             <li
               key={s.key}
@@ -482,38 +484,38 @@ function SectionsStep({
               <Switch
                 size="sm"
                 checked={s.included}
-                aria-label={`Include ${s.title}`}
+                aria-label={fmt(t.include, { title: s.title })}
                 onCheckedChange={(v) => onChange(updateSection(sections, s.key, { included: v }))}
                 onClick={(e) => e.stopPropagation()}
               />
               <Input
                 className="h-7 min-w-0 flex-1"
                 value={s.title}
-                aria-label="Section title"
+                aria-label={t.title}
                 onFocus={() => setSelected(s.key)}
                 onChange={(e) => onChange(updateSection(sections, s.key, { title: e.target.value }))}
               />
               <Select value={s.kind} onValueChange={(v) => onChange(updateSection(sections, s.key, { kind: v as ChapterKind }))}>
-                <SelectTrigger size="sm" className="w-32 shrink-0" aria-label="Section kind">
+                <SelectTrigger size="sm" className="w-32 shrink-0" aria-label={t.kind}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   {KINDS.map((k) => (
                     <SelectItem key={k} value={k}>
-                      {KIND_LABEL[k]}
+                      {kinds[k]}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
               <span className="text-muted-foreground w-10 shrink-0 text-right text-xs tabular-nums">{countParagraphs(s)} ¶</span>
               <div className="flex shrink-0 gap-0.5">
-                <Button size="icon-xs" variant="ghost" aria-label="Move up" disabled={i === 0} onClick={() => onChange(moveSection(sections, i, -1))}>
+                <Button size="icon-xs" variant="ghost" aria-label={t.moveUp} disabled={i === 0} onClick={() => onChange(moveSection(sections, i, -1))}>
                   <ArrowUpIcon />
                 </Button>
                 <Button
                   size="icon-xs"
                   variant="ghost"
-                  aria-label="Move down"
+                  aria-label={t.moveDown}
                   disabled={i === sections.length - 1}
                   onClick={() => onChange(moveSection(sections, i, 1))}
                 >
@@ -522,8 +524,8 @@ function SectionsStep({
                 <Button
                   size="icon-xs"
                   variant="ghost"
-                  aria-label="Merge with next"
-                  title="Merge with next"
+                  aria-label={t.mergeNext}
+                  title={t.mergeNext}
                   disabled={i === sections.length - 1}
                   onClick={() => onChange(mergeWithNext(sections, i))}
                 >
@@ -538,9 +540,9 @@ function SectionsStep({
           {current ? (
             <>
               <div className="mb-2 flex items-center gap-2">
-                <h3 className="truncate font-medium">{current.title || "Untitled"}</h3>
-                <Badge variant="outline">{KIND_LABEL[current.kind]}</Badge>
-                {!current.included && <Badge variant="secondary">Not read</Badge>}
+                <h3 className="truncate font-medium">{current.title || t.untitled}</h3>
+                <Badge variant="outline">{kinds[current.kind]}</Badge>
+                {!current.included && <Badge variant="secondary">{t.notRead}</Badge>}
               </div>
               <ol className="space-y-0.5 text-sm">
                 {paragraphs.map((p, i) => (
@@ -548,11 +550,11 @@ function SectionsStep({
                     {breaks.has(i) && (
                       <div
                         className="text-muted-foreground my-2 flex items-center gap-2 text-xs"
-                        title="A pause is added here, using the book's scene-break pacing"
+                        title={t.sceneBreakHint}
                       >
                         <span className="border-border flex-1 border-t" />
                         <span aria-hidden>⁂</span>
-                        Scene break
+                        {t.sceneBreak}
                         <span className="border-border flex-1 border-t" />
                       </div>
                     )}
@@ -564,7 +566,7 @@ function SectionsStep({
                       >
                         <ScissorsIcon className="size-3" />
                         <span className="border-border flex-1 border-t border-dashed" />
-                        Split here
+                        {t.splitHere}
                       </button>
                     )}
                     <p className="leading-relaxed whitespace-pre-line">{p}</p>
@@ -573,7 +575,7 @@ function SectionsStep({
               </ol>
             </>
           ) : (
-            <p className="text-muted-foreground text-sm">No sections.</p>
+            <p className="text-muted-foreground text-sm">{t.none}</p>
           )}
         </div>
       </div>
@@ -583,15 +585,15 @@ function SectionsStep({
 
 /* ------------------------------------------------------------ 3. details */
 
-const FIELDS: { key: keyof ImportMetadata; label: string; wide?: boolean; multiline?: boolean }[] = [
-  { key: "title", label: "Title", wide: true },
-  { key: "subtitle", label: "Subtitle", wide: true },
-  { key: "author", label: "Author" },
-  { key: "language", label: "Language" },
-  { key: "publisher", label: "Publisher" },
-  { key: "publication_date", label: "Published" },
-  { key: "isbn", label: "ISBN" },
-  { key: "description", label: "Description", wide: true, multiline: true },
+const FIELDS: { key: keyof typeof audiobookFilesText.en.import.details.fields; wide?: boolean; multiline?: boolean }[] = [
+  { key: "title", wide: true },
+  { key: "subtitle", wide: true },
+  { key: "author" },
+  { key: "language" },
+  { key: "publisher" },
+  { key: "publication_date" },
+  { key: "isbn" },
+  { key: "description", wide: true, multiline: true },
 ];
 
 function DetailsStep({
@@ -607,6 +609,7 @@ function DetailsStep({
   onPreview: (p: ImportPreview) => void;
   run: Run;
 }) {
+  const { busy: busyText, details: t } = useText(audiobookFilesText).import;
   const coverInput = useRef<HTMLInputElement>(null);
   const cover = coverSrc(preview);
   return (
@@ -614,25 +617,25 @@ function DetailsStep({
       <div className="space-y-2">
         <div className="bg-muted ring-border flex aspect-[2/3] items-center justify-center overflow-hidden rounded-md ring-1">
           {cover ? (
-            <img src={cover} alt="Cover" className="size-full object-cover" />
+            <img src={cover} alt={t.cover} className="size-full object-cover" />
           ) : (
-            <ImageIcon className="text-muted-foreground size-8" aria-label="No cover" />
+            <ImageIcon className="text-muted-foreground size-8" aria-label={t.noCover} />
           )}
         </div>
         <div className="flex flex-col gap-1.5">
           <Button size="sm" variant="outline" onClick={() => coverInput.current?.click()}>
-            {cover ? "Replace cover" : "Add cover"}
+            {cover ? t.replaceCover : t.addCover}
           </Button>
           {cover && (
             <Button
               size="sm"
               variant="ghost"
               onClick={async () => {
-                const p = await run("Removing the cover…", () => importApi.removeCover(preview.id));
+                const p = await run(busyText.removingCover, () => importApi.removeCover(preview.id));
                 if (p) onPreview(p);
               }}
             >
-              Remove cover
+              {t.removeCover}
             </Button>
           )}
           <input
@@ -644,11 +647,11 @@ function DetailsStep({
               const file = e.target.files?.[0];
               e.target.value = "";
               if (!file) return;
-              const p = await run("Uploading the cover…", () => importApi.replaceCover(preview.id, file));
+              const p = await run(busyText.uploadingCover, () => importApi.replaceCover(preview.id, file));
               if (p) onPreview(p);
             }}
           />
-          {cover && <p className="text-muted-foreground text-xs">Kept with the book unless you replace or remove it.</p>}
+          {cover && <p className="text-muted-foreground text-xs">{t.coverHint}</p>}
         </div>
       </div>
       <div className="grid content-start gap-3 sm:grid-cols-2">
@@ -658,7 +661,7 @@ function DetailsStep({
           const set = (v: string) => onMeta({ ...meta, [f.key]: v || null });
           return (
             <div key={f.key} className={cn("space-y-1.5", f.wide && "sm:col-span-2")}>
-              <Label htmlFor={id}>{f.label}</Label>
+              <Label htmlFor={id}>{t.fields[f.key]}</Label>
               {f.multiline ? (
                 <Textarea id={id} className="min-h-24" value={value} onChange={(e) => set(e.target.value)} />
               ) : (
@@ -696,18 +699,20 @@ function VoiceStep({
   onModel: (id: string | null) => void;
   summary: { chapters: number; paragraphs: number; characters: number };
 }) {
+  const t = useText(audiobookFilesText).import.voice;
+  const bold = (children: string) => <span className="font-medium">{children}</span>;
   const tts = useTts();
   const voices = modelId ? tts.allVoices.filter((v) => !v.model_id || v.model_id === modelId) : tts.allVoices;
   const minutes = Math.max(1, Math.round(summary.characters / 15 / 60));
   return (
     <div className="space-y-5">
       <fieldset className="space-y-2">
-        <legend className="mb-1 text-sm font-medium">Cast</legend>
-        <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Cast">
+        <legend className="mb-1 text-sm font-medium">{t.cast}</legend>
+        <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label={t.cast}>
           {(
             [
-              ["single", "Single narrator", "One voice reads the whole book."],
-              ["multi", "Multi-cast", "A narrator plus a voice for each character. Characters are detected in the editor."],
+              ["single", t.single, t.singleHint],
+              ["multi", t.multi, t.multiHint],
             ] as const
           ).map(([mode, title, text]) => (
             <button
@@ -730,13 +735,13 @@ function VoiceStep({
 
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
-          <Label>Model</Label>
+          <Label>{t.model}</Label>
           <Select value={modelId ?? AUTO} onValueChange={(v) => onModel(v === AUTO ? null : v)}>
-            <SelectTrigger className="w-full" aria-label="Model">
+            <SelectTrigger className="w-full" aria-label={t.model}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={AUTO}>Each voice's own model</SelectItem>
+              <SelectItem value={AUTO}>{t.voicesOwnModel}</SelectItem>
               {tts.models.map((m) => (
                 <SelectItem key={m.id} value={m.id}>
                   {m.name}
@@ -746,11 +751,11 @@ function VoiceStep({
           </Select>
         </div>
         <div className="space-y-1.5">
-          <Label>Narrator voice</Label>
+          <Label>{t.narratorVoice}</Label>
           <VoiceCombobox
-            aria-label="Narrator voice"
+            aria-label={t.narratorVoice}
             voices={voices}
-            options={[{ value: NONE, label: "Choose later" }, ...voices.map((v) => ({ value: v.id, label: v.name }))]}
+            options={[{ value: NONE, label: t.chooseLater }, ...voices.map((v) => ({ value: v.id, label: v.name }))]}
             value={voiceId ?? NONE}
             onChange={(v) => onVoice(v === NONE ? null : v)}
           />
@@ -758,18 +763,27 @@ function VoiceStep({
       </div>
       {tts.models.length === 0 && (
         <p className="text-muted-foreground text-sm">
-          No speech model is installed yet. The book is created either way; install one from Models before voicing it.
+          {t.noModel}
         </p>
       )}
 
       <div className="bg-muted/40 ring-border rounded-md p-3 text-sm ring-1">
         <p>
-          <span className="font-medium">{summary.chapters}</span> sections,{" "}
-          <span className="font-medium">{summary.paragraphs.toLocaleString()}</span> paragraphs,{" "}
-          <span className="font-medium">{summary.characters.toLocaleString()}</span> characters to read: roughly{" "}
-          {minutes >= 60 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min` : `${minutes} min`} of audio.
+          {rich(
+            t.summary,
+            { b: bold },
+            {
+              sections: summary.chapters,
+              paragraphs: summary.paragraphs.toLocaleString(appIntl()),
+              characters: summary.characters.toLocaleString(appIntl()),
+              duration:
+                minutes >= 60
+                  ? fmt(t.durations.hours, { hours: Math.floor(minutes / 60), minutes: minutes % 60 })
+                  : fmt(t.durations.minutes, { minutes }),
+            },
+          )}
         </p>
-        <p className="text-muted-foreground mt-1 text-xs">Nothing is voiced yet. Each chapter opens in the editor, ready to generate.</p>
+        <p className="text-muted-foreground mt-1 text-xs">{t.nothingYet}</p>
       </div>
     </div>
   );

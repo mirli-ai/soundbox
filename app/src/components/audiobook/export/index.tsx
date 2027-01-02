@@ -41,8 +41,12 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { count, useText } from "@/i18n/app";
+import { audiobookText } from "@/i18n/en/app/audiobook";
+import { audiobookFilesText } from "@/i18n/en/app/audiobook-files";
+import { fmt } from "@/i18n/format";
 import { errorMessage } from "@/lib/api";
-import { CHAPTER_KIND_LABELS, type BookDetail } from "@/lib/audiobook-api";
+import type { BookDetail } from "@/lib/audiobook-api";
 import { abk, useBook } from "@/lib/audiobook-queries";
 import type {
   ChapterQc,
@@ -67,43 +71,16 @@ const ek = {
   exports: (bookId: string) => [...abk.book(bookId), "exports"] as const,
 };
 
-const FORMATS: { id: ExportFormat; label: string; hint: string }[] = [
-  { id: "mp3", label: "MP3", hint: "Constant bitrate. ACX, Spotify and most stores." },
-  { id: "m4b", label: "M4B", hint: "One file with chapter markers and cover. Apple Books and audiobook players." },
-  { id: "flac", label: "FLAC", hint: "Lossless, 16-bit." },
-  { id: "wav", label: "WAV", hint: "16-bit, 44.1 kHz. Needs no ffmpeg." },
-];
+/** Shown in capitals, which is how every language writes them. */
+const FORMATS: ExportFormat[] = ["mp3", "m4b", "flac", "wav"];
 
-const PRESETS: { id: MasteringPresetId; label: string; hint: string }[] = [
-  {
-    id: "acx",
-    label: "ACX / Audible",
-    hint: "Mono, 44.1 kHz, RMS about -20 dB, peaks under -3 dB, room tone at both ends.",
-  },
-  { id: "podcast", label: "Podcast", hint: "-16 LUFS, peaks under -1 dBTP." },
-  { id: "none", label: "None", hint: "The mix as it is." },
-];
+const PRESETS: MasteringPresetId[] = ["acx", "podcast", "none"];
 
 const NEEDS: Record<ExportFormat, keyof FfmpegInfo["encoders"] | null> = {
   wav: null,
   mp3: "mp3",
   flac: "flac",
   m4b: "aac",
-};
-
-/** What to do about a failed check. */
-const FIX_HINTS: Record<string, string> = {
-  audio: "Voice this chapter's paragraphs first.",
-  rms: "Use the ACX preset: it sets RMS to about -20 dB.",
-  loudness: "Use the podcast preset: it sets -16 LUFS.",
-  peak: "Use a mastering preset: its limiter holds the true peak under the limit.",
-  noise_floor: "Use the ACX preset, whose expander lowers pauses, or regenerate the noisy paragraphs.",
-  digital_silence: "Use the ACX preset: it lays quiet room tone under the pauses.",
-  room_tone_head: "Use the ACX preset, and set room tone at start to 0.5–1 s under Pacing.",
-  room_tone_tail: "Use the ACX preset, and set room tone at end to 1–5 s under Pacing.",
-  sample_rate: "Use the ACX or podcast preset: both write 44.1 kHz.",
-  max_length: "Split this chapter in two: ACX allows 120 minutes per file.",
-  channels: "Use the ACX preset, which writes every chapter in mono.",
 };
 
 function canEncode(format: ExportFormat, info: FfmpegInfo | undefined): boolean {
@@ -127,6 +104,7 @@ function useExports(bookId: string, enabled: boolean) {
 }
 
 export function ExportDialog({ bookId, open, onOpenChange }: ExportDialogProps) {
+  const t = useText(audiobookFilesText).export;
   const book = useBook(open ? bookId : null);
   const ffmpeg = useFfmpeg(open);
   const [tab, setTab] = useState("export");
@@ -135,30 +113,30 @@ export function ExportDialog({ bookId, open, onOpenChange }: ExportDialogProps) 
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[90vh] flex-col gap-3 sm:max-w-3xl">
         <DialogHeader>
-          <DialogTitle>Export audiobook</DialogTitle>
+          <DialogTitle>{t.title}</DialogTitle>
           <DialogDescription>
-            Master each chapter, check it against ACX, and write MP3, M4B, FLAC or WAV.
+            {t.about}
           </DialogDescription>
         </DialogHeader>
         {ffmpeg.data && !ffmpeg.data.available ? <FfmpegWarning info={ffmpeg.data} /> : null}
         {!book.data ? (
           <div className="text-muted-foreground flex items-center gap-2 py-10 text-sm">
-            <Loader2Icon className="size-4 animate-spin" aria-hidden="true" /> Loading book…
+            <Loader2Icon className="size-4 animate-spin" aria-hidden="true" /> {t.loadingBook}
           </div>
         ) : (
           <Tabs value={tab} onValueChange={setTab} className="min-h-0 flex-1">
             <TabsList>
               <TabsTrigger value="export">
-                <FileAudioIcon aria-hidden="true" /> Export
+                <FileAudioIcon aria-hidden="true" /> {t.tabs.export}
               </TabsTrigger>
               <TabsTrigger value="check">
-                <GaugeIcon aria-hidden="true" /> ACX check
+                <GaugeIcon aria-hidden="true" /> {t.tabs.check}
               </TabsTrigger>
               <TabsTrigger value="credits">
-                <MicIcon aria-hidden="true" /> Credits &amp; sample
+                <MicIcon aria-hidden="true" /> {t.tabs.credits}
               </TabsTrigger>
               <TabsTrigger value="history">
-                <HistoryIcon aria-hidden="true" /> History
+                <HistoryIcon aria-hidden="true" /> {t.tabs.history}
               </TabsTrigger>
             </TabsList>
             <div className="min-h-0 flex-1 overflow-y-auto pr-1">
@@ -183,6 +161,7 @@ export function ExportDialog({ bookId, open, onOpenChange }: ExportDialogProps) 
 }
 
 function FfmpegWarning({ info }: { info: FfmpegInfo }) {
+  const t = useText(audiobookFilesText).export;
   const qc = useQueryClient();
   const recheck = useMutation({
     mutationFn: () => exportApi.ffmpeg(true),
@@ -192,14 +171,14 @@ function FfmpegWarning({ info }: { info: FfmpegInfo }) {
     <div role="alert" className="border-warn/40 bg-warn/10 flex items-start gap-2 rounded-md border p-3 text-sm">
       <TriangleAlertIcon className="text-warn mt-0.5 size-4 shrink-0" aria-hidden="true" />
       <div className="flex-1 space-y-1">
-        <p className="font-medium">ffmpeg is not installed</p>
+        <p className="font-medium">{t.ffmpegMissing}</p>
         <p className="text-muted-foreground">
-          {info.message ?? "MP3, FLAC and M4B need ffmpeg. WAV export works without it."}
+          {info.message ?? t.ffmpegHint}
         </p>
       </div>
       <Button size="sm" variant="outline" onClick={() => recheck.mutate()} disabled={recheck.isPending}>
         {recheck.isPending ? <Loader2Icon className="animate-spin" aria-hidden="true" /> : null}
-        Check again
+        {t.checkAgain}
       </Button>
     </div>
   );
@@ -216,6 +195,8 @@ function ExportTab({
   ffmpeg: FfmpegInfo | undefined;
   onStarted: () => void;
 }) {
+  const t = useText(audiobookFilesText).export;
+  const kinds = useText(audiobookText).kinds;
   const qc = useQueryClient();
   const [picked, setFormat] = useState<ExportFormat>("mp3");
   // Fall back to WAV when ffmpeg turns out to be missing.
@@ -235,10 +216,10 @@ function ExportTab({
     mutationFn: (req: ExportRequest) => exportApi.startExport(book.id, req),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ek.exports(book.id) });
-      toast.success("Export started");
+      toast.success(t.started);
       onStarted();
     },
-    onError: (err) => toast.error("Export failed to start", { description: errorMessage(err) }),
+    onError: (err) => toast.error(t.startFailed, { description: errorMessage(err) }),
   });
 
   const chosen = book.chapters.filter((c) => selected.has(c.id));
@@ -250,8 +231,8 @@ function ExportTab({
   const hasBeds = bedsInfo.data?.has_beds ?? true;
   const unvoiced = chosen.filter((c) => c.stats.voiced === 0);
   const duration = chosen.reduce((s, c) => s + c.stats.duration_s, 0);
-  const formatHint = FORMATS.find((f) => f.id === format)?.hint;
-  const presetHint = PRESETS.find((p) => p.id === mastering)?.hint;
+  const formatHint = t.formatHints[format];
+  const presetHint = t.presets[mastering]?.hint;
 
   const submit = () =>
     start.mutate({
@@ -270,16 +251,15 @@ function ExportTab({
       <div className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label htmlFor="export-format">Format</Label>
+            <Label htmlFor="export-format">{t.format}</Label>
             <Select value={format} onValueChange={(v) => setFormat(v as ExportFormat)}>
               <SelectTrigger id="export-format" className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 {FORMATS.map((f) => (
-                  <SelectItem key={f.id} value={f.id} disabled={!canEncode(f.id, ffmpeg)}>
-                    {f.label}
-                    {!canEncode(f.id, ffmpeg) ? " (needs ffmpeg)" : ""}
+                  <SelectItem key={f} value={f} disabled={!canEncode(f, ffmpeg)}>
+                    {canEncode(f, ffmpeg) ? f.toUpperCase() : fmt(t.needsFfmpeg, { format: f.toUpperCase() })}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -287,15 +267,15 @@ function ExportTab({
             <p className="text-muted-foreground text-xs">{formatHint}</p>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="export-preset">Mastering</Label>
+            <Label htmlFor="export-preset">{t.mastering}</Label>
             <Select value={mastering} onValueChange={(v) => setMastering(v as MasteringPresetId)}>
               <SelectTrigger id="export-preset" className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 {PRESETS.map((p) => (
-                  <SelectItem key={p.id} value={p.id}>
-                    {p.label}
+                  <SelectItem key={p} value={p}>
+                    {t.presets[p].label}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -303,7 +283,7 @@ function ExportTab({
             <p className="text-muted-foreground text-xs">{presetHint}</p>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="export-layout">Files</Label>
+            <Label htmlFor="export-layout">{t.files}</Label>
             <Select
               value={single ? "single" : "files"}
               onValueChange={(v) => setLayout(v as "files" | "single")}
@@ -313,21 +293,21 @@ function ExportTab({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="files">One file per chapter (zip)</SelectItem>
-                <SelectItem value="single">One file for the book</SelectItem>
+                <SelectItem value="files">{t.filePerChapter}</SelectItem>
+                <SelectItem value="single">{t.fileForBook}</SelectItem>
               </SelectContent>
             </Select>
             <p className="text-muted-foreground text-xs">
               {format === "m4b"
-                ? "M4B is always one file, with a marker per chapter."
+                ? t.m4bHint
                 : single
-                  ? "Chapters joined in order."
-                  : "Named the ACX way: 01_Chapter One.mp3."}
+                  ? t.singleHint
+                  : t.filesHint}
             </p>
           </div>
           {format === "mp3" ? (
             <div className="space-y-1.5">
-              <Label htmlFor="export-bitrate">Bitrate</Label>
+              <Label htmlFor="export-bitrate">{t.bitrate}</Label>
               <Select value={String(bitrate)} onValueChange={(v) => setBitrate(Number(v))}>
                 <SelectTrigger id="export-bitrate" className="w-full">
                   <SelectValue />
@@ -340,20 +320,20 @@ function ExportTab({
                   ))}
                 </SelectContent>
               </Select>
-              {bitrate < 192 ? <p className="text-warn text-xs">ACX needs 192 kbps or more.</p> : null}
+              {bitrate < 192 ? <p className="text-warn text-xs">{t.bitrateLow}</p> : null}
             </div>
           ) : null}
         </div>
 
         <div className="space-y-2">
           <Toggle id="export-cover" checked={cover} onChange={setCover} disabled={format === "wav"}>
-            Embed the cover {format === "wav" ? "(not in WAV)" : null}
+            {format === "wav" ? t.coverNotInWav : t.cover}
           </Toggle>
           <Toggle id="export-transcripts" checked={transcripts} onChange={setTranscripts}>
-            Captions (SRT, VTT) and read-along JSON
+            {t.transcripts}
           </Toggle>
           <Toggle id="export-beds" checked={beds} onChange={setBeds} disabled={!hasBeds}>
-            Include music &amp; effects {!hasBeds ? "(none in these chapters)" : null}
+            {hasBeds ? t.beds : t.bedsNone}
           </Toggle>
           {beds && bedsInfo.data?.warnings.length ? (
             <ul className="text-warn space-y-0.5 text-xs">
@@ -367,17 +347,17 @@ function ExportTab({
 
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <Label>Chapters</Label>
+          <Label>{t.chapters}</Label>
           <div className="flex gap-1">
             <Button
               size="xs"
               variant="ghost"
               onClick={() => setSelected(new Set(book.chapters.filter((c) => c.included).map((c) => c.id)))}
             >
-              Included
+              {t.included}
             </Button>
             <Button size="xs" variant="ghost" onClick={() => setSelected(new Set(book.chapters.map((c) => c.id)))}>
-              All
+              {t.all}
             </Button>
           </div>
         </div>
@@ -398,20 +378,19 @@ function ExportTab({
                 />
                 <span className="min-w-0 flex-1 truncate">{c.title}</span>
                 {c.kind !== "chapter" ? (
-                  <span className="text-muted-foreground shrink-0 text-xs">{CHAPTER_KIND_LABELS[c.kind]}</span>
+                  <span className="text-muted-foreground shrink-0 text-xs">{kinds[c.kind]}</span>
                 ) : null}
-                {c.stats.voiced === 0 ? <span className="text-warn shrink-0 text-xs">silent</span> : null}
+                {c.stats.voiced === 0 ? <span className="text-warn shrink-0 text-xs">{t.silent}</span> : null}
               </label>
             </li>
           ))}
         </ul>
         <p className="text-muted-foreground text-xs">
-          {chosen.length} chapter{chosen.length === 1 ? "" : "s"} · {formatDuration(duration)} voiced
+          {count(t.chosen, chosen.length, { duration: formatDuration(duration) })}
         </p>
         {unvoiced.length ? (
           <p className="text-warn text-xs">
-            {unvoiced.length} chosen chapter{unvoiced.length === 1 ? " has" : "s have"} no audio yet; the export
-            will stop there.
+            {count(t.unvoiced, unvoiced.length)}
           </p>
         ) : null}
         <Button
@@ -420,7 +399,7 @@ function ExportTab({
           disabled={start.isPending || chosen.length === 0 || !canEncode(format, ffmpeg)}
         >
           {start.isPending ? <Loader2Icon className="animate-spin" aria-hidden="true" /> : <DownloadIcon aria-hidden="true" />}
-          Export {FORMATS.find((f) => f.id === format)?.label}
+          {fmt(t.exportFormat, { format: format.toUpperCase() })}
         </Button>
       </div>
     </div>
@@ -455,10 +434,11 @@ function Toggle({
 const fmtDb = (v: number) => (v <= -120 ? "−∞" : v.toFixed(1));
 
 function CheckTab({ book }: { book: BookDetail }) {
+  const t = useText(audiobookFilesText).export;
   const [mastering, setMastering] = useState<MasteringPresetId>(book.settings.mastering);
   const analyze = useMutation({
     mutationFn: () => exportApi.analyze(book.id, { mastering }),
-    onError: (err) => toast.error("Check failed", { description: errorMessage(err) }),
+    onError: (err) => toast.error(t.checkFailed, { description: errorMessage(err) }),
   });
   const titles = useMemo(() => new Map(book.chapters.map((c) => [c.id, c.title])), [book.chapters]);
   const rows = analyze.data;
@@ -468,15 +448,15 @@ function CheckTab({ book }: { book: BookDetail }) {
     <div className="space-y-3 pt-2">
       <div className="flex flex-wrap items-end gap-2">
         <div className="space-y-1.5">
-          <Label htmlFor="check-preset">Check after mastering with</Label>
+          <Label htmlFor="check-preset">{t.checkWith}</Label>
           <Select value={mastering} onValueChange={(v) => setMastering(v as MasteringPresetId)}>
             <SelectTrigger id="check-preset" className="w-48">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               {PRESETS.map((p) => (
-                <SelectItem key={p.id} value={p.id}>
-                  {p.label}
+                <SelectItem key={p} value={p}>
+                  {t.presets[p].label}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -484,31 +464,30 @@ function CheckTab({ book }: { book: BookDetail }) {
         </div>
         <Button onClick={() => analyze.mutate()} disabled={analyze.isPending}>
           {analyze.isPending ? <Loader2Icon className="animate-spin" aria-hidden="true" /> : <GaugeIcon aria-hidden="true" />}
-          Run check
+          {t.runCheck}
         </Button>
         {rows ? (
           <p className={cn("ml-auto text-sm", passed === rows.length ? "text-ok" : "text-warn")}>
-            {passed} of {rows.length} chapters pass
+            {count(t.passed, rows.length, { passed })}
           </p>
         ) : null}
       </div>
       <p className="text-muted-foreground text-xs">
-        ACX: RMS −23 to −18 dB, peak at most −3 dB, noise floor at most −60 dB, 0.5–1 s room tone at the start and
-        1–5 s at the end, 44.1 kHz, up to 120 minutes per file, all mono or all stereo.
+        {t.acxRules}
       </p>
       {rows ? (
         <div className="border-border overflow-x-auto rounded-md border">
           <table className="w-full text-sm">
             <thead className="bg-muted/50 text-muted-foreground text-left text-xs">
               <tr>
-                <th className="px-2 py-1.5 font-medium">Chapter</th>
+                <th className="px-2 py-1.5 font-medium">{t.columns.chapter}</th>
                 <th className="px-2 py-1.5 text-right font-medium">RMS</th>
-                <th className="px-2 py-1.5 text-right font-medium">Peak</th>
-                <th className="px-2 py-1.5 text-right font-medium">Floor</th>
-                <th className="px-2 py-1.5 text-right font-medium">Head</th>
-                <th className="px-2 py-1.5 text-right font-medium">Tail</th>
-                <th className="px-2 py-1.5 text-right font-medium">Length</th>
-                <th className="px-2 py-1.5 font-medium">Result</th>
+                <th className="px-2 py-1.5 text-right font-medium">{t.columns.peak}</th>
+                <th className="px-2 py-1.5 text-right font-medium">{t.columns.floor}</th>
+                <th className="px-2 py-1.5 text-right font-medium">{t.columns.head}</th>
+                <th className="px-2 py-1.5 text-right font-medium">{t.columns.tail}</th>
+                <th className="px-2 py-1.5 text-right font-medium">{t.columns.length}</th>
+                <th className="px-2 py-1.5 font-medium">{t.columns.result}</th>
               </tr>
             </thead>
             <tbody>
@@ -524,6 +503,7 @@ function CheckTab({ book }: { book: BookDetail }) {
 }
 
 function QcRow({ qc, title }: { qc: ChapterQc; title: string }) {
+  const t = useText(audiobookFilesText).export;
   const failed = qc.checks.filter((c) => !c.pass);
   const ok = failed.length === 0;
   const byId = new Map(qc.checks.map((c) => [c.id, c]));
@@ -546,7 +526,7 @@ function QcRow({ qc, title }: { qc: ChapterQc; title: string }) {
         <td className="max-w-48 truncate px-2 py-1.5">{title}</td>
         {noAudio ? (
           <td colSpan={6} className="text-muted-foreground px-2 py-1.5 text-xs">
-            no audio
+            {t.noAudio}
           </td>
         ) : (
           <>
@@ -561,11 +541,11 @@ function QcRow({ qc, title }: { qc: ChapterQc; title: string }) {
         <td className="px-2 py-1.5">
           {ok ? (
             <span className="text-ok inline-flex items-center gap-1 text-xs font-medium">
-              <CheckIcon className="size-3.5" aria-hidden="true" /> Pass
+              <CheckIcon className="size-3.5" aria-hidden="true" /> {t.pass}
             </span>
           ) : (
             <span className="text-danger inline-flex items-center gap-1 text-xs font-medium">
-              <XIcon className="size-3.5" aria-hidden="true" /> {failed.length} to fix
+              <XIcon className="size-3.5" aria-hidden="true" /> {count(t.toFix, failed.length)}
             </span>
           )}
         </td>
@@ -586,12 +566,13 @@ function QcRow({ qc, title }: { qc: ChapterQc; title: string }) {
 }
 
 function FixHint({ check }: { check: QcCheck }) {
+  const fixes: Record<string, string> = useText(audiobookFilesText).export.fixes;
   return (
     <li className="flex gap-1.5">
       <XIcon className="text-danger mt-0.5 size-3 shrink-0" aria-hidden="true" />
       <span>
         {check.message}
-        {FIX_HINTS[check.id] ? <span className="text-muted-foreground"> {FIX_HINTS[check.id]}</span> : null}
+        {fixes[check.id] ? <span className="text-muted-foreground"> {fixes[check.id]}</span> : null}
       </span>
     </li>
   );
@@ -608,6 +589,7 @@ function CreditsTab({
   ffmpeg: FfmpegInfo | undefined;
   onSample: () => void;
 }) {
+  const t = useText(audiobookFilesText).export;
   const qc = useQueryClient();
   const hasOpening = book.chapters.some((c) => c.kind === "opening_credits");
   const hasClosing = book.chapters.some((c) => c.kind === "closing_credits");
@@ -621,21 +603,19 @@ function CreditsTab({
       void qc.invalidateQueries({ queryKey: abk.book(book.id) });
       if (r.sample) {
         void qc.invalidateQueries({ queryKey: ek.exports(book.id) });
-        toast.success("Sample started");
+        toast.success(t.sampleStarted);
         onSample();
-      } else toast.success("Credits added", { description: "Voice them like any chapter, then export." });
+      } else toast.success(t.creditsAdded, { description: t.creditsAddedHint });
     },
-    onError: (err) => toast.error("Couldn't make that", { description: errorMessage(err) }),
+    onError: (err) => toast.error(t.creditsFailed, { description: errorMessage(err) }),
   });
 
   return (
     <div className="space-y-5 pt-2">
       <section className="space-y-2">
-        <h3 className="text-sm font-medium">Opening and closing credits</h3>
+        <h3 className="text-sm font-medium">{t.creditsTitle}</h3>
         <p className="text-muted-foreground text-xs">
-          ACX wants the title, subtitle, author and narrator in their own first file, and “The End” in a last one.
-          These are added as chapters you voice like any other. The narrator is credited as a digital voice
-          {book.narrator ? ` (“${book.narrator}, a digital voice”)` : ""}.
+          {book.narrator ? fmt(t.creditsAboutNamed, { name: book.narrator }) : t.creditsAbout}
         </p>
         <div className="flex flex-wrap gap-2">
           <Button
@@ -643,29 +623,27 @@ function CreditsTab({
             disabled={credits.isPending}
             onClick={() => credits.mutate({ opening: true, closing: true, replace: hasOpening || hasClosing })}
           >
-            {hasOpening || hasClosing ? "Rewrite credits" : "Add opening and closing credits"}
+            {hasOpening || hasClosing ? t.rewriteCredits : t.addCredits}
           </Button>
           {hasOpening || hasClosing ? (
             <p className="text-muted-foreground self-center text-xs">
-              {[hasOpening && "Opening", hasClosing && "closing"].filter(Boolean).join(" and ")} credits are in the
-              book.
+              {hasOpening && hasClosing ? t.creditsIn.both : hasOpening ? t.creditsIn.opening : t.creditsIn.closing}
             </p>
           ) : null}
         </div>
       </section>
 
       <section className="space-y-2">
-        <h3 className="text-sm font-medium">Retail sample</h3>
+        <h3 className="text-sm font-medium">{t.sampleTitle}</h3>
         <p className="text-muted-foreground text-xs">
-          A 1–5 minute excerpt for store pages: it starts with the narration, ends on a paragraph, and leaves out
-          credits and music. Mastered for ACX.
+          {t.sampleAbout}
         </p>
         {narrated.length === 0 ? (
-          <p className="text-warn text-xs">Voice a chapter first.</p>
+          <p className="text-warn text-xs">{t.voiceFirst}</p>
         ) : (
           <div className="flex flex-wrap items-end gap-2">
             <div className="space-y-1.5">
-              <Label htmlFor="sample-chapter">From</Label>
+              <Label htmlFor="sample-chapter">{t.from}</Label>
               <Select value={sampleChapter} onValueChange={setSampleChapter}>
                 <SelectTrigger id="sample-chapter" className="w-56">
                   <SelectValue />
@@ -680,7 +658,7 @@ function CreditsTab({
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="sample-length">Length</Label>
+              <Label htmlFor="sample-length">{t.length}</Label>
               <Select value={String(sampleLength)} onValueChange={(v) => setSampleLength(Number(v))}>
                 <SelectTrigger id="sample-length" className="w-32">
                   <SelectValue />
@@ -688,7 +666,7 @@ function CreditsTab({
                 <SelectContent>
                   {[60, 120, 180, 240, 290].map((s) => (
                     <SelectItem key={s} value={String(s)}>
-                      up to {formatDuration(s)}
+                      {fmt(t.upTo, { duration: formatDuration(s) })}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -706,7 +684,7 @@ function CreditsTab({
                 })
               }
             >
-              Make sample
+              {t.makeSample}
             </Button>
           </div>
         )}
@@ -718,23 +696,24 @@ function CreditsTab({
 /* --------------------------------------------------------------- history */
 
 function HistoryTab({ book }: { book: BookDetail }) {
+  const t = useText(audiobookFilesText).export;
   const qc = useQueryClient();
   const list = useExports(book.id, true);
   const remove = useMutation({
     mutationFn: (id: string) => exportApi.deleteExport(book.id, id),
     onSuccess: () => qc.invalidateQueries({ queryKey: ek.exports(book.id) }),
-    onError: (err) => toast.error("Couldn't delete", { description: errorMessage(err) }),
+    onError: (err) => toast.error(t.deleteFailed, { description: errorMessage(err) }),
   });
 
   if (list.isLoading) {
     return (
       <div className="text-muted-foreground flex items-center gap-2 py-6 text-sm">
-        <Loader2Icon className="size-4 animate-spin" aria-hidden="true" /> Loading…
+        <Loader2Icon className="size-4 animate-spin" aria-hidden="true" /> {t.loading}
       </div>
     );
   }
   if (!list.data?.length) {
-    return <p className="text-muted-foreground py-6 text-sm">Nothing exported yet.</p>;
+    return <p className="text-muted-foreground py-6 text-sm">{t.nothingYet}</p>;
   }
   return (
     <ul className="space-y-2 pt-2">
@@ -746,19 +725,20 @@ function HistoryTab({ book }: { book: BookDetail }) {
 }
 
 function HistoryRow({ record: e, onDelete }: { record: BookExportRecord; onDelete: () => void }) {
+  const t = useText(audiobookFilesText).export;
   const url = e.status === "done" ? exportApi.downloadUrl(e.book_id, e.id) : null;
   const running = e.status === "queued" || e.status === "running";
   const failedChecks = e.qc.filter((q) => q.checks.some((c) => !c.pass)).length;
-  const preset = PRESETS.find((p) => p.id === e.request.mastering)?.label ?? e.request.mastering;
+  const preset = t.presets[e.request.mastering]?.label ?? e.request.mastering;
   return (
     <li className="border-border space-y-1.5 rounded-md border p-3">
       <div className="flex items-center gap-2">
         <span className="text-sm font-medium">
-          {e.kind === "sample" ? "Retail sample" : `${e.request.format.toUpperCase()}`}
+          {e.kind === "sample" ? t.sampleTitle : `${e.request.format.toUpperCase()}`}
           {e.kind === "book" ? (
             <span className="text-muted-foreground font-normal">
               {" "}
-              · {e.request.layout === "single" ? "one file" : "per chapter"} · {preset}
+              · {e.request.layout === "single" ? t.oneFile : t.perChapter} · {preset}
               {e.request.bitrate_kbps ? ` · ${e.request.bitrate_kbps} kbps` : ""}
             </span>
           ) : null}
@@ -768,10 +748,10 @@ function HistoryRow({ record: e, onDelete }: { record: BookExportRecord; onDelet
       {running ? (
         <div className="space-y-1">
           <Progress value={Math.round(e.progress * 100)} />
-          <p className="text-muted-foreground text-xs">{e.message ?? "Queued"}</p>
+          <p className="text-muted-foreground text-xs">{e.message ?? t.queued}</p>
         </div>
       ) : e.status === "failed" ? (
-        <p className="text-danger text-xs">{e.error ?? "Failed."}</p>
+        <p className="text-danger text-xs">{e.error ?? t.failed}</p>
       ) : (
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-muted-foreground truncate text-xs">
@@ -780,22 +760,22 @@ function HistoryRow({ record: e, onDelete }: { record: BookExportRecord; onDelet
           </span>
           {e.qc.length ? (
             <span className={cn("text-xs", failedChecks ? "text-warn" : "text-ok")}>
-              {failedChecks ? `${failedChecks} chapter${failedChecks === 1 ? "" : "s"} outside ACX` : "Passes ACX check"}
+              {failedChecks ? count(t.outsideAcx, failedChecks) : t.passesAcx}
             </span>
           ) : null}
           <div className="ml-auto flex gap-1">
             {url ? (
               <Button size="sm" variant="outline" asChild>
                 <a href={url} download={e.filename ?? undefined}>
-                  <DownloadIcon aria-hidden="true" /> Download
+                  <DownloadIcon aria-hidden="true" /> {t.download}
                 </a>
               </Button>
             ) : (
-              <Button size="sm" variant="outline" disabled title="Downloads are off in the preview.">
-                <DownloadIcon aria-hidden="true" /> Download
+              <Button size="sm" variant="outline" disabled title={t.downloadsOff}>
+                <DownloadIcon aria-hidden="true" /> {t.download}
               </Button>
             )}
-            <Button size="icon-sm" variant="ghost" onClick={onDelete} aria-label="Delete export">
+            <Button size="icon-sm" variant="ghost" onClick={onDelete} aria-label={t.deleteExport}>
               <Trash2Icon aria-hidden="true" />
             </Button>
           </div>

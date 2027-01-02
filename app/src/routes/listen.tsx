@@ -10,6 +10,9 @@ import { useMemo, useState } from "react";
 import { HeadphonesIcon, SearchIcon, XIcon } from "@/lib/icons";
 import { Link } from "react-router-dom";
 
+import { count, useText } from "@/i18n/app";
+import { listenText } from "@/i18n/en/app/listen";
+import { fmt } from "@/i18n/format";
 import { CoverRow } from "@/components/cover-row";
 import { FilterChip } from "@/components/filter-chip";
 import { languageName } from "@/lib/format";
@@ -25,10 +28,10 @@ import { useShelf } from "@/lib/listen-queries";
 const ANY = "__any";
 
 const LENGTHS = [
-  { id: "short", label: "Under 1 hour", test: (s: number) => s < 3600 },
-  { id: "medium", label: "1–5 hours", test: (s: number) => s >= 3600 && s < 5 * 3600 },
-  { id: "long", label: "5–10 hours", test: (s: number) => s >= 5 * 3600 && s < 10 * 3600 },
-  { id: "epic", label: "Over 10 hours", test: (s: number) => s >= 10 * 3600 },
+  { id: "short", test: (s: number) => s < 3600 },
+  { id: "medium", test: (s: number) => s >= 3600 && s < 5 * 3600 },
+  { id: "long", test: (s: number) => s >= 5 * 3600 && s < 10 * 3600 },
+  { id: "epic", test: (s: number) => s >= 10 * 3600 },
 ] as const;
 
 function Shelf({ title, books, action }: { title: string; books: ShelfBook[]; action?: React.ReactNode }) {
@@ -43,6 +46,7 @@ function Shelf({ title, books, action }: { title: string; books: ShelfBook[]; ac
 }
 
 export function ListenPage() {
+  const t = useText(listenText);
   const shelf = useShelf();
   const [search, setSearch] = useState("");
   const [genre, setGenre] = useState(ANY);
@@ -126,55 +130,55 @@ export function ListenPage() {
     <div className="space-y-6">
       <ListenTabs />
       <div className="flex flex-wrap items-center gap-3">
-        <h1 data-tour="ln-header" className="font-heading mr-auto text-2xl font-semibold tracking-tight">Listen</h1>
+        <h1 data-tour="ln-header" className="font-heading mr-auto text-2xl font-semibold tracking-tight">{t.shelf.title}</h1>
         <div className="relative w-full sm:w-64">
           <SearchIcon className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
           <Input
             className="pl-8"
             value={search}
-            placeholder="Search title, author, series…"
-            aria-label="Search books"
+            placeholder={t.shelf.searchPlaceholder}
+            aria-label={t.shelf.searchLabel}
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
       </div>
 
       {all.length > 0 && (
-        <div data-tour="ln-filters" className="flex flex-wrap items-center gap-2" role="group" aria-label="Filters">
+        <div data-tour="ln-filters" className="flex flex-wrap items-center gap-2" role="group" aria-label={t.filters.label}>
           <FilterChip
-            label="Genre"
+            label={t.filters.genre}
             value={genre}
             onChange={setGenre}
-            options={[{ value: ANY, label: "All genres" }, ...facets.genres.map(([g, n]) => ({ value: g, label: `${g} (${n})` }))]}
+            options={[{ value: ANY, label: t.filters.allGenres }, ...facets.genres.map(([g, n]) => ({ value: g, label: `${g} (${n})` }))]}
           />
           {facets.tags.length > 0 && (
             <FilterChip
-              label="Tag"
+              label={t.filters.tag}
               value={tag}
               onChange={setTag}
               width="w-32"
-              options={[{ value: ANY, label: "Any tag" }, ...facets.tags.map((t) => ({ value: t, label: t }))]}
+              options={[{ value: ANY, label: t.filters.anyTag }, ...facets.tags.map((tag) => ({ value: tag, label: tag }))]}
             />
           )}
           {facets.languages.length > 1 && (
             <FilterChip
-              label="Language"
+              label={t.filters.language}
               value={language}
               onChange={setLanguage}
               width="w-36"
-              options={[{ value: ANY, label: "All languages" }, ...facets.languages.map((l) => ({ value: l, label: languageName(l) }))]}
+              options={[{ value: ANY, label: t.filters.allLanguages }, ...facets.languages.map((l) => ({ value: l, label: languageName(l) }))]}
             />
           )}
           <FilterChip
-            label="Length"
+            label={t.filters.length}
             value={length}
             onChange={setLength}
             width="w-36"
-            options={[{ value: ANY, label: "Any length" }, ...LENGTHS.map((l) => ({ value: l.id as string, label: l.label }))]}
+            options={[{ value: ANY, label: t.filters.anyLength }, ...LENGTHS.map((l) => ({ value: l.id as string, label: t.shelf.lengths[l.id] }))]}
           />
           {filtering && (
             <Button variant="ghost" size="sm" onClick={clear}>
-              <XIcon /> Clear
+              <XIcon /> {t.filters.clear}
             </Button>
           )}
         </div>
@@ -187,28 +191,28 @@ export function ListenPage() {
           ))}
         </div>
       ) : shelf.isError ? (
-        <EmptyState tone="error" title="Could not load the shelf">
+        <EmptyState tone="error" title={t.shelf.loadFailed}>
           {shelf.error.message}
         </EmptyState>
       ) : all.length === 0 ? (
         <EmptyState
           icon={HeadphonesIcon}
-          title="Nothing to listen to yet"
+          title={t.shelf.empty}
           action={
             <Button asChild>
-              <Link to="/audiobooks">Open Audiobooks</Link>
+              <Link to="/audiobooks">{t.shelf.openAudiobooks}</Link>
             </Button>
           }
         >
-          Books you make in Audiobooks appear here once a chapter is voiced.
+          {t.shelf.emptyHint}
         </EmptyState>
       ) : filtering ? (
         matches.length === 0 ? (
-          <EmptyState title="No matches">Nothing on the shelf matches those filters.</EmptyState>
+          <EmptyState title={t.filters.noMatches}>{t.shelf.noMatches}</EmptyState>
         ) : (
           <section className="space-y-3">
             <h2 className="text-muted-foreground text-sm">
-              {matches.length} {matches.length === 1 ? "book" : "books"}
+              {count(t.shelf.books, matches.length)}
             </h2>
             <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
               {matches.map((b) => (
@@ -219,10 +223,10 @@ export function ListenPage() {
         )
       ) : (
         <div className="space-y-8" data-tour="ln-shelves">
-          <Shelf title="Continue listening" books={continuing} />
-          <Shelf title="Recently finished" books={finished} />
+          <Shelf title={t.shelf.continuing} books={continuing} />
+          <Shelf title={t.shelf.finished} books={finished} />
           {/* Every book, newest first, so one with no genre, series or progress still shows. */}
-          <Shelf title="All books" books={[...all].sort((a, b) => b.updated_at.localeCompare(a.updated_at))} />
+          <Shelf title={t.shelf.all} books={[...all].sort((a, b) => b.updated_at.localeCompare(a.updated_at))} />
           {facets.genres.map(([g]) => (
             <Shelf
               key={g}
@@ -230,13 +234,13 @@ export function ListenPage() {
               books={all.filter((b) => b.genres.includes(g))}
               action={
                 <Button variant="ghost" size="xs" onClick={() => setGenre(g)}>
-                  See all
+                  {t.shelf.seeAll}
                 </Button>
               }
             />
           ))}
           {series.map(([name, books]) => (
-            <Shelf key={name} title={`Series: ${name}`} books={books} />
+            <Shelf key={name} title={fmt(t.shelf.series, { name })} books={books} />
           ))}
         </div>
       )}

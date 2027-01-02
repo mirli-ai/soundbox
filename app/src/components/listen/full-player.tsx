@@ -15,6 +15,9 @@ import { useEffect, useState } from "react";
 import { ChevronDownIcon, ListIcon, XIcon } from "@/lib/icons";
 import { Link } from "react-router-dom";
 
+import { count, useText } from "@/i18n/app";
+import { listenText } from "@/i18n/en/app/listen";
+import { fmt } from "@/i18n/format";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -29,6 +32,7 @@ import { AddBookmarkButton, Scrubber, SleepTimer, SpeedControl, Transport } from
 import { ReadAlong } from "./read-along";
 
 function ChaptersAndMarks({ onDone }: { onDone: () => void }) {
+  const t = useText(listenText).player;
   const manifest = useListenPlayer((s) => s.manifest)!;
   const chapterIndex = useListenPlayer((s) => s.chapterIndex);
   const setChapter = useListenPlayer((s) => s.setChapter);
@@ -36,8 +40,8 @@ function ChaptersAndMarks({ onDone }: { onDone: () => void }) {
   return (
     <Tabs defaultValue="chapters" className="min-h-0 flex-1">
       <TabsList className="mx-4">
-        <TabsTrigger value="chapters">Chapters</TabsTrigger>
-        <TabsTrigger value="bookmarks">Bookmarks ({manifest.bookmarks.length})</TabsTrigger>
+        <TabsTrigger value="chapters">{t.chapters}</TabsTrigger>
+        <TabsTrigger value="bookmarks">{fmt(t.bookmarks, { count: manifest.bookmarks.length })}</TabsTrigger>
       </TabsList>
       <TabsContent value="chapters" className="min-h-0 overflow-y-auto px-2 pb-4">
         <ol>
@@ -78,6 +82,7 @@ function ChaptersAndMarks({ onDone }: { onDone: () => void }) {
 }
 
 export function FullPlayer() {
+  const t = useText(listenText).player;
   const manifest = useListenPlayer((s) => s.manifest);
   const expanded = useListenPlayer((s) => s.expanded);
   const chapterIndex = useListenPlayer((s) => s.chapterIndex);
@@ -127,14 +132,14 @@ export function FullPlayer() {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={`Now playing: ${manifest.book.title}`}
+      aria-label={fmt(t.nowPlaying, { title: manifest.book.title })}
       className="bg-background text-foreground fixed inset-0 z-50 flex flex-col"
     >
       <header className="flex items-center gap-2 border-b px-3 py-2">
         <Button
           variant="ghost"
           size="icon"
-          aria-label={standalone ? "Close player" : "Collapse player"}
+          aria-label={standalone ? t.close : t.collapse}
           onClick={() => (standalone ? close() : setExpanded(false))}
         >
           <ChevronDownIcon />
@@ -142,16 +147,15 @@ export function FullPlayer() {
         <div className="min-w-0 flex-1 text-center">
           <p className="truncate text-sm font-medium">{manifest.book.title}</p>
           <p className="text-muted-foreground truncate text-xs">
-            {previewEnd !== null ? "Preview · " : ""}
-            {chapter?.title}
+            {previewEnd !== null ? fmt(t.preview, { chapter: chapter?.title ?? "" }) : chapter?.title}
           </p>
         </div>
         {!standalone && (
-          <Button variant="ghost" size="icon" aria-label="Chapters and bookmarks" onClick={() => setDrawer(true)}>
+          <Button variant="ghost" size="icon" aria-label={t.chaptersAndBookmarks} onClick={() => setDrawer(true)}>
             <ListIcon />
           </Button>
         )}
-        <Button variant="ghost" size="icon" aria-label="Stop and close" onClick={close}>
+        <Button variant="ghost" size="icon" aria-label={t.stop} onClick={close}>
           <XIcon />
         </Button>
       </header>
@@ -189,7 +193,7 @@ export function FullPlayer() {
         <SheetContent side="right" className="flex flex-col gap-3 p-0">
           <SheetHeader>
             <SheetTitle>{manifest.book.title}</SheetTitle>
-            <SheetDescription>{manifest.chapters.length} chapters</SheetDescription>
+            <SheetDescription>{count(t.chapterCount, manifest.chapters.length)}</SheetDescription>
           </SheetHeader>
           <ChaptersAndMarks onDone={() => setDrawer(false)} />
         </SheetContent>

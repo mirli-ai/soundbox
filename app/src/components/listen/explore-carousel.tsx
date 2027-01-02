@@ -9,6 +9,9 @@ import { useState } from "react";
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, Loader2Icon, PlayIcon, PlusIcon } from "@/lib/icons";
 import { Link } from "react-router-dom";
 
+import { useText } from "@/i18n/app";
+import { listenText } from "@/i18n/en/app/listen";
+import { fmt } from "@/i18n/format";
 import { Button } from "@/components/ui/button";
 import { listenApi } from "@/lib/listen-api";
 import type { ExploreItem } from "@/lib/listen-explore";
@@ -30,6 +33,7 @@ export function ExploreCarousel({
   onPickClassic: (it: ExploreItem) => void;
   adder?: { add: (it: ExploreItem) => void; stateOf: (it: ExploreItem) => AddState | null };
 }) {
+  const t = useText(listenText);
   const [index, setIndex] = useState(Math.min(1, items.length - 1));
   const open = useListenPlayer((s) => s.open);
   if (items.length === 0) return null;
@@ -39,8 +43,8 @@ export function ExploreCarousel({
 
   return (
     <section
-      aria-roledescription="carousel"
-      aria-label="Featured"
+      aria-roledescription={t.carousel.role}
+      aria-label={t.carousel.label}
       tabIndex={0}
       onKeyDown={(e) => {
         if (e.key === "ArrowLeft") move(-1);
@@ -68,7 +72,7 @@ export function ExploreCarousel({
           );
           if (centre && it.book) {
             return (
-              <Link key={it.key} to={`/listen/${it.book.id}`} aria-label={`Open ${it.title}`} className={cls} style={style}>
+              <Link key={it.key} to={`/listen/${it.book.id}`} aria-label={fmt(t.carousel.open, { title: it.title })} className={cls} style={style}>
                 {cover}
               </Link>
             );
@@ -78,7 +82,7 @@ export function ExploreCarousel({
               key={it.key}
               type="button"
               tabIndex={centre ? 0 : -1}
-              aria-label={centre ? `${it.title}: details` : `Show ${it.title}`}
+              aria-label={fmt(centre ? t.card.details : t.carousel.show, { title: it.title })}
               onClick={() => (centre ? onPickClassic(it) : setIndex(i))}
               className={cls}
               style={style}
@@ -87,14 +91,14 @@ export function ExploreCarousel({
             </button>
           );
         })}
-        <Button variant="secondary" size="icon" className="absolute left-1 z-20 rounded-full" aria-label="Previous" disabled={at === 0} onClick={() => move(-1)}>
+        <Button variant="secondary" size="icon" className="absolute left-1 z-20 rounded-full" aria-label={t.carousel.previous} disabled={at === 0} onClick={() => move(-1)}>
           <ChevronLeftIcon />
         </Button>
         <Button
           variant="secondary"
           size="icon"
           className="absolute right-1 z-20 rounded-full"
-          aria-label="Next"
+          aria-label={t.carousel.next}
           disabled={at === items.length - 1}
           onClick={() => move(1)}
         >
@@ -104,13 +108,13 @@ export function ExploreCarousel({
       <div className="mt-3 flex flex-col items-center gap-1 text-center" aria-live="polite">
         <p className="font-heading font-semibold">{current.title}</p>
         <p className="text-muted-foreground text-xs">
-          {current.author ?? "Unknown author"}
+          {current.author ?? t.unknownAuthor}
           {lengthLabel(current) ? ` · ${lengthLabel(current)}` : ""}
         </p>
         <div className="mt-1">
           {current.status === "voiced" && current.book ? (
             <Button size="sm" onClick={async () => open(await listenApi.manifest(current.book!.id), { autoplay: true })}>
-              <PlayIcon className="fill-current" /> Play
+              <PlayIcon className="fill-current" /> {t.carousel.play}
             </Button>
           ) : current.status === "classic" ? (
             <div className="flex gap-2">
@@ -123,16 +127,16 @@ export function ExploreCarousel({
                   ) : (
                     <PlusIcon />
                   )}
-                  {adder.stateOf(current) === "added" ? "In library" : "Add to library"}
+                  {adder.stateOf(current) === "added" ? t.card.inLibrary : t.card.addToLibrary}
                 </Button>
               )}
               <Button size="sm" variant="secondary" onClick={() => onPickClassic(current)}>
-                Details
+                {t.carousel.details}
               </Button>
             </div>
           ) : current.book ? (
             <Button size="sm" variant="secondary" asChild>
-              <Link to={`/audiobooks/${current.book.id}`}>Voice it</Link>
+              <Link to={`/audiobooks/${current.book.id}`}>{t.carousel.voiceIt}</Link>
             </Button>
           ) : null}
         </div>
