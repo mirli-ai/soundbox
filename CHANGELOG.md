@@ -45,7 +45,7 @@ to follow [Semantic Versioning](https://semver.org/).
 - The website has a page for exporting sounds to Godot, Unity, Unreal, the web and mobile, with packs to download. The speech API page shows how to point an app written for ElevenLabs at Mirli.
 - Studio stories export captions of their spoken lines as SRT or VTT, with speaker names on or off. `mirli.export_story` takes `captions` too.
 - Download models where huggingface.co is blocked: set **Download mirror** in Settings, or `HF_ENDPOINT`. Files from a mirror are checked against checksums that ship with Mirli, and your Hugging Face token is never sent to one.
-- The create panel, the assistant chat, Voice Lab, Agents, audiobooks, Listen and Calls are in Simplified Chinese too.
+- The create panel, the assistant chat, Voice Lab, Agents, audiobooks, Listen, Calls and the Console are in Simplified Chinese too.
 - Mix a split track's stems on its own page: volume, mute and solo for each stem as it plays, **Save this mix**, and **Download stems** as a zip. **Open stems in Studio** carries the balance across. New stems keep the level they had in the track instead of each being evened to the same loudness.
 - Repair a clipped or clicky sound without generating it again. The Library shows **Repair** next to the quality label, and it is available as the `declip`, `declick` and `repair` edits and the `mirli.repair_sound` MCP tool.
 - **Numbers are read the way you would say them.** English prices, dates, times, years, phone numbers, fractions and units are written as words before a speech model reads them: in Speech, the studio, audiobooks, the API and MCP. **Settings > Sound & files > Numbers in speech** has Auto, On and Off. Also `read_numbers` in the API and `apply_text_normalization` on the ElevenLabs-compatible routes.
@@ -69,6 +69,8 @@ to follow [Semantic Versioning](https://semver.org/).
 - Draw a cover on demand in WebGPU browsers with Chitra Tiny. The first use loads about 833 MB.
 - The studio's **Export** asks for WAV, MP3 or OGG, and then shows the file and its folder, with **Show file** and **Download**.
 
+- **Batch.** Repair, trim, level, convert or split up to 500 library sounds, or a folder of files, in one job. Each file shows its own result, and **Stop** keeps what is finished. Also `POST /api/batch` and `mirli.batch_sounds`.
+
 - Browse all 135 sound effect collections in Mirli Web. Use a library prompt with Stable Audio on WebGPU.
 
 - Mirli Web asks you to confirm input rights and review model terms before first use, and checks permission for each track you split.
@@ -90,6 +92,7 @@ to follow [Semantic Versioning](https://semver.org/).
 - A sound that takes more than five minutes to make no longer fails on a slow computer. The card used to blame Hugging Face. The limit is 30 minutes.
 - When a model runs out of memory, the card says whether it was the graphics card or the computer, for more models. Some showed only the engine's own error.
 - Vevo2 is no longer picked to read text with no voice chosen. It needs a voice recording to copy.
+- On the website, going back from a sound's page keeps your search, and searching the sound library for "shot" no longer lists every one-shot group.
 - Cancelling a read before it starts no longer leaves an empty session in the library.
 - Speech to text from ElevenLabs' Python SDK no longer fails with `entity_detection is not supported`.
 - When the prompt assistant can't be reached, takes too long, refuses the request or returns an error, the message says so instead of blaming Hugging Face.

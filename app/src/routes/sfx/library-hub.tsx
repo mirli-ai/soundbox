@@ -9,7 +9,7 @@
  * once someone uses the search (`content/sfx/library-search.ts`).
  */
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { LayersIcon, LayoutGridIcon, SparklesIcon, SunIcon, ZapIcon } from "@/lib/icons";
 
@@ -27,7 +27,8 @@ import {
 import { assetUrl } from "@/lib/asset-url";
 import { coverCard, coverTile } from "@/content/sfx/types";
 import { creatorHref } from "@/lib/marketing-links";
-import { matchesWords, queryWords } from "@/lib/match-words";
+import { matchesWords, queryWords, withoutLabel } from "@/lib/match-words";
+import { useUrlText } from "@/lib/url-query";
 import {
   LIBRARY,
   LIBRARY_CATEGORIES,
@@ -55,7 +56,7 @@ function categoryId(category: string): string {
 const SUB_TOTAL = LIBRARY_CATEGORIES.reduce((n, c) => n + c.subcategories.length, 0);
 
 export function SfxLibraryHubPage() {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useUrlText();
   const needle = query.trim();
   const sounds = useLibrarySearch(query);
 
@@ -63,10 +64,10 @@ export function SfxLibraryHubPage() {
     () => {
       const words = queryWords(needle);
       return LIBRARY_CATEGORIES.map((c) => {
-        const label = libraryCategoryLabel(c.category);
+        const rest = withoutLabel(words, libraryCategoryLabel(c.category));
         return {
           ...c,
-          subcategories: c.subcategories.filter((s) => matchesWords(`${s.name} ${s.slug} ${label}`, words)),
+          subcategories: c.subcategories.filter((s) => matchesWords(`${s.name} ${s.slug}`, rest)),
         };
       }).filter((c) => c.subcategories.length > 0);
     },
