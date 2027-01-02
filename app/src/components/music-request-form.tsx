@@ -380,7 +380,7 @@ export function MusicRequestForm({
 
       {/* ---------------------------------------------------------- lyrics */}
       <div className="border-border/60 bg-card rounded-2xl border p-4">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="text-sm font-medium">{vocal ? t.lyrics : t.lyricsDisabled}</span>
           <div className="flex items-center gap-2">
             {canSing ? (
