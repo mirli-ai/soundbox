@@ -56,7 +56,7 @@ const developers: Messages["developers"] = {
         when: "사용자 본인의 Windows 10/11 x64 또는 macOS 컴퓨터(Apple silicon 또는 Intel).",
         steps: [
           "https://mirli.app/download/ 에서 해당 컴퓨터용 설치 프로그램(최신 GitHub 릴리스의 `x64-setup.exe`, `aarch64.dmg`, `x64.dmg` 중 하나)을 다운로드해 실행합니다. 앱에 Node와 서버가 함께 들어 있습니다.",
-          "빌드에 아직 코드 서명이 없어서 처음 실행할 때 SmartScreen(Windows)이나 Gatekeeper(macOS)가 나타납니다. 에이전트는 이를 대신 통과할 수 없으니 사용자에게 확인을 요청하세요.",
+          "Windows 설치 프로그램에 아직 서명이 없어서 처음 실행할 때 SmartScreen이 나타납니다. 에이전트는 이를 대신 통과할 수 없으니 사용자에게 확인을 요청하세요. macOS 앱은 서명과 공증을 받았습니다.",
           "앱이 열려 있으면 서버가 `127.0.0.1:17494`에서 응답합니다.",
         ],
       },
