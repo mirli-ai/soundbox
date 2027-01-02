@@ -73,6 +73,7 @@ const onboarding: TranslationOf<typeof onboardingText> = {
       music: "安装音乐模型",
       voice: "安装语音与声音模型",
     },
+    model: "模型",
     noneFit: "目录中目前没有符合该选择的模型。“模型”页面列出了所有模型及其许可证。",
     reasons: {
       installed: "已在你的电脑上，无需下载。",

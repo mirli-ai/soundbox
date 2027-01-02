@@ -17,9 +17,7 @@ const library: TranslationOf<typeof libraryText> = {
       music: "音乐",
       voice: "文本转语音",
     },
-    total: { other: "共 {count} 个音频。" },
-    intro:
-      "点击任意一行即可播放。每一行都可以拆分为分轨（人声、鼓、贝斯等）或在 Studio 中打开，音乐还可以延长。更多操作在 ··· 菜单或右键菜单中。",
+    total: { other: "共 {count} 个音频" },
     savedInBrowser: { other: "此浏览器中保存了 {count} 个音频。" },
     searchPlaceholder: "搜索名称、提示词和标签",
     sort: {

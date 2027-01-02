@@ -1,6 +1,6 @@
 /** Projects — every project, as a list, with the sidebar's create/delete moved in here too. */
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { FolderIcon, FolderPlusIcon, Trash2Icon } from "@/lib/icons";
 
@@ -28,6 +28,7 @@ export function ProjectsPage() {
   const deleteProject = useDeleteProject();
 
   const [creating, setCreating] = useState(false);
+  const newButton = useRef<HTMLButtonElement>(null);
   const [draftName, setDraftName] = useState("");
   const [query, setQuery] = useState("");
 
@@ -49,6 +50,10 @@ export function ProjectsPage() {
     createProject.mutate(name);
   };
 
+  /** The name field goes away on Enter and Escape; the focus goes back to the
+   *  button. After the field is gone, or its blur would commit the name. */
+  const refocus = () => requestAnimationFrame(() => newButton.current?.focus());
+
   const open = (project: Project) => navigate(`/library?project=${encodeURIComponent(project.id)}`);
 
   return (
@@ -60,7 +65,7 @@ export function ProjectsPage() {
             {projects ? count(t.total, total) : " "}
           </p>
         </div>
-        <Button onClick={() => setCreating(true)}>
+        <Button ref={newButton} onClick={() => setCreating(true)}>
           <FolderPlusIcon />
           {t.newProject}
         </Button>
@@ -87,10 +92,14 @@ export function ProjectsPage() {
           onChange={(e) => setDraftName(e.target.value)}
           onBlur={commitCreate}
           onKeyDown={(e) => {
-            if (e.key === "Enter") commitCreate();
+            if (e.key === "Enter") {
+              commitCreate();
+              refocus();
+            }
             if (e.key === "Escape") {
               setDraftName("");
               setCreating(false);
+              refocus();
             }
           }}
         />

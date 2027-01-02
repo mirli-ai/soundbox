@@ -30,6 +30,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useMessages } from "@/i18n/context";
 import { fmt } from "@/i18n/format";
+import { scrollBehavior } from "@/lib/scroll-behavior";
 import { SQUIRCLE_BOX } from "@/lib/squircle";
 import { cn } from "@/lib/utils";
 
@@ -616,7 +617,7 @@ export function SiteShelf({
       dir > 0
         ? starts.find((s, i) => s + tiles[i].offsetWidth > el.scrollLeft + view + 1)
         : starts.find((s) => s >= el.scrollLeft - view - 1);
-    el.scrollTo({ left: Math.max(0, target ?? el.scrollLeft + dir * view), behavior: "smooth" });
+    el.scrollTo({ left: Math.max(0, target ?? el.scrollLeft + dir * view), behavior: scrollBehavior() });
   };
 
   const fits = edges.start && edges.end;

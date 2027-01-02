@@ -113,7 +113,7 @@ export function VoiceCallPage() {
         <span className="ml-auto font-log text-xs text-muted-foreground" data-testid="call-state">{STATE_WORDS[state] ?? state}</span>
       </header>
 
-      <main className="grid min-h-0 grid-rows-[auto_1fr_auto] px-5 sm:px-10">
+      <div className="grid min-h-0 grid-rows-[auto_1fr_auto] px-5 sm:px-10">
         <p className={cn("min-h-6 text-lg text-muted-foreground", you.live && "italic")} data-testid="you-said">{you.text}</p>
         <div ref={box} className="min-h-0 overflow-hidden py-4">
           {liveCall && picking ? (
@@ -145,7 +145,7 @@ export function VoiceCallPage() {
           )}
         </div>
         <PenLine session={session} withCaller className="h-28 w-full text-foreground" />
-      </main>
+      </div>
 
       <footer className="flex flex-wrap items-center justify-center gap-2 px-5 pt-2 pb-6">
         <Button variant={muted ? "secondary" : "outline"} size="lg" aria-pressed={muted} disabled={!liveCall} onClick={() => { setMuted(!muted); session?.setMuted(!muted); }}>

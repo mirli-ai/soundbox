@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
+import { useNewInstall } from "@/hooks/use-new-install";
 import { useUpdateStatus } from "@/lib/queries";
 
 import { TOURS, tourById, type Tour } from "./index";
@@ -158,28 +159,30 @@ export function WhatsNew() {
 /**
  * Mount once in the app shell. Opens once per new version, on the first page
  * load after it, when there is a tour this browser has not taken. A version
- * with nothing new to show only records itself.
+ * with nothing new to show only records itself, and so does a new install:
+ * everything is new there, and setup is already open.
  */
 export function WhatsNewDialog() {
   const text = useText(toursText);
   const shared = useText(sharedText);
   const version = useUpdateStatus().data?.current ?? null;
+  const newInstall = useNewInstall();
   const lastVersion = useTourStore((s) => s.lastVersion);
   const seen = useTourStore((s) => s.seen);
   const start = useStartTour();
   const [shown, setShown] = useState<Tour[] | null>(null);
 
   useEffect(() => {
-    if (!version || version === lastVersion) return;
+    if (!version || version === lastVersion || newInstall === undefined) return;
     const fresh = TOURS.filter((t) => !seen.includes(t.id));
     useTourStore.getState().setLastVersion(version);
     if (!fresh.length) return;
     // The toast offers would repeat what the dialog says.
     useTourStore.getState().markOffered(fresh.map((t) => t.id));
-    setShown(fresh);
+    if (!newInstall) setShown(fresh);
     // Once per version: `seen` is read when the version changes, not watched.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [version, lastVersion]);
+  }, [version, lastVersion, newInstall]);
 
   return (
     <Dialog open={shown !== null} onOpenChange={(o) => !o && setShown(null)}>

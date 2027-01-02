@@ -19,6 +19,7 @@ import { Switch } from "@/components/ui/switch";
 import { errorMessage } from "@/lib/api";
 import { audiobookApi } from "@/lib/audiobook-api";
 import { abk, useBook } from "@/lib/audiobook-queries";
+import { qk } from "@/lib/queries";
 import type { RenderScope } from "@/lib/audiobook-types";
 
 import { formatDuration, voiceApi, type RenderRunView } from "./voice-api";
@@ -92,6 +93,12 @@ export function RenderBar({ bookId }: { bookId: string }) {
   const est = estimate.data;
   const measured = est?.basis.every((b) => b.measured) ?? false;
   const handled = active ? active.done + active.failed + active.skipped : 0;
+  // The job list stops polling when it sees nothing in flight, which is how it
+  // looks before the first paragraph and between two.
+  const activeId = active?.id;
+  useEffect(() => {
+    if (activeId) void qc.invalidateQueries({ queryKey: qk.jobs });
+  }, [activeId, handled, qc]);
   const pct = active?.total ? Math.round((handled / active.total) * 100) : 0;
   const warn = !active && latest !== null && (latest.status === "failed" || latest.failed > 0);
 

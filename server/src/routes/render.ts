@@ -157,17 +157,30 @@ function soundOf(job: Job): string | null {
  * Returns null if the caller disconnects first, after cancelling the job:
  * a GPU on a rented box should not keep rendering for nobody.
  */
-export async function waitFor(svc: MirliService, jobId: string, reply: FastifyReply): Promise<Job | null> {
+export function waitFor(svc: MirliService, jobId: string, reply: FastifyReply): Promise<Job | null> {
+  return waitForJob(svc, jobId, hangUpSignal(reply));
+}
+
+/** A signal that fires when the caller disconnects before its answer is sent. */
+export function hangUpSignal(reply: FastifyReply): AbortSignal {
+  const abort = new AbortController();
+  reply.raw.on("close", () => {
+    if (!reply.raw.writableEnded) abort.abort();
+  });
+  return abort.signal;
+}
+
+/** Wait for a job to end. Null when `signal` fired first, which cancels it. */
+export async function waitForJob(svc: MirliService, jobId: string, signal: AbortSignal): Promise<Job | null> {
   const queue = svc.jobs.subscribe(jobId);
-  let gone = false;
-  const onClose = () => {
-    if (reply.raw.writableEnded) return;
-    gone = true;
+  const onAbort = (): void => {
     svc.jobs.cancel(jobId);
     queue.close();
   };
-  reply.raw.on("close", onClose);
+  if (signal.aborted) onAbort();
+  else signal.addEventListener("abort", onAbort, { once: true });
   try {
+    if (signal.aborted) return null;
     // Subscribed before this first read, so a job that finishes in between is
     // seen either here or on the queue.
     const current = svc.jobs.get(jobId);
@@ -175,11 +188,11 @@ export async function waitFor(svc: MirliService, jobId: string, reply: FastifyRe
     for await (const job of queue) {
       if (TERMINAL.has(job.status)) return job;
     }
-    if (gone) return null;
+    if (signal.aborted) return null;
     // The queue closed without a terminal event; trust the store.
     return svc.jobs.get(jobId);
   } finally {
-    reply.raw.off("close", onClose);
+    signal.removeEventListener("abort", onAbort);
     svc.jobs.unsubscribe(jobId, queue);
   }
 }

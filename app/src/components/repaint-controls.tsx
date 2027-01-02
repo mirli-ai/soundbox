@@ -88,7 +88,7 @@ export function RepaintControls({
 
       <div>
         <div className="flex items-baseline justify-between">
-          <Label className="text-muted-foreground text-xs font-normal">{t.strength}</Label>
+          <Label id={`${idPrefix}-strength-label`} className="text-muted-foreground text-xs font-normal">{t.strength}</Label>
           <span className="text-xs font-medium tabular-nums">{value.strength.toFixed(2)}</span>
         </div>
         <div className="mt-2">
@@ -97,6 +97,7 @@ export function RepaintControls({
             max={1}
             step={0.05}
             value={[value.strength]}
+            aria-labelledby={`${idPrefix}-strength-label`}
             onValueChange={(v) => patch({ strength: v[0] })}
           />
         </div>
@@ -106,9 +107,9 @@ export function RepaintControls({
       </div>
 
       <div className="space-y-2">
-        <Label className="text-muted-foreground text-xs font-normal">{t.mode}</Label>
+        <Label htmlFor={`${idPrefix}-mode`} className="text-muted-foreground text-xs font-normal">{t.mode}</Label>
         <Select value={value.mode} onValueChange={(v) => patch({ mode: v as RepaintMode })}>
-          <SelectTrigger className="w-full">
+          <SelectTrigger id={`${idPrefix}-mode`} className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
