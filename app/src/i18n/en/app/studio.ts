@@ -34,6 +34,47 @@ export const studioText = area("studio", {
     edited: "Edited {when}",
   },
 
+  /** The script editor. */
+  script: {
+    emptyTitle: "No lines yet",
+    /** "Auto-cast" gives each character a voice; see `paste`. */
+    empty:
+      "Write a line, paste a scene and let Auto-cast hand out the voices, or load a short sample to hear how it works.",
+    addFirst: "Add first line",
+    paste: "Paste a script",
+    loadSample: "Load sample",
+    /** <key> marks a key to press; leave what is inside as it is. */
+    hint: "Type <key>/</key> to set a voice, <key>#</key> for a pause, <key>Enter</key> for a new line.",
+    /** Button: how the voice reads, e.g. its speed and emotion. */
+    delivery: "Delivery",
+    deliveryAll: "How {model} reads every line",
+    deliveryAllNoModel: "How this model reads every line",
+    deliveryAllAbout: "Applies to every line that has no setting of its own.",
+    deliveryLine: "How {model} reads this line",
+    deliveryLineNoModel: "How this model reads this line",
+    deliveryLineAbout: "Overrides the story's delivery for this line only.",
+    writeAnother: "Write another line…",
+    writeLine: "Write the line…",
+    /** On the button that picks a line's voice, when it has none. */
+    voice: "voice",
+    seek: "Seek this line",
+    stop: "Stop",
+    play: "Play this line",
+    readAgain: "Read this line again",
+    read: "Read this line",
+    deleteLine: "Delete this line",
+    /** In the voice menu: no voice of its own, the model's default one. */
+    modelDefault: "Model default",
+    /** After a voice that came with the model. */
+    builtIn: "built-in",
+    /** <use> is a button. {query} is what was typed. */
+    noVoiceNamed: "No voice matches “{query}”. <use>Use it as a speaker name</use>",
+    noVoicesMatch: "No voices match.",
+    noVoices: "No voices yet — make one in the Voice Lab.",
+    changePause: "Click to change the length",
+    deletePause: "Delete this pause",
+  },
+
   /** The box that turns pasted text into lines. */
   paste: {
     title: "Paste a script",
