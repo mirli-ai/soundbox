@@ -213,7 +213,7 @@ export function SfxHubPage() {
 
   const needle = query.trim();
   const sounds = useLibrarySearch(query);
-  const noSounds = !sounds.loading && sounds.hits.length === 0;
+  const noSounds = !sounds.loading && sounds.hits.every((h) => h.loose);
   const matches = useMemo(
     () => {
       const words = queryWords(needle);
@@ -263,7 +263,7 @@ export function SfxHubPage() {
           <CollectionSearch query={query} onChange={setQuery} onFocus={sounds.warm} placeholder={t.search.placeholder} label={t.search.label} clear={t.search.clear} />
           <p className="readout text-muted-foreground break-all" aria-live="polite">
             {needle
-              ? matches.length > 0 && fmt(t.search.matches, {
+              ? (matches.length > 0 || sounds.failed) && fmt(t.search.matches, {
                   matches: matches.length,
                   total: indexed.length,
                   query: query.trim(),

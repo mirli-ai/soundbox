@@ -73,6 +73,7 @@ it("lists a collection only when the search is about it", () => {
     { slug: "rain", texts: ["rain", "rain full thunderstorm heavy"] },
     { slug: "train", texts: ["train", "train doors closing"] },
     { slug: "footsteps", texts: ["footsteps", "footsteps boots on gravel"] },
+    { slug: "notification", texts: ["notification", "notification app doorbell"] },
     { slug: "cartoon", texts: ["cartoon", "cartoon sad trombone"] },
   ];
   const find = (query: string, anySample = false) => matchCollections(rows, queryWords(query), anySample).map((r) => r.slug);
@@ -81,7 +82,20 @@ it("lists a collection only when the search is about it", () => {
   expect(find("heavy rain")).toEqual(["rain"]);
   expect(find("rain")).toEqual(["rain"]);
   expect(find("steps")).toEqual(["footsteps"]);
+  // A plural finds the one word, and only as a whole word.
+  expect(find("doors")).toEqual(["door"]);
+  expect(find("rains")).toEqual(["rain"]);
+  expect(find("carts")).toEqual([]);
+  expect(find("cat")).toEqual([]);
   // Only a collection has it, so a sample is enough.
   expect(find("sad trombone")).toEqual([]);
   expect(find("sad trombone", true)).toEqual(["cartoon"]);
+});
+
+it("marks sounds that only have the search inside another word", () => {
+  const loose = (query: string) => searchLibrary(INDEX, queryWords(query)).map((h) => h.loose ?? false);
+  const chest = loose("chest");
+  expect(chest.length).toBeGreaterThan(0);
+  expect(chest.every(Boolean)).toBe(true);
+  expect(loose("door slam")[0]).toBe(false);
 });
