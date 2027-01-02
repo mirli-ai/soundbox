@@ -29,7 +29,7 @@ Each lane is a **track**, with its controls at the start of the lane.
    - **Hold through pauses**: raise this if the music jumps up between sentences.
    - **Ignore sound below**: raise this if background noise on a speech track keeps the music down.
 
-The export has the same levels.
+The export has the same levels. In an audiobook chapter, the book's own music settings do this instead.
 
 ## Change one clip's volume
 

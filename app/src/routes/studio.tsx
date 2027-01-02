@@ -2265,7 +2265,7 @@ export function StudioEditor({
               },
             }}
             onRegionChange={setRegion}
-            canDuck
+            canDuck={!story.data.is_chapter}
             onOpenPanel={openPanelFocused}
             canPrompt
             onSelectionChange={setSelectedIds}

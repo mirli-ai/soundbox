@@ -59,6 +59,8 @@ describe("findCuts", () => {
         }
       }
     }
+    // A flash, and then a shot that gets darker itself.
+    expect(findCuts(changesOf([...shot(0), 255, 255, 160, 148, 136, 124, 112, 100, ...shot(100)]))).toEqual([22 / FPS]);
     // The fade ends in another shot.
     expect(findCuts(changesOf([...shot(40), 255, 190, ...shot(130)]))).toEqual([22 / FPS]);
   });

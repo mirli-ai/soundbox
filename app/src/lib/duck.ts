@@ -13,29 +13,34 @@ import { computeFades } from "@/lib/fades";
 /** One envelope point per block, in seconds. */
 export const DUCK_BLOCK_S = 0.01;
 
+/** The speaker of the clip a video's own sound is on. */
+const ORIGINAL_SOUND = "Original sound";
+
 export const DEFAULT_TRACK_DUCK: TrackDuck = { depth_db: 12, hold_ms: 400, threshold_db: -45 };
 const ATTACK_MS = 250;
 const RELEASE_MS = 600;
 const LOOKAHEAD_MS = 250;
 
 /** Whether other tracks are lowered under this one: as set, or because its
- *  clips are written lines, readings or recordings. */
+ *  clips are written lines, readings, recordings or a video's own sound. */
 export function carriesSpeech(track: StoryTrack | null, clips: StorySegment[]): boolean {
-  return track?.speech ?? clips.some((c) => Boolean(c.text.trim()) || Boolean(c.sound?.voice_id) || c.sound?.model === "recording");
+  return track?.speech ?? clips.some((c) => Boolean(c.text.trim()) || Boolean(c.sound?.voice_id) || c.sound?.model === "recording" || c.speaker === ORIGINAL_SOUND);
 }
 
 /** The power of each block of a sound, from its louder channel. */
 export function blockPower(buffer: AudioBuffer): Float32Array {
-  const frames = Math.max(1, Math.round(buffer.sampleRate * DUCK_BLOCK_S));
-  const out = new Float32Array(Math.ceil(buffer.length / frames));
+  // Each edge is rounded on its own: at 22,050 Hz a block is 220.5 samples, and
+  // counting it as 221 would put a long sound's end half a second early.
+  const edge = (b: number): number => Math.round(b * buffer.sampleRate * DUCK_BLOCK_S);
+  const out = new Float32Array(Math.ceil(buffer.length / (buffer.sampleRate * DUCK_BLOCK_S)));
   for (let c = 0; c < buffer.numberOfChannels; c++) {
     const channel = buffer.getChannelData(c);
     for (let b = 0; b < out.length; b++) {
-      const from = b * frames;
-      const to = Math.min(channel.length, from + frames);
+      const from = edge(b);
+      const to = Math.min(channel.length, edge(b + 1));
       let sum = 0;
       for (let i = from; i < to; i++) sum += channel[i]! * channel[i]!;
-      out[b] = Math.max(out[b]!, sum / (to - from));
+      if (to > from) out[b] = Math.max(out[b]!, sum / (to - from));
     }
   }
   return out;

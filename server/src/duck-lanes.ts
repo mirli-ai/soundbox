@@ -10,10 +10,13 @@ import { applyDucking } from "./audio/duck.js";
 import { sumLanes } from "./audiobook/export-mix.js";
 import type { StorySegment, StoryTrack } from "./schemas.js";
 
+/** The speaker of the clip a video's own sound is on. */
+export const ORIGINAL_SOUND = "Original sound";
+
 /** Whether other tracks are lowered under this one: as set, or because its
- *  clips are written lines, readings or recordings. */
+ *  clips are written lines, readings, recordings or a video's own sound. */
 export function carriesSpeech(track: StoryTrack | undefined, clips: StorySegment[]): boolean {
-  return track?.speech ?? clips.some((c) => Boolean(c.text.trim()) || Boolean(c.sound?.voice_id) || c.sound?.model === "recording");
+  return track?.speech ?? clips.some((c) => Boolean(c.text.trim()) || Boolean(c.sound?.voice_id) || c.sound?.model === "recording" || c.speaker === ORIGINAL_SOUND);
 }
 
 /**

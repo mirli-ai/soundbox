@@ -25,6 +25,7 @@ The story endpoints return this object:
 | `segment_count` | integer | How many segments it has |
 | `studio` | string or null | A guess at what it holds, made on every read: `voice` when any line has a voice or text, otherwise `music` or `sfx` from its clips' models, or `null` |
 | `builder` | string | Which builder opens it: `script` or `music`. Stories made before the field existed take it from `studio` |
+| `is_chapter` | boolean | Whether it is a chapter of an audiobook. Only when you get one story |
 | `timeline` | object[] | List only. Up to 64 clips, earliest first, each `{ t, s, d }`: lane, start and length in seconds, for drawing a thumbnail. Pauses are left out, and an unspoken line's length is estimated from its word count |
 
 ## List stories

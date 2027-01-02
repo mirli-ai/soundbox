@@ -16,6 +16,7 @@ import { basename, extname, join, parse } from "node:path";
 import { type Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
+import { ORIGINAL_SOUND } from "../duck-lanes.js";
 import * as dsp from "../audio/dsp.js";
 import { capture, detectFfmpeg } from "../audio/encode.js";
 import { resampleFast } from "../audio/master.js";
@@ -280,9 +281,9 @@ export class StoryVideoService {
   private placeAudio(storyId: string, soundId: string): void {
     const lane = this.freeLane(storyId);
     this.svc.createSegment(storyId, {
-      sound_id: soundId, track_index: lane, start_s: 0, text: "", kind: "line", speaker: "Original sound",
+      sound_id: soundId, track_index: lane, start_s: 0, text: "", kind: "line", speaker: ORIGINAL_SOUND,
     });
-    this.svc.updateTrack(storyId, lane, { name: "Original sound", speech: true });
+    this.svc.updateTrack(storyId, lane, { name: ORIGINAL_SOUND, speech: true });
   }
 
   /** The video's sound track turned out to be empty. */

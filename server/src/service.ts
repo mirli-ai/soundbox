@@ -1334,8 +1334,17 @@ export class MirliService {
     return this.db.listTracks(storyId);
   }
 
+  /** Whether a story is a chapter of an audiobook. */
+  isChapter(storyId: string): boolean {
+    return this.db.audiobooks.chapterForStory(storyId) !== null;
+  }
+
   updateTrack(storyId: string, trackIndex: number, patch: TrackPatch): StoryTrack | null {
     if (this.db.getStory(storyId) === null) return null;
+    // A book's export and player lower its music by the bed's own settings.
+    if (patch.duck && this.isChapter(storyId)) {
+      throw new ModelError("An audiobook chapter's music is lowered with its own settings, in the book.");
+    }
     // Every chain is normalised on the way in, whoever sent it, so what reads
     // back is always a chain the studio's rack can build.
     if (patch.devices !== undefined) patch = { ...patch, devices: normalizeChain(patch.devices) };

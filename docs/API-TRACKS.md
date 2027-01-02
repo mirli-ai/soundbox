@@ -20,8 +20,8 @@ defaults.
 | `muted`, `soloed` | boolean | Default `false`. With any lane soloed, only soloed lanes are heard |
 | `gain_db` | number | −40 to 24. Default 0 |
 | `devices` | object[] | The insert chain, each `{ id, kind, bypassed, params }`. `id` is stable; a bypassed device stays in the chain, unheard; `params` holds every knob |
-| `duck` | object or null | Turns the lane down while a speech lane is heard, in playback and exports: `depth_db` 1–40 (12), `hold_ms` 0–5,000 (400), the pauses it stays down through, and `threshold_db` −80 to 0 (−45), below which speech is ignored. Default `null` |
-| `speech` | boolean or null | Whether lanes with `duck` go down under this one. `null`, the default: when its clips are written lines, readings or recordings |
+| `duck` | object or null | Turns the lane down while a speech lane is heard, in playback and exports: `depth_db` 1–40 (12), `hold_ms` 0–5,000 (400), the pauses it stays down through, and `threshold_db` −80 to 0 (−45), below which speech is ignored. Audiobook chapters answer `400`: their music follows the book. Default `null` |
+| `speech` | boolean or null | Whether lanes with `duck` go down under this one. `null`, the default: when its clips are written lines, readings, recordings or a video's own sound |
 
 Each device kind has these knobs, given as range (default), with times in
 seconds:

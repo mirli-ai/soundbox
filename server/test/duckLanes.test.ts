@@ -121,6 +121,24 @@ describe("lowering a track under speech", () => {
     expect(music(after) / music(before)).toBeCloseTo(1, 1);
   });
 
+  it("counts a video's own sound as speech, also on a track from before that was set", () => {
+    const story = scene("");
+    svc.updateTrack(story, 1, { duck: DUCK });
+    const [clip] = svc.listSegments(story).filter((s) => s.track_index === 0);
+    svc.updateSegment(clip!.id, { speaker: "Original sound" });
+    expect(drop(story)).toBeCloseTo(-12, 1);
+  });
+
+  it("is left to the book in an audiobook chapter", async () => {
+    const story = scene();
+    const book = svc.db.audiobooks.createBook({ title: "Book" });
+    svc.db.audiobooks.createChapter(book.id, story, { title: "One" });
+    expect((await app.inject(`/api/stories/${story}`)).json().is_chapter).toBe(true);
+    const set = (payload: object) => app.inject({ method: "PATCH", url: `/api/stories/${story}/tracks/1`, payload });
+    expect((await set({ duck: {} })).statusCode).toBe(400);
+    expect((await set({ duck: null, gain_db: -3 })).statusCode).toBe(200);
+  });
+
   it("moves with its lane, and refuses settings out of range", async () => {
     const story = scene();
     svc.updateTrack(story, 1, { duck: DUCK });
@@ -134,6 +152,22 @@ describe("lowering a track under speech", () => {
 });
 
 describe("the app's curve", () => {
+  it("keeps time at rates where a block isn't a whole number of samples", () => {
+    for (const rate of [22_050, 11_025]) {
+      const seconds = 300;
+      const line = new Float32Array(rate * seconds);
+      for (let i = rate * 290; i < rate * 292; i++) line[i] = 0.3 * Math.sin(i * 0.3);
+      const power = blockPower({
+        length: line.length, sampleRate: rate, numberOfChannels: 1, getChannelData: () => line,
+      } as unknown as AudioBuffer);
+      const clip = { id: "a", track_index: 0, start_s: 0, duration_s: seconds, gain_db: 0, text: "x" } as StorySegment;
+      const begins = (env: Float32Array, block: number) => env.findIndex((g) => g < -0.01) * block;
+      const ours = begins(duckEnvelope(speechPower([clip], () => power, () => 1, seconds), DUCK), 0.01);
+      const theirs = begins(duckingEnvelope([line], rate, line.length, DUCK), Math.round(rate * 0.01) / rate);
+      expect(Math.abs(ours - theirs)).toBeLessThan(0.03);
+    }
+  });
+
   it("is the one the export applies", () => {
     const words: [number, number, number][] = [[0.1, 0.9, 0.3], [1.2, 2, 0.1], [3.4, 3.6, 0.5], [6, 6.3, 0.002], [7, 7.5, 0.2]];
     const line = new Float32Array(RATE * 8);

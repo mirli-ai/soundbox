@@ -109,6 +109,9 @@ const MIN_SHOT_S = 0.25;
 /** With less than this much of a change lasting, it was a flash. */
 const FLASH = 0.5;
 
+/** By now a flash that fades has faded more than halfway. */
+const FADE_FRAMES = 12;
+
 /** A flash is at least this much brighter or darker than both its sides. */
 const FLASH_LIGHT = 20;
 
@@ -147,7 +150,12 @@ function behindFlash(
     if (last && shift > FLASH_LIGHT) {
       const left = Math.abs(last.brightness - before.brightness);
       const step = Math.abs(changes[to - 1]!.brightness - after.brightness);
-      if (left < shift * FLASH || shift - left > Math.max(FLASH_LIGHT, step * FLASH)) continue;
+      if (left < shift * FLASH) continue;
+      if (shift - left > Math.max(FLASH_LIGHT, step * FLASH)) {
+        // Or the new shot is the one that fades: then it stops short of that.
+        const settled = changes[Math.min(changes.length - 1, to + FADE_FRAMES)]!;
+        if (Math.abs(settled.brightness - before.brightness) < shift * FLASH) continue;
+      }
     }
     const around = [...lead.slice(-WINDOW), ...tail.slice(0, WINDOW)];
     const mean = around.reduce((sum, f) => sum + f.change, 0) / Math.max(1, around.length);

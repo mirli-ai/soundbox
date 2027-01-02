@@ -3338,6 +3338,7 @@ function TrackHead({
             )}
           </button>
         )}
+        {duck}
       </div>
 
       <div className="flex items-center gap-1">
@@ -3361,7 +3362,6 @@ function TrackHead({
         >
           S
         </Button>
-        {duck}
         {/* Native range: a 90px slider needs no more than this, and it stays
             keyboard-operable for free. */}
         <input

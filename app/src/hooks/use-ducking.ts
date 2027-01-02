@@ -25,13 +25,16 @@ export function useDucking(
   const speech = useMemo(() => {
     if (!tracks.some((t) => t.duck)) return [];
     const byLane = new Map(tracks.map((t) => [t.track_index, t]));
+    const clips = new Map<number, StorySegment[]>();
+    for (const s of segments) {
+      const own = clips.get(s.track_index);
+      if (own) own.push(s);
+      else clips.set(s.track_index, [s]);
+    }
     const lanes = new Set(
-      segments
-        .map((s) => s.track_index)
-        .filter((lane) => {
-          const track = byLane.get(lane) ?? null;
-          return !track?.duck && carriesSpeech(track, segments.filter((s) => s.track_index === lane));
-        }),
+      [...clips]
+        .filter(([lane, own]) => !byLane.get(lane)?.duck && carriesSpeech(byLane.get(lane) ?? null, own))
+        .map(([lane]) => lane),
     );
     return segments.filter((s) => lanes.has(s.track_index) && !s.muted && s.sound?.file);
   }, [segments, tracks]);

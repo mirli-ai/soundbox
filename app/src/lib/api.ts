@@ -1274,6 +1274,9 @@ export interface Story {
    *  story has no clips to guess from. Stories written before the split fall
    *  back to whatever `studio` guessed, server-side. */
   builder: StoryBuilder;
+  /** An audiobook chapter, whose music follows the book's own settings. Only
+   *  on a story read by itself. */
+  is_chapter?: boolean;
   /** Every clip's placement, for drawing the arrangement as a thumbnail. Only
    *  the list fills this in: a story you have opened has the real timeline
    *  beside it. Capped server-side, so a very long story previews its
