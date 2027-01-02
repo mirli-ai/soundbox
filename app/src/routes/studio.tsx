@@ -1175,6 +1175,8 @@ export function StudioEditor({
       const insert = turn.insert;
       if (!insert || insert.placed || insert.storyId !== storyId) continue;
       if (turn.status === "pending") continue;
+      // This render's turns can be older than the store's.
+      if (useSessionStore.getState().turns.find((t) => t.id === turn.id)?.insert?.placed) continue;
       useSessionStore.getState().patchTurn(turn.id, { insert: { ...insert, placed: true } });
 
       if (turn.status === "done" || turn.status === "error") {

@@ -102,7 +102,14 @@ export function useJobStreams(jobIds: readonly string[]): JobStreams {
   }, [jobIds, subs]);
 
   // Tear every subscription down on unmount.
-  useEffect(() => () => subs.forEach((unsubscribe) => unsubscribe()), [subs]);
+  useEffect(
+    () => () => {
+      subs.forEach((unsubscribe) => unsubscribe());
+      // Forgotten too, or a component that mounts again never resubscribes.
+      subs.clear();
+    },
+    [subs],
+  );
 
   return { jobs, errors };
 }
