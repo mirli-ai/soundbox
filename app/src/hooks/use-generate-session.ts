@@ -881,6 +881,8 @@ export function useGenerateSession({ hotkey = true }: GenerateSessionOptions = {
         },
         {
           onSuccess: (res) => {
+            // Written for a form that is no longer there.
+            if (useSessionStore.getState().settings.modelId !== settings.modelId) return;
             if (n === 1 && res.variations[0]) {
               setPreviousPrompt(settings.prompt);
               patch({ prompt: res.variations[0], tags: mergeTags(settings.tags, res.tags) });
@@ -893,7 +895,7 @@ export function useGenerateSession({ hotkey = true }: GenerateSessionOptions = {
         },
       );
     },
-    [settings.prompt, settings.lyrics, settings.tags, model, isTts, patch, enhanceMutation],
+    [settings.prompt, settings.lyrics, settings.tags, settings.modelId, model, isTts, patch, enhanceMutation],
   );
 
   const applyVariation = useCallback(
@@ -910,6 +912,13 @@ export function useGenerateSession({ hotkey = true }: GenerateSessionOptions = {
     setEnhanceVariations([]);
     setPendingTags([]);
   }, []);
+
+  // A music prompt is nothing to restore, or to offer, for a sound effect.
+  const category = model?.category;
+  useEffect(() => {
+    setPreviousPrompt(null);
+    clearVariations();
+  }, [category, clearVariations]);
 
   const undoEnhance = useCallback(() => {
     if (previousPrompt === null) return;

@@ -1,7 +1,7 @@
-import { ArrowUpRightIcon } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import type { ComposerBlocker } from "@/lib/composer-blocker";
+import { ArrowUpRightIcon } from "@/lib/icons";
 import { cn } from "@/lib/utils";
 
 /** Why a form's button can't run, with a link to where that is fixed. */

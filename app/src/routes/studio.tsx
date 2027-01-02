@@ -848,7 +848,7 @@ export function StudioEditor({
   // script and the chat, and a global one quietly started a generation from
   // whatever prompt the composer last held, which never landed anywhere.
   const musicSession = useGenerateSession({ hotkey: false });
-  const promptKind = usePromptKind(musicSession);
+  const promptKind = usePromptKind({ ...musicSession, shown: isShown("insert") });
   const soundModels = useMemo(
     () => (musicSession.models ?? []).filter((m) => m.category !== "voice" && isReady(m)),
     [musicSession.models],

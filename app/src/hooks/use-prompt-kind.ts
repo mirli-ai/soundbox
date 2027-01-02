@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Model } from "@/lib/api";
 import { isReady } from "@/components/voice-shared";
 import { composerBlocker, type ComposerBlocker } from "@/lib/composer-blocker";
-import { clampDuration, preferredModel, type ComposerSettings } from "@/lib/session-store";
+import { clampDuration, preferredModel, useSessionStore, type ComposerSettings } from "@/lib/session-store";
 
 /** What the studio's Prompt panel makes. */
 export type PromptKind = "music" | "sfx";
@@ -36,6 +36,7 @@ export function usePromptKind({
   settings,
   patch,
   blocker,
+  shown,
 }: {
   models: Model[] | undefined;
   model: Model | undefined;
@@ -43,6 +44,8 @@ export function usePromptKind({
   settings: ComposerSettings;
   patch: (patch: Partial<ComposerSettings>) => void;
   blocker: ComposerBlocker | null;
+  /** Whether the form is on screen. A form nobody sees picks no model. */
+  shown: boolean;
 }): {
   kind: PromptKind;
   setKind: (kind: PromptKind) => void;
@@ -57,7 +60,7 @@ export function usePromptKind({
   const [kind, keep] = useState<PromptKind>(current ?? "music");
   /** The model last used for each kind, to come back to. */
   const [last, setLast] = useState<Partial<Record<PromptKind, string>>>({});
-  /** What each kind's form held when it was left. */
+  /** What each kind's form last held. */
   const left = useRef<Partial<Record<PromptKind, Words>>>({});
   /** To fill in once the switch of model has cleared the form. */
   const back = useRef<{ modelId: string; words: Partial<ComposerSettings> } | null>(null);
@@ -97,13 +100,20 @@ export function usePromptKind({
       back.current = null;
       return;
     }
-    // A voice's model, or none of this kind until one was installed.
-    if (settings.modelId && !modelsLoading && current !== kind) pick(kind);
+    // A voice's model, or none of this kind until one was installed. Not when
+    // something else has just chosen one, such as a prompt being reused.
+    const chosen = useSessionStore.getState().settings.modelId;
+    if (!shown || !chosen || chosen !== settings.modelId || modelsLoading) return;
+    if (current !== kind && byKind[kind].some(isReady)) pick(kind);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `pick` is new on every render
-  }, [current, model, kind, byKind, settings.modelId, modelsLoading]);
+  }, [current, model, kind, byKind, settings.modelId, modelsLoading, shown]);
+
+  // Kept as it is typed: covering a clip changes the model without `setKind`.
+  useEffect(() => {
+    if (current === kind) left.current[kind] = wordsOf(settings);
+  }, [current, kind, settings]);
 
   const setKind = (next: PromptKind, words: Partial<ComposerSettings> = {}): void => {
-    if (current === kind) left.current[kind] = wordsOf(settings);
     keep(next);
     if (next === current) return;
     const to = pick(next);
