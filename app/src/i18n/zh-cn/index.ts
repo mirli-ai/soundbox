@@ -10,5 +10,6 @@ import developers from "./developers";
 import press from "./press";
 import download from "./download";
 import tracks from "./tracks";
+import features from "./features";
 
-export const messages: Messages = { common, home, sfx, music, studio, models, mcp, developers, press, download, tracks };
+export const messages: Messages = { common, home, sfx, music, studio, models, mcp, developers, press, download, tracks, features };

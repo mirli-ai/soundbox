@@ -183,7 +183,8 @@ function CategoryTile({ category }: { category: SfxCategory }) {
 
 
 export function SfxHubPage() {
-  const t = useMessages().sfx;
+  const m = useMessages();
+  const t = m.sfx;
   const plural = usePlural();
   const [query, setQuery] = useState("");
 
@@ -331,6 +332,10 @@ export function SfxHubPage() {
             {t.prompting.tip}{" "}
             <Link to={SFX_PROMPTING_HREF} className="text-muted-foreground hover:text-foreground underline underline-offset-4">
               {t.prompting.title}
+            </Link>
+            <span aria-hidden="true" className="text-muted-foreground mx-2">·</span>
+            <Link to="/sfx/loops" className="text-muted-foreground hover:text-foreground underline underline-offset-4">
+              {m.features.loops.link}
             </Link>
           </p>
           <Button asChild>
