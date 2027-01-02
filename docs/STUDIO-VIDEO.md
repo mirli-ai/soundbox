@@ -94,4 +94,5 @@ the video and its sound back.
 ## What's next
 
 - [Arrange clips on the timeline](./STUDIO-TIMELINE.md) to place, trim and fade sounds.
+- [Fit music to a scene](./STUDIO-ADDING.md#fit-music-to-a-scene) to write music that ends where the scene does.
 - [Mix the tracks](./STUDIO-MIXING.md) to balance the new sound with the original.

@@ -828,6 +828,9 @@ export const generateRequestSchema = z.object({
   variations: z.number().int().min(1).max(4).default(1),
   /** Make the take repeat with no audible seam (audio/loop.ts). */
   loop: z.boolean().nullish(),
+  /** Exactly `duration_s` long, with the music's ending at the end
+   *  (audio/ending.ts). */
+  ending: z.boolean().nullish(),
   tags: z.array(z.string()).default([]).transform(normalizeTags),
   session_id: z.string().nullish(),
   project_id: z.string().nullish(),

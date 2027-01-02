@@ -107,6 +107,7 @@ export const MCP_TOOLS: McpToolDoc[] = [
       { name: "seed", type: "integer", note: "For reproducibility." },
       { name: "variations", type: "integer", note: "1–4 takes of the same idea, default 1." },
       { name: "loop", type: "boolean", note: "Make a seamless loop: rain, wind, room tone. Needs duration_s of at least 2." },
+      { name: "ending", type: "boolean", note: "Exactly duration_s long, with the music's ending at the end." },
       { name: "tags", type: "string[]", note: "Library tags." },
       {
         name: "lyrics",

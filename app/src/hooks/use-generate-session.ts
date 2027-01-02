@@ -517,7 +517,9 @@ export function useGenerateSession({ hotkey = true }: GenerateSessionOptions = {
    * inputs of is not reproducible.
    */
   const submitWith = useCallback(
-    (overrides?: Partial<ComposerSettings>, options?: { insert?: TurnInsert }) => {
+    /** `fitS` renders a take of exactly that length that ends at its end,
+     *  whatever the Length setting says. */
+    (overrides?: Partial<ComposerSettings>, options?: { insert?: TurnInsert; fitS?: number }) => {
       const current = useSessionStore.getState().settings;
       const settings = overrides ? { ...current, ...overrides } : current;
       // No longer gated on `running`: several turns can be in flight at
@@ -545,9 +547,11 @@ export function useGenerateSession({ hotkey = true }: GenerateSessionOptions = {
       const speakReq = isTts
         ? buildSpeakRequest(settings, model, effectiveVoiceId, sessionId, projectId)
         : null;
-      const req = speakReq
-        ? speakTurnRequest(speakReq)
-        : buildRequest(settings, model, sessionId, projectId);
+      const build = (sid: string | null): GenerateRequest => {
+        const plain = buildRequest(settings, model, sid, projectId);
+        return options?.fitS ? { ...plain, duration_s: options.fitS, ending: true, loop: false } : plain;
+      };
+      const req = speakReq ? speakTurnRequest(speakReq) : build(sessionId);
 
       // The same gate the Generate button uses, applied here because the
       // button is not the only way in: Ctrl/Cmd+Enter, the assistant and the
@@ -586,7 +590,7 @@ export function useGenerateSession({ hotkey = true }: GenerateSessionOptions = {
       const send = (sid: string | null) =>
         isTts
           ? speak.mutateAsync(buildSpeakRequest(settings, model, effectiveVoiceId, sid, projectId))
-          : generate.mutateAsync(buildRequest(settings, model, sid, projectId));
+          : generate.mutateAsync(build(sid));
       // A thread with no session yet gets one from its first submission. A
       // second submission before the first has come back would get a second
       // session — two entries in Recent for one thread — so it waits to learn

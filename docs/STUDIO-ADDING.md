@@ -30,6 +30,18 @@ playing.
 The sound goes on the selected clip's track if that stretch is free, and onto a new track if not. Below the list,
 **Import** adds a file from your computer, **Generate** opens the **Prompt** panel, and **Voice line** writes a line.
 
+## Fit music to a scene
+
+1. Hold <kbd>Shift</kbd> and drag along the ruler to mark the scene.
+2. In the **Prompt** panel, choose a music model and describe the music.
+3. Turn on **Fit to marked region**.
+4. Click **Generate & insert**.
+
+The music starts where the region starts, and its ending lands on the region's end. To keep the first beat on the
+start, name a tempo in the prompt, such as *100 BPM*.
+
+A region can be as long as the model's maximum, or 5 minutes with ACE-Step, which makes longer music in passes.
+
 ## Drag in a sound from your library
 
 1. In the **Panels** menu, select **Library**.

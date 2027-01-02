@@ -57,6 +57,7 @@ import { StemChoice } from "@/components/stem-picker";
 import { COMMON_STEM_NAMES } from "@/lib/api";
 import type { Model, Project } from "@/lib/api";
 import { formatDuration } from "@/lib/format";
+import { FIT_MIN_S, type Span, canFit, longestFit } from "@/lib/fit-region";
 import { MAX_EXTEND_TOTAL_S, preferredModel } from "@/lib/session-store";
 import type { ComposerSettings } from "@/lib/session-store";
 import { appIntl, useText } from "@/i18n/app";
@@ -164,6 +165,8 @@ export interface MusicRequestFormProps {
    *  "generate and do something other than just save to the library" with
    *  its result. */
   submitLabel?: string;
+  /** Offer to make the music fit a region marked on the timeline. */
+  fit?: { region: Span | null; on: boolean; onChange: (on: boolean) => void };
   /** Whether a stem-separation model is installed, which is what makes
    *  "split this into tracks" offerable at all. False hides the block rather
    *  than showing a switch that would fail on submit. */
@@ -193,6 +196,7 @@ export function MusicRequestForm({
   projectId,
   onChangeProject,
   submitLabel,
+  fit,
   canSeparate = false,
 }: MusicRequestFormProps) {
   const t = useText(createText).music;
@@ -267,6 +271,9 @@ export function MusicRequestForm({
   // Extending has to add something: the slider's floor is the source's own
   // length (the server refuses anything at or below it).
   const durationMin = edit === "extend" && source ? Math.min(Math.ceil(source.duration_s) + 1, durationMax) : 1;
+  const regionS = fit?.region ? fit.region.end - fit.region.start : 0;
+  const fitMax = longestFit(model);
+  const fitting = canFit(settings, model, fit?.region ?? null) && Boolean(fit?.on);
   const [advancedOpen, setAdvancedOpen] = useState(false);
 
   return (
@@ -617,7 +624,7 @@ export function MusicRequestForm({
           <div className="flex items-baseline justify-between">
             <Label id="duration-label">{edit === "extend" ? t.extendTo : t.length}</Label>
             <span className="text-muted-foreground font-(family-name:--font-log) text-xs tabular-nums">
-              {settings.duration.toFixed(1)}s
+              {(fitting ? regionS : settings.duration).toFixed(1)}s
             </span>
           </div>
           <Slider
@@ -627,9 +634,23 @@ export function MusicRequestForm({
             min={durationMin}
             max={durationMax}
             step={0.5}
-            value={[Math.min(Math.max(settings.duration, durationMin), durationMax)]}
+            disabled={fitting}
+            value={[Math.min(Math.max(fitting ? regionS : settings.duration, durationMin), durationMax)]}
             onValueChange={([v]) => patch({ duration: v })}
           />
+          {fit?.region && !edit && !model?.browser_bytes && (
+            <div className="flex items-center justify-between gap-3">
+              <Label htmlFor="fit-region" className="flex min-w-0 flex-col items-start gap-0.5">
+                Fit to marked region
+                <span className="text-muted-foreground text-xs font-normal tabular-nums">
+                  {regionS > fitMax
+                    ? `Longest: ${formatDuration(fitMax)}`
+                    : `${formatDuration(fit.region.start)} – ${formatDuration(fit.region.end)}`}
+                </span>
+              </Label>
+              <Switch id="fit-region" checked={fitting} disabled={regionS < FIT_MIN_S || regionS > fitMax} onCheckedChange={fit.onChange} />
+            </div>
+          )}
         </div>
       )}
 
