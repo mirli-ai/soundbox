@@ -306,6 +306,7 @@ export const UNGUARDED_ROUTES: readonly string[] = [
   "GET /api/audiobooks/:id/pronunciations/export.pls",
   "GET /api/audiobooks/:id/pronunciations/export.txt",
   "GET /api/pronunciations",
+  "POST /api/pronunciations/play",
   "POST /api/pronunciations",
   "POST /api/pronunciations/reorder",
   "POST /api/pronunciations/import",

@@ -25,7 +25,7 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- **One pronunciation dictionary for all speech.** Say how a name or word is read under **Settings > Sound & files > Pronunciation**, and Speech, the studio, audiobooks, the API and MCP all use it. Rules you added for **All books** are in it already, and a book's own rules still come first. Turn it off for one request with `use_dictionary: false`.
+- **One pronunciation dictionary for all speech.** Say how a name or word is read under **Settings > Sound & files > Pronunciation**, and Speech, the studio, audiobooks, the API and MCP all use it. Rules you added for **All books** are in it already, and a book's own rules still come first. `POST /api/speak` takes `use_dictionary: false` to leave it out.
 - **Numbers are read the way you would say them.** English prices, dates, times, years, phone numbers, fractions and units are written as words before a speech model reads them: in Speech, the studio, audiobooks, the API and MCP. **Settings > Sound & files > Numbers in speech** has Auto, On and Off. Also `read_numbers` in the API and `apply_text_normalization` on the ElevenLabs-compatible routes.
 - **The app in Simplified Chinese.** It follows your system's language, or pick one under **Settings → Interface → Language**. Navigation, first-run setup, Settings, Models, the Library and a sound's own page are translated; the remaining pages still show in English.
 - **Describe a voice.** Write what a voice sounds like, hear three takes and save one as a voice you can use anywhere. Works with VoxCPM2, Qwen3 TTS VoiceDesign and the Irodori VoiceDesign models. Also `POST /api/voices/design` and `mirli.design_voice`.

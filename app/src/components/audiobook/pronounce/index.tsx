@@ -140,19 +140,23 @@ export function PronunciationPanel({ bookId }: { bookId: string | null }) {
     <div>
       <PanelSection
         title={
-          <span className="flex items-center gap-2">
-            {(bookId ? (["book", "global"] as const) : (["global"] as const)).map((s) => (
-              <button
-                key={s}
-                type="button"
-                aria-pressed={scope === s}
-                onClick={() => setScope(s)}
-                className={cn("transition-colors", scope === s ? "text-foreground" : "hover:text-foreground")}
-              >
-                {s === "book" ? "This book" : "All speech"}
-              </button>
-            ))}
-          </span>
+          bookId ? (
+            <span className="flex items-center gap-2">
+              {(["book", "global"] as const).map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  aria-pressed={scope === s}
+                  onClick={() => setScope(s)}
+                  className={cn("transition-colors", scope === s ? "text-foreground" : "hover:text-foreground")}
+                >
+                  {s === "book" ? "This book" : "All speech"}
+                </button>
+              ))}
+            </span>
+          ) : (
+            "Rules"
+          )
         }
         action={
           <DropdownMenu>
@@ -253,7 +257,7 @@ export function PronunciationPanel({ bookId }: { bookId: string | null }) {
                 size="icon-sm"
                 variant="ghost"
                 type="button"
-                aria-label="Play the draft rule in context"
+                aria-label="Play the draft rule"
                 disabled={!draft.replacement.trim()}
                 onClick={() => play("draft", { draft })}
               >
@@ -338,7 +342,7 @@ function RuleRow(props: {
           onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
         />
         {r.kind !== "alias" ? <span className="readout text-muted-foreground">{KIND_LABEL[r.kind]}</span> : null}
-        <Button size="icon-sm" variant="ghost" aria-label={`Play ${r.term} in context`} title="Play in context" onClick={props.onPlay}>
+        <Button size="icon-sm" variant="ghost" aria-label={`Play ${r.term}`} title="Play" onClick={props.onPlay}>
           {props.playIcon}
         </Button>
         <DropdownMenu>

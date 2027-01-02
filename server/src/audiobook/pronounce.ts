@@ -98,12 +98,16 @@ export interface PronounceResult {
  * Each claims every span it matches that no earlier rule claimed. IPA/CMU
  * rules on a model without phoneme input are deferred to the end, so an alias
  * for the same term further down still wins over a respelling.
+ *
+ * `leave` is the stretches rules keep out of, such as stage directions. A
+ * term that is a whole stretch itself ("[sic]") still matches.
  */
 export function applyPronunciations(
   text: string,
   rules: PronunciationRule[],
   modelId: string,
   markup = PHONEME_MARKUP,
+  leave: { start: number; end: number }[] = [],
 ): PronounceResult {
   const ordered = orderRules(rules).filter((r) => r.term.trim() && r.replacement.trim());
   const direct: PronunciationRule[] = [];
@@ -124,6 +128,7 @@ export function applyPronunciations(
       const start = m.index ?? 0;
       const end = start + m[0].length;
       if (end === start || overlaps(start, end)) continue;
+      if (leave.some((x) => start < x.end && end > x.start && (start > x.start || end < x.end))) continue;
       let out: string;
       if (as === "alias") out = rule.replacement;
       else if (as === "phonemes") {

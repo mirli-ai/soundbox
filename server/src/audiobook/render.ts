@@ -144,9 +144,11 @@ export class RenderService {
     if (!ready.length) throw new ModelError("No text-to-speech model is installed. Download one from the Models page.");
     // Never fall back onto a model that may charge per render: that has to
     // be chosen, by the voice or the paragraph.
-    const free = ready.filter((m) => !m.metered);
+    // Nor, with no voice, onto one that only clones and has nothing to copy.
+    const free = ready.filter((m) => !m.metered && (voiceId !== null || !m.requires_voice_reference));
     if (!free.length) {
-      throw new ModelError("Only metered models are ready. Give this voice a model in Voice Lab, or pick one for the paragraph under Advanced.");
+      if (bookId === null) throw new ModelError("No model here can read this without a voice. Download one, such as Kokoro, from the Models page.");
+      throw new ModelError("Only metered models, or models that need a voice to copy, are ready. Give this voice a model in Voice Lab, or pick one for the paragraph under Advanced.");
     }
     return { model: (free.find((m) => m.status === "loaded") ?? free[0]!).id, voice_id: voiceId, source: "fallback", notes };
   }

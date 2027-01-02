@@ -7,9 +7,9 @@
  */
 
 import { detectLanguage, likelyForeign } from "../audiobook/import/lang.js";
-import { applyPronunciations } from "../audiobook/pronounce.js";
+import { applyPronunciations, PHONEME_MARKUP } from "../audiobook/pronounce.js";
 import type { PronunciationRule } from "../audiobook/types.js";
-import { outsideMarkup, readNumbers } from "./numbers.js";
+import { markupSpans, readNumbers } from "./numbers.js";
 
 export const READ_NUMBERS = ["auto", "on", "off"] as const;
 export type ReadNumbers = (typeof READ_NUMBERS)[number];
@@ -63,13 +63,14 @@ export function isEnglish(text: string, ctx: Pick<SpokenContext, "language" | "t
   return Boolean(marked) || !ctx.voiceLanguage || ctx.voiceLanguage === "en";
 }
 
+/** `text` with the dictionary's rules, which keep out of stage directions, markup and links. */
+export function applyDictionary(text: string, rules: PronunciationRule[] | undefined, family: string): string {
+  return rules?.length ? applyPronunciations(text, rules, family, PHONEME_MARKUP, markupSpans(text)).text : text;
+}
+
 /** The dictionary first, so a rule for "3M" or "1984" beats the number reader. */
 export function prepareSpeech(text: string, ctx: SpokenContext): string {
-  const { rules } = ctx;
-  const said = rules?.length
-    ? outsideMarkup(text, (words) => applyPronunciations(words, rules, ctx.family).text)
-    : text;
-  return writeNumbers(said, text, ctx);
+  return writeNumbers(applyDictionary(text, ctx.rules, ctx.family), text, ctx);
 }
 
 /** `original` decides the language: a respelling such as "shi-VAWN" has none. */
