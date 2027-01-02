@@ -20,6 +20,13 @@ const tracks: Messages["tracks"] = {
     backNamed: "{title} 뒤로 스크롤",
     forwardNamed: "{title} 앞으로 스크롤",
   },
+  voices: {
+    search: "음성 검색",
+    filters: "필터",
+    count: "음성 {total}개 중 {shown}개",
+    none: "일치하는 음성이 없습니다",
+    clear: "필터 지우기",
+  },
   samples: {
     placeholder: "임시",
     placeholderLog: "임시",

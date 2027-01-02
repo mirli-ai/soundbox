@@ -12,6 +12,8 @@ const home: Messages["home"] = {
     lede: "شغّل نماذج مفتوحة في متصفحك. لا حاجة إلى حساب أو رصيد.",
     tryWeb: "جرّب في المتصفح",
     desktop: "نزّل تطبيق سطح المكتب",
+    stars: { zero: "{count} نجمة على GitHub", one: "نجمة واحدة على GitHub", two: "نجمتان على GitHub", few: "{count} نجوم على GitHub", many: "{count} نجمة على GitHub", other: "{count} نجمة على GitHub" },
+    platforms: "Windows, macOS, Linux",
   },
   makes: {
     /** Screen-reader heading for the section; the visible text is `line`. */

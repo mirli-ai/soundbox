@@ -1,4 +1,5 @@
 /** Public homepage. The examples play locally and creation opens Mirli Web. */
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   AudioLinesIcon,
@@ -21,7 +22,7 @@ import { assetUrl } from "@/lib/asset-url";
 import { cloudWaitlistHref, MODELS_HUB_HREF, REPO_URL, repoFile, webAppHref } from "@/lib/marketing-links";
 import { cn } from "@/lib/utils";
 import { SiteArt, type ArtSlot } from "@/components/site-art";
-import { useMessages } from "@/i18n/context";
+import { useMessages, usePlural } from "@/i18n/context";
 import { rich } from "@/i18n/format";
 import { LanguageLinks } from "@/i18n/language-links";
 
@@ -133,6 +134,41 @@ function Code({ children, label }: { children: string; label: string }) {
 
 /* ------------------------------------------------------------------ hero */
 
+/** GitHub stars from /api/stars, or null until it answers and whenever it can't. */
+function useStars(): number | null {
+  const [stars, setStars] = useState<number | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/stars/", { signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { stars?: unknown } | null) => {
+        if (typeof d?.stars === "number" && d.stars > 0) setStars(d.stars);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
+  return stars;
+}
+
+function HeroProof() {
+  const { hero } = useMessages().home;
+  const plural = usePlural();
+  const stars = useStars();
+  return (
+    <p className="readout text-muted-foreground mt-5">
+      {stars !== null && (
+        <>
+          <a href={REPO_URL} target="_blank" rel="noreferrer noopener" className="hover:text-foreground underline-offset-4 hover:underline">
+            <bdi>{plural(hero.stars, stars)}</bdi>
+          </a>
+          {" · "}
+        </>
+      )}
+      <bdi>{hero.platforms}</bdi>
+    </p>
+  );
+}
+
 function Hero() {
   const { hero } = useMessages().home;
   return (
@@ -154,6 +190,7 @@ function Hero() {
               <Link to="/download"><DownloadIcon />{hero.desktop}</Link>
             </Button>
           </div>
+          <HeroProof />
         </div>
         <HeroClips ids={HERO_SAMPLES} />
       </div>

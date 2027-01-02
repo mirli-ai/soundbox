@@ -5,6 +5,7 @@
 import type { FastifyInstance } from "fastify";
 
 import { NULLABLE_SETTINGS, type SettingsData, checkSoundsDir } from "../config.js";
+import { checkHubEndpoint } from "../models/hub.js";
 import { settingsPatchSchema } from "../schemas.js";
 import type { MirliService } from "../service.js";
 import { intQuery } from "./helpers.js";
@@ -36,6 +37,7 @@ export function registerSettings(app: FastifyInstance, svc: MirliService): void 
     if (typeof patch.sounds_dir === "string" && patch.sounds_dir.trim()) {
       patch.sounds_dir = checkSoundsDir(patch.sounds_dir);
     }
+    if (patch.hf_endpoint?.trim()) patch.hf_endpoint = checkHubEndpoint(patch.hf_endpoint, "settings");
     return svc.updateSettings(patch);
   });
 

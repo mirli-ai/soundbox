@@ -1329,7 +1329,7 @@
       "id": "audiocpp-irodori-tts-600m-v3-voicedesign",
       "name": "Irodori TTS 600M v3 VoiceDesign (audio.cpp)",
       "vendor": "Unverified",
-      "description": "Voice-design fine-tune of Irodori TTS (600M v3). The loader family registers a vdes task for designing a voice from a text description, which Mirli does not drive yet - this entry runs it as plain tts, which may or may not be what these weights are for. Untested end-to-end; licence needs confirming against the model card before real use.",
+      "description": "Voice-design fine-tune of Irodori TTS (600M v3). Takes a written description of a voice as its caption. Japanese only. Untested end-to-end; licence needs confirming against the model card before real use.",
       "family": "irodori_tts",
       "audiocpp_package_id": "irodori_tts_600m_v3_voicedesign_q8_0",
       "audiocpp_target_dir": "Irodori-TTS-600M-v3-VoiceDesign-GGUF",
@@ -1362,6 +1362,10 @@
         "voice_reference": true
       },
       "max_cfg": 3.0,
+      "voice_design": {
+        "option": "caption",
+        "sample_text": "はじめまして。今日は少しだけ時間をいただいて、この声がどんなふうに聞こえるのか、ゆっくり確かめてみましょう。"
+      },
       "task": "tts",
       "gated": false,
       "verified": false
@@ -1403,6 +1407,10 @@
         "voice_reference": true
       },
       "max_cfg": 3.0,
+      "voice_design": {
+        "option": "caption",
+        "sample_text": "はじめまして。今日は少しだけ時間をいただいて、この声がどんなふうに聞こえるのか、ゆっくり確かめてみましょう。"
+      },
       "task": "tts",
       "gated": false,
       "verified": false
@@ -2023,7 +2031,7 @@
       "id": "audiocpp-qwen3-tts-1-7b-voicedesign",
       "name": "Qwen3 TTS 1.7B VoiceDesign (audio.cpp)",
       "vendor": "Alibaba",
-      "description": "VoiceDesign fine-tune of Qwen3 TTS (1.7B). The loader family registers a vdes task for designing a voice from a text description, which Mirli does not drive yet - this entry runs it as plain tts, which may or may not be what these weights are for. Untested end-to-end; licence needs confirming against the model card before real use.",
+      "description": "VoiceDesign fine-tune of Qwen3 TTS (1.7B). Takes a written description of a voice as its instruct option. It cannot read from a clip, so a designed voice is saved to a model that can, such as Qwen3 TTS 1.7B Base. Untested end-to-end; licence needs confirming against the model card before real use.",
       "family": "qwen3_tts",
       "audiocpp_package_id": "qwen3_tts_1_7b_voicedesign_q8_0",
       "audiocpp_target_dir": "Qwen3-TTS-12Hz-1.7B-VoiceDesign-GGUF",
@@ -2055,6 +2063,9 @@
         "text": true
       },
       "max_cfg": 3.0,
+      "voice_design": {
+        "option": "instruct"
+      },
       "task": "tts",
       "gated": false,
       "verified": false
@@ -2103,7 +2114,7 @@
       "id": "audiocpp-voxcpm2",
       "name": "VoxCPM2 (audio.cpp)",
       "vendor": "OpenBMB",
-      "description": "Text-to-speech via the voxcpm2 loader family. Untested end-to-end; licence needs confirming against the model card before real use.",
+      "description": "Text-to-speech via the voxcpm2 loader family. Clones from a clip, and designs a voice from a written description placed in parentheses before the text. Untested end-to-end; licence needs confirming against the model card before real use.",
       "family": "voxcpm2",
       "audiocpp_package_id": "voxcpm2_q8_0",
       "audiocpp_target_dir": "VoxCPM2-GGUF",
@@ -2127,6 +2138,17 @@
         "cfg": 1.0
       },
       "request_options": {},
+      "session_options": {
+        "voxcpm2.weight_context_mb": "8",
+        "voxcpm2.text_embedding_graph_context_mb": "32",
+        "voxcpm2.lm_step_graph_context_mb": "32",
+        "voxcpm2.projection_graph_context_mb": "32",
+        "voxcpm2.local_encoder_graph_context_mb": "32",
+        "voxcpm2.dit_graph_context_mb": "32",
+        "voxcpm2.audiovae_weight_context_mb": "8",
+        "voxcpm2.audiovae_graph_context_mb": "32",
+        "voxcpm2.audiovae_encoder_graph_context_mb": "32"
+      },
       "supports": {
         "negative_prompt": false,
         "seed": true,
@@ -2136,6 +2158,9 @@
         "voice_reference": true
       },
       "max_cfg": 3.0,
+      "voice_design": {
+        "option": null
+      },
       "task": "tts",
       "gated": false,
       "verified": false

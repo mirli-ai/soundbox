@@ -12,6 +12,8 @@ const home: Messages["home"] = {
     lede: "Açık modelleri tarayıcınızda çalıştırın. Hesap veya kredi gerekmez.",
     tryWeb: "Tarayıcıda dene",
     desktop: "Mirli’yi indir",
+    stars: { one: "{count} GitHub yıldızı", other: "{count} GitHub yıldızı" },
+    platforms: "Windows, macOS, Linux",
   },
   makes: {
     /** Screen-reader heading for the section; the visible text is `line`. */

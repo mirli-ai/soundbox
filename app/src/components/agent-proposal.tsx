@@ -49,6 +49,7 @@ const TOOL_WORDS: Record<string, string> = {
   "mirli.import_manuscript": "Import a manuscript",
   "mirli.get_audiobook": "Read the book",
   "mirli.list_voices": "List your voices",
+  "mirli.design_voice": "Design a voice",
   "mirli.list_audiobooks": "List your audiobooks",
   "mirli.delete_sound": "Delete a sound",
 };

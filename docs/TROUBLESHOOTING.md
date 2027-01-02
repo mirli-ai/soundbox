@@ -11,7 +11,7 @@ its buttons open the place to fix it:
 |---|---|
 | "… runs on the audio.cpp binary, which isn't on this machine yet" | Mirli needs its engine, audio.cpp, before it can download a model, and the app cannot install it for you yet. Install it once as [How Mirli picks a build](./AUDIOCPP.md#how-mirli-picks-a-build) describes, and then download again. |
 | **Hugging Face refused the download** | The model is gated. Follow [Install a gated model](./MODELS.md#install-a-gated-model). |
-| **The server could not reach huggingface.co** | Check your internet connection, VPN or proxy, then click **Retry**. |
+| **The server could not reach huggingface.co** | Check your internet connection, VPN or proxy, then click **Retry**. If your network blocks Hugging Face, [set a mirror](./INSTALL-MODELS.md#download-where-hugging-face-is-blocked). |
 | **The download stopped receiving data** | Check your connection, then click **Retry**. The download continues from where it stopped. |
 | **The download ended before the whole file arrived** | Click **Retry**. If it keeps happening, report it: the file may have changed upstream. |
 | **There is not enough disk space** | Free space on the drive that holds the `.mirli` folder in your home folder, then download again. **Details** shows the sizes. |

@@ -28,7 +28,8 @@ fix to the web app is a fix to the desktop app, and the two cannot drift.
 The cost is a Node runtime inside the installer. The installed app runs on
 the Node shipped beside its executable, not on whatever Node the machine has,
 because its native module, `better-sqlite3`, was built for that Node's ABI.
-`SOUNDBOX_NODE` overrides it.
+`SOUNDBOX_NODE` overrides it. The file is named `mirli-node`: the `.deb` puts
+it in `/usr/bin`, where `node` belongs to the distribution's `nodejs` package.
 
 ## Where the server comes from
 

@@ -12,7 +12,8 @@
  *     server/node_modules/                  its production dependencies only
  *     live/voice/                           the voice worker for Calls, Windows x64 only
  *     README.md, docs/*.md, LICENSE         read by the assistant (server/src/llm/docs.ts)
- *   src-tauri/binaries/node-<triple>[.exe]  → next to the app's executable
+ *   src-tauri/binaries/mirli-node-<triple>[.exe]  → next to the app's executable
+ *                                         (/usr/bin in the .deb, so never plain `node`)
  *
  * The layout mirrors the repo on purpose: the server finds its UI, catalogs,
  * skills and docs relative to its own files, so the same paths work in both.
@@ -307,6 +308,6 @@ const tar =
 execFileSync(tar, ["-xf", archivePath, "-C", cache], { stdio: "inherit" });
 
 mkdirSync(binaries, { recursive: true });
-const sidecar = join(binaries, `node-${triple}${target.exe.endsWith(".exe") ? ".exe" : ""}`);
+const sidecar = join(binaries, `mirli-node-${triple}${target.exe.endsWith(".exe") ? ".exe" : ""}`);
 cpSync(join(unpacked, target.exe), sidecar);
 console.log(`\nStaged ${stage}\nStaged ${sidecar}`);

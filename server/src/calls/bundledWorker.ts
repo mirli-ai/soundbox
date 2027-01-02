@@ -21,6 +21,7 @@ import { fileURLToPath } from "node:url";
 import { MODEL_HEADROOM_BYTES, TransferRate, downloadToFile, retryLine } from "../download.js";
 import { getLogger } from "../logging.js";
 import { backend } from "../models/audiocpp.js";
+import { Hub, type HubEndpoint, HUB_ORIGIN } from "../models/hub.js";
 import { findBinary } from "../models/audiocppBinary.js";
 import { findServerBinary } from "../models/audiocppRuntime.js";
 import * as llama from "../models/llamaServerBinary.js";
@@ -87,6 +88,8 @@ export interface BundledWorkerOptions {
   /** Read at each start: a profile or settings change moves these. */
   paths: () => { root: string; sounds: string; models: string };
   hfToken: () => string | null;
+  /** The Hugging Face mirror in Settings or HF_ENDPOINT, if any. */
+  hubEndpoint?: () => HubEndpoint | null;
   dir?: string;
   env?: NodeJS.ProcessEnv;
   platform?: NodeJS.Platform;
@@ -151,7 +154,11 @@ export class BundledWorker {
         fetch: async (progress) => {
           const rate = new TransferRate();
           let fraction = 0;
-          await downloadToFile(w.url, dest, {
+          // No token: these files are public. The pinned hash holds for a mirror too.
+          const hub = w.url.startsWith(`${HUB_ORIGIN}/`) ? new Hub(this.opts.hubEndpoint?.() ?? null, null) : null;
+          const url = hub ? w.url.replace(HUB_ORIGIN, hub.origin) : w.url;
+          await downloadToFile(url, dest, {
+            fetch: hub?.fetch,
             expectedBytes: w.bytes,
             expectedSha256: w.sha256,
             headroomBytes: MODEL_HEADROOM_BYTES,
@@ -169,7 +176,7 @@ export class BundledWorker {
       const spec = llmModelSpec(LLM_ID)!;
       const models = this.opts.paths().models;
       if (!this.env.LLM_GGUF && !(await isFile(weightsPath(models, spec)))) {
-        out.push({ bytes: spec.size_bytes, fetch: (progress) => downloadWeights(models, spec, this.opts.hfToken(), progress) });
+        out.push({ bytes: spec.size_bytes, fetch: (progress) => downloadWeights(models, spec, this.opts.hfToken(), progress, this.opts.hubEndpoint?.() ?? null) });
       }
     }
     return out;

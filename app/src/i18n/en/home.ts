@@ -1,3 +1,5 @@
+import type { Plural } from "../format";
+
 /** Strings for the homepage, `/` (app/src/routes/welcome.tsx). */
 export default {
   seo: {
@@ -9,6 +11,9 @@ export default {
     lede: "Run open models in your browser. No account or credits needed.",
     tryWeb: "Try in browser",
     desktop: "Download desktop",
+    /** Under the buttons; the count is live (/api/stars) and left out when it is not known. */
+    stars: { one: "{count} GitHub star", other: "{count} GitHub stars" } as Plural,
+    platforms: "Windows, macOS, Linux",
   },
   makes: {
     /** Screen-reader heading for the section; the visible text is `line`. */

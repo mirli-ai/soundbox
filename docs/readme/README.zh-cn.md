@@ -191,6 +191,8 @@ curl -X POST http://127.0.0.1:17494/api/generate \
 
 任何可以设置 OpenAI base URL 的工具都能用 Mirli 生成语音：把它指向 `http://127.0.0.1:17494/v1`，即可使用 `/v1/audio/speech` 和 `/v1/audio/transcriptions`。见[兼容 OpenAI 的路由](../../docs/API-OPENAI.md)。
 
+为 ElevenLabs 编写的应用可以把 base URL 改为 `http://127.0.0.1:17494/elevenlabs`。见[兼容 ElevenLabs 的路由](../../docs/API-ELEVENLABS.md)。
+
 </details>
 
 ## 文档
