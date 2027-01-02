@@ -334,6 +334,8 @@ export const createText = area("create", {
     /** Buttons on a timeline with nothing on it. */
     addSound: "Add a sound",
     addVideo: "Add a video",
+    /** When a second video is dropped. */
+    videoBusy: "Another video is still being added",
     /** The menu of timeline tools there is no room for. */
     more: "More tools",
     /** The Timeline header. */

@@ -562,6 +562,8 @@ export interface StoryTimelineProps {
   /** A dropped or picked file that has a picture. Without this, a video file
    *  is imported as its sound. */
   onVideoFile?: (file: File) => Promise<void>;
+  /** One is on its way already. */
+  videoUploading?: boolean;
   /** Named points in time. Dragged clips snap to them. */
   markers?: StoryMarker[];
   /** Absent where a timeline has no markers, which hides every control. */
@@ -631,6 +633,7 @@ export function StoryTimeline({
   video = null,
   onRemoveVideo,
   onVideoFile,
+  videoUploading = false,
   markers = NO_MARKERS,
   markerEdits,
   canDuck = false,
@@ -648,6 +651,9 @@ export function StoryTimeline({
     const there = markers.find((m) => Math.abs(m.at_s - at_s) < SAME_MARKER_S);
     setNaming(there?.id ?? markerEdits?.add(at_s) ?? null);
   };
+  /** Chosen in the More tools menu, and run once it has closed: it hands the
+   *  focus back then, which would take it from the new marker's name. */
+  const afterMenu = useRef<(() => void) | null>(null);
   const markerRow = markerEdits !== undefined && (video !== null || markers.length > 0);
   const lanesTop =
     RULER_HEIGHT + (video ? FILMSTRIP_HEIGHT : 0) + (markerRow ? MARKER_ROW_HEIGHT : 0);
@@ -2360,7 +2366,18 @@ export function StoryTimeline({
                 <EllipsisIcon />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-max max-w-[min(22rem,calc(100vw-1.5rem))]">
+            <DropdownMenuContent
+              align="end"
+              className="w-max max-w-[min(22rem,calc(100vw-1.5rem))]"
+              // Space chooses the tool rather than playing the story.
+              onKeyDown={(e) => e.key === " " && e.stopPropagation()}
+              onCloseAutoFocus={(e) => {
+                if (!afterMenu.current) return;
+                e.preventDefault();
+                afterMenu.current();
+                afterMenu.current = null;
+              }}
+            >
               {tools.filter((tool) => !shown.has(tool.id)).map((tool) => (
                 <DropdownMenuItem
                   key={tool.id}
@@ -2368,7 +2385,8 @@ export function StoryTimeline({
                   onSelect={(e) => {
                     // Zooming is done a few steps at a time.
                     if (tool.zoom) e.preventDefault();
-                    tool.onClick();
+                    if (tool.id === "marker") afterMenu.current = tool.onClick;
+                    else tool.onClick();
                   }}
                 >
                   {tool.icon}
@@ -2783,7 +2801,7 @@ export function StoryTimeline({
         </div>
       </div>
 
-      {segments.length === 0 && pending.length === 0 && !readOnly && !importing && (
+      {segments.length === 0 && pending.length === 0 && !readOnly && !importing && !videoUploading && recorder.state !== "recording" && (
         <div
           className="pointer-events-none absolute inset-x-0 bottom-8 z-40 flex flex-wrap items-center justify-center gap-2 px-3 [&>*]:pointer-events-auto [&>*]:bg-card"
           style={{ top: lanesTop + LANE_HEIGHT * 2 }}
@@ -3768,9 +3786,15 @@ function Clip({
       {segment.sound?.peaks?.length ? (
         <Waveform peaks={clipPeaks(segment, segment.sound)} width={width} color={laneColor(lane, 0.85)} />
       ) : null}
-      {/* Clear of the fade handles in the corners, when there are any. */}
-      <div className={cn("absolute inset-x-0 top-0 flex items-center gap-1 py-0.5", width > 36 ? "px-5" : "px-1.5")}>
-        {voice && width > 36 && (
+      {/* Clear of the fade handles in the corners, when there are any. A narrow
+          clip's name runs under the second one, or there'd be no room for it. */}
+      <div
+        className={cn(
+          "absolute inset-x-0 top-0 flex items-center gap-1 py-0.5",
+          width > 72 ? "px-5" : width > 36 ? "pr-1.5 pl-5" : "px-1.5",
+        )}
+      >
+        {voice && width > 72 && (
           <VoiceAvatar voice={voice} className="size-3 rounded-full" />
         )}
         <span className="truncate text-[10px] font-medium">

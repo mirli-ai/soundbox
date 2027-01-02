@@ -2254,6 +2254,7 @@ export function StudioEditor({
             video={picture.video}
             onRemoveVideo={picture.remove}
             onVideoFile={picture.attach}
+            videoUploading={picture.uploading !== null}
             markers={picture.markers}
             markerEdits={{
               add: picture.addMarker,

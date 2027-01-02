@@ -18,6 +18,8 @@ import {
   type StoryVideo,
 } from "@/lib/api";
 import type { EditHistory } from "@/hooks/use-edit-history";
+import { getText } from "@/i18n/app";
+import { createText } from "@/i18n/en/app/create";
 import { formatDuration } from "@/lib/format";
 import { qk } from "@/lib/queries";
 import { nextCutNumber } from "@/lib/scene-cuts";
@@ -92,7 +94,10 @@ export function useStoryVideo(storyId: string, history: EditHistory): StoryVideo
     commit(() => api.detachVideo(storyId), "Could not remove the video");
 
   const attach = async (file: File): Promise<void> => {
-    if (uploading !== null) return;
+    if (uploading !== null) {
+      toast.error(getText(createText).clips.videoBusy);
+      return;
+    }
     if (file.size > MAX_VIDEO_BYTES) {
       toast.error("Videos can be up to 2 GB.");
       return;
