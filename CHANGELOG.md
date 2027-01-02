@@ -28,7 +28,7 @@ to follow [Semantic Versioning](https://semver.org/).
 ### Added
 
 - **One pronunciation dictionary for all speech.** Say how a name or word is read under **Settings > Sound & files > Pronunciation**, and Speech, the studio, audiobooks, the API and MCP all use it. Rules you added for **All books** are in it already, and a book's own rules still come first. `POST /api/speak` takes `use_dictionary: false` to leave it out.
-- **Numbers are read the way you would say them.** English prices, dates, times, years, phone numbers, fractions and units are written as words before a speech model reads them: in Speech, the studio, audiobooks, the API and MCP. **Settings > Sound & files > Numbers in speech** has Auto, On and Off. Also `read_numbers` in the API and `apply_text_normalization` on the ElevenLabs-compatible routes.
+- **Home Assistant.** Use your voices and local speech recognition in Home Assistant, over the Wyoming protocol. Off by default: turn on **Wyoming server** under **Settings** > **Home Assistant**. It answers this computer only until you allow other devices, and the protocol has no password. See [Use Mirli with Home Assistant](docs/HOME-ASSISTANT.md).
 - **Speak text while it is being written.** `GET /api/speak/socket` is a WebSocket that takes text a few words at a time, reads each sentence as soon as it is complete, and stops when you cancel. See [Stream text into speech](docs/API-SPEECH.md#stream-text-into-speech).
 - Apps that use ElevenLabs' `stream-input` WebSocket, including the Python SDK's `convert_realtime`, can use Mirli. See [ElevenLabs-compatible endpoints](docs/API-ELEVENLABS.md#stream-text-into-speech).
 - **The app in Simplified Chinese.** It follows your system's language, or pick one under **Settings → Interface → Language**. Navigation, first-run setup, Settings, Models, the Library and a sound's own page are translated; the remaining pages still show in English.
@@ -37,11 +37,13 @@ to follow [Semantic Versioning](https://semver.org/).
 - **Master a song or a studio mix.** **Master…** in a sound's menu, and **Export** in the studio, offer three characters (Warm, Balanced, Bright) at three loudness levels. The master is a new sound that lists its integrated loudness, true peak (never above -1 dBTP) and loudness range, and it plays against the original at matched loudness. Also `POST /api/sounds/<SOUND_ID>/master` and `mirli.master`.
 - Voices have tags and attributes (gender, age, accent, language and use case). Filter by them in the Voice Lab, every voice picker and `mirli.list_voices`.
 - Search the Kokoro voices on the website by name, language, accent or gender, and filter the list. A filtered list has its own link.
+- The website has pages for describing a voice and for seamless loops, each with real takes to play, in all 13 languages.
 - Studio stories export captions of their spoken lines as SRT or VTT, with speaker names on or off. `mirli.export_story` takes `captions` too.
 - Download models where huggingface.co is blocked: set **Download mirror** in Settings, or `HF_ENDPOINT`. Files from a mirror are checked against checksums that ship with Mirli, and your Hugging Face token is never sent to one.
-- The create panel and the assistant chat are in Simplified Chinese too.
+- The create panel, the assistant chat and Voice Lab are in Simplified Chinese too.
 - Mix a split track's stems on its own page: volume, mute and solo for each stem as it plays, **Save this mix**, and **Download stems** as a zip. **Open stems in Studio** carries the balance across. New stems keep the level they had in the track instead of each being evened to the same loudness.
 - Repair a clipped or clicky sound without generating it again. The Library shows **Repair** next to the quality label, and it is available as the `declip`, `declick` and `repair` edits and the `mirli.repair_sound` MCP tool.
+- **Numbers are read the way you would say them.** English prices, dates, times, years, phone numbers, fractions and units are written as words before a speech model reads them: in Speech, the studio, audiobooks, the API and MCP. **Settings > Sound & files > Numbers in speech** has Auto, On and Off. Also `read_numbers` in the API and `apply_text_normalization` on the ElevenLabs-compatible routes.
 - **Score a video in the studio.** Drop a video on the timeline to see its frames above the lanes and watch it in a **Video** panel that follows the playhead and opens in its own window. Its original sound gets its own track. Name moments with markers that clips snap to, and export the whole video without re-encoding the picture, or only a marked region. Agents can do the same with `mirli.attach_video`, `mirli.get_video_frames`, `mirli.add_markers`, `mirli.remove_marker` and `mirli.export_video`. See [Score a video](docs/STUDIO-VIDEO.md).
 - Export sounds with a preset for Godot, Unity, Unreal, web or mobile, or save your own. Many sounds go to one folder with a JSON manifest. Downloads can also be OGG Vorbis or Opus. Available in the library, over HTTP and over MCP.
 
@@ -74,6 +76,8 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Vevo2 is no longer picked to read text with no voice chosen. It needs a voice recording to copy.
+- Cancelling a read before it starts no longer leaves an empty session in the library.
 - Speech to text from ElevenLabs' Python SDK no longer fails with `entity_detection is not supported`.
 - When the prompt assistant can't be reached, takes too long, refuses the request or returns an error, the message says so instead of blaming Hugging Face.
 - Access checks are applied consistently to every route.

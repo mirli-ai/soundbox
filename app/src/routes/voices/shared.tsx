@@ -26,6 +26,7 @@ import {
   PauseIcon,
   PlayIcon,
   PlugIcon,
+  SparklesIcon,
   UsersRoundIcon,
 } from "@/lib/icons";
 
@@ -388,6 +389,7 @@ const RAIL: SiteRailGroup[] = [
     links: [
       { href: "/voices/", label: "Overview", icon: MicVocalIcon },
       { href: "/voices/languages/", label: "Languages", icon: AudioLinesIcon },
+      { href: "/voices/design/", label: "Describe a voice", icon: SparklesIcon },
       { href: "/voices/api/", label: "API", icon: PlugIcon },
     ],
   },

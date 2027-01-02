@@ -34,6 +34,7 @@ import {
   elevenLabsErrorResponse,
   foldSeed,
   languageOption,
+  normalizationOf,
   outputFormat,
   queryOne,
   useElevenLabsShapes,
@@ -92,7 +93,7 @@ function normalization(request: FastifyRequest): ReadNumbers | null {
   if (raw === null) return null;
   const mode = READ_NUMBERS.find((m) => m === raw);
   if (!mode) throw new ElevenLabsHttpError(400, `${name} must be auto, on or off.`, "invalid_parameters", name);
-  return mode;
+  return normalizationOf(mode);
 }
 
 /** The query, checked before the socket opens. */

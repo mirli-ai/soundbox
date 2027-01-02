@@ -13,6 +13,8 @@ import { StemSplitterPage } from "./routes/stem-splitter";
 import { DownloadPage } from "./routes/download";
 import { VideoPage } from "./routes/video";
 import { DevelopersPage } from "./routes/developers";
+import { VoiceDesignPage } from "./features/voice-design";
+import { SoundLoopsPage } from "./features/sound-loops";
 import { landerComponent, LANDER_PATHS } from "./routes/lander";
 import { DOC_PAGES } from "./docs/pages";
 import { BLOG_POSTS } from "./blog/posts";
@@ -175,6 +177,18 @@ const pages: RouteRecord[] = [
     path: "voices/api",
     Component: VoicesApiPage,
     entry: "../app/src/routes/voices/api.tsx",
+  },
+  {
+    // The feature pages (src/features/): one thing Mirli does, with something
+    // to play first. A static path outranks `sfx/:slug`.
+    path: "voices/design",
+    Component: VoiceDesignPage,
+    entry: "src/features/voice-design.tsx",
+  },
+  {
+    path: "sfx/loops",
+    Component: SoundLoopsPage,
+    entry: "src/features/sound-loops.tsx",
   },
   {
     // Marketing content about the five models Mirli runs locally.

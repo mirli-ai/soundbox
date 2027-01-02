@@ -6,7 +6,7 @@
  * check keep the text as it was written.
  */
 
-import { detectLanguage, likelyForeign } from "../audiobook/import/lang.js";
+import { detectLanguage, likelyForeign, soundsEnglish } from "../audiobook/import/lang.js";
 import { applyPronunciations, PHONEME_MARKUP } from "../audiobook/pronounce.js";
 import type { PronunciationRule } from "../audiobook/types.js";
 import { markupSpans, readNumbers } from "./numbers.js";
@@ -51,7 +51,12 @@ const BRITISH = /british|english accent|scottish|welsh|irish|australian|new zeal
 
 const ENGLISH = /^en(?:$|[-_]|glish)/i;
 
-/** Is this text English? The request decides, then the text, then the voice. */
+/**
+ * Is this text English? The request decides, then the text, then the voice,
+ * then what it is marked as. Text with no sign of English in it is left alone
+ * even for an English voice: a digit in another language is better than an
+ * English word in it.
+ */
 export function isEnglish(text: string, ctx: Pick<SpokenContext, "language" | "textLanguage" | "voiceLanguage">): boolean {
   const asked = ctx.language?.trim().toLowerCase();
   if (asked && asked !== "auto") return ENGLISH.test(asked);
@@ -60,7 +65,8 @@ export function isEnglish(text: string, ctx: Pick<SpokenContext, "language" | "t
   const found = detectLanguage(text);
   if (found) return found === "en";
   if (likelyForeign(text)) return false;
-  return Boolean(marked) || !ctx.voiceLanguage || ctx.voiceLanguage === "en";
+  if (ctx.voiceLanguage && !ENGLISH.test(ctx.voiceLanguage)) return false;
+  return soundsEnglish(text, Boolean(ctx.voiceLanguage || marked));
 }
 
 /** `text` with the dictionary's rules, which keep out of stage directions, markup and links. */

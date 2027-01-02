@@ -17,6 +17,7 @@ import siteTracks from "./site-tracks";
 import sound from "./sound";
 import theme from "./theme";
 import tours from "./tours";
+import voices from "./voices";
 
 /** By area name (`en/app/*.ts`). Loaded when the app's language is this one. */
 export const app = {
@@ -39,4 +40,5 @@ export const app = {
   sound,
   theme,
   tours,
+  voices,
 };

@@ -1,0 +1,158 @@
+{
+  "voice-design": {
+    "keeper": {
+      "model": "audiocpp-voxcpm2",
+      "description": "An old lighthouse keeper, low and gravelly, unhurried",
+      "text": "Storm's coming in from the west. You'd best tie that boat up twice, and then come inside.",
+      "take": 1,
+      "of": 3,
+      "seed": 4100,
+      "duration_s": 6.24,
+      "lufs": -19.1
+    },
+    "reporter": {
+      "model": "audiocpp-voxcpm2",
+      "description": "A young woman, bright and quick, like a sports reporter on the sideline",
+      "text": "Two minutes left, one goal in it, and nobody in this stadium is sitting down!",
+      "take": 1,
+      "of": 3,
+      "seed": 4100,
+      "duration_s": 4.16,
+      "lufs": -18.0
+    },
+    "host-1": {
+      "model": "audiocpp-voxcpm2",
+      "description": "A warm middle-aged man hosting a late night radio show, close to the microphone",
+      "text": "It's just gone midnight. If you're still up, pull in a chair. I've got a good one for you.",
+      "take": 1,
+      "of": 3,
+      "seed": 4100,
+      "duration_s": 4.25,
+      "lufs": -18.0
+    },
+    "host-2": {
+      "model": "audiocpp-voxcpm2",
+      "description": "A warm middle-aged man hosting a late night radio show, close to the microphone",
+      "text": "It's just gone midnight. If you're still up, pull in a chair. I've got a good one for you.",
+      "take": 2,
+      "of": 3,
+      "seed": 4101,
+      "duration_s": 4.64,
+      "lufs": -18.0
+    },
+    "host-3": {
+      "model": "audiocpp-voxcpm2",
+      "description": "A warm middle-aged man hosting a late night radio show, close to the microphone",
+      "text": "It's just gone midnight. If you're still up, pull in a chair. I've got a good one for you.",
+      "take": 3,
+      "of": 3,
+      "seed": 4102,
+      "duration_s": 6.09,
+      "lufs": -18.0
+    },
+    "goblin": {
+      "model": "audiocpp-voxcpm2",
+      "description": "A small goblin, squeaky, nasal and sly",
+      "text": "Shiny coin, yes? Give it here, and maybe I remember where the key is.",
+      "take": 2,
+      "of": 3,
+      "seed": 4101,
+      "duration_s": 5.44,
+      "lufs": -18.0
+    },
+    "grandmother": {
+      "model": "audiocpp-voxcpm2",
+      "description": "An elderly woman, soft and kind, reading to a child at bedtime",
+      "text": "And the little fox curled up under the hill, and do you know what she dreamed about?",
+      "take": 3,
+      "of": 3,
+      "seed": 4102,
+      "duration_s": 5.28,
+      "lufs": -18.0
+    },
+    "computer": {
+      "model": "audiocpp-voxcpm2",
+      "description": "A spaceship's computer, a calm woman with a flat, precise delivery",
+      "text": "Cabin pressure is stable. Outer door will open in ten seconds. Please hold the rail.",
+      "take": 1,
+      "of": 3,
+      "seed": 4100,
+      "duration_s": 6.83,
+      "lufs": -20.1
+    }
+  },
+  "loops": {
+    "rain-plain": {
+      "model": "audiocpp-stable-audio-3-sfx",
+      "prompt": "steady rain on a tin roof, close, dense small drops, no thunder",
+      "seed": 7,
+      "loop": false,
+      "period_s": 7.241337868480725,
+      "lead_s": 0.1,
+      "lufs": -24.2
+    },
+    "rain-loop": {
+      "model": "audiocpp-stable-audio-3-sfx",
+      "prompt": "steady rain on a tin roof, close, dense small drops, no thunder",
+      "seed": 7,
+      "loop": true,
+      "period_s": 6.987596371882086,
+      "lead_s": 0.1,
+      "lufs": -24.2
+    },
+    "campfire-plain": {
+      "model": "audiocpp-stable-audio-3-sfx",
+      "prompt": "campfire crackling up close at night, soft pops and low flame",
+      "seed": 7,
+      "loop": false,
+      "period_s": 7.016326530612245,
+      "lead_s": 0.1,
+      "lufs": -22.0
+    },
+    "campfire-loop": {
+      "model": "audiocpp-stable-audio-3-sfx",
+      "prompt": "campfire crackling up close at night, soft pops and low flame",
+      "seed": 7,
+      "loop": true,
+      "period_s": 7.82156462585034,
+      "lead_s": 0.1,
+      "lufs": -22.0
+    },
+    "engine-plain": {
+      "model": "audiocpp-stable-audio-3-sfx",
+      "prompt": "large ship engine room, deep steady diesel hum with a slow mechanical pulse",
+      "seed": 7,
+      "loop": false,
+      "period_s": 6.291451247165533,
+      "lead_s": 0.1,
+      "lufs": -22.0
+    },
+    "engine-loop": {
+      "model": "audiocpp-stable-audio-3-sfx",
+      "prompt": "large ship engine room, deep steady diesel hum with a slow mechanical pulse",
+      "seed": 7,
+      "loop": true,
+      "period_s": 6.500113378684807,
+      "lead_s": 0.1,
+      "lufs": -22.0
+    },
+    "cave-plain": {
+      "model": "audiocpp-stable-audio-3-sfx",
+      "prompt": "inside a deep cave, water dripping into a pool, long echo, low air rumble",
+      "seed": 7,
+      "loop": false,
+      "period_s": 8.72936507936508,
+      "lead_s": 0.1,
+      "lufs": -27.7
+    },
+    "cave-loop": {
+      "model": "audiocpp-stable-audio-3-sfx",
+      "prompt": "inside a deep cave, water dripping into a pool, long echo, low air rumble",
+      "seed": 7,
+      "loop": true,
+      "period_s": 9.327800453514739,
+      "lead_s": 0.1,
+      "lufs": -27.7
+    }
+  }
+}

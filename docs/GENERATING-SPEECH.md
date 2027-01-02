@@ -44,10 +44,15 @@ Some things to know:
 
 - **English only.** Text in another language is sent as written. Mirli goes by
   the model's language setting, then the text, then the voice's language.
+  Short text with no English word in it is sent as written, even for an English
+  voice.
 - **Dates follow the voice.** 3/4/2025 is March fourth, or the third of April
   for a voice whose accent puts the day first, such as British.
 - **Names stay as they are.** A number joined to letters, such as MP3 or 4K, and
   anything in square brackets, tags or links is not changed.
+- **Unclear ones stay as typed.** "5m" can be meters, minutes or million, "5g" a
+  weight or a network, and "3/4" a date or a fraction. "5 m", "5 g" and "3/4 of"
+  are clear, so they are written out.
 - **Your spelling wins.** To hear a number another way, write it in words.
 
 ## Pronunciation

@@ -1,0 +1,97 @@
+/** Strings for the feature pages (site/src/features/). */
+export default {
+  shared: {
+    next: "Chega na próxima versão",
+    notYet: "O download atual ainda não tem isso.",
+    guide: "Ler o guia",
+    questions: "Perguntas",
+    more: "Mais",
+    loading: "Carregando",
+    failed: "Não foi possível carregar o som. Tente de novo.",
+  },
+  voiceDesign: {
+    link: "Descreva uma voz",
+    seo: {
+      title: "Criar voz com IA: descreva e ouça | Mirli",
+      description:
+        "Escreva como alguém deve soar e ouça três vozes que combinam. Fique com a que você gostar e use em todo o Mirli. Grátis, de código aberto, no seu computador.",
+    },
+    title: "Descreva uma voz",
+    lede: "Escreva como alguém deve soar. O Mirli lê uma frase com três vozes diferentes, e você fica com a que gostar.",
+    demo: "Cinco vozes que pedimos",
+    takes: "Uma descrição, três takes",
+    take: "Take {n}",
+    note: "São takes reais do VoxCPM2. Escolhemos um de três para cada descrição e igualamos o volume.",
+    steps: {
+      title: "Como criar uma",
+      items: [
+        "No Voice Lab, abra Describe e escreva a idade, o tom, o ritmo e o clima que você quer.",
+        "Ouça os três takes. Se nenhum servir, mude uma palavra e tente de novo.",
+        "Dê um nome ao que você gostou e salve. Você pode escolher essa voz sempre que o Mirli pedir uma.",
+      ],
+    },
+    questions: [
+      {
+        question: "Quais modelos fazem isso?",
+        answer:
+          "O que testamos é o VoxCPM2. Ele fala 30 idiomas e continua lendo com a voz que criou. O Qwen3 TTS VoiceDesign cobre 10 idiomas, e os modelos Irodori VoiceDesign são para japonês.",
+      },
+      {
+        question: "Posso usar a voz em algo que eu venda?",
+        answer: "Com o VoxCPM2, sim. A licença é Apache 2.0, que permite uso comercial. Outros modelos têm as próprias condições, listadas na página de cada um.",
+      },
+      {
+        question: "Meu agente de programação consegue fazer isso?",
+        answer: "Sim. É a ferramenta mirli.design_voice via MCP, ou POST /api/voices/design se você escreve o próprio código.",
+      },
+    ],
+    links: { voices: "Ouça as vozes incluídas" },
+  },
+  loops: {
+    link: "Loops sem emenda",
+    seo: {
+      title: "Loops sem emenda de efeitos sonoros e ambiente | Mirli",
+      description:
+        "Crie sons de chuva, motor e ambiente que se repetem sem pausa. Ouça um loop ao lado de um take comum e faça os seus de graça no seu computador.",
+    },
+    title: "Loops sem emenda",
+    lede: "Chuva, motores, uma lareira no cômodo ao lado. Ative o Loop e o fim do som volta para o começo, então ele pode tocar pelo tempo que você precisar.",
+    demo: {
+      sound: "Som",
+      setting: "Opção de loop",
+      on: "Loop ligado",
+      off: "Loop desligado",
+    },
+    sounds: {
+      campfire: "Fogueira",
+      engine: "Casa de máquinas",
+      rain: "Chuva",
+      cave: "Caverna",
+    },
+    note: "O mesmo prompt nos dois casos, e os dois repetindo. Com o Loop desligado, dá para ouvir o som sumir e começar de novo.",
+    steps: {
+      title: "Como criar um",
+      items: [
+        "Abra a aba SFX e descreva um som contínuo, como vento ou uma máquina.",
+        "Defina uma duração de 2 segundos ou mais e clique em Loop.",
+        "Gere o som e clique em Repeat this sound no player para ouvir ele girar.",
+      ],
+    },
+    questions: [
+      {
+        question: "O loop funciona na minha engine?",
+        answer:
+          "O arquivo WAV leva os pontos de loop, e as engines que leem esses pontos repetem o som ao importar. No Godot 4, deixe o Loop Mode da importação em Detect From WAV.",
+      },
+      {
+        question: "Por que meu loop não tem a duração que pedi?",
+        answer: "O Mirli procura o ponto em que o fim combina melhor com o começo, então ele pode ficar um pouco mais curto ou mais longo. Aqui pedimos 8 segundos de chuva e saíram 7.",
+      },
+      {
+        question: "Posso fazer um loop com um som que já tenho?",
+        answer: "Sim. Arraste sobre a forma de onda e clique em Set loop para marcar a parte que se repete. Isso só marca. Não suaviza a emenda.",
+      },
+    ],
+    links: { sfx: "Explorar efeitos sonoros", library: "Biblioteca de sons grátis" },
+  },
+};
