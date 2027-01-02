@@ -145,6 +145,12 @@ export function silence(audio: Audio, sampleRate: number): { share: number; peak
 
 /* -------------------------------------------------------------- verdict */
 
+/** Says so when most of a sound is silence. */
+export function silenceWarnings(audio: Audio, sampleRate: number): string[] {
+  const { share } = silence(audio, sampleRate);
+  return share >= 0.6 ? [`${Math.round(share * 100)}% silence`] : [];
+}
+
 /**
  * Judge one render.
  *
@@ -161,7 +167,7 @@ export function analyseRender(raw: Audio, final: Audio, sampleRate: number): Aud
   const empty = (raw[0]?.length ?? 0) === 0 || frames === 0;
   if (empty) fail.push("empty render");
   else if (quiet.peakDb < SILENT_PEAK_DB || quiet.share >= 0.99) fail.push("silent");
-  else if (quiet.share >= 0.6) warn.push(`${Math.round(quiet.share * 100)}% silence`);
+  else warn.push(...silenceWarnings(raw, sampleRate));
 
   let lufs: number | null = null;
   if (frames / sampleRate >= 0.4) {

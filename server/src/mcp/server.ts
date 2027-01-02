@@ -44,7 +44,7 @@ import type {
   SoundMastering,
   StorySegment,
 } from "../schemas.js";
-import { cleanSettingsSchema, masterSettingsSchema, trackDuckSchema } from "../schemas.js";
+import { cleanSettingsSchema, FIT_KINDS, masterSettingsSchema, trackDuckSchema } from "../schemas.js";
 import type { MirliService } from "../service.js";
 import { storyCaptions } from "../story-captions.js";
 import { findSections } from "../llm/docs.js";
@@ -1185,12 +1185,12 @@ const GENERATE_INPUT = {
       "Make a seamless loop, for ambience and textures: rain, wind, room tone, a hum. " +
         "`duration_s` must be at least 2. The WAV carries its loop points for game engines.",
     ),
-  exact_length: z
-    .boolean()
+  fit: z
+    .enum(FIT_KINDS)
     .optional()
     .describe(
-      "Return exactly `duration_s`, starting on the first sound: for a sound that fills a known " +
-        "stretch of a video. Not with `loop` or `edit`.",
+      "Make it exactly `duration_s` long, for a known stretch of a video. \"start\" begins on the " +
+        "first sound. Not with `loop` or `edit`.",
     ),
   tags: z.array(z.string()).optional().describe("Library tags."),
   lyrics: z
@@ -1734,14 +1734,14 @@ export function buildMcp(
     },
     async (args, extra) => {
       const {
-        prompt, duration_s, model, negative_prompt, seed, variations, loop, exact_length, tags, lyrics, track_name,
+        prompt, duration_s, model, negative_prompt, seed, variations, loop, fit, tags, lyrics, track_name,
         source_sound_id, edit, edit_options,
       } = args;
       return await track(
         extra,
         "mirli.generate",
         {
-          prompt, duration_s, model, negative_prompt, seed, variations, loop, exact_length, tags, lyrics, track_name,
+          prompt, duration_s, model, negative_prompt, seed, variations, loop, fit, tags, lyrics, track_name,
           source_sound_id, edit, edit_options,
         },
         async (rec) => {
@@ -1778,7 +1778,7 @@ export function buildMcp(
             seed: seed ?? null,
             variations,
             loop: loop ?? false,
-            exact_length: exact_length ?? false,
+            fit: fit ?? null,
             tags: tags ?? [],
             lyrics: lyrics ?? null,
             track_name: track_name ?? null,
