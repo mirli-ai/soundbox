@@ -20,10 +20,8 @@ export const libraryText = area("library", {
       music: "Music",
       voice: "Text to Speech",
     },
-    /** Before `intro`, in bold. */
-    total: { one: "{count} sound.", other: "{count} sounds." } as Plural,
-    intro:
-      "Click a row to play it. From any row you can split it into stems (vocals, drums, bass and the rest), open it in the Studio, or — for music — extend it. The ··· menu, or a right-click, has the rest.",
+    /** Under the page title. */
+    total: { one: "{count} sound", other: "{count} sounds" } as Plural,
     savedInBrowser: {
       one: "{count} sound saved in this browser.",
       other: "{count} sounds saved in this browser.",

@@ -79,6 +79,7 @@ to follow [Semantic Versioning](https://semver.org/).
 - Opening web.mirli.app takes you to the same browser library as the website’s Create link. Breadcrumbs now sit inside the page panel below the navigation.
 - With reduced motion turned on, jumping to a section or following along in a book no longer scrolls smoothly.
 - Small grey text, log errors and warning labels are easier to read in both themes, and models you haven't installed are no longer faded in the model picker.
+- Library pages no longer repeat the same help text under every title. The number of sounds stays.
 
 ## [0.11.1] - 2026-12-28
 
