@@ -14,6 +14,7 @@
  */
 
 import type { Audio } from "../audio/dsp.js";
+import { parseTags } from "../speech/tags.js";
 
 export interface CharRange {
   start: number;
@@ -129,13 +130,37 @@ export function charTime(text: string, index: number, voicedStartS: number, voic
   return voicedStartS + (before / total) * (voicedEndS - voicedStartS);
 }
 
-const PAUSE_PUNCT = /[,.!?…;:—–]["”’)\]]*$/;
+/** What `hideTags` puts for a pause, and for the rest of it or another tag. */
+const PAUSE = "\uE000";
+const TAG = "\uE001";
+const AFTER_TAG = /\uE001[\s,.!?…;:—–"”’)\]]*$/;
+const PAUSE_PUNCT = new RegExp(`(?:[,.!?…;:—–]["”’)\\]]*|${PAUSE}${TAG}*)$`);
+
+/**
+ * `text` with its tags as marks of the same length, so no letter of a tag is
+ * taken for a spoken one, and the silence each pause asks for. One at either
+ * end is outside the voiced part, so it is no pause in it.
+ */
+function hideTags(text: string): { text: string; pauses_s: number[] } {
+  const pauses_s: number[] = [];
+  const pieces = parseTags(text);
+  const said = pieces.map((p) => p.kind === "text" && p.text.trim() !== "");
+  const hidden = pieces.map((p, i) => {
+    if (p.kind === "text") return p.text;
+    const inside = said.indexOf(true) < i && i < said.lastIndexOf(true);
+    if (p.kind === "tag" || !inside) return TAG.repeat(p.raw.length);
+    pauses_s.push(p.seconds);
+    return PAUSE + TAG.repeat(p.raw.length - 1);
+  });
+  return { text: hidden.join(""), pauses_s };
+}
 
 /** Text offsets where a reader pauses: just after , . ! ? ; : — and the
  *  following space. In reading order. */
 export function pausePoints(text: string): number[] {
   const out: number[] = [];
-  for (const m of text.matchAll(/[,.!?…;:—–]+["”’)\]]*(?=\s+\S)/g)) out.push((m.index ?? 0) + m[0].length);
+  // A pause tag makes one pause with the punctuation around it, and with the next.
+  for (const m of text.matchAll(/(?:[,.!?…;:—–]+["”’)\]]*(?=\s|\uE000)|(?=\uE000))(?:\s*\uE000\uE001*(?:\s*[,.!?…;:—–]+["”’)\]]*)*)*(?=\s*[^\s\uE000\uE001])/g)) out.push((m.index ?? 0) + m[0].length);
   return out;
 }
 
@@ -153,50 +178,75 @@ function takePunctuation(text: string, end: number): number {
  * the text, the k-th text pause is the k-th gap. Otherwise the gap must be
  * within 0.25 s of where the characters predict.
  */
-export function planSelection(text: string, range: CharRange, audio: Audio, sampleRate: number): SplicePlan {
+export function planSelection(written: string, range: CharRange, audio: Audio, sampleRate: number): SplicePlan {
+  const { text, pauses_s } = hideTags(written);
   const durationS = (audio[0]?.length ?? 0) / sampleRate;
   const p = pauses(audio, sampleRate);
   const points = pausePoints(text);
-  const aligned = points.length === p.gaps.length;
+  /** The silence asked for at each point, 0 for plain punctuation. */
+  let used = 0;
+  const asked_s = points.map((pt, i) => {
+    const tags = text.slice(points[i - 1] ?? 0, pt).split(PAUSE).length - 1;
+    return pauses_s.slice(used, (used += tags)).reduce((a, b) => a + b, 0);
+  });
+  const aligned = points.length === p.gaps.length && p.gaps.every((g, i) => g.end_s - g.start_s >= asked_s[i]! * 0.8);
   const paragraph = (reason: string | null): SplicePlan =>
     ({ mode: "paragraph", start: 0, end: text.length, cut_start_s: null, cut_end_s: null, reason });
 
+  /** Nothing said: blank, or only tags. */
+  const unsaid = (part: string): boolean => /^[\s\uE000\uE001]*$/.test(part);
+
   /** Where in the audio a text boundary can be cut, or null. */
   const cutAt = (offset: number): number | null => {
-    if (text.slice(0, offset).trim() === "") return 0;
-    if (text.slice(offset).trim() === "") return durationS;
     const before = text.slice(0, offset).trimEnd();
-    if (!PAUSE_PUNCT.test(before)) return null;
+    const after = text.slice(offset).trimStart();
+    // A pause at either end of the line stays as it is.
+    if (unsaid(before)) return before ? p.voiced_start_s : 0;
+    if (unsaid(after)) return after ? p.voiced_end_s : durationS;
+    const beforePause = after.startsWith(PAUSE);
+    if (!beforePause && !PAUSE_PUNCT.test(before)) return null;
     const k = points.findIndex((pt) => pt >= before.length);
     if (k === -1) return null;
-    if (aligned) {
-      const g = p.gaps[k]!;
-      return (g.start_s + g.end_s) / 2;
-    }
+    // All of a pause that was asked for is kept, on whichever side it is.
+    const cut = (g: { start_s: number; end_s: number }): number =>
+      beforePause ? g.start_s : AFTER_TAG.test(before) ? g.end_s : (g.start_s + g.end_s) / 2;
+    if (aligned) return cut(p.gaps[k]!);
+    // A guess could land on a breath and leave the pause behind, words and all.
+    if (pauses_s.length) return null;
     const t = charTime(text, offset, p.voiced_start_s, p.voiced_end_s);
     let best: number | null = null;
+    let closest = Infinity;
     for (const g of p.gaps) {
-      const mid = (g.start_s + g.end_s) / 2;
+      const off = Math.abs((g.start_s + g.end_s) / 2 - t);
       const dist = t >= g.start_s && t <= g.end_s ? 0 : Math.min(Math.abs(t - g.start_s), Math.abs(t - g.end_s));
-      if (dist <= 0.25 && (best === null || Math.abs(mid - t) < Math.abs(best - t))) best = mid;
+      if (dist <= 0.25 && off < closest) {
+        closest = off;
+        best = (g.start_s + g.end_s) / 2;
+      }
     }
     return best;
   };
-  const isWhole = (r: CharRange) => text.slice(0, r.start).trim() === "" && text.slice(r.end).trim() === "";
+  const isWhole = (r: CharRange) => unsaid(text.slice(0, r.start)) && unsaid(text.slice(r.end));
+  /** Without the tags at its edges: their silence is already there. */
+  const inner = (r: CharRange): CharRange => {
+    const part = text.slice(r.start, r.end);
+    const lead = /^[\s\uE000\uE001]*/.exec(part)![0].length;
+    return { start: r.start + lead, end: r.start + Math.max(lead, part.replace(/[\s\uE000\uE001]+$/, "").length) };
+  };
   const tryRange = (r: CharRange): { a: number; b: number } | null => {
     const a = cutAt(r.start);
     const b = cutAt(r.end);
     return a === null || b === null || b <= a ? null : { a, b };
   };
 
-  const w0 = expandToWords(text, range);
+  const w0 = inner(expandToWords(text, range));
   if (w0.end <= w0.start) return paragraph("The selection is empty.");
   const words = { start: w0.start, end: takePunctuation(text, w0.end) };
   if (isWhole(words)) return paragraph(null);
   const w = tryRange(words);
   if (w) return { mode: "words", ...words, cut_start_s: w.a, cut_end_s: w.b, reason: null };
 
-  const sentence = expandToSentence(text, words);
+  const sentence = inner(expandToSentence(text, words));
   if (isWhole(sentence)) {
     return paragraph("The selection's edges fall mid-sentence with no pause to cut at, so the whole paragraph was regenerated.");
   }

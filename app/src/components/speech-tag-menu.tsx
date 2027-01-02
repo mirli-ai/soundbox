@@ -21,7 +21,7 @@ import { useText } from "@/i18n/app";
 import { voicesText } from "@/i18n/en/app/voices";
 import { fmt } from "@/i18n/format";
 import { BracketsIcon } from "@/lib/icons";
-import { insertTag, PAUSES, SOUND_TAGS, STYLE_TAGS, type PerformanceTag } from "@/lib/speech-tags";
+import { insertTag, PAUSES, SOUND_TAGS, type PerformanceTag } from "@/lib/speech-tags";
 import { cn } from "@/lib/utils";
 
 export interface SpeechTagMenuProps {
@@ -47,9 +47,7 @@ export function SpeechTagMenu({ area, value, onInsert, supported, onOpenChange, 
   };
 
   const item = (tag: string, label: string) => {
-    const can = tag === "normal"
-      ? STYLE_TAGS.some((s) => supported?.includes(s))
-      : supported?.includes(tag.startsWith("pause") ? "pause" : tag) ?? false;
+    const can = supported?.includes(tag.startsWith("pause") ? "pause" : tag) ?? false;
     return (
       <DropdownMenuItem key={tag} disabled={!can} onSelect={() => insert(tag)}>
         {label}
@@ -98,12 +96,7 @@ export function SpeechTagMenu({ area, value, onInsert, supported, onOpenChange, 
         </DropdownMenuGroup>
         <DropdownMenuGroup>
           <DropdownMenuLabel>{t.sounds}</DropdownMenuLabel>
-          {SOUND_TAGS.map((tag) => item(tag, t.names[tag]))}
-        </DropdownMenuGroup>
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>{t.styles}</DropdownMenuLabel>
-          {STYLE_TAGS.map((tag) => item(tag, t.names[tag]))}
-          {item("normal", t.names.normal)}
+          {([...SOUND_TAGS, "whisper"] as const).map((tag) => item(tag, t.names[tag]))}
         </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>

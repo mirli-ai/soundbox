@@ -33,22 +33,24 @@ describe("reading tags", () => {
     ["[pause 1.5555s]", 1.5555],
     ["[pause 100000ms]", 10],
     ["[pause for effect]", 0.5],
-    ["<pause>", 0.5],
+    ["[pause1s]", 1],
+    ["[pause - 1s]", 1],
+    ["[pause 2 sec.]", 2],
+    ["[pause 1h]", 10],
+    ["[pause -5s]", 0],
+    ["[silence 2s]", 2],
     ['<break time="1 s"/>', 1],
     ['<break time="1.5000s"/>', 1.5],
   ])("%s is %s s of silence", (tag, seconds) => {
-    expect(parseTags(tag)).toEqual([{ kind: "pause", seconds }]);
+    expect(parseTags(tag)).toEqual([{ kind: "pause", seconds, raw: tag }]);
   });
 
   it.each([
     ["[laughs]", "laugh"],
     ["[ Laughter ]", "laugh"],
-    ["<laugh>", "laugh"],
-    ["<sigh/>", "sigh"],
     ["[clears throat]", "clear throat"],
-    ["[whispering]", "whisper"],
-    ["[/whisper]", "normal"],
-    ["</whisper>", "normal"],
+    ["[whispers]", "whisper"],
+    ["[/whisper]", "whisper"],
   ])("%s is %s", (raw, tag) => {
     expect(parseTags(raw)).toEqual([{ kind: "tag", tag, raw }]);
   });
@@ -60,6 +62,12 @@ describe("reading tags", () => {
     "He paused. (pause) Then a laugh.",
     "Press <enter> now.",
     "a < b > c",
+    "I was [happy] to see him. The [sad] truth, on a [normal] day.",
+    "A [surprise] party for the [excited] kids.",
+    "[Silence] fell. [silence, 1984]",
+    "Press <pause> to stop, or <break> to leave.",
+    "[Laugh]ing, he [sigh]ed.",
+    "<sad> face, List<normal>, <em>hi</em>",
     "[constructor] [toString] [__proto__]",
     "[laugh 3]",
     "[]",
@@ -84,14 +92,15 @@ describe("taking tags out", () => {
   });
 
   it("never leaves a tag in what a model without tags is given", () => {
-    const plan = planSpeech("[whisper] Come in. [laughs] <sigh> Sit [angry] down!", PLAIN);
+    const plan = planSpeech("[whisper] Come in. [laughs] [sigh] Sit down! [/whisper]", PLAIN);
     expect(plan.pieces).toEqual([{ text: "Come in. Sit down!" }]);
-    expect(plan.left_out).toEqual(["whisper", "laugh", "sigh", "angry"]);
+    expect(plan.left_out).toEqual(["whisper", "laugh", "sigh"]);
   });
 
   it("says so when nothing is left to read", () => {
     expect(hasWords(planSpeech("[laugh]", PLAIN))).toBe(false);
     expect(hasWords(planSpeech("[pause 2s]", PLAIN))).toBe(false);
+    expect(planSpeech("[laugh]", PLAIN).pieces).toEqual([]);
   });
 });
 
@@ -117,6 +126,21 @@ describe("pauses", () => {
 });
 
 describe("models with tags of their own", () => {
+  it.each([
+    ["maya1", "Well <chuckle> that was <angry> not fair. <giggle> <excited> Yes! <sarcastic> Sure."],
+    ["cosyvoice3", "He said <laughter>no way</laughter> to me. [breath] [cough]"],
+    ["supertonic", "Right. <laugh> <breath> <sigh> Fine."],
+    ["dots_tts", "One. <pause/> <emo>Two</emo>."],
+    ["higgs_audio_tts", "<|sfx:laughter|>Haha, yes."],
+    ["breeze_tts", "Well (laugh) yes (sigh)."],
+    ["chatterbox_turbo", "Stay [whispering] here [angry]."],
+    ["fish_audio", `[excited] One. [pause] [short pause] [whisper] Two. ${"[sigh] a ".repeat(50)}`],
+  ])("%s gets its tags as they were typed", (family, text) => {
+    expect(planSpeech(text, family)).toEqual({ pieces: [{ text }], left_out: [] });
+    expect(new TagCarry().next(text, family)).toBe(text);
+    expect(leftOut(text, family)).toEqual([]);
+  });
+
   it("are sent their documented spellings as typed", () => {
     expect(planSpeech("Well [laughter] yes.", "omnivoice").pieces).toEqual([{ text: "Well [laughter] yes." }]);
     expect(leftOut("Well [laughter] [whisper] yes.", "omnivoice")).toEqual(["whisper"]);
@@ -139,25 +163,30 @@ it("stays quick on hostile text", () => {
 });
 
 describe("sentence by sentence", () => {
-  it("carries a style on, and a pause to the next words", () => {
+  it("carries a pause to the next words, and hands over one at the end", () => {
     const tags = new TagCarry();
-    expect(tags.next("[whisper] Come in.", PLAIN)).toBe("[whisper] Come in.");
-    expect(tags.next("Sit.", PLAIN)).toBe("[whisper] Sit.");
+    expect(tags.next("Sit.", PLAIN)).toBe("Sit.");
     expect(tags.next("[pause 2s]", PLAIN)).toBeNull();
-    expect(tags.next("Now.", PLAIN)).toBe("[pause 2s] [whisper] Now.");
-    expect(tags.next("[normal] Done.", PLAIN)).toBe("[whisper] [normal] Done.");
-    expect(tags.next("Bye.", PLAIN)).toBe("Bye.");
+    expect(tags.next("Now.", PLAIN)).toBe("[pause 2s] Now.");
+    expect(tags.end()).toBeNull();
+    expect(tags.next("[pause 12s]", PLAIN)).toBeNull();
+    expect(tags.next("[pause 3s]", PLAIN)).toBeNull();
+    expect(tags.end()).toBe("[pause 10s] [pause 3s]");
+    expect(tags.end()).toBeNull();
   });
 });
 
 /** A model that "speaks" a tenth of a second of tone for each word. */
 function fake() {
   const said: string[] = [];
+  const seeds: (number | null | undefined)[] = [];
   const rate = 1000;
   const tone = (text: string) => [Float32Array.from({ length: text.split(" ").length * 100 }, (_, i) => (i % 2 ? 0.5 : -0.5))];
   const model = {
-    speak: async (text: string) => {
+    describe: () => ({ sample_rate: 500, channels: 2 }),
+    speak: async (text: string, options: { seed?: number | null } = {}) => {
       said.push(text);
+      seeds.push(options.seed);
       return { audio: tone(text), sampleRate: rate };
     },
     async *speakStream(text: string) {
@@ -166,7 +195,7 @@ function fake() {
       yield { kind: "done" as const, ttftMs: 5 };
     },
   };
-  return { said, model: model as unknown as Parameters<typeof streamPlan>[0] };
+  return { said, seeds, model: model as unknown as Parameters<typeof streamPlan>[0] };
 }
 
 const quiet = (a: Float32Array) => a.filter((v) => v === 0).length;
@@ -178,6 +207,28 @@ describe("reading a plan", () => {
     expect(said).toEqual(["One two.", "Three."]);
     expect(quiet(audio[0]!)).toBe(3000);
     expect(audio[0]!.length).toBe(3300);
+  });
+
+  it("is silence when the line is only pauses, and never runs the model", async () => {
+    const { model, said } = fake();
+    const plan = planSpeech("[pause 1s] [pause 1s]", PLAIN);
+    const spoken = await speakPlan(model, plan, {});
+    expect([spoken.audio.length, spoken.audio[0]!.length, spoken.paused_s]).toEqual([2, 1000, 2]);
+    const chunks = [];
+    for await (const c of streamPlan(model, plan, { signal: new AbortController().signal })) chunks.push(c.kind);
+    expect(chunks).toEqual(["audio", "done"]);
+    expect(said).toEqual([]);
+    expect(analyseRender(spoken.audio, spoken.audio, 500, 2).reasons.join()).not.toMatch(/silen/);
+  });
+
+  it("gives every part of a line one seed, and a whole line what was asked", async () => {
+    const { model, seeds } = fake();
+    await speakPlan(model, planSpeech("One. [pause] Two. [pause] Three.", PLAIN), { seed: null });
+    expect(seeds[0]).toEqual(expect.any(Number));
+    expect(new Set(seeds).size).toBe(1);
+    await speakPlan(model, planSpeech("One. [pause] Two.", PLAIN), { seed: 7 });
+    await speakPlan(model, planSpeech("One.", PLAIN), { seed: null });
+    expect(seeds.slice(3)).toEqual([7, 7, null]);
   });
 
   it("hands a line with no tags to the model untouched", async () => {
@@ -234,20 +285,6 @@ describe("text that is cut up", () => {
     expect(tags.next("Yes.", PLAIN)).toBe("[pause 2s] Yes.");
   });
 
-  it("carries a style as its model spells it, and not to a custom endpoint", () => {
-    const maya = new TagCarry();
-    expect(maya.next("<whisper> One.", "maya1")).toBe("<whisper> One.");
-    expect(maya.next("Two.", "maya1")).toBe("<whisper> Two.");
-    const other = new TagCarry();
-    expect(other.next("[whisper] One.", "endpoint")).toBe("[whisper] One.");
-    expect(other.next("Two.", "endpoint")).toBe("Two.");
-  });
-
-  it("gives a style again after a pause, and never runs a model on it alone", () => {
-    expect(planSpeech("[whisper] [pause 1s] Come in. [pause] Sit. [/whisper] Go.", "fish_audio").pieces).toEqual([
-      { pause_s: 1 }, { text: "[whisper] Come in." }, { pause_s: 0.5 }, { text: "[whisper] Sit." }, { text: "Go." },
-    ]);
-  });
 });
 
 describe("dialogue in a paragraph", () => {
@@ -266,12 +303,12 @@ describe("dialogue in a paragraph", () => {
   });
 });
 
-it("gives Chatterbox Turbo its own spelling of each sound, and no style", () => {
+it("gives Chatterbox Turbo its own spelling of each sound", () => {
   const turbo = "chatterbox_turbo";
   expect(tagsFor(turbo)).toEqual([...SOUND_TAGS]);
-  expect(planSpeech("It worked. <laughs/> [angry] You [clears throat], [sighs] see.[coughs]there", turbo)).toEqual({
+  expect(planSpeech("It worked. [laughs] [whisper] You [clears throat], [sighs] see.[coughs]there", turbo)).toEqual({
     pieces: [{ text: "It worked. [laugh] You [clear throat], [sigh] see. [cough] there" }],
-    left_out: ["angry"],
+    left_out: ["whisper"],
   });
   expect(planSpeech("[laugh]", turbo).pieces).toEqual([{ text: "[laugh]" }]);
 });

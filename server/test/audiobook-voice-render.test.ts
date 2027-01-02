@@ -14,6 +14,12 @@ import { fakeSpeech, harness, SR, type Harness } from "./audiobook-voice-helpers
 const LINE = "The fox ran home through the long grass, and the hens all watched it go.";
 
 describe("qcClip", () => {
+  it("passes the silence of a paragraph that is only tags", () => {
+    expect(qcClip([new Float32Array(SR * 2)], SR, "[pause 2s]").failed).toEqual([]);
+    expect(qcClip([new Float32Array(SR / 10)], SR, "[laugh]").failed).toEqual([]);
+    expect(qcClip([new Float32Array(SR * 2)], SR, "[pause 2s] Hello there.").failed).toContain("silence");
+  });
+
   it("passes ordinary speech", () => {
     const r = qcClip([fakeSpeech(LINE)], SR, LINE);
     expect(r.failed).toEqual([]);

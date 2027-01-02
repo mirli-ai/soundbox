@@ -90,7 +90,6 @@ const voices: TranslationOf<typeof voicesText> = {
     notSupported: "不支持",
     pause: "停顿",
     sounds: "声音",
-    styles: "语气",
     seconds: "{count} 秒",
     unsupported: "此模型不支持：{tags}",
     names: {
@@ -104,13 +103,6 @@ const voices: TranslationOf<typeof voicesText> = {
       "clear throat": "清嗓子",
       shush: "嘘声",
       whisper: "耳语",
-      angry: "愤怒",
-      happy: "开心",
-      sad: "悲伤",
-      scared: "害怕",
-      surprised: "惊讶",
-      sarcastic: "讽刺",
-      normal: "恢复正常",
     },
   },
 

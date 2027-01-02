@@ -89,7 +89,7 @@ Performance tags that the model can't perform are taken out of the text, and
 
 | Status | Cause |
 |---|---|
-| `400` | A model is unknown or not `tts`, a line has no words left to read once its tags are out, a `voice_id` names no voice, a clone has no clip on disk, or, for Fish Audio, a clip has no transcript (`detail` names the voice and clips) |
+| `400` | A model is unknown or not `tts`, nothing is left to read in any line once its tags are out, a `voice_id` names no voice, a clone has no clip on disk, or, for Fish Audio, a clip has no transcript (`detail` names the voice and clips) |
 
 ## Stream speech
 

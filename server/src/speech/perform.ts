@@ -4,15 +4,24 @@
  * nothing to split goes to the model exactly as it always did.
  */
 
+import { randomInt } from "node:crypto";
+
 import * as dsp from "../audio/dsp.js";
 import { modelFaults } from "../audio/qa.js";
-import { partGapS } from "../audiobook/dialogue-parts.js";
 import { CancelledJob } from "../errors.js";
 import type { GenerationModel, SpeakOptions, StreamChunk } from "../models/types.js";
-import type { SpeechPlan } from "./tags.js";
+import { hasWords, type SpeechPlan } from "./tags.js";
 
 const silence = (channels: number, seconds: number, rate: number): dsp.Audio =>
   Array.from({ length: channels }, () => new Float32Array(Math.round(seconds * rate)));
+
+/** The same voice in every part: a model with no voice to copy can pick another
+ *  speaker for each run, unless they share a seed. */
+const oneSeed = <T extends SpeakOptions>(plan: SpeechPlan, options: T): T =>
+  plan.pieces.length > 1 && options.seed == null ? { ...options, seed: randomInt(2 ** 31 - 1) } : options;
+
+/** Silence a plan asks for. */
+export const pausedS = (plan: SpeechPlan): number => plan.pieces.reduce((s, p) => s + ("pause_s" in p ? p.pause_s : 0), 0);
 
 /** A read, and for one in parts what the joined audio would hide. */
 export interface Spoken {
@@ -33,6 +42,12 @@ export async function speakPlan(
   const only = plan.pieces.length === 1 ? plan.pieces[0]! : null;
   if (only && "text" in only) return model.speak(only.text, options);
 
+  if (!hasWords(plan)) {
+    const { sample_rate, channels } = model.describe();
+    const paused_s = pausedS(plan);
+    return { audio: silence(channels, paused_s, sample_rate), sampleRate: sample_rate, faults: [], paused_s };
+  }
+  const shared = oneSeed(plan, options);
   const total = plan.pieces.filter((p) => "text" in p).length;
   const clips = new Map<number, dsp.Audio>();
   const faults = new Set<string>();
@@ -44,7 +59,7 @@ export async function speakPlan(
     const base = done / total;
     const progress = options.progress;
     const clip = await model.speak(p.text, {
-      ...options,
+      ...shared,
       // The job travels on the function, for the runtime to cancel by.
       progress: progress
         ? Object.assign((f: number, message: string) => progress(base + f / total, message), { handle: progress.handle })
@@ -64,16 +79,13 @@ export async function speakPlan(
       joined.push(silence(channels, p.pause_s, rate));
       return;
     }
-    // Two stretches with no pause between them are a change of style.
-    const before = plan.pieces[i - 1];
-    if (before && "text" in before) joined.push(silence(channels, partGapS(before.text), rate));
     joined.push(clips.get(i)!);
   });
   return {
     audio: dsp.concatAudio(joined, rate),
     sampleRate: rate,
     faults: [...faults],
-    paused_s: plan.pieces.reduce((s, p) => s + ("pause_s" in p ? p.pause_s : 0), 0),
+    paused_s: pausedS(plan),
   };
 }
 
@@ -86,6 +98,13 @@ export async function* streamPlan(
   let format: { channels: number; sampleRate: number } | null = null;
   let owed = 0;
   let ttftMs: number | null = null;
+  const shared = oneSeed(plan, options);
+  if (!hasWords(plan)) {
+    const { sample_rate, channels } = model.describe();
+    yield { kind: "audio", audio: silence(channels, pausedS(plan), sample_rate), sampleRate: sample_rate };
+    yield { kind: "done", ttftMs };
+    return;
+  }
   for (const p of plan.pieces) {
     if (options.signal.aborted) throw new CancelledJob();
     if ("pause_s" in p) {
@@ -94,7 +113,7 @@ export async function* streamPlan(
       else owed += p.pause_s;
       continue;
     }
-    for await (const chunk of model.speakStream(p.text, options)) {
+    for await (const chunk of model.speakStream(p.text, shared)) {
       if (chunk.kind === "done") {
         ttftMs ??= chunk.ttftMs;
         continue;

@@ -46,7 +46,7 @@ import type {
 } from "../schemas.js";
 import { cleanSettingsSchema, masterSettingsSchema } from "../schemas.js";
 import type { MirliService } from "../service.js";
-import { hasWords, leftOut, noWords, planSpeech } from "../speech/tags.js";
+import { leftOut, planSpeech } from "../speech/tags.js";
 import { storyCaptions } from "../story-captions.js";
 import { findSections } from "../llm/docs.js";
 import { markerAtSchema, markerNameSchema } from "../routes/story-video.js";
@@ -126,10 +126,10 @@ reports the models used, and \`notes\` says when a voice's model was not
 installed and the line was read on something else; pass that on to the user.
 
 A moment inside a line is a tag in square brackets: "[pause 1s]", "[laugh]",
-"[whisper]". A pause works on every model. The others work only where
-mirli.list_models has them in the model's \`performance_tags\`; any other is
-taken out before the read, never read aloud, and named in \`notes\`. Use only
-those spellings: a direction in round brackets, "(whispering)", is read aloud.
+"[sigh]". A pause works on every model. The others work only where
+mirli.list_models has them in the model's \`performance_tags\`; elsewhere they
+are taken out before the read and named in \`notes\`. Use only the listed tags:
+any other direction, "[angry]" or "(whispering)", is read aloud.
 
 How a whole line is *performed* is a separate lever, in flags rather than in
 the text. Pass \`delivery\` — on
@@ -2443,10 +2443,8 @@ export function buildMcp(
         // Resolved before reading anything, so a script with no usable model
         // fails now rather than after the first few lines have been read.
         const choices = todo.map((l) => resolve(l.voice_id));
-        todo.forEach((l, i) => {
-          const plan = planSpeech(l.text, svc.models.get(choices[i]!.model).describe().family);
-          if (!hasWords(plan)) throw new Error(`Line ${l.id} ("${l.text.slice(0, 60)}"): ${noWords(plan)}`);
-        });
+        // So does a line that splits into too many parts.
+        todo.forEach((l, i) => planSpeech(l.text, svc.models.get(choices[i]!.model).describe().family));
         if (choices[0]) rec.setModel(choices[0].model);
 
         return claiming(svc, story_id, "reading the script", async () => {

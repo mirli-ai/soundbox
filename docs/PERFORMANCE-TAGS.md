@@ -1,7 +1,7 @@
 # Add pauses and sounds to a line
 
 A performance tag is a word in square brackets inside a line, such as `[pause]`
-or `[laugh]`. Mirli acts on the tag and never has it read aloud.
+or `[laugh]`. Mirli acts on the tags on this page and never has them read aloud.
 
 ```text
 I can't believe it worked. [laugh] You should have seen his face.
@@ -15,7 +15,7 @@ Tags work in Speech, scripts, audiobooks, the API and agents.
 1. Put the cursor where the sound or the pause goes.
 2. Click the **[ ]** button. In a script or an audiobook, it appears when you
    point to the line or edit the paragraph.
-3. Pick a pause, a sound or a style. **Not supported** marks the ones the
+3. Pick a pause or a sound. **Not supported** marks the ones the
    line's model can't perform.
 
 You can also type a tag.
@@ -28,13 +28,17 @@ You can also type a tag.
 | `[pause 1.5s]`, `[pause 300ms]` | Silence of that length, up to 10 seconds | Every model |
 | `[short pause]`, `[long pause]` | A quarter of a second, or one second | Every model |
 | `[laugh]`, `[chuckle]`, `[sigh]`, `[gasp]`, `[cough]`, `[groan]`, `[sniff]`, `[clear throat]`, `[shush]` | Makes the sound | Chatterbox Turbo |
-| `[whisper]`, `[angry]`, `[happy]`, `[sad]`, `[scared]`, `[surprised]`, `[sarcastic]` | Reads the words after it that way, until another style, `[normal]` or a closing tag such as `[/whisper]` | No model tested so far |
+| `[whisper]` | Nothing yet: it is taken out | No model tested so far |
 
-Other spellings of the same tags work too: `[laughs]`, `[laughing]`,
-`<laugh>`, and `<break time="500ms"/>` for a pause.
+Other spellings of the same tags work too: `[laughs]`, `[sighs]`, `[whispers]`,
+and `<break time="500ms"/>` for a pause.
+
+Emotions such as `[angry]` are not tags, because no model tested performs them
+and books use such words in brackets. For a mood, use the model's own
+[delivery settings](./VOICE-LAB-DELIVERY.md) where it has them.
 
 A line with pauses is read in parts, so the voice can sound slightly different
-after each one. A line can have up to 40 parts and 60 seconds of pauses, and
+after each one. A line of pauses alone is silence. A line can have up to 40 parts and 60 seconds of pauses, and
 one read up to 10 minutes of pauses.
 
 ## When a model can't perform a tag
@@ -43,10 +47,11 @@ Mirli takes the tag out of the line and reads the rest. The app names the tag
 under the line, the API lists it in `tags_left_out`, and agents get a note.
 Captions never show tags.
 
-Brackets with anything else in them, such as `[sic]`, stay part of the text.
+In a read of several lines, a line with nothing left is skipped. In a script or
+an audiobook, it is a tenth of a second of silence.
 
-For a style, use the model's own
-[delivery settings](./VOICE-LAB-DELIVERY.md) where it has them.
+Brackets with anything else in them, such as `[sic]` or `[happy]`, stay part of
+the text.
 
 ## How the models were tested
 
@@ -64,10 +69,14 @@ transcribed and viewed as spectrograms. Nobody has judged them by ear.
 
 In Mirli, Chatterbox Turbo reads only with its built-in voice, in English.
 
-Fish Audio, OmniVoice, CosyVoice 3 and Maya1 document tags of their own. Mirli
-has not tested them. It sends the ones they document as you typed them, and the
-menu does not offer them. A [custom endpoint](./ENDPOINTS.md) gets every
-tag as typed, except pauses, which Mirli adds itself.
+Some models have tags of their own, such as `<giggle>` on Maya1, `<laugh>` on
+Supertonic 3 or `[excited]` on Fish Audio. Mirli has not tested them, so the
+menu does not offer them, but it sends them to those models as you typed them.
+Fish Audio also gets `[pause]` as typed. To have Mirli add the silence, give a
+length: `[pause 1s]`.
+
+A [custom endpoint](./ENDPOINTS.md) gets every tag as typed, except pauses,
+which Mirli adds itself.
 
 ## What's next
 

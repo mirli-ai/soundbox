@@ -162,7 +162,10 @@ export function analyseRender(raw: Audio, final: Audio, sampleRate: number, paus
   const empty = (raw[0]?.length ?? 0) === 0 || frames === 0;
   const total = (raw[0]?.length ?? 0) / sampleRate;
   const share = pausedS > 0 && total > pausedS ? Math.max(0, quiet.share * total - pausedS) / (total - pausedS) : quiet.share;
+  // Nothing but pauses was asked for.
+  const allPaused = pausedS > 0 && total <= pausedS + 0.05;
   if (empty) fail.push("empty render");
+  else if (allPaused) { /* as asked */ }
   else if (quiet.peakDb < SILENT_PEAK_DB || share >= 0.99) fail.push("silent");
   else if (share >= 0.6) warn.push(`${Math.round(share * 100)}% silence`);
 

@@ -338,6 +338,7 @@ export class WyomingConnection {
     for (const part of wanted ? splitLongParagraph(wanted, MAX_READ_CHARS) : []) {
       this.run(() => this.speak(part, tags, voice, out));
     }
+    this.run(() => this.lastPause(tags, voice, out));
     this.run(async () => out.stop());
   }
 
@@ -351,6 +352,7 @@ export class WyomingConnection {
     const rest = stream.buffer.flush();
     if (rest) this.say(stream, [rest]);
     this.stream = null;
+    this.run(() => this.lastPause(stream.tags, stream.voice, stream.out));
     this.run(async () => {
       stream.out.stop();
       this.send("synthesize-stopped");
@@ -382,10 +384,19 @@ export class WyomingConnection {
     return choice;
   }
 
+  /** A pause at the very end, which no sentence comes to carry. */
+  private async lastPause(tags: TagCarry, voice: VoiceRequest, out: AudioOut): Promise<void> {
+    const text = tags.end();
+    if (text) await this.read(text, await this.choose(voice), voice, out);
+  }
+
   private async speak(sentence: string, tags: TagCarry, voice: VoiceRequest, out: AudioOut): Promise<void> {
     const choice = await this.choose(voice);
     const text = tags.next(sentence, choice.model.family);
-    if (text === null) return;
+    if (text !== null) await this.read(text, choice, voice, out);
+  }
+
+  private async read(text: string, choice: SpeechChoice, voice: VoiceRequest, out: AudioOut): Promise<void> {
     const read = {
       choice,
       text,

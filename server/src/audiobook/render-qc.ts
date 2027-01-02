@@ -112,6 +112,7 @@ export interface QcOptions {
 export function qcClip(audio: Audio, sampleRate: number, written: string, opts: QcOptions = {}): QcResult {
   // Tags are not words, and a pause that was asked for is not a slow read.
   const text = stripTags(written);
+  const onlyTags = text !== written && !/[\p{L}\p{N}]/u.test(text);
   const n = audio[0]?.length ?? 0;
   const duration = n / sampleRate;
   let peak = 0;
@@ -123,7 +124,8 @@ export function qcClip(audio: Audio, sampleRate: number, written: string, opts: 
   const warnings: string[] = [];
   const notes: string[] = [];
 
-  if (voiced < Math.min(0.25, expected * 0.3) || dbfs(peak) < -40) {
+  if (onlyTags) notes.push("only tags, no words");
+  else if (voiced < Math.min(0.25, expected * 0.3) || dbfs(peak) < -40) {
     failed.push("silence");
     notes.push(`almost no speech (${voiced.toFixed(2)} s above -45 dBFS)`);
   }
@@ -134,7 +136,7 @@ export function qcClip(audio: Audio, sampleRate: number, written: string, opts: 
   // Short lines vary a lot, so they get an absolute allowance too.
   const lo = Math.min(expected * 0.4, expected - 1.5);
   const hi = Math.max(expected * 2.5, expected + 3) + pauseSeconds(written);
-  if (!failed.includes("silence") && (voiced < lo || duration > hi)) {
+  if (!onlyTags && !failed.includes("silence") && (voiced < lo || duration > hi)) {
     failed.push("length");
     notes.push(`${duration.toFixed(1)} s where about ${expected.toFixed(1)} s was expected`);
   }

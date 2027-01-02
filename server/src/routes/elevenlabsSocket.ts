@@ -215,6 +215,8 @@ class StreamInputSession extends SpeechSession {
     if (message.text === "") {
       this.finished = true;
       this.enqueue(async () => {
+        const pause = this.tags.end();
+        if (pause) await reading.run(this.signal, () => this.read(pause, this.speed));
         this.send({ audio: null, isFinal: true });
         this.close(1000);
       });
