@@ -62,6 +62,7 @@ to follow [Semantic Versioning](https://semver.org/).
 - **Numbers are read the way you would say them.** English prices, dates, times, years, phone numbers, fractions and units are written as words before a speech model reads them: in Speech, the studio, audiobooks, the API and MCP. **Settings > Sound & files > Numbers in speech** has Auto, On and Off. Also `read_numbers` in the API and `apply_text_normalization` on the ElevenLabs-compatible routes.
 - **Score a video in the studio.** Drop a video on the timeline to see its frames above the lanes and watch it in a **Video** panel that follows the playhead and opens in its own window. Its original sound gets its own track. Name moments with markers that clips snap to, and export the whole video without re-encoding the picture, or only a marked region. Agents can do the same with `mirli.attach_video`, `mirli.get_video_frames`, `mirli.add_markers`, `mirli.remove_marker` and `mirli.export_video`. See [Score a video](docs/STUDIO-VIDEO.md).
 - Export sounds with a preset for Godot, Unity, Unreal, web or mobile, or save your own. Many sounds go to one folder with a JSON manifest. Downloads can also be OGG Vorbis or Opus. Available in the library, over HTTP and over MCP.
+- **Three new tours under What's new.** Score a video in the studio, describe a voice, and work on many sounds at once. The quality-check tour now mentions **Repair**.
 
 - Restored the Star on GitHub link in the website header on desktop and mobile.
 

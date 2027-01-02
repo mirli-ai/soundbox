@@ -2177,6 +2177,7 @@ export function StoryTimeline({
             id: "marker" as const,
             label: "Add a marker at the playhead (Shift+M)",
             icon: <FlagIcon />,
+            tour: "studio-marker",
             disabled: readOnly,
             onClick: () => addMarker(playhead),
           },
@@ -2424,6 +2425,7 @@ export function StoryTimeline({
       {/* ---------------------------------------------------------- lanes */}
       <div
         ref={scrollRef}
+        data-tour="studio-timeline"
         className="relative min-h-0 flex-1 overflow-auto"
         tabIndex={0}
         // A file let go anywhere that is not a lane: below them, or on the
@@ -3554,6 +3556,8 @@ interface ToolButtonProps {
   icon: React.ReactNode;
   active?: boolean;
   disabled?: boolean;
+  /** Its `data-tour` name. */
+  tour?: string;
   onClick: () => void;
 }
 
@@ -3566,7 +3570,7 @@ type ToolId = (typeof TOOL_ORDER)[number];
 /** The word beside the zoom buttons, shown when everything fits. */
 const ZOOM_WORD_PX = 56;
 
-function ToolButton({ label, icon, active, disabled, onClick }: ToolButtonProps) {
+function ToolButton({ label, icon, active, disabled, tour, onClick }: ToolButtonProps) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -3577,6 +3581,7 @@ function ToolButton({ label, icon, active, disabled, onClick }: ToolButtonProps)
             variant={active ? "secondary" : "ghost"}
             size="icon-sm"
             aria-label={label}
+            data-tour={tour}
             disabled={disabled}
             onClick={onClick}
           >

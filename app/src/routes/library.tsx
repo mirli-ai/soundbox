@@ -411,7 +411,7 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {!browser && items.length > 0 && (
             <>
-              <Button variant="outline" size="sm" className="h-9" aria-pressed={selected !== null} onClick={() => setSelected(selected ? null : new Map())}>
+              <Button variant="outline" size="sm" className="h-9" data-tour="lib-select" aria-pressed={selected !== null} onClick={() => setSelected(selected ? null : new Map())}>
                 <CheckIcon />
                 {t.select}
               </Button>
@@ -422,7 +422,7 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
             </>
           )}
           {!browser && !selected && can.filesystem && (
-            <Button variant="outline" size="sm" className="h-9" asChild>
+            <Button variant="outline" size="sm" className="h-9" data-tour="lib-batch" asChild>
               <Link to="/library/batch">{t.batch}</Link>
             </Button>
           )}

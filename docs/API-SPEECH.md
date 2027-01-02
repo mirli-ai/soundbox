@@ -45,7 +45,7 @@ other transcript, over HTTP and over MCP alike.
 | `cfg` | number | No | 0 to 30 |
 | `request_options` | object | No | How the lines are read. Keys are names from the model's `params` on the [model object](./API-MODELS.md#model-object), up to 60 characters; values are strings up to 2,000 characters. Unknown keys are accepted |
 | `read_numbers` | string | No | `auto`, `on` or `off`: whether English numbers, dates, money and units are written as words before the model reads them. Default: the [`read_numbers` setting](./API-SETTINGS.md#settings-object) |
-| `use_dictionary` | boolean | No | Apply the shared [pronunciation dictionary](./GENERATING-SPEECH.md#pronunciation). Default `true` |
+| `use_dictionary` | boolean | No | Apply the shared [pronunciation dictionary](./PRONUNCIATION.md#say-a-name-or-word-your-way). Default `true` |
 | `word_timings` | boolean | No | Also find [when each word is said](#word-timings). Default `false` |
 | `text_language` | string | No | The language of the lines, for their word timings. Omit it and Mirli works it out |
 | `load_options` | object | No | Load-time settings as string values, such as PocketTTS' `language` |
