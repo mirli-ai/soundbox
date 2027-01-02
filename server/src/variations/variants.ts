@@ -131,18 +131,25 @@ export async function makeVariants(
   // A variant of a variant is another variant of the same sound.
   const base = source.name.replace(/ \(variant \d+\)$/, "");
   const variants: MadeVariants["variants"] = [];
-  for (const [i, change] of plan.entries()) {
-    // The audio work is synchronous; let other requests in between.
-    await nextTick();
-    const sound = svc.saveDerived(source, applyVariant(audio, sampleRate, change), sampleRate, {
-      name: `${base} (variant ${i + 1})`,
-      project_id: source.project_id,
-      voice_id: source.voice_id,
-    });
-    variants.push({ sound, change });
+  try {
+    for (const [i, change] of plan.entries()) {
+      // The audio work is synchronous; let other requests in between.
+      await nextTick();
+      if (svc.getSound(source.id) === null) throw new ModelError("The original was deleted while its variants were being made.");
+      const sound = svc.saveDerived(source, applyVariant(audio, sampleRate, change), sampleRate, {
+        name: `${base} (variant ${i + 1})`,
+        project_id: source.project_id,
+        voice_id: source.voice_id,
+      });
+      variants.push({ sound, change });
+    }
+    const ids = [source.id, ...variants.map((v) => v.sound.id)];
+    const sets = svc.db.variationSets;
+    const set = (setId === undefined ? null : sets.add(setId, ids)) ?? sets.create(base, ids);
+    return { seed, set, variants };
+  } catch (exc) {
+    // All of them, in their set, or none.
+    for (const { sound } of variants) await svc.discardSound(sound.id);
+    throw exc;
   }
-  const ids = [source.id, ...variants.map((v) => v.sound.id)];
-  const sets = svc.db.variationSets;
-  const set = (setId === undefined ? null : sets.add(setId, ids)) ?? sets.create(base, ids);
-  return { seed, set, variants };
 }

@@ -40,6 +40,10 @@ export type VariationSetPatch = Partial<VariationPlayback> & { name?: string; so
 
 type Row = Omit<VariationSet, "sound_ids">;
 
+function roomFor(members: number): void {
+  if (members > MAX_SET_SOUNDS) throw new ModelError(`A set holds up to ${MAX_SET_SOUNDS} sounds, with any in the trash.`);
+}
+
 export class VariationSetStore {
   constructor(
     private readonly conn: Sqlite,
@@ -107,6 +111,7 @@ CREATE INDEX IF NOT EXISTS idx_variation_set_sounds_sound ON variation_set_sound
         // mean to drop it. It stays, at the end, for when it is restored.
         const shown = new Set(current.sound_ids);
         const hidden = this.allMembers(id).filter((s) => !shown.has(s));
+        roomFor(new Set([...patch.sound_ids, ...hidden]).size);
         this.conn.prepare("DELETE FROM variation_set_sounds WHERE set_id=?").run(id);
         this.place(id, [...patch.sound_ids, ...hidden]);
       }
@@ -127,9 +132,7 @@ CREATE INDEX IF NOT EXISTS idx_variation_set_sounds_sound ON variation_set_sound
 
   /** Throws when these would take the set past its limit. */
   checkRoom(id: string, soundIds: string[], more = 0): void {
-    if (new Set([...this.allMembers(id), ...soundIds]).size + more > MAX_SET_SOUNDS) {
-      throw new ModelError(`A set holds up to ${MAX_SET_SOUNDS} sounds.`);
-    }
+    roomFor(new Set([...this.allMembers(id), ...soundIds]).size + more);
   }
 
   /** The set only; its sounds stay in the library. */

@@ -10,9 +10,9 @@ absolute `path` to a WAV on the server's machine, a `url` under `/files/`, and i
 | [`mirli.separate`](#soundboxseparate) | Split a sound into stems |
 | [`mirli.master`](#soundboxmaster) | Master a song or mix |
 | [`mirli.repair_sound`](#soundboxrepair_sound) | Repair clipped peaks and clicks |
-| [`mirli.make_variants`](#soundboxmake_variants) | Make variants of a sound without a model |
-| [`mirli.list_variation_sets`](#soundboxlist_variation_sets) | List the sets a game plays at random |
-| [`mirli.save_variation_set`](#soundboxsave_variation_set) | Make or change a set |
+| [`mirli.make_variants`](#mirlimake_variants) | Make variants of a sound without a model |
+| [`mirli.list_variation_sets`](#mirlilist_variation_sets) | List the sets a game plays at random |
+| [`mirli.save_variation_set`](#mirlisave_variation_set) | Make or change a set |
 | [`mirli.enhance_prompt`](#soundboxenhance_prompt) | Rewrite a prompt for a sound model |
 | [`mirli.list_models`](#soundboxlist_models) | List models with licence and capabilities |
 | [`mirli.list_sounds`](#soundboxlist_sounds) | Search the library |

@@ -35,7 +35,9 @@ export async function playTake(url: string, playback: VariationPlayback): Promis
   source.buffer = await ctx.decodeAudioData(await res.arrayBuffer());
   source.playbackRate.value = 2 ** (jitter(playback.pitch_semitones) / 12);
   const gain = ctx.createGain();
-  gain.gain.value = 10 ** (jitter(playback.volume_db) / 20);
+  // As wide as plus or minus the amount, but never louder than the file, which
+  // is near full level. The Unity script does the same.
+  gain.gain.value = 10 ** ((jitter(playback.volume_db) - playback.volume_db) / 20);
   source.connect(gain).connect(ctx.destination);
   source.start();
 }

@@ -1,7 +1,7 @@
 /** Every variation set, and one opened: its takes, how they play, and Export. */
 
 import { useEffect, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 
 import { EmptyState } from "@/components/empty-state";
@@ -16,6 +16,7 @@ import { AmountSlider } from "@/components/variants-dialog";
 import { count, useText } from "@/i18n/app";
 import { libraryText } from "@/i18n/en/app/library";
 import { sharedText } from "@/i18n/en/app/shared";
+import { shellText } from "@/i18n/en/app/shell";
 import { fmt } from "@/i18n/format";
 import { errorMessage } from "@/lib/api";
 import { DownloadIcon, LayersIcon, PlayIcon, Trash2Icon, XIcon } from "@/lib/icons";
@@ -29,6 +30,15 @@ import {
   VARIATION_MODES,
   type VariationSet,
 } from "@/lib/variation-sets";
+
+function LibraryButton() {
+  const { pages } = useText(shellText);
+  return (
+    <Button variant="outline" asChild>
+      <Link to="/library">{pages.library}</Link>
+    </Button>
+  );
+}
 
 export function VariationSetsPage() {
   const t = useText(libraryText).sets;
@@ -46,9 +56,7 @@ export function VariationSetsPage() {
       ) : !sets ? (
         <Skeleton className="h-36 w-full" />
       ) : sets.length === 0 ? (
-        <EmptyState icon={LayersIcon} title={t.empty}>
-          {t.emptyHint}
-        </EmptyState>
+        <EmptyState icon={LayersIcon} title={t.empty} action={<LibraryButton />} />
       ) : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-4">
           {sets.map((s) => (
@@ -183,9 +191,7 @@ function OpenSet({ set }: { set: VariationSet }) {
       </div>
 
       {sounds.length === 0 ? (
-        <EmptyState icon={LayersIcon} title={t.emptySet}>
-          {t.emptyHint}
-        </EmptyState>
+        <EmptyState icon={LayersIcon} title={t.emptySet} action={<LibraryButton />} />
       ) : (
         <ul aria-label={t.takes} className="@container -mx-2 grid gap-px">
           {sounds.map((sound) => (

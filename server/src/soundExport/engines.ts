@@ -38,6 +38,11 @@ export function checkEngine(engine: Engine, format: SoundFormat, sounds: number)
 
 /** What the engine's file leaves for the user to set up. */
 export function engineNotes(engine: Engine, set: SetPlayback): string[] {
+  if (engine === "godot" && set.volume_db) {
+    return [
+      `Godot moves the volume up as well as down. Set Volume dB on the player to -${number(set.volume_db)} so that the loudest play can't clip.`,
+    ];
+  }
   if (engine !== "unreal") return [];
   return [
     ...(set.pitch_semitones || set.volume_db
@@ -47,15 +52,13 @@ export function engineNotes(engine: Engine, set: SetPlayback): string[] {
   ];
 }
 
-/** The set's name as an identifier, which C# classes and Unreal assets need.
- *  One with letters an identifier can't carry gets part of its id, or every set
- *  named in Chinese would be the same class. */
+/** The set's name as an identifier, which C# classes and Unreal assets need,
+ *  with part of its id: two sets can have one name, and an engine stops at two
+ *  classes of one name or writes one set's sounds over the other's. */
 function identifier({ id, name }: SetPlayback): string {
   const words = name.normalize("NFKD").replace(/['’\u0300-\u036f]/g, "").match(/[A-Za-z0-9]+/g) ?? [];
   const joined = words.map((w) => w[0]!.toUpperCase() + w.slice(1)).join("").slice(0, 60);
-  const stem = /^[A-Za-z]/.test(joined) ? joined : `Sound${joined}`;
-  const lost = /[^\x00-\x7f]/.test(name.normalize("NFKD").replace(/[’\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N}]/gu, ""));
-  return lost ? `${stem}_${id.replace(/[^A-Za-z0-9]/g, "").slice(0, 6)}` : stem;
+  return `${/^[A-Za-z]/.test(joined) ? joined : `Sound${joined}`}_${id.slice(0, 6)}`;
 }
 
 const number = (v: number): string => String(Math.round(v * 10000) / 10000);

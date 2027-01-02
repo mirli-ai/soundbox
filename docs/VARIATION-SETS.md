@@ -34,7 +34,7 @@ Open **Library > Sets** and pick a set. **Play next** plays one take the way a g
 |---|---|
 | Order | **Random, no repeats** never plays one take twice in a row. **Random** may. **In order** goes through the list |
 | Random pitch | Shifts each play up or down by up to this much |
-| Random volume | Makes each play louder or quieter by up to this much |
+| Random volume | Spreads the plays over plus or minus this much. In Mirli and Unity the loudest is the file's own level, so nothing clips |
 
 Deleting a set leaves its sounds in the library.
 
@@ -51,13 +51,15 @@ The folder has the sounds, `manifest.json` and one file for the engine.
 Copy the folder into your project. Once Godot has imported the sounds, set the `.tres` file as the `stream` of an
 `AudioStreamPlayer` and call `play()`. It is an
 [`AudioStreamRandomizer`](https://docs.godotengine.org/en/stable/classes/class_audiostreamrandomizer.html) and carries
-the order, pitch and volume. Keep it beside the sounds: it finds them
+the order, pitch and volume. Godot moves the volume up as well as down, so with random volume set **Volume dB** on the
+player to minus that amount, or a loud sound can clip. Keep the file beside the sounds: it finds them
 [by relative path](https://docs.godotengine.org/en/stable/engine_details/file_formats/tscn.html).
 
 ### Unity
 
 1. Copy the folder into `Assets`.
-2. Add the script, such as `FootstepPlayer`, to a GameObject.
+2. Add the script, such as `Footstep_3f2a1bPlayer`, to a GameObject. Part of the set's id is in the name, so two sets called
+   "Footstep" can be in one project.
 3. Drag the clips into **Clips**.
 4. Call `Play()` on it from your code.
 
@@ -76,7 +78,7 @@ outside.
    [Python Editor Script Plugin](https://dev.epicgames.com/documentation/en-us/unreal-engine/scripting-the-unreal-editor-using-python).
 2. Select **File > Execute Python Script** and pick the `import_` file.
 
-It imports the sounds to `/Game/Audio/` and makes a Sound Cue with a
+It imports the sounds to a folder of the set's own in `/Game/Audio/` and makes a Sound Cue with a
 [Random node](https://dev.epicgames.com/documentation/en-us/unreal-engine/sound-cue-reference-for-unreal-engine). **Random,
 no repeats** plays every sound before one comes round again.
 
@@ -96,4 +98,4 @@ compiles for Unity 6000.3, and has not been run in a game yet.
 ## What's next
 
 - [Variation set endpoints](./API-SOUNDS.md#variation-sets) over HTTP.
-- [`mirli.make_variants`](./MCP-SOUNDS.md#soundboxmake_variants) to have an agent do it.
+- [`mirli.make_variants`](./MCP-SOUNDS.md#mirlimake_variants) to have an agent do it.

@@ -5,7 +5,7 @@
  * Pitch, level and length are measured on the files written.
  */
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -13,11 +13,12 @@ import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { FastifyInstance } from "fastify";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { buildApp } from "../src/app.js";
 import * as dsp from "../src/audio/dsp.js";
 import { Config } from "../src/config.js";
+import { ModelError } from "../src/errors.js";
 import { buildMcp } from "../src/mcp/server.js";
 import { applyVariant, planVariants, variantRequestSchema } from "../src/variations/variants.js";
 
@@ -161,13 +162,35 @@ describe("over HTTP", () => {
     expect((await call("POST", "/api/sound-exports", { sound_ids: [ids[0]], preset_id: "godot" })).status).toBe(404);
   });
 
-  it("gives sets named in Chinese classes of their own", async () => {
+  it("never gives two sets one class, whatever they are called", async () => {
     const names = await Promise.all(
-      ["脚步声", "爆炸"].map(async (name) => (await exportSet("unity", "unity", { name })).body.manifest.helpers[0]),
+      ["脚步声", "爆炸", "Foot step", "Foot step", "FootStep"].map(async (name) => (await exportSet("unity", "unity", { name })).body.manifest.helpers[0]),
     );
     expect(names[0]).toMatch(/^Sound_[0-9a-f]{6}Player\.cs$/);
-    expect(names[0]).not.toBe(names[1]);
-    expect((await exportSet("unity", "unity", { name: "Café’s door" })).body.manifest.helpers[0]).toBe("CafesDoorPlayer.cs");
+    expect(new Set(names).size).toBe(names.length);
+    expect((await exportSet("unity", "unity", { name: "Café’s door" })).body.manifest.helpers[0]).toMatch(/^CafesDoor_[0-9a-f]{6}Player\.cs$/);
+    const cues = await Promise.all([1, 2].map(async () => helper((await exportSet("unreal", "unreal")).body).match(/DEST = (.*)/)![1]));
+    expect(cues[0]).not.toBe(cues[1]);
+  });
+
+  it("makes every variant or none", async () => {
+    const files = () => readdirSync(app.soundbox.config.paths.sounds).length;
+    const total = async () => (await call("GET", "/api/sounds")).body.total;
+    const before = files();
+    // Deleted for good while they are being made.
+    const run = call("POST", `/api/sounds/${ids[0]}/variants`, { count: 8 });
+    await expect.poll(files, { interval: 1 }).toBeGreaterThan(before);
+    await app.soundbox.deleteSound(ids[0]!);
+    expect((await run).status).toBe(400);
+    expect([files(), await total()]).toEqual([before - 1, 2]);
+
+    // The set filled up meanwhile.
+    const set = await call("POST", "/api/variation-sets", { name: "Steps" });
+    vi.spyOn(app.soundbox.db.variationSets, "add").mockImplementation(() => {
+      throw new ModelError("A set holds up to 200 sounds.");
+    });
+    expect((await call("POST", `/api/sounds/${ids[1]}/variants`, { count: 3, set_id: set.body.id })).status).toBe(400);
+    expect([files(), await total()]).toEqual([before - 1, 2]);
   });
 
   it("says what is missing", async () => {
@@ -191,7 +214,7 @@ describe("over HTTP", () => {
   it("exports a Godot randomizer that points at the files", async () => {
     const { status, body } = await exportSet(undefined, "godot");
     expect(status).toBe(201);
-    expect(body.manifest.set).toMatchObject({ name: "9 Steps, wet", mode: "sequence", engine: "godot", notes: [] });
+    expect(body.manifest.set).toMatchObject({ name: "9 Steps, wet", mode: "sequence", engine: "godot", notes: [expect.stringContaining("Volume dB on the player to -1.5")] });
     expect(body.manifest.helpers).toEqual(["9_steps_wet.tres"]);
     const text = helper(body);
     for (const [, path] of text.matchAll(/path="(.*?)"/g)) expect(existsSync(join(body.folder, path!))).toBe(true);
@@ -201,11 +224,11 @@ describe("over HTTP", () => {
 
   it("names the Unity class and the Unreal assets after the set", async () => {
     const unity = await exportSet("unity", "unity");
-    expect(unity.body.manifest.helpers).toEqual(["Sound9StepsWetPlayer.cs"]);
-    expect(helper(unity.body)).toContain("public class Sound9StepsWetPlayer : MonoBehaviour");
+    expect(unity.body.manifest.helpers).toEqual([expect.stringMatching(/^Sound9StepsWet_[0-9a-f]{6}Player\.cs$/)]);
+    expect(helper(unity.body)).toContain(`public class ${unity.body.manifest.helpers[0].replace(".cs", "")} : MonoBehaviour`);
     expect(helper(unity.body)).toContain("order = Order.InOrder;");
     const unreal = await exportSet("unreal", "unreal");
-    expect(unreal.body.manifest.helpers).toEqual(["import_Sound9StepsWet.py"]);
+    expect(unreal.body.manifest.helpers).toEqual([expect.stringMatching(/^import_Sound9StepsWet_[0-9a-f]{6}\.py$/)]);
     expect(helper(unreal.body)).toContain('FILES = ["StepOne.wav","StepTwo.wav","StepThree.wav"]');
     expect(unreal.body.manifest.set.notes).toHaveLength(2);
   });

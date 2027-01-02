@@ -2368,7 +2368,13 @@ export class MirliService {
       parent_id: source.id,
       ...fields,
     };
-    this.db.insertSound(sound, `${newId}.wav`);
+    try {
+      this.db.insertSound(sound, `${newId}.wav`);
+    } catch (exc) {
+      // The source was deleted for good meanwhile. Nothing may point at the file.
+      rmSync(path, { force: true });
+      throw exc;
+    }
     return sound;
   }
 

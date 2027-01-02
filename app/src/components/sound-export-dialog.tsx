@@ -283,7 +283,10 @@ export function SoundExportDialog({
                 </li>
               ))}
             </ul>
-            {/* What an Unreal Sound Cue made from outside can't carry. */}
+            {/* What is left to set in the engine: see `engineNotes` on the server. */}
+            {done.manifest.set?.engine === "godot" && done.manifest.set.volume_db > 0 && (
+              <p className="text-muted-foreground text-sm">{fmt(t.godotVolume, { amount: done.manifest.set.volume_db })}</p>
+            )}
             {done.manifest.set?.engine === "unreal" && (
               <ul className="text-muted-foreground text-sm empty:hidden">
                 {(done.manifest.set.pitch_semitones > 0 || done.manifest.set.volume_db > 0) && <li>{t.unrealVariation}</li>}

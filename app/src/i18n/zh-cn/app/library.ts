@@ -152,7 +152,6 @@ const library: TranslationOf<typeof libraryText> = {
     open: "打开",
     empty: "还没有变体组",
     emptySet: "此变体组中没有声音",
-    emptyHint: "在任意声音上使用“制作变体”或“添加到变体组”。",
     loadFailed: "无法加载变体组",
     delete: "删除“{name}”",
     soundsStay: "其中的声音仍保留在作品库中。",

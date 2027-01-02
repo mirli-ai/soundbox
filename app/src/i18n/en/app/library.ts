@@ -186,7 +186,6 @@ export const libraryText = area("library", {
     list: "Deleted items",
   },
 
-  /** One sound's row. {name} is the sound's name. */
   /** Variation sets: takes of one sound (six footsteps, say) that a game plays
    *  at random so that it never sounds the same twice. */
   sets: {
@@ -201,7 +200,6 @@ export const libraryText = area("library", {
     open: "Open",
     empty: "No sets yet",
     emptySet: "No sounds in this set",
-    emptyHint: "Use Make variants or Add to set on any sound.",
     loadFailed: "Could not load the set",
     delete: "Delete {name}",
     /** Under "deleted" in the Undo toast. */
@@ -238,6 +236,7 @@ export const libraryText = area("library", {
     decibels: "±{amount} dB",
   },
 
+  /** One sound's row. {name} is the sound's name. */
   card: {
     /** Checkbox on a row. */
     select: "Select {name}",
