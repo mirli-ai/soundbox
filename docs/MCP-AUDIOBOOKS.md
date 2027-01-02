@@ -7,26 +7,26 @@ export it. A book is a list of chapters, and each chapter is a story, so the [st
 
 | Tool | Description |
 |---|---|
-| [`mirli.create_audiobook`](#soundboxcreate_audiobook) | Start an empty book |
-| [`mirli.import_manuscript`](#soundboximport_manuscript) | Make a book from a file, text or web page |
-| [`mirli.list_audiobooks`](#soundboxlist_audiobooks) | List books |
-| [`mirli.get_audiobook`](#soundboxget_audiobook) | Read a book, and a chapter's paragraphs |
-| [`mirli.delete_audiobook`](#soundboxdelete_audiobook) | Move a book to the trash |
-| [`mirli.set_character_voice`](#soundboxset_character_voice) | Give a character, or the narrator, a voice |
-| [`mirli.add_pronunciation`](#soundboxadd_pronunciation) | Say how a word is read |
-| [`mirli.edit_paragraph`](#soundboxedit_paragraph) | Change one paragraph |
-| [`mirli.cast_paragraphs`](#soundboxcast_paragraphs) | Give paragraphs to a character |
-| [`mirli.lock_paragraphs`](#soundboxlock_paragraphs) | Lock or unlock paragraphs |
-| [`mirli.split_paragraph`](#soundboxsplit_paragraph) | Split a paragraph in two |
-| [`mirli.merge_paragraphs`](#soundboxmerge_paragraphs) | Join a paragraph with the next |
-| [`mirli.find_replace`](#soundboxfind_replace) | Find and replace across a book |
-| [`mirli.add_chapter`](#soundboxadd_chapter) | Add a chapter |
-| [`mirli.edit_chapter`](#soundboxedit_chapter) | Rename, change the kind of, or exclude a chapter |
-| [`mirli.move_chapter`](#soundboxmove_chapter) | Move a chapter |
-| [`mirli.delete_chapter`](#soundboxdelete_chapter) | Delete a chapter for good |
-| [`mirli.render_audiobook`](#soundboxrender_audiobook) | Voice a book, a chapter or paragraphs |
-| [`mirli.add_bed`](#soundboxadd_bed) | Put music, ambience or a sound effect under a chapter |
-| [`mirli.master_and_export_audiobook`](#soundboxmaster_and_export_audiobook) | Master and write the finished files |
+| [`mirli.create_audiobook`](#mirlicreate_audiobook) | Start an empty book |
+| [`mirli.import_manuscript`](#mirliimport_manuscript) | Make a book from a file, text or web page |
+| [`mirli.list_audiobooks`](#mirlilist_audiobooks) | List books |
+| [`mirli.get_audiobook`](#mirliget_audiobook) | Read a book, and a chapter's paragraphs |
+| [`mirli.delete_audiobook`](#mirlidelete_audiobook) | Move a book to the trash |
+| [`mirli.set_character_voice`](#mirliset_character_voice) | Give a character, or the narrator, a voice |
+| [`mirli.add_pronunciation`](#mirliadd_pronunciation) | Say how a word is read |
+| [`mirli.edit_paragraph`](#mirliedit_paragraph) | Change one paragraph |
+| [`mirli.cast_paragraphs`](#mirlicast_paragraphs) | Give paragraphs to a character |
+| [`mirli.lock_paragraphs`](#mirlilock_paragraphs) | Lock or unlock paragraphs |
+| [`mirli.split_paragraph`](#mirlisplit_paragraph) | Split a paragraph in two |
+| [`mirli.merge_paragraphs`](#mirlimerge_paragraphs) | Join a paragraph with the next |
+| [`mirli.find_replace`](#mirlifind_replace) | Find and replace across a book |
+| [`mirli.add_chapter`](#mirliadd_chapter) | Add a chapter |
+| [`mirli.edit_chapter`](#mirliedit_chapter) | Rename, change the kind of, or exclude a chapter |
+| [`mirli.move_chapter`](#mirlimove_chapter) | Move a chapter |
+| [`mirli.delete_chapter`](#mirlidelete_chapter) | Delete a chapter for good |
+| [`mirli.render_audiobook`](#mirlirender_audiobook) | Voice a book, a chapter or paragraphs |
+| [`mirli.add_bed`](#mirliadd_bed) | Put music, ambience or a sound effect under a chapter |
+| [`mirli.master_and_export_audiobook`](#mirlimaster_and_export_audiobook) | Master and write the finished files |
 
 ## Shared behaviour
 
@@ -36,7 +36,7 @@ does, and a refusal comes back as a tool error with the route's own message, suc
 A typical run: `import_manuscript`, then `set_character_voice` for the narrator and each character, then
 `add_pronunciation` for names, `render_audiobook`, `add_bed`, and `master_and_export_audiobook`. To tidy the text
 first, use `edit_paragraph`, `find_replace`, `split_paragraph` and `merge_paragraphs`. Prefer these to
-[`update_line`](./MCP-STORIES.md#soundboxupdate_line) on a book: they keep its status and cast right.
+[`update_line`](./MCP-STORIES.md#mirliupdate_line) on a book: they keep its status and cast right.
 
 **Book result:** `create_audiobook`, `import_manuscript` and `get_audiobook` return the book as `book_id`, `title`,
 `author`, `narrator`, `language`, `settings`, `stats`, `chapters` (each `chapter_id`, `story_id`, `title`, `kind`,
@@ -126,7 +126,7 @@ Reads a book's chapters, cast and progress. With `chapter_id`, also that chapter
 ### `mirli.delete_audiobook`
 
 Moves a book to the trash with its chapters and voiced audio. It leaves `list_audiobooks` and is deleted for good
-after 30 days. [`restore_from_trash`](./MCP-SOUNDS.md#soundboxrestore_from_trash) with `kind` `book` brings it back.
+after 30 days. [`restore_from_trash`](./MCP-SOUNDS.md#mirlirestore_from_trash) with `kind` `book` brings it back.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -222,7 +222,7 @@ Locks paragraphs so rendering, find and replace, and re-voicing leave them alone
 ### `mirli.split_paragraph`
 
 Splits a paragraph's text in two. The new paragraph keeps the reader. It works on text, so unlike
-[`split_line`](./MCP-STORIES.md#soundboxsplit_line), which cuts a clip at a time, it works on a paragraph that is not
+[`split_line`](./MCP-STORIES.md#mirlisplit_line), which cuts a clip at a time, it works on a paragraph that is not
 voiced yet.
 
 | Argument | Type | Required | Description |
@@ -411,4 +411,4 @@ When the timeout is reached first, a `note` says the export carries on in the ap
 
 - [Audiobook endpoints](./API-AUDIOBOOKS.md) for the same work over HTTP.
 - [Make an audiobook](./AUDIOBOOKS.md) in the app.
-- [Sound tools](./MCP-SOUNDS.md#soundboxlist_trash) to list and restore the trash.
+- [Sound tools](./MCP-SOUNDS.md#mirlilist_trash) to list and restore the trash.

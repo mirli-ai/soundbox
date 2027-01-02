@@ -7,6 +7,7 @@
 import type { Database } from "better-sqlite3";
 
 import type { Take } from "./types.js";
+import { pauseSeconds, stripTags } from "../speech/tags.js";
 
 export const TAKES_SCHEMA = `
 CREATE TABLE IF NOT EXISTS segment_takes (
@@ -151,15 +152,19 @@ export class TakeStore {
   realTimeFactors(): Map<string, { rtf: number; chars_per_s: number; samples: number }> {
     const rows = this.conn
       .prepare(
-        `SELECT model_id, gen_ms, audio_s, LENGTH(spoken_text) AS chars FROM segment_takes
+        `SELECT model_id, gen_ms, audio_s, spoken_text FROM segment_takes
           WHERE gen_ms IS NOT NULL AND audio_s > 0 ORDER BY created_at DESC LIMIT 2000`,
       )
-      .all() as { model_id: string; gen_ms: number; audio_s: number; chars: number }[];
+      .all() as { model_id: string; gen_ms: number; audio_s: number; spoken_text: string }[];
     const by = new Map<string, { rtf: number[]; cps: number[] }>();
     for (const r of rows) {
+      // A take of only tags says nothing about how fast the model reads.
+      const said = stripTags(r.spoken_text);
+      if (!/[\p{L}\p{N}]/u.test(said)) continue;
       const e = by.get(r.model_id) ?? { rtf: [], cps: [] };
       e.rtf.push(r.gen_ms / 1000 / r.audio_s);
-      e.cps.push(r.chars / r.audio_s);
+      // Without the tags, and the silence they asked for.
+      e.cps.push(said.length / Math.max(0.1, r.audio_s - pauseSeconds(r.spoken_text)));
       by.set(r.model_id, e);
     }
     const median = (xs: number[]) => {

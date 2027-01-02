@@ -17,6 +17,10 @@
  * Pure: no audio, no React. The engine is hooks/use-vocal-coach.ts.
  */
 
+import { getText } from "@/i18n/app";
+import { singingText } from "@/i18n/en/app/singing";
+import { fmt } from "@/i18n/format";
+
 const NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 
 /** "A3" for MIDI 57. */
@@ -61,21 +65,12 @@ export const LYRICS: Record<"A" | "B" | "C" | "D" | "read", string> = {
   read: "Morning comes in through the window, slow as honey, soft as rain. Turn it up, the city's waking, neon buzzing, hearts are racing. Deep in the valley where the cold wind blows, there's a door nobody opens. Tick tock, clock on the kitchen wall, quick step, nobody waits at all.",
 };
 
-const VOWELS: [string, string][] = [
-  ["ah", "as in father"],
-  ["ee", "as in see"],
-  ["oo", "as in moon"],
-  ["oh", "as in go"],
-  ["eh", "as in bed"],
-];
-
-export const SECTIONS = ["Slides", "Scales", "Held notes", "Songs", "Sing along", "Extras"] as const;
-
 /** A range narrower than this has no room for the scales. */
 export const MIN_RANGE = 9;
 
 /** The session, built from your comfortable range (MIDI notes). */
 export function buildSteps(low: number, high: number): CoachStep[] {
+  const t = getText(singingText).plan;
   const steps: CoachStep[] = [];
   const span = high - low;
 
@@ -87,17 +82,17 @@ export function buildSteps(low: number, high: number): CoachStep[] {
   // So: two slides, a ladder up and down your whole range at two seconds a
   // note, three held notes,
   // then the songs and sing-alongs that do the real work.
-  const slides: [string, string, string][] = [
-    ["ah", "as in father", "Soft this time."],
-    ["oo", "as in moon", "Full voice."],
+  const slides: [string, { title: string; how: string }][] = [
+    ["ah", t.slideAh],
+    ["oo", t.slideOo],
   ];
-  for (const [v, hint, how] of slides) {
+  for (const [v, text] of slides) {
     steps.push({
       id: `slide-${v}`,
       section: 1,
-      sectionName: SECTIONS[0],
-      title: `Slide on “${v}”`,
-      how: `Slide from your low note up to your high note and back down on “${v}” (${hint}). Follow the line. ${how}`,
+      sectionName: t.sections.slides,
+      title: text.title,
+      how: text.how,
       path: { kind: "glide", d: 8, pts: [{ t: 0, m: low }, { t: 4, m: high }, { t: 8, m: low }] },
     });
   }
@@ -112,18 +107,17 @@ export function buildSteps(low: number, high: number): CoachStep[] {
   const rungs: number[] = [];
   for (let m = low; m <= high; m++) if (MAJOR.includes((((m - low) % 12) + 12) % 12)) rungs.push(m);
   if (rungs[rungs.length - 1] !== high) rungs.push(high);
-  const ladders: [string, number[], number][] = [
-    ["up", rungs, 0],
-    ["down", [...rungs].reverse(), 3],
+  const ladders: [string, number[], { title: string; how: string }][] = [
+    ["up", rungs, t.ladderUp],
+    ["down", [...rungs].reverse(), t.ladderDown],
   ];
-  for (const [dir, notes, vi] of ladders) {
-    const [v, hint] = VOWELS[vi]!;
+  for (const [dir, notes, text] of ladders) {
     steps.push({
       id: `ladder-${dir}`,
       section: 2,
-      sectionName: SECTIONS[1],
-      title: `Ladder ${dir} on “${v}”`,
-      how: `${dir === "up" ? "From your lowest note to your highest" : "From your highest note back down"} on “${v}” (${hint}), holding each note for two seconds. Steady and easy; skip a rung that strains rather than push it.`,
+      sectionName: t.sections.scales,
+      title: text.title,
+      how: text.how,
       path: {
         kind: "steps",
         d: notes.length * NOTE_S,
@@ -132,7 +126,7 @@ export function buildSteps(low: number, high: number): CoachStep[] {
     });
   }
 
-  const holds: [string, number][] = [
+  const holds: ["low" | "middle" | "high", number][] = [
     ["low", low + 2],
     ["middle", Math.round(low + span / 2)],
     ["high", high - 2],
@@ -141,27 +135,21 @@ export function buildSteps(low: number, high: number): CoachStep[] {
     steps.push({
       id: `hold-${where}`,
       section: 3,
-      sectionName: SECTIONS[2],
-      title: `Hold a ${where} note`,
-      how: `Hold ${noteName(m)} on “ah” for 5 seconds, full voice, without straining.`,
+      sectionName: t.sections.holds,
+      title: t.holdTitles[where],
+      how: fmt(t.holdHow, { note: noteName(m) }),
       path: { kind: "steps", d: 5, notes: [{ t: 0, d: 5, m }] },
       guide: { kind: "steps", d: 1.5, notes: [{ t: 0, d: 1.5, m }] },
     });
   }
 
-  const songs: ["A" | "B" | "C" | "D", string][] = [
-    ["A", "Slow ballad"],
-    ["B", "Upbeat pop"],
-    ["C", "Low and soulful"],
-    ["D", "Fast and rhythmic"],
-  ];
-  for (const [key, name] of songs) {
+  for (const key of ["A", "B", "C", "D"] as const) {
     steps.push({
       id: `song-${key}`,
       section: 4,
-      sectionName: SECTIONS[3],
-      title: `${key}. ${name}`,
-      how: "Make up any melody. Sing it twice in one take: once gently, once full voice. Words up high matter most: they are what thin voices lack.",
+      sectionName: t.sections.songs,
+      title: t.songTitles[key],
+      how: t.songHow,
       lyrics: LYRICS[key],
     });
   }
@@ -169,33 +157,33 @@ export function buildSteps(low: number, high: number): CoachStep[] {
   steps.push({
     id: "along-1",
     section: 5,
-    sectionName: SECTIONS[4],
-    title: "Sing along with a track",
-    how: "Pick a song from your library and sing the lead over it, with headphones on. Sing the style you want the voice to do: if you want it to belt, belt here.",
+    sectionName: t.sections.along,
+    title: t.along1.title,
+    how: t.along1.how,
     along: true,
   });
   steps.push({
     id: "along-2",
     section: 5,
-    sectionName: SECTIONS[4],
-    title: "Another track, another style",
-    how: "A second song, in a different range or mood from the first.",
+    sectionName: t.sections.along,
+    title: t.along2.title,
+    how: t.along2.how,
     along: true,
   });
 
   steps.push({
     id: "extra-own",
     section: 6,
-    sectionName: SECTIONS[5],
-    title: "A song you know",
-    how: "Optional. A minute or two of something you like singing, no track playing out loud.",
+    sectionName: t.sections.extras,
+    title: t.own.title,
+    how: t.own.how,
   });
   steps.push({
     id: "extra-read",
     section: 6,
-    sectionName: SECTIONS[5],
-    title: "Speaking voice",
-    how: "Optional. Read the text out loud at an easy pace. It helps the model with consonants.",
+    sectionName: t.sections.extras,
+    title: t.read.title,
+    how: t.read.how,
     lyrics: LYRICS.read,
   });
   return steps;
@@ -220,15 +208,16 @@ const CLIP_PEAK = 0.985;
 
 /** The take's report card: level, notes, how much of it was singing. */
 export function reviewTake(take: TakeStats, step: CoachStep): TakeFlag[] {
-  if (take.seconds < 1) return [{ kind: "bad", text: "Nothing was recorded. Check the mic and try again." }];
+  const t = getText(singingText).review;
+  if (take.seconds < 1) return [{ kind: "bad", text: t.nothing }];
   const flags: TakeFlag[] = [];
   const peakDb = 20 * Math.log10(take.peak + 1e-9);
   flags.push(
     take.peak > CLIP_PEAK
-      ? { kind: "bad", text: `Clipped (peak ${peakDb.toFixed(1)} dB). Back off the mic or turn the input down, then redo.` }
+      ? { kind: "bad", text: fmt(t.clipped, { db: peakDb.toFixed(1) }) }
       : peakDb < -30
-        ? { kind: "warn", text: `Very quiet (peak ${peakDb.toFixed(0)} dB). Move closer or turn the input up.` }
-        : { kind: "ok", text: `Level is good (peak ${peakDb.toFixed(1)} dB).` },
+        ? { kind: "warn", text: fmt(t.quiet, { db: peakDb.toFixed(0) }) }
+        : { kind: "ok", text: fmt(t.level, { db: peakDb.toFixed(1) }) },
   );
   const sung = Object.entries(take.notes)
     .filter(([, s]) => s >= 0.1)
@@ -237,14 +226,14 @@ export function reviewTake(take: TakeStats, step: CoachStep): TakeFlag[] {
   if (step.id !== "extra-read") {
     flags.push(
       sung.length
-        ? { kind: "ok", text: `Sang ${noteName(sung[0])} to ${noteName(sung[sung.length - 1])}.` }
-        : { kind: "warn", text: "No clear notes were heard. Is it singing?" },
+        ? { kind: "ok", text: fmt(t.sang, { low: noteName(sung[0]), high: noteName(sung[sung.length - 1]) }) }
+        : { kind: "warn", text: t.noNotes },
     );
   }
   const pct = Math.round((100 * take.voiced) / Math.max(0.1, take.seconds));
   flags.push({
     kind: pct >= 40 ? "ok" : "warn",
-    text: `${take.voiced.toFixed(1)} s of actual singing (${pct}% of the take). That's what the model learns from.`,
+    text: fmt(t.voiced, { seconds: take.voiced.toFixed(1), percent: pct }),
   });
   return flags;
 }

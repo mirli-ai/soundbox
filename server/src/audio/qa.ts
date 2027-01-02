@@ -151,17 +151,23 @@ export function silence(audio: Audio, sampleRate: number): { share: number; peak
  * `raw` is what the model handed back; `final` is the same render after the
  * post chain, as it will be written. Pass the same audio twice to judge a file
  * that has no separate raw form (an import, or a file read back from disk).
+ * `pausedS` is silence that was asked for, which is not held against it.
  */
-export function analyseRender(raw: Audio, final: Audio, sampleRate: number): AudioQa {
+export function analyseRender(raw: Audio, final: Audio, sampleRate: number, pausedS = 0): AudioQa {
   const frames = final[0]?.length ?? 0;
   const fail: string[] = [];
   const warn: string[] = [];
 
   const quiet = silence(raw, sampleRate);
   const empty = (raw[0]?.length ?? 0) === 0 || frames === 0;
+  const total = (raw[0]?.length ?? 0) / sampleRate;
+  const share = pausedS > 0 && total > pausedS ? Math.max(0, quiet.share * total - pausedS) / (total - pausedS) : quiet.share;
+  // Nothing but pauses was asked for.
+  const allPaused = pausedS > 0 && total <= pausedS + 0.05;
   if (empty) fail.push("empty render");
-  else if (quiet.peakDb < SILENT_PEAK_DB || quiet.share >= 0.99) fail.push("silent");
-  else if (quiet.share >= 0.6) warn.push(`${Math.round(quiet.share * 100)}% silence`);
+  else if (allPaused) { /* as asked */ }
+  else if (quiet.peakDb < SILENT_PEAK_DB || share >= 0.99) fail.push("silent");
+  else if (share >= 0.6) warn.push(`${Math.round(share * 100)}% silence`);
 
   let lufs: number | null = null;
   if (frames / sampleRate >= 0.4) {

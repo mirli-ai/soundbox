@@ -81,7 +81,7 @@ const music: Messages["music"] = {
       hardware: {
         question: "Tôi cần phần cứng gì?",
         answer:
-          "Stable Audio 3.0 Small Music cần khoảng 2.4 GB bộ nhớ video, còn ACE-Step 1.5 Turbo khoảng 3.9 GB. Các mô hình XL cần khoảng 14 GB. Mô hình nào cũng chạy được trên bộ xử lý, chỉ là chậm hơn.",
+          "Stable Audio 3.0 Small Music cần khoảng 2.4 GB bộ nhớ video, còn ACE-Step 1.5 Turbo khoảng 7.1 GB. Các mô hình XL cần khoảng 14 GB. Mô hình nào cũng chạy được trên bộ xử lý, chỉ là chậm hơn.",
       },
     },
   },

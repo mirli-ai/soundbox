@@ -22,6 +22,8 @@ const SPEAKABLE = /[\p{L}\p{N}]/u;
 
 /** A sentence longer than this is cut at a clause mark or a space. */
 export const MAX_SENTENCE_CHARS = 600;
+/** The longest tag worth keeping whole. */
+const MAX_TAG_CHARS = 120;
 
 const isSpace = (c: string): boolean => c === " " || c === "\n" || c === "\t" || c === "\r" || c === "\u00a0" || c === "\u3000";
 
@@ -103,8 +105,19 @@ export class SentenceBuffer {
     return DIGIT.test(this.text[i - 1] ?? "") && DIGIT.test(this.text[i + 1] ?? "");
   }
 
-  /** Where to cut a sentence that has run past the limit. */
+  /** Where to cut a sentence that has run past the limit: not inside a
+   *  "[tag]" or a "<tag>", finished or not. */
   private cut(start: number): number {
+    const at = this.roughCut(start);
+    for (let i = at - 1; i > start && at - i < MAX_TAG_CHARS; i--) {
+      const c = this.text[i]!;
+      if (c === "]" || c === ">") break;
+      if (c === "[" || c === "<") return i;
+    }
+    return at;
+  }
+
+  private roughCut(start: number): number {
     const limit = start + this.maxChars;
     // The character after the limit may not have arrived, so a mark that is
     // last and follows a digit is not trusted.

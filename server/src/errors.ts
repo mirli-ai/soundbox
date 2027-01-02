@@ -18,6 +18,9 @@ export class ModelError extends Error {
   }
 }
 
+/** The text was only tags the model cannot perform, so there is nothing to read. */
+export class NothingToRead extends ModelError {}
+
 /**
  * Thrown by `JobHandle.checkCancelled()` to unwind a runner the user cancelled;
  * the job worker treats it as a clean stop rather than a failure.

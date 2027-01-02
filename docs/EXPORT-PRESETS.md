@@ -122,4 +122,4 @@ A [variation set](./VARIATION-SETS.md#export-a-set) adds `set`, with its name, `
 
 - [Export a variation set](./VARIATION-SETS.md#export-a-set) with a random-playback file for Godot, Unity or Unreal.
 - [Sound export endpoints](./API-SOUNDS.md#export-sounds) to export over HTTP.
-- [`mirli.export_sounds`](./MCP-SOUNDS.md#soundboxexport_sounds) to have an agent do it.
+- [`mirli.export_sounds`](./MCP-SOUNDS.md#mirliexport_sounds) to have an agent do it.
