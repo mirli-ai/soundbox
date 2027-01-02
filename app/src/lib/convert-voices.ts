@@ -11,6 +11,8 @@
  * Pure: no React, no fetching. Tested from server/test/convertVoices.test.ts.
  */
 
+import { getText } from "@/i18n/app";
+import { singingText } from "@/i18n/en/app/singing";
 import type { ConvertRequest, Model, Voice } from "@/lib/api";
 
 export type VoiceSourceId = "trained" | "clone" | "model";
@@ -99,11 +101,30 @@ export function modelVoices(models: Model[]): ConvertVoice[] {
     );
 }
 
-/** In the order the picker shows them: yours first. */
+/** In the order the picker shows them: yours first. Titles are read when
+ *  used, in the language of the moment. */
 export const VOICE_SOURCES: VoiceSource[] = [
-  { id: "trained", title: "Trained", list: trainedVoices },
-  { id: "clone", title: "Cloned", list: cloneVoices },
-  { id: "model", title: "Built in", list: (models) => modelVoices(models) },
+  {
+    id: "trained",
+    get title() {
+      return getText(singingText).convert.sources.trained;
+    },
+    list: trainedVoices,
+  },
+  {
+    id: "clone",
+    get title() {
+      return getText(singingText).convert.sources.clone;
+    },
+    list: cloneVoices,
+  },
+  {
+    id: "model",
+    get title() {
+      return getText(singingText).convert.sources.model;
+    },
+    list: (models) => modelVoices(models),
+  },
 ];
 
 /** Every voice on offer, favourites first, each group otherwise in order. */

@@ -22,6 +22,7 @@ import settings from "./settings";
 import shared from "./shared";
 import shell from "./shell";
 import siteTracks from "./site-tracks";
+import singing from "./singing";
 import sound from "./sound";
 import studio from "./studio";
 import theme from "./theme";
@@ -55,6 +56,7 @@ export const app = {
   shared,
   shell,
   siteTracks,
+  singing,
   sound,
   studio,
   theme,
