@@ -1,6 +1,6 @@
 # ElevenLabs-compatible endpoints
 
-Eight endpoints under `/elevenlabs/` take the same requests as ElevenLabs' API,
+Nine endpoints under `/elevenlabs/` take the same requests as ElevenLabs' API,
 so an app or SDK written for ElevenLabs can use Mirli by changing its base URL.
 They cover speech, sound effects, transcription, voices and models, and run the
 same models through the same queue as the
@@ -37,6 +37,27 @@ const audio = await client.textToSpeech.convert("default", {
 Readable.fromWeb(audio).pipe(createWriteStream("hello.wav"));
 ```
 
+The Python SDK works the same way, with `base_url`:
+
+```python title="Python"
+from elevenlabs.client import ElevenLabs
+
+client = ElevenLabs(base_url="http://127.0.0.1:17494/elevenlabs", api_key="mirli")
+
+audio = client.text_to_speech.convert(
+    "default",
+    text="Hello from Mirli.",
+    model_id="eleven_multilingual_v2",
+    output_format="wav_44100",
+)
+with open("hello.wav", "wb") as file:
+    for chunk in audio:
+        file.write(chunk)
+```
+
+`convert_realtime` needs one more line, shown under
+[Stream text into speech](#stream-text-into-speech).
+
 ## Errors
 
 Every endpoint here uses ElevenLabs'
@@ -64,7 +85,7 @@ Responses carry the request's id in `request-id` and `x-request-id`.
 |---|---|---|
 | `mp3_22050_32`, `mp3_24000_48`, `mp3_44100_32`, `_64`, `_96`, `_128`, `_192` | With `ffmpeg` on the server. `mp3_44100_128` is the default | `audio/mpeg` |
 | `pcm_8000`, `_16000`, `_22050`, `_24000`, `_32000`, `_44100`, `_48000` | Always. Headerless 16-bit little-endian mono | `audio/pcm` |
-| `wav_8000` to `wav_48000`, the same rates | Always, except on the stream endpoint | `audio/wav` |
+| `wav_8000` to `wav_48000`, the same rates | Always, except on the two stream endpoints | `audio/wav` |
 | `ulaw_8000`, `alaw_8000` | Always. Headerless mono | `audio/basic`, `audio/x-alaw-basic` |
 | `opus_48000_*` | No | |
 
@@ -140,6 +161,94 @@ curl -N "http://127.0.0.1:17494/elevenlabs/v1/text-to-speech/default/stream?outp
   -d '{"text": "Hello from Mirli."}' \
   -o hello.pcm
 ```
+
+## Stream text into speech
+
+`GET /elevenlabs/v1/text-to-speech/<VOICE_ID>/stream-input` (WebSocket)
+
+Takes text in pieces over a WebSocket and sends audio back while more text
+arrives. It is what the Python SDK's `convert_realtime` uses.
+
+The access token is read from the handshake, as `xi-api-key` or
+`Authorization`. A token in the URL or in the first message is ignored, because
+the connection is refused before either is read.
+
+These are query parameters:
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `model_id`, `language_code`, `seed` | | No | As on [Create speech](#create-speech) |
+| `output_format` | string | No | As on [Stream speech](#stream-speech). MP3 is sent as it is made here |
+| `auto_mode` | boolean | No | Read each sentence as soon as it is complete. Default `false` |
+| `inactivity_timeout` | integer | No | Seconds without a message before the connection closes, held to 1 to 180. Default 20. Time spent making or sending audio does not count |
+
+Each message you send is a JSON object:
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `text` | string | Yes | More text. `""` reads what is left and ends the stream. `" "` keeps the connection open |
+| `try_trigger_generation` | boolean | No | Read the complete sentences received so far |
+| `flush` | boolean | No | Read everything received so far |
+| `voice_settings` | object | No | `speed` is used |
+| `generation_config` | object | No | `chunk_length_schedule`: how many characters to collect before each read, 50 to 500 each. Default `[120, 160, 250, 290]` |
+
+Mirli reads whole sentences, so a read starts at the end of the sentence that
+reaches the schedule, not in the middle of it.
+
+Each message you receive is a JSON object. `audio` holds base64 audio in the
+output format, and the pieces join into one stream. `alignment` and
+`normalizedAlignment` are always `null`. The last message is
+`{"audio": null, "isFinal": true}`, and then the server closes the connection
+with code `1000`.
+
+This example streams with the Python SDK. The SDK replaces `http://` with
+`wss://` for this call only, so a server without HTTPS needs the third
+statement:
+
+```python title="Python"
+from elevenlabs.client import ElevenLabs
+
+client = ElevenLabs(base_url="http://127.0.0.1:17494/elevenlabs", api_key="mirli")
+client.text_to_speech._ws_base_url = "ws://127.0.0.1:17494/elevenlabs"
+
+
+def words():
+    yield "Hello from Mirli. "
+    yield "This is read while it is written. "
+
+
+with open("hello.mp3", "wb") as file:
+    for chunk in client.text_to_speech.convert_realtime(
+        "default", text=words(), model_id="eleven_multilingual_v2"
+    ):
+        file.write(chunk)
+```
+
+`_ws_base_url` is private to the SDK and can change in a later version. This
+was tested with version 2.86.0.
+
+An error before the connection opens is an ordinary response: `400`
+`invalid_output_format` or `invalid_parameters`, `401`, `403`, or `426` for a
+request that is not a WebSocket handshake. After that, an error is a message,
+followed by a close with the same code:
+
+```json
+{
+  "message": "No voice has the id 'shimmer'. GET /elevenlabs/v1/voices lists the voices on this server.",
+  "error": "voice_not_found",
+  "code": 1008
+}
+```
+
+| Close code | `error` |
+|---|---|
+| `1008` | `input_message_json_decode_fail`: the message is not JSON |
+| `1008` | `input_timeout_exceeded`: nothing was sent for `inactivity_timeout` |
+| `1008` | `text_too_long`: over 20,000 characters are waiting to be read |
+| `1008` | Any code of [Create speech](#create-speech) |
+| `1009` | No message: a message you sent is over 64 KB |
+| `1011` | `internal_error` |
+| `1013` | No message: 16 connections are open |
 
 ## Create a sound effect
 
@@ -322,7 +431,8 @@ This endpoint returns only the errors any endpoint can return.
 ## Supported fields
 
 Anything not listed on this page, such as dubbing, voice design, adding or
-deleting voices, history, timestamps and the WebSocket endpoints, returns `404`.
+deleting voices, history, timestamps and the other WebSocket endpoints, returns
+`404`.
 
 ### Speech
 
@@ -338,6 +448,10 @@ deleting voices, history, timestamps and the WebSocket endpoints, returns `404`.
 | `previous_text`, `next_text`, `previous_request_ids`, `next_request_ids` | **Ignored** |
 | `pronunciation_dictionary_locators`, `audio_effects`, `apply_text_normalization`, `apply_language_text_normalization`, `use_pvc_as_ivc` | **Ignored** |
 | `optimize_streaming_latency`, `enable_logging` | **Ignored** |
+
+On [Stream text into speech](#stream-text-into-speech), `sync_alignment`,
+`enable_ssml_parsing`, `single_use_token`, `authorization`, `xi_api_key` and
+`pronunciation_dictionary_locators` are **Ignored**.
 
 ### Sound effects
 
@@ -355,7 +469,7 @@ deleting voices, history, timestamps and the WebSocket endpoints, returns `404`.
 | `model_id` | **Partly**: a transcription model id or name; other values pick a ready one |
 | `timestamps_granularity` | **Refused** unless it is `none` or left out |
 | `diarize`, `use_multi_channel`, `webhook` | **Refused** when true |
-| `source_url`, `cloud_storage_url`, `additional_formats`, `entity_detection`, `entity_redaction`, `transcript_edit` | **Refused** |
+| `source_url`, `cloud_storage_url`, `additional_formats`, `entity_detection`, `entity_redaction`, `transcript_edit` | **Refused** unless `null` |
 | Every other field | **Ignored** |
 
 A refused field is `400` `invalid_parameters`.

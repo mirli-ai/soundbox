@@ -276,7 +276,8 @@ Anything with an OpenAI base URL setting can use Mirli for speech: point it at
 [OpenAI-compatible routes](docs/API-OPENAI.md).
 
 An app written for ElevenLabs can point its base URL at
-`http://127.0.0.1:17494/elevenlabs`. See
+`http://127.0.0.1:17494/elevenlabs`, including its WebSocket for text that is
+still being written. See
 [ElevenLabs-compatible routes](docs/API-ELEVENLABS.md).
 
 </details>

@@ -1,8 +1,8 @@
 # Streaming speech
 
 > Status: **phase 1 built and run end to end** (the HTTP route, the GPU lock,
-> `supports.streaming`) on Supertonic 3, VoxCPM2 and OmniVoice. The WebSocket, the MCP tool and the
-> UI are still design. Sections marked _(to verify)_ need a measurement
+> `supports.streaming`) on Supertonic 3, VoxCPM2 and OmniVoice. **Phase 2 built**
+> (the WebSockets). The MCP tool and the UI are still design. Sections marked _(to verify)_ need a measurement
 > before release.
 
 ## Measured (2026-11-05)
@@ -211,25 +211,51 @@ the run, which would let us skip the kill.)_
 | `409` | `reason: "unsupported"`: the model can't stream on this build. `reason: "busy"`: a generation or another stream holds the GPU, with `retry_after_s` and `Retry-After` when there's an estimate |
 | `422` | bad body |
 
-### `GET /api/speak/socket` (WebSocket) — phase 2
+### `GET /api/speak/socket` (WebSocket)
 
 For agents that produce text incrementally, and for barge-in. One socket,
 many utterances:
 
 ```text
-→ {"type":"config","model":"…","voice_id":"…","format":"pcm"}
-→ {"type":"text","id":"u1","text":"Sure, I can help with that. ","flush":false}
+→ {"type":"config","model":"…","voice_id":"…"}
+← {"type":"ready","model":"…","voice_id":"…","format":"pcm"}
+→ {"type":"text","id":"u1","text":"Sure, I can help with that. "}
 → {"type":"text","id":"u1","text":"Here's what I found.","flush":true}
-← {"type":"start","id":"u1","sample_rate":24000}
+← {"type":"start","id":"u1","sample_rate":24000,"channels":1,"encoding":"pcm_s16le"}
 ← <binary frame: PCM>
-← {"type":"done","id":"u1","ttft_ms":230}
-→ {"type":"cancel","id":"u1"}        // user interrupted the agent
+← {"type":"done","id":"u1","duration_s":2.1,"ttft_ms":230}
+→ {"type":"cancel","id":"u2"}        // user interrupted the agent
+← {"type":"cancelled","id":"u2"}
 ```
 
 The server buffers `text` until a sentence boundary or `flush: true`, then
-synthesises that sentence while more text arrives. Sentences queue in order.
-`cancel` drops everything queued for that id. This is the piece that makes
-"LLM tokens → speech" work without the client doing its own sentence split.
+reads that sentence while more text arrives
+(`server/src/audio/sentences.ts`). [Stream text into
+speech](./API-SPEECH.md#stream-text-into-speech) is the reference. What is
+decided, and why:
+
+- **Utterances never overlap.** A new id finishes the one before it, so binary
+  frames need no id of their own.
+- **The lock is held for a sentence, not for the socket.** Text from a language
+  model arrives slower than it is read, and a socket left open must not keep
+  everyone else off the GPU. The first sentence of an utterance gets `busy`
+  like the HTTP route; later ones wait up to 30 seconds, because the listener
+  has already heard the start.
+- **Cancel stops the process**, as hanging up on the HTTP route does, so the
+  next sentence pays a model load. Cancelling an utterance that is still
+  waiting costs nothing.
+- **The handshake goes through the same hooks as every request** (Host check,
+  access token, capabilities), and then an `Origin` check of its own, because
+  browsers apply no CORS to a WebSocket (`server/src/sockets/server.ts`).
+- **Limits** (`server/src/sockets/session.ts`): 64 KB a message, 20,000
+  characters waiting, 16 sockets, 5 minutes idle, 60 seconds for a client that
+  stops reading, and no new sentence while 4 MB of audio is unsent.
+
+ElevenLabs' `stream-input` runs on the same session
+(`server/src/routes/elevenlabsSocket.ts`), with their messages and encodings.
+It falls back to the job queue where this one answers `busy` or `unsupported`,
+as the other compatible routes do. [Its
+reference](./API-ELEVENLABS.md#stream-text-into-speech) has the differences.
 
 ### Capability reporting
 
@@ -325,7 +351,8 @@ Steps 1 to 4 are built (`server/src/models/audiocppRuntime.ts` `streamTask`,
 5. **UI:** Preview button + worklet player; model badge.
 6. **MCP tool**, **docs** (this page → user-facing; `API.md` + `ENDPOINTS.md`
    + `MCP.md` entries), **CHANGELOG**.
-7. **Phase 2:** WebSocket with sentence buffering and barge-in.
+7. **Phase 2 (built):** WebSocket with sentence buffering and barge-in, and
+   ElevenLabs' `stream-input`. `server/test/speechSockets.test.ts`.
 
 ## Open questions
 
@@ -341,5 +368,3 @@ Steps 1 to 4 are built (`server/src/models/audiocppRuntime.ts` `streamTask`,
 - Whether a client abort upstream stops cleanly or needs the kill-and-reload.
 - Default chunk size: upstream's, or re-chunk to ~100 ms for steady game
   playback.
-- Auth: streaming inherits the existing API rules in `API.md` (localhost by
-  default); confirm nothing extra is needed for the socket's `Origin` checks.
