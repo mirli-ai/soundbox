@@ -249,6 +249,7 @@ A successful response is `200 OK` with the update status:
 {
   "enabled": true,
   "disabled_by": null,
+  "auto_install": false,
   "current": "0.6.4",
   "latest": "0.7.0",
   "available": true,
@@ -264,6 +265,7 @@ A successful response is `200 OK` with the update status:
 |---|---|---|
 | `enabled` | boolean | Whether a check will happen |
 | `disabled_by` | string or null | `env` when `MIRLI_UPDATE_CHECK=0` turned it off, `setting` when the `update_check` setting did, else `null` |
+| `auto_install` | boolean | Whether the desktop app installs a newer version by itself at launch: `auto_update` is on and the check is not off |
 | `current` | string | The running version |
 | `latest` | string or null | The newest published version, from the last answer |
 | `available` | boolean | `true` when `latest` is newer than `current`. Always `false` while the check is off |

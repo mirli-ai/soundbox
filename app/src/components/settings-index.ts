@@ -267,8 +267,8 @@ export const SETTINGS: SettingMeta[] = [
     id: "update-check",
     group: "privacy",
     label: "Check for updates",
-    description: "Ask once a day whether a newer version is out. Never downloads anything.",
-    keywords: ["version", "upgrade", "privacy", "network"],
+    description: "Ask once a day whether a newer version is out.",
+    keywords: ["version", "upgrade", "privacy", "network", "install", "automatic"],
   },
   {
     id: "otel-endpoint",

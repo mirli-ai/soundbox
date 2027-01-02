@@ -64,6 +64,7 @@ const DEFAULTS = {
   llm_mode: "off",
   otel_endpoint: "",
   update_check: true,
+  auto_update: false,
   wyoming_enabled: false,
   wyoming_port: 10200,
   wyoming_lan: false,
@@ -923,8 +924,14 @@ function PrivacyGroup({ settings }: { settings: Settings }) {
       <SettingRow
         id="update-check"
         stack
-        modified={!forcedOff && settings.update_check !== DEFAULTS.update_check}
-        onReset={() => save("update-check", { update_check: DEFAULTS.update_check })}
+        modified={
+          !forcedOff &&
+          (settings.update_check !== DEFAULTS.update_check ||
+            (settings.auto_update ?? false) !== DEFAULTS.auto_update)
+        }
+        onReset={() =>
+          save("update-check", { update_check: DEFAULTS.update_check, auto_update: DEFAULTS.auto_update })
+        }
       >
         <Embedded>
           <UpdateSettingsCard />
