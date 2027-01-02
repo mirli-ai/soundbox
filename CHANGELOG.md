@@ -111,7 +111,7 @@ to follow [Semantic Versioning](https://semver.org/).
 - Vevo2 is no longer picked to read text with no voice chosen. It needs a voice recording to copy.
 - On the website, going back from a sound's page keeps your search, and searching the sound library for "shot" no longer lists every one-shot group.
 - Cancelling a read before it starts no longer leaves an empty session in the library.
-- **Settings > Performance > Compute device** works. Models ran on the graphics card whatever you chose. If you set it to CPU before, it now applies. A change made during a model download takes effect when the download finishes. When the graphics card runs out of memory, the card offers **Use the processor**.
+- **Settings > Performance > Compute device** works. Models ran on the graphics card whatever you chose. If you set it to CPU before, it now applies. While a model downloads, a change applies to new sounds at once, and to speech that plays as it is made when the download finishes. When the graphics card runs out of memory, the card offers **Use the processor**.
 - Speech to text from ElevenLabs' Python SDK no longer fails with `entity_detection is not supported`.
 - New sounds no longer land on a muted track in the studio.
 - On touch screens, **Find a tempo** in the studio opens when tapped. It added a marker instead.
