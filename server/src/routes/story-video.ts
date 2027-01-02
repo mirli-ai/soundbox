@@ -187,8 +187,8 @@ export function registerStoryVideo(app: FastifyInstance, svc: MirliService): voi
       const path = await videos.exportFile(file);
       if (path === null) throw new HttpError(404, "That export is gone. Export again.");
       const ext = file.slice(file.lastIndexOf("."));
-      const mime = ext === ".wav" ? "audio/wav" : ext === ".mov" ? "video/quicktime" : "video/mp4";
-      return send(reply, path, mime, file, disposition(fileStem(svc.getStory(story_id)?.title ?? "") + ext));
+      const mime = ext === ".zip" ? "application/zip" : ext === ".wav" ? "audio/wav" : ext === ".mov" ? "video/quicktime" : "video/mp4";
+      return send(reply, path, mime, file, disposition(fileStem(svc.getStory(story_id)?.title ?? "") + (ext === ".zip" ? " stems" : "") + ext));
     },
   );
 

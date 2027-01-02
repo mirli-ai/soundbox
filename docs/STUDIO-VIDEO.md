@@ -77,14 +77,16 @@ has the length of the video: sound past its end is left out. WebM videos are sav
 To export one stretch, hold <kbd>Shift</kbd> and drag along the ruler, and then select **Marked region** under
 **Format**. The browser re-encodes that stretch of the picture, so keep the page open until it finishes.
 
-To save only the sound, select **Audio**. See [Export the mix](./STUDIO-EXPORT.md).
+To save only the sound, select **Audio**. To finish in another editor, select **Stems**. See
+[Export the mix](./STUDIO-EXPORT.md).
 
 ## Replace or remove the video
 
 1. In the **Video** panel's header, click **Replace** or **Remove**.
 
-The clips of the video's original sound go with it. Everything else on the timeline stays where it is. **Undo** puts
-the video and its sound back.
+The clips of the video's original sound go with it. Your other clips and the markers stay where they are. A
+replacement's sound goes on the same track, with that track's name, volume, mute and devices. If you had deleted the old
+original sound, the new one comes in muted. **Undo** puts the video and its sound back.
 
 ## If it doesn't work
 

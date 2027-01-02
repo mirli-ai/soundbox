@@ -30,6 +30,19 @@ device rack is applied after clip gain and before the track's volume, as the tim
 skipped, and reverb and delay tails ring on past the last clip. The server renders the devices with its own DSP, so
 the file sounds the same as playback but is not bit-for-bit identical.
 
+## Export stems
+
+Stems are the tracks as separate files, for finishing in another editor.
+
+1. In the studio header, click **Export**.
+2. Under **Format**, select **Stems**.
+3. Click **Export**. A zip downloads when it is ready.
+
+The zip has a 24-bit WAV for each track you can hear, named after the track, and *Mix.wav*. They all start at 0:00 and
+have the same length, which is the video's if the story has one, so they line up when you place them at the start.
+Devices and volumes are included, and the tracks add up to the mix. The mix is as loud as an
+export without a master, and every file is turned up or down by the same amount.
+
 ## Export captions
 
 Once a line with text has been read, a captions button appears beside **Export**.

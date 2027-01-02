@@ -2141,6 +2141,18 @@ export class MirliService {
     handle?: JobHandle,
     options: { tracks?: (lane: number) => boolean; includeBeds?: boolean } = {},
   ) {
+    const mixed = this.mixLanes(storyId, handle, options);
+    if (mixed === null) return null;
+    const { lanes, dryFrames, ...rest } = mixed;
+    return { ...rest, audio: dsp.trimTail(sumLanes(lanes), dryFrames) };
+  }
+
+  /** `mixStory` before its lanes are summed: each finished, all from 0. */
+  mixLanes(
+    storyId: string,
+    handle?: JobHandle,
+    options: { tracks?: (lane: number) => boolean; includeBeds?: boolean } = {},
+  ) {
     const planned = this.planMix(storyId, options);
     if (planned === null) return null;
     const { story, segments, plan } = planned;
@@ -2167,7 +2179,8 @@ export class MirliService {
       lanes, rendered.lanes, (lane) => faders.get(lane) ?? 0, this.db.listTracks(storyId),
       this.db.listSegments(storyId), sampleRate, (lane) => bedLanes.has(lane),
     );
-    return { story, segments, audio: dsp.trimTail(sumLanes(lanes), bussed.dryFrames), sampleRate };
+    const frames = Math.max(...[...lanes.values()].map((lane) => dsp.frameCount(lane)));
+    return { story, segments, lanes, dryFrames: bussed.dryFrames, frames, sampleRate };
   }
 
   /**

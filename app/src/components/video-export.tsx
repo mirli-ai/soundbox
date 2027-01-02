@@ -1,5 +1,6 @@
 /**
- * Exporting a story's video. The whole video is written by the server, which
+ * Exporting a story to a file that downloads: its video, or its tracks as
+ * stems. The whole video is written by the server, which
  * copies the picture untouched. A region starts between key frames, so the
  * server mixes its sound and this browser encodes its picture.
  */
@@ -17,7 +18,7 @@ import { timelineText } from "@/i18n/en/app/timeline";
 import { api, type Job, type MasterSettings, type StoryVideo, type VideoExport } from "@/lib/api";
 import { onServersComputer } from "@/lib/desktop";
 import { formatBytes, formatDuration } from "@/lib/format";
-import { DownloadIcon, FilmIcon, FolderOpenIcon, XIcon } from "@/lib/icons";
+import { AudioLinesIcon, DownloadIcon, FilmIcon, FolderOpenIcon, XIcon } from "@/lib/icons";
 import { useCan } from "@/lib/queries";
 
 export interface Region {
@@ -32,6 +33,7 @@ interface Finished {
   duration_s: number;
   /** Where it was written, when that is a folder on this computer. */
   path?: string;
+  stems?: boolean;
 }
 
 export interface VideoExportRun {
@@ -43,6 +45,7 @@ export interface VideoExportRun {
   encoding: number | null;
   finished: Finished | null;
   start: (mastering: MasterSettings | null, region: Region | null) => void;
+  startStems: () => void;
   dismiss: () => void;
 }
 
@@ -66,7 +69,7 @@ export function useVideoExport(storyId: string, title: string, video: StoryVideo
   // On the same computer, the file goes straight to the exports folder.
   const keep = useCan().reveal && onServersComputer();
   /** What the running export is of: both can change while it runs. */
-  const asked = useRef<{ region: Region | null; video: StoryVideo; title: string; kept: boolean } | null>(null);
+  const asked = useRef<{ region: Region | null; video: StoryVideo | null; title: string; kept: boolean } | null>(null);
 
   // A region's file lives in memory for as long as its row is up.
   const held = finished?.url.startsWith("blob:") ? finished.url : null;
@@ -76,17 +79,26 @@ export function useVideoExport(storyId: string, title: string, video: StoryVideo
     if (!video) return;
     const kept = keep && !region;
     asked.current = { region, video, title, kept };
-    setFinished(null);
-    setJobId(null);
-    setStarting(true);
-    api
-      .exportVideo(storyId, {
+    follow(
+      api.exportVideo(storyId, {
         mastering,
         region: region ? { from_s: region.start, to_s: region.end } : null,
         // The dialog said so.
         without_original: video.audio === "pending",
         keep: kept,
-      })
+      }),
+    );
+  };
+  const startStems = (): void => {
+    asked.current = { region: null, video: null, title, kept: false };
+    // The dialog said so.
+    follow(api.exportStems(storyId, { without_original: video?.audio === "pending" }));
+  };
+  const follow = (request: Promise<{ job_id: string }>): void => {
+    setFinished(null);
+    setJobId(null);
+    setStarting(true);
+    request
       .then(
         ({ job_id }) => setJobId(job_id),
         (error: Error) => toast.error(error.message || getText(timelineText).videoExport.startFailed),
@@ -102,35 +114,39 @@ export function useVideoExport(storyId: string, title: string, video: StoryVideo
   const finish = useCallback((file: Finished): void => {
     setFinished(file);
     if (!file.path) download(file);
-    toast.success(getText(timelineText).videoExport.exported);
+    const t = getText(timelineText).videoExport;
+    toast.success(file.stems ? t.stemsExported : t.exported);
   }, []);
   useEffect(() => {
     const ask = asked.current;
     if (!done || !ask || handled.current === done.id) return;
     handled.current = done.id;
     const made = (done.result?.export ?? null) as VideoExport | null;
-    if (!ask.region) {
+    const { region, video: picture } = ask;
+    if (!region || !picture) {
       if (made) {
         const ext = made.file_name.slice(made.file_name.lastIndexOf("."));
         finish({
           url: made.url,
-          name: ask.kept ? made.path.split(/[\\/]/).pop()! : `${fileStem(ask.title)}${ext}`,
+          name: ask.kept
+            ? made.path.split(/[\\/]/).pop()!
+            : `${fileStem(ask.title)}${made.kind === "stems" ? " stems" : ""}${ext}`,
           path: ask.kept ? made.path : undefined,
           size_bytes: made.size_bytes,
           duration_s: made.duration_s,
+          stems: made.kind === "stems",
         });
       }
       return;
     }
-    const region = ask.region;
     const { signal } = (encoder.current = new AbortController());
     setEncoding(0);
     void (async () => {
       try {
         const { exportRegion } = await import("@/lib/video-file");
-        const end = Math.min(region.end, ask.video.duration_s);
+        const end = Math.min(region.end, picture.duration_s);
         const blob = await exportRegion(
-          ask.video.url,
+          picture.url,
           made?.url ?? null,
           { from_s: region.start, to_s: end },
           setEncoding,
@@ -160,6 +176,7 @@ export function useVideoExport(storyId: string, title: string, video: StoryVideo
     encoding,
     finished,
     start,
+    startStems,
     dismiss: () => {
       setJobId(null);
       setFinished(null);
@@ -176,9 +193,10 @@ export function VideoExportRow({ run }: { run: VideoExportRun }) {
   const encoding = useText(timelineText).videoExport.encoding;
   if (run.finished) {
     const file = run.finished;
+    const Icon = file.stems ? AudioLinesIcon : FilmIcon;
     return (
       <div className="border-border/60 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border px-3 py-2">
-        <FilmIcon className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
+        <Icon className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
         <div className="min-w-0 flex-1 basis-48">
           <p className="flex items-baseline gap-2 text-sm">
             <span className="truncate font-medium">{file.name}</span>

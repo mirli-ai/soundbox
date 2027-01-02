@@ -140,7 +140,7 @@ import {
   useUpdateSegment,
   useVoices,
 } from "@/lib/queries";
-import { StoryExportDialog } from "@/components/master-dialog";
+import { type ExportKind, StoryExportDialog } from "@/components/master-dialog";
 import { StoryFileRow } from "@/components/story-export";
 import type { ExportFormat, SoundExport } from "@/lib/sound-export";
 import { count, useText } from "@/i18n/app";
@@ -1175,6 +1175,8 @@ export function StudioEditor({
       const insert = turn.insert;
       if (!insert || insert.placed || insert.storyId !== storyId) continue;
       if (turn.status === "pending") continue;
+      // This render's turns can be older than the store's.
+      if (useSessionStore.getState().turns.find((t) => t.id === turn.id)?.insert?.placed) continue;
       useSessionStore.getState().patchTurn(turn.id, { insert: { ...insert, placed: true } });
 
       if (turn.status === "done" || turn.status === "error") {
@@ -2058,10 +2060,14 @@ export function StudioEditor({
     );
   };
 
-  const runExport = (mastering: MasterSettings | null, what: "audio" | "video" | "region", file: ExportFormat): void => {
+  const runExport = (mastering: MasterSettings | null, what: ExportKind, file: ExportFormat): void => {
     // One result under the bar at a time.
     setExportJobId(null);
     videoExport.dismiss();
+    if (what === "stems") {
+      videoExport.startStems();
+      return;
+    }
     if (what !== "audio") {
       videoExport.start(mastering, what === "region" ? region : null);
       return;

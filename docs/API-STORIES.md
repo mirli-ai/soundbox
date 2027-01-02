@@ -301,6 +301,12 @@ bypassed devices are skipped. The job fails when no heard clip has audio.
 | `<STORY_ID>` | string | Yes | The story's id |
 | `mastering` | object | No | `character` and `loudness`, as in [Master a sound](./API-SOUNDS.md#master-a-sound). Masters the mix as well |
 | `file` | string | No | `wav`, `mp3`, `ogg` or `opus`. Also writes the result to a file in the exports folder. All but `wav` need ffmpeg |
+| `stems` | boolean | No | Makes a zip of every heard lane as a full-length WAV, and their mix, instead of a library sound. Not with `mastering` or `file`. Default `false` |
+| `without_original` | boolean | No | With `stems`, export although the video's `audio` is `pending`, so without its own sound. Default `false`, which answers `400` |
+
+With `stems`, `result.export` is the file, with `kind` `stems` and the fields in
+[Export the video](./API-STORY-VIDEO.md#export-the-video), plus `files`, the
+names in the zip. The story's video sets the length if it has one.
 
 With `mastering`, the job makes two sounds: the master, then the plain mix it
 was made from.
@@ -325,7 +331,7 @@ holds `file`, in the shape of a [sound export](./EXPORT-PRESETS.md), or
 
 | Status | Cause |
 |---|---|
-| `400` | No story has this id. The body has `detail` and [`failure`](./API-ERRORS.md#failure-object) |
+| `400` | No story has this id, or with `stems`, the video's `audio` is `pending`. The body has `detail` and [`failure`](./API-ERRORS.md#failure-object) |
 
 ## Export captions
 

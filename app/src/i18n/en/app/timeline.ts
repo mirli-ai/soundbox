@@ -243,6 +243,8 @@ export const timelineText = area("timeline", {
   videoExport: {
     startFailed: "Could not start the export",
     exported: "Video exported",
+    /** Each track as its own file, in one zip. */
+    stemsExported: "Stems exported",
     failed: "Could not export the video",
     /** Over a progress bar. */
     encoding: "Encoding video",

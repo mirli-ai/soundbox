@@ -2227,6 +2227,9 @@ export interface MirliApi {
   exportVideo(storyId: string, req: VideoExportRequest): Promise<JobRef>;
   /** Show an exported video in the computer's file manager. */
   revealVideoExport(url: string): Promise<void>;
+  /** Every heard track as a full-length WAV, and their mix, in one zip. The
+   *  job's `result.export` is the file. */
+  exportStems(storyId: string, req: { without_original: boolean }): Promise<JobRef>;
   /** The story's spoken lines as a caption file's text, timed to its export. */
   storyCaptions(
     storyId: string,
@@ -2445,10 +2448,10 @@ export interface VideoExportRequest {
   keep?: boolean;
 }
 
-/** A video export job's `result.export`. Null for a region nobody hears. */
+/** A video or stems export job's `result.export`. Null for a region nobody hears. */
 export interface VideoExport {
   id: string;
-  kind: "video" | "mix";
+  kind: "video" | "mix" | "stems";
   url: string;
   file_name: string;
   size_bytes: number;
@@ -2983,6 +2986,9 @@ export const httpApi: MirliApi = {
   exportVideo: (storyId, req) =>
     request<JobRef>(storyPath(storyId, "video/export"), { method: "POST", body: JSON.stringify(req) }),
   revealVideoExport: (url) => request<void>(`${url}/reveal`, { method: "POST" }),
+
+  exportStems: (storyId, req) =>
+    request<JobRef>(storyPath(storyId, "export"), { method: "POST", body: JSON.stringify({ stems: true, ...req }) }),
 
   exportStory: (storyId, mastering = null, file) =>
     request<JobRef>(`/api/stories/${encodeURIComponent(storyId)}/export`, {

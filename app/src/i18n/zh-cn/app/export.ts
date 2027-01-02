@@ -67,6 +67,7 @@ const exporting: TranslationOf<typeof exportText> = {
     video: "视频",
     region: "标记区域",
     audio: "音频",
+    stems: "分轨",
     file: "文件",
     needsFfmpeg: "需要 ffmpeg",
     download: "下载",

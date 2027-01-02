@@ -95,6 +95,8 @@ export const exportText = area("export", {
     /** The span of the video marked on the timeline's ruler. */
     region: "Marked region",
     audio: "Audio",
+    /** Each track as its own file. */
+    stems: "Stems",
     /** The kind of audio file: WAV, MP3 or OGG. */
     file: "File",
     /** Under a file format this computer can't write. */

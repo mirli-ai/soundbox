@@ -531,6 +531,7 @@ export const MCP_TOOLS: McpToolDoc[] = [
     args: [
       { name: "story_id", type: "string", required: true },
       { name: "mastering", type: "object", note: "`character` and `loudness`, as in master. Masters the mix too." },
+      { name: "stems", type: "boolean", note: "Every heard track as a full-length WAV, and their mix, in one zip." },
       { name: "captions", type: '"srt" | "vtt"', note: "Also returns the spoken lines as captions in this format." },
       { name: "speaker_names", type: "boolean", note: "Speaker names in the captions. Default true." },
     ],
