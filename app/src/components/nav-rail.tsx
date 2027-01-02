@@ -5,6 +5,8 @@ import { TABS } from "@/components/mobile-tab-bar";
 import { useSidebar } from "@/components/ui/sidebar";
 import { YOU_MATCH, useYouSheet } from "@/components/you-sheet";
 import { cn } from "@/lib/utils";
+import { useText } from "@/i18n/app";
+import { shellText } from "@/i18n/en/app/shell";
 
 /**
  * The tablet's navigation rail: the phone tab bar's five places, stood up
@@ -24,23 +26,24 @@ import { cn } from "@/lib/utils";
  */
 export function NavRail() {
   const { pathname } = useLocation();
+  const t = useText(shellText);
   const { setOpenMobile } = useSidebar();
   const setYouOpen = useYouSheet((s) => s.setOpen);
   const youHere = YOU_MATCH.test(pathname);
-  const create = TABS.find((t) => t.primary);
-  const places = TABS.filter((t) => !t.primary);
+  const create = TABS.find((tab) => tab.primary);
+  const places = TABS.filter((tab) => !tab.primary);
 
   const itemClass =
     "flex w-full flex-col items-center gap-1 text-xs font-medium outline-none select-none [-webkit-tap-highlight-color:transparent] focus-visible:ring-2 focus-visible:ring-ring/50 rounded-lg py-1";
 
   return (
     <nav
-      aria-label="Main"
+      aria-label={t.header.mainNav}
       className="bg-sidebar border-border fixed top-(--top-h,0px) bottom-0 left-0 z-40 hidden w-(--rail-w) flex-col items-center gap-3 border-r pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left,0px)] medium:flex expanded:hidden"
     >
       <button
         type="button"
-        aria-label="Open menu"
+        aria-label={t.header.openMenu}
         onClick={() => setOpenMobile(true)}
         className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 flex size-11 items-center justify-center rounded-full outline-none focus-visible:ring-2"
       >
@@ -61,7 +64,7 @@ export function NavRail() {
           >
             <create.icon className="size-5" />
           </span>
-          {create.label}
+          {t.pages[create.label]}
         </NavLink>
       )}
 
@@ -83,7 +86,7 @@ export function NavRail() {
             >
               <Icon className="size-5" strokeWidth={active ? 2.25 : 1.75} />
             </span>
-            {tab.label}
+            {t.pages[tab.label]}
           </NavLink>
         );
       })}
@@ -102,7 +105,7 @@ export function NavRail() {
         >
           <UserIcon className="size-5" strokeWidth={youHere ? 2.25 : 1.75} />
         </span>
-        You
+        {t.you.title}
       </button>
     </nav>
   );

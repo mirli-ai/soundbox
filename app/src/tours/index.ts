@@ -2,7 +2,8 @@
  * Every walkthrough, newest first. To add one for a new feature:
  *
  *   1. put `data-tour="…"` on the elements it points at,
- *   2. write the tour as data in a file beside this one (see `types.ts`),
+ *   2. write its words in `i18n/en/app/tours.ts` and its steps in a file
+ *      beside this one (see `types.ts`),
  *   3. add it to the top of this list.
  *
  * It then shows in What's new (the sidebar footer) and is offered once, the

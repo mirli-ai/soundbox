@@ -22,6 +22,8 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Keys } from "@/components/ui/kbd";
 import { cn } from "@/lib/utils";
+import { useText } from "@/i18n/app";
+import { shellText } from "@/i18n/en/app/shell";
 
 export interface Command {
   id: string;
@@ -65,13 +67,15 @@ export function CommandPalette({
   open,
   onOpenChange,
   commands,
-  placeholder = "Search panels…",
+  placeholder: placeholderProp,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   commands: Command[];
   placeholder?: string;
 }) {
+  const t = useText(shellText).palette;
+  const placeholder = placeholderProp ?? t.searchPanels;
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
@@ -131,7 +135,7 @@ export function CommandPalette({
         {/* Required for the dialog to be announced, but the input's own
             placeholder is the visible label — a heading above a one-line
             search box is a heading nobody reads. */}
-        <DialogTitle className="sr-only">Commands</DialogTitle>
+        <DialogTitle className="sr-only">{t.title}</DialogTitle>
         <Input
           autoFocus
           value={query}
@@ -157,7 +161,7 @@ export function CommandPalette({
         />
         <div ref={listRef} className="max-h-72 overflow-y-auto p-1">
           {matches.length === 0 ? (
-            <p className="text-muted-foreground px-3 py-6 text-center text-sm">No matches.</p>
+            <p className="text-muted-foreground px-3 py-6 text-center text-sm">{t.noMatches}</p>
           ) : (
             matches.map((command, i) => (
               <div key={command.id} className="contents">

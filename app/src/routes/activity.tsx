@@ -23,6 +23,8 @@ import { Button } from "@/components/ui/button";
 import { LogTail } from "@/components/log-tail";
 import { getBackendHealth, isDesktop, restartBackend } from "@/lib/desktop";
 import { cn } from "@/lib/utils";
+import { getText, useText } from "@/i18n/app";
+import { shellText } from "@/i18n/en/app/shell";
 
 /** How often to poll backend health in the desktop shell. Cheap — a TCP
  *  connect plus one request — so this can run faster than the log tail. */
@@ -31,6 +33,7 @@ const HEALTH_POLL_MS = 5000;
 /** Backend health, desktop-only: the web build has no process to restart, so
  *  there is nothing useful to show or do there. */
 function BackendHealth() {
+  const t = useText(shellText).activity;
   const queryClient = useQueryClient();
   const { data: healthy, isLoading } = useQuery({
     queryKey: ["backend-health"],
@@ -41,12 +44,12 @@ function BackendHealth() {
   const restart = useMutation({
     mutationFn: restartBackend,
     onSuccess: () => {
-      toast.success("Backend restarted");
+      toast.success(getText(shellText).activity.restarted);
       queryClient.invalidateQueries({ queryKey: ["backend-health"] });
     },
     onError: (error) =>
-      toast.error("Could not restart the backend", {
-        description: error instanceof Error ? error.message : "unknown error",
+      toast.error(getText(shellText).activity.restartFailed, {
+        description: error instanceof Error ? error.message : getText(shellText).log.unknownError,
       }),
   });
 
@@ -60,7 +63,7 @@ function BackendHealth() {
         aria-hidden="true"
       />
       <span className="text-muted-foreground">
-        Backend {isLoading ? "checking…" : healthy ? "running" : "not responding"}
+        {isLoading ? t.backendChecking : healthy ? t.backendRunning : t.backendDown}
       </span>
       <Button
         variant="outline"
@@ -70,13 +73,14 @@ function BackendHealth() {
         disabled={restart.isPending}
       >
         {restart.isPending ? <Loader2Icon className="animate-spin" /> : <RotateCwIcon />}
-        Restart backend
+        {t.restart}
       </Button>
     </div>
   );
 }
 
 export function ActivityPage() {
+  const t = useText(shellText);
   // `/activity?job=…` is how the studio's History sends you here, so the
   // filter it asked for has to survive the navigation. Held in state after
   // that: clearing it should not need a second URL.
@@ -90,10 +94,9 @@ export function ActivityPage() {
   return (
     <div className="flex h-[calc(100svh-7rem)] flex-col gap-4">
       <div>
-        <h1 className="font-heading text-2xl font-semibold tracking-tight">Activity</h1>
+        <h1 className="font-heading text-2xl font-semibold tracking-tight">{t.pages.activity}</h1>
         <p className="text-muted-foreground text-sm">
-          The server&rsquo;s own log, newest last. Every generation tags its lines with a job
-          id — click one to follow just that job.
+          {t.activity.description}
         </p>
       </div>
 

@@ -1,8 +1,11 @@
+import { getText } from "@/i18n/app";
+import { sharedText } from "@/i18n/en/app/shared";
 import * as React from "react"
 import { Dialog as DialogPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/utils"
 import { usePortalContainer } from "@/lib/portal-container"
+import { useReturnFocus } from "@/lib/return-focus"
 import { Button } from "@/components/ui/button"
 import { XIcon } from "@/lib/icons"
 
@@ -50,10 +53,12 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
 }) {
+  const focus = useReturnFocus(onCloseAutoFocus)
   return (
     <DialogPortal>
       <DialogOverlay />
@@ -63,6 +68,7 @@ function DialogContent({
           "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
           className
         )}
+        {...focus}
         {...props}
       >
         {children}
@@ -75,7 +81,7 @@ function DialogContent({
             >
               <XIcon
               />
-              <span className="sr-only">Close</span>
+              <span className="sr-only">{getText(sharedText).close}</span>
             </Button>
           </DialogPrimitive.Close>
         )}
@@ -114,7 +120,7 @@ function DialogFooter({
       {children}
       {showCloseButton && (
         <DialogPrimitive.Close asChild>
-          <Button variant="outline">Close</Button>
+          <Button variant="outline">{getText(sharedText).close}</Button>
         </DialogPrimitive.Close>
       )}
     </div>

@@ -12,7 +12,9 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- In Mirli Web, the button says **Load model** and its download size until the model is in the browser, then **Generate** or **Create**.
 - The download page says how to get past the Windows warning about the unsigned installer, and no longer says the installer files are named Soundbox.
+- The download button and the Windows or macOS install steps are on the first screen of the download page, which now lists Linux too.
 - **The desktop app asks before it updates.** A small notice says when a new version is out, and **Update** opens its release notes with a **Download and restart** button. Earlier versions installed it at launch without asking. To keep that, turn on **Settings > Updates & telemetry > Install updates automatically**.
 - Reading and writing WAV files is hundreds of times faster, so mastering, exports, mixes, loops and repairs of long sounds finish much sooner. The audio is unchanged.
 - Added flag-controlled Google AdSense placements to sound effect collections, featured effects and the empty stereo splitter.
@@ -24,6 +26,9 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Speak text while it is being written.** `GET /api/speak/socket` is a WebSocket that takes text a few words at a time, reads each sentence as soon as it is complete, and stops when you cancel. See [Stream text into speech](docs/API-SPEECH.md#stream-text-into-speech).
+- Apps that use ElevenLabs' `stream-input` WebSocket, including the Python SDK's `convert_realtime`, can use Mirli. See [ElevenLabs-compatible endpoints](docs/API-ELEVENLABS.md#stream-text-into-speech).
+- **The app in Simplified Chinese.** It follows your system's language, or pick one under **Settings → Interface → Language**. Navigation, first-run setup, Settings, Models, the Library and a sound's own page are translated; the remaining pages still show in English.
 - **Describe a voice.** Write what a voice sounds like, hear three takes and save one as a voice you can use anywhere. Works with VoxCPM2, Qwen3 TTS VoiceDesign and the Irodori VoiceDesign models. Also `POST /api/voices/design` and `mirli.design_voice`.
 - Apps written for ElevenLabs can use Mirli by changing their base URL to `http://127.0.0.1:17494/elevenlabs`. Text to speech (whole or streamed), sound effects, speech to text, voices and models are covered, with the access token as `xi-api-key`. See [ElevenLabs-compatible endpoints](docs/API-ELEVENLABS.md).
 - **Dub a video into other languages** (beta, under **Tools**). Drop an MP4 or MOV up to 30 minutes long in any of 11 languages and dub it into any of 28, several at once. Correct the transcript and each translation, say who speaks each line, and export an MP4 per language in the speakers' own voices or ones you cloned, with the original sound as a second track, and SRT or burned-in subtitles in a style you pick. A long job carries on where it stopped. An SRT or VTT file can be dubbed too, at its own times, with or without a video. Any line can be redone alone. Runs on your machine and needs no ffmpeg. Also `/api/dubs`.
@@ -65,17 +70,24 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Speech to text from ElevenLabs' Python SDK no longer fails with `entity_detection is not supported`.
+- When the prompt assistant can't be reached, takes too long, refuses the request or returns an error, the message says so instead of blaming Hugging Face.
 - Access checks are applied consistently to every route.
 - When Windows Smart App Control blocks the audio.cpp runtime, Mirli says so instead of showing "spawn UNKNOWN" or "The download stopped receiving data". The runtime still needs a signed build to run on those PCs.
+- Screen readers say what each slider is and its value in the units on screen, in the create panel, the sound editor, speech settings and the audiobook player.
 - An engine or model that isn't installed is no longer reported as a download that stopped.
 - A gated model refused by Hugging Face no longer shows the card for a download mirror.
 - The Linux `.deb` installs alongside the `nodejs` package. Both contained `/usr/bin/node`, so whichever came second failed to install. Mirli's own copy of Node is now `mirli-node`, and updating removes the old one. If you used Mirli's `node` command yourself, or forced the old package over `nodejs`, run `sudo apt install --reinstall nodejs` after updating.
+- Closing a dialog with the keyboard puts you back on the button that opened it, instead of at the top of the page. Popovers and a few unlabelled fields now have names for screen readers.
 - `/v1/audio/speech` with no voice named no longer picks a model that only clones when another speech model is ready.
 - Cancelling a job while its model loads shows it as cancelled, not failed.
 - VoxCPM2 no longer reserves about 10 GB of memory it never uses. On Windows that could run the PC out of memory and fail the read.
+- Keyboard and screen readers: **Skip to content** is the first Tab stop, each page has its own title, and renders are announced when they start, finish or fail. Script lines and audiobook paragraphs are announced as one run, with a count at the end. Progress bars report their percentage.
 - 32-bit float WAV files above 48 kHz or with more than two channels, as ffmpeg writes them, no longer load as noise.
 - Opening web.mirli.app takes you to the same browser library as the website’s Create link. Breadcrumbs now sit inside the page panel below the navigation.
+- With reduced motion turned on, jumping to a section or following along in a book no longer scrolls smoothly.
 - Small grey text, log errors and warning labels are easier to read in both themes, and models you haven't installed are no longer faded in the model picker.
+- Library pages no longer repeat the same help text under every title. The number of sounds stays.
 
 ## [0.11.1] - 2026-12-28
 

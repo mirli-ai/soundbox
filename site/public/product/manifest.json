@@ -69,8 +69,8 @@
       "route": "#/library/sfx",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
-      "uncommitted_changes": true
+      "commit": "f8ea0e9a20c85debfded1dbae3056c29264e42d0",
+      "uncommitted_changes": false
     },
     {
       "file": "docs/making/docs-making-delivery.webp",
@@ -85,48 +85,48 @@
       "route": "#/library",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
-      "uncommitted_changes": true
+      "commit": "f8ea0e9a20c85debfded1dbae3056c29264e42d0",
+      "uncommitted_changes": false
     },
     {
       "file": "docs/making/docs-making-music-extend.webp",
       "route": "#/library/music",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
-      "uncommitted_changes": true
+      "commit": "f8ea0e9a20c85debfded1dbae3056c29264e42d0",
+      "uncommitted_changes": false
     },
     {
       "file": "docs/making/docs-making-music.webp",
       "route": "#/library/music",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
-      "uncommitted_changes": true
+      "commit": "f8ea0e9a20c85debfded1dbae3056c29264e42d0",
+      "uncommitted_changes": false
     },
     {
       "file": "docs/making/docs-making-prompt-styles.webp",
       "route": "#/library/music",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
-      "uncommitted_changes": true
+      "commit": "f8ea0e9a20c85debfded1dbae3056c29264e42d0",
+      "uncommitted_changes": false
     },
     {
       "file": "docs/making/docs-making-quality.webp",
       "route": "#/library/sfx",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
-      "uncommitted_changes": true
+      "commit": "f8ea0e9a20c85debfded1dbae3056c29264e42d0",
+      "uncommitted_changes": false
     },
     {
       "file": "docs/making/docs-making-sfx-seed.webp",
       "route": "#/library/sfx",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
-      "uncommitted_changes": true
+      "commit": "f8ea0e9a20c85debfded1dbae3056c29264e42d0",
+      "uncommitted_changes": false
     },
     {
       "file": "docs/making/docs-making-sound-page.webp",
@@ -141,8 +141,8 @@
       "route": "#/library/speech",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
-      "uncommitted_changes": true
+      "commit": "f8ea0e9a20c85debfded1dbae3056c29264e42d0",
+      "uncommitted_changes": false
     },
     {
       "file": "docs/making/docs-making-stems.webp",
@@ -197,8 +197,8 @@
       "route": "#/library/sfx",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
-      "uncommitted_changes": true
+      "commit": "f8ea0e9a20c85debfded1dbae3056c29264e42d0",
+      "uncommitted_changes": false
     },
     {
       "file": "docs/start/first-sound.webp",
@@ -209,8 +209,8 @@
         "height": 950
       },
       "captured_on": "2027-01-02",
-      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
-      "uncommitted_changes": true
+      "commit": "f8ea0e9a20c85debfded1dbae3056c29264e42d0",
+      "uncommitted_changes": false
     },
     {
       "file": "docs/start/hf-token.webp",
@@ -621,8 +621,8 @@
       "route": "#/library",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
-      "uncommitted_changes": true
+      "commit": "f8ea0e9a20c85debfded1dbae3056c29264e42d0",
+      "uncommitted_changes": false
     },
     {
       "file": "product/app-listen-explore.webp",
@@ -661,16 +661,16 @@
       "route": "#/library/music",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
-      "uncommitted_changes": true
+      "commit": "f8ea0e9a20c85debfded1dbae3056c29264e42d0",
+      "uncommitted_changes": false
     },
     {
       "file": "product/app-sfx.webp",
       "route": "#/library/sfx",
       "theme": "dark",
       "captured_on": "2027-01-02",
-      "commit": "77aa475f76f7fc994b9df511d6c5f5c03890f943",
-      "uncommitted_changes": true
+      "commit": "f8ea0e9a20c85debfded1dbae3056c29264e42d0",
+      "uncommitted_changes": false
     },
     {
       "file": "product/app-studio.jpg",

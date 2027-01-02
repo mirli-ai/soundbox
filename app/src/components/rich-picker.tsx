@@ -8,6 +8,8 @@
  * needs over a list is a filter and arrow keys.
  */
 
+import { useText } from "@/i18n/app";
+import { sharedText } from "@/i18n/en/app/shared";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
@@ -31,8 +33,8 @@ export function RichPicker<T>({
   renderItem,
   renderValue,
   placeholder,
-  searchPlaceholder = "Search",
-  empty = "Nothing matches",
+  searchPlaceholder,
+  empty,
   ariaLabel,
   className,
   contentClassName,
@@ -60,6 +62,7 @@ export function RichPicker<T>({
    *  on the trigger. */
   shows?: (item: T) => boolean;
 }) {
+  const t = useText(sharedText);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -122,8 +125,8 @@ export function RichPicker<T>({
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={searchPlaceholder}
-            aria-label={searchPlaceholder}
+            placeholder={searchPlaceholder ?? t.search}
+            aria-label={searchPlaceholder ?? t.search}
             className="h-10 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0"
             onKeyDown={(e) => {
               if (e.key === "ArrowDown") {
@@ -142,7 +145,7 @@ export function RichPicker<T>({
         </div>
         {toolbar}
         <div ref={list} role="listbox" aria-label={ariaLabel} className="max-h-80 overflow-y-auto p-1">
-          {flat.length === 0 && <p className="text-muted-foreground px-3 py-6 text-center text-sm">{empty}</p>}
+          {flat.length === 0 && <p className="text-muted-foreground px-3 py-6 text-center text-sm">{empty ?? t.nothingMatches}</p>}
           {filtered.map((g, gi) => (
             <div key={g.label ?? gi}>
               {g.label && <p className="label-caps text-muted-foreground px-2 pt-2 pb-1">{g.label}</p>}

@@ -31,9 +31,11 @@ import {
   isAllowedOrigin,
 } from "./routes/helpers.js";
 import { registerJobs } from "./routes/jobs.js";
+import { registerSpeakSocket } from "./routes/speakSocket.js";
 import { registerSpeakStream } from "./routes/speakStream.js";
 import { registerRender } from "./routes/render.js";
 import { elevenLabsNotFound, registerElevenLabs } from "./routes/elevenlabs.js";
+import { registerElevenLabsSocket } from "./routes/elevenlabsSocket.js";
 import { crossSiteRefusal, isOpenAiPath, openAiError, registerOpenAi } from "./routes/openai.js";
 import { registerAgent } from "./routes/agent.js";
 import { registerTrash } from "./routes/trash.js";
@@ -44,6 +46,8 @@ import { registerEndpoints } from "./routes/endpoints.js";
 import { AccessGuard, FAILURE_WINDOW_MS, MAX_FAILURES, isElevenLabsPath, isFor, registerAuth } from "./auth.js";
 import { registerCapabilityGuards } from "./capabilities.js";
 import { registerIdleExit } from "./idle.js";
+import { registerSockets, shouldUpgrade } from "./sockets/server.js";
+import { sessions } from "./sockets/session.js";
 import { mountMcp, toolInfos } from "./mcp/server.js";
 import { hostnameOf, isListedHost } from "./origins.js";
 import { registerMcp, type McpToolsProvider } from "./routes/mcp.js";
@@ -184,6 +188,7 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
     logger: false,
     bodyLimit: MAX_UPLOAD_BYTES,
     forceCloseConnections: true,
+    http: { shouldUpgradeCallback: shouldUpgrade },
   });
   const svc = new MirliService(config);
   svc.start();
@@ -267,11 +272,14 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
   // After auth: refuse what this server has turned off (see capabilities.ts).
   registerCapabilityGuards(app, () => svc.capabilities);
   // MIRLI_IDLE_EXIT_MINUTES: exit when nobody has used it for that long.
-  registerIdleExit(app, { busy: () => svc.jobs.busy });
+  registerIdleExit(app, { busy: () => svc.jobs.busy || sessions.size > 0 });
+  // Before the routes that are sockets.
+  registerSockets(app);
   registerModels(app, svc);
   registerInstruments(app, svc);
   registerJobs(app, svc);
   registerSpeakStream(app, svc);
+  registerSpeakSocket(app, svc);
   // The rate limiter (registered above) only sees routes added after it has
   // loaded, so /api/render, the route meant to be reached from other
   // machines, goes in its own plugin, which loads after it.
@@ -282,6 +290,7 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
   registerOpenAi(app, svc);
   // The same for clients with an ElevenLabs base URL setting.
   registerElevenLabs(app, svc);
+  registerElevenLabsSocket(app, svc);
   registerSounds(app, svc);
   registerStemMix(app, svc);
   registerSoundExport(app, svc);
