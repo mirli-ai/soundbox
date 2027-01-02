@@ -10,6 +10,7 @@ To open the library, click **Library** in the sidebar.
   tab.
 - To search names, prompts and tags, enter text in the search box.
 - To narrow the list, use the **Tag** and **Model** filters. On a phone, select **Filters** first.
+- To see older sounds, scroll down. The list loads more as you go.
 - To see only the sounds you starred, click **Favourites**.
 - To see only what an AI agent made for you, click **By agents**.
 

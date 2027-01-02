@@ -61,6 +61,8 @@ export const libraryText = area("library", {
     /** In place of Select all and Export when the list is longer than one export takes. */
     selectFirst: "Select first {n}",
     exportFirst: "Export first {n}",
+    /** Why Add to set is off: too many sounds are ticked. */
+    setLimit: "Up to {n} sounds in a set",
     /** Button: change many sounds at once. */
     batch: "Batch",
     loadFailed: "Could not load the library",

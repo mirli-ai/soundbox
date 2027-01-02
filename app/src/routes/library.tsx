@@ -46,7 +46,7 @@ import { prefillFromSound, usePrefillStore } from "@/lib/generate-store";
 import { usePlayerStore } from "@/lib/player-store";
 import { useHiddenStore } from "@/lib/undo";
 import { useSizeClass } from "@/hooks/use-size-class";
-import { MAX_SOUNDS, useModels, useProjects, useSoundList, useTags } from "@/lib/queries";
+import { MAX_SET_SOUNDS, MAX_SOUNDS, useModels, useProjects, useSoundList, useTags } from "@/lib/queries";
 import { clampDuration, preferredModel } from "@/lib/session-store";
 import { api, errorMessage, type Model, type Sound, type SoundQuery, type SoundSort } from "@/lib/api";
 
@@ -179,7 +179,7 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
   /** The list as an export or a batch takes it: whole, up to their limit. */
   const [gathering, setGathering] = useState(false);
   const gather = async (then: (sounds: Sound[]) => void) => {
-    if (!hasMore || items.length >= MAX_SOUNDS) return then(items.slice(0, MAX_SOUNDS));
+    if (items.length >= Math.min(total, MAX_SOUNDS)) return then(items.slice(0, MAX_SOUNDS));
     setGathering(true);
     try {
       const page = await api.listSounds({ ...query, limit: MAX_SOUNDS, offset: 0 });
@@ -439,7 +439,7 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
           <Button variant="ghost" size="sm" disabled={gathering} onClick={() => void gather((all) => setSelected((was) => was && new Map([...was, ...all.map((s) => [s.id, s] as const)])))}>
             {total > MAX_SOUNDS ? fmt(t.selectFirst, { n: MAX_SOUNDS }) : t.selectAll}
           </Button>
-          <Button variant="outline" size="sm" disabled={!selected.size} onClick={() => setAddingToSet(true)}>
+          <Button variant="outline" size="sm" disabled={!selected.size || selected.size > MAX_SET_SOUNDS} title={selected.size > MAX_SET_SOUNDS ? fmt(t.setLimit, { n: MAX_SET_SOUNDS }) : undefined} onClick={() => setAddingToSet(true)}>
             <LayersIcon />
             {sets.addToSet}
           </Button>
@@ -522,7 +522,7 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
           ))}
           {items.length > 0 && (
             <ul data-tour="lib-sounds" aria-label={t.list} className="@container -mx-2 grid gap-px">
-          <LongList items={items} rowHeight={73} onEnd={hasMore && !loadingMore && !moreFailed ? loadMore : undefined}>
+          <LongList key={JSON.stringify(query)} items={items} rowHeight={73} onEnd={hasMore && !loadingMore && !moreFailed ? loadMore : undefined}>
           {(sound, i) => (
             <SoundCard
               key={sound.id}

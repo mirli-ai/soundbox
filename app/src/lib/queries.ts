@@ -564,6 +564,8 @@ export function useSounds(query: SoundQuery, enabled = true): UseQueryResult<Sou
 const SOUNDS_PER_PAGE = 100;
 /** The most one list request returns, and the most an export or batch takes. */
 export const MAX_SOUNDS = 500;
+/** The most one variation set holds. */
+export const MAX_SET_SOUNDS = 200;
 
 /**
  * A list of sounds that grows a page at a time. Each page is its own query, so
