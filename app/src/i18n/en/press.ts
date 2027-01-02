@@ -271,7 +271,7 @@ export default {
         caption: "Home in the light theme.",
       },
       voiceLab: {
-        alt: "The Voice Lab: saved voices as cards and in a table, cloned from a clip or built into a model, with the number of reads each has made",
+        alt: "The Voice Lab: saved voices as cards, cloned from a clip or built into a model, above a box for comparing several voices on one line",
         caption: "Voice Lab, where starter, built-in and cloned voices are kept.",
       },
       voiceClone: {
@@ -287,7 +287,7 @@ export default {
         caption: "The music page takes a style prompt or a lyric sheet.",
       },
       sfx: {
-        alt: "The SFX page: the prompt composer beside ten sound effects with their licence badges, models and lengths",
+        alt: "The SFX page: the prompt composer beside eleven sound effects with their models, tags and lengths",
         caption: "The sound effects page. Each take keeps its prompt, model and seed.",
       },
       audiobookCast: {

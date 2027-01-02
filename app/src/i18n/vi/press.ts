@@ -273,7 +273,7 @@ const press: Messages["press"] = {
         caption: "Trang chủ ở giao diện sáng.",
       },
       voiceLab: {
-        alt: "Voice Lab: các giọng đã lưu dạng thẻ và dạng bảng, nhân bản từ một đoạn âm thanh hoặc có sẵn trong mô hình, kèm số lượt đọc của từng giọng",
+        alt: "Voice Lab: các giọng đã lưu dạng thẻ, nhân bản từ một đoạn âm thanh hoặc có sẵn trong mô hình, phía trên một ô để so sánh nhiều giọng với cùng một câu",
         caption: "Voice Lab, nơi lưu các giọng khởi đầu, giọng có sẵn và giọng nhân bản.",
       },
       voiceClone: {
@@ -289,7 +289,7 @@ const press: Messages["press"] = {
         caption: "Trang nhạc nhận prompt phong cách hoặc lời bài hát.",
       },
       sfx: {
-        alt: "Trang SFX: khung soạn prompt bên cạnh mười hiệu ứng âm thanh kèm huy hiệu giấy phép, mô hình và độ dài",
+        alt: "Trang SFX: khung soạn prompt bên cạnh mười một hiệu ứng âm thanh kèm mô hình, thẻ và độ dài",
         caption: "Trang hiệu ứng âm thanh. Mỗi bản đều giữ prompt, mô hình và seed.",
       },
       audiobookCast: {

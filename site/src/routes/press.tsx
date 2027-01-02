@@ -180,18 +180,18 @@ interface Still {
 }
 
 const SCREENSHOTS: Still[] = [
-  { id: "dashboard", src: "/product/app-dashboard.webp", size: "2400 × 1500" },
-  { id: "dashboardLight", src: "/product/app-dashboard-light.webp", size: "2400 × 1500" },
-  { id: "voiceLab", src: "/product/app-voice-lab.webp", size: "2400 × 1500" },
-  { id: "voiceClone", src: "/product/app-voice-clone.webp", size: "2400 × 1500" },
-  { id: "studio", src: "/product/app-studio.webp", size: "2400 × 1500" },
-  { id: "music", src: "/product/app-music.webp", size: "2400 × 1500" },
-  { id: "sfx", src: "/product/app-sfx.webp", size: "2400 × 1500" },
+  { id: "dashboard", src: "/product/app-dashboard.webp", size: "2720 × 1700" },
+  { id: "dashboardLight", src: "/product/app-dashboard-light.webp", size: "2720 × 1700" },
+  { id: "voiceLab", src: "/product/app-voice-lab.webp", size: "2720 × 1700" },
+  { id: "voiceClone", src: "/product/app-voice-clone.webp", size: "2720 × 1700" },
+  { id: "studio", src: "/product/app-studio.webp", size: "2720 × 1700" },
+  { id: "music", src: "/product/app-music.webp", size: "2720 × 1700" },
+  { id: "sfx", src: "/product/app-sfx.webp", size: "2720 × 1700" },
   { id: "audiobookCast", src: "/product/app-audiobook-cast.webp", size: "2880 × 1800" },
   { id: "audiobookAcx", src: "/product/app-audiobook-acx.webp", size: "2880 × 1800" },
   { id: "listenPlayer", src: "/product/app-listen-player.webp", size: "2880 × 1800" },
-  { id: "agents", src: "/product/app-agents.webp", size: "2400 × 1500" },
-  { id: "models", src: "/product/app-models.webp", size: "2400 × 1500" },
+  { id: "agents", src: "/product/app-agents.webp", size: "2720 × 1700" },
+  { id: "models", src: "/product/app-models.webp", size: "2720 × 1700" },
 ];
 
 const GIFS: Still[] = [

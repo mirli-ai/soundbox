@@ -273,7 +273,7 @@ const press: Messages["press"] = {
         caption: "라이트 테마의 홈.",
       },
       voiceLab: {
-        alt: "Voice Lab: 저장된 음성이 카드와 표로 표시되며, 클립으로 복제했거나 모델에 내장된 음성과 각 음성의 읽기 횟수",
+        alt: "Voice Lab: 클립으로 복제했거나 모델에 내장된 저장된 음성이 카드로 표시되고, 그 아래에 같은 문장으로 여러 음성을 비교하는 상자가 있음",
         caption: "Voice Lab. 스타터 음성, 내장 음성, 복제한 음성을 여기에 보관합니다.",
       },
       voiceClone: {
@@ -289,7 +289,7 @@ const press: Messages["press"] = {
         caption: "음악 페이지는 스타일 프롬프트나 가사를 받습니다.",
       },
       sfx: {
-        alt: "SFX 페이지: 프롬프트 입력 영역 옆에 라이선스 배지, 모델, 길이가 표시된 효과음 열 개",
+        alt: "SFX 페이지: 프롬프트 입력 영역 옆에 모델, 태그, 길이가 표시된 효과음 열한 개",
         caption: "효과음 페이지. 테이크마다 프롬프트, 모델, 시드가 보관됩니다.",
       },
       audiobookCast: {
