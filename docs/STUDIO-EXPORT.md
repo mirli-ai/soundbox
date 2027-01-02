@@ -11,8 +11,8 @@ If the story has a video, the same dialog can also save
 
 ## Export a story
 
-1. Optional: to keep the level exactly as you hear it, go to **Settings > Sound & files** and turn off
-   **Normalise loudness**.
+1. Optional: to keep the mix at its own level, go to **Settings > Sound & files** and turn off
+   **Normalise loudness**. The file is still turned down if its peaks would clip.
 2. In the studio header, click **Export**.
 3. Under **File**, select **WAV**, **MP3** or **OGG**. MP3 and OGG need [ffmpeg](https://ffmpeg.org) on the computer
    Mirli runs on.

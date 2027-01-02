@@ -1565,8 +1565,8 @@ export class MirliService {
     return this.jobs.submit("export", request, async (handle) => {
       /** The sound is in the library by now, so a file that can't be written
        *  is reported beside it rather than failing the job. */
-      const written = async (sound: Sound | null) => {
-        if (file === null || sound === null) return {};
+      const written = async (sound: Sound) => {
+        if (file === null) return {};
         handle.progress(0.95, "Writing the file", "encoding");
         const { exportSounds } = await import("./soundExport/index.js");
         try {
@@ -1575,23 +1575,27 @@ export class MirliService {
               format: file, sample_rate: 48_000, bit_depth: 24, channels: "source",
               // As mixed: 0 only stops the resampling from clipping it.
               peak_db: 0, naming: "{name}", name_case: "keep", name: "story",
-            }),
+              // Cancelled while it was written: the file goes too.
+            }, () => handle.checkCancelled()),
           };
         } catch (exc) {
+          if (handle.cancelled) throw exc;
           return { file_error: exc instanceof Error ? exc.message : String(exc) };
         }
       };
       const sound = this.exportStory(storyId, handle);
-      if (sound === null || mastering === null) {
-        return { sounds: sound ? [sound.id] : [], story_id: storyId, ...(await written(sound)) };
-      }
+      if (sound === null) return { sounds: [], story_id: storyId };
+      /** What this export made, newest first. */
+      const made = [sound];
       try {
-        const master = await this.masterSound(sound, mastering, handle);
-        return { sounds: [master.id, sound.id], story_id: storyId, ...(await written(master)) };
+        if (mastering) made.unshift(await this.masterSound(sound, mastering, handle));
+        return { sounds: made.map((s) => s.id), story_id: storyId, ...(await written(made[0]!)) };
       } catch (exc) {
-        // A mastered export is both sounds or neither: a failed or cancelled
-        // one must not leave a mix behind that nothing reports.
-        await this.discardSound(sound.id).catch((e) => log.info(`kept the mix ${sound.id}: ${String(e)}`));
+        // All of it or none: a failed or cancelled export must not leave a
+        // sound behind that nothing reports.
+        for (const s of made) {
+          await this.discardSound(s.id).catch((e) => log.info(`kept the export ${s.id}: ${String(e)}`));
+        }
         throw exc;
       }
     });

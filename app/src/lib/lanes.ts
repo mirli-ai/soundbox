@@ -24,6 +24,8 @@
  * that all match.
  */
 
+import { pauseSeconds, stripTags } from "@/lib/speech-tags";
+
 // 75, not the evenly spaced 55: 55 is the beak yellow, which is reserved
 // for "sound is happening here".
 const LANE_HUES = [225, 17, 263, 75, 301, 93, 339, 131];
@@ -60,6 +62,18 @@ export function nextFreeTrack(
   return lane;
 }
 
+/** `wanted` when it is heard and has room there, otherwise a lane of its own. */
+export function openLane(
+  clips: { track_index: number; start_s: number; duration_s?: number | null }[],
+  tracks: readonly { track_index: number; muted?: boolean }[],
+  wanted: number,
+  startS: number,
+  lengthS: number,
+): number {
+  const muted = tracks.some((t) => t.track_index === wanted && t.muted);
+  return !muted && laneIsFree(clips, wanted, startS, lengthS) ? wanted : nextFreeTrack(clips, tracks);
+}
+
 /**
  * Which lanes exist.
  *
@@ -79,6 +93,15 @@ export function lanesFor(
   const min = Math.min(0, ...used);
   const max = Math.max(0, ...used) + 1;
   return Array.from({ length: max - min + 1 }, (_, i) => min + i);
+}
+
+/** How long a clip is. A line that has been written but not yet spoken still
+ *  needs a width, or the timeline rearranges itself the moment audio lands.
+ *  Speech runs about 0.4s/word; close enough to hold a place. */
+export function estimateDuration(clip: { text: string; duration_s?: number | null }): number {
+  if (clip.duration_s) return clip.duration_s;
+  const words = stripTags(clip.text).trim().split(/\s+/).filter(Boolean).length;
+  return Math.max(0.8, words * 0.4 + pauseSeconds(clip.text));
 }
 
 /** Whether anything already occupies `[startS, startS + lengthS)` on a lane. */

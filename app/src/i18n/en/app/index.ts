@@ -8,6 +8,7 @@ import { assistantText } from "./assistant";
 import { audiobookText } from "./audiobook";
 import { audiobookEditorText } from "./audiobook-editor";
 import { audiobookFilesText } from "./audiobook-files";
+import { callsText } from "./calls";
 import { cloudSignupText } from "./cloud-signup";
 import { createText } from "./create";
 import { exportText } from "./export";
@@ -35,6 +36,7 @@ export const appAreas = [
   audiobookText,
   audiobookEditorText,
   audiobookFilesText,
+  callsText,
   cloudSignupText,
   createText,
   exportText,
