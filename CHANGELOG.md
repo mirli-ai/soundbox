@@ -100,7 +100,6 @@ to follow [Semantic Versioning](https://semver.org/).
 - Speech to text from ElevenLabs' Python SDK no longer fails with `entity_detection is not supported`.
 - New sounds no longer land on a muted track in the studio.
 - Searching the website's sound effects lists matching sounds first, and a collection only when its name fits the search.
-- **A search on the website survives the menu and a change of language.** Back returns to it after you click the page you are already on, and another language opens with the same search.
 - When the prompt assistant can't be reached, takes too long, refuses the request or returns an error, the message says so instead of blaming Hugging Face.
 - In Mirli Web, the analytics notice is at the top of the page and no longer covers the **Load model** button.
 - Access checks are applied consistently to every route.
@@ -125,6 +124,7 @@ to follow [Semantic Versioning](https://semver.org/).
 - A new install no longer shows What's new over the setup window, and its sidebar starts open with labels. Folding or unfolding the sidebar is remembered.
 - On a phone, the sound form shows every setting above Generate. Duration was cut off and the rest were out of sight.
 - An open sidebar stays open after the update that starts remembering it, and the last smooth scrolls in the chat, the API reference and the website follow reduced motion.
+- **A search on the website survives the menu and a change of language.** Back returns to it after you click the page you are already on, and another language opens with the same search.
 - Small grey text, log errors and warning labels are easier to read in both themes, and models you haven't installed are no longer faded in the model picker.
 - Library pages no longer repeat the same help text under every title. The number of sounds stays.
 
