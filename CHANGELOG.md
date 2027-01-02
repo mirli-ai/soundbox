@@ -12,6 +12,8 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- The download page says how to get past the Windows warning about the unsigned installer, and no longer says the installer files are named Soundbox.
+- **The desktop app asks before it updates.** A small notice says when a new version is out, and **Update** opens its release notes with a **Download and restart** button. Earlier versions installed it at launch without asking. To keep that, turn on **Settings > Updates & telemetry > Install updates automatically**.
 - Reading and writing WAV files is hundreds of times faster, so mastering, exports, mixes, loops and repairs of long sounds finish much sooner. The audio is unchanged.
 - Added flag-controlled Google AdSense placements to sound effect collections, featured effects and the empty stereo splitter.
 - Mirli Web's stereo splitter now supports drag and drop and explains the center and side tracks before splitting.
@@ -63,6 +65,9 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- When Windows Smart App Control blocks the audio.cpp runtime, Mirli says so instead of showing "spawn UNKNOWN" or "The download stopped receiving data". The runtime still needs a signed build to run on those PCs.
+- An engine or model that isn't installed is no longer reported as a download that stopped.
+- A gated model refused by Hugging Face no longer shows the card for a download mirror.
 - The Linux `.deb` installs alongside the `nodejs` package. Both contained `/usr/bin/node`, so whichever came second failed to install. Mirli's own copy of Node is now `mirli-node`, and updating removes the old one. If you used Mirli's `node` command yourself, or forced the old package over `nodejs`, run `sudo apt install --reinstall nodejs` after updating.
 - `/v1/audio/speech` with no voice named no longer picks a model that only clones when another speech model is ready.
 - Cancelling a job while its model loads shows it as cancelled, not failed.

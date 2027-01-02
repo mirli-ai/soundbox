@@ -240,6 +240,18 @@ describe("the settings and routes", () => {
     expect(status).toMatchObject({ enabled: false, disabled_by: "setting" });
   });
 
+  it("installs by itself only when asked to, and never with the check off", async () => {
+    const autoInstall = async () =>
+      (await app.inject({ method: "GET", url: "/api/update" })).json().auto_install;
+    const patch = (payload: object) => app.inject({ method: "PATCH", url: "/api/settings", payload });
+
+    expect(await autoInstall()).toBe(false);
+    await patch({ auto_update: true });
+    expect(await autoInstall()).toBe(true);
+    await patch({ update_check: false });
+    expect(await autoInstall()).toBe(false);
+  });
+
   it("does not phone out in the test run", async () => {
     // service.start() skips the schedule under Vitest; this would hang the
     // suite on a real request if it did not.

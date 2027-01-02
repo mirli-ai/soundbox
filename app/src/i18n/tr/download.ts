@@ -20,9 +20,11 @@ const download: Messages["download"] = {
   installers: {
     label: "Kurulum",
     title: "Platformunuzu seçin",
-    body: "Her şeyi içinde barındıran tek bir yükleyici. Modeller, onları ilk kullandığınızda uygulamanın içinden iner. Mirli'nin eski adı Soundbox'tı ve yükleyici dosyaları hâlâ bu adı taşıyor.",
+    body: "Her şeyi içinde barındıran tek bir yükleyici. Modeller, onları ilk kullandığınızda uygulamanın içinden iner. Mirli'nin eski adı Soundbox'tı.",
     yours: "Sizinki",
     latestRelease: "En son sürüm",
+    windows:
+      "Yükleyici henüz imzalı olmadığı için Windows uyarı gösterebilir. Önce <b>More info</b>, ardından <b>Run anyway</b> seçeneğini seçin.",
     linux:
       "Linux mu kullanıyorsunuz? <latest>Son sürümde</latest> bir AppImage ve bir .deb var. Eski sürümler <releases>sürümler sayfasında</releases>.",
   },

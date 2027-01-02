@@ -79,6 +79,7 @@ import { isDesktop } from "@/lib/desktop";
 import { SING_ENABLED } from "@/lib/features";
 import { CloudSignupDialog } from "@/components/cloud-signup-dialog";
 import { ThemeDialog } from "@/components/theme-dialog";
+import { UpdateLink, UpdateToast } from "@/components/update-dialog";
 import { hidesSidebar, useSidebarPeek } from "@/components/sidebar-peek";
 import { WhatsNew } from "@/tours/whats-new";
 
@@ -528,20 +529,24 @@ function NavGroup({
 }
 
 /**
- * "A newer version is out", only when the daily check found one. Links to the
- * release page rather than installing anything: the desktop app has its own
- * prompt, and a Docker or source install updates its own way.
+ * "A newer version is out", only when the daily check found one. First in the
+ * footer and filled: it is what stays after the toast is closed. See
+ * update-dialog.tsx for what a press does where.
  */
 function UpdateNotice() {
   const { data } = useUpdateStatus();
   if (!data?.available || !data.url) return null;
   return (
     <SidebarMenuItem>
-      <SidebarMenuButton tooltip={`Mirli ${data.latest} is available`} asChild>
-        <a href={data.url} target="_blank" rel="noreferrer noopener">
+      <SidebarMenuButton
+        tooltip={`Update to ${data.latest}`}
+        className="bg-sidebar-accent text-sidebar-accent-foreground font-medium"
+        asChild
+      >
+        <UpdateLink>
           <DownloadIcon />
           <span>Update to {data.latest}</span>
-        </a>
+        </UpdateLink>
       </SidebarMenuButton>
     </SidebarMenuItem>
   );
@@ -796,6 +801,7 @@ export function AppSidebar({ siteHome, privacy }: { siteHome?: string; privacy?:
 
         <SidebarFooter>
           <SidebarMenu>
+            {can.updates && <UpdateNotice />}
             {privacy}
             {/* The landing page is part of the public site now, not the app,
                 so this leaves the app rather than routing inside it — the
@@ -814,7 +820,6 @@ export function AppSidebar({ siteHome, privacy }: { siteHome?: string; privacy?:
             <SidebarMenuItem>
               {!can.browser_only && <CloudButton />}
             </SidebarMenuItem>
-            {can.updates && <UpdateNotice />}
             <SidebarMenuItem>
               <ThemeButton />
             </SidebarMenuItem>
@@ -831,6 +836,7 @@ export function AppSidebar({ siteHome, privacy }: { siteHome?: string; privacy?:
         </SidebarFooter>
         <SidebarRail />
       </Sidebar>
+      {can.updates && <UpdateToast />}
     </>
   );
 }
