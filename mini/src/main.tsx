@@ -114,6 +114,7 @@ function Shell() {
         <AppSidebar siteHome={siteHome} privacy={<PrivacyMenu />} />
         <CreatePanel />
         <SidebarInset className="bg-background text-foreground min-w-0 expanded:h-(--panel-h) expanded:overflow-y-auto">
+          <AnalyticsNotice />
           <AppHeader showBreadcrumb={false} actions={<WebActions />} />
           <main className={`w-full flex-1 px-6 pt-2 pb-6 [&_p]:max-w-prose ${pathname === "/stem-splitter" ? "flex flex-col" : ""}`}>
             <Breadcrumb home={siteHome} className="mb-4" />
@@ -156,7 +157,6 @@ createRoot(document.getElementById("root")!).render(
           <HashRouter>
             <Shell />
             <ModelReview />
-            <AnalyticsNotice />
           </HashRouter>
           <Toaster position="bottom-right" closeButton />
         </TooltipProvider>

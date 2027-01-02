@@ -1442,7 +1442,22 @@ export interface StoryTrack {
   /** The track's insert chain, in order. Heard in the studio's playback and
    *  rendered into the export (see ./audio/rack.ts). See ./devices.ts. */
   devices: DeviceSpec[];
+  /** Turned down under speech, or null. See ./duck-lanes.ts. */
+  duck: TrackDuck | null;
+  /** Whether tracks with `duck` are turned down under this one. Null: when its
+   *  clips are written lines or recordings. */
+  speech: boolean | null;
 }
+
+export const trackDuckSchema = z.object({
+  /** How far the track drops. */
+  depth_db: z.number().min(1).max(40).default(12),
+  /** Pauses in the speech shorter than this keep it down. */
+  hold_ms: z.number().min(0).max(5000).default(400),
+  /** Speech quieter than this is ignored. */
+  threshold_db: z.number().min(-80).max(0).default(-45),
+});
+export type TrackDuck = z.infer<typeof trackDuckSchema>;
 
 /** One device as a client may send it. Loose on purpose — ids and knobs may
  *  be left out — because `normalizeChain` fills and clamps every chain before
@@ -1462,6 +1477,9 @@ export const trackPatchSchema = z.object({
   gain_db: z.number().min(-40).max(24).optional(),
   /** Replaces the whole chain; [] empties it. */
   devices: z.array(deviceInputSchema).max(MAX_DEVICES_PER_TRACK).optional(),
+  /** Null plays the track at its own level throughout. */
+  duck: trackDuckSchema.nullish(),
+  speech: z.boolean().nullish(),
 });
 
 export type TrackPatch = z.infer<typeof trackPatchSchema>;

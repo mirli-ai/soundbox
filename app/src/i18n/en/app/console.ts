@@ -7,6 +7,10 @@ import type { Plural } from "../../format";
  * them as short as the English.
  */
 export const consoleText = area("console", {
+  /** The page's name, for screen readers. */
+  title: "Console",
+  /** The needle dial, for screen readers. */
+  meter: "Progress: {percent}%",
   /** Under the Mirli nameplate. "Mk I" is a hardware version: leave it. */
   tagline: "Console · Mk I · text-to-sfx rack",
 

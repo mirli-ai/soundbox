@@ -125,7 +125,7 @@ async function contextFor(
 
 type Inverse = (result: unknown) => AgentCall[] | null;
 
-const MIX_FIELDS = ["name", "muted", "soloed", "gain_db"] as const;
+const MIX_FIELDS = ["name", "muted", "soloed", "gain_db", "duck", "speech"] as const;
 const LINE_FIELDS = [
   "text",
   "speaker",
@@ -176,7 +176,14 @@ async function inverseFor(
       const storyId = String(args.story_id ?? "");
       const index = Number(args.track_index);
       const row = svc.listTracks(storyId).find((t) => t.track_index === index);
-      const was = { name: row?.name ?? null, muted: row?.muted ?? false, soloed: row?.soloed ?? false, gain_db: row?.gain_db ?? 0 };
+      const was = {
+        name: row?.name ?? null,
+        muted: row?.muted ?? false,
+        soloed: row?.soloed ?? false,
+        gain_db: row?.gain_db ?? 0,
+        duck: row?.duck ?? null,
+        speech: row?.speech ?? null,
+      };
       const back: Record<string, unknown> = { story_id: storyId, track_index: index };
       for (const f of MIX_FIELDS) if (args[f] !== undefined) back[f] = was[f];
       return () => [{ tool, arguments: back }];

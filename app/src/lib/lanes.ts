@@ -41,6 +41,9 @@ export function laneColor(lane: number, alpha = 1): string {
   return `oklch(var(--lane-l) var(--lane-c) ${laneHue(lane)} / ${alpha})`;
 }
 
+/** The highest lane the server takes. */
+const MAX_LANE = 16;
+
 /**
  * The lane a new piece of audio should land on: one below everything that
  * exists.
@@ -58,8 +61,13 @@ export function nextFreeTrack(
   tracks: readonly { track_index: number; muted?: boolean }[] = [],
 ): number {
   let lane = clips.reduce((highest, clip) => Math.max(highest, clip.track_index), -1) + 1;
-  while (tracks.some((t) => t.track_index === lane && t.muted)) lane += 1;
-  return lane;
+  const muted = (at: number): boolean => tracks.some((t) => t.track_index === at && t.muted);
+  while (muted(lane)) lane += 1;
+  if (lane <= MAX_LANE) return lane;
+  // No room below. An empty track further up, a muted one if need be, and at
+  // the very worst the last: a recording is worth more than its own track.
+  const empty = Array.from({ length: MAX_LANE + 1 }, (_, at) => at).filter((at) => !clips.some((c) => c.track_index === at));
+  return empty.find((at) => !muted(at)) ?? empty[0] ?? MAX_LANE;
 }
 
 /** `wanted` when it is heard and has room there, otherwise a lane of its own. */
@@ -71,7 +79,7 @@ export function openLane(
   lengthS: number,
 ): number {
   const muted = tracks.some((t) => t.track_index === wanted && t.muted);
-  return !muted && laneIsFree(clips, wanted, startS, lengthS) ? wanted : nextFreeTrack(clips, tracks);
+  return wanted <= MAX_LANE && !muted && laneIsFree(clips, wanted, startS, lengthS) ? wanted : nextFreeTrack(clips, tracks);
 }
 
 /**
@@ -91,7 +99,7 @@ export function lanesFor(
 ): number[] {
   const used = [...clips.map((c) => c.track_index), ...tracks.map((t) => t.track_index)];
   const min = Math.min(0, ...used);
-  const max = Math.max(0, ...used) + 1;
+  const max = Math.min(MAX_LANE, Math.max(0, ...used) + 1);
   return Array.from({ length: max - min + 1 }, (_, i) => min + i);
 }
 

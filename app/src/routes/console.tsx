@@ -34,7 +34,7 @@ import { FailureCard } from "@/components/failure-card";
 import { SoundCard } from "@/components/sound-card";
 import { Knob } from "@/components/console/knob";
 import { Fader } from "@/components/console/fader";
-import { Led, Meter, Panel, PushButton, Rocker, Seg, SelectorRow } from "@/components/console/hardware";
+import { fitsSegments, Led, Meter, Panel, PushButton, Rocker, Seg, SelectorRow } from "@/components/console/hardware";
 import { PATCH_SLOTS, usePatches } from "@/components/console/patches";
 import "@/components/console/console.css";
 
@@ -148,7 +148,7 @@ export function ConsolePage() {
 
   return (
     <div className="console mx-auto w-full max-w-6xl space-y-3">
-      <h1 className="sr-only">Console</h1>
+      <h1 className="sr-only">{t.title}</h1>
       {/* ------------------------------------------------------ nameplate */}
       <Panel className="overflow-hidden" bodyClassName="pt-2 pb-3">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
@@ -179,7 +179,7 @@ export function ConsolePage() {
                     : t.newSession}
               </span>
             </div>
-            <Meter value={meterValue} peak={s.running && (s.job?.progress ?? 0) > 0.9} />
+            <Meter value={meterValue} label={fmt(t.meter, { percent: Math.round(Math.min(1, Math.max(0, meterValue)) * 100) })} peak={s.running && (s.job?.progress ?? 0) > 0.9} />
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button asChild variant="ghost" size="icon-sm" className="text-[var(--cx-engrave)]">
@@ -460,9 +460,11 @@ export function ConsolePage() {
             <div className="flex flex-col items-center gap-1.5">
               <div className="flex items-center gap-2">
                 <div className="cx-seg text-sm" data-dim={!settings.seedLocked ? "true" : undefined} style={{ minWidth: "12ch" }}>
-                  <span className="ghost" aria-hidden="true">
-                    8888888888
-                  </span>
+                  {(settings.seedLocked || fitsSegments(t.parameters.random)) && (
+                    <span className="ghost" aria-hidden="true">
+                      8888888888
+                    </span>
+                  )}
                   <input
                     aria-label={t.parameters.seed}
                     inputMode="numeric"

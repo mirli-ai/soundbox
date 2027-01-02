@@ -44,7 +44,7 @@ import type {
   SoundMastering,
   StorySegment,
 } from "../schemas.js";
-import { cleanSettingsSchema, masterSettingsSchema } from "../schemas.js";
+import { cleanSettingsSchema, masterSettingsSchema, trackDuckSchema } from "../schemas.js";
 import type { MirliService } from "../service.js";
 import { leftOut, planSpeech } from "../speech/tags.js";
 import { storyCaptions } from "../story-captions.js";
@@ -2844,6 +2844,16 @@ export function buildMcp(
           .optional()
           .describe("With any track soloed, only soloed tracks are heard."),
         gain_db: z.number().min(-40).max(24).optional(),
+        duck: trackDuckSchema
+          .nullish()
+          .describe(
+            "Turn this track down wherever a speech track is heard, for music under a voice. `{}` is 12 dB. " +
+              "`hold_ms` keeps it down through pauses. Null turns it off.",
+          ),
+        speech: z
+          .boolean()
+          .nullish()
+          .describe("Whether ducked tracks go down under this one. Null: when its clips are spoken lines or recordings."),
       },
     },
     async ({ story_id, track_index, ...patch }, extra) =>
