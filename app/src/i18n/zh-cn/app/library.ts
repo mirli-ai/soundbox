@@ -46,12 +46,17 @@ const library: TranslationOf<typeof libraryText> = {
     noMatches: "没有符合筛选条件的音频。<clear>清除筛选</clear>。",
     empty: "这里还没有内容",
     emptyBrowser: "创作的音频会保存在这里。",
-    emptyAll: "生成的音频会自动保存。前往“生成”，描述你想要的内容。",
-    emptyKind: {
-      sfx: "生成的音效会自动保存。在音乐编辑器中开始制作吧。",
-      music: "生成的曲目会自动保存。在音乐编辑器中开始制作吧。",
-      voice: "生成的朗读会自动保存。在剧本编辑器中开始编写吧。",
+    emptyExample: {
+      sfx: "例如：碎石路上的脚步声，慢走，近距离收音",
+      music: "例如：舒缓的钢琴圆舞曲，柔和弦乐，雨夜",
+      voice: "例如：欢迎回来，水壶还是热的。",
     },
+    emptyStart: {
+      sfx: "描述音效",
+      music: "描述曲目",
+      voice: "写一句台词",
+    },
+    create: "创作",
     newSound: "新音频",
     list: "音频",
   },

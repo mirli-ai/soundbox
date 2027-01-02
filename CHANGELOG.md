@@ -87,6 +87,7 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- An empty Music, SFX or Speech page points to the form beside it, with an example of its own. SFX used to send you to the Music Builder, and Music on a phone suggested a door slam.
 - Vevo2 is no longer picked to read text with no voice chosen. It needs a voice recording to copy.
 - Cancelling a read before it starts no longer leaves an empty session in the library.
 - Speech to text from ElevenLabs' Python SDK no longer fails with `entity_detection is not supported`.

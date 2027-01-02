@@ -45,6 +45,7 @@ import { ApiError,
 } from "@/lib/api";
 import { usePrefillStore } from "@/lib/generate-store";
 import { composerBlocker } from "@/lib/composer-blocker";
+import { focusPrompt } from "@/lib/focus-prompt";
 import { canLoop } from "@/lib/loops";
 import { isNotReady, notReadyReason } from "@/lib/model-ready";
 import {
@@ -235,6 +236,10 @@ export interface GenerateSessionOptions {
    *  where the composer *is* the page; the studio turns it off, because there
    *  the same keys belong to the script and the chat. */
   hotkey?: boolean;
+  /** The page makes one kind of sound. A model of another kind, left over from
+   *  elsewhere, counts as none: with no speech model installed, the Speech page
+   *  would otherwise make a sound effect out of the words. */
+  kind?: Model["category"];
 }
 
 /** The first submission of a thread that has no session yet, while it finds
@@ -247,7 +252,7 @@ let openingSession: Promise<string | null> | null = null;
  *  mounted with its hotkey on, same as Ctrl+Enter would be. */
 export const GENERATE_EVENT = "soundbox:generate";
 
-export function useGenerateSession({ hotkey = true }: GenerateSessionOptions = {}) {
+export function useGenerateSession({ hotkey = true, kind }: GenerateSessionOptions = {}) {
   const qc = useQueryClient();
   const { data: allModels, isLoading: modelsLoading } = useModels();
   // "gen" and "tts" belong in this composer, because both are driven by text
@@ -277,8 +282,8 @@ export function useGenerateSession({ hotkey = true }: GenerateSessionOptions = {
   const patchTurnByJob = useSessionStore((s) => s.patchTurnByJob);
 
   const model = useMemo(
-    () => models?.find((e) => e.id === settings.modelId),
-    [models, settings.modelId],
+    () => models?.find((e) => e.id === settings.modelId && (!kind || e.category === kind)),
+    [models, settings.modelId, kind],
   );
 
   const modelNames = useMemo(
@@ -533,6 +538,7 @@ export function useGenerateSession({ hotkey = true }: GenerateSessionOptions = {
       // The model the *merged* settings name, which is not necessarily the
       // one this render was looking at.
       const model = models?.find((m) => m.id === settings.modelId);
+      if (kind && model && model.category !== kind) return;
       const isTts = model?.task === "tts";
       const referenceError = voiceReferenceError(
         voices.find((v) => v.id === effectiveVoiceId), model,
@@ -630,6 +636,7 @@ export function useGenerateSession({ hotkey = true }: GenerateSessionOptions = {
     [
       models,
       effectiveVoiceId,
+      kind,
       voices,
       generate,
       speak,
@@ -750,7 +757,7 @@ export function useGenerateSession({ hotkey = true }: GenerateSessionOptions = {
       editOptions: {},
       stems: r.separate ?? null,
       });
-      document.getElementById("prompt")?.focus();
+      focusPrompt();
     },
     [setSettings],
   );
@@ -827,7 +834,7 @@ export function useGenerateSession({ hotkey = true }: GenerateSessionOptions = {
         sourceSound: sound,
         editOptions: kind === "cover" ? { cover_strength: 1 } : {},
       });
-      document.getElementById("prompt")?.focus();
+      focusPrompt();
     },
     [model, models, setSettings],
   );

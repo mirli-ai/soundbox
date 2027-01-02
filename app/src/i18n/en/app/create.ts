@@ -51,6 +51,7 @@ export const createText = area("create", {
     /** The synth matches these English words, so keep the three names in English. */
     synthPlaceholder: "Try a bright chime, deep boom or laser zap",
     promptPlaceholder: "heavy wooden door slam, dry room, close mic",
+    musicPlaceholder: "90 BPM boom bap, dusty Rhodes chords, vinyl crackle",
     synthSwitch: "Matches your prompt to one of nine effects. <switch>Switch to Stable Audio for other sounds</switch>",
     synthOnly: "Matches your prompt to one of nine effects. Other sounds need a WebGPU browser or Mirli Desktop.",
 

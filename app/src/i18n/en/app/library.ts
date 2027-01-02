@@ -61,12 +61,20 @@ export const libraryText = area("library", {
     noMatches: "No sounds match these filters. <clear>Clear them</clear>.",
     empty: "Nothing here yet",
     emptyBrowser: "Create a sound to save it here.",
-    emptyAll: "Generated sounds are saved automatically — head to Generate and describe something.",
-    emptyKind: {
-      sfx: "Generated sound effects are saved automatically — start one in the Music Builder.",
-      music: "Generated tracks are saved automatically — start one in the Music Builder.",
-      voice: "Spoken reads are saved automatically — write one in the Script Builder.",
+    /** An example for the form on the same page. */
+    emptyExample: {
+      sfx: "For example: gravel footsteps, slow walk, close mic",
+      music: "For example: slow piano waltz, soft strings, rainy evening",
+      voice: "For example: Welcome back. The kettle is still warm.",
     },
+    /** Button: goes to that form's text box. */
+    emptyStart: {
+      sfx: "Describe a sound",
+      music: "Describe a track",
+      voice: "Write a line",
+    },
+    /** Button: opens the page where sounds are made. */
+    create: "Create",
     /** Stands for a sound being made that has no prompt. */
     newSound: "New sound",
     /** Screen reader name of the list. */

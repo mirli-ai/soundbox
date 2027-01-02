@@ -37,6 +37,7 @@ const create: TranslationOf<typeof createText> = {
     scriptPlaceholder: "想让这个声音说什么？",
     synthPlaceholder: "试试 bright chime、deep boom 或 laser zap",
     promptPlaceholder: "沉重的木门砰然关上，房间无混响，近距离收音",
+    musicPlaceholder: "90 BPM 的 boom bap，复古颗粒感的 Rhodes 和弦，黑胶噪声",
     synthSwitch: "会将你的提示词匹配到九种音效之一。<switch>切换到 Stable Audio 以生成其他音频</switch>",
     synthOnly: "会将你的提示词匹配到九种音效之一。生成其他音频需要支持 WebGPU 的浏览器或 Mirli 桌面版。",
 

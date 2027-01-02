@@ -66,6 +66,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 import { ModelStatusPill } from "@/components/model-status";
+import { focusPrompt } from "@/lib/focus-prompt";
 import { LicenseChip } from "@/components/license-badge";
 import { VoiceAvatar } from "@/components/voice-avatar";
 import { VoiceFilterBar } from "@/components/voice-filters";
@@ -169,6 +170,8 @@ interface ComposerProps {
    * the Generate page use.
    */
   panel?: boolean;
+  /** The kind of sound the page makes: what the box asks for with no model. */
+  kind?: Model["category"];
   onCancel: () => void;
   /** Estimated wall time for this request, or null when we genuinely do not
    *  know. Never guessed — see `estimateDurationS` in the Generate route. */
@@ -212,6 +215,7 @@ interface ComposerProps {
 
 export function GenerateComposer({
   panel = false,
+  kind,
   settings,
   onChange,
   models,
@@ -241,7 +245,7 @@ export function GenerateComposer({
   const [variationsOpen, setVariationsOpen] = useState(false);
 
   /** A read, not a generation. Drives the wording and which pills exist. */
-  const isTts = model?.task === "tts";
+  const isTts = model ? model.task === "tts" : kind === "voice";
   const isSynth = model?.id === "mirli-synth-fx";
   const stableAudio = isSynth ? models?.find(m => m.id === "webgpu-stable-audio-open-small") : undefined;
 
@@ -332,7 +336,7 @@ export function GenerateComposer({
    *  otherwise nothing — the sentence above already says where to go. */
   const handleSubmit = () => {
     if (blocker) {
-      if (blocker.focusPrompt) document.getElementById("prompt")?.focus();
+      if (blocker.focusPrompt) focusPrompt();
       return;
     }
     onSubmit();
@@ -467,7 +471,9 @@ export function GenerateComposer({
               ? t.scriptPlaceholder
               : isSynth
                 ? t.synthPlaceholder
-                : t.promptPlaceholder
+                : (model?.category ?? kind) === "music"
+                  ? t.musicPlaceholder
+                  : t.promptPlaceholder
           }
           rows={2}
           autoFocus
