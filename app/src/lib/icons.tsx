@@ -59,6 +59,8 @@ import {
   CopyIcon as HCopyIcon,
   CornerLeftUpIcon as HCornerLeftUpIcon,
   CpuIcon as HCpuIcon,
+  Film01Icon as HFilm01Icon,
+  Flag01Icon as HFlag01Icon,
   DicesIcon as HDicesIcon,
   Disc3Icon as HDisc3Icon,
   DiscIcon as HDiscIcon,
@@ -375,6 +377,8 @@ export const RssIcon = make(HRssIcon, "Rss");
 export const SaveIcon = make(HSaveIcon, "Save");
 export const ScaleIcon = make(HScaleIcon, "Scale");
 export const ScanSearchIcon = make(HScanSearchIcon, "ScanSearch");
+export const FilmIcon = make(HFilm01Icon, "Film");
+export const FlagIcon = make(HFlag01Icon, "Flag");
 export const ScissorsIcon = make(HScissorsIcon, "Scissors");
 export const ScrollTextIcon = make(HScrollTextIcon, "ScrollText");
 export const SearchIcon = make(HSearchIcon, "Search");

@@ -20,6 +20,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { MasterSettings, Sound } from "@/lib/api";
+import { formatDuration } from "@/lib/format";
 import { Loader2Icon } from "@/lib/icons";
 import { forgetMasterRun, useMasterRuns } from "@/lib/master-jobs";
 import { MASTER_CHARACTERS, MASTER_LOUDNESS } from "@/lib/mastering";
@@ -147,23 +148,60 @@ export function MasterDialog({
 export function StoryExportDialog({
   open,
   onOpenChange,
+  video = false,
+  audio = true,
+  region = null,
+  originalSound = null,
   onExport,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Null exports the mix as it is. */
-  onExport: (mastering: MasterSettings | null) => void;
+  /** The story has a video, so the picture can be exported too. */
+  video?: boolean;
+  /** Something on the timeline makes a sound. */
+  audio?: boolean;
+  /** The span marked on the ruler, offered as a part of the video. */
+  region?: { start: number; end: number } | null;
+  /** The video's own sound is not on the timeline: still coming, or this
+   *  browser can't read it. */
+  originalSound?: "reading" | "missing" | null;
+  /** Null mastering exports the mix as it is. */
+  onExport: (mastering: MasterSettings | null, what: "audio" | "video" | "region") => void;
 }) {
   const t = useText(exportText).master;
   const shared = useText(sharedText);
+  const [what, setWhat] = useState<"audio" | "video" | "region">("video");
+  const formats = [
+    ...(video
+      ? [
+          { id: "video" as const, label: t.video },
+          ...(region
+            ? [
+                {
+                  id: "region" as const,
+                  label: t.region,
+                  hint: `${formatDuration(region.start)}–${formatDuration(region.end)}`,
+                },
+              ]
+            : []),
+        ]
+      : []),
+    ...(audio ? [{ id: "audio" as const, label: t.audio }] : []),
+  ];
+  // The answer from last time may not be on offer any more.
+  const chosen = formats.find((f) => f.id === what)?.id ?? formats[0]?.id ?? "audio";
   const [character, setCharacter] = useState<MasterSettings["character"] | "none">("none");
   const [loudness, setLoudness] = useState(DEFAULTS.loudness);
+  const without = video && chosen !== "audio" ? originalSound : null;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md" aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>{t.export}</DialogTitle>
         </DialogHeader>
+        {formats.length > 1 && (
+          <Choice label={t.format} options={formats} value={chosen} onChange={setWhat} />
+        )}
         <Choice
           label={t.master}
           options={[{ id: "none" as const, label: t.off }, ...MASTER_CHARACTERS]}
@@ -173,15 +211,28 @@ export function StoryExportDialog({
         {character !== "none" && (
           <Choice label={t.loudness} options={loudnessOptions()} value={loudness} onChange={setLoudness} />
         )}
+        {without && (
+          <p role="status" className="text-muted-foreground flex items-center gap-1.5 text-xs">
+            {without === "reading" ? (
+              <>
+                <Loader2Icon className="size-3 animate-spin" aria-hidden="true" />
+                {t.readingSound}
+              </>
+            ) : (
+              t.withoutOriginal
+            )}
+          </p>
+        )}
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {shared.cancel}
           </Button>
           <Button
             autoFocus
+            disabled={without === "reading"}
             onClick={() => {
               onOpenChange(false);
-              onExport(character === "none" ? null : { character, loudness });
+              onExport(character === "none" ? null : { character, loudness }, chosen);
             }}
           >
             {t.export}

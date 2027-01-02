@@ -1301,7 +1301,7 @@ export const segmentCreateSchema = z.object({
   kind: z.enum(["line", "pause"]).default("line"),
   /** A pause's length, or — with `sound_id` — how much of the sound plays.
    *  Omitted with a sound, the clip plays all of it. */
-  duration_s: z.number().min(0).max(600).nullish(),
+  duration_s: z.number().min(0).max(3600).nullish(),
   /** How this line should be read. Omit to follow the story's default. */
   request_options: requestOptionsSchema.optional(),
   /** Clip state, the same fields a patch takes, so putting a clip back (an
@@ -1335,7 +1335,7 @@ export const segmentPatchSchema = z.object({
   gain_db: z.number().min(-40).max(24).optional(),
   /** For a pause, its length. For a clip, how much of its source audio plays
    *  — shortening a clip is a smaller duration, not a new sound. */
-  duration_s: z.number().min(0).max(600).optional(),
+  duration_s: z.number().min(0).max(3600).optional(),
   /** How far into the source sound the clip starts. */
   trim_start_s: z.number().min(0).optional(),
   /** Seconds of fade at each end. Capped well below any clip's length; the

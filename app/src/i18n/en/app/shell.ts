@@ -359,6 +359,8 @@ export const shellText = area("shell", {
       pianoRoll: "Piano roll",
       logs: "Logs panel",
       timeline: "Timeline",
+      video: "Video panel",
+      marker: "Add a marker at the playhead",
       noSnap: "Move a clip without snapping",
     },
   },

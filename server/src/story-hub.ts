@@ -42,8 +42,9 @@ export type StoryEvent =
  *   playhead, selection, voices, each lane's rack.
  * - `apply`: run a list of already-validated `StudioAction`s through the
  *   studio's own handlers, so they land on its undo stack like clicks.
+ * - `frames`: stills from the story's video, decoded by the browser.
  */
-export type StudioOp = "context" | "apply";
+export type StudioOp = "context" | "apply" | "frames";
 
 /** No studio has this story open, so there is nobody to ask. */
 export class StudioNotOpenError extends Error {}

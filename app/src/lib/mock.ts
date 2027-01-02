@@ -75,6 +75,7 @@ import type {
   Unsubscribe,
 } from "./api";
 import { ApiError, DESKTOP_CAPABILITIES } from "./api";
+import type { StoryMarker, StoryPicture, StoryVideo } from "./api";
 import type { AgentCall, AgentPlan, AgentPlanRequest, AgentRunResult, TrashItem, TrashKind } from "./api";
 
 /** `npm run dev:mock:sandboxed`: play a sandboxed server (MIRLI_SANDBOXED=1). */
@@ -1125,6 +1126,15 @@ function estimateDuration(text: string): number {
 const stories: Story[] = [];
 const segments: StorySegment[] = [];
 const tracks: StoryTrack[] = [];
+/** Every video a story has had, newest last; `videoOf` names the one it shows.
+ *  A removed one is kept, as the server keeps it, so undo has it. */
+const videos: StoryVideo[] = [];
+const videoOf = new Map<string, string>();
+const markers: StoryMarker[] = [];
+const pictureOf = (storyId: string): StoryPicture => ({
+  video: videos.find((v) => v.id === videoOf.get(storyId)) ?? null,
+  markers: markers.filter((m) => m.story_id === storyId).sort((a, b) => a.at_s - b.at_s),
+});
 
 /** Set a clip's start without re-reading the script order from it, as the
  *  server's chapter layout does (`db.updateSegment` without
@@ -3997,6 +4007,92 @@ export const mockApi: MirliApi = {
       .sort((a, b) => a.position - b.position)
       .forEach((s, i) => (s.position = i));
     return { removed_clips: doomed.length };
+  },
+
+  async getStoryPicture(storyId): Promise<StoryPicture> {
+    await wait(60);
+    return pictureOf(storyId);
+  },
+
+  // The file itself is the preview. The mock has no server to take its sound
+  // apart, so the video comes in silent.
+  async attachVideo(storyId, file, onProgress): Promise<StoryPicture> {
+    for (const done of [0.3, 0.7, 1]) {
+      await wait(120);
+      onProgress?.(done);
+    }
+    const url = URL.createObjectURL(file);
+    const probe = document.createElement("video");
+    await new Promise<void>((resolve, reject) => {
+      probe.onloadedmetadata = () => resolve();
+      probe.onerror = () => reject(new ApiError("That file isn't a video Mirli can read.", 400));
+      probe.src = url;
+    });
+    const video: StoryVideo = {
+      id: nextId("vid"),
+      story_id: storyId,
+      name: file.name,
+      url,
+      mime: file.type || "video/mp4",
+      size_bytes: file.size,
+      duration_s: probe.duration,
+      width: probe.videoWidth,
+      height: probe.videoHeight,
+      fps: null,
+      codec: null,
+      audio: "none",
+      audio_sound_id: null,
+      created_at: new Date().toISOString(),
+    };
+    videos.push(video);
+    videoOf.set(storyId, video.id);
+    return pictureOf(storyId);
+  },
+
+  async detachVideo(storyId) {
+    await wait(60);
+    videoOf.delete(storyId);
+  },
+
+  async restoreVideo(storyId, videoId): Promise<StoryPicture> {
+    await wait(60);
+    videoOf.set(storyId, videoId);
+    return pictureOf(storyId);
+  },
+
+  async addVideoSound(storyId): Promise<StoryPicture> {
+    return pictureOf(storyId);
+  },
+
+  async addMarker(storyId, { id, at_s, name }): Promise<StoryMarker> {
+    await wait(40);
+    const count = markers.filter((m) => m.story_id === storyId).length;
+    const marker: StoryMarker = {
+      id: id ?? nextId("mark"),
+      story_id: storyId,
+      at_s,
+      name: name || `Marker ${count + 1}`,
+    };
+    markers.push(marker);
+    return { ...marker };
+  },
+
+  async updateMarker(storyId, markerId, patch): Promise<StoryMarker> {
+    await wait(40);
+    const marker = markers.find((m) => m.story_id === storyId && m.id === markerId);
+    if (!marker) throw new ApiError("Marker not found", 404);
+    Object.assign(marker, patch);
+    return { ...marker };
+  },
+
+  async deleteMarker(storyId, markerId) {
+    await wait(40);
+    const i = markers.findIndex((m) => m.story_id === storyId && m.id === markerId);
+    if (i >= 0) markers.splice(i, 1);
+  },
+
+  async exportVideo(): Promise<JobRef> {
+    throw new ApiError("Video export needs the Mirli app.", 501);
   },
 
   async exportStory(storyId, mastering = null): Promise<JobRef> {
