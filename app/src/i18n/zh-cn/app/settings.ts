@@ -414,6 +414,7 @@ const settings: TranslationOf<typeof settingsText> = {
 
   interface: {
     languageSystem: "跟随系统（{language}）",
+    languagePartial: "尚未全部翻译",
     languageFailed: "无法更改语言",
     backgrounds: {
       smoke: "烟雾",

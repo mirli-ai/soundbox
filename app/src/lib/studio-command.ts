@@ -9,6 +9,9 @@
  * only two places that know the action vocabulary.
  */
 
+import { count, getText } from "@/i18n/app";
+import { studioText } from "@/i18n/en/app/studio";
+import { fmt } from "@/i18n/format";
 import { IS_MOCK } from "./api";
 
 /** A voice the assistant may cast a written line to. Mirrors the subset of
@@ -240,13 +243,13 @@ export async function runStudioCommand(
   });
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { detail?: string } | null;
-    throw new Error(body?.detail ?? `The studio assistant returned HTTP ${res.status}.`);
+    throw new Error(body?.detail ?? fmt(getText(studioText).actions.commandFailed, { status: res.status }));
   }
   return (await res.json()) as StudioPlan;
 }
 
 /**
- * One line of plain English per action, for the preview.
+ * One line of plain words per action, for the preview.
  *
  * Written against the same context the model was given so a clip is named the
  * way the user would name it. An id in a confirmation prompt tells the reader
@@ -254,92 +257,118 @@ export async function runStudioCommand(
  * question the preview exists to answer.
  */
 export function describeAction(action: StudioAction, ctx: StudioContext): string {
+  const t = getText(studioText).actions;
   const clip = (id: string): string => {
     const found = ctx.clips.find((c) => c.id === id);
     if (!found) return id;
     const label = found.label.trim();
-    return `${label ? `“${label.slice(0, 40)}”` : "clip"} on track ${found.track_index}`;
+    return label
+      ? fmt(t.clip, { label: label.slice(0, 40), track: found.track_index })
+      : fmt(t.clipUnnamed, { track: found.track_index });
   };
   const track = (index: number): string => {
-    const found = ctx.tracks.find((t) => t.track_index === index);
-    return found?.name ? `track ${index} (${found.name})` : `track ${index}`;
+    const found = ctx.tracks.find((lane) => lane.track_index === index);
+    return found?.name
+      ? fmt(t.trackNamed, { track: index, name: found.name })
+      : fmt(t.track, { track: index });
   };
   const seconds = (value: number): string => `${value.toFixed(2)}s`;
+  /** A name from the code in the reader's words, or as it is when new. */
+  const named = (names: Record<string, string>, id: string): string => names[id] ?? id;
 
   switch (action.type) {
     case "rename_track":
-      return `Rename ${track(action.track_index)} to “${action.name}”`;
+      return fmt(t.renameTrack, { track: track(action.track_index), name: action.name });
     case "set_track": {
       const parts: string[] = [];
-      if (action.muted !== undefined) parts.push(action.muted ? "mute" : "unmute");
-      if (action.soloed !== undefined) parts.push(action.soloed ? "solo" : "unsolo");
-      if (action.gain_db !== undefined) parts.push(`set gain to ${action.gain_db} dB`);
-      return `${parts.join(", ")} ${track(action.track_index)}`;
+      if (action.muted !== undefined) parts.push(action.muted ? t.changes.mute : t.changes.unmute);
+      if (action.soloed !== undefined) parts.push(action.soloed ? t.changes.solo : t.changes.unsolo);
+      if (action.gain_db !== undefined) parts.push(fmt(t.changes.gain, { gain: action.gain_db }));
+      return fmt(t.setTrack, { changes: parts.join(t.comma), track: track(action.track_index) });
     }
     case "move_clip": {
-      const where = [
-        action.start_s !== undefined ? `to ${seconds(action.start_s)}` : null,
-        action.track_index !== undefined ? `onto track ${action.track_index}` : null,
-      ]
-        .filter(Boolean)
-        .join(" ");
-      return `Move ${clip(action.clip_id)} ${where}`;
+      const moved = clip(action.clip_id);
+      const { start_s: start, track_index: onto } = action;
+      if (start !== undefined && onto !== undefined)
+        return fmt(t.moveToOnto, { clip: moved, time: seconds(start), track: onto });
+      if (start !== undefined) return fmt(t.moveTo, { clip: moved, time: seconds(start) });
+      if (onto !== undefined) return fmt(t.moveOnto, { clip: moved, track: onto });
+      return fmt(t.move, { clip: moved });
     }
     case "set_clip": {
-      if (action.text !== undefined) return `Rewrite ${clip(action.clip_id)} as “${action.text}”`;
+      if (action.text !== undefined)
+        return fmt(t.rewrite, { clip: clip(action.clip_id), text: action.text });
       // A mixing change can carry several fields at once ("quieter and fade
       // it in"), so they are listed rather than the first one winning.
       const parts: string[] = [];
-      if (action.muted !== undefined) parts.push(action.muted ? "mute" : "unmute");
+      if (action.muted !== undefined) parts.push(action.muted ? t.changes.mute : t.changes.unmute);
       if (action.gain_db !== undefined) {
         const sign = action.gain_db > 0 ? "+" : "";
-        parts.push(`set gain to ${sign}${action.gain_db} dB`);
+        parts.push(fmt(t.changes.gain, { gain: `${sign}${action.gain_db}` }));
       }
-      if (action.fade_in_s !== undefined) parts.push(`fade in over ${seconds(action.fade_in_s)}`);
+      if (action.fade_in_s !== undefined)
+        parts.push(fmt(t.changes.fadeIn, { time: seconds(action.fade_in_s) }));
       if (action.fade_out_s !== undefined)
-        parts.push(`fade out over ${seconds(action.fade_out_s)}`);
-      if (action.duration_s !== undefined) parts.push(`play ${seconds(action.duration_s)} of it`);
+        parts.push(fmt(t.changes.fadeOut, { time: seconds(action.fade_out_s) }));
+      if (action.duration_s !== undefined)
+        parts.push(fmt(t.changes.play, { time: seconds(action.duration_s) }));
       if (action.trim_start_s !== undefined)
-        parts.push(`start ${seconds(action.trim_start_s)} in`);
-      const what = parts.length ? parts.join(", ") : "change";
-      return `${what.charAt(0).toUpperCase()}${what.slice(1)} — ${clip(action.clip_id)}`;
+        parts.push(fmt(t.changes.start, { time: seconds(action.trim_start_s) }));
+      const what = parts.length ? parts.join(t.comma) : t.changes.other;
+      return fmt(t.setClip, {
+        changes: `${what.charAt(0).toUpperCase()}${what.slice(1)}`,
+        clip: clip(action.clip_id),
+      });
     }
     case "delete_clip":
-      return `Delete ${clip(action.clip_id)}`;
+      return fmt(t.delete, { clip: clip(action.clip_id) });
     case "add_clip":
-      return `Add “${action.text}” to track ${action.track_index} at ${seconds(action.start_s)}`;
+      return fmt(t.addClip, {
+        text: action.text,
+        track: action.track_index,
+        time: seconds(action.start_s),
+      });
     case "add_lines": {
       const spoken = action.lines.filter((l) => l.kind !== "pause");
-      const cast = [...new Set(spoken.map((l) => l.speaker).filter(Boolean))];
-      const who = cast.length ? ` for ${cast.join(", ")}` : "";
-      const pauses = action.lines.length - spoken.length;
-      const beats = pauses ? ` and ${pauses} pause${pauses === 1 ? "" : "s"}` : "";
-      return `Write ${spoken.length} line${spoken.length === 1 ? "" : "s"}${who}${beats}`;
+      const cast = [...new Set(spoken.map((l) => l.speaker).filter(Boolean))].join(t.comma);
+      const silent = action.lines.length - spoken.length;
+      const pauses = count(t.pauses, silent);
+      const form = cast ? (silent ? t.writeForAnd : t.writeFor) : silent ? t.writeAnd : t.write;
+      return count(form, spoken.length, { cast, pauses });
     }
     case "speak_lines":
-      return `Read ${action.clip_ids.length} line${action.clip_ids.length === 1 ? "" : "s"} aloud`;
+      return count(t.readAloud, action.clip_ids.length);
     case "add_device":
-      return `Add ${action.kind} to ${track(action.track_index)}`;
+      return fmt(t.addDevice, {
+        device: named(t.devices, action.kind),
+        track: track(action.track_index),
+      });
     case "remove_device":
-      return `Remove ${action.kind} from ${track(action.track_index)}`;
+      return fmt(t.removeDevice, {
+        device: named(t.devices, action.kind),
+        track: track(action.track_index),
+      });
     case "set_device": {
       const knobs = Object.entries(action.params)
-        .map(([key, value]) => `${key} ${value}`)
-        .join(", ");
-      return `Set ${action.kind} on ${track(action.track_index)}: ${knobs}`;
+        .map(([key, value]) => `${named(t.knobs, key)} ${value}`)
+        .join(t.comma);
+      return fmt(t.setDevice, {
+        device: named(t.devices, action.kind),
+        track: track(action.track_index),
+        knobs,
+      });
     }
     case "generate_clip":
-      return (
-        `Generate “${action.prompt}” onto track ${action.track_index} ` +
-        `at ${seconds(action.start_s)}`
-      );
-    case "show_panel": {
+      return fmt(t.generate, {
+        prompt: action.prompt,
+        track: action.track_index,
+        time: seconds(action.start_s),
+      });
+    case "show_panel":
       // The panel is called Prompt on screen and `insert` in the code; the
       // preview is for the person reading it, so it uses their word.
-      const label = action.panel === "insert" ? "Prompt" : action.panel;
-      return `${action.open ? "Show" : "Hide"} the ${label} panel`;
-    }
+      return fmt(action.open ? t.showPanel : t.hidePanel, { panel: named(t.panels, action.panel) });
     case "start_recording":
-      return "Start recording onto a new track";
+      return t.record;
   }
 }
