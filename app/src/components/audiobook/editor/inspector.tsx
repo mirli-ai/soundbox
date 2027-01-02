@@ -130,7 +130,7 @@ function ParagraphInspector({
             params={model.params}
             value={paragraph.request_options}
             inherited={story.data?.request_options ?? {}}
-            inheritedLabel="the book"
+            inheritedFrom="book"
             disabled={paragraph.locked || delivery.isPending}
             onChange={(next) => delivery.mutate(next)}
           />
