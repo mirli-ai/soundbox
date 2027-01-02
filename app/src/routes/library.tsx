@@ -283,7 +283,7 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
   const filtered =
     q || tag !== ALL || modelId !== ALL || favoritesOnly || agentsOnly || Boolean(projectId);
 
-  const filterCount = [tag !== ALL, modelId !== ALL, favoritesOnly, agentsOnly, project].filter(Boolean).length;
+  const filterCount = [tag !== ALL, modelId !== ALL, favoritesOnly, agentsOnly, projectId].filter(Boolean).length;
 
   const clear = () => {
     setQ("");
@@ -376,7 +376,7 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
         {compact ? (
           <Popover>
             <PopoverTrigger asChild>
-              <FilterButton label={t.filters} count={filterCount} />
+              <FilterButton label={t.filters} count={filterCount} countLabel={count(t.filtersOn, filterCount)} />
             </PopoverTrigger>
             <PopoverContent side="bottom" align="end" className="flex w-64 flex-col items-start gap-2">
               {filters}
