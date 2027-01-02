@@ -625,7 +625,7 @@ function LlmSection() {
                   <span className="text-muted-foreground text-xs tabular-nums">{progressPct}%</span>
                 </div>
               ) : (
-                <p className="text-muted-foreground mt-0.5 truncate text-xs">
+                <p className="text-muted-foreground mt-0.5 text-xs sm:truncate">
                   {status.engine.installed
                     ? `llama.cpp ${status.engine.version} (${status.engine.backend})`
                     : t.engineMissing}

@@ -1,7 +1,8 @@
 # Change the app's language
 
-Mirli is in English and Simplified Chinese (简体中文). It follows your browser's language until you pick one. In the
-desktop app, that is normally your computer's language.
+Mirli is in English, Spanish (Español), German (Deutsch), Brazilian Portuguese (Português) and Simplified Chinese
+(简体中文). It follows your browser's language until you pick one. In the desktop app, that is normally your computer's
+language.
 
 1. Go to **Settings > Interface > Language**.
 2. Select a language. The app changes at once.

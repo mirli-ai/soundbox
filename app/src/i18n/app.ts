@@ -22,13 +22,16 @@ import { overlay, type AppTranslation, type Area } from "./messages";
 
 /** The languages the app is translated into. Each loads when it is picked. */
 const LOADERS: Partial<Record<Locale, () => Promise<{ app: AppTranslation }>>> = {
+  es: () => import("./es/app"),
+  "pt-br": () => import("./pt-br/app"),
+  de: () => import("./de/app"),
   "zh-cn": () => import("./zh-cn/app"),
 };
 
 export const APP_LOCALES = LOCALES.filter((l) => l.code === DEFAULT_LOCALE || l.code in LOADERS);
 
 /** Languages with pages still in English. Take one out when its last page is done. */
-const PARTIAL: readonly Locale[] = ["zh-cn"];
+const PARTIAL: readonly Locale[] = ["es", "pt-br", "de", "zh-cn"];
 
 /** Whether the language the app is in now still has English pages. */
 export function useIsPartlyTranslated(): boolean {

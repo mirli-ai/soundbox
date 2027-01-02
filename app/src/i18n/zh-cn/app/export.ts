@@ -105,6 +105,7 @@ const exporting: TranslationOf<typeof exportText> = {
       vocals: "人声",
       drums: "鼓",
       bass: "贝斯",
+      rest: "其余",
       remaining: "其他",
       guitar: "吉他",
       piano: "钢琴",

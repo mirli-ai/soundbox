@@ -96,7 +96,7 @@ export const audiobookEditorText = area("audiobookEditor", {
     reorderParagraphs: "Paragraph moved",
     reorderChapters: "Chapter moved",
   },
-  saidDeleteParagraphs: { one: "Delete {count} paragraph", other: "Delete {count} paragraphs" } as Plural,
+  saidDeleteParagraphs: { one: "Deleted {count} paragraph", other: "Deleted {count} paragraphs" } as Plural,
 
   failed: {
     undo: "Undo failed",

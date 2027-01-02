@@ -152,7 +152,7 @@ export function AudiobooksPage() {
             label={t.status}
             value={f.status}
             onChange={(v) => set("status", v)}
-            width="w-36"
+            width="min-w-36"
             options={[
               { value: ANY, label: fmt(t.allBooks, { count: all.length }) },
               ...facets.statuses.filter((s) => s.count > 0).map((s) => ({ value: s.id, label: fmt(t.option, { label: t.statuses[s.id], count: s.count }) })),
@@ -163,7 +163,7 @@ export function AudiobooksPage() {
               label={t.type}
               value={f.type}
               onChange={(v) => set("type", v)}
-              width="w-40"
+              width="min-w-40"
               options={[{ value: ANY, label: t.allTypes }, ...facets.types.map((type) => ({ value: type.id, label: fmt(t.option, { label: t.types[type.id], count: type.count }) }))]}
             />
           )}
@@ -179,7 +179,7 @@ export function AudiobooksPage() {
             label={t.length}
             value={f.length}
             onChange={(v) => set("length", v)}
-            width="w-36"
+            width="min-w-36"
             options={[{ value: ANY, label: t.anyLength }, ...LENGTHS.map((l) => ({ value: l.id as string, label: l.label }))]}
           />
           {facets.languages.length > 1 && (
@@ -187,7 +187,7 @@ export function AudiobooksPage() {
               label={t.language}
               value={f.language}
               onChange={(v) => set("language", v)}
-              width="w-36"
+              width="min-w-36"
               options={[{ value: ANY, label: t.allLanguages }, ...facets.languages.map((l) => ({ value: l, label: languageName(l) }))]}
             />
           )}
@@ -201,7 +201,7 @@ export function AudiobooksPage() {
               label={t.sortBy}
               value={f.sort}
               onChange={(v) => set("sort", v)}
-              width="w-40"
+              width="min-w-40"
               options={SORTS.map((s) => ({ value: s.id, label: s.label }))}
             />
             <div className="relative w-full sm:w-56">

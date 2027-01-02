@@ -105,7 +105,7 @@ export function ListenExplorePage() {
 
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t.filters.label}>
         {facets.tags.length > 0 && (
-          <FilterChip label={t.filters.tags} value={f.tag} onChange={(v) => set("tag", v)} width="w-32" options={[{ value: ANY, label: t.filters.anyTag }, ...facets.tags.map((tag) => ({ value: tag, label: tag }))]} />
+          <FilterChip label={t.filters.tags} value={f.tag} onChange={(v) => set("tag", v)} width="min-w-32" options={[{ value: ANY, label: t.filters.anyTag }, ...facets.tags.map((tag) => ({ value: tag, label: tag }))]} />
         )}
         <FilterChip
           label={t.filters.genre}
@@ -128,7 +128,7 @@ export function ListenExplorePage() {
             label={t.filters.language}
             value={f.language}
             onChange={(v) => set("language", v)}
-            width="w-36"
+            width="min-w-36"
             options={[{ value: ANY, label: t.filters.allLanguages }, ...facets.languages.map((l) => ({ value: l, label: languageName(l) }))]}
           />
         )}
@@ -136,7 +136,7 @@ export function ListenExplorePage() {
           label={t.filters.length}
           value={f.length}
           onChange={(v) => set("length", v)}
-          width="w-36"
+          width="min-w-36"
           options={[{ value: ANY, label: t.filters.anyLength }, ...LENGTHS.map((l) => ({ value: l.id as string, label: l.label }))]}
         />
         <FilterChip<SortKey> label={t.filters.sortBy} value={f.sort} onChange={(v) => set("sort", v)} options={SORTS.map((s) => ({ value: s.id, label: s.label }))} />

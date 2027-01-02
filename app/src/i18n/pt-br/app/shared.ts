@@ -1,0 +1,43 @@
+import type { sharedText } from "../../en/app/shared";
+import type { TranslationOf } from "../../messages";
+
+const shared: TranslationOf<typeof sharedText> = {
+  cancel: "Cancelar",
+  close: "Fechar",
+  save: "Salvar",
+  delete: "Excluir",
+  undo: "Desfazer",
+  search: "Buscar",
+  clearSearch: "Limpar busca",
+  rename: "Renomear",
+  done: "Concluído",
+  back: "Voltar",
+  next: "Avançar",
+  tryAgain: "Tentar de novo",
+  unknownError: "Erro desconhecido",
+  justNow: "agora mesmo",
+  progress: "Progresso",
+  empty: "vazio",
+  clickToEdit: "Clique para editar",
+  notifications: "Notificações",
+  closeToast: "Fechar aviso",
+  sidebar: "Barra lateral",
+  sidebarBlurb: "Mostra a barra lateral no celular.",
+  toggleSidebar: "Mostrar ou ocultar a barra lateral",
+  resizePanel: "Redimensionar painel",
+  resizeHint: "Arraste para redimensionar · clique duas vezes para redefinir",
+  resizePanels: "Redimensionar os painéis",
+  resizePanelsHint: "Arraste para redimensionar; clique duas vezes para voltar ao tamanho original",
+  changeFilter: "{label}: {value}. Alterar.",
+  filterBy: "Filtrar por {label}",
+  changeSort: "Ordem: {current}. Alterar.",
+  clearNamed: "Limpar {label}",
+  choose: "Escolher…",
+  nothingMatches: "Nada encontrado",
+  didNotGoThrough: "Não deu certo",
+  couldNotUndo: "Não foi possível desfazer",
+  downloadFailed: "O download falhou ({status})",
+  sounds: { one: "{count} som", many: "{count} de sons", other: "{count} sons" },
+};
+
+export default shared;

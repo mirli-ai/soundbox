@@ -58,6 +58,7 @@ to follow [Semantic Versioning](https://semver.org/).
 - Studio stories export captions of their spoken lines as SRT or VTT, with speaker names on or off. `mirli.export_story` takes `captions` too.
 - Download models where huggingface.co is blocked: set **Download mirror** in Settings, or `HF_ENDPOINT`. Files from a mirror are checked against checksums that ship with Mirli, and your Hugging Face token is never sent to one.
 - The create panel, the assistant chat, Voice Lab, Agents, audiobooks, Listen, Calls, the Console and the Studio's script, MIDI, timeline, effects, history and video panels are in Simplified Chinese too. **Settings > Interface** says when a language is only partly translated.
+- The app is in Spanish, German and Brazilian Portuguese as well, under **Settings > Interface > Language**. Parts of the Studio still show in English.
 - Pasted Chinese scripts split at 。！？, keep to the length limit, and give lines like 小红：你好。 to their speaker.
 - Mix a split track's stems on its own page: volume, mute and solo for each stem as it plays, **Save this mix**, and **Download stems** as a zip. **Open stems in Studio** carries the balance across. New stems keep the level they had in the track instead of each being evened to the same loudness.
 - Repair a clipped or clicky sound without generating it again. The Library shows **Repair** next to the quality label, and it is available as the `declip`, `declick` and `repair` edits and the `mirli.repair_sound` MCP tool.

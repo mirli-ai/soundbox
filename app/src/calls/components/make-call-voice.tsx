@@ -138,7 +138,7 @@ export function MakeCallVoice({ name, onMade }: { name: string; onMade: (voiceId
 
   return (
     <>
-      <Button variant="outline" size="sm" className="w-fit" onClick={openDialog} data-testid="make-call-voice">
+      <Button variant="outline" size="sm" className="h-auto min-h-7 w-fit max-w-full text-left whitespace-normal" onClick={openDialog} data-testid="make-call-voice">
         <Wand2 /> {t.open}
       </Button>
       <Dialog open={open} onOpenChange={(o) => (o ? openDialog() : busy ? null : close())}>
