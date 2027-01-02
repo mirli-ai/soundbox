@@ -200,6 +200,7 @@ export const GUARDED_ROUTES: Record<string, CapabilityKey> = {
   "POST /api/mcp/skills/install": "skills_install",
   "POST /api/sounds/:sound_id/reveal": "reveal",
   "POST /api/sound-exports/:id/reveal": "reveal",
+  "POST /api/stories/:story_id/video/exports/:file/reveal": "reveal",
   "POST /api/update/check": "updates",
   "GET /api/logs": "logs",
 };

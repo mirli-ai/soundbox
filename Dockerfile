@@ -91,7 +91,10 @@ RUN printf '#!/bin/sh\nexec node /opt/soundbox/server/dist/cli.js "$@"\n' > /usr
 # /data is the whole of ~/.soundbox: settings, the library database, generated
 # sounds, and (under /data/models) the weights. Mount /data/models separately
 # to keep tens of gigabytes of weights on a different disk from your library.
+# No file manager in here to show a file in, and a video has to be downloaded
+# to get out of the container.
 ENV SOUNDBOX_DATA_DIR=/data \
+    SOUNDBOX_DISABLE=reveal \
     SOUNDBOX_AUDIOCPP_BIN=/app/audiocpp_cli \
     SOUNDBOX_AUDIOCPP_BACKEND=${AUDIOCPP_BACKEND} \
     NODE_ENV=production
