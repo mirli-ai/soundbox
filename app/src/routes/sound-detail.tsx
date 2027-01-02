@@ -21,6 +21,7 @@
 
 import { appIntl, count, getText, useText } from "@/i18n/app";
 import { sharedText } from "@/i18n/en/app/shared";
+import { libraryText } from "@/i18n/en/app/library";
 import { soundText } from "@/i18n/en/app/sound";
 import { fmt, rich } from "@/i18n/format";
 import { prefillFromSound, usePrefillStore } from "@/lib/generate-store";
@@ -571,7 +572,7 @@ function SoundDetail() {
             }
           />
           <Fact label={facts.project} value={currentProject?.name ?? facts.noProject} />
-          {model?.license && <Fact label={facts.licence} value={<LicenseChip license={model.license} />} />}
+          {model?.license && <Fact label={facts.licence} value={<LicenseChip explain license={model.license} />} />}
         </FactGroup>
       </div>
     </section>
@@ -756,7 +757,7 @@ function SoundDetail() {
             {can.reveal && (
               <DropdownMenuItem onClick={() => reveal.mutate(sound.id)}>
                 <FolderOpenIcon />
-                {t.showFile}
+                {getText(libraryText).card.openInFileManager[can.file_manager ?? "other"]}
               </DropdownMenuItem>
             )}
             <DropdownMenuSeparator />

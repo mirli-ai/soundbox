@@ -128,7 +128,7 @@ const developers: Messages["developers"] = {
       "MCP 服务器运行在 Mirli 主进程里，没有单独的守护进程：只要应用或 `soundbox` 服务器在运行，工具就可用；否则连接会失败。",
       "URL 末尾没有斜杠。",
       "上面配置中的服务器名称（`soundbox`）只是客户端这边的标签；无论你叫它什么，工具名都是 `soundbox.*`。",
-      "生成是串行的：一块 GPU，一次一个任务。并行调用会排队。想对同一个想法要多个版本，用 `variations`。",
+      "生成是串行的：一块 GPU，一次一个任务。并行调用会排队。想对同一个想法要多个变体，用 `variations`。",
       "工具调用会等到音频写入磁盘后，再返回绝对文件路径，所以通过 MCP 不需要轮询任务 ID。",
       "许可证按模型区分。`mirli.list_models` 会把 `commercial_use` 报告为 yes、conditional 或 no；为商业项目生成前请先检查。",
       "服务器附带可选的智能体技能：`mirli skills install` 会把它们复制到 `~/.claude/skills/`（加 `--target cursor` 则复制到 `~/.cursor/skills/`）。",

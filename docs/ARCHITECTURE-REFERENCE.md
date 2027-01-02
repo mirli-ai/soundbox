@@ -107,7 +107,7 @@ and Zustand holds client state, chiefly what is playing.
 
 | Surface | Routes | What it is |
 |---|---|---|
-| Generate | `/chat`, `/console` | The composer: a prompt, a model and parameters in, one or more takes out. The console is the same session behind a hardware-style front panel. |
+| Generate | `/chat`, `/console` | The composer: a prompt, a model and parameters in, one or more sounds out. The console is the same session behind a hardware-style front panel. |
 | Studio | `/studio/script/:storyId`, `/studio/music/:storyId` | The timeline, with lanes, clips, a mixer, a device rack and an export. See [the studio](./STUDIO.md). |
 | Library | `/library/*`, `/sounds/:id` | Everything made, searchable and taggable. |
 

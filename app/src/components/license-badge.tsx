@@ -8,6 +8,7 @@ import { useText } from "@/i18n/app";
 import { licenseText } from "@/i18n/en/app/license";
 import { ExternalLinkIcon } from "@/lib/icons";
 import type { LicenseInfo } from "@/lib/api";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 
 type Tone = { chip: string; panel: string };
@@ -36,12 +37,43 @@ const TONE: Record<LicenseInfo["commercial"], Tone> = {
 export function LicenseChip({
   license,
   className,
+  explain,
 }: {
   license: LicenseInfo;
   className?: string;
+  /** A "conditional" badge opens its conditions, when they are known: a custom
+   *  endpoint has no note and no link. Not for a badge inside a button or a
+   *  link, which can't hold another button. */
+  explain?: boolean;
 }) {
-  const words = useText(licenseText)[license.commercial];
+  const t = useText(licenseText);
+  const words = t[license.commercial];
   const tone = TONE[license.commercial];
+  if (explain && license.commercial === "conditional" && (license.note || license.url)) {
+    return (
+      <Popover>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            className={cn("focus-visible:ring-ring/50 pointer-events-auto relative z-10 rounded-sm outline-none focus-visible:ring-3", className)}
+          >
+            <LicenseChip license={license} />
+          </button>
+        </PopoverTrigger>
+        <PopoverContent className="w-72 space-y-2 text-sm">
+          <p className="font-medium">{license.name}</p>
+          <p>{t.conditionalAbout}</p>
+          {license.note && <p className="text-muted-foreground text-xs leading-relaxed">{license.note}</p>}
+          {license.url && (
+            <a href={license.url} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 text-xs underline underline-offset-4">
+              {t.read}
+              <ExternalLinkIcon className="size-3" aria-hidden="true" />
+            </a>
+          )}
+        </PopoverContent>
+      </Popover>
+    );
+  }
   return (
     <span
       className={cn(

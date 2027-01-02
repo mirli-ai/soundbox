@@ -44,7 +44,7 @@ const tours: TranslationOf<typeof toursText> = {
     steps: {
       checked: {
         title: "生成时即检查",
-        body: "每次渲染在保存时都会检查是否无声、削波或电平过高。无声或削波的版本会换一个新种子重新生成一次。",
+        body: "每次渲染在保存时都会检查是否无声、削波或电平过高。无声或削波的声音会换一个新种子重新生成一次。",
       },
       badge: {
         title: "红灯",

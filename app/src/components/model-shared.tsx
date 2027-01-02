@@ -310,7 +310,7 @@ export function BrowserModelPicker({ id, models, model, onSelect }: {
             </div>
             {option.category === "sfx" && (
               <div className="mt-2 space-y-1">
-                <LicenseChip license={option.license} />
+                <LicenseChip explain license={option.license} />
                 <p className="text-muted-foreground text-xs">{option.description}</p>
               </div>
             )}

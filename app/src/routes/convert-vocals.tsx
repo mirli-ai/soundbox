@@ -35,8 +35,9 @@ import {
   XIcon,
 } from "@/lib/icons";
 
-import { useText } from "@/i18n/app";
+import { count, getText, useText } from "@/i18n/app";
 import { singingText } from "@/i18n/en/app/singing";
+import { soundText } from "@/i18n/en/app/sound";
 import { fmt, rich } from "@/i18n/format";
 import { EmptyState } from "@/components/empty-state";
 import { RichPicker } from "@/components/rich-picker";
@@ -262,6 +263,11 @@ function VocalInput({
 
 /* ---------------------------------------------------------------- settings */
 
+/** "+3 semitones". */
+function semitones(n: number): string {
+  return `${n > 0 ? "+" : ""}${count(getText(soundText).editor.semitones, n)}`;
+}
+
 function SemitoneControl({ value, onChange }: { value: number; onChange: (n: number) => void }) {
   const t = useText(singingText).convert;
   const clamp = (n: number) => Math.max(-SEMITONE_RANGE, Math.min(SEMITONE_RANGE, n));
@@ -270,8 +276,7 @@ function SemitoneControl({ value, onChange }: { value: number; onChange: (n: num
       <div className="flex items-center justify-between gap-3">
         <Label htmlFor="cv-semitones">{t.pitch}</Label>
         <span className="readout text-sm tabular-nums" aria-live="polite">
-          {value > 0 ? "+" : ""}
-          {value} st
+          {semitones(value)}
         </span>
       </div>
       <div className="flex items-center gap-2">
@@ -496,7 +501,7 @@ export function ConvertVocalsPage() {
       autoOctave: prefs.autoOctave,
     });
     const label = req.auto_octave ? t.resultOctave : req.semitones ? t.resultShift : t.result;
-    const shift = `${(req.semitones ?? 0) > 0 ? "+" : ""}${req.semitones ?? 0}`;
+    const shift = semitones(req.semitones ?? 0);
     convert.mutate(req, {
       onSuccess: (ref) =>
         prefs.addOutput({

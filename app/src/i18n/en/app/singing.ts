@@ -485,10 +485,10 @@ export const singingText = area("singing", {
     open: "Open in the library",
     deleteTake: "Delete this take",
     removeFromList: "Remove from the list",
-    /** A result's name: the vocal, the voice, and how the pitch moved ({shift} is like +3; st is semitones). */
+    /** A result's name: the vocal, the voice, and how the pitch moved ({shift} is like "+3 semitones"). */
     result: "{sound} in {voice}",
     resultOctave: "{sound} in {voice}, octave matched",
-    resultShift: "{sound} in {voice}, {shift} st",
+    resultShift: "{sound} in {voice}, {shift}",
     /** The two panels: what goes in, and what comes out. */
     in: "In",
     inNote: "the vocal you have",

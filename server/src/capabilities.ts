@@ -64,6 +64,8 @@ export type Capabilities = Record<CapabilityKey, boolean> & {
    */
   setup: "full" | "simple";
   setup_locked: boolean;
+  /** What `reveal` opens on this computer, for the menu item's name. */
+  file_manager: "finder" | "explorer" | "other";
 };
 
 /** Off when sandboxed: each touches the machine underneath. */
@@ -122,6 +124,7 @@ export function capabilitiesFromEnv(env: NodeJS.ProcessEnv = process.env): Capab
     settings_locked: [] as string[],
     setup: "full",
     setup_locked: false,
+    file_manager: process.platform === "darwin" ? "finder" : process.platform === "win32" ? "explorer" : "other",
   } as Capabilities;
   for (const key of CAPABILITY_KEYS) {
     caps[key] = !(sandboxed && HOST_CAPABILITIES.includes(key)) && !disabled.has(key);

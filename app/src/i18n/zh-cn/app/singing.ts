@@ -425,7 +425,7 @@ const singing: TranslationOf<typeof singingText> = {
     removeFromList: "从列表中移除",
     result: "{sound}，由 {voice} 演唱",
     resultOctave: "{sound}，由 {voice} 演唱，已匹配八度",
-    resultShift: "{sound}，由 {voice} 演唱，{shift} 个半音",
+    resultShift: "{sound}，由 {voice} 演唱，{shift}",
     in: "输入",
     inNote: "你已有的人声",
     out: "输出",

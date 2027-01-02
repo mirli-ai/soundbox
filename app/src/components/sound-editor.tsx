@@ -39,7 +39,7 @@ import {
   XIcon,
 } from "@/lib/icons";
 
-import { getText, useText } from "@/i18n/app";
+import { count, getText, useText } from "@/i18n/app";
 import { soundText } from "@/i18n/en/app/sound";
 import { fmt } from "@/i18n/format";
 import { Button } from "@/components/ui/button";
@@ -787,7 +787,7 @@ export function SoundEditor({
           </ParamTool>
 
           <ParamTool label={t.pitchAndSpeed} icon={MusicIcon} disabled={busy}>
-            <Param label={t.pitchShift} value={`${semitones > 0 ? "+" : ""}${semitones} st`}>
+            <Param label={t.pitchShift} value={`${semitones > 0 ? "+" : ""}${count(t.semitones, semitones)}`}>
               {(field) => <Slider {...field} min={-12} max={12} step={1} value={[semitones]} onValueChange={(v) => setSemitones(v[0])} />}
             </Param>
             <Button size="sm" variant="outline" className="w-full" disabled={busy || semitones === 0} onClick={() => apply({ op: "pitch", semitones })}>
