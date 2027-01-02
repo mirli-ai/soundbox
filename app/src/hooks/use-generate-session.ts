@@ -550,7 +550,7 @@ export function useGenerateSession({ hotkey = true }: GenerateSessionOptions = {
         : null;
       const build = (sid: string | null): GenerateRequest => {
         const plain = buildRequest(settings, model, sid, projectId);
-        return options?.fitS ? { ...plain, duration_s: options.fitS, ending: true, loop: false } : plain;
+        return options?.fitS ? { ...plain, duration_s: options.fitS, fit: "end", loop: false } : plain;
       };
       const req = speakReq ? speakTurnRequest(speakReq) : build(sessionId);
 
@@ -744,7 +744,7 @@ export function useGenerateSession({ hotkey = true }: GenerateSessionOptions = {
         trackName: r.track_name ?? "",
         // Fitted music can be longer than one render. Reused, it is a new
         // prompt with the longest length there is.
-        duration: r.ending ? Math.min(r.duration_s, models?.find((m) => m.id === r.model)?.max_duration_s ?? r.duration_s) : r.duration_s,
+        duration: r.fit === "end" ? Math.min(r.duration_s, models?.find((m) => m.id === r.model)?.max_duration_s ?? r.duration_s) : r.duration_s,
         seed: r.seed ?? null,
         seedLocked: r.seed !== null && r.seed !== undefined,
         steps: r.steps ?? null,
@@ -776,10 +776,10 @@ export function useGenerateSession({ hotkey = true }: GenerateSessionOptions = {
       reuseTurn(turn);
       removeTurn(turn.id);
       // Fitted music goes back to the region it was made for.
-      const { ending, duration_s } = turn.request;
+      const { fit, duration_s } = turn.request;
       // `placed` is the failed turn's: this one has yet to land.
       const insert = turn.insert && { ...turn.insert, placed: false };
-      submitWith(undefined, ending ? { insert, fitS: duration_s } : undefined);
+      submitWith(undefined, fit ? { insert, fitS: duration_s } : undefined);
     },
     [reuseTurn, removeTurn, submitWith],
   );

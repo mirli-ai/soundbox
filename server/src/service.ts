@@ -22,6 +22,7 @@ import { partGapS, type SpokenPart } from "./audiobook/dialogue-parts.js"; // [a
 import { runMusicMaster } from "./audio/music-master-worker.js";
 import { runClean } from "./audio/clean-worker.js";
 import { NoiseRemover } from "./audio/noise-remover.js";
+import { fitRenderSeconds, fitStart } from "./audio/fitStart.js";
 import { EXTEND_MARGIN_S, extendWindowed as extendInPasses } from "./audio/extendWindowed.js";
 import * as reference from "./audio/reference.js";
 import {
@@ -822,7 +823,7 @@ export class MirliService {
     // An extend past the maximum is not refused: runGenerate renders it as a
     // series of windowed passes (see `extendWindowed`).
     // So is a fitted ending, on a model that can extend.
-    const passes = request.edit === "extend" || (request.ending && info.supports.extend);
+    const passes = request.edit === "extend" || (request.fit === "end" && info.supports.extend);
     if (request.duration_s > info.max_duration_s && !passes) {
       throw new ModelError(
         `${info.name} generates at most ${g(info.max_duration_s)}s; ` +
@@ -857,13 +858,17 @@ export class MirliService {
       }
     }
 
-    if (request.ending && info.category !== "music") {
-      throw new ModelError(`An ending needs a music model, and ${info.name} isn't one.`);
-    }
-    if (request.ending && (request.loop || request.edit)) {
-      throw new ModelError(
-        `An ending works on a new render, so it cannot be combined with ${request.loop ? "Loop" : `"${request.edit}"`}.`,
-      );
+    if (request.fit) {
+      if (request.loop || request.edit) {
+        throw new ModelError(
+          `Fit works on a new render, so it cannot be combined with ${request.loop ? "Loop" : `"${request.edit}"`}.`,
+        );
+      }
+      // Cutting speech to a length would end it in the middle of a word.
+      if (info.task !== "gen") throw new ModelError(`${info.name} cannot fit a length. Choose a sound or music model.`);
+      if (request.fit === "end" && info.category !== "music") {
+        throw new ModelError(`Only music can be fitted to its ending, and ${info.name} isn't a music model.`);
+      }
     }
 
     // A named separator is checked on submit, like the edit source above, so a
@@ -974,14 +979,17 @@ export class MirliService {
 
     const soundIds: string[] = [];
     const n = req.variations;
-    // A loop spends some of the take on its crossfade.
+    // A loop spends some of the take on its crossfade, and a fit some on the
+    // quiet before and after the sound.
     const renderS = req.loop
       ? loopRenderSeconds(req.duration_s, info.max_duration_s)
-      : req.ending
-        ? endingRenderSeconds(req.duration_s, info.supports.extend ? Infinity : info.max_duration_s)
-        : req.duration_s;
+      : req.fit === "start"
+        ? fitRenderSeconds(req.duration_s, info.max_duration_s)
+        : req.fit === "end"
+          ? endingRenderSeconds(req.duration_s, info.supports.extend ? Infinity : info.max_duration_s)
+          : req.duration_s;
     /** More than one pass: render up to the maximum, then extend that. */
-    const long = Boolean(req.ending) && renderS > info.max_duration_s;
+    const long = req.fit === "end" && renderS > info.max_duration_s;
     try {
       for (let i = 0; i < n; i++) {
         handle.checkCancelled();
@@ -1035,7 +1043,15 @@ export class MirliService {
         // only make the same fault, and they asked for that exact render.
         let generated = await render(usedSeed);
         let retryReasons: string[] | null = null;
-        const faults = qa.modelFaults(generated.audio, generated.sampleRate);
+        // A fitted sound is judged on the part that is kept.
+        const fitTake = () => {
+          if (req.fit === "start") return fitStart(generated.audio, generated.sampleRate, req.duration_s);
+          if (req.fit !== "end") return null;
+          const audio = fitEnding(generated.audio, generated.sampleRate, req.duration_s, promptTempo(req.prompt));
+          return { audio, sound: audio };
+        };
+        let fitted = fitTake();
+        const faults = qa.modelFaults(fitted?.sound ?? generated.audio, generated.sampleRate);
         if (faults.length && !pinned) {
           handle.checkCancelled();
           log.info(`render ${i + 1} of ${req.model} failed its check (${faults.join("; ")}); retrying with a new seed`);
@@ -1043,6 +1059,7 @@ export class MirliService {
           retryReasons = faults;
           usedSeed = chooseSeed(null);
           generated = await render(usedSeed);
+          fitted = fitTake();
         }
 
         handle.checkCancelled();
@@ -1060,17 +1077,22 @@ export class MirliService {
               req.duration_s,
             )
           : null;
-        const fitted = req.ending
-          ? fitEnding(generated.audio, generated.sampleRate, req.duration_s, promptTempo(req.prompt))
-          : null;
+        // Judged on the sound alone, but a file that is mostly the silence after
+        // it still says so.
+        const padding =
+          fitted && !qa.silenceWarnings(fitted.sound, generated.sampleRate).length
+            ? qa.silenceWarnings(fitted.audio, generated.sampleRate)
+            : [];
         const written = writeChecked(
-          loop?.audio ?? fitted ?? generated.audio,
+          loop?.audio ?? fitted?.audio ?? generated.audio,
           generated.sampleRate,
           path,
           { trim: loop || fitted ? false : settings.trim_silence, normalizeLufs: settings.normalize_lufs },
           loop
             ? { retryReasons, raw: generated.audio, warnings: seamWarnings(loop.seam) }
-            : { retryReasons }, // a fitted take is checked as cut: what came off isn't heard
+            : fitted
+              ? { retryReasons, raw: fitted.sound, warnings: padding }
+              : { retryReasons },
         );
         const { durationS, peaks, channels, qa: report } = written;
         const sizeBytes = loop
@@ -1955,7 +1977,7 @@ export class MirliService {
         }
       },
       req.edit_options?.extend_window_s,
-      req.ending ? (result, latest) => beforeEnding(result, rate, latest) : undefined,
+      req.fit === "end" ? (result, latest) => beforeEnding(result, rate, latest) : undefined,
     );
     return { audio, sampleRate: rate };
   }

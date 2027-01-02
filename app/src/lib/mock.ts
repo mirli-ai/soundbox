@@ -3162,8 +3162,8 @@ export const mockApi: MirliApi = {
       throw new Error(`A loop needs at least 2s; ${req.duration_s}s is a one-shot.`);
     }
     const musical = models.find((e) => e.id === req.model);
-    if (req.ending && musical && musical.category !== "music") {
-      throw new Error(`An ending needs a music model, and ${musical.name} isn't one.`);
+    if (req.fit === "end" && musical && musical.category !== "music") {
+      throw new Error(`Only music can be fitted to its ending, and ${musical.name} isn't a music model.`);
     }
     // Same contract as the server: a stale or missing session id starts a
     // fresh session titled from the prompt, and the resolved id rides on the

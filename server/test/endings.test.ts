@@ -169,7 +169,7 @@ describe("generating with an ending", () => {
     const { sounds } = await (
       svc as unknown as { runGenerate: (h: JobHandle, r: unknown) => Promise<{ sounds: string[] }> }
     ).runGenerate(handle, {
-      model: "stub", prompt: "piano", duration_s: seconds, variations: 1, tags: [], ending: true,
+      model: "stub", prompt: "piano", duration_s: seconds, variations: 1, tags: [], fit: "end",
     });
     return svc.getSound(sounds[0]!)!;
   };
@@ -194,10 +194,10 @@ describe("generating with an ending", () => {
   it("refuses what it cannot do", async () => {
     stub();
     const post = (extra: object) =>
-      app.inject({ method: "POST", url: "/api/generate", payload: { model: "stub", prompt: "x", duration_s: 5, ending: true, ...extra } });
+      app.inject({ method: "POST", url: "/api/generate", payload: { model: "stub", prompt: "x", duration_s: 5, fit: "end", ...extra } });
     expect((await post({ loop: true })).json().detail).toMatch(/cannot be combined with Loop/);
     expect((await post({ duration_s: 70 })).json().detail).toMatch(/at most 30s/);
     stub(false, "sfx");
-    expect((await post({})).json().detail).toMatch(/needs a music model/);
+    expect((await post({})).json().detail).toMatch(/isn't a music model/);
   });
 });

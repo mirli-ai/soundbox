@@ -44,7 +44,7 @@ import type {
   SoundMastering,
   StorySegment,
 } from "../schemas.js";
-import { cleanSettingsSchema, masterSettingsSchema, trackDuckSchema } from "../schemas.js";
+import { cleanSettingsSchema, FIT_KINDS, masterSettingsSchema, trackDuckSchema } from "../schemas.js";
 import type { MirliService } from "../service.js";
 import { leftOut, planSpeech } from "../speech/tags.js";
 import { storyCaptions } from "../story-captions.js";
@@ -1196,12 +1196,14 @@ const GENERATE_INPUT = {
       "Make a seamless loop, for ambience and textures: rain, wind, room tone, a hum. " +
         "`duration_s` must be at least 2. The WAV carries its loop points for game engines.",
     ),
-  ending: z
-    .boolean()
+  fit: z
+    .enum(FIT_KINDS)
     .optional()
     .describe(
-      "Return exactly `duration_s` seconds with the music's ending at the end, to fit a gap or a scene. " +
-        "Needs a music model. A tempo in the prompt (\"100 BPM\") keeps the first beat on the start where it can.",
+      "Make it exactly `duration_s` long, for a known stretch of a video. \"start\" begins on the " +
+        "first sound. \"end\" puts a piece of music's ending at the end, and needs a music model; a tempo in " +
+        "the prompt (\"100 BPM\") keeps the first beat on the start where it can. Not with `loop`, `edit` " +
+        "or a speech model.",
     ),
   tags: z.array(z.string()).optional().describe("Library tags."),
   lyrics: z
@@ -1752,14 +1754,14 @@ export function buildMcp(
     },
     async (args, extra) => {
       const {
-        prompt, duration_s, model, negative_prompt, seed, variations, loop, ending, tags, lyrics, track_name,
+        prompt, duration_s, model, negative_prompt, seed, variations, loop, fit, tags, lyrics, track_name,
         source_sound_id, edit, edit_options,
       } = args;
       return await track(
         extra,
         "mirli.generate",
         {
-          prompt, duration_s, model, negative_prompt, seed, variations, loop, ending, tags, lyrics, track_name,
+          prompt, duration_s, model, negative_prompt, seed, variations, loop, fit, tags, lyrics, track_name,
           source_sound_id, edit, edit_options,
         },
         async (rec) => {
@@ -1768,23 +1770,21 @@ export function buildMcp(
           // models out of reach (it is unloaded then, but a render may still
           // be finishing on it).
           let modelId = model ?? (svc.capabilities.local_models ? svc.models.resident : null);
-          // Only a music model writes an ending.
-          const fits = (e: ModelInfo): boolean => !ending || e.category === "music";
+          // Speech models refuse a fit, and only music has an ending.
+          const fits = (e: ModelInfo): boolean => !fit || (fit === "end" ? e.category === "music" : e.task === "gen");
           if (!model && modelId && !fits(svc.models.get(modelId).describe())) modelId = null;
           if (modelId === null || modelId === undefined) {
-            const models = await svc.listModels();
+            const models = (await svc.listModels()).filter(fits);
             // Never a metered model by default: those cost the user money.
             const ready = models.filter(
-              (e) => !e.metered && (e.status === "installed" || e.status === "loaded") && fits(e),
+              (e) => !e.metered && (e.status === "installed" || e.status === "loaded"),
             );
             if (!ready.length) {
               throw new Error(
-                ending
-                  ? "No music model is installed, and `ending` needs one. mirli.list_models lists them."
-                  : models.some((e) => e.metered)
+                models.some((e) => e.metered)
                   ? "No free model is installed, and metered models (charged per render) are " +
                     "never picked by default. Pass one as `model`; mirli.list_models lists them."
-                  : "No local model is installed yet. Open the Mirli app and download " +
+                  : `No ${fit === "end" ? "music" : fit ? "sound or music" : "local"} model is installed yet. Open the Mirli app and download ` +
                     "one from the Models tab, or call mirli.list_models to see options.",
               );
             }
@@ -1801,7 +1801,7 @@ export function buildMcp(
             seed: seed ?? null,
             variations,
             loop: loop ?? false,
-            ending: ending ?? false,
+            fit: fit ?? null,
             tags: tags ?? [],
             lyrics: lyrics ?? null,
             track_name: track_name ?? null,
