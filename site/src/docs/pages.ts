@@ -28,6 +28,7 @@ import * as voiceLabSample from "../../../docs/VOICE-LAB-SAMPLE.md?doc";
 import * as voiceLabConsent from "../../../docs/VOICE-LAB-CONSENT.md?doc";
 import * as voiceLabDelivery from "../../../docs/VOICE-LAB-DELIVERY.md?doc";
 import * as performanceTags from "../../../docs/PERFORMANCE-TAGS.md?doc";
+import * as pronunciation from "../../../docs/PRONUNCIATION.md?doc";
 import * as studio from "../../../docs/STUDIO.md?doc";
 import * as studioPanels from "../../../docs/STUDIO-PANELS.md?doc";
 import * as studioVideo from "../../../docs/STUDIO-VIDEO.md?doc";
@@ -264,6 +265,15 @@ export const DOC_PAGES: DocPage[] = [
     kind: "how-to",
     blurb: "Put a pause, a laugh or a sigh inside a line, and see which ones each speech model can do.",
     ...performanceTags,
+  },
+  {
+    slug: "pronunciation",
+    label: "Numbers and pronunciation",
+    section: "Making sound",
+    parent: "generating",
+    kind: "how-to",
+    blurb: "Teach Mirli how to say a name, and choose how numbers, dates and units are read.",
+    ...pronunciation,
   },
   {
     slug: "generating-prompts",

@@ -49,6 +49,7 @@ export function LibraryKindChips({
           type="button"
           role="tab"
           aria-selected={value === kind}
+          data-tour={kind === "sets" ? "lib-sets" : undefined}
           onClick={() => (kind === "sets" ? navigate("/library/sets") : onChange(kind))}
           className={cn(
             "focus-visible:ring-ring/50 -mb-px border-b-2 pb-2 text-sm font-medium outline-none transition-colors focus-visible:ring-2",
