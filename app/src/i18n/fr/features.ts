@@ -94,4 +94,92 @@ export default {
     ],
     links: { sfx: "Parcourir les effets sonores", library: "Bibliothèque de sons gratuite" },
   },
+  mastering: {
+    link: "Masteriser un morceau",
+    seo: {
+      title: "Mastering gratuit sur votre ordinateur | Mirli",
+      description:
+        "Écoutez un morceau avec trois masters, chaud, équilibré et brillant, au même volume. Masterisez ensuite votre mix sur votre ordinateur, sans rien envoyer en ligne.",
+    },
+    title: "Masterisez un morceau",
+    lede: "Choisissez un son et le volume voulu. Mirli crée une copie masterisée et ne touche pas à votre mix.",
+    demo: {
+      song: "Chanson de la lumière du porche",
+      version: "Version",
+    },
+    versions: {
+      original: { name: "Votre mix", does: "Le morceau tel qu'il a été généré." },
+      warm: { name: "Warm", does: "Des graves plus pleins, des aigus plus doux, une compression plus ferme." },
+      balanced: { name: "Balanced", does: "Une compression légère et un peu de largeur. Proche du mix." },
+      bright: { name: "Bright", does: "Plus d'aigus, une image plus large, des graves un peu plus légers." },
+    },
+    note: "Ici, les quatre passent au même volume : vous comparez le son, pas le niveau. Nous avons créé le morceau dans Mirli avec ACE-Step 1.5.",
+    steps: {
+      title: "Comment faire",
+      items: [
+        "Ouvrez le menu d'un son et choisissez Master.",
+        "Choisissez Warm, Balanced ou Bright, puis le volume : bas, moyen ou haut.",
+        "Passez de l'original au master pendant la lecture. Le studio propose les mêmes choix sous Export.",
+      ],
+    },
+    questions: [
+      {
+        question: "Quel volume choisir ?",
+        answer:
+          "Moyen vise -14 LUFS, bas -16 et haut -11. Quel que soit votre choix, le true peak reste à -1 dBTP ou en dessous.",
+      },
+      {
+        question: "Est-ce de l'IA ?",
+        answer: "Non. C'est un égaliseur, un compresseur, un réglage de largeur stéréo et un limiteur, déjà préparés. Tout tourne sur votre ordinateur et rien n'est envoyé en ligne.",
+      },
+      {
+        question: "Est-ce que ça rattrape un mauvais mix ?",
+        answer: "Non. Si la voix est trop faible, corrigez d'abord le mix. Pour un morceau déjà terminé, vous pouvez le séparer en stems et les rééquilibrer.",
+      },
+    ],
+    links: { stems: "Mixer les stems d'un morceau", music: "Écouter de la musique faite avec Mirli" },
+  },
+  stems: {
+    link: "Mixer les stems d'un morceau",
+    seo: {
+      title: "Mixeur de stems : montez ou baissez la voix | Mirli",
+      description:
+        "Séparez un morceau en stems, puis réglez le volume de chacun, coupez-le ou écoutez-le seul. Essayez le mixeur sur cette page. Gratuit, sur votre ordinateur.",
+    },
+    title: "Mixez les stems d'un morceau",
+    lede: "Séparez un morceau, puis baissez la voix, coupez-la ou écoutez-la seule. Enregistrez le mix quand il sonne bien.",
+    demo: {
+      song: "Chanson de la lumière du porche",
+      vocals: "Voix",
+      instrumental: "Instrumental",
+      volume: "Volume : {stem}",
+      mute: "Couper",
+      solo: "Solo",
+    },
+    note: "Nous avons créé ce morceau dans Mirli avec ACE-Step 1.5, puis nous l'avons séparé avec Mel-Band RoFormer.",
+    steps: {
+      title: "Comment faire",
+      items: [
+        "Ouvrez un morceau et cliquez sur Split into stems.",
+        "Sous Stems, lancez la lecture et réglez le volume, la coupure et le solo de chaque stem.",
+        "Cliquez sur Save this mix pour obtenir un nouveau son, ou sur Download stems pour un zip avec toutes les parties.",
+      ],
+    },
+    questions: [
+      {
+        question: "Que peut-on faire avec la version actuelle ?",
+        answer: "Vous pouvez séparer un morceau et placer les stems dans le studio. La nouveauté, c'est le mixeur sur la page du morceau.",
+      },
+      {
+        question: "Combien de stems vais-je obtenir ?",
+        answer:
+          "Cela dépend du modèle. Mel-Band RoFormer sépare la voix du reste. HTDemucs donne voix, batterie, basse et reste, mais ses poids sont réservés à la recherche.",
+      },
+      {
+        question: "Puis-je utiliser n'importe quel morceau ?",
+        answer: "Prenez un morceau à vous, ou un morceau que vous avez le droit de retravailler. Séparer un morceau ne vous donne aucun droit dessus.",
+      },
+    ],
+    links: { splitter: "Séparateur de stems gratuit dans le navigateur", mastering: "Masteriser un morceau" },
+  },
 };

@@ -14,6 +14,8 @@ import { DownloadPage } from "./routes/download";
 import { VideoPage } from "./routes/video";
 import { DevelopersPage } from "./routes/developers";
 import { VoiceDesignPage } from "./features/voice-design";
+import { MasteringPage } from "./features/mastering";
+import { StemMixerPage } from "./features/stem-mixer";
 import { SoundLoopsPage } from "./features/sound-loops";
 import { landerComponent, LANDER_PATHS } from "./routes/lander";
 import { DOC_PAGES } from "./docs/pages";
@@ -189,6 +191,16 @@ const pages: RouteRecord[] = [
     path: "sfx/loops",
     Component: SoundLoopsPage,
     entry: "src/features/sound-loops.tsx",
+  },
+  {
+    path: "music/mastering",
+    Component: MasteringPage,
+    entry: "src/features/mastering.tsx",
+  },
+  {
+    path: "music/stems",
+    Component: StemMixerPage,
+    entry: "src/features/stem-mixer.tsx",
   },
   {
     // Marketing content about the five models Mirli runs locally.

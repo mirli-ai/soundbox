@@ -94,4 +94,92 @@ export default {
     ],
     links: { sfx: "Explorar efeitos sonoros", library: "Biblioteca de sons grátis" },
   },
+  mastering: {
+    link: "Masterizar uma música",
+    seo: {
+      title: "Masterização grátis no seu computador | Mirli",
+      description:
+        "Ouça uma música com três masters, quente, equilibrado e brilhante, todos no mesmo volume. Depois masterize a sua mix no seu computador, sem enviar nada.",
+    },
+    title: "Masterize uma música",
+    lede: "Escolha um som e o volume que você quer. O Mirli faz uma cópia masterizada e não mexe na sua mix.",
+    demo: {
+      song: "Música da luz da varanda",
+      version: "Versão",
+    },
+    versions: {
+      original: { name: "Sua mix", does: "A música como foi gerada." },
+      warm: { name: "Warm", does: "Graves mais cheios, agudos mais suaves, compressão mais firme." },
+      balanced: { name: "Balanced", does: "Compressão leve e um pouco de largura. Perto da mix." },
+      bright: { name: "Bright", does: "Mais agudos, imagem mais ampla, graves um pouco mais magros." },
+    },
+    note: "Aqui as quatro tocam no mesmo volume, para você comparar o som e não a altura. Fizemos a música no Mirli com o ACE-Step 1.5.",
+    steps: {
+      title: "Como fazer",
+      items: [
+        "Abra o menu de um som e escolha Master.",
+        "Escolha Warm, Balanced ou Bright e depois o volume: baixo, médio ou alto.",
+        "Alterne entre o original e o master enquanto tocam. O estúdio tem as mesmas opções em Export.",
+      ],
+    },
+    questions: [
+      {
+        question: "Que volume devo usar?",
+        answer:
+          "O médio mira em -14 LUFS, o baixo em -16 e o alto em -11. Seja qual for a escolha, o true peak fica em -1 dBTP ou abaixo.",
+      },
+      {
+        question: "É IA?",
+        answer: "Não. É um equalizador, um compressor, um controle de largura estéreo e um limiter, já ajustados. Roda no seu computador e nada é enviado.",
+      },
+      {
+        question: "Conserta uma mix ruim?",
+        answer: "Não. Se a voz estiver baixa demais, mude a mix primeiro. Se a música já estiver pronta, você pode separar em stems e equilibrar de novo.",
+      },
+    ],
+    links: { stems: "Mixar os stems de uma música", music: "Ouça músicas feitas no Mirli" },
+  },
+  stems: {
+    link: "Mixar os stems de uma música",
+    seo: {
+      title: "Mixer de stems: aumente ou abaixe a voz | Mirli",
+      description:
+        "Separe uma música em stems e ajuste o volume de cada um, silencie ou ouça sozinho. Teste o mixer nesta página. Grátis, no seu computador.",
+    },
+    title: "Mixe os stems de uma música",
+    lede: "Separe uma música e abaixe a voz, silencie ou ouça só ela. Salve a mix quando estiver boa.",
+    demo: {
+      song: "Música da luz da varanda",
+      vocals: "Voz",
+      instrumental: "Instrumental",
+      volume: "Volume: {stem}",
+      mute: "Mudo",
+      solo: "Solo",
+    },
+    note: "Fizemos esta música no Mirli com o ACE-Step 1.5 e separamos com o Mel-Band RoFormer.",
+    steps: {
+      title: "Como fazer",
+      items: [
+        "Abra uma faixa e clique em Split into stems.",
+        "Em Stems, aperte o play e ajuste volume, mudo e solo de cada um.",
+        "Clique em Save this mix para criar um som novo, ou em Download stems para um zip com todas as partes.",
+      ],
+    },
+    questions: [
+      {
+        question: "O que dá para fazer na versão atual?",
+        answer: "Você pode separar uma música e organizar os stems no estúdio. A novidade é o mixer na página da própria música.",
+      },
+      {
+        question: "Quantos stems eu recebo?",
+        answer:
+          "Depende do modelo. O Mel-Band RoFormer separa a voz e todo o resto. O HTDemucs entrega voz, bateria, baixo e outros, mas os pesos dele são só para pesquisa.",
+      },
+      {
+        question: "Posso usar qualquer música?",
+        answer: "Use uma sua ou uma que você tenha permissão para trabalhar. Separar uma música não dá nenhum direito sobre ela.",
+      },
+    ],
+    links: { splitter: "Separador de stems grátis no navegador", mastering: "Masterizar uma música" },
+  },
 };
