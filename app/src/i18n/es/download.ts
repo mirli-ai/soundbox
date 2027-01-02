@@ -2,9 +2,9 @@ import type { Messages } from "../en";
 
 const download: Messages["download"] = {
   seo: {
-    title: "Descarga Mirli para Windows y macOS | Mirli",
+    title: "Descarga Mirli para Windows, macOS y Linux | Mirli",
     description:
-      "Descarga la app de escritorio Mirli para Windows 10/11 o macOS. Gratis, de código abierto y sin cuenta. Los modelos se descargan desde la propia app.",
+      "Descarga la app de escritorio Mirli para Windows 10/11, macOS o Linux. Gratis, de código abierto y sin cuenta. Los modelos se descargan desde la propia app.",
   },
   hero: {
     latest: "Última versión",
@@ -25,6 +25,8 @@ const download: Messages["download"] = {
     latestRelease: "Última versión",
     windows:
       "Es posible que Windows muestre un aviso porque el instalador aún no está firmado. Elige <b>Más información</b> y luego <b>Ejecutar de todas formas</b>.",
+    mac:
+      "Abre el .dmg y arrastra la app a <b>Aplicaciones</b>. Está firmada y certificada por Apple.",
     linux:
       "¿Usas Linux? La <latest>última versión</latest> incluye un AppImage y un .deb. Las versiones anteriores están en la <releases>página de versiones</releases>.",
   },

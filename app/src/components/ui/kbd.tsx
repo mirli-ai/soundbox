@@ -30,7 +30,7 @@ export function Keys({ keys, className }: { keys: string[]; className?: string }
       {keys.map((k, i) => (
         <span key={i} className="inline-flex items-center gap-0.5">
           {i > 0 && (
-            <span className="text-muted-foreground/70 text-[10px]" aria-hidden="true">
+            <span className="text-muted-foreground text-[10px]" aria-hidden="true">
               +
             </span>
           )}

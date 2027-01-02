@@ -26,6 +26,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { GripVerticalIcon, PauseIcon, PlayIcon, SearchIcon } from "@/lib/icons";
 
+import { useText } from "@/i18n/app";
+import { libraryText } from "@/i18n/en/app/library";
+import { fmt } from "@/i18n/format";
 import { QualityBadge } from "@/components/quality-badge";
 import { Button } from "@/components/ui/button";
 import { PeakScrubber } from "@/components/peak-scrubber";
@@ -42,12 +45,7 @@ const LIBRARY_PLAYER_ID = "library-pane";
 
 type Category = "all" | "sfx" | "music" | "voice";
 
-const CATEGORIES: { id: Category; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "sfx", label: "SFX" },
-  { id: "music", label: "Music" },
-  { id: "voice", label: "Speech" },
-];
+const CATEGORIES: Category[] = ["all", "sfx", "music", "voice"];
 
 function Row({
   sound,
@@ -63,6 +61,7 @@ function Row({
   onToggle: () => void;
   onSeek: (seconds: number) => void;
 }) {
+  const t = useText(libraryText).pane;
   return (
     <div
       // Dragging is the pane's whole point, and a drag that starts on the
@@ -83,7 +82,7 @@ function Row({
         variant="ghost"
         size="icon-sm"
         className="size-6 shrink-0"
-        aria-label={playing ? `Stop ${sound.name}` : `Preview ${sound.name}`}
+        aria-label={fmt(playing ? t.stop : t.preview, { name: sound.name })}
         onClick={onToggle}
       >
         {playing ? <PauseIcon className="size-3.5" /> : <PlayIcon className="size-3.5" />}
@@ -102,7 +101,7 @@ function Row({
           durationS={sound.duration_s}
           currentTime={currentTime}
           onSeek={onSeek}
-          label={`Seek ${sound.name}`}
+          label={fmt(t.seek, { name: sound.name })}
           className="h-5 w-24 shrink-0"
         />
       )}
@@ -114,6 +113,8 @@ function Row({
 }
 
 export function LibraryPane({ className }: { className?: string }) {
+  const text = useText(libraryText);
+  const t = text.pane;
   const [q, setQ] = useState("");
   const [category, setCategory] = useState<Category>("all");
   const { data: models } = useModels();
@@ -194,8 +195,8 @@ export function LibraryPane({ className }: { className?: string }) {
         <Input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Search your library…"
-          aria-label="Search your library"
+          placeholder={t.searchPlaceholder}
+          aria-label={t.search}
           className="h-8 pl-8 text-xs"
         />
       </div>
@@ -203,14 +204,14 @@ export function LibraryPane({ className }: { className?: string }) {
       <div className="flex shrink-0 items-center gap-1">
         {CATEGORIES.map((c) => (
           <Button
-            key={c.id}
-            variant={c.id === category ? "secondary" : "ghost"}
+            key={c}
+            variant={c === category ? "secondary" : "ghost"}
             size="sm"
             className="h-6 px-2 text-[11px]"
-            aria-pressed={c.id === category}
-            onClick={() => setCategory(c.id)}
+            aria-pressed={c === category}
+            onClick={() => setCategory(c)}
           >
-            {c.label}
+            {text.kinds[c]}
           </Button>
         ))}
       </div>
@@ -220,7 +221,7 @@ export function LibraryPane({ className }: { className?: string }) {
           Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-8 rounded-lg" />)
         ) : items.length === 0 ? (
           <p className="text-muted-foreground px-1 py-3 text-xs leading-relaxed">
-            {q ? "Nothing matches that." : "Nothing in this part of your library yet."}
+            {q ? t.noMatches : t.empty}
           </p>
         ) : (
           items.map((sound) => (
@@ -237,7 +238,7 @@ export function LibraryPane({ className }: { className?: string }) {
       </div>
 
       <p className="text-muted-foreground/70 shrink-0 px-1 text-[11px] leading-snug">
-        Drag a sound onto a track to place it where you drop it.
+        {t.dragHint}
       </p>
     </div>
   );

@@ -16,6 +16,9 @@ import { useState } from "react";
 import { LibraryIcon, PencilIcon, WandSparklesIcon } from "@/lib/icons";
 import { toast } from "sonner";
 
+import { count, getText, useText } from "@/i18n/app";
+import { soundText } from "@/i18n/en/app/sound";
+import { fmt, rich } from "@/i18n/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -103,12 +106,12 @@ export function useTakePlacement(onPlace: TakeActionsProps["onPlace"]): {
         // the take: render it on the synth and say so.
         if (!(error instanceof SamplesUnavailable)) throw error;
         used = DEFAULT_INSTRUMENT;
-        toast.warning(`${error.message}. Rendered on the synth instead.`);
+        toast.warning(fmt(getText(soundText).take.renderedOnSynth, { error: error.message }));
         buffer = await renderNotes(notes, used);
       }
-      await onPlace(encodeWav(buffer), `${instrumentLabel(used, sampled)} take`, cover, source);
+      await onPlace(encodeWav(buffer), fmt(getText(soundText).take.clipName, { instrument: instrumentLabel(used, sampled) }), cover, source);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "That take could not be rendered");
+      toast.error(error instanceof Error ? error.message : getText(soundText).take.renderFailed);
     } finally {
       setPlacing(false);
     }
@@ -119,7 +122,7 @@ export function useTakePlacement(onPlace: TakeActionsProps["onPlace"]): {
 /** "Bowed", or "Solo violin" for a sampled one. */
 function instrumentLabel(id: string, sampled: InstrumentInfo[] | undefined): string {
   const lib = libraryId(id);
-  if (lib) return sampled?.find((i) => i.id === lib)?.label ?? "Sampled";
+  if (lib) return sampled?.find((i) => i.id === lib)?.label ?? getText(soundText).take.sampled;
   return INSTRUMENTS.find((i) => i.id === id)?.label ?? "MIDI";
 }
 
@@ -130,6 +133,7 @@ export function TakeActions({
   onPlace,
   busy = false,
 }: TakeActionsProps) {
+  const t = useText(soundText).take;
   const notes = useMidiStore((s) => s.notes);
   const instrument = useMidiStore((s) => s.instrument);
   const setInstrument = useMidiStore((s) => s.setInstrument);
@@ -158,11 +162,10 @@ export function TakeActions({
         <div className="bg-muted/60 flex flex-wrap items-center gap-2 rounded-md px-2 py-1.5 text-xs">
           <PencilIcon className="text-muted-foreground size-3.5" />
           <span className="min-w-0 flex-1">
-            Editing <span className="font-medium">{source.name}</span>. Re-rendering
-            replaces its audio in place; Undo puts the old take back.
+            {rich(t.editing, { name: (c) => <span className="font-medium">{c}</span> }, { name: source.name })}
           </span>
           <Button size="xs" variant="ghost" disabled={disabled} onClick={detach}>
-            Place as new instead
+            {t.placeAsNew}
           </Button>
         </div>
       )}
@@ -173,14 +176,14 @@ export function TakeActions({
           not land. */}
       <div className="flex flex-wrap items-end gap-2">
         <div className="grid gap-1">
-          <Label className="text-muted-foreground text-[0.7rem]">Instrument</Label>
+          <Label className="text-muted-foreground text-[0.7rem]">{t.instrument}</Label>
           <Select value={instrument} onValueChange={setInstrument} disabled={disabled}>
             <SelectTrigger size="sm" className="w-36">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
-                <SelectLabel>Synth</SelectLabel>
+                <SelectLabel>{t.synth}</SelectLabel>
                 {INSTRUMENTS.map((preset) => (
                   <SelectItem key={preset.id} value={preset.id}>
                     {preset.label}
@@ -195,7 +198,7 @@ export function TakeActions({
                 <>
                   <SelectSeparator />
                   <SelectGroup>
-                    <SelectLabel>Samples · VSCO 2 CE</SelectLabel>
+                    <SelectLabel>{t.sampleSet}</SelectLabel>
                     {installed.map((i) => (
                       <SelectItem key={i.id} value={sampledId(i.id)}>
                         {i.label}
@@ -204,7 +207,7 @@ export function TakeActions({
                     {libraryId(instrument) &&
                       !installed.some((i) => sampledId(i.id) === instrument) && (
                         <SelectItem value={instrument}>
-                          {instrumentLabel(instrument, sampled)} (not installed)
+                          {fmt(t.notInstalled, { instrument: instrumentLabel(instrument, sampled) })}
                         </SelectItem>
                       )}
                   </SelectGroup>
@@ -225,7 +228,7 @@ export function TakeActions({
               onClick={() => setSamplesOpen(true)}
             >
               <LibraryIcon />
-              Samples
+              {t.samples}
             </Button>
             <InstrumentSamplesDialog open={samplesOpen} onOpenChange={setSamplesOpen} />
           </>
@@ -233,22 +236,22 @@ export function TakeActions({
 
         <div className="grid min-w-48 flex-1 gap-1">
           <Label htmlFor="take-prompt" className="text-muted-foreground text-[0.7rem]">
-            Play it as
+            {t.playItAs}
           </Label>
           <Input
             id="take-prompt"
             value={prompt}
             disabled={disabled || !canCover}
             onChange={(event) => setPrompt(event.target.value)}
-            placeholder="solo violin, warm vibrato, large concert hall"
+            placeholder={t.playItAsPlaceholder}
             className="h-8"
           />
         </div>
 
         <div className="grid w-36 gap-1">
           <div className="flex items-baseline justify-between">
-            <Label htmlFor="take-strength" className="text-muted-foreground text-[0.7rem]">
-              Keep the notes
+            <Label id="take-strength-label" htmlFor="take-strength" className="text-muted-foreground text-[0.7rem]">
+              {t.keepTheNotes}
             </Label>
             <span className="text-muted-foreground font-(family-name:--font-log) text-[0.7rem] tabular-nums">
               {Math.round(strength * 100)}%
@@ -258,6 +261,8 @@ export function TakeActions({
               a new coat, low and the model starts writing its own notes. */}
           <Slider
             id="take-strength"
+            aria-labelledby="take-strength-label"
+            aria-valuetext={`${Math.round(strength * 100)}%`}
             min={0.2}
             max={1}
             step={0.05}
@@ -272,8 +277,11 @@ export function TakeActions({
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-muted-foreground text-xs">
           {notes.length
-            ? `${notes.length} ${notes.length === 1 ? "note" : "notes"} · ${formatDuration(duration)} → ${source ? "replaces the take in place" : `lands at ${formatDuration(playheadS)}`}`
-            : "Nothing to place yet"}
+            ? count(source ? t.replaces : t.landsAt, notes.length, {
+                length: formatDuration(duration),
+                time: formatDuration(playheadS),
+              })
+            : t.nothingYet}
         </span>
         <div className="ml-auto flex items-center gap-2">
           <Button
@@ -282,7 +290,7 @@ export function TakeActions({
             disabled={disabled || !notes.length || placing}
             onClick={() => void place(null)}
           >
-            {placing ? "Rendering…" : source ? "Re-render dry" : "Place dry"}
+            {placing ? t.rendering : source ? t.rerenderDry : t.placeDry}
           </Button>
           <Button
             size="sm"
@@ -290,15 +298,14 @@ export function TakeActions({
             onClick={() => void place({ prompt: prompt.trim(), strength })}
           >
             <WandSparklesIcon />
-            {placing ? "Rendering…" : source ? "Re-render instrument" : "Generate instrument"}
+            {placing ? t.rendering : source ? t.rerenderInstrument : t.generateInstrument}
           </Button>
         </div>
       </div>
 
       {!canCover && (
         <p className="text-muted-foreground text-xs">
-          No installed model can cover a clip, so the take can only be placed
-          dry. ACE-Step is the one that can — install it from Models.
+          {t.noCoverModel}
         </p>
       )}
     </div>

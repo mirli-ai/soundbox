@@ -209,6 +209,7 @@ function ParamRow({
         <Label
           className={cn("text-xs font-normal", set ? "text-foreground" : "text-muted-foreground")}
           htmlFor={`param-${param.name}`}
+          id={`param-${param.name}-label`}
         >
           {param.label}
           {param.requires && (
@@ -225,7 +226,7 @@ function ParamRow({
             <span
               className={cn(
                 "font-(family-name:--font-log) text-[11px] tabular-nums",
-                set ? "text-foreground" : "text-muted-foreground/70",
+                set ? "text-foreground" : "text-muted-foreground",
               )}
             >
               {current}
@@ -249,6 +250,7 @@ function ParamRow({
       {param.type === "slider" || (param.type === "number" && param.maximum != null) ? (
         <Slider
           id={`param-${param.name}`}
+          aria-labelledby={`param-${param.name}-label`}
           value={[Number(current)]}
           min={param.minimum ?? 0}
           max={param.maximum ?? 1}

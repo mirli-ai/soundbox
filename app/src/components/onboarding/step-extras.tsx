@@ -17,6 +17,9 @@ import { ImageIcon, SparklesIcon } from "@/lib/icons";
 import { Switch } from "@/components/ui/switch";
 import { formatBytes } from "@/lib/format";
 import type { ImageStatus, LlmStatus } from "@/lib/api";
+import { useText } from "@/i18n/app";
+import { fmt } from "@/i18n/format";
+import { onboardingText } from "@/i18n/en/app/onboarding";
 
 function ExtraRow({
   icon: Icon,
@@ -35,6 +38,7 @@ function ExtraRow({
   checked: boolean;
   onCheckedChange: (next: boolean) => void;
 }) {
+  const t = useText(onboardingText).extras;
   return (
     <div className="border-border flex items-start gap-3 rounded-xl border p-4">
       <Icon className="text-muted-foreground mt-0.5 size-5 shrink-0" aria-hidden="true" />
@@ -42,7 +46,7 @@ function ExtraRow({
         <p className="text-sm font-medium">{label}</p>
         <p className="text-muted-foreground text-xs leading-snug">{hint}</p>
         <p className="text-muted-foreground text-xs">
-          {installed ? "Already downloaded" : size ? `Downloads ${size}` : "Extra download"}
+          {installed ? t.downloaded : size ? fmt(t.downloads, { size }) : t.extraDownload}
         </p>
       </div>
       <Switch checked={checked} onCheckedChange={onCheckedChange} aria-label={label} />
@@ -65,6 +69,7 @@ export function StepExtras({
   onAssistant: (on: boolean) => void;
   onArtwork: (on: boolean) => void;
 }) {
+  const t = useText(onboardingText).extras;
   // The catalog's own recommendation, not a hardcoded id — the wizard should
   // not be the second place that has an opinion about which chat model is the
   // default one.
@@ -75,14 +80,13 @@ export function StepExtras({
   return (
     <div className="space-y-4">
       <p className="text-muted-foreground text-sm leading-relaxed">
-        Two things Mirli can do that need one more download each. Both are
-        optional, and both run locally like everything else.
+        {t.intro}
       </p>
 
       <ExtraRow
         icon={SparklesIcon}
-        label="Prompt assistant"
-        hint="Turns “scary sound” into the kind of prompt these models actually respond to, writes lyrics, and answers in the studio chat."
+        label={t.assistant}
+        hint={t.assistantHint}
         size={llmPick ? formatBytes(llmPick.size_bytes) : null}
         installed={Boolean(llmPick?.installed)}
         checked={assistant}
@@ -91,8 +95,8 @@ export function StepExtras({
 
       <ExtraRow
         icon={ImageIcon}
-        label="Artwork"
-        hint="Cover art for the tracks you make and avatars for the voices you save, drawn by a small local image model."
+        label={t.artwork}
+        hint={t.artworkHint}
         size={imagePick ? formatBytes(imagePick.size_bytes) : null}
         installed={Boolean(imagePick && imagePick.size_bytes === 0)}
         checked={artwork}
@@ -100,7 +104,7 @@ export function StepExtras({
       />
 
       <p className="text-muted-foreground text-xs">
-        You can turn either of these on later in Settings.
+        {t.later}
       </p>
     </div>
   );

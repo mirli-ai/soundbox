@@ -2,26 +2,29 @@
 
 ## Before you begin
 
-- Install a separator model from the **Models** page. Without one, **Split and open in Studio…** and the timeline's
-  **Split into stems…** are not shown.
+- Install a separator model from the **Models** page. Without one, the **Open in Studio** dialog links to it, and the
+  timeline's **Split into stems…** is not shown.
 
 ## Split a sound from your library
 
 1. Go to the **Library** page.
 2. On the sound you want to split, click the three-dot icon to open its menu.
-3. Select **Split and open in Studio…**.
+3. Select **Open in Studio…**.
 
-   ![A library sound's menu open from its three-dot icon, with Split and open in Studio highlighted under Split into stems](../site/public/docs/studio/stems-menu.webp)
+   ![A library sound's menu open from its three-dot icon, with Open in Studio highlighted under Split into stems](../site/public/docs/studio/stems-menu.webp)
 
-4. In the **Split into stems** dialog, click each stem you want to keep: **Vocals**, **Drums**, **Bass** or
-   **Other**. A tick marks the stems that are kept.
-5. If you left some stems out, under **The stems you didn’t pick**, click **Scrap them** to drop them, or **Keep as
+4. In the **Open in Studio** dialog, click **Split into stems**.
+5. Click each stem you want to keep: **Vocals**, **Drums**, **Bass** or **Other**. A tick marks the stems that are
+   kept.
+6. If you left some stems out, under **The stems you didn’t pick**, click **Scrap them** to drop them, or **Keep as
    one** to sum them into one extra track.
-6. Click **Split and open**. When the split is done, a new story opens with one lane per stem.
+7. Click **Split and open**. When the split is done, a new story opens with one lane per stem.
 
-![The Split into stems dialog with Vocals and Drums ticked, Bass and Other not, and the Scrap them and Keep as one choices](../site/public/docs/studio/stems.webp)
+![The Open in Studio dialog with Split into stems chosen, Vocals and Drums ticked, Bass and Other not, and the Scrap them and Keep as one choices](../site/public/docs/studio/stems.webp)
 
-If the sound is itself a stem or an edit of another sound, its menu has no **Split and open in Studio…**. Split the
+To get the stems as sounds in your library instead, select **Split into stems…** from the same menu.
+
+If the sound is itself a stem or an edit of another sound, it opens in the Studio whole, without the dialog. Split the
 original instead. A sound that has been split already has **Open stems in Studio** on its own page, which lays out
 the existing stems without separating the sound again, at the volume, mute and solo set there. See
 [Mix the stems](./LIBRARY-EDITING.md#mix-the-stems).

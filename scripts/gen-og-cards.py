@@ -68,7 +68,7 @@ def card(
     title: str,
     line: str,
     command: str | None = None,
-    note: str = "24 tools · Claude Code, Cursor or any MCP client · no API key",
+    note: str = "Claude Code, Cursor or any MCP client · no API key",
 ) -> Image.Image:
     im = Image.new("RGB", (W, H), BACKGROUND)
     draw = ImageDraw.Draw(im)
@@ -133,7 +133,7 @@ def main() -> None:
             "MCP server",
             "Mirli for agents",
             "Sound effects, music and speech,\ngenerated locally for your coding agent.",
-            command="claude mcp add --transport http soundbox http://127.0.0.1:17494/mcp",
+            command="claude mcp add --transport http mirli http://127.0.0.1:17494/mcp",
         ),
         "games.jpg": card(
             "app-library.webp",

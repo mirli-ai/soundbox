@@ -17,6 +17,7 @@ import { persist } from "zustand/middleware";
 
 export interface OutputDevice {
   deviceId: string;
+  /** "" when the browser gives none. */
   label: string;
 }
 
@@ -56,7 +57,7 @@ export const useOutputStore = create<OutputState>()(
         set({
           devices: outs.map((d) => ({
             deviceId: d.deviceId,
-            label: d.label || "Unnamed output",
+            label: d.label,
           })),
           labelsHidden,
         });

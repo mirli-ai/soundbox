@@ -45,6 +45,8 @@ export function registerIdleExit(app: FastifyInstance, opts: IdleExitOptions): v
   app.addHook("onRequest", async (request) => {
     if (isProbe(request)) return;
     last = Date.now();
+    // An open socket never ends its request. `busy` covers it.
+    if (request.raw.headers.upgrade?.toLowerCase() === "websocket") return;
     inFlight.add(request);
   });
   const done = async (request: FastifyRequest): Promise<void> => {

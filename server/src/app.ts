@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import fastifyCors from "@fastify/cors";
 import fastifyRateLimit from "@fastify/rate-limit";
 import fastifyStatic from "@fastify/static";
-import Fastify, { type FastifyInstance } from "fastify";
+import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
 import { ZodError } from "zod";
 
 import { VERSION, type Config } from "./config.js";
@@ -31,9 +31,11 @@ import {
   isAllowedOrigin,
 } from "./routes/helpers.js";
 import { registerJobs } from "./routes/jobs.js";
+import { registerSpeakSocket } from "./routes/speakSocket.js";
 import { registerSpeakStream } from "./routes/speakStream.js";
 import { registerRender } from "./routes/render.js";
 import { elevenLabsNotFound, registerElevenLabs } from "./routes/elevenlabs.js";
+import { registerElevenLabsSocket } from "./routes/elevenlabsSocket.js";
 import { crossSiteRefusal, isOpenAiPath, openAiError, registerOpenAi } from "./routes/openai.js";
 import { registerAgent } from "./routes/agent.js";
 import { registerTrash } from "./routes/trash.js";
@@ -41,9 +43,11 @@ import { startTrashPurge } from "./trash.js";
 import { registerLlm } from "./routes/llm.js";
 import { registerImage } from "./routes/image.js";
 import { registerEndpoints } from "./routes/endpoints.js";
-import { AccessGuard, FAILURE_WINDOW_MS, MAX_FAILURES, isElevenLabsPath, registerAuth } from "./auth.js";
+import { AccessGuard, FAILURE_WINDOW_MS, MAX_FAILURES, isElevenLabsPath, isFor, registerAuth } from "./auth.js";
 import { registerCapabilityGuards } from "./capabilities.js";
 import { registerIdleExit } from "./idle.js";
+import { registerSockets, shouldUpgrade } from "./sockets/server.js";
+import { sessions } from "./sockets/session.js";
 import { mountMcp, toolInfos } from "./mcp/server.js";
 import { hostnameOf, isListedHost } from "./origins.js";
 import { registerMcp, type McpToolsProvider } from "./routes/mcp.js";
@@ -132,6 +136,39 @@ function uiDir(): string | null {
   return null;
 }
 
+const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+/**
+ * CSRF defence: the 403 body for a write that a page on another site could
+ * have sent, or null to go ahead.
+ *
+ * A cross-site form or no-cors fetch can POST to localhost without a preflight
+ * only with no body or a "simple" content type. Mutating /api requests must
+ * therefore carry a non-simple Content-Type (JSON, the raw audio upload types)
+ * or the X-Soundbox header.
+ */
+export function refuseForeignWrite(request: FastifyRequest): object | null {
+  if (!MUTATING.has(request.method)) return null;
+  if (isFor(request, (path) => path.startsWith("/api/"))) {
+    if (request.headers[CSRF_HEADER] !== undefined) return null;
+    const ct = (request.headers["content-type"] ?? "").split(";")[0]!.trim().toLowerCase();
+    if (ct && !SIMPLE_CONTENT_TYPES.has(ct)) return null;
+    return {
+      detail:
+        "Mutating API requests need Content-Type: application/json (or an audio upload type) " +
+        "or an X-Soundbox header",
+    };
+  }
+  // The OpenAI- and ElevenLabs-compatible routes can't use that rule: their clients send no
+  // custom header and upload as multipart. They refuse what a browser marks
+  // as coming from another site instead (see crossSiteRefusal).
+  const openAi = isFor(request, isOpenAiPath);
+  if (!openAi && !isFor(request, isElevenLabsPath)) return null;
+  const refused = crossSiteRefusal(request);
+  if (!refused) return null;
+  return openAi ? openAiError(403, refused, "cross_site_request") : { detail: refused };
+}
+
 export function buildApp(config: Config, options: BuildAppOptions = {}): FastifyInstance {
   const { serveUi = true, mcpTools, allowedHosts = [], apiToken = null } = options;
   const guard = apiToken ? new AccessGuard(apiToken) : null;
@@ -150,6 +187,7 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
     logger: false,
     bodyLimit: MAX_UPLOAD_BYTES,
     forceCloseConnections: true,
+    http: { shouldUpgradeCallback: shouldUpgrade },
   });
   const svc = new MirliService(config);
   svc.start();
@@ -163,12 +201,6 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
   const extraHosts = new Set(
     allowedHosts === "any" ? [] : allowedHosts.map((h) => hostnameOf(h)),
   );
-  // CSRF defence: a cross-site form or no-cors fetch can POST to localhost
-  // without a preflight only with no body or a "simple" content type. Mutating
-  // /api requests must therefore carry a non-simple Content-Type (JSON, the
-  // raw audio upload types) or the X-Soundbox header.
-  const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
-
   // Wrong access tokens are rate limited per address (see auth.ts). Not
   // global: the UI polls job state and keeps event streams open, and a limit
   // on every request would throttle a signed-in user. The guard counts only
@@ -194,28 +226,8 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
       const refused = await guard.check(request, reply);
       if (refused) return refused;
     }
-    if (MUTATING.has(request.method) && request.url.startsWith("/api/")) {
-      if (request.headers[CSRF_HEADER] !== undefined) return;
-      const ct = (request.headers["content-type"] ?? "").split(";")[0]!.trim().toLowerCase();
-      if (!ct || SIMPLE_CONTENT_TYPES.has(ct)) {
-        return reply.code(403).send({
-          detail:
-            "Mutating API requests need Content-Type: application/json (or an audio upload type) " +
-            "or an X-Soundbox header",
-        });
-      }
-    }
-    // The OpenAI- and ElevenLabs-compatible routes can't use that rule: their clients send no
-    // custom header and upload as multipart. They refuse what a browser marks
-    // as coming from another site instead (see crossSiteRefusal).
-    if (MUTATING.has(request.method) && isOpenAiPath(request.url)) {
-      const refused = crossSiteRefusal(request);
-      if (refused) return reply.code(403).send(openAiError(403, refused, "cross_site_request"));
-    }
-    if (MUTATING.has(request.method) && isElevenLabsPath(request.url)) {
-      const refused = crossSiteRefusal(request);
-      if (refused) return reply.code(403).send({ detail: refused });
-    }
+    const refused = refuseForeignWrite(request);
+    if (refused) return reply.code(403).send(refused);
   });
 
   // FastAPI treats a body-less POST to an endpoint with an optional model as
@@ -259,11 +271,14 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
   // After auth: refuse what this server has turned off (see capabilities.ts).
   registerCapabilityGuards(app, () => svc.capabilities);
   // MIRLI_IDLE_EXIT_MINUTES: exit when nobody has used it for that long.
-  registerIdleExit(app, { busy: () => svc.jobs.busy });
+  registerIdleExit(app, { busy: () => svc.jobs.busy || sessions.size > 0 });
+  // Before the routes that are sockets.
+  registerSockets(app);
   registerModels(app, svc);
   registerInstruments(app, svc);
   registerJobs(app, svc);
   registerSpeakStream(app, svc);
+  registerSpeakSocket(app, svc);
   // The rate limiter (registered above) only sees routes added after it has
   // loaded, so /api/render, the route meant to be reached from other
   // machines, goes in its own plugin, which loads after it.
@@ -274,6 +289,7 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
   registerOpenAi(app, svc);
   // The same for clients with an ElevenLabs base URL setting.
   registerElevenLabs(app, svc);
+  registerElevenLabsSocket(app, svc);
   registerSounds(app, svc);
   registerStemMix(app, svc);
   registerSoundExport(app, svc);

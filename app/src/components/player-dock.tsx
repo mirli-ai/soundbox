@@ -15,6 +15,8 @@
 import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
+import { useText } from "@/i18n/app";
+import { shellText } from "@/i18n/en/app/shell";
 
 /** The dock's rendered height in px — `py-3` (24px) either side of a 56px
  *  waveform. Exported so a page with its own bottom-pinned UI (the Generate
@@ -58,10 +60,11 @@ export function PlayerDock({
   position = "fixed",
   ground = false,
 }: PlayerDockProps) {
+  const t = useText(shellText);
   return (
     <div
       role="region"
-      aria-label="Now playing"
+      aria-label={t.player.nowPlaying}
       className={cn(
         "bottom-0 z-40",
         ground
