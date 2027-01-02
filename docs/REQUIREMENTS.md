@@ -35,13 +35,13 @@ and each one stays on disk until you delete the model.
 | Sound effects | MiDashengLM-Gen | 3.4 GB | 3.1 GB |
 | Sound effects | ControlFoley Large | 15.6 GB | 11.7 GB |
 | Music | Stable Audio 3.0 Small Music | 2.4 GB | 1.6 GB |
-| Music | ACE-Step 1.5 Turbo | 3.9 GB | 5.8 GB |
+| Music | ACE-Step 1.5 Turbo | 7.1 GB | 5.8 GB |
 | Music | MiniMax Music 3 | 9.8 GB | 7.9 GB |
 | Music | ACE-Step 1.5 XL Turbo | 13.7 GB | 10.0 GB |
-| Speech | Kokoro 82M | 600 MB | 181 MB |
-| Speech | Chatterbox Turbo | 1.8 GB | 667 MB |
+| Speech | Kokoro 82M | 1.7 GB | 181 MB |
+| Speech | Chatterbox Turbo | 2.1 GB | 667 MB |
 | Speech | Qwen3 TTS 1.7B Base | 3.2 GB | 2.5 GB |
-| Speech | VibeVoice 1.5B | 2.9 GB | 3.0 GB |
+| Speech | VibeVoice 1.5B | 4.8 GB | 3.0 GB |
 | Stem separation | HTDemucs 6-stem | 1000 MB | 41 MB |
 
 The other models in the catalogue need from 400 MB to 35.1 GB of video memory. The **Models** page shows each one's

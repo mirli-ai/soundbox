@@ -75,7 +75,7 @@ const home: Messages["home"] = {
       gpu: {
         question: "GPU は必要ですか?",
         answer:
-          "検証済みのモデルなら数 GB の VRAM で足ります。MiniMax Music 3 は約 10 GB 必要です。専用 GPU がなくても動きますが遅く、GPU なら数秒のクリップが CPU では数分かかります。",
+          "検証済みのモデルなら8 GB の VRAM で足ります。MiniMax Music 3 は約 10 GB 必要です。専用 GPU がなくても動きますが遅く、GPU なら数秒のクリップが CPU では数分かかります。",
       },
       offline: {
         question: "オフラインで使えますか?",

@@ -2,7 +2,7 @@
 title: One model at a time
 description: Mirli keeps one model in VRAM at a time. In one run from the server log, a job took 15.1s with a model load and 1.7s without one.
 date: 2026-08-25
-updated: 2026-11-04
+updated: 2027-01-02
 author: Anthony Saviano
 tags: [models, performance]
 image: /blog/one-model-at-a-time.jpg
@@ -32,7 +32,7 @@ untested row doesn't look the same as a tested one.
 ![The Models page: each row shows a licence badge, sample rate, maximum length, VRAM estimate and installed status, under the line "One model is resident in VRAM at a time. Loading a new one unloads the old."](/blog/models-page.png)
 
 Look at the VRAM column. Stable Audio 3.0 SFX needs 2.4 GB. ACE-Step 1.5 Turbo
-needs 3.9 GB. MiniMax Music 3 needs 9.8 GB. Further down, a MiniMax H3 entry is
+needs 7.1 GB. MiniMax Music 3 needs 9.8 GB. Further down, a MiniMax H3 entry is
 estimated at 35.9 GB, with the same Download button as the rest. On an 8 GB
 card you can run the first two, the third won't fit, and the fourth needs a
 much bigger machine.

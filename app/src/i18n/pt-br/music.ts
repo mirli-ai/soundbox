@@ -81,7 +81,7 @@ const music: Messages["music"] = {
       hardware: {
         question: "De que hardware eu preciso?",
         answer:
-          "O Stable Audio 3.0 Small Music precisa de cerca de 2,4 GB de memória de vídeo e o ACE-Step 1.5 Turbo, de cerca de 3,9 GB. Os modelos XL precisam de cerca de 14 GB. Todos os modelos também rodam no processador, só que mais devagar.",
+          "O Stable Audio 3.0 Small Music precisa de cerca de 2,4 GB de memória de vídeo e o ACE-Step 1.5 Turbo, de cerca de 7,1 GB. Os modelos XL precisam de cerca de 14 GB. Todos os modelos também rodam no processador, só que mais devagar.",
       },
     },
   },
