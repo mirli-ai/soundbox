@@ -282,6 +282,7 @@ export class ImageService {
       spec,
       this.settings.effectiveHfToken(),
       progress,
+      this.settings.effectiveHubEndpoint(),
     );
   }
 

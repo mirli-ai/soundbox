@@ -64,6 +64,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: node --test .github/scripts/scam-guard.test.mjs
+      - run: node --test packaging/generate.test.mjs
 
   docker-slim:
     name: Docker (Dockerfile.slim)

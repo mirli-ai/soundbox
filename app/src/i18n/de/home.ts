@@ -12,6 +12,8 @@ const home: Messages["home"] = {
     lede: "Offene Modelle direkt im Browser nutzen. Ohne Konto oder Guthaben.",
     tryWeb: "Im Browser testen",
     desktop: "Desktop-App laden",
+    stars: { one: "{count} GitHub-Stern", other: "{count} GitHub-Sterne" },
+    platforms: "Windows, macOS, Linux",
   },
   makes: {
     /** Screen-reader heading for the section; the visible text is `line`. */

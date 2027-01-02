@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.28.0.schema.json
+
+PackageIdentifier: Mirli.Mirli
+PackageVersion: 0.11.1
+PackageLocale: en-US
+Publisher: Mirli
+PublisherUrl: https://mirli.app/
+PublisherSupportUrl: https://github.com/mirli-ai/soundbox/issues
+PackageName: Mirli
+PackageUrl: https://mirli.app/download/
+License: MIT
+LicenseUrl: https://github.com/mirli-ai/soundbox/blob/v0.11.1/LICENSE
+Copyright: Copyright (c) 2026 Mirli contributors
+ShortDescription: Generate sound effects, music and speech on your own computer from open-weight models.
+Description: |-
+  Mirli generates sound effects, music and speech locally from open-weight models. It includes a studio for arranging sounds, an HTTP API, and an MCP server so coding agents can generate audio.
+  Models are downloaded from inside the app. An NVIDIA graphics card is the fastest option; every model also runs on the processor.
+Moniker: mirli
+Tags:
+- ai
+- audio
+- mcp
+- music
+- open-source
+- sound-effects
+- speech
+- text-to-speech
+- tts
+- voice
+ReleaseNotesUrl: https://github.com/mirli-ai/soundbox/releases/tag/v0.11.1
+InstallationNotes: The Start menu and Installed apps list Mirli under its original name, Soundbox.
+Documentations:
+- DocumentLabel: Documentation
+  DocumentUrl: https://mirli.app/docs/
+ManifestType: defaultLocale
+ManifestVersion: 1.28.0

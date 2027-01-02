@@ -20,6 +20,13 @@ const tracks: Messages["tracks"] = {
     backNamed: "{title} zurückscrollen",
     forwardNamed: "{title} weiterscrollen",
   },
+  voices: {
+    search: "Stimmen suchen",
+    filters: "Filter",
+    count: "{shown} von {total} Stimmen",
+    none: "Keine passenden Stimmen",
+    clear: "Filter löschen",
+  },
   samples: {
     placeholder: "Platzhalter",
     placeholderLog: "platzhalter",

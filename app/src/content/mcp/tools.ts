@@ -279,6 +279,24 @@ export const MCP_TOOLS: McpToolDoc[] = [
     ],
   },
   {
+    name: "mirli.design_voice",
+    title: "Design a voice from a description",
+    blurb:
+      "Makes a few takes of one line in a voice that fits the description, then saves the one you pick as a voice any line can be cast to. Unsaved takes are deleted after an hour.",
+    group: "voices",
+    slow: true,
+    args: [
+      { name: "description", type: "string", note: "The voice in words: age, gender, pitch, pace, tone. Makes takes." },
+      { name: "text", type: "string", note: "What the takes say. Omit for the model's own sample line." },
+      { name: "model", type: "string", note: "A model with voice_design in list_models. Omit for a ready one." },
+      { name: "count", type: "integer", note: "1–5 takes, default 3." },
+      { name: "seed", type: "integer", note: "The first take's seed; the others count up." },
+      { name: "take_id", type: "string", note: "Saves this take from an earlier call. Needs name." },
+      { name: "name", type: "string", note: "The saved voice's name." },
+      { name: "model_id", type: "string", note: "With take_id: the model the voice speaks through." },
+    ],
+  },
+  {
     name: "mirli.speak",
     title: "Speak a line or a dialogue",
     blurb:

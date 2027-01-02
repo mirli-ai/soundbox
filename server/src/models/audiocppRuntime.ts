@@ -626,6 +626,7 @@ export class AudioCppRuntime {
       /** "offline" (audio.cpp's default) or "streaming"; one entry is one mode. */
       mode?: string;
       loadOptions?: Record<string, string>;
+      sessionOptions?: Record<string, string>;
     },
     modelsRoot: string,
     backend: string | null,
@@ -634,7 +635,7 @@ export class AudioCppRuntime {
     if (server === null) return false;
     await this.send<{ loaded?: boolean }>(server, "/v1/models/load", {
       method: "POST",
-      body: { ...req, load_options: req.loadOptions },
+      body: { ...req, load_options: req.loadOptions, session_options: req.sessionOptions },
       timeoutMs: LOAD_TIMEOUT_MS,
     });
     // Recorded against the process that answered, not whichever is current

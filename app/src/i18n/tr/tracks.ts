@@ -20,6 +20,13 @@ const tracks: Messages["tracks"] = {
     backNamed: "{title} rafını geri kaydır",
     forwardNamed: "{title} rafını ileri kaydır",
   },
+  voices: {
+    search: "Seslerde ara",
+    filters: "Filtreler",
+    count: "{total} sesten {shown} tanesi",
+    none: "Eşleşen ses yok",
+    clear: "Filtreleri temizle",
+  },
   samples: {
     placeholder: "Yer tutucu",
     placeholderLog: "yer tutucu",

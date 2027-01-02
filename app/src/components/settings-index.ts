@@ -166,6 +166,13 @@ export const SETTINGS: SettingMeta[] = [
     description: "Needed for gated repositories. Write-only: never shown again once saved.",
     keywords: ["huggingface", "hf", "access token", "credentials", "account", "gated"],
   },
+  {
+    id: "hf-endpoint",
+    group: "models",
+    label: "Download mirror",
+    description: "For networks that block huggingface.co. Empty uses Hugging Face.",
+    keywords: ["huggingface", "hf", "mirror", "endpoint", "china", "proxy", "blocked", "HF_ENDPOINT"],
+  },
   // Prompt assistant & artwork
   {
     id: "llm-mode",
@@ -290,6 +297,8 @@ const NEEDS: Record<string, CapabilityKey> = {
 
 /** Rows that depend on the setup rather than on a single capability. */
 const WHEN: Record<string, (can: Capabilities) => boolean> = {
+  // A URL the server fetches model files from, so it needs both.
+  "hf-endpoint": (can) => can.downloads && can.custom_endpoints,
   "setup-simple": (can) => !can.setup_locked,
   "setup-include-local": (can) => can.setup === "simple" && !can.setup_locked,
 };

@@ -57,6 +57,7 @@ import type {
   TrainerStatus,
   TrainingFolderResult,
   Voice,
+  VoiceDesignTake,
   VoiceAttributes,
   SettingsPatch,
   SkillInstallRequest,
@@ -702,6 +703,80 @@ const models: Model[] = [
     ],
   },
   {
+    id: "audiocpp-voxcpm2",
+    family: "voxcpm2",
+    name: "VoxCPM2 (audio.cpp)",
+    vendor: "OpenBMB",
+    description: "Clones from a clip, and designs a voice from a written description.",
+    license: {
+      name: "Apache-2.0",
+      commercial: "yes",
+      url: "https://huggingface.co/openbmb/VoxCPM2",
+      note: null,
+    },
+    hf_repo: "audio-cpp/audio.cpp-gguf",
+    gated: false,
+    task: "tts",
+    voice_ids: [],
+    voice_design: {
+      sample_text:
+        "It rained all morning, so we stayed in and told stories. Do you remember the one about the lighthouse? There was a lamp, a boat, and a very patient dog.",
+    },
+    category: "voice",
+    max_duration_s: 0,
+    sample_rate: 24000,
+    channels: 1,
+    supports: {
+      negative_prompt: false, seed: true, steps: true, cfg: true, lyrics: false,
+      text: true, voice_reference: true, extend: false, cover: false, repaint: false,
+    },
+    defaults: { duration_s: 0 },
+    vram_estimate_mb: 5000,
+    extras: ["audio-cpp"],
+    status: "installed",
+    installed_deps: true,
+    auto_installable: false,
+    error: null,
+    params: [],
+  },
+  {
+    id: "audiocpp-qwen3-tts-1-7b-voicedesign",
+    family: "qwen3_tts",
+    name: "Qwen3 TTS 1.7B VoiceDesign (audio.cpp)",
+    vendor: "Alibaba",
+    description: "Designs a voice from a written description. Cannot read from a clip.",
+    license: {
+      name: "Apache-2.0",
+      commercial: "yes",
+      url: "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      note: null,
+    },
+    hf_repo: "audio-cpp/audio.cpp-gguf",
+    gated: false,
+    task: "tts",
+    voice_ids: [],
+    voice_design: {
+      sample_text:
+        "It rained all morning, so we stayed in and told stories. Do you remember the one about the lighthouse? There was a lamp, a boat, and a very patient dog.",
+    },
+    category: "voice",
+    max_duration_s: 0,
+    sample_rate: 24000,
+    channels: 1,
+    supports: {
+      negative_prompt: false, seed: true, steps: true, cfg: true, lyrics: false,
+      text: true, voice_reference: false, extend: false, cover: false, repaint: false,
+    },
+    defaults: { duration_s: 0 },
+    vram_estimate_mb: 5000,
+    extras: ["audio-cpp"],
+    status: "installed",
+    installed_deps: true,
+    auto_installable: false,
+    error: null,
+    params: [],
+  },
+  {
     id: "audiocpp-qwen3-asr-0-6b",
     family: "qwen3_asr",
     name: "Qwen3-ASR 0.6B transcription (audio.cpp)",
@@ -1086,6 +1161,9 @@ export function addToMockTrash(
  * a cold start — one builtin (PocketTTS ships real voice names) and one clone,
  * which are the two kinds the studio has to render differently.
  */
+/** Takes of described voices nobody has saved. */
+const designTakes = new Map<string, VoiceDesignTake>();
+
 const voices: Voice[] = [
   {
     id: "voice-mock-narrator",
@@ -1296,6 +1374,7 @@ function mockListing(path: string): DirectoryListing {
 let settings: Settings = {
   data_dir: "C:\\Users\\you\\.soundbox",
   hf_token_set: false,
+  hf_endpoint: "",
   output_format: "wav",
   normalize_lufs: -16,
   trim_silence: true,
@@ -4016,6 +4095,52 @@ export const mockApi: MirliApi = {
     }
     voices.unshift(voice);
     return { ...voice };
+  },
+
+  async designVoice(req): Promise<JobRef> {
+    await wait(80);
+    const design = models.find((m) => m.id === req.model)?.voice_design;
+    const made: VoiceDesignTake[] = [];
+    for (let i = 0; i < (req.count ?? 3); i++) {
+      const seed = Math.floor(Math.random() * 1e6);
+      const duration = 7 + Math.random() * 2;
+      const id = nextId("take");
+      const file = await renderBlobUrl(duration, synthPeaks(seed, "tonal"), "tonal", seed);
+      made.push({ id, file, model: req.model, description: req.description,
+        text: req.text || design?.sample_text || "", seed, duration_s: duration });
+    }
+    return startMockJob("design", () => {
+      for (const t of made) designTakes.set(t.id, t);
+      return { sounds: [], takes: made };
+    }, req);
+  },
+
+  async saveDesignTake(takeId, name, modelId): Promise<Voice> {
+    await wait(80);
+    const take = designTakes.get(takeId);
+    if (!take) throw new ApiError("Take not found", 404);
+    designTakes.delete(takeId);
+    const created = new Date().toISOString();
+    const voice: Voice = {
+      id: nextId("voice"),
+      name,
+      kind: "clone",
+      created_at: created,
+      reference_file: take.file,
+      voice_id: null,
+      model_id: modelId ?? take.model,
+      notes: take.description,
+      tags: [],
+      attributes: { ...NO_ATTRIBUTES },
+      samples: [{ id: nextId("sample"), file: take.file, duration_s: take.duration_s,
+        created_at: created, reference_text: take.text }],
+    };
+    voices.unshift(voice);
+    return withVoiceCounts(voice);
+  },
+
+  async deleteDesignTake(takeId): Promise<void> {
+    designTakes.delete(takeId);
   },
 
   async uploadSound(name): Promise<Sound> {

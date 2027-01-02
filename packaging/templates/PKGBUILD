@@ -1,0 +1,53 @@
+# Maintainer: Mirli <hello at mirli dot app>
+
+pkgname=mirli-bin
+pkgver={{version}}
+pkgrel=1
+pkgdesc='Generate sound effects, music and speech locally from open-weight models'
+arch=('x86_64')
+url='https://mirli.app/'
+license=('MIT')
+# gst-plugins-good: WebKitGTK plays every sound through its autodetect,
+# pulseaudio and wavparse plugins. libgcc, libstdc++: the bundled Node.
+depends=('glibc' 'gst-plugins-good' 'gtk3' 'libgcc' 'libstdc++' 'webkit2gtk-4.1')
+provides=('mirli')
+conflicts=('mirli')
+# The bundled Node and its native module are shipped as built upstream.
+options=('!strip' '!debug')
+source=("$pkgname-$pkgver.deb::https://github.com/mirli-ai/soundbox/releases/download/v$pkgver/Mirli_${pkgver}_amd64.deb")
+sha256sums=('{{deb.sha256}}')
+
+prepare() {
+  mkdir -p deb
+  bsdtar -xf data.tar.gz -C deb
+}
+
+package() {
+  # The .deb puts its own Node at /usr/bin/node, which belongs to nodejs here.
+  # The app looks for Node beside itself and for its files in ../lib, so bin
+  # and lib move to /opt together.
+  install -d "$pkgdir/opt/mirli" "$pkgdir/usr/share"
+  cp -a deb/usr/bin deb/usr/lib "$pkgdir/opt/mirli/"
+  cp -a deb/usr/share/icons "$pkgdir/usr/share/"
+
+  # pacman owns these files, so the app's own updater stays off.
+  install -Dm755 /dev/stdin "$pkgdir/usr/bin/mirli" <<'END'
+#!/bin/sh
+export MIRLI_UPDATE_CHECK="${MIRLI_UPDATE_CHECK:-0}"
+exec /opt/mirli/bin/soundbox-desktop "$@"
+END
+
+  install -Dm644 /dev/stdin "$pkgdir/usr/share/applications/mirli.desktop" <<'END'
+[Desktop Entry]
+Type=Application
+Name=Mirli
+Comment=Generate sound effects, music and speech on your own machine
+Exec=mirli
+Icon=soundbox-desktop
+StartupWMClass=soundbox-desktop
+Categories=AudioVideo;Audio;
+Terminal=false
+END
+
+  install -Dm644 deb/usr/lib/Soundbox/app/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

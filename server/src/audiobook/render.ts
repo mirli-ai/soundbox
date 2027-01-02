@@ -408,6 +408,8 @@ export class RenderService {
     this.driving.add(runId);
     void this.loop(runId)
       .catch((e: unknown) => {
+        // The server closed mid-run. It stays "running", so the next start resumes it.
+        if (!this.svc.db.sqlite.open) return;
         this.stores.renders.update(runId, { status: "failed", error: e instanceof Error ? e.message : String(e) });
         this.publish(runId);
       })

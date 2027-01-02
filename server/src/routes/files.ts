@@ -113,7 +113,8 @@ export function parseRange(header: string | undefined, size: number): { start: n
   return { start, end };
 }
 
-function send(
+/** Send a file, honouring a `Range` header. */
+export function send(
   reply: import("fastify").FastifyReply,
   path: string,
   contentType: string,

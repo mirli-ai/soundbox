@@ -2,17 +2,28 @@
  * `/voices/languages`: every Kokoro voice that works in Mirli, by language,
  * each reading its language's one sentence, then the other models that speak
  * more languages.
+ *
+ * The search and filters live in the query string (`?q=heart&gender=female`),
+ * so a filtered list can be linked. Only the full list is prerendered.
  */
 
-import { Link } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { VoiceFilterMenus } from "@/components/voice-filters";
 import { CopyButton } from "@/components/docs-primitives";
 import { MarketingLink } from "@/components/marketing-link";
 import { SeoHead, breadcrumbJsonLd } from "@/components/seo-head";
 import { SiteTrackList, SiteTrackRow, useSiteAudio } from "@/components/site/site-tracks";
 import { KOKORO_CLIPS, KOKORO_LANGUAGES, kokoroClipSlug, kokoroGender } from "@/content/voices/kokoro";
 import type { KokoroLanguage } from "@/content/voices/kokoro";
+import { KOKORO_FILTER_KEYS, searchKokoro } from "@/content/voices/kokoro-search";
+import { useMessages } from "@/i18n/context";
+import { fmt } from "@/i18n/format";
+import { SearchIcon } from "@/lib/icons";
+import type { AttributeFilter } from "@/lib/voice-attributes";
 import { formatDuration } from "@/lib/format";
 import { TryPrompt } from "@/components/site/try-prompt";
 import { GENERATOR_HREF } from "@/lib/marketing-links";
@@ -110,10 +121,76 @@ function LanguageSection({
   );
 }
 
+type VoiceQuery = { q?: string } & AttributeFilter;
+const QUERY_KEYS = ["q", ...KOKORO_FILTER_KEYS] as const;
+
+/**
+ * The search box and filters. They follow the query string and are copied back
+ * to it a moment after the last change: the router is too slow to hold
+ * the box's text itself, and drops letters typed quickly.
+ */
+function useVoiceQuery() {
+  const [params, setParams] = useSearchParams();
+  const [values, setValues] = useState<VoiceQuery>({});
+  // The prerendered page has the full list, so the first render has to as well.
+  const [ready, setReady] = useState(false);
+  // The query string as this page last read or wrote it.
+  const synced = useRef<string | null>(null);
+  useEffect(() => {
+    if (params.toString() === synced.current) return;
+    synced.current = params.toString();
+    const start: VoiceQuery = {};
+    for (const key of QUERY_KEYS) {
+      const value = params.get(key);
+      if (value) start[key] = key === "q" ? value : value.toLowerCase();
+    }
+    setValues(start);
+    setReady(true);
+  }, [params]);
+
+  useEffect(() => {
+    if (!ready) return;
+    const next = new URLSearchParams(params);
+    for (const key of QUERY_KEYS) {
+      if (values[key]) next.set(key, values[key]);
+      else next.delete(key);
+    }
+    if (next.toString() === params.toString()) return;
+    const timer = setTimeout(() => {
+      synced.current = next.toString();
+      setParams(next, { replace: true, preventScrollReset: true });
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [ready, values, params, setParams]);
+
+  const { q: query = "", ...filter } = values;
+  return {
+    query,
+    filter,
+    change: (next: VoiceQuery) => setValues((v) => ({ ...v, ...next })),
+    clear: () => setValues({}),
+  };
+}
+
 export function VoicesLanguagesPage() {
+  const t = useMessages().tracks.voices;
   const manifest = useVoiceManifest();
-  const queue = clipQueue(KOKORO_CLIPS, manifest);
+  const { query, filter, change, clear } = useVoiceQuery();
+  const { found, ids } = searchKokoro(query, filter);
+  const languages = KOKORO_LANGUAGES.map((l) => ({ ...l, voices: l.voices.filter((v) => ids.has(v.id)) })).filter(
+    (l) => l.voices.length > 0,
+  );
+
+  // Previous and next walk the rows on the page. A voice that is playing stays
+  // in the queue when a filter hides its row, so typing doesn't stop it.
+  const [heldId, setHeldId] = useState<string>();
+  const queue = clipQueue(
+    KOKORO_CLIPS.filter((c) => ids.has(c.title) || clipId(c.slug) === heldId),
+    manifest,
+  );
   const player = useSiteAudio(queue);
+  const currentId = player.current?.id;
+  useEffect(() => setHeldId(currentId), [currentId]);
 
   return (
     <VoicesFrame player={player} queue={queue}>
@@ -144,18 +221,51 @@ export function VoicesLanguagesPage() {
             <MarketingLink href={GENERATOR_HREF}>Download Mirli</MarketingLink>
           </Button>
         </div>
-        <ul className="mt-6 flex flex-wrap gap-x-4 gap-y-2 text-sm">
-          {KOKORO_LANGUAGES.map((l) => (
-            <li key={l.slug}>
-              <a href={`#${l.slug}`} className="text-muted-foreground hover:text-foreground underline-offset-4 hover:underline">
-                {l.name} <span className="readout tabular-nums">{l.voices.length}</span>
-              </a>
-            </li>
-          ))}
-        </ul>
       </header>
 
-      {KOKORO_LANGUAGES.map((language) => (
+      <div role="search" className="mt-10">
+        <div className="relative max-w-2xl">
+          <SearchIcon
+            className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
+            aria-hidden="true"
+          />
+          <Input
+            type="search"
+            value={query}
+            onChange={(e) => change({ q: e.target.value })}
+            placeholder={t.search}
+            aria-label={t.search}
+            className="h-11 pl-9"
+          />
+        </div>
+        <div role="group" aria-label={t.filters} className="mt-3 flex flex-wrap items-center gap-2">
+          <VoiceFilterMenus voices={found} filter={filter} onChange={change} />
+        </div>
+        <p className="readout text-muted-foreground mt-3" aria-live="polite">
+          {fmt(t.count, { shown: ids.size, total: COUNT })}
+        </p>
+      </div>
+
+      <ul className="mt-6 flex flex-wrap gap-x-4 gap-y-2 text-sm">
+        {languages.map((l) => (
+          <li key={l.slug}>
+            <a href={`#${l.slug}`} className="text-muted-foreground hover:text-foreground underline-offset-4 hover:underline">
+              {l.name} <span className="readout tabular-nums">{l.voices.length}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+
+      {languages.length === 0 && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3 pt-10">
+          <p className="text-muted-foreground">{t.none}</p>
+          <Button variant="outline" onClick={clear}>
+            {t.clear}
+          </Button>
+        </div>
+      )}
+
+      {languages.map((language) => (
         <LanguageSection key={language.slug} language={language} manifest={manifest} />
       ))}
 

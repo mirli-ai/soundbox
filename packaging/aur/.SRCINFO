@@ -1,0 +1,21 @@
+pkgbase = mirli-bin
+	pkgdesc = Generate sound effects, music and speech locally from open-weight models
+	pkgver = 0.11.1
+	pkgrel = 1
+	url = https://mirli.app/
+	arch = x86_64
+	license = MIT
+	depends = glibc
+	depends = gst-plugins-good
+	depends = gtk3
+	depends = libgcc
+	depends = libstdc++
+	depends = webkit2gtk-4.1
+	provides = mirli
+	conflicts = mirli
+	options = !strip
+	options = !debug
+	source = mirli-bin-0.11.1.deb::https://github.com/mirli-ai/soundbox/releases/download/v0.11.1/Mirli_0.11.1_amd64.deb
+	sha256sums = 7e0cf8e6247042daf18444a3b11d737c7f5e94b44c61985c8654f524e9af8f7e
+
+pkgname = mirli-bin

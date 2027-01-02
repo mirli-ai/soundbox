@@ -191,6 +191,8 @@ curl -X POST http://127.0.0.1:17494/api/generate \
 
 OpenAI のベース URL を設定できるものなら、Mirli を音声に使えます。`/v1/audio/speech` と `/v1/audio/transcriptions` 用に `http://127.0.0.1:17494/v1` を指定してください。[OpenAI 互換のルート](../../docs/API-OPENAI.md)をご覧ください。
 
+ElevenLabs 向けに書かれたアプリは、ベース URL に `http://127.0.0.1:17494/elevenlabs` を指定すれば使えます。[ElevenLabs 互換のルート](../../docs/API-ELEVENLABS.md)をご覧ください。
+
 </details>
 
 ## ドキュメント

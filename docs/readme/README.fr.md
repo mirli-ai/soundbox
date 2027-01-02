@@ -260,6 +260,10 @@ voix : pointez-le vers `http://127.0.0.1:17494/v1` pour `/v1/audio/speech` et
 `/v1/audio/transcriptions`. Voir
 [Routes compatibles OpenAI](../../docs/API-OPENAI.md).
 
+Une application écrite pour ElevenLabs peut utiliser
+`http://127.0.0.1:17494/elevenlabs` comme URL de base. Voir
+[Routes compatibles ElevenLabs](../../docs/API-ELEVENLABS.md).
+
 </details>
 
 ## Documentation
