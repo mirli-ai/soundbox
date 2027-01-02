@@ -2125,6 +2125,7 @@ export function StudioEditor({
         <GenerateComposer
           panel
           embedded
+          kind="sfx"
           settings={musicSession.settings}
           onChange={musicSession.patch}
           models={promptKind.models}

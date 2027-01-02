@@ -64,6 +64,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 import { ModelStatusPill } from "@/components/model-status";
+import { focusPrompt } from "@/lib/focus-prompt";
 import { LicenseChip } from "@/components/license-badge";
 import { SpeechTagMenu, UnsupportedTags } from "@/components/speech-tag-menu";
 import { unsupportedTags } from "@/lib/speech-tags";
@@ -173,6 +174,8 @@ interface ComposerProps {
    * the Generate page use.
    */
   panel?: boolean;
+  /** The kind of sound the page makes: what the box asks for with no model. */
+  kind?: Model["category"];
   /** Part of a page with its own keys, such as the studio: it doesn't take the
    *  focus, and Ctrl+Enter isn't offered. */
   embedded?: boolean;
@@ -222,6 +225,7 @@ interface ComposerProps {
 
 export function GenerateComposer({
   panel = false,
+  kind,
   embedded = false,
   submitLabel,
   settings,
@@ -253,7 +257,7 @@ export function GenerateComposer({
   const [variationsOpen, setVariationsOpen] = useState(false);
 
   /** A read, not a generation. Drives the wording and which pills exist. */
-  const isTts = model?.task === "tts";
+  const isTts = model ? model.task === "tts" : kind === "voice";
   const promptRef = useRef<HTMLTextAreaElement>(null);
   const isSynth = model?.id === "mirli-synth-fx";
   const stableAudio = isSynth ? models?.find(m => m.id === "webgpu-stable-audio-open-small") : undefined;
@@ -345,7 +349,7 @@ export function GenerateComposer({
    *  otherwise nothing — the sentence above already says where to go. */
   const handleSubmit = () => {
     if (blocker) {
-      if (blocker.focusPrompt) document.getElementById("prompt")?.focus();
+      if (blocker.focusPrompt) focusPrompt();
       return;
     }
     onSubmit();
@@ -481,7 +485,9 @@ export function GenerateComposer({
               ? t.scriptPlaceholder
               : isSynth
                 ? t.synthPlaceholder
-                : t.promptPlaceholder
+                : (model?.category ?? kind) === "music"
+                  ? t.musicPlaceholder
+                  : t.promptPlaceholder
           }
           rows={2}
           autoFocus={!embedded}
@@ -621,7 +627,7 @@ export function GenerateComposer({
         )}
         </div>
 
-        {isTts && !model?.browser_bytes && (
+        {isTts && model && !model.browser_bytes && (
           <SpeechTagMenu
             area={promptRef}
             value={settings.prompt}

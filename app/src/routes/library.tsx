@@ -39,6 +39,7 @@ import {
   type KindFilter,
 } from "@/components/library-shelves";
 import { useGenerateSession } from "@/hooks/use-generate-session";
+import { focusPrompt } from "@/lib/focus-prompt";
 import type { BatchState } from "@/routes/batch";
 import { prefillFromSound, usePrefillStore } from "@/lib/generate-store";
 import { usePlayerStore } from "@/lib/player-store";
@@ -214,7 +215,7 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
     writingLyrics,
     lyricsError,
     startEdit,
-  } = useGenerateSession();
+  } = useGenerateSession({ kind: category });
 
   // The renders still in flight, as rows at the top of the list they are
   // about to join — the same pattern the Music studio uses, for the same
@@ -451,7 +452,19 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
           {error instanceof Error ? error.message : shared.unknownError}
         </EmptyState>
       ) : !items.length && !pending.length && !failed.length ? (
-        <EmptyState>
+        <EmptyState
+          action={
+            filtered || browser ? undefined : category ? (
+              <Button variant="outline" size="sm" onClick={focusPrompt}>
+                {t.emptyStart[category]}
+              </Button>
+            ) : (
+              <Button asChild variant="outline" size="sm">
+                <Link to={listCategory ? `/library/${listCategory === "voice" ? "speech" : listCategory}` : "/create"}>{t.create}</Link>
+              </Button>
+            )
+          }
+        >
           {filtered ? (
             <p className="text-sm">
               {rich(t.noMatches, {
@@ -469,11 +482,9 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
           ) : (
             <>
               <p className="text-foreground text-sm font-medium">{t.empty}</p>
-              <p className="max-w-xs text-sm">
-                {browser ? t.emptyBrowser : category
-                  ? t.emptyKind[category]
-                  : t.emptyAll}
-              </p>
+              {(browser || category) && (
+                <p className="max-w-xs text-sm">{browser ? t.emptyBrowser : t.emptyExample[category!]}</p>
+              )}
             </>
           )}
         </EmptyState>
@@ -618,6 +629,7 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
               a long line to read and a long way to the Generate button. */}
           <div className="mx-auto w-full max-w-3xl">
           {browser && !sessionModelsLoading && !composerModels?.length ? <BrowserModelUnavailable /> : <GenerateComposer
+            kind={category}
             settings={settings}
             onChange={patch}
             models={composerModels}
