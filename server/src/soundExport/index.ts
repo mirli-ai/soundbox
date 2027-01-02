@@ -11,10 +11,9 @@ import { join } from "node:path";
 import { setImmediate as nextTick } from "node:timers/promises";
 
 import { ModelError } from "../errors.js";
-import type { Sound } from "../schemas.js";
 import type { MirliService } from "../service.js";
 import { type Engine, type SetPlayback, checkEngine, engineFile, engineNotes } from "./engines.js";
-import { formatProblem, formatProblems, writeSound } from "./encode.js";
+import { type WrittenSound, formatProblem, formatProblems, writeSound } from "./encode.js";
 import type { ExportPreset, PresetSettings } from "./presets.js";
 import { PresetStore } from "./presets.js";
 
@@ -23,7 +22,8 @@ export const MAX_EXPORT_SOUNDS = 500;
 
 export interface ManifestSound {
   file: string;
-  id: string;
+  /** Null for a file that isn't in the library. */
+  id: string | null;
   name: string;
   tags: string[];
   /** Length of the audio written, before any padding a lossy codec adds. */
@@ -124,23 +124,32 @@ function safeStem(stem: string): string {
   return RESERVED.test(clean.split(".")[0]!.trimEnd()) ? `_${clean}` : clean;
 }
 
+type Named = { id: string | null; name: string };
+
 /** One file name per sound, in order, no two alike on a disk that ignores case. */
-export function fileNames(sounds: Pick<Sound, "id" | "name">[], preset: PresetSettings): string[] {
-  const width = Math.max(2, String(sounds.length).length);
+export function fileNames(sounds: Named[], preset: PresetSettings): string[] {
+  return sounds.map(fileNamer(preset, sounds.length));
+}
+
+/** The same for about `total` sounds, as they come. */
+function fileNamer(preset: PresetSettings, total: number): (sound: Named) => string {
+  const width = Math.max(2, String(total).length);
   const joiner = preset.name_case === "kebab" ? "-" : "_";
   const taken = new Set<string>([MANIFEST_NAME]);
-  return sounds.map((sound, i) => {
+  let index = 0;
+  return (sound) => {
+    const name = applyCase(sound.name, preset.name_case) || "sound";
     const values: Record<string, string> = {
-      name: applyCase(sound.name, preset.name_case) || "sound",
-      index: String(i + 1).padStart(width, "0"),
-      id: sound.id,
+      name,
+      index: String(++index).padStart(width, "0"),
+      id: sound.id ?? name,
     };
     const stem = safeStem(preset.naming.replace(/\{(\w+)\}/g, (_, token: string) => values[token] ?? ""));
     let file = `${stem}.${preset.format}`;
     for (let n = 2; taken.has(file.toLowerCase()); n++) file = `${stem}${joiner}${n}.${preset.format}`;
     taken.add(file.toLowerCase());
     return file;
-  });
+  };
 }
 
 /* ---------------------------------------------------------------- export */
@@ -169,58 +178,67 @@ function makeFolder(svc: MirliService, label: string, now: Date): { id: string; 
   }
 }
 
-export async function exportSounds(
-  svc: MirliService,
-  soundIds: string[],
-  preset: PresetSettings & { name?: string },
-  onProgress: (done: number, total: number) => void = () => {},
-  asSet?: ExportedSet,
-): Promise<SoundExport> {
-  // Everything that can be refused is refused before a folder exists.
-  const problem = await formatProblem(preset.format);
-  if (problem) throw new ModelError(problem);
-  const sources = [...new Set(soundIds)].map((id) => {
-    const sound = svc.db.getVisibleSound(id);
-    const path = sound && svc.absolutePath(id);
-    if (!sound || !path) throw new ModelError(`No sound with id ${id}`);
-    return { sound, path };
-  });
-  if (asSet?.engine) checkEngine(asSet.engine, preset.format, sources.length);
+/** An export being written. It counts as one once `finish` has written the
+ *  manifest. */
+export class ExportFolder {
+  readonly id: string;
+  readonly folder: string;
+  private readonly sounds: ManifestSound[] = [];
+  private readonly now = new Date();
+  private readonly nameOf: (sound: Named) => string;
 
-  const now = new Date();
-  const names = fileNames(sources.map((s) => s.sound), preset);
-  const { id, folder } = makeFolder(svc, preset.name ?? "custom", now);
-  try {
-    const sounds: ManifestSound[] = [];
-    for (const [i, { sound, path }] of sources.entries()) {
-      // Decoding and resampling are synchronous; let other requests in between.
-      await nextTick();
-      const file = names[i]!;
-      const written = await writeSound(path, join(folder, file), preset, svc.config.paths.cache);
-      sounds.push({
-        file,
-        id: sound.id,
-        name: sound.name,
-        tags: sound.tags,
-        duration_s: Math.round((written.frames / preset.sample_rate) * 1e6) / 1e6,
-        frames: written.frames,
-        sample_rate: preset.sample_rate,
-        bit_depth: preset.format === "wav" ? preset.bit_depth : null,
-        channels: written.channels,
-        size_bytes: written.size_bytes,
-      });
-      onProgress(i + 1, sources.length);
+  constructor(
+    svc: MirliService,
+    private readonly preset: PresetSettings & { name?: string },
+    total: number,
+  ) {
+    this.nameOf = fileNamer(preset, total);
+    ({ id: this.id, folder: this.folder } = makeFolder(svc, preset.name ?? "custom", this.now));
+  }
+
+  get empty(): boolean {
+    return this.sounds.length === 0;
+  }
+
+  /** `write` makes the file, at the path it is given. Returns its name. */
+  async add(sound: Named & { tags: string[] }, write: (path: string) => Promise<WrittenSound>): Promise<string> {
+    const { preset } = this;
+    const file = this.nameOf(sound);
+    const path = join(this.folder, file);
+    let written: WrittenSound;
+    try {
+      written = await write(path);
+    } catch (exc) {
+      rmSync(path, { force: true });
+      throw exc;
     }
+    this.sounds.push({
+      file,
+      id: sound.id,
+      name: sound.name,
+      tags: sound.tags,
+      duration_s: Math.round((written.frames / preset.sample_rate) * 1e6) / 1e6,
+      frames: written.frames,
+      sample_rate: preset.sample_rate,
+      bit_depth: preset.format === "wav" ? preset.bit_depth : null,
+      channels: written.channels,
+      size_bytes: written.size_bytes,
+    });
+    return file;
+  }
+
+  finish(asSet?: ExportedSet): SoundExport {
+    const { preset, sounds } = this;
     const helpers: string[] = [];
     if (asSet?.engine) {
       const stem = safeStem(applyCase(asSet.set.name, preset.name_case) || "sound");
-      const helper = engineFile(asSet.engine, asSet.set, names, stem);
-      writeFileSync(join(folder, helper.name), helper.text, "utf-8");
+      const helper = engineFile(asSet.engine, asSet.set, sounds.map((s) => s.file), stem);
+      writeFileSync(join(this.folder, helper.name), helper.text, "utf-8");
       helpers.push(helper.name);
     }
     const manifest: Manifest = {
       version: 1,
-      created_at: now.toISOString(),
+      created_at: this.now.toISOString(),
       preset: {
         name: preset.name ?? null,
         format: preset.format,
@@ -248,11 +266,45 @@ export async function exportSounds(
       sounds,
     };
     // Last, so a folder with a manifest is a finished one.
-    const manifestPath = join(folder, MANIFEST_NAME);
+    const manifestPath = join(this.folder, MANIFEST_NAME);
     writeFileSync(manifestPath, JSON.stringify(manifest, null, 2), "utf-8");
-    return { id, folder, manifest_path: manifestPath, manifest };
+    return { id: this.id, folder: this.folder, manifest_path: manifestPath, manifest };
+  }
+
+  discard(): void {
+    rmSync(this.folder, { recursive: true, force: true });
+  }
+}
+
+export async function exportSounds(
+  svc: MirliService,
+  soundIds: string[],
+  preset: PresetSettings & { name?: string },
+  onProgress: (done: number, total: number) => void = () => {},
+  asSet?: ExportedSet,
+): Promise<SoundExport> {
+  // Everything that can be refused is refused before a folder exists.
+  const problem = await formatProblem(preset.format);
+  if (problem) throw new ModelError(problem);
+  const sources = [...new Set(soundIds)].map((id) => {
+    const sound = svc.db.getVisibleSound(id);
+    const path = sound && svc.absolutePath(id);
+    if (!sound || !path) throw new ModelError(`No sound with id ${id}`);
+    return { sound, path };
+  });
+  if (asSet?.engine) checkEngine(asSet.engine, preset.format, sources.length);
+
+  const out = new ExportFolder(svc, preset, sources.length);
+  try {
+    for (const [i, { sound, path }] of sources.entries()) {
+      // Decoding and resampling are synchronous; let other requests in between.
+      await nextTick();
+      await out.add(sound, (dst) => writeSound(path, dst, preset, svc.config.paths.cache));
+      onProgress(i + 1, sources.length);
+    }
+    return out.finish(asSet);
   } catch (exc) {
-    rmSync(folder, { recursive: true, force: true });
+    out.discard();
     throw exc;
   }
 }

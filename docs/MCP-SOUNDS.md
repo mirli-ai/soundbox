@@ -22,6 +22,7 @@ absolute `path` to a WAV on the server's machine, a `url` under `/files/`, and i
 | [`mirli.delete_sound`](#soundboxdelete_sound) | Move a sound to the trash |
 | [`mirli.list_export_presets`](#soundboxlist_export_presets) | List the export presets |
 | [`mirli.export_sounds`](#soundboxexport_sounds) | Write sounds to a folder in a preset's format |
+| [`mirli.batch_sounds`](#mirlibatch_sounds) | Repair, trim, level, convert or split many sounds |
 | [`mirli.list_trash`](#soundboxlist_trash) | List what is in the trash |
 | [`mirli.restore_from_trash`](#soundboxrestore_from_trash) | Bring a sound, session or audiobook back |
 | [`mirli.search_docs`](#soundboxsearch_docs) | Search Mirli's documentation |
@@ -297,6 +298,28 @@ are untouched.
 `helper_paths`, and `notes` on what is left to set up in the engine.
 
 **Errors:** an unknown sound or preset, or a format that needs ffmpeg when it is missing.
+
+### `mirli.batch_sounds`
+
+Does the same to many library sounds, or to the audio files in a folder, and blocks until all are done. The originals
+are untouched. See [Change many sounds at once](./BATCH.md).
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `sound_ids` | string[] | Without `folder` | 1–500 sounds |
+| `folder` | string | Without `sound_ids` | Absolute path. Folders inside it are not read |
+| `repair` | boolean | No | Repair clicks and clipped peaks |
+| `trim` | boolean | No | Cut silence from the start and end |
+| `loudness_lufs` | number | No | −40 to −5 |
+| `split` | boolean | No | Split into stems. Not with the three above |
+| `stems` | string[] | No | With `split`: which to keep, such as `["vocals"]` |
+| `preset` | string | No | Write files with this export preset, rather than new library sounds |
+
+**Result:** `status`, `folder` (or `null`) and `items`, each with its `name`, `status`, `error`, and the `sounds` (`id`
+and absolute `path`) or `files` (absolute paths) it made. Items also have `repaired`, `trimmed_s` and `lufs`.
+
+**Errors:** nothing to do, an unknown sound or preset, a folder that can't be read, or a format that needs ffmpeg when it
+is missing. A single file that fails is reported in its item.
 
 ### `mirli.list_trash`
 

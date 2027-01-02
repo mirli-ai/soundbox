@@ -66,6 +66,8 @@ to follow [Semantic Versioning](https://semver.org/).
 - Draw a cover on demand in WebGPU browsers with Chitra Tiny. The first use loads about 833 MB.
 - The studio's **Export** asks for WAV, MP3 or OGG, and then shows the file and its folder, with **Show file** and **Download**.
 
+- **Batch.** Repair, trim, level, convert or split up to 500 library sounds, or a folder of files, in one job. Each file shows its own result, and **Stop** keeps what is finished. Also `POST /api/batch` and `mirli.batch_sounds`.
+
 - Browse all 135 sound effect collections in Mirli Web. Use a library prompt with Stable Audio on WebGPU.
 
 - Mirli Web asks you to confirm input rights and review model terms before first use, and checks permission for each track you split.

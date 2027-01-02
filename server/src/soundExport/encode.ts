@@ -170,21 +170,26 @@ export interface WrittenSound {
   size_bytes: number;
 }
 
+/** A WAV of prepared audio: the preset's own, or 24-bit for an encoder to
+ *  read. Returns its size. */
+export function writePrepared(path: string, audio: dsp.Audio, preset: PresetSettings): number {
+  if (preset.format !== "wav" || preset.bit_depth === 24) return dsp.writeWav(path, audio, preset.sample_rate);
+  const bytes = wav16Bytes(audio, preset.sample_rate);
+  writeFileSync(path, bytes);
+  return bytes.length;
+}
+
 /** Read the library WAV at `src`, apply `preset`, write `dst`. */
 export async function writeSound(src: string, dst: string, preset: PresetSettings, tmpDir: string): Promise<WrittenSound> {
   const source = dsp.readWav(src);
   const audio = prepare(source.audio, source.sampleRate, preset);
-  const writeWav = (path: string, bits: 16 | 24): void => {
-    if (bits === 16) writeFileSync(path, wav16Bytes(audio, preset.sample_rate));
-    else dsp.writeWav(path, audio, preset.sample_rate);
-  };
   if (preset.format === "wav") {
-    writeWav(dst, preset.bit_depth);
+    writePrepared(dst, audio, preset);
   } else {
     mkdirSync(tmpDir, { recursive: true });
     const tmp = join(tmpDir, `export-${randomUUID()}.wav`);
     try {
-      writeWav(tmp, 24);
+      writePrepared(tmp, audio, preset);
       await encodeFile(preset.format, tmp, dst, preset.sample_rate);
     } finally {
       rmSync(tmp, { force: true });

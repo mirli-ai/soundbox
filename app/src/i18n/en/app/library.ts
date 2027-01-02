@@ -56,6 +56,8 @@ export const libraryText = area("library", {
     doneSelecting: "Done",
     selected: { one: "{count} selected", other: "{count} selected" } as Plural,
     selectAll: "Select all",
+    /** Button: change many sounds at once. */
+    batch: "Batch",
     loadFailed: "Could not load the library",
     /** `clear` is a button that clears the filters. */
     noMatches: "No sounds match these filters. <clear>Clear them</clear>.",
@@ -196,6 +198,46 @@ export const libraryText = area("library", {
     isEmptyHint: "Things you delete come here first, so you can bring them back.",
     /** Screen reader name of the list. */
     list: "Deleted items",
+  },
+
+  /** A page that makes the same changes to many sounds, or to a folder of files. */
+  batch: {
+    title: "Batch",
+    library: "Library",
+    nothingPicked: "No sounds selected",
+    /** Button: pick a folder of files instead of the selected sounds. */
+    useFolder: "Use a folder",
+    folder: "Folder",
+    browse: "Browse…",
+    /** Switches, one for each change. */
+    repair: "Repair clicks and clipping",
+    trim: "Trim silence",
+    loudness: "Loudness",
+    targetLoudness: "Target loudness in LUFS",
+    loudnessRange: "Loudness from {min} to {max} LUFS",
+    split: "Split into stems",
+    stems: { all: "All stems", vocals: "Vocals", vocalsAndRest: "Vocals and the rest" },
+    saveTo: "Save to",
+    /** The two places to save to. */
+    files: "Files",
+    start: "Start",
+    waiting: "Waiting",
+    progress: "{done} of {total}",
+    stop: "Stop",
+    stopped: "Stopped",
+    done: { one: "{count} done", other: "{count} done" } as Plural,
+    unchangedCount: { one: "{count} unchanged", other: "{count} unchanged" } as Plural,
+    failedCount: { one: "{count} failed", other: "{count} failed" } as Plural,
+    another: "New batch",
+    failed: "The batch failed",
+    gone: "This batch is gone",
+    /** Screen reader name of the list, a row for each sound. */
+    results: "Results",
+    /** In a sound's row: what was done to it. */
+    repairedCount: { one: "{count} repair", other: "{count} repairs" } as Plural,
+    trimmed: "{seconds} s trimmed",
+    unchanged: "No change needed",
+    notDone: "Not done",
   },
 
   /** Variation sets: takes of one sound (six footsteps, say) that a game plays

@@ -68,6 +68,7 @@ import { MAX_SIMILAR } from "../routes/similar.js";
 import { listTrash, restoreItem, TRASH_DAYS, trashItem } from "../trash.js";
 import { CHAPTER_KINDS } from "../audiobook/store.js";
 import type { ChapterKind } from "../audiobook/types.js";
+import { type BatchResult, batchSchema, batchShape, submitBatch } from "../batch/index.js";
 import { MAX_EXPORT_SOUNDS, exportSounds, listPresets, presetStore } from "../soundExport/index.js";
 import { ENGINES, engineOfPreset } from "../soundExport/engines.js";
 import { MAX_SET_SOUNDS, variationPlaybackSchema } from "../variations/store.js";
@@ -593,6 +594,18 @@ export const MCP_TOOLS: McpToolInfo[] = [
     calls: 0,
   },
   {
+    name: "mirli.batch_sounds",
+    title: "Change many sounds at once",
+    description:
+      "Do the same to many library sounds, or to every audio file in a " +
+      "folder, in one job: repair clicks and clipping, trim silence, set the " +
+      "loudness, convert to an export preset's format, or split into stems. " +
+      "Saves new library sounds, or files in a new folder; the originals " +
+      "stay as they are. Reports each file, and one that fails does not stop " +
+      "the rest. Blocks until done.",
+    calls: 0,
+  },
+  {
     name: "mirli.list_voices",
     title: "List saved voices",
     description:
@@ -1056,6 +1069,7 @@ export const TOOL_ANNOTATIONS: Record<string, ToolAnnotations> = {
   "mirli.list_export_presets": READ_ONLY,
   // Writes a new folder; the sounds are untouched.
   "mirli.export_sounds": ADDS,
+  "mirli.batch_sounds": ADDS,
   "mirli.list_voices": READ_ONLY,
   "mirli.design_voice": ADDS,
   "mirli.speak": ADDS,
@@ -2054,7 +2068,7 @@ export function buildMcp(
           (n, total) => progress.update(n / total, `${n} of ${total}`),
           set ? { set, engine: engine ?? engineOfPreset(preset) } : undefined,
         );
-        rec.setSounds(done.manifest.sounds.map((s) => s.id));
+        rec.setSounds(ids);
         return json({
           folder: done.folder,
           manifest_path: done.manifest_path,
@@ -2069,6 +2083,63 @@ export function buildMcp(
                 notes: done.manifest.set.notes,
               }
             : {}),
+        });
+      }),
+  );
+
+  mcp.registerTool(
+    "mirli.batch_sounds",
+    {
+      title: meta["mirli.batch_sounds"].title ?? undefined,
+      annotations: TOOL_ANNOTATIONS["mirli.batch_sounds"],
+      description: meta["mirli.batch_sounds"].description,
+      inputSchema: {
+        sound_ids: batchShape.sound_ids.describe("Library sounds. Send these or folder."),
+        folder: batchShape.folder.describe("Absolute path. Takes the audio files directly in it, not in folders inside it."),
+        repair: batchShape.repair.describe("Repair clicks and clipped peaks."),
+        trim: batchShape.trim.describe("Cut silence from the start and end."),
+        loudness_lufs: z
+          .number()
+          .min(-40)
+          .max(-5)
+          .optional()
+          .describe("Integrated loudness to bring each one to, e.g. -16. Sounds under 0.5 s get a -1 dB peak instead."),
+        split: z.boolean().default(false).describe("Split into stems. Can't be combined with the three above."),
+        stems: z.array(z.string().max(40)).max(16).optional().describe('With split: which stems to keep, e.g. ["vocals"].'),
+        preset: z
+          .string()
+          .optional()
+          .describe("Write files with this preset from mirli.list_export_presets, rather than new library sounds."),
+      },
+    },
+    async (args, extra) =>
+      await track(extra, "mirli.batch_sounds", args, async (rec) => {
+        const svc = getService();
+        if (args.folder !== undefined && !svc.capabilities.filesystem) {
+          throw new Error("This server does not read files from its own disk.");
+        }
+        const { preset, split, stems, ...steps } = args;
+        if (stems && !split) throw new Error("stems needs split.");
+        const parsed = batchSchema.safeParse({
+          ...steps,
+          split: split ? { stems: stems ? { keep: stems, rest: "discard" } : null } : null,
+          ...(preset === undefined ? {} : { save: "files", preset_id: preset }),
+        });
+        if (!parsed.success) throw new Error(parsed.error.issues.map((i) => i.message).join(". "));
+        const progress = new ProgressReporter(extra);
+        // A split of a few hundred songs takes hours.
+        const job = await awaitJob(svc, (await submitBatch(svc, parsed.data)).id, (j) => progress.job(j), 12 * 3600);
+        if (job.status === "error") throw new Error(job.error || "The batch failed.");
+        const result = job.result as unknown as BatchResult | null;
+        rec.setSounds(result?.sounds ?? []);
+        return json({
+          status: job.status,
+          folder: result?.export?.folder ?? null,
+          items: (result?.items ?? []).map(({ sounds, files, ...item }) => ({
+            ...item,
+            sounds: sounds.map((id) => ({ id, path: svc.absolutePath(id) })),
+            files: files.map((f) => join(result!.export!.folder, f)),
+          })),
         });
       }),
   );

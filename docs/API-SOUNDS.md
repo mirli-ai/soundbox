@@ -653,3 +653,57 @@ A successful response is `201 Created` with `id`, `folder` and `manifest_path`
 one file from it with `?file=<FILE>`.
 `POST /api/sound-exports/<EXPORT_ID>/reveal` opens it in the file manager on
 the server's machine, unless the server's capabilities turn `reveal` off.
+
+## Batch
+
+`POST /api/batch`
+
+Queues [the same changes to many sounds](./BATCH.md).
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `sound_ids` | string[] | One of the two | 1–500 sounds |
+| `folder` | string | One of the two | Full path of a folder on the server's machine. Takes the audio files directly in it, up to 500 |
+| `repair` | boolean | No | Repair clicks and clipped peaks. Default `false` |
+| `trim` | boolean | No | Cut silence from the start and end. Default `false` |
+| `loudness_lufs` | number or null | No | −40 to −5. Default `null`, which leaves the level alone |
+| `split` | object or null | No | Split into stems: `model` (default: an installed one) and `stems`, `{ "keep": ["vocals"], "rest": "discard" }` or with `"merge"`. Not with the three above |
+| `save` | `library`, `files` | No | New library sounds, or a new folder of files. Default `library` |
+| `preset_id` | string | With `files`, one of the two | An [export preset](#export-presets) |
+| `settings` | object | With `files`, one of the two | A preset's settings, for this batch only |
+
+```bash
+curl -X POST -H "Content-Type: application/json" \
+  -d '{"folder": "C:/game/raw", "trim": true, "loudness_lufs": -18, "save": "files", "preset_id": "godot"}' \
+  http://127.0.0.1:17494/api/batch
+```
+
+A successful response is `202 Accepted` with the [job](./API-JOBS.md#job-object). Its `result` is there from the start
+and fills in as the batch goes. It stays after a cancel:
+
+| Field | Type | Description |
+|---|---|---|
+| `items` | object[] | One for each sound, in order |
+| `sounds` | string[] | The ids of every new library sound |
+| `export` | object or null | `id` and `folder` of the files, which the [export](#export-sounds) download and reveal endpoints take |
+
+Each item has:
+
+| Field | Type | Description |
+|---|---|---|
+| `name`, `sound_id` | string | The sound, or the file's name and `null` |
+| `status` | string | `waiting`, `running`, `done`, `failed`, or `unchanged` when there was nothing to do |
+| `error` | string or null | Why it failed |
+| `sounds`, `files` | string[] | What it made: library ids, or file names in `folder` |
+| `repaired` | integer | Clicks and peaks repaired |
+| `trimmed_s` | number | Seconds cut |
+| `lufs` | number or null | Loudness afterwards, when `loudness_lufs` was set. `null` for a sound under half a second |
+
+The job ends as `done` even when some items failed.
+
+| Status | Cause |
+|---|---|
+| `400` | A sound doesn't exist, the folder can't be read, has no audio or has more than 500 files, no separation model is installed, or the format needs `ffmpeg` |
+| `403` | `folder` on a server whose `filesystem` capability is off |
+| `404` | The preset doesn't exist |
+| `422` | Nothing to do, or options that don't go together |

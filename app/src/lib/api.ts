@@ -1472,7 +1472,9 @@ export type JobKind =
   | "install_trainer"
   | "sing"
   /** Takes of a voice from a written description. */
-  | "design";
+  | "design"
+  /** One set of changes to many sounds: see lib/batch.ts. */
+  | "batch";
 /** One unsaved take of a described voice, in a "design" job's `result.takes`. */
 export interface VoiceDesignTake {
   id: string;

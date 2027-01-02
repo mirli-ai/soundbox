@@ -54,6 +54,10 @@ const MAX_QUEUED_GENERATIONS = 10;
 /** Job kinds that run on the generation worker and count toward the cap. */
 const GENERATION_KINDS = new Set(["generate", "speak", "convert", "separate", "transcribe", "sing", "design"]);
 
+/** Of the batches, only a split runs a model. */
+const usesModel = (kind: string, request: Record<string, unknown>): boolean =>
+  GENERATION_KINDS.has(kind) || (kind === "batch" && Boolean(request.split));
+
 export type JobRunner = (
   handle: JobHandle,
 ) => Promise<Record<string, unknown> | null | undefined> | Record<string, unknown> | null | undefined;
@@ -127,6 +131,12 @@ export class JobHandle {
     this.aborter.abort();
   }
 
+  /** This job as seen by one of `of` equal parts of it: what the part calls
+   *  done is that much of the whole. */
+  part(index: number, of: number): JobHandle {
+    return new JobPart(this, this.manager, index, of);
+  }
+
   get cancelled(): boolean {
     return this.aborter.signal.aborted;
   }
@@ -161,6 +171,33 @@ export class JobHandle {
     this.job.phase = phase as JobPhase;
     if (message) this.job.message = message;
     this.manager.publish(this.job);
+  }
+}
+
+class JobPart extends JobHandle {
+  constructor(
+    private readonly whole: JobHandle,
+    manager: JobManager,
+    private readonly index: number,
+    private readonly of: number,
+  ) {
+    super(whole.job, manager);
+  }
+
+  override cancel(): void {
+    this.whole.cancel();
+  }
+
+  override get cancelled(): boolean {
+    return this.whole.cancelled;
+  }
+
+  override get signal(): AbortSignal {
+    return this.whole.signal;
+  }
+
+  override progress(fraction: number, message = "", phase?: JobPhase | string): void {
+    this.whole.progress((this.index + Math.max(0, Math.min(1, Number(fraction)))) / this.of, message, phase);
   }
 }
 
@@ -205,13 +242,13 @@ export class JobManager {
   get queuedGenerations(): number {
     let n = 0;
     for (const handle of this.jobs.values()) {
-      if (handle.job.status === "queued" && GENERATION_KINDS.has(handle.job.kind)) n += 1;
+      if (handle.job.status === "queued" && usesModel(handle.job.kind, handle.job.request)) n += 1;
     }
     return n;
   }
 
   submit(kind: Job["kind"], request: Record<string, unknown>, runner: JobRunner, onSkipped?: () => void): Job {
-    if (GENERATION_KINDS.has(kind) && this.queuedGenerations >= MAX_QUEUED_GENERATIONS) {
+    if (usesModel(kind, request) && this.queuedGenerations >= MAX_QUEUED_GENERATIONS) {
       throw new QueueFull(
         `${MAX_QUEUED_GENERATIONS} generations are already waiting. ` +
           `Let some finish, or cancel one, before adding more.`,
@@ -263,7 +300,7 @@ export class JobManager {
     if (this.exclusive) throw new GpuBusy("Another stream is using the GPU.", 1);
     const running = [...this.jobs.values()]
       .map((h) => h.job)
-      .find((j) => j.status === "running" && GENERATION_KINDS.has(j.kind));
+      .find((j) => j.status === "running" && usesModel(j.kind, j.request));
     if (running) {
       const avg = this.avgDuration(running.kind, running.request.model as string | undefined);
       const left = avg === null ? null : Math.max(1, Math.ceil(avg * (1 - (running.progress || 0))));
@@ -501,7 +538,7 @@ export class JobManager {
       const job = handle.job;
       // A stream owns the GPU: hold this job (still "queued") until it's done.
       // Only generation waits — a download doesn't touch the GPU.
-      while (this.exclusive && GENERATION_KINDS.has(job.kind) && !handle.cancelled) {
+      while (this.exclusive && usesModel(job.kind, job.request) && !handle.cancelled) {
         await this.exclusive.released;
       }
       if (handle.cancelled) {

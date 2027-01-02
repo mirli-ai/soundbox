@@ -55,6 +55,7 @@ import { siteTracksText } from "@/i18n/en/app/site-tracks";
  * sessions never open it.
  */
 const SimilarSoundsPage = lazy(() => import("@/routes/similar-sounds").then((m) => ({ default: m.SimilarSoundsPage })));
+const BatchPage = lazy(() => import("@/routes/batch").then((m) => ({ default: m.BatchPage })));
 const VariationSetsPage = lazy(() => import("@/routes/variation-sets").then((m) => ({ default: m.VariationSetsPage })));
 const VariationSetPage = lazy(() => import("@/routes/variation-sets").then((m) => ({ default: m.VariationSetPage })));
 const ModelsPage = lazy(() => import("@/routes/models").then((m) => ({ default: m.ModelsPage })));
@@ -309,6 +310,7 @@ function AppShellReady() {
             <Route path="/tools" element={<ToolsPage />} />
             {libraryRoutes}
             {/* Not in libraryRoutes, which Mirli Web shares: these need the server. */}
+            <Route path="/library/batch" element={<BatchPage />} />
             <Route path="/library/sets" element={<VariationSetsPage />} />
             <Route path="/library/sets/:id" element={<VariationSetPage />} />
             <Route path="/sounds/:id/similar" element={<SimilarSoundsPage />} />

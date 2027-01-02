@@ -32,7 +32,7 @@ import { shellText } from "@/i18n/en/app/shell";
 /** Kinds that run on the generation worker — the ones that queue behind each
  *  other. A model download is not one: it does not compete for the worker, and
  *  listing it here would put "downloading Chatterbox" in a render queue. */
-export const GENERATION_KINDS = new Set(["generate", "speak", "convert", "separate", "design", "clean"]);
+export const GENERATION_KINDS = new Set(["generate", "speak", "convert", "separate", "design", "clean", "batch"]);
 
 /** A readable name for a job with nothing quotable in its request. */
 function kindLabel(kind: string): string {
