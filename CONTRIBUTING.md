@@ -129,6 +129,7 @@ for or something they can turn off.
 | `huggingface.co` | When the user downloads a model: audio weights, the prompt assistant's model, an artwork model, the models for calls. The saved Hugging Face token is sent only if there is one. | `server/src/models/audiocpp.ts`, `server/src/models/llmCatalog.ts`, `server/src/image/catalog.ts` |
 | `github.com/snakers4/silero-vad` | When the user presses **Set up calls**: the voice detector, at a pinned tag and checked against a SHA-256. | `server/src/calls/bundledWorker.ts` |
 | `raw.githubusercontent.com/sgossner/VSCO-2-CE` | When the user downloads a sampled instrument, at a pinned commit. | `server/src/instruments/` |
+| `raw.githubusercontent.com/0xShug0/audio.cpp` | The first time the user removes noise from a recording: an 11 MB model, at a pinned commit and checked against a SHA-256. | `server/src/audio/noise-remover.ts` |
 | A custom endpoint or hosted provider | Only one the user added in Settings, and only when they render with it. It receives the prompt and text of that render. | `server/src/endpoints/` |
 | An OpenTelemetry collector | Only when the user names one, in Settings or with `OTEL_EXPORTER_OTLP_ENDPOINT`. | `server/src/telemetry.ts` |
 

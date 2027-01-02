@@ -107,7 +107,7 @@ import {
   demoVoices,
 } from "./mock-demo";
 import { mockZip } from "./mock-zip";
-import { currentStems, separatorIds, stemGains, stemLabel } from "./stems";
+import { currentStems, isStemOf, separatorIds, stemGains, stemLabel } from "./stems";
 import { PARTIAL_SPLIT } from "../../../server/src/stem-set";
 import { followPlacement } from "./reading-order";
 
@@ -2018,6 +2018,8 @@ function startMockJob(
 }
 
 
+let mockNoiseInstalled = false;
+
 /** A master's shape without its DSP: a tilt per character and a peak-safe
  *  gain, with readings taken from plain RMS. */
 async function mockMaster(id: string, settings: MasterSettings): Promise<MockSound> {
@@ -3364,6 +3366,32 @@ export const mockApi: MirliApi = {
     await wait(80);
   },
 
+  async cleanSound(id, settings): Promise<JobRef> {
+    await ensureAudio();
+    const source = sounds.find((s) => s.id === id);
+    if (!source) throw new Error(`Unknown sound ${id}`);
+    return startMockJob("clean", () => {
+      const clean = {
+        ...source,
+        id: nextId("snd"),
+        created_at: new Date().toISOString(),
+        favorite: false,
+        name: `${source.name} (cleaned)`,
+        parent_id: source.id,
+        qa: null,
+        mastering: null,
+      };
+      sounds.unshift(clean);
+      mockNoiseInstalled ||= settings.noise;
+      return { sounds: [clean.id], hum_hz: null };
+    }, { sound_id: id, ...settings });
+  },
+
+  async cleanInfo() {
+    await wait(40);
+    return { noise: { installed: mockNoiseInstalled, size_bytes: 11_540_996, runtime: "ready" as const } };
+  },
+
   async masterSound(id, settings): Promise<JobRef> {
     const master = await mockMaster(id, settings);
     return startMockJob("master", () => {
@@ -3911,7 +3939,7 @@ export const mockApi: MirliApi = {
     const split = separate && source.parent_id == null;
     const existing = (): MockSound[] => {
       const separators = separatorIds(models);
-      return currentStems(sounds.filter((s) => s.parent_id === source.id && separators.has(s.model) && !s.mastering)).sort(
+      return currentStems(sounds.filter((s) => s.parent_id === source.id && isStemOf(s, source.model, separators))).sort(
         (a, b) => a.name.localeCompare(b.name),
       );
     };

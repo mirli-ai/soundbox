@@ -36,6 +36,7 @@ to follow [Semantic Versioning](https://semver.org/).
 - Apps written for ElevenLabs can use Mirli by changing their base URL to `http://127.0.0.1:17494/elevenlabs`. Text to speech (whole or streamed), sound effects, speech to text, voices and models are covered, with the access token as `xi-api-key`. See [ElevenLabs-compatible endpoints](docs/API-ELEVENLABS.md).
 - **Master a song or a studio mix.** **Master…** in a sound's menu, and **Export** in the studio, offer three characters (Warm, Balanced, Bright) at three loudness levels. The master is a new sound that lists its integrated loudness, true peak (never above -1 dBTP) and loudness range, and it plays against the original at matched loudness. Also `POST /api/sounds/<SOUND_ID>/master` and `mirli.master`.
 - Voices have tags and attributes (gender, age, accent, language and use case). Filter by them in the Voice Lab, every voice picker and `mirli.list_voices`.
+- **Clean up speech.** Take background noise, mains hum and room echo out of a recording, from **Clean up speech…** in a sound's menu. The result is a new sound, ready to make a voice from. Also `POST /api/sounds/<SOUND_ID>/clean` and `mirli.clean_speech`.
 - Search the Kokoro voices on the website by name, language, accent or gender, and filter the list. A filtered list has its own link.
 - The website has pages for describing a voice and for seamless loops, each with real takes to play, in all 13 languages.
 - The website has pages for mastering a song and mixing its stems. Switch masters while the song plays, or turn the vocals down.

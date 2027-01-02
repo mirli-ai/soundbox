@@ -99,6 +99,8 @@ these requests, as for any download.
   or from a Hugging Face mirror if you set one. Mirli asks them for the files.
   It sends your Hugging Face token only if you saved one for gated models, and
   only to Hugging Face.
+- **Removing noise from a recording** downloads an 11 MB model from audio.cpp's
+  GitHub repository the first time. The recording stays on your computer.
 - **Custom endpoints and hosted providers** receive the prompt and text you
   send through them. You add these yourself in Settings, and they are off until
   you do.
