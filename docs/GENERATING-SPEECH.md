@@ -24,6 +24,32 @@
 **Seed**, **Project** and **Tags** work as they do for
 [sound effects](./GENERATING-SFX.md#change-the-settings).
 
+## Numbers, dates and units
+
+Mirli writes English numbers as words before a model reads them, so
+"$1,234.56" is said as "one thousand two hundred thirty-four dollars and
+fifty-six cents". It covers amounts of money, dates, times, years, phone
+numbers, fractions, ranges, percentages and common units. The library, captions
+and your script keep the text as you wrote it.
+
+To change this, go to **Settings > Sound & files > Numbers in speech**:
+
+| Option | What it does |
+|---|---|
+| **Auto** | Writes numbers as words, except for models and endpoints that handle numbers themselves |
+| **On** | Writes numbers as words for every model |
+| **Off** | Sends the text as you typed it |
+
+Some things to know:
+
+- **English only.** Text in another language is sent as written. Mirli goes by
+  the model's language setting, then the text, then the voice's language.
+- **Dates follow the voice.** 3/4/2025 is March fourth, or the third of April
+  for a voice whose accent puts the day first, such as British.
+- **Names stay as they are.** A number joined to letters, such as MP3 or 4K, and
+  anything in square brackets, tags or links is not changed.
+- **Your spelling wins.** To hear a number another way, write it in words.
+
 ## Narrate a longer text
 
 For a narration, a scene with several characters or a trailer, use a script in

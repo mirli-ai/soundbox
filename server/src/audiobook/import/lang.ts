@@ -258,6 +258,32 @@ const STOP_SETS = Object.fromEntries(Object.entries(STOPWORDS).map(([k, v]) => [
   Set<string>
 >;
 
+/** More small words, for short text only: English ones, and ones English
+ *  shares with a language above, which say nothing either way. */
+const MORE_ENGLISH = new Set([
+  "my", "they", "are", "be", "been", "have", "has", "this", "from", "by", "or", "but", "at", "our", "your", "there",
+  "were", "its", "will", "can", "about", "please", "than",
+]);
+const SHARED = new Set(["i", "a", "as", "o", "no", "do", "is", "was", "die", "war", "in", "on", "me", "we"]);
+
+/**
+ * For text too short for `detectLanguage`: does it look like something other
+ * than English? True for another script, or when more of its small words
+ * belong to another language than to English. Unsure is false.
+ */
+export function likelyForeign(text: string): boolean {
+  const s = text.slice(0, 2000);
+  const letters = (s.match(/\p{L}/gu) ?? []).length;
+  const latin = (s.match(/\p{Script=Latin}/gu) ?? []).length;
+  if (letters && latin / letters < 0.5) return true;
+  const words = s.toLowerCase().match(/\p{L}+/gu) ?? [];
+  const hits = (lang: keyof typeof STOP_SETS): number =>
+    words.filter((w) => STOP_SETS[lang].has(w) && !SHARED.has(w)).length;
+  const english = hits("en") + words.filter((w) => MORE_ENGLISH.has(w)).length;
+  if ((Object.keys(STOP_SETS) as (keyof typeof STOP_SETS)[]).some((lang) => lang !== "en" && hits(lang) > english)) return true;
+  return english === 0 && /[äöüßñçãõàèéêëîïôûœæåøąęłńśźż¿¡]/iu.test(s);
+}
+
 /**
  * Guess a text's language from its script and stopword frequency. Returns
  * null when the sample is too short or no language stands out. Reads at most

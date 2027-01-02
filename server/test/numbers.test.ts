@@ -1,0 +1,105 @@
+import { describe, expect, it } from "vitest";
+import { readNumbers } from "../src/speech/numbers.js";
+
+/** Written, then said. */
+const US: [string, string][] = [
+  // money
+  ["The total is $1,234.56 today.", "The total is one thousand two hundred thirty-four dollars and fifty-six cents today."],
+  ["$1 or $1.00", "one dollar or one dollar"],
+  ["It costs $0.99.", "It costs ninety-nine cents."],
+  ["£20 and £1.01", "twenty pounds and one pound and one penny"],
+  ["€3.5 million", "three point five million euros"],
+  ["a $5 fee", "a five dollar fee"],
+  ["a $5 million deal", "a five million dollar deal"],
+  ["I paid a $5 and left", "I paid a five dollars and left"],
+  ["$10-$20, or $10-20", "ten to twenty dollars, or ten to twenty dollars"],
+  ["raised $12M", "raised twelve million dollars"],
+  ["¥500", "five hundred yen"],
+  ["-$5", "minus five dollars"],
+  // dates
+  ["We met on 3/14/2025.", "We met on March fourteenth, twenty twenty-five."],
+  ["On 2000-01-01 it ended", "On January first, two thousand it ended"],
+  ["March 3rd, 2025", "March third, twenty twenty-five"],
+  ["Dec. 25", "December twenty-fifth"],
+  ["14 March 2025", "the fourteenth of March twenty twenty-five"],
+  ["In May 2024 we", "In May twenty twenty-four we"],
+  ["13/13/2025", "thirteen/thirteen/two thousand twenty-five"],
+  // times
+  ["at 5:30 pm.", "at five thirty p.m."],
+  ["at 5pm, then 5 PM!", "at five p.m., then five p.m.!"],
+  ["12:05 and 17:45", "twelve oh five and seventeen forty-five"],
+  ["at 3:00", "at three o'clock"],
+  ["9-5pm", "nine to five p.m."],
+  ["a run of 1:02:03", "a run of one hour, two minutes and three seconds"],
+  ["at 5.30pm", "at five thirty p.m."],
+  ["Psalm 23:4", "Psalm twenty-three four"],
+  ["a 16:9 screen", "a sixteen to nine screen"],
+  // units
+  ["It weighs 12.5 kg and is 3 ft long.", "It weighs twelve point five kilograms and is three feet long."],
+  ["1 kg, a 5 kg bag, a 5-kg bag", "one kilogram, a five kilogram bag, a five kilogram bag"],
+  ["It was -5°C with 80% humidity.", "It was minus five degrees Celsius with eighty percent humidity."],
+  ["60 mph, 100km/h, 44.1 kHz", "sixty miles per hour, one hundred kilometers per hour, forty-four point one kilohertz"],
+  ["10-15 minutes", "ten to fifteen minutes"],
+  ["10–15 kg", "ten to fifteen kilograms"],
+  ["He is 5'10\" tall", "He is five foot ten tall"],
+  ["5 in the morning", "five in the morning"],
+  // years and counts
+  ["In 1984, she won 2nd place.", "In nineteen eighty-four, she won second place."],
+  ["1905, 1900, 2007, 2026", "nineteen oh five, nineteen hundred, two thousand seven, twenty twenty-six"],
+  ["1984 songs", "one thousand nine hundred eighty-four songs"],
+  ["1984 was good", "nineteen eighty-four was good"],
+  ["the 1990s and the '80s", "the nineteen nineties and the eighties"],
+  ["the 2000s, the 1900s", "the two thousands, the nineteen hundreds"],
+  ["1990-1995", "nineteen ninety to nineteen ninety-five"],
+  ["Chapter 12 covers 1,000,000 people.", "Chapter twelve covers one million people."],
+  ["21st, 12th, 30th, 101st", "twenty-first, twelfth, thirtieth, one hundred first"],
+  // phones, fractions, signs
+  ["Call 555-0142 or (555) 123-4567", "Call five five five, zero one four two or five five five, one two three, four five six seven"],
+  ["+1 555-123-4567", "plus one, five five five, one two three, four five six seven"],
+  ["+44 20 7946 0958", "plus four four, two zero, seven nine four six, zero nine five eight"],
+  ["1,2,3, go", "one,two,three, go"],
+  ["Add 3/4 cup, 1 1/2 tsp and ½ lb", "Add three quarters cup, one and a half tsp and one half of a pound"],
+  ["2½ cups, 1 1/2 lbs", "two and a half cups, one and a half pounds"],
+  ["24/7, 7/10", "twenty-four seven, seven out of ten"],
+  ["#5, No. 7, ~20, ±3", "number five, number seven, about twenty, plus or minus three"],
+  ["version 1.2.3", "version one point two point three"],
+  ["agent 007", "agent zero zero seven"],
+  ["0.5 and .5", "zero point five and point five"],
+  ["0", "zero"],
+  ["(3) or “4”", "(three) or “four”"],
+];
+
+describe("readNumbers", () => {
+  it.each(US)("%s", (written, said) => expect(readNumbers(written)).toBe(said));
+
+  it("follows British habits when asked", () => {
+    expect(readNumbers("3/4/2025", { british: true })).toBe("the third of April twenty twenty-five");
+    expect(readNumbers("105 and 1,005", { british: true })).toBe("one hundred and five and one thousand and five");
+  });
+
+  it.each([
+    "MP3, 4K, B2B and GPT4",
+    "[laughs 2x] <break time=\"500ms\"/> {emotion: 3}",
+    "[Kokoro](/kˈOkəɹO2/)",
+    "see https://example.com/2024/05?q=10 or a1@example.com",
+    "Speaker 1: hello\nSpeaker 2: hi",
+    "No numbers here.",
+    "",
+  ])("leaves alone: %s", (text) => expect(readNumbers(text)).toBe(text));
+
+  it("leaves no plain digits behind, and a second pass changes nothing", () => {
+    for (const [written] of US) {
+      const once = readNumbers(written);
+      expect(once).not.toMatch(/\d/);
+      expect(readNumbers(once)).toBe(once);
+    }
+  });
+
+  it("stays fast on hostile text", () => {
+    const started = performance.now();
+    for (const unit of ["1", "1,111,", "1-", "1/", "1:", "1.", "$", "[", "<", "1 ", "@", "a 1 kg ", "http://"]) {
+      readNumbers(unit.repeat(Math.ceil(20_000 / unit.length)));
+    }
+    expect(performance.now() - started).toBeLessThan(4000);
+  });
+});

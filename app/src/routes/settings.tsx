@@ -57,6 +57,7 @@ const DEFAULTS = {
   output_format: "wav",
   normalize_lufs: -16,
   trim_silence: true,
+  read_numbers: "auto",
   auto_unload_minutes: 10,
   device: "auto",
   audiocpp_mode: "managed",
@@ -214,6 +215,28 @@ function SoundGroup({ settings }: { settings: Settings }) {
             checked={settings.trim_silence}
             onCheckedChange={(on) => save("trim-silence", { trim_silence: on })}
           />
+        }
+      />
+
+      <SettingRow
+        id="read-numbers"
+        htmlFor="read-numbers"
+        modified={settings.read_numbers !== DEFAULTS.read_numbers}
+        onReset={() => save("read-numbers", { read_numbers: DEFAULTS.read_numbers })}
+        control={
+          <Select
+            value={settings.read_numbers}
+            onValueChange={(v) => save("read-numbers", { read_numbers: v as Settings["read_numbers"] })}
+          >
+            <SelectTrigger id="read-numbers" className="w-32">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="auto">Auto</SelectItem>
+              <SelectItem value="on">On</SelectItem>
+              <SelectItem value="off">Off</SelectItem>
+            </SelectContent>
+          </Select>
         }
       />
     </SettingsGroup>

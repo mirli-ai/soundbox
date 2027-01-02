@@ -24,6 +24,7 @@ import { envVar } from "./env.js";
 import { ModelError } from "./errors.js";
 import { checkHubEndpoint, type HubEndpoint } from "./models/hub.js";
 import { checkLocalDir } from "./safePath.js";
+import type { ReadNumbers } from "./speech/prepare.js";
 
 export const APP_NAME = "mirli";
 
@@ -95,6 +96,8 @@ export interface SettingsData {
   output_format: OutputFormat;
   normalize_lufs: number | null;
   trim_silence: boolean;
+  /** Write numbers out as words before a model speaks them. See speech/prepare.ts. */
+  read_numbers: ReadNumbers;
   auto_unload_minutes: number;
   hf_token: string | null;
   /** A Hugging Face mirror to download models from, as an origin. "" (the
@@ -175,6 +178,7 @@ const DEFAULT_SETTINGS: SettingsData = {
   output_format: "wav",
   normalize_lufs: -16.0,
   trim_silence: true,
+  read_numbers: "auto",
   auto_unload_minutes: 10,
   hf_token: null,
   hf_endpoint: "",
@@ -224,6 +228,8 @@ export interface PublicSettings {
   output_format: OutputFormat;
   normalize_lufs: number | null;
   trim_silence: boolean;
+  /** Write numbers out as words before a model speaks them. See speech/prepare.ts. */
+  read_numbers: ReadNumbers;
   auto_unload_minutes: number;
   device: DeviceChoice;
   otel_endpoint: string;
@@ -258,6 +264,7 @@ export class Settings {
   output_format: OutputFormat = DEFAULT_SETTINGS.output_format;
   normalize_lufs: number | null = DEFAULT_SETTINGS.normalize_lufs;
   trim_silence: boolean = DEFAULT_SETTINGS.trim_silence;
+  read_numbers: ReadNumbers = DEFAULT_SETTINGS.read_numbers;
   auto_unload_minutes: number = DEFAULT_SETTINGS.auto_unload_minutes;
   hf_token: string | null = DEFAULT_SETTINGS.hf_token;
   hf_endpoint: string = DEFAULT_SETTINGS.hf_endpoint;
@@ -316,6 +323,7 @@ export class Settings {
       output_format: this.output_format,
       normalize_lufs: this.normalize_lufs,
       trim_silence: this.trim_silence,
+      read_numbers: this.read_numbers,
       auto_unload_minutes: this.auto_unload_minutes,
       device: this.device,
       otel_endpoint: this.otel_endpoint,
@@ -393,6 +401,7 @@ export class Settings {
       output_format: this.output_format,
       normalize_lufs: this.normalize_lufs,
       trim_silence: this.trim_silence,
+      read_numbers: this.read_numbers,
       auto_unload_minutes: this.auto_unload_minutes,
       hf_token: this.hf_token,
       hf_endpoint: this.hf_endpoint,

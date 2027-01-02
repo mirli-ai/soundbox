@@ -121,6 +121,13 @@ export const SETTINGS: SettingMeta[] = [
     description: "Strip leading and trailing silence from generated audio.",
     keywords: ["silence", "cut", "gap"],
   },
+  {
+    id: "read-numbers",
+    group: "sound",
+    label: "Numbers in speech",
+    description: "Say numbers, dates, money and units as English words. Auto skips models that do it themselves.",
+    keywords: ["numbers", "dates", "currency", "units", "speech", "normalize", "pronunciation"],
+  },
   // Performance
   {
     id: "device",

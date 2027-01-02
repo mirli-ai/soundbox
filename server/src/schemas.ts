@@ -22,6 +22,7 @@ import {
   voiceTagsSchema,
   type VoiceAttributes,
 } from "./voices/attributes.js";
+import { READ_NUMBERS } from "./speech/prepare.js";
 
 export type { ModelParam, ParamGroup, ParamType } from "./models/params.js";
 
@@ -944,6 +945,8 @@ export const speakRequestSchema = z.object({
   /** `--request-option key=value` pairs from the model family's own parameter
    *  list — how the read is shaped. See models/params.ts. */
   request_options: requestOptionsSchema.default({}),
+  /** Numbers, dates, money and units as words. Omit for the `read_numbers` setting. */
+  read_numbers: z.enum(READ_NUMBERS).nullish(),
   name: z.string().max(200).nullish(),
   tags: z.array(z.string()).default([]).transform(normalizeTags),
   session_id: z.string().nullish(),
@@ -970,6 +973,8 @@ export const speakStreamRequestSchema = z.object({
   steps: z.number().int().min(1).max(500).nullish(),
   cfg: z.number().min(0).max(30).nullish(),
   request_options: requestOptionsSchema.default({}),
+  /** Numbers, dates, money and units as words. Omit for the `read_numbers` setting. */
+  read_numbers: z.enum(READ_NUMBERS).nullish(),
   save: z.boolean().default(false),
   name: z.string().max(200).nullish(),
   tags: z.array(z.string()).default([]).transform(normalizeTags),
@@ -1375,6 +1380,8 @@ export const segmentGenerateSchema = z.object({
    * which is what makes re-reading a story reproduce the delivery you set.
    */
   request_options: requestOptionsSchema.optional(),
+  /** Numbers, dates, money and units as words. Omit for the `read_numbers` setting. */
+  read_numbers: z.enum(READ_NUMBERS).nullish(),
   text: z.string().min(1).max(20000).optional(), // [audiobooks:voice] speak this instead of the line's text (pronunciation applied, or a selection)
 });
 
@@ -1576,6 +1583,7 @@ export const settingsPatchSchema = z.object({
   output_format: z.enum(["wav", "mp3", "ogg", "opus"]).nullish(),
   normalize_lufs: z.number().nullish(),
   trim_silence: z.boolean().nullish(),
+  read_numbers: z.enum(READ_NUMBERS).nullish(),
   auto_unload_minutes: z.number().int().min(0).max(600).nullish(),
   hf_token: z.string().nullish(),
   // "" goes back to huggingface.co (or HF_ENDPOINT).

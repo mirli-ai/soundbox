@@ -91,6 +91,7 @@ such as `eleven_multilingual_v2`, falls through to the next choice.
 | `language_code` | string | No | Used when the model has a setting for that language, ignored otherwise |
 | `voice_settings` | object | No | `speed`, 0.25 to 4, is used. See [Supported fields](#speech) |
 | `seed` | integer | No | 0 to 4294967295 |
+| `apply_text_normalization` | string | No | `auto`, `on` or `off`. See [Supported fields](#speech) |
 
 This request reads one line as WAV:
 
@@ -336,7 +337,8 @@ deleting voices, history, timestamps and the WebSocket endpoints, returns `404`.
 | `seed` | **Partly**: for models that take a seed. Seeds from 2147483648 up repeat the lower ones |
 | `output_format` | **Partly**: see [Output formats](#output-formats) |
 | `previous_text`, `next_text`, `previous_request_ids`, `next_request_ids` | **Ignored** |
-| `pronunciation_dictionary_locators`, `audio_effects`, `apply_text_normalization`, `apply_language_text_normalization`, `use_pvc_as_ivc` | **Ignored** |
+| `apply_text_normalization` | **Supported**: `auto`, `on` or `off`. English only. Without it, the `read_numbers` setting applies |
+| `pronunciation_dictionary_locators`, `audio_effects`, `apply_language_text_normalization`, `use_pvc_as_ivc` | **Ignored** |
 | `optimize_streaming_latency`, `enable_logging` | **Ignored** |
 
 ### Sound effects

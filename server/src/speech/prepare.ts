@@ -1,0 +1,60 @@
+/**
+ * The last step before text reaches a speech model, shared by every read:
+ * Speech, studio lines, audiobooks, the HTTP APIs, MCP and the sockets.
+ *
+ * Only the model gets the result. The library, captions and the listening
+ * check keep the text as it was written.
+ */
+
+import { detectLanguage, likelyForeign } from "../audiobook/import/lang.js";
+import { readNumbers } from "./numbers.js";
+
+export const READ_NUMBERS = ["auto", "on", "off"] as const;
+export type ReadNumbers = (typeof READ_NUMBERS)[number];
+
+/**
+ * Families with a number reader of their own, from audio.cpp's source
+ * (`normalize_english_text` in src/framework/text/text_normalization.cpp, and
+ * each family's own frontend). "auto" leaves the text to them, so the same
+ * number is never rewritten twice. Everything else gets raw text or eSpeak.
+ */
+const READS_NUMBERS_ITSELF: ReadonlySet<string> = new Set([
+  "confucius4_tts",
+  "fireredtts3",
+  "index_tts2",
+  "inflect_v2",
+  "soprano_tts",
+  "xtts_v2",
+  // A server Mirli does not run: what it does with numbers is its business.
+  "endpoint",
+]);
+
+export interface SpokenContext {
+  family: string;
+  /** What the request says the language is: "en", "en-GB", "pt-BR", "auto". */
+  language?: string | null;
+  /** What is known about the voice, used when the text itself does not say. */
+  voiceLanguage?: string | null;
+  voiceAccent?: string | null;
+  readNumbers: ReadNumbers;
+}
+
+/** Countries that write the day first in English, as an accent or a region. */
+const BRITISH = /british|english accent|scottish|welsh|irish|australian|new zealand|indian|south african|[-_](?:gb|uk|au|nz|ie|in|za)$/i;
+
+/** Is this text English? The request decides, then the text, then the voice. */
+export function isEnglish(text: string, ctx: Pick<SpokenContext, "language" | "voiceLanguage">): boolean {
+  const asked = ctx.language?.trim().toLowerCase();
+  if (asked && asked !== "auto") return /^en(?:$|[-_]|glish)/.test(asked);
+  const found = detectLanguage(text);
+  if (found) return found === "en";
+  if (likelyForeign(text)) return false;
+  return !ctx.voiceLanguage || ctx.voiceLanguage === "en";
+}
+
+export function prepareSpeech(text: string, ctx: SpokenContext): string {
+  if (ctx.readNumbers === "off") return text;
+  if (ctx.readNumbers !== "on" && READS_NUMBERS_ITSELF.has(ctx.family)) return text;
+  if (!isEnglish(text, ctx)) return text;
+  return readNumbers(text, { british: BRITISH.test(ctx.voiceAccent ?? "") || BRITISH.test(ctx.language ?? "") });
+}
