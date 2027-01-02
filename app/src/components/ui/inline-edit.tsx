@@ -21,6 +21,8 @@
  * Rename menu item, F2).
  */
 
+import { getText } from "@/i18n/app";
+import { sharedText } from "@/i18n/en/app/shared";
 import {
   useEffect,
   useRef,
@@ -178,8 +180,8 @@ export function InlineEdit({
       <button
         ref={display}
         type="button"
-        aria-label={`${label}: ${shown || "empty"}`}
-        title="Click to edit"
+        aria-label={`${label}: ${shown || getText(sharedText).empty}`}
+        title={getText(sharedText).clickToEdit}
         aria-keyshortcuts="F2"
         onClick={() => setEditing(true)}
         onKeyDown={(e) => {

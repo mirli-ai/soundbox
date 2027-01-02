@@ -7,6 +7,8 @@
  * arrow keys nudge it when the handle has focus.
  */
 
+import { getText } from "@/i18n/app";
+import { sharedText } from "@/i18n/en/app/shared";
 import { useCallback, useRef, useState, type CSSProperties } from "react";
 
 import { cn } from "@/lib/utils";
@@ -57,12 +59,12 @@ export function usePanelWidth({
     <div
       role="separator"
       aria-orientation="vertical"
-      aria-label="Resize panel"
+      aria-label={getText(sharedText).resizePanel}
       aria-valuemin={min}
       aria-valuemax={max}
       aria-valuenow={width}
       tabIndex={0}
-      title="Drag to resize · double-click to reset"
+      title={getText(sharedText).resizeHint}
       className={cn(
         "group/handle absolute inset-y-3 z-20 hidden w-2 cursor-col-resize touch-none outline-none md:block",
         edge === "left" ? "-left-[5px]" : "-right-[5px]",

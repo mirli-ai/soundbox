@@ -24,6 +24,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api, type CloudSurveyAnswers, errorMessage } from "@/lib/api";
 import { CircleCheckIcon, Loader2Icon } from "@/lib/icons";
+import { useText } from "@/i18n/app";
+import { rich } from "@/i18n/format";
+import { cloudSignupText } from "@/i18n/en/app/cloud-signup";
+import { sharedText } from "@/i18n/en/app/shared";
 
 const JOINED_KEY = "mirli.cloud-waitlist-joined";
 
@@ -45,55 +49,19 @@ function saveJoined(email: string) {
 
 type Question = { [Q in keyof CloudSurveyAnswers]-?: {
   name: Q;
-  label: string;
-  options: { value: NonNullable<CloudSurveyAnswers[Q]>; label: string }[];
+  options: NonNullable<CloudSurveyAnswers[Q]>[];
 } }[keyof CloudSurveyAnswers];
 
+/** In the order they are asked. The words are in `cloudSignupText.survey`. */
 const QUESTIONS: Question[] = [
-  {
-    name: "use",
-    label: "What would you make?",
-    options: [
-      { value: "music", label: "Music" },
-      { value: "voice", label: "Voices" },
-      { value: "sfx", label: "Sound effects" },
-      { value: "mix", label: "A mix" },
-    ],
-  },
-  {
-    name: "made_for",
-    label: "What is it for?",
-    options: [
-      { value: "videos", label: "Videos" },
-      { value: "games", label: "Games" },
-      { value: "podcasts", label: "Podcasts" },
-      { value: "music", label: "Music" },
-      { value: "other", label: "Something else" },
-    ],
-  },
-  {
-    name: "gpu",
-    label: "Do you have a graphics card that runs AI?",
-    options: [
-      { value: "yes", label: "Yes" },
-      { value: "no", label: "No" },
-      { value: "unsure", label: "Not sure" },
-    ],
-  },
-  {
-    name: "heard",
-    label: "How did you hear about Mirli?",
-    options: [
-      { value: "search", label: "Search" },
-      { value: "social", label: "YouTube or social" },
-      { value: "github", label: "GitHub" },
-      { value: "friend", label: "A friend" },
-      { value: "other", label: "Somewhere else" },
-    ],
-  },
+  { name: "use", options: ["music", "voice", "sfx", "mix"] },
+  { name: "made_for", options: ["videos", "games", "podcasts", "music", "other"] },
+  { name: "gpu", options: ["yes", "no", "unsure"] },
+  { name: "heard", options: ["search", "social", "github", "friend", "other"] },
 ];
 
 function CloudSurvey({ token, onDone }: { token: string; onDone: () => void }) {
+  const t = useText(cloudSignupText);
   const [answers, setAnswers] = useState<CloudSurveyAnswers>({});
   const send = useMutation({ mutationFn: () => api.answerCloudSurvey(token, answers), onSuccess: onDone });
   const picked = Object.values(answers).some(Boolean);
@@ -107,19 +75,22 @@ function CloudSurvey({ token, onDone }: { token: string; onDone: () => void }) {
       }}
     >
       <p className="text-sm" role="status">
-        <strong className="font-medium">You're on the list.</strong> Four quick questions, all optional.
+        {rich(t.surveyIntro, { b: (c) => <strong className="font-medium">{c}</strong> })}
       </p>
-      {QUESTIONS.map((q) => (
-        <div key={q.name} className="grid gap-2">
-          <p className="text-sm font-medium">{q.label}</p>
-          <ChoicePills<string>
-            label={q.label}
-            value={answers[q.name]}
-            options={q.options}
-            onChange={(v) => setAnswers((a) => ({ ...a, [q.name]: v }))}
-          />
-        </div>
-      ))}
+      {QUESTIONS.map((q) => {
+        const words: { label: string; options: Record<string, string> } = t.survey[q.name];
+        return (
+          <div key={q.name} className="grid gap-2">
+            <p className="text-sm font-medium">{words.label}</p>
+            <ChoicePills<string>
+              label={words.label}
+              value={answers[q.name]}
+              options={q.options.map((value) => ({ value, label: words.options[value] ?? value }))}
+              onChange={(v) => setAnswers((a) => ({ ...a, [q.name]: v }))}
+            />
+          </div>
+        );
+      })}
       {send.isError && (
         <p className="text-destructive text-sm" role="alert">
           {errorMessage(send.error)}
@@ -127,11 +98,11 @@ function CloudSurvey({ token, onDone }: { token: string; onDone: () => void }) {
       )}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="ghost" onClick={onDone}>
-          Skip
+          {t.skip}
         </Button>
         <Button type="submit" disabled={!picked || send.isPending}>
           {send.isPending && <Loader2Icon className="size-4 animate-spin" aria-hidden />}
-          Send
+          {t.send}
         </Button>
       </div>
     </form>
@@ -139,6 +110,8 @@ function CloudSurvey({ token, onDone }: { token: string; onDone: () => void }) {
 }
 
 export function CloudSignupDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const t = useText(cloudSignupText);
+  const shared = useText(sharedText);
   const [email, setEmail] = useState("");
   const [joined, setJoined] = useState<string | null>(readJoined);
   // Only right after a join, and only when the waitlist has questions to ask.
@@ -169,10 +142,9 @@ export function CloudSignupDialog({ open, onOpenChange }: { open: boolean; onOpe
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Mirli Cloud</DialogTitle>
+          <DialogTitle>{t.title}</DialogTitle>
           <DialogDescription>
-            All of Mirli, no graphics card needed. Make sound effects, music and voices on our GPUs and pay only for
-            what you make. It isn't open yet.
+            {t.description}
           </DialogDescription>
         </DialogHeader>
 
@@ -183,8 +155,7 @@ export function CloudSignupDialog({ open, onOpenChange }: { open: boolean; onOpe
             <p className="flex items-start gap-2.5 text-sm" role="status">
               <CircleCheckIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
               <span>
-                <strong className="font-medium">You're on the list.</strong> We'll email {joined} once, when Mirli
-                Cloud opens.
+                {rich(t.joined, { b: (c) => <strong className="font-medium">{c}</strong> }, { email: joined })}
               </span>
             </p>
             <div className="flex justify-end gap-2">
@@ -195,20 +166,20 @@ export function CloudSignupDialog({ open, onOpenChange }: { open: boolean; onOpe
                   setEmail("");
                 }}
               >
-                Use another address
+                {t.anotherAddress}
               </Button>
-              <Button onClick={() => onOpenChange(false)}>Done</Button>
+              <Button onClick={() => onOpenChange(false)}>{shared.done}</Button>
             </div>
           </div>
         ) : (
           <form className="grid gap-3" onSubmit={submit} noValidate>
-            <Label htmlFor="cloud-email">Email</Label>
+            <Label htmlFor="cloud-email">{t.email}</Label>
             <div className="flex gap-2">
               <Input
                 id="cloud-email"
                 type="email"
                 autoComplete="email"
-                placeholder="you@example.com"
+                placeholder={t.emailPlaceholder}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 aria-invalid={join.isError || undefined}
@@ -218,7 +189,7 @@ export function CloudSignupDialog({ open, onOpenChange }: { open: boolean; onOpe
               />
               <Button type="submit" disabled={!email.trim() || join.isPending}>
                 {join.isPending && <Loader2Icon className="size-4 animate-spin" aria-hidden />}
-                Join the waitlist
+                {t.join}
               </Button>
             </div>
             {join.isError ? (
@@ -227,7 +198,7 @@ export function CloudSignupDialog({ open, onOpenChange }: { open: boolean; onOpe
               </p>
             ) : (
               <p id="cloud-email-note" className="text-muted-foreground text-sm">
-                One email when it opens, nothing else. The link in it takes you off the list.
+                {t.note}
               </p>
             )}
           </form>

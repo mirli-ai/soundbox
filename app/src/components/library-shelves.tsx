@@ -11,6 +11,9 @@
 import { Link, NavLink } from "react-router-dom";
 import { PlayIcon } from "@/lib/icons";
 
+import { count as countText, useText } from "@/i18n/app";
+import { libraryText } from "@/i18n/en/app/library";
+import { sharedText } from "@/i18n/en/app/shared";
 import { Button } from "@/components/ui/button";
 import { ProjectThumb } from "@/components/project-thumb";
 import { formatDuration } from "@/lib/format";
@@ -18,14 +21,9 @@ import { usePlayerStore } from "@/lib/player-store";
 import { cn } from "@/lib/utils";
 import type { Project, Sound, TagCount } from "@/lib/api";
 
-const KIND_CHIPS = [
-  { value: "all", label: "All" },
-  { value: "music", label: "Music" },
-  { value: "sfx", label: "SFX" },
-  { value: "voice", label: "Speech" },
-] as const;
+const KINDS = ["all", "music", "sfx", "voice"] as const;
 
-export type KindFilter = (typeof KIND_CHIPS)[number]["value"];
+export type KindFilter = (typeof KINDS)[number];
 
 /** All / Music / SFX / Speech as a filter on the combined Library. */
 export function LibraryKindChips({
@@ -37,23 +35,24 @@ export function LibraryKindChips({
   onChange: (v: KindFilter) => void;
   className?: string;
 }) {
+  const t = useText(libraryText).kinds;
   return (
-    <div role="tablist" aria-label="Kind" className={cn("border-border flex gap-5 border-b", className)}>
-      {KIND_CHIPS.map((c) => (
+    <div role="tablist" aria-label={t.label} className={cn("border-border flex gap-5 border-b", className)}>
+      {KINDS.map((kind) => (
         <button
-          key={c.value}
+          key={kind}
           type="button"
           role="tab"
-          aria-selected={value === c.value}
-          onClick={() => onChange(c.value)}
+          aria-selected={value === kind}
+          onClick={() => onChange(kind)}
           className={cn(
             "focus-visible:ring-ring/50 -mb-px border-b-2 pb-2 text-sm font-medium outline-none transition-colors focus-visible:ring-2",
-            value === c.value
+            value === kind
               ? "border-foreground text-foreground"
               : "text-muted-foreground hover:text-foreground border-transparent",
           )}
         >
-          {c.label}
+          {t[kind]}
         </button>
       ))}
     </div>
@@ -61,21 +60,22 @@ export function LibraryKindChips({
 }
 
 const LIBRARY_TABS = [
-  { to: "/library", label: "Sounds", end: true },
-  { to: "/projects", label: "Projects", end: false },
-  { to: "/voice/lab", label: "Voices", end: false },
+  { to: "/library", key: "sounds", end: true },
+  { to: "/projects", key: "projects", end: false },
+  { to: "/voice/lab", key: "voices", end: false },
 ] as const;
 
 /** Sounds / Projects / Voices: the Library's sections, as a music app's
  *  library has Songs / Playlists / Workspaces. */
 export function LibraryTabs() {
+  const t = useText(libraryText).shelves;
   return (
-    <nav aria-label="Library sections" className="border-border flex gap-5 border-b">
-      {LIBRARY_TABS.map((t) => (
+    <nav aria-label={t.sections} className="border-border flex gap-5 border-b">
+      {LIBRARY_TABS.map((tab) => (
         <NavLink
-          key={t.to}
-          to={t.to}
-          end={t.end}
+          key={tab.to}
+          to={tab.to}
+          end={tab.end}
           className={({ isActive }) =>
             cn(
               "focus-visible:ring-ring/50 -mb-px border-b-2 pb-2 text-sm font-medium outline-none transition-colors focus-visible:ring-2",
@@ -85,7 +85,7 @@ export function LibraryTabs() {
             )
           }
         >
-          {t.label}
+          {t[tab.key]}
         </NavLink>
       ))}
     </nav>
@@ -119,6 +119,8 @@ export function ShelfTile({
   count,
   ...rest
 }: { name: string; count: number | "catalogue" } & ({ to: string } | { onClick: () => void })) {
+  const t = useText(libraryText).shelves;
+  const { sounds } = useText(sharedText);
   const body = (
     <>
       <span className="relative block aspect-square overflow-hidden rounded-md ring-1 ring-border ring-inset">
@@ -128,7 +130,7 @@ export function ShelfTile({
         </span>
       </span>
       <span className="readout text-muted-foreground">
-        {count === "catalogue" ? "Sample catalogue" : `${count} sound${count === 1 ? "" : "s"}`}
+        {count === "catalogue" ? t.sampleCatalogue : countText(sounds, count)}
       </span>
     </>
   );
@@ -162,6 +164,7 @@ export function LibraryShelves({
    *  sounds to browse. */
   includeEmpty?: boolean;
 }) {
+  const text = useText(libraryText).shelves;
   const withSounds = includeEmpty ? projects : projects.filter((p) => p.sound_count > 0);
   const topTags = [...tags].sort((a, b) => b.count - a.count).slice(0, 12);
   if (withSounds.length === 0 && topTags.length === 0) return null;
@@ -169,10 +172,10 @@ export function LibraryShelves({
     <div className="grid gap-5">
       {withSounds.length > 0 && (
         <Shelf
-          title="Projects"
+          title={text.projects}
           more={
             <Link to="/projects" className="decoration-signal text-xs underline decoration-2 underline-offset-4">
-              Show all
+              {text.showAll}
             </Link>
           }
         >
@@ -182,7 +185,7 @@ export function LibraryShelves({
         </Shelf>
       )}
       {topTags.length > 0 && (
-        <Shelf title="By tag">
+        <Shelf title={text.byTag}>
           {topTags.map((t) => (
             onTag ? (
               <ShelfTile key={t.tag} name={t.tag} count={t.count} onClick={() => onTag(t.tag)} />
@@ -198,6 +201,8 @@ export function LibraryShelves({
 
 /** A project opened as a collection: cover, name, a log line and Play. */
 export function CollectionHeader({ project, sounds }: { project: Project; sounds: Sound[] }) {
+  const t = useText(libraryText).shelves;
+  const shared = useText(sharedText);
   const play = usePlayerStore((s) => s.play);
   const setSound = usePlayerStore((s) => s.setSound);
   const total = sounds.reduce((sum, s) => sum + (s.duration_s || 0), 0);
@@ -209,12 +214,12 @@ export function CollectionHeader({ project, sounds }: { project: Project; sounds
         className="size-28 shrink-0 rounded-md ring-1 ring-border ring-inset [&>span]:text-4xl"
       />
       <div className="grid min-w-0 gap-1.5">
-        <span className="label-caps text-muted-foreground">Project</span>
+        <span className="label-caps text-muted-foreground">{t.project}</span>
         <h1 className="font-display truncate text-4xl leading-none font-extrabold tracking-[0.01em] uppercase">
           {project.name}
         </h1>
         <span className="readout text-muted-foreground">
-          {project.sound_count} sound{project.sound_count === 1 ? "" : "s"}
+          {countText(shared.sounds, project.sound_count)}
           {total > 0 && ` · ${formatDuration(total)}`}
         </span>
         <div className="flex items-center gap-2 pt-1">
@@ -228,10 +233,10 @@ export function CollectionHeader({ project, sounds }: { project: Project; sounds
             }}
           >
             <PlayIcon />
-            Play
+            {t.play}
           </Button>
           <Button size="sm" variant="outline" asChild>
-            <Link to="/projects">All projects</Link>
+            <Link to="/projects">{t.allProjects}</Link>
           </Button>
         </div>
       </div>

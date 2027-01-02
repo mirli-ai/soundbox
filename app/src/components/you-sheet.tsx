@@ -30,6 +30,8 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { REPO_URL, SITE_URL } from "@/lib/marketing-links";
 import { useActivateProfile, useProfiles } from "@/lib/queries";
 import { cn } from "@/lib/utils";
+import { useText } from "@/i18n/app";
+import { shellText, type PageKey } from "@/i18n/en/app/shell";
 
 /**
  * "You": everything that is not one of the five tab-bar places, on phones and
@@ -48,14 +50,14 @@ export const useYouSheet = create<{ open: boolean; setOpen: (open: boolean) => v
   setOpen: (open) => set({ open }),
 }));
 
-type Item = { to: string; label: string; icon: LucideIcon };
+type Item = { to: string; label: PageKey; icon: LucideIcon };
 
 const ITEMS: Item[] = [
-  { to: "/projects", label: "Projects", icon: FolderIcon },
-  { to: "/models", label: "Models", icon: CpuIcon },
-  { to: "/agents", label: "Agents", icon: BotIcon },
-  { to: "/activity", label: "Activity", icon: ActivityIcon },
-  { to: "/settings", label: "Settings", icon: SettingsIcon },
+  { to: "/projects", label: "projects", icon: FolderIcon },
+  { to: "/models", label: "models", icon: CpuIcon },
+  { to: "/agents", label: "agents", icon: BotIcon },
+  { to: "/activity", label: "activity", icon: ActivityIcon },
+  { to: "/settings", label: "settings", icon: SettingsIcon },
 ];
 
 /** The paths the sheet's items lead to, so the rail can light "You". */
@@ -65,6 +67,7 @@ const rowClass =
   "flex min-h-12 w-full items-center gap-3 rounded-lg px-3 text-left text-[0.9375rem] outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50 [&>svg:first-child]:text-muted-foreground [&>svg]:size-5 [&>svg]:shrink-0";
 
 export function YouSheet() {
+  const t = useText(shellText);
   const { open, setOpen } = useYouSheet();
   const { pathname } = useLocation();
   const { resolvedTheme } = useTheme();
@@ -88,8 +91,8 @@ export function YouSheet() {
         >
           {/* A grab handle: says this is a sheet that can be pulled down. */}
           <div aria-hidden="true" className="bg-muted-foreground/30 mx-auto mb-2 h-1 w-10 rounded-full" />
-          <SheetTitle className="sr-only">You</SheetTitle>
-          <SheetDescription className="sr-only">Your profile, settings and the rest of Mirli</SheetDescription>
+          <SheetTitle className="sr-only">{t.you.title}</SheetTitle>
+          <SheetDescription className="sr-only">{t.you.description}</SheetDescription>
 
           {/* The profile, like an account: whose library this is. Switching
               is a whole data directory, so the list is out in the open. */}
@@ -101,7 +104,7 @@ export function YouSheet() {
                 </span>
                 <span className="grid min-w-0 flex-1 leading-tight">
                   <span className="truncate font-medium">{active.name}</span>
-                  <span className="text-muted-foreground truncate text-xs">Profile</span>
+                  <span className="text-muted-foreground truncate text-xs">{t.profiles.profile}</span>
                 </span>
               </div>
               {profiles.length > 1 &&
@@ -119,12 +122,12 @@ export function YouSheet() {
                 ))}
               <button type="button" className={rowClass} onClick={() => setManageOpen(true)}>
                 <PlusIcon />
-                <span className="flex-1">New profile…</span>
+                <span className="flex-1">{t.profiles.newAction}</span>
               </button>
             </div>
           )}
 
-          <nav aria-label="More">
+          <nav aria-label={t.you.more}>
             {ITEMS.map(({ to, label, icon: Icon }) => {
               const here = pathname === to || pathname.startsWith(`${to}/`);
               return (
@@ -136,7 +139,7 @@ export function YouSheet() {
                   className={cn(rowClass, here && "bg-accent font-medium")}
                 >
                   <Icon />
-                  <span className="flex-1">{label}</span>
+                  <span className="flex-1">{t.pages[label]}</span>
                   <ChevronRightIcon className="text-muted-foreground size-4!" />
                 </NavLink>
               );
@@ -146,16 +149,16 @@ export function YouSheet() {
           <div className="border-border mt-1 border-t pt-1">
             <button type="button" className={rowClass} onClick={() => setThemeOpen(true)}>
               {resolvedTheme === "light" ? <SunIcon /> : <MoonIcon />}
-              <span className="flex-1">Theme</span>
+              <span className="flex-1">{t.sidebar.theme}</span>
             </button>
             {/* The landing page is the public site, not an app route. */}
             <a href={SITE_URL} target="_blank" rel="noreferrer noopener" className={rowClass} onClick={close}>
               <InfoIcon />
-              <span className="flex-1">About Mirli</span>
+              <span className="flex-1">{t.sidebar.about}</span>
             </a>
             <a href={REPO_URL} target="_blank" rel="noreferrer noopener" className={rowClass} onClick={close}>
               <StarIcon />
-              <span className="flex-1">Star on GitHub</span>
+              <span className="flex-1">{t.you.star}</span>
               {stars !== null && (
                 <span className="text-muted-foreground label-caps tabular-nums">{formatStars(stars)}</span>
               )}
@@ -170,7 +173,7 @@ export function YouSheet() {
             >
               <CloudIcon />
               <span className="flex-1 text-left">Mirli Cloud</span>
-              <span className="text-muted-foreground label-caps">Waitlist</span>
+              <span className="text-muted-foreground label-caps">{t.you.waitlist}</span>
             </button>
           </div>
         </SheetContent>
@@ -185,13 +188,14 @@ export function YouSheet() {
 /** The phone header's button for the sheet: the profile's initials, or a
  *  person while the profile loads. Hidden from the medium size class up. */
 export function YouButton() {
+  const t = useText(shellText);
   const setOpen = useYouSheet((s) => s.setOpen);
   const { data } = useProfiles();
   const active = data?.profiles.find((p) => p.active);
   return (
     <button
       type="button"
-      aria-label="You"
+      aria-label={t.you.title}
       onClick={() => setOpen(true)}
       className="bg-muted text-foreground focus-visible:ring-ring/50 relative flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold uppercase outline-none after:absolute after:-inset-1.5 focus-visible:ring-2 medium:hidden"
     >

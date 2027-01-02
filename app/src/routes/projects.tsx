@@ -4,6 +4,11 @@ import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { FolderIcon, FolderPlusIcon, Trash2Icon } from "@/lib/icons";
 
+import { count, getText, useText } from "@/i18n/app";
+import { libraryText } from "@/i18n/en/app/library";
+import { sharedText } from "@/i18n/en/app/shared";
+import { fmt } from "@/i18n/format";
+
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,6 +20,8 @@ import { useCan, useCreateProject, useDeleteProject, useProjects } from "@/lib/q
 import type { Project } from "@/lib/api";
 
 export function ProjectsPage() {
+  const t = useText(libraryText).projects;
+  const shared = useText(sharedText);
   const navigate = useNavigate();
   const { data: projects, isLoading, isError, error } = useProjects();
   const createProject = useCreateProject();
@@ -30,7 +37,7 @@ export function ProjectsPage() {
   const needle = query.trim().toLowerCase();
   const builtIn = useCan().browser_only;
   const showMirli = builtIn && "mirli".includes(needle);
-  const total = (projects?.length ?? 0) + Number(builtIn);
+  const total = (projects?.length ?? 0) + Number(Boolean(builtIn));
   const shown = needle
     ? (projects ?? []).filter((p) => p.name.toLowerCase().includes(needle))
     : (projects ?? []);
@@ -53,14 +60,14 @@ export function ProjectsPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-heading text-2xl font-semibold tracking-tight">Projects</h1>
+          <h1 className="font-heading text-2xl font-semibold tracking-tight">{t.title}</h1>
           <p className="text-muted-foreground text-sm">
-            {projects ? `${total} project${total === 1 ? "" : "s"}` : " "}
+            {projects ? count(t.total, total) : " "}
           </p>
         </div>
         <Button ref={newButton} onClick={() => setCreating(true)}>
           <FolderPlusIcon />
-          New project
+          {t.newProject}
         </Button>
       </div>
 
@@ -70,7 +77,7 @@ export function ProjectsPage() {
         <SearchInput
           value={query}
           onChange={setQuery}
-          placeholder="Search projects…"
+          placeholder={t.searchPlaceholder}
           className="max-w-sm"
         />
       )}
@@ -79,8 +86,8 @@ export function ProjectsPage() {
         <Input
           autoFocus
           value={draftName}
-          placeholder="Project name"
-          aria-label="New project name"
+          placeholder={t.namePlaceholder}
+          aria-label={t.newName}
           className="max-w-sm"
           onChange={(e) => setDraftName(e.target.value)}
           onBlur={commitCreate}
@@ -105,17 +112,17 @@ export function ProjectsPage() {
           ))}
         </div>
       ) : isError ? (
-        <EmptyState tone="error" title="Could not load projects">
-          {error instanceof Error ? error.message : "Unknown error"}
+        <EmptyState tone="error" title={t.loadFailed}>
+          {error instanceof Error ? error.message : shared.unknownError}
         </EmptyState>
       ) : !shown.length && !showMirli ? (
         <EmptyState
           icon={FolderIcon}
-          title={needle ? "No projects match that" : "No projects yet"}
+          title={needle ? t.noMatches : t.empty}
         >
           {needle
-            ? "Try a different name, or clear the search."
-            : "Projects group sounds and sessions together — create one to get started."}
+            ? t.noMatchesHint
+            : t.emptyHint}
         </EmptyState>
       ) : (
         /* The same square tiles as the Library and Dashboard shelves, laid
@@ -133,7 +140,7 @@ export function ProjectsPage() {
               <Button
                 variant="secondary"
                 size="icon-sm"
-                aria-label={`Delete project ${p.name}`}
+                aria-label={fmt(t.delete, { name: p.name })}
                 className="absolute top-1.5 right-1.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 no-hover:opacity-100"
                 onClick={() => deleteProject(p, { description: unfiledNote(p.sound_count) })}
               >
@@ -150,5 +157,5 @@ export function ProjectsPage() {
 
 function unfiledNote(n: number): string | undefined {
   if (n === 0) return undefined;
-  return `Its ${n} sound${n === 1 ? "" : "s"} stay in the library, unfiled.`;
+  return count(getText(libraryText).projects.unfiled, n);
 }

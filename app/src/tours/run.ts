@@ -12,6 +12,9 @@ import { toast } from "sonner";
 
 import { useTourStore } from "./store";
 import type { Tour, TourStep } from "./types";
+import { getText } from "@/i18n/app";
+import { sharedText } from "@/i18n/en/app/shared";
+import { toursText } from "@/i18n/en/app/tours";
 
 const el = (name: string) => document.querySelector<HTMLElement>(`[data-tour="${name}"]`);
 
@@ -69,25 +72,28 @@ export async function runTour(tour: Tour): Promise<void> {
     toast(tour.title, { description: tour.needs });
     return;
   }
+  const shared = getText(sharedText);
+  // Read once: a tour may build its steps afresh on each read, and they are compared below.
+  const all = tour.steps;
   const [{ driver }] = await Promise.all([import("driver.js"), import("driver.js/dist/driver.css")]);
   useTourStore.getState().markSeen(tour.id);
   useTourStore.getState().markOffered([tour.id]);
 
   // The first step's tabs open before anything is measured: what they show
   // is where the next few steps point.
-  if (tour.steps[0]) await prepare(tour.steps[0]);
+  if (all[0]) await prepare(all[0]);
   // Lists and shelves arrive a moment after the page: give them a little time.
-  const targets = tour.steps.flatMap((s) => (s.target ? [s.target] : []));
+  const targets = all.flatMap((s) => (s.target ? [s.target] : []));
   for (let t = 0; t < 1500 && targets.some((n) => !el(n)); t += 100) await tick(100);
   // A step whose target is not on the page (a panel that is closed, a
   // narrower window) is left out, so the tour never points at nothing.
-  const steps = tour.steps.filter((s) => !s.target || el(s.target) || s.click);
+  const steps = all.filter((s) => !s.target || el(s.target) || s.click);
   const d = driver({
     showProgress: true,
-    progressText: "{{current}} of {{total}}",
-    nextBtnText: "Next",
-    prevBtnText: "Back",
-    doneBtnText: "Done",
+    progressText: getText(toursText).progress,
+    nextBtnText: shared.next,
+    prevBtnText: shared.back,
+    doneBtnText: shared.done,
     allowClose: true,
     overlayOpacity: 0.45,
     stagePadding: 6,
@@ -116,6 +122,6 @@ export async function runTour(tour: Tour): Promise<void> {
     else d.movePrevious();
   }
   active = d;
-  if (steps[0] && steps[0] !== tour.steps[0]) await prepare(steps[0]);
+  if (steps[0] && steps[0] !== all[0]) await prepare(steps[0]);
   d.drive();
 }
