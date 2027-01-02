@@ -281,6 +281,8 @@ export const listenText = area("listen", {
     previousChapter: "Previous chapter",
     nextChapter: "Next chapter",
     position: "Position in chapter",
+    /** Read out by a screen reader for that slider: "1:00 of 5:00". */
+    elapsed: "{elapsed} of {total}",
     timeLeft: "Time left in this chapter at the current speed",
     speedNow: "Speed {speed}x",
     speed: "Speed",

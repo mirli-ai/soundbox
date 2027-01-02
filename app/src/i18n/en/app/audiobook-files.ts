@@ -216,8 +216,6 @@ export const audiobookFilesText = area("audiobookFiles", {
       sceneBreak: "Scene break",
       splitHere: "Split here",
       none: "No sections.",
-      /** Title of the second half of a split section. */
-      continued: "{title} (continued)",
     },
 
     details: {

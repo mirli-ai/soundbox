@@ -248,6 +248,7 @@ const listen: TranslationOf<typeof listenText> = {
     previousChapter: "上一章",
     nextChapter: "下一章",
     position: "本章播放位置",
+    elapsed: "已播放 {elapsed}，共 {total}",
     timeLeft: "按当前速度播放，本章剩余的时间",
     speedNow: "速度 {speed}x",
     speed: "速度",

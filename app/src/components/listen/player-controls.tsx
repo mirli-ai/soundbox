@@ -124,7 +124,7 @@ export function Scrubber() {
     <div className="space-y-1.5">
       <Slider
         aria-label={text.position}
-        aria-valuetext={`${clock(shown)} / ${clock(duration)}`}
+        aria-valuetext={fmt(text.elapsed, { elapsed: clock(shown), total: clock(duration) })}
         min={0}
         max={Math.max(duration, 0.1)}
         step={0.1}

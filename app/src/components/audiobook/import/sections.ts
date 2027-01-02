@@ -8,9 +8,6 @@
  * review screen shows is exactly what the book gets.
  */
 
-import { getText } from "@/i18n/app";
-import { audiobookFilesText } from "@/i18n/en/app/audiobook-files";
-import { fmt } from "@/i18n/format";
 import type { ChapterKind } from "@/lib/audiobook-types";
 
 import type { ImportEdits, ImportSection, SectionPart } from "./api";
@@ -115,7 +112,7 @@ export function splitAt(list: WorkingSection[], index: number, at: number, title
     }
     offset += len;
   }
-  const second: WorkingSection = { ...s, key: nextKey(), title: title ?? fmt(getText(audiobookFilesText).import.sections.continued, { title: s.title }), parts: tail };
+  const second: WorkingSection = { ...s, key: nextKey(), title: title ?? `${s.title} (continued)`, parts: tail };
   return [...list.slice(0, index), { ...s, parts: head }, second, ...list.slice(index + 1)];
 }
 

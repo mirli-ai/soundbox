@@ -184,7 +184,6 @@ const audiobookFiles: TranslationOf<typeof audiobookFilesText> = {
       sceneBreak: "场景分隔",
       splitHere: "在此拆分",
       none: "没有任何部分。",
-      continued: "{title}（续）",
     },
 
     details: {
