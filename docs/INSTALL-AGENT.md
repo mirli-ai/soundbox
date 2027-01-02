@@ -30,9 +30,9 @@ HTTP API, which is documented in full in [API.md](API.md).
 - **Reuse what exists.** Weights live under `~/.mirli/models` and are shared
   by every profile. If `GET /api/models` shows a model as `installed`, do not
   download it again.
-- **Name what you could not do.** The first launch of an unsigned installer
-  needs a click from the user (SmartScreen or Gatekeeper). Say so rather than
-  skipping it.
+- **Name what you could not do.** The Windows installer is not signed yet,
+  so its first launch needs a click from the user (SmartScreen). Say so rather
+  than skipping it.
 - **Do not change network settings or firewall rules.** The server binds to
   loopback and needs nothing opened.
 

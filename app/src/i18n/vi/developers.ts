@@ -56,7 +56,7 @@ const developers: Messages["developers"] = {
         when: "Máy cá nhân chạy Windows 10/11 x64 hoặc macOS (Apple silicon hoặc Intel).",
         steps: [
           "Tải bộ cài phù hợp với máy từ https://mirli.app/download/ (bản phát hành GitHub mới nhất: `x64-setup.exe`, `aarch64.dmg` hoặc `x64.dmg`) và chạy nó. Ứng dụng có sẵn Node và máy chủ riêng.",
-          "Các bản dựng chưa được ký mã, nên lần mở đầu tiên sẽ hiện SmartScreen (Windows) hoặc Gatekeeper (macOS). Agent không thể bấm qua bước đó; hãy nhờ người dùng xác nhận.",
+          "Bộ cài Windows chưa được ký số, nên lần mở đầu tiên sẽ hiện SmartScreen. Agent không thể bấm qua bước đó; hãy nhờ người dùng xác nhận. Ứng dụng macOS đã được ký và công chứng.",
           "Khi ứng dụng đang mở, máy chủ trả lời ở `127.0.0.1:17494`:",
         ],
       },
