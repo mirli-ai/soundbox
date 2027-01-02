@@ -26,6 +26,7 @@ to follow [Semantic Versioning](https://semver.org/).
 - Removed the breadcrumb row from public website pages.
 
 - Moved Mirli Web breadcrumbs into page content and removed the Library shortcut from site and web app navigation.
+- **mirli.app and the README open on a film.** "Just ask Claude" plays at the top of both: a Claude chat installs the Mirli plugin and builds a scene, voices first, then the sounds around them.
 
 ### Added
 

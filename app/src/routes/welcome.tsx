@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { ProductShots } from "@/components/product-shots";
 import { PlatformPicker } from "@/components/download-cta";
 import { HeroClips } from "@/components/hero-clips";
+import { HeroFilm } from "@/components/hero-film";
 import { type ExampleId } from "@/content/examples";
 import { assetUrl } from "@/lib/asset-url";
 import { cloudWaitlistHref, MODELS_HUB_HREF, REPO_URL, repoFile, webAppHref } from "@/lib/marketing-links";
@@ -678,6 +679,7 @@ export function WelcomePage() {
         {m.common.skipToContent}
       </a>
       <main id="main">
+        <HeroFilm />
         <Hero />
 
         <Studio />
