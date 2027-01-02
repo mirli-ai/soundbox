@@ -848,7 +848,7 @@ export class MirliService {
       }
     }
 
-    if (request.fit) {
+    if (request.fit === "start") {
       if (request.loop || request.edit) {
         throw new ModelError(
           `Fit works on a new render, so it cannot be combined with ${request.loop ? "Loop" : `"${request.edit}"`}.`,
@@ -970,7 +970,7 @@ export class MirliService {
     // quiet before and after the sound.
     const renderS = req.loop
       ? loopRenderSeconds(req.duration_s, info.max_duration_s)
-      : req.fit
+      : req.fit === "start"
         ? fitRenderSeconds(req.duration_s, info.max_duration_s)
         : req.duration_s;
     try {
@@ -1021,7 +1021,7 @@ export class MirliService {
         let generated = await render(usedSeed);
         let retryReasons: string[] | null = null;
         // A fitted sound is judged on the part that is kept.
-        const fitTake = () => (req.fit ? fitStart(generated.audio, generated.sampleRate, req.duration_s) : null);
+        const fitTake = () => (req.fit === "start" ? fitStart(generated.audio, generated.sampleRate, req.duration_s) : null);
         let fitted = fitTake();
         const faults = qa.modelFaults(fitted?.sound ?? generated.audio, generated.sampleRate);
         if (faults.length && !pinned) {

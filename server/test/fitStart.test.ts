@@ -35,6 +35,8 @@ describe("where the sound starts", () => {
     ["after a stray click", join2(quiet(0.2), tone(0.005), quiet(0.8), tone(1)), 1.005],
     ["at once", tone(1), 0],
     ["in a very quiet render", join2(quiet(0.5), tone(1, 0.002)), 0.5],
+    ["on the first tick of a clock, not the loudest", join2(quiet(0.3), ...[0.3, 0.3, 0.3, 0.3, 0.32].flatMap((l) => [tone(0.012, l), quiet(0.988)])), 0.3],
+    ["on the first drip, not the loudest", join2(quiet(0.2), tone(0.02, 0.1), quiet(1), tone(0.02, 0.2), quiet(1), tone(0.02, 0.4)), 0.2],
     ["on a sound shorter than the hold", join2(quiet(0.4), tone(0.01), quiet(0.4)), 0.4],
   ])("%s", (_name, audio, at) => {
     expect(Math.abs(soundStart(audio, SR) / SR - at)).toBeLessThan(0.016);

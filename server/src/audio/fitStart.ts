@@ -17,7 +17,8 @@ import { type Audio, applyFades, frameCount } from "./dsp.js";
 /** Extra to render: a second for the quiet end, half a second for the lead. */
 const SPARE_S = 1.5;
 /** How far under the loudest moment still counts as the sound. Measured
- *  against the render, because models differ in level and in noise. */
+ *  against the render, because models differ in level and in noise. At -36,
+ *  three of 20 door slams started 1.2 to 2.3 s early, on faint noise. */
 const START_DB = -30;
 /** The level is read in blocks of this length... */
 const BLOCK_S = 0.01;
@@ -33,7 +34,8 @@ export function fitRenderSeconds(seconds: number, maxSeconds: number): number {
   return Math.max(seconds, Math.min(maxSeconds, seconds + SPARE_S));
 }
 
-/** The frame the sound starts on: the first that holds, or the loudest block. */
+/** The frame the sound starts on: the first that holds, or for a sound made
+ *  only of short ticks and drips, the first of them. */
 export function soundStart(audio: Audio, sampleRate: number): number {
   const hop = Math.max(1, Math.round(BLOCK_S * sampleRate));
   const levels: number[] = [];
@@ -49,7 +51,7 @@ export function soundStart(audio: Audio, sampleRate: number): number {
   if (peak === 0) return 0;
   const floor = peak * 10 ** (START_DB / 20);
   let held = 0;
-  let block = levels.indexOf(peak);
+  let block = levels.findIndex((level) => level >= floor);
   for (let i = 0; i < levels.length; i++) {
     held = levels[i]! >= floor ? held + 1 : 0;
     if (held === HOLD_BLOCKS) {
