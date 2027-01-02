@@ -23,6 +23,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useText } from "@/i18n/app";
+import { sharedText } from "@/i18n/en/app/shared";
+import { soundText } from "@/i18n/en/app/sound";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
@@ -64,13 +67,14 @@ export function RepaintControls({
   /** Distinguishes the label/field pairing when both surfaces are mounted. */
   idPrefix?: string;
 }) {
+  const t = useText(soundText).repaint;
   const patch = (part: Partial<RepaintOptions>) => onChange({ ...value, ...part });
 
   return (
     <>
       <div className="space-y-2">
         <Label className="text-muted-foreground text-xs font-normal" htmlFor={`${idPrefix}-prompt`}>
-          What should be there
+          {t.prompt}
         </Label>
         <Textarea
           id={`${idPrefix}-prompt`}
@@ -78,13 +82,13 @@ export function RepaintControls({
           maxLength={2000}
           value={value.prompt}
           onChange={(e) => patch({ prompt: e.target.value })}
-          placeholder={placeholder || "Leave empty to reroll the same description"}
+          placeholder={placeholder || t.promptPlaceholder}
         />
       </div>
 
       <div>
         <div className="flex items-baseline justify-between">
-          <Label className="text-muted-foreground text-xs font-normal">Strength</Label>
+          <Label className="text-muted-foreground text-xs font-normal">{t.strength}</Label>
           <span className="text-xs font-medium tabular-nums">{value.strength.toFixed(2)}</span>
         </div>
         <div className="mt-2">
@@ -97,21 +101,20 @@ export function RepaintControls({
           />
         </div>
         <p className="text-muted-foreground mt-2 text-xs leading-relaxed">
-          Low keeps the original performance and varies it; high replaces what
-          was there.
+          {t.strengthHint}
         </p>
       </div>
 
       <div className="space-y-2">
-        <Label className="text-muted-foreground text-xs font-normal">Mode</Label>
+        <Label className="text-muted-foreground text-xs font-normal">{t.mode}</Label>
         <Select value={value.mode} onValueChange={(v) => patch({ mode: v as RepaintMode })}>
           <SelectTrigger className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="conservative">Conservative — follow the surrounding bars</SelectItem>
-            <SelectItem value="balanced">Balanced</SelectItem>
-            <SelectItem value="aggressive">Aggressive — follow the new description</SelectItem>
+            <SelectItem value="conservative">{t.conservative}</SelectItem>
+            <SelectItem value="balanced">{t.balanced}</SelectItem>
+            <SelectItem value="aggressive">{t.aggressive}</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -146,11 +149,13 @@ export function RepaintDialog({
   onConfirm: () => void;
   busy?: boolean;
 }) {
+  const t = useText(soundText).repaint;
+  const shared = useText(sharedText);
   return (
     <Dialog open={open} onOpenChange={(o) => !busy && onOpenChange(o)}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Repaint</DialogTitle>
+          <DialogTitle>{t.repaint}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
 
@@ -165,10 +170,10 @@ export function RepaintDialog({
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
-            Cancel
+            {shared.cancel}
           </Button>
           <Button onClick={onConfirm} disabled={busy}>
-            Repaint
+            {t.repaint}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -8,6 +8,8 @@ import type { QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { create } from "zustand";
 
+import { getText } from "@/i18n/app";
+import { exportText } from "@/i18n/en/app/export";
 import { api, errorMessage, type MasterSettings } from "@/lib/api";
 
 export interface MasterRun {
@@ -43,7 +45,7 @@ export function followMasterJob(soundId: string, jobId: string, settings: Master
         setRun(soundId, { settings, masterId: job.result?.sounds?.[0] ?? null });
         void qc.invalidateQueries({ queryKey: ["sounds"] });
       } else if (job.status === "error") {
-        fail(job.error || "Mastering failed");
+        fail(job.error || getText(exportText).master.failed);
       } else if (job.status === "cancelled") {
         forgetMasterRun(soundId);
       }

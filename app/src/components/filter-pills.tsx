@@ -5,6 +5,9 @@
  * a filter looks the same on every page that has one.
  */
 
+import { getText } from "@/i18n/app";
+import { sharedText } from "@/i18n/en/app/shared";
+import { fmt } from "@/i18n/format";
 import type { ReactNode } from "react";
 import { ArrowUpDownIcon, ChevronDownIcon, XIcon } from "@/lib/icons";
 
@@ -48,7 +51,9 @@ export function FilterMenu({
         <button
           type="button"
           className={cn(PILL, compact && PILL_COMPACT, value ? PILL_ON : PILL_OFF)}
-          aria-label={value ? `${label}: ${valueLabel ?? value}. Change.` : `Filter by ${label.toLowerCase()}`}
+          aria-label={value
+              ? fmt(getText(sharedText).changeFilter, { label, value: valueLabel ?? value })
+              : fmt(getText(sharedText).filterBy, { label: label.toLowerCase() })}
         >
           {label}
           {value && <span className="max-w-32 truncate font-normal opacity-80">· {valueLabel ?? value}</span>}
@@ -85,7 +90,7 @@ export function SortMenu<T extends string>({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button type="button" className={cn(PILL, PILL_OFF)} aria-label={`Sort: ${current}. Change.`}>
+        <button type="button" className={cn(PILL, PILL_OFF)} aria-label={fmt(getText(sharedText).changeSort, { current })}>
           <ArrowUpDownIcon aria-hidden="true" />
           <span className="text-foreground">{current}</span>
           <ChevronDownIcon aria-hidden="true" />
@@ -161,7 +166,7 @@ export function FilterChip({ label, onClear }: { label: string; onClear: () => v
       <button
         type="button"
         onClick={onClear}
-        aria-label={`Clear ${label}`}
+        aria-label={fmt(getText(sharedText).clearNamed, { label })}
         className="text-muted-foreground hover:text-foreground hover:bg-background/60 rounded-full p-0.5"
       >
         <XIcon className="size-3" />
