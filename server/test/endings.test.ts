@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { frameCount, readWav } from "../src/audio/dsp.js";
-import { endingRenderSeconds, fitEnding, promptTempo } from "../src/audio/ending.js";
+import { beforeEnding, endingRenderSeconds, fitEnding, promptTempo } from "../src/audio/ending.js";
 import { buildApp } from "../src/app.js";
 import { Config } from "../src/config.js";
 import type { JobHandle } from "../src/jobs.js";
@@ -95,6 +95,29 @@ describe("fitEnding", () => {
   });
   it("survives silence", () => {
     expect(frameCount(fitEnding([new Float32Array(SR)], SR, 2))).toBe(2 * SR);
+  });
+});
+
+describe("a take with more to come", () => {
+  /** Levels per second, as a tone. */
+  const levels = (db: number[]) => [
+    Float32Array.from({ length: db.length * SR }, (_, i) => 10 ** (db[Math.floor(i / SR)]! / 20) * Math.sin(i / 20)),
+  ];
+  const loud = (n: number) => Array<number>(n).fill(-18);
+  it("goes on from before the model wound down", () => {
+    const early = levels([...loud(42), ...Array<number>(18).fill(-33)]);
+    expect(beforeEnding(early, SR, 54)).toBe(42);
+    expect(beforeEnding(levels(loud(60)), SR, 54)).toBe(54);
+    // A quiet passage inside the music is no ending.
+    expect(beforeEnding(levels([...loud(18), -31, -31, -30, -35, ...loud(38)]), SR, 54)).toBe(54);
+    expect(beforeEnding(levels([...loud(31), ...Array<number>(29).fill(-60)]), SR, 40)).toBe(31);
+  });
+  it("leaves out what a model starts after its ending", () => {
+    const fitted = fitEnding(levels([...loud(24), -35, -70, -70, -30, -25]), SR, 20);
+    expect(lastSound(fitted)).toBeGreaterThan(19.5);
+    // The quiet end of the music, not the two seconds after the gap.
+    const rmsOf = (from: number) => Math.sqrt(fitted[0]!.subarray(from * SR, (from + 1) * SR).reduce((a, v) => a + v * v, 0) / SR);
+    expect(rmsOf(17)).toBeGreaterThan(0.07);
   });
 });
 

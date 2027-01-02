@@ -83,6 +83,9 @@ export async function extendWindowed(
   capS: number,
   generate: (req: ExtendPassRequest) => Promise<Audio>,
   requestedWindowS?: number | null,
+  /** How many of a pass's seconds to keep, of at most `latest`. For a pass
+   *  that isn't the last: its ending can start before the margin. */
+  keepUntil: (result: Audio, latest: number) => number = (_, latest) => latest,
 ): Promise<Audio> {
   const { window, stride, margin } = planExtend(capS, frameCount(source) / rate, requestedWindowS);
 
@@ -104,7 +107,9 @@ export async function extendWindowed(
     const returnedS = frameCount(result) / rate;
     // A pass that is not the last drops its margin, even when the model
     // returned less than asked: whatever it did return ends in an ending.
-    const keepEnd = last ? returnedS : Math.min(window + stride, returnedS - margin);
+    const latest = last ? returnedS : Math.min(window + stride, returnedS - margin);
+    // Too little new would take forever to get there.
+    const keepEnd = last ? latest : Math.min(latest, Math.max(keepUntil(result, latest), window + stride / 2));
     if (keepEnd - window <= 0.01) {
       // The model returned the tail and nothing usable after it. Continuing
       // would spin, so stop with what there is.

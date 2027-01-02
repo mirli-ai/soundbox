@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve, extname } from "node:path";
 
 import * as dsp from "./audio/dsp.js";
-import { endingRenderSeconds, fitEnding, promptTempo } from "./audio/ending.js";
+import { beforeEnding, endingRenderSeconds, fitEnding, promptTempo } from "./audio/ending.js";
 import { MIN_LOOP_S, loopRenderSeconds, makeLoop, repeatLoop, seamWarnings } from "./audio/loop.js";
 import * as qa from "./audio/qa.js";
 import { setWavLoop, wavFrames } from "./audio/smpl.js";
@@ -1006,7 +1006,8 @@ export class MirliService {
                 });
             if (!long) return take;
             // The ending written at the maximum is not the one wanted.
-            const keep = Math.round((info.max_duration_s - EXTEND_MARGIN_S) * take.sampleRate);
+            const keepS = beforeEnding(take.audio, take.sampleRate, info.max_duration_s - EXTEND_MARGIN_S);
+            const keep = Math.round(keepS * take.sampleRate);
             const first = { audio: take.audio.map((ch) => ch.slice(0, keep)), sampleRate: take.sampleRate };
             return await this.extendWindowed(model, info, { ...req, duration_s: renderS }, first, seed, handle, { from: base + span * 0.3, span: span * 0.6 });
           } catch (exc) {
@@ -1925,6 +1926,7 @@ export class MirliService {
         }
       },
       req.edit_options?.extend_window_s,
+      req.ending ? (result, latest) => beforeEnding(result, rate, latest) : undefined,
     );
     return { audio, sampleRate: rate };
   }

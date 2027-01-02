@@ -24,6 +24,10 @@ const ENDED_DB = 28;
 const SHORT_ENDED_DB = 12;
 /** Kept past that point, faded, for the last of the decay. */
 const TAIL_S = 0.3;
+/** Quiet for this long and then not: that's something new. */
+const NEW_START_S = 0.8;
+/** A second of music this far under the usual level is winding down. */
+const WOUND_DOWN_DB = 8;
 /** Rendered on top of what was asked: the earliest stop measured, and a bit.
  *  It was as early in short takes as in long ones. */
 const SPARE_S = 7;
@@ -43,10 +47,8 @@ export function promptTempo(prompt: string): number | null {
   return bpm >= 40 && bpm <= 240 ? bpm : null;
 }
 
-/** Exactly `seconds` of `audio`, ending where the music does. */
-export function fitEnding(audio: Audio, sampleRate: number, seconds: number, bpm: number | null = null): Audio {
-  const want = Math.round(seconds * sampleRate);
-  const block = Math.round(BLOCK_S * sampleRate);
+/** How loud each block is, in dB: the louder channel. */
+function blockLevels(audio: Audio, block: number): number[] {
   const levels: number[] = [];
   for (let at = 0; at < frameCount(audio); at += block) {
     let power = 0;
@@ -58,9 +60,42 @@ export function fitEnding(audio: Audio, sampleRate: number, seconds: number, bpm
     }
     levels.push(10 * Math.log10(power + 1e-12));
   }
-  const body = [...levels].sort((a, b) => a - b)[Math.floor(levels.length / 2)] ?? -120;
+  return levels;
+}
+const median = (of: number[]): number => [...of].sort((a, b) => a - b)[Math.floor(of.length / 2)] ?? -120;
+
+/**
+ * Where to go on from in a take that is to be made longer: before the model
+ * winds down, so the next pass doesn't carry on from a fade. In one measured
+ * take that began 18 seconds before its end. No later than `latest` seconds,
+ * and never in the first half.
+ */
+export function beforeEnding(audio: Audio, sampleRate: number, latest: number): number {
+  const levels = blockLevels(audio, sampleRate); // a second each: music has gaps
+  const body = median(levels);
+  const last = levels.slice(0, Math.floor(latest)).findLastIndex((db) => db > body - WOUND_DOWN_DB) + 1;
+  return last >= latest - 1 ? latest : Math.max(last, latest / 2);
+}
+
+/** Exactly `seconds` of `audio`, ending where the music does. */
+export function fitEnding(audio: Audio, sampleRate: number, seconds: number, bpm: number | null = null): Audio {
+  const want = Math.round(seconds * sampleRate);
+  const block = Math.round(BLOCK_S * sampleRate);
+  const levels = blockLevels(audio, block);
+  const body = median(levels);
   const ended = SHORT_ENDED_DB + (ENDED_DB - SHORT_ENDED_DB) * Math.min(1, seconds / 3);
-  const last = levels.findLastIndex((db) => db > Math.max(-60, body - ended));
+  const heard = (db: number): boolean => db > Math.max(-60, body - ended);
+  let last = levels.findLastIndex(heard);
+  // After its ending a model may start on something new. That isn't wanted, as
+  // long as what came before is long enough.
+  for (let at = last, gap = 0; at >= Math.max(1, want / block); at--) {
+    if (heard(levels[at]!)) {
+      if (gap * BLOCK_S >= NEW_START_S) last = at;
+      gap = 0;
+    } else {
+      gap++;
+    }
+  }
   // Less of it in a very short fit, which would otherwise be mostly decay.
   const tail = Math.min(TAIL_S, seconds / 4);
   const end = Math.min(frameCount(audio), (last + 1) * block + Math.round(tail * sampleRate));
