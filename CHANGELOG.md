@@ -90,7 +90,6 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- Versions of one sound are called variations everywhere, not also variants and takes. On a phone, the create form names **Guidance** (it was CFG), **Seed**, **Negative prompt** and **Tags**. A sound's menu names your computer's own file manager, and a **Conditional** licence badge opens its conditions.
 - Vevo2 is no longer picked to read text with no voice chosen. It needs a voice recording to copy.
 - On the website, going back from a sound's page keeps your search, and searching the sound library for "shot" no longer lists every one-shot group.
 - Cancelling a read before it starts no longer leaves an empty session in the library.
@@ -103,6 +102,7 @@ to follow [Semantic Versioning](https://semver.org/).
 - Screen readers say what each slider is and its value in the units on screen, in the create panel, the sound editor, speech settings and the audiobook player.
 - An engine or model that isn't installed is no longer reported as a download that stopped.
 - A gated model refused by Hugging Face no longer shows the card for a download mirror.
+- Versions of one sound are called variations everywhere, not also variants and takes. On a phone, the create form names **Guidance** (it was CFG), **Seed**, **Negative prompt** and **Tags**. A sound's menu names your computer's own file manager, and a **Conditional** licence badge opens its conditions.
 - The Linux `.deb` installs alongside the `nodejs` package. Both contained `/usr/bin/node`, so whichever came second failed to install. Mirli's own copy of Node is now `mirli-node`, and updating removes the old one. If you used Mirli's `node` command yourself, or forced the old package over `nodejs`, run `sudo apt install --reinstall nodejs` after updating.
 - Closing a dialog with the keyboard puts you back on the button that opened it, instead of at the top of the page. Popovers and a few unlabelled fields now have names for screen readers.
 - `/v1/audio/speech` with no voice named no longer picks a model that only clones when another speech model is ready.
