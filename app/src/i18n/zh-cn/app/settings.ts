@@ -175,7 +175,6 @@ const settings: TranslationOf<typeof settingsText> = {
 
   page: {
     title: "设置",
-    subtitle: "与你的音频一起保存在本地。更改会即时保存。",
     loadFailed: "无法加载设置",
     saveFailed: "无法保存设置",
     groupsNav: "设置分组",

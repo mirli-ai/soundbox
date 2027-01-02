@@ -44,8 +44,7 @@ const assistant: TranslationOf<typeof assistantText> = {
 
   off: {
     title: "助手已关闭",
-    about:
-      "助手依靠在你电脑上运行的小型语言模型工作，而提示词助手目前处于关闭状态，因此这里无法回答你。打开后，它可以为你的音频选择模型、编写提示词，并按你的指示处理已打开的时间线。",
+    about: "选择模型、编写提示词并编辑已打开的时间线",
     turnOn: "打开提示词助手",
   },
 

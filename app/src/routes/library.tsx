@@ -440,11 +440,12 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
           {!browser && items.length > 0 && (
             <>
               <Button variant="outline" size="sm" className="h-9" data-tour="lib-select" aria-pressed={selected !== null} onClick={() => setSelected(selected ? null : new Map())}>
-                <CheckIcon />
+                {/* No icons on a phone: longer languages need the room. */}
+                {!compact && <CheckIcon />}
                 {t.select}
               </Button>
               <Button variant="outline" size="sm" className="h-9" disabled={gathering} onClick={() => void gather(setExporting)}>
-                <DownloadIcon />
+                {!compact && <DownloadIcon />}
                 {total > MAX_SOUNDS ? fmt(t.exportFirst, { n: MAX_SOUNDS }) : t.export}
               </Button>
             </>

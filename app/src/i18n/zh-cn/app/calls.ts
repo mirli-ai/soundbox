@@ -8,9 +8,7 @@ const calls: TranslationOf<typeof callsText> = {
   number: "No. {number}",
 
   home: {
-    eyebrow: "通话",
     title: "通话",
-    intro: "在你自己的 GPU 上与角色实时语音通话。你说话，对方用自己的声音回答，你随时可以插话。",
     unreachable: "无法连接 Mirli 服务器：{error}",
     voiceTag: "语音",
     characterTag: "角色",
@@ -55,7 +53,6 @@ const calls: TranslationOf<typeof callsText> = {
 
   editor: {
     characterTag: "角色",
-    newCharacterTag: "新建角色",
     loadFailed: "无法加载这个角色：{error}",
     nameMissing: "给角色起个名字。",
     promptMissing: "请描述要绘制的肖像。",

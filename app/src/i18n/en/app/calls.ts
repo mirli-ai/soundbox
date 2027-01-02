@@ -12,11 +12,7 @@ export const callsText = area("calls", {
   number: "No. {number}",
 
   home: {
-    /** Small label over the heading. */
-    eyebrow: "calls",
     title: "Calls",
-    intro:
-      "Real-time voice calls with characters, on your own GPU. You talk, they answer out loud in their own voice, and you can talk over them any time.",
     unreachable: "Can't reach the Mirli server: {error}",
     /** Small labels on the two cards. */
     voiceTag: "voice",
@@ -69,7 +65,6 @@ export const callsText = area("calls", {
 
   editor: {
     characterTag: "character",
-    newCharacterTag: "new character",
     loadFailed: "Couldn't load this character: {error}",
     nameMissing: "Give them a name.",
     promptMissing: "Describe the portrait to draw.",

@@ -258,7 +258,6 @@ const voices: TranslationOf<typeof voicesText> = {
 
   create: {
     title: "创建声音",
-    intro: "这里的每个声音都在你的电脑上制作。选择新声音的制作方式。",
     range: "最短 {min} 秒 · 最长 {max} 秒",
     noAudio: "不需要音频",
     create: "创建",
@@ -278,7 +277,7 @@ const voices: TranslationOf<typeof voicesText> = {
 
   clone: {
     title: "克隆声音",
-    intro: "干净的单人语音克隆效果最好。音乐和房间噪声会被带进克隆声音。",
+    intro: "单人语音，没有音乐和房间噪声",
     noSpeech: "这段音频中没有检测到语音。",
     transcribeFailed: "转写失败。",
     noTranscriber: "尚未安装转写模型。在“模型”页面下载 Qwen3-ASR。",
@@ -344,8 +343,6 @@ const voices: TranslationOf<typeof voicesText> = {
 
   compare: {
     title: "比较声音",
-    about:
-      "选择两到四个声音和一句台词，每个声音依次用各自的模型朗读，结果并排显示。连续听同样的文字，是做出选择最快的方法。",
     group: "要比较的声音",
     modelMissing: "{model} 未安装",
     noModel: "没有可用的文本转语音模型",
@@ -361,7 +358,6 @@ const voices: TranslationOf<typeof voicesText> = {
 
   convert: {
     title: "转换声音",
-    about: "保留表演，更换说话人：用你的某个克隆声音重新演唱作品库中的一个音频。",
     source: "源音频",
     pickSound: "选择音频",
     target: "目标声音",

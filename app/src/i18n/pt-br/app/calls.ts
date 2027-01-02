@@ -8,10 +8,7 @@ const calls: TranslationOf<typeof callsText> = {
   number: "Nº {number}",
 
   home: {
-    eyebrow: "ligações",
     title: "Ligações",
-    intro:
-      "Ligações de voz em tempo real com personagens, na sua própria GPU. Você fala, eles respondem em voz alta com a própria voz, e você pode interromper quando quiser.",
     unreachable: "Não foi possível acessar o servidor do Mirli: {error}",
     voiceTag: "voz",
     characterTag: "personagem",
@@ -59,7 +56,6 @@ const calls: TranslationOf<typeof callsText> = {
 
   editor: {
     characterTag: "personagem",
-    newCharacterTag: "novo personagem",
     loadFailed: "Não foi possível carregar este personagem: {error}",
     nameMissing: "Dê um nome ao personagem.",
     promptMissing: "Descreva o retrato a desenhar.",

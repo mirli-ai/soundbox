@@ -28,10 +28,8 @@ export const audiobookText = area("audiobook", {
   shelf: {
     project: "Project: {name}",
     everyProject: "Show books from every project",
-    intro: "Turn a manuscript into a narrated book, chapter by chapter, with a voice for every character.",
     /** {duration} is a length of audio, like 1:20. */
-    introVoiced:
-      "Turn a manuscript into a narrated book, chapter by chapter, with a voice for every character. {duration} voiced so far.",
+    introVoiced: "{duration} voiced",
     /** Button: the public-domain books that come with Mirli. */
     classics: "Classics",
     importManuscript: "Import manuscript",

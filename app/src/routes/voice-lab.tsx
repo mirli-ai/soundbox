@@ -331,12 +331,7 @@ function ComparePanel({
 
   return (
     <div className="border-border space-y-4 rounded-xl border p-4">
-      <div>
-        <h2 className="font-heading text-sm font-semibold tracking-tight">{t.title}</h2>
-        <p className="text-muted-foreground mt-1 text-sm">
-          {t.about}
-        </p>
-      </div>
+      <h2 className="font-heading text-sm font-semibold tracking-tight">{t.title}</h2>
 
       <div className="flex flex-wrap gap-1.5" role="group" aria-label={t.group}>
         {voices.filter((v) => offered.includes(v) || picked.includes(v.id)).map((voice) => {
@@ -488,12 +483,7 @@ function VoiceConvertPanel({ models, voices }: { models: Model[]; voices: Voice[
 
   return (
     <div className="border-border space-y-4 rounded-xl border p-4">
-      <div>
-        <h2 className="font-heading text-sm font-semibold tracking-tight">{t.title}</h2>
-        <p className="text-muted-foreground mt-1 text-sm">
-          {t.about}
-        </p>
-      </div>
+      <h2 className="font-heading text-sm font-semibold tracking-tight">{t.title}</h2>
 
       <div className="flex flex-wrap items-end gap-3">
         <div className="w-56 space-y-1.5">

@@ -227,7 +227,7 @@ export function VoiceCreatePage() {
           <ArrowLeftIcon className="size-4" />
           {text.voiceLab}
         </Link>
-        <PageHeading className="mt-2" title={t.title}>{t.intro}</PageHeading>
+        <PageHeading className="mt-2" title={t.title} />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

@@ -322,7 +322,6 @@ export const voicesText = area("voices", {
   /** The page that offers the ways to make a voice. */
   create: {
     title: "Voice creation",
-    intro: "Every voice here is made on your machine. Pick how this one starts.",
     /** How much audio is needed. */
     range: "Min {min} sec · Max {max} sec",
     noAudio: "No audio needed",
@@ -346,7 +345,7 @@ export const voicesText = area("voices", {
   /** The page that clones a voice from clips. */
   clone: {
     title: "Clone a voice",
-    intro: "Clean, single-speaker speech clones best. Music and room noise end up in the clone.",
+    intro: "One speaker, no music or room noise",
     noSpeech: "No speech found in that clip.",
     transcribeFailed: "Transcription failed.",
     noTranscriber: "No transcription model is installed. Download Qwen3-ASR from the Models page.",
@@ -426,8 +425,6 @@ export const voicesText = area("voices", {
   /** One line read by several voices, side by side. */
   compare: {
     title: "Compare voices",
-    about:
-      "Pick two to four voices and one line — each reads it through its own model, one after another, and the takes land side by side. Hearing them back to back on the same words is the quickest way to choose.",
     group: "Voices to compare",
     /** {model} is a model's id. */
     modelMissing: "{model} isn't installed",
@@ -448,8 +445,6 @@ export const voicesText = area("voices", {
   /** Giving an existing sound a different speaker. */
   convert: {
     title: "Convert a voice",
-    about:
-      "Keep the performance, change the speaker: a sound from your Library is re-sung in one of your cloned voices.",
     source: "Source sound",
     pickSound: "Pick a sound",
     target: "Target voice",

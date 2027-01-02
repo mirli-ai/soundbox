@@ -365,7 +365,7 @@ export function AgentsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeading title={t.title}>{t.intro}</PageHeading>
+      <PageHeading title={t.title} />
 
       {statusLoading ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

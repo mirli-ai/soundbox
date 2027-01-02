@@ -88,7 +88,6 @@ const listen: TranslationOf<typeof listenText> = {
     matches: { one: "{count} Treffer", other: "{count} Treffer" },
     topPicks: "Empfehlungen",
     collections: "Sammlungen",
-    collectionsHint: "Stöbere nach Form, Stimmung und Länge",
     toListenTo: { one: "{count} zum Hören", other: "{count} zum Hören" },
     viewAll: "Alle anzeigen",
     lengths: {
@@ -175,7 +174,6 @@ const listen: TranslationOf<typeof listenText> = {
 
   book: {
     openFailed: "Dieses Buch konnte nicht geöffnet werden",
-    breadcrumb: "Brotkrümelnavigation",
     by: "Von {author}",
     narratedBy: "Gelesen von {narrator}",
     narratedByMore: {

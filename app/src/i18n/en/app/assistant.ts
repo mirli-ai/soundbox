@@ -53,8 +53,7 @@ export const assistantText = area("assistant", {
   /** In place of the chat while the prompt assistant is off. */
   off: {
     title: "The assistant is off",
-    about:
-      "It runs on a small language model, on your machine, and the prompt assistant is switched off — so there is nothing here to answer you. Turn it on and it can pick a model for your sound, write the prompt for it, and take instructions about a timeline you have open.",
+    about: "Picks a model, writes the prompt and edits the open timeline",
     turnOn: "Turn on the prompt assistant",
   },
 

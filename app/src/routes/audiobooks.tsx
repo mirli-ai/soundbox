@@ -142,7 +142,7 @@ export function AudiobooksPage() {
             </button>
           </span>
         )}
-        <p>{totalVoiced > 0 ? fmt(t.introVoiced, { duration: formatDuration(totalVoiced) }) : t.intro}</p>
+        {totalVoiced > 0 && <p>{fmt(t.introVoiced, { duration: formatDuration(totalVoiced) })}</p>}
       </PageHeading>
 
       {all.length >= FILTER_THRESHOLD && (

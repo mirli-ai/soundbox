@@ -16,9 +16,7 @@ const audiobook: TranslationOf<typeof audiobookText> = {
   shelf: {
     project: "Proyecto: {name}",
     everyProject: "Mostrar los libros de todos los proyectos",
-    intro: "Convierte un manuscrito en un libro narrado, capítulo a capítulo, con una voz para cada personaje.",
-    introVoiced:
-      "Convierte un manuscrito en un libro narrado, capítulo a capítulo, con una voz para cada personaje. {duration} de audio hasta ahora.",
+    introVoiced: "{duration} narrados",
     classics: "Clásicos",
     importManuscript: "Importar manuscrito",
     newBook: "Nuevo libro",

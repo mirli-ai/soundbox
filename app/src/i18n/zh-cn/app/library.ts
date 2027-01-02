@@ -126,7 +126,7 @@ const library: TranslationOf<typeof libraryText> = {
     noMatches: "没有匹配的项目",
     noMatchesHint: "换个名称试试，或清除搜索。",
     empty: "还没有项目",
-    emptyHint: "项目可以把音频和会话归在一起。新建一个即可开始。",
+    emptyHint: "把音频和会话归到一起",
     delete: "删除项目“{name}”",
     unfiled: { other: "其中的 {count} 个音频仍保留在作品库中，不再属于任何项目。" },
   },
@@ -142,7 +142,7 @@ const library: TranslationOf<typeof libraryText> = {
 
   trash: {
     title: "回收站",
-    about: { other: "你删除的音频、会话和有声书会在这里保留 {count} 天，之后将被永久删除。" },
+    about: { other: "保留 {count} 天" },
     kinds: {
       sound: "音频",
       session: "会话",
@@ -158,7 +158,6 @@ const library: TranslationOf<typeof libraryText> = {
     emptyQuestion: { other: "永久删除全部 {count} 项？" },
     readFailed: "无法读取回收站",
     isEmpty: "回收站是空的",
-    isEmptyHint: "删除的内容会先放到这里，方便你随时恢复。",
     list: "已删除的内容",
   },
 

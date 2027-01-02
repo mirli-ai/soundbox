@@ -162,7 +162,7 @@ export const libraryText = area("library", {
     noMatches: "No projects match that",
     noMatchesHint: "Try a different name, or clear the search.",
     empty: "No projects yet",
-    emptyHint: "Projects group sounds and sessions together — create one to get started.",
+    emptyHint: "Group sounds and sessions together",
     delete: "Delete project {name}",
     /** In the toast after a project is deleted. */
     unfiled: {
@@ -186,8 +186,8 @@ export const libraryText = area("library", {
   trash: {
     title: "Trash",
     about: {
-      one: "Sounds, sessions and audiobooks you delete stay here for {count} days, then are deleted for good.",
-      other: "Sounds, sessions and audiobooks you delete stay here for {count} days, then are deleted for good.",
+      one: "Kept for {count} day",
+      other: "Kept for {count} days",
     } as Plural,
     kinds: {
       sound: "Sound",
@@ -213,7 +213,6 @@ export const libraryText = area("library", {
     } as Plural,
     readFailed: "Couldn't read the trash",
     isEmpty: "The trash is empty",
-    isEmptyHint: "Things you delete come here first, so you can bring them back.",
     /** Screen reader name of the list. */
     list: "Deleted items",
   },

@@ -31,7 +31,7 @@ export const shellText = area("shell", {
     variationSets: "Sets",
     batch: "Batch",
     console: "Console",
-    generate: "Generate",
+    chat: "Chat",
     calls: "Calls",
     newCharacter: "New Character",
     voiceCreation: "Voice Creation",
@@ -269,7 +269,7 @@ export const shellText = area("shell", {
     placeholder: "Sounds, stories, voices, models, pages…  ({shortcut})",
     goTo: {
       dashboard: "Go to Dashboard",
-      generate: "Go to Generate",
+      generate: "Go to Chat",
       console: "Go to Console",
       tools: "Go to Tools",
       calls: "Go to Calls",
@@ -416,8 +416,6 @@ export const shellText = area("shell", {
   },
 
   activity: {
-    description:
-      "The server’s own log, newest last. Every generation tags its lines with a job id — click one to follow just that job.",
     backendChecking: "Backend checking…",
     backendRunning: "Backend running",
     backendDown: "Backend not responding",
@@ -429,7 +427,6 @@ export const shellText = area("shell", {
 
   dashboard: {
     title: "Welcome back",
-    description: "Pick up where you left off, or start something new.",
     /** Button. */
     newSound: "New sound",
     noModels: "No models installed yet",

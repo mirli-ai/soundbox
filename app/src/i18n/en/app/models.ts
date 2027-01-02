@@ -46,10 +46,6 @@ export const modelsText = area("models", {
 
   page: {
     title: "Models",
-    introLocal:
-      "The open-weight models that make your sounds. One sits in VRAM at a time; loading another unloads it.",
-    introRemote:
-      "Models that run elsewhere: each render is sent to them, so there is nothing to download.",
     loadFailed: "Could not load models",
     emptyLocal: "The backend reported no models.",
     emptyEndpoints:
@@ -133,8 +129,7 @@ export const modelsText = area("models", {
   /** Ready-made sets of models, installed with one button. */
   packs: {
     title: "Packs",
-    intro:
-      "One model each for sound effects, music and voice, picked for this machine. Commercial-use licences only; the list below has the rest.",
+    intro: "SFX, music and voice · commercial use OK",
     hide: "Hide packs",
     show: "Show packs",
     tiers: {

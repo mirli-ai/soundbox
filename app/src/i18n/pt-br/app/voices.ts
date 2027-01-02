@@ -268,7 +268,6 @@ const voices: TranslationOf<typeof voicesText> = {
 
   create: {
     title: "Criação de voz",
-    intro: "Todas as vozes daqui são criadas na sua máquina. Escolha como esta começa.",
     range: "Mín. {min} s · Máx. {max} s",
     noAudio: "Não precisa de áudio",
     create: "Criar",
@@ -288,7 +287,7 @@ const voices: TranslationOf<typeof voicesText> = {
 
   clone: {
     title: "Clonar uma voz",
-    intro: "Fala limpa, de uma só pessoa, clona melhor. Música e ruído do ambiente vão parar no clone.",
+    intro: "Uma só pessoa, sem música nem ruído do ambiente",
     noSpeech: "Nenhuma fala encontrada nesse clipe.",
     transcribeFailed: "A transcrição falhou.",
     noTranscriber: "Nenhum modelo de transcrição instalado. Baixe o Qwen3-ASR na página Modelos.",
@@ -356,8 +355,6 @@ const voices: TranslationOf<typeof voicesText> = {
 
   compare: {
     title: "Comparar vozes",
-    about:
-      "Escolha de duas a quatro vozes e uma frase. Cada uma a lê pelo próprio modelo, uma depois da outra, e os takes ficam lado a lado. Ouvi-las em sequência com as mesmas palavras é o jeito mais rápido de escolher.",
     group: "Vozes a comparar",
     modelMissing: "{model} não está instalado",
     noModel: "Nenhum modelo de texto para fala está pronto",
@@ -373,7 +370,6 @@ const voices: TranslationOf<typeof voicesText> = {
 
   convert: {
     title: "Converter uma voz",
-    about: "Mantenha a performance e troque a voz: um som da sua Biblioteca é recriado com uma das suas vozes clonadas.",
     source: "Som de origem",
     pickSound: "Escolher um som",
     target: "Voz de destino",

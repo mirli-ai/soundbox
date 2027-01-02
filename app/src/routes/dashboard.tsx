@@ -93,9 +93,7 @@ export function DashboardPage() {
             {t.newSound}
           </Button>
         }
-      >
-        {t.description}
-      </PageHeading>
+      />
 
       {/* Setup was skipped and nothing is installed, so every card below this
           leads to a dead end. Says so once, here, rather than reopening the

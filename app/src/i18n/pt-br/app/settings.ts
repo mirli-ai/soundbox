@@ -185,7 +185,6 @@ const settings: TranslationOf<typeof settingsText> = {
 
   page: {
     title: "Configurações",
-    subtitle: "Salvas localmente, junto com seus sons. As mudanças são salvas na hora.",
     loadFailed: "Não foi possível carregar as configurações",
     saveFailed: "Não foi possível salvar as configurações",
     groupsNav: "Grupos de configurações",

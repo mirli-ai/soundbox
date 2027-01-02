@@ -45,8 +45,7 @@ const assistant: TranslationOf<typeof assistantText> = {
 
   off: {
     title: "El asistente está desactivado",
-    about:
-      "Funciona con un modelo de lenguaje pequeño, en tu equipo, y el asistente de prompts está desactivado, así que aquí no hay nada que te responda. Actívalo y podrá elegir un modelo para tu sonido, escribir el prompt y seguir instrucciones sobre la línea de tiempo que tengas abierta.",
+    about: "Elige un modelo, escribe el prompt y edita la línea de tiempo abierta",
     turnOn: "Activar el asistente de prompts",
   },
 

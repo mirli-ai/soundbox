@@ -29,7 +29,7 @@ export const TITLES: Record<string, PageKey> = {
   "/dashboard": "home",
   "/agents": "agents",
   "/console": "console",
-  "/chat": "generate",
+  "/chat": "chat",
   "/library": "library",
   "/library/sfx": "sfx",
   "/library/music": "music",

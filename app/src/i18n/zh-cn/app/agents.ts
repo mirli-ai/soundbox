@@ -3,8 +3,6 @@ import type { TranslationOf } from "../../messages";
 
 const agents: TranslationOf<typeof agentsText> = {
   title: "智能体",
-  intro:
-    "Mirli 专为由 AI 智能体通过 MCP 操控而设计，而不只是通过这个应用使用。这个页面就是它们的控制中心：谁连接过、调用了什么、结果如何。",
 
   stats: {
     calls: "调用次数（24 小时）",
@@ -62,8 +60,7 @@ const agents: TranslationOf<typeof agentsText> = {
   },
 
   telemetry: {
-    offer:
-      "想在 Jaeger、Honeycomb 或其他 OTLP 后端中查看 MCP 调用？在<link>设置</link>中填写收集器端点即可，无需额外安装。",
+    offer: "把 MCP 调用发送到 OTLP 收集器：<link>设置</link>",
     exporting: "正在将追踪和指标导出到 <code>{endpoint}</code>",
   },
 
