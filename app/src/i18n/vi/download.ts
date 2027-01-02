@@ -20,9 +20,11 @@ const download: Messages["download"] = {
   installers: {
     label: "Cài đặt",
     title: "Chọn nền tảng của bạn",
-    body: "Một bộ cài có sẵn mọi thứ. Mô hình được tải từ ứng dụng khi bạn dùng lần đầu. Mirli trước đây là Soundbox, và tên file bộ cài vẫn mang tên đó.",
+    body: "Một bộ cài có sẵn mọi thứ. Mô hình được tải từ ứng dụng khi bạn dùng lần đầu. Mirli trước đây là Soundbox.",
     yours: "Của bạn",
     latestRelease: "Bản phát hành mới nhất",
+    windows:
+      "Windows có thể hiện cảnh báo vì bộ cài chưa được ký số. Chọn <b>More info</b>, rồi chọn <b>Run anyway</b>.",
     linux:
       "Dùng Linux? <latest>Bản phát hành mới nhất</latest> có AppImage và .deb. Các bản cũ hơn có trên <releases>trang phát hành</releases>.",
   },

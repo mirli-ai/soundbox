@@ -37,12 +37,12 @@ xattr -dr com.apple.quarantine /Applications/Soundbox.app
 On Linux, these commands start the AppImage or install the `.deb`:
 
 ```bash title="AppImage"
-chmod +x Soundbox_*.AppImage
-./Soundbox_*.AppImage
+chmod +x Mirli_*.AppImage
+./Mirli_*.AppImage
 ```
 
 ```bash title=".deb"
-sudo apt install ./Soundbox_*.deb
+sudo apt install ./Mirli_*.deb
 ```
 
 | Linux requirement | Value |
@@ -57,7 +57,7 @@ installer, computed by the release workflow from the attached files. With
 the list and the installer in one folder, these commands compare them:
 
 ```powershell title="Windows"
-(Get-FileHash .\Soundbox_<VERSION>_x64-setup.exe -Algorithm SHA256).Hash
+(Get-FileHash .\Mirli_<VERSION>_x64-setup.exe -Algorithm SHA256).Hash
 Select-String -Path .\SHA256SUMS.txt -Pattern "x64-setup.exe"
 ```
 
@@ -99,7 +99,7 @@ suggests trying them:
 The variable goes in front of the command:
 
 ```bash
-__NV_DISABLE_EXPLICIT_SYNC=1 ./Soundbox_*.AppImage
+__NV_DISABLE_EXPLICIT_SYNC=1 ./Mirli_*.AppImage
 ```
 
 The app does not set these itself, because most machines don't need them.

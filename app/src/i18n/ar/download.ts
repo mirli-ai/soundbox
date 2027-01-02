@@ -20,9 +20,11 @@ const download: Messages["download"] = {
   installers: {
     label: "التثبيت",
     title: "اختر نظامك",
-    body: "مثبّت واحد فيه كل شيء. تُنزَّل النماذج من التطبيق في أول مرة تستخدمها. كان اسم Mirli سابقًا Soundbox، وما زالت ملفات المثبّت تحمل ذلك الاسم.",
+    body: "مثبّت واحد فيه كل شيء. تُنزَّل النماذج من التطبيق في أول مرة تستخدمها. كان اسم Mirli سابقًا Soundbox.",
     yours: "جهازك",
     latestRelease: "أحدث إصدار",
+    windows:
+      "قد يحذّرك Windows لأن المثبّت غير موقّع رقميًا بعد. اختر <b>More info</b> ثم <b>Run anyway</b>.",
     linux:
       "تستخدم Linux؟ في <latest>أحدث إصدار</latest> ملف AppImage وحزمة ‎.deb. الإصدارات الأقدم موجودة في <releases>صفحة الإصدارات</releases>.",
   },
