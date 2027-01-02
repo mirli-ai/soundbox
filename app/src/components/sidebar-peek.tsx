@@ -20,6 +20,8 @@ import { create } from "zustand";
 
 import { Button } from "@/components/ui/button";
 import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
+import { useText } from "@/i18n/app";
+import { shellText } from "@/i18n/en/app/shell";
 
 /** Pages where the sidebar hides completely instead of folding to a rail. */
 export function hidesSidebar(pathname: string): boolean {
@@ -52,6 +54,7 @@ const CLOSE_DELAY_MS = 250;
 
 /** The one sidebar button the top bar shows. */
 export function SidebarButton() {
+  const t = useText(shellText);
   const fullyHidden = useSidebarFullyHidden();
   const peek = useSidebarPeek((s) => s.peek);
   const setPeek = useSidebarPeek((s) => s.setPeek);
@@ -60,7 +63,7 @@ export function SidebarButton() {
     <Button
       variant="ghost"
       size="icon-sm"
-      aria-label={peek ? "Hide sidebar" : "Show sidebar"}
+      aria-label={peek ? t.sidebar.hide : t.sidebar.show}
       aria-expanded={peek}
       data-sidebar-peek-toggle=""
       onClick={() => setPeek(!peek)}

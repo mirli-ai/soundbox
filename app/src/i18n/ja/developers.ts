@@ -56,7 +56,7 @@ const developers: Messages["developers"] = {
         when: "ユーザー自身の Windows 10/11 x64 または macOS (Apple シリコンか Intel) のマシン。",
         steps: [
           "https://mirli.app/download/ からマシンに合うインストーラー (GitHub の最新リリースにある `x64-setup.exe`、`aarch64.dmg`、`x64.dmg` のいずれか) をダウンロードして実行します。アプリには Node とサーバーが同梱されています。",
-          "ビルドにはまだコード署名がないため、初回起動時に SmartScreen (Windows) または Gatekeeper (macOS) が表示されます。エージェントはこれを通過できないので、ユーザーに確認してもらってください。",
+          "Windows のインストーラーにはまだ署名がないため、初回起動時に SmartScreen が表示されます。エージェントはこれを通過できないので、ユーザーに確認してもらってください。macOS アプリは署名・公証済みです。",
           "アプリを開いている間、サーバーは `127.0.0.1:17494` で応答します:",
         ],
       },

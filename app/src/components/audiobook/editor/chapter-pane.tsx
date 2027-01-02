@@ -44,6 +44,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { api, errorMessage } from "@/lib/api";
 import type { BookDetail, BookNote, ChapterWithStats, Paragraph } from "@/lib/audiobook-api";
 import { abk, useParagraphs } from "@/lib/audiobook-queries";
+import { qk } from "@/lib/queries";
 
 import { characterById } from "./cast-colors";
 import { CharacterMenuItems } from "./character-chip";
@@ -209,6 +210,7 @@ export function ChapterPane({
         api
           .generateSegment(chapter.story_id, p.id, { model })
           .then(({ job_id }) => {
+            void qc.invalidateQueries({ queryKey: qk.jobs });
             const unsubscribe = api.subscribeJob(
               job_id,
               (job) => {

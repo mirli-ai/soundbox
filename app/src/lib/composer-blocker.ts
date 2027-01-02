@@ -10,6 +10,9 @@
  * Returns null when a submit would go through.
  */
 
+import { getText } from "@/i18n/app";
+import { modelsText } from "@/i18n/en/app/models";
+import { fmt } from "@/i18n/format";
 import type { EditKind, Model } from "@/lib/api";
 import { MIN_LOOP_S } from "@/lib/loops";
 import { isNotReady, notReadyReason } from "@/lib/model-ready";
@@ -23,12 +26,6 @@ export interface ComposerBlocker {
   focusPrompt?: boolean;
 }
 
-const EDIT_VERB: Record<EditKind, string> = {
-  extend: "extend",
-  cover: "cover",
-  repaint: "repaint",
-};
-
 export function composerBlocker(input: {
   prompt: string;
   modelId: string;
@@ -39,61 +36,64 @@ export function composerBlocker(input: {
   loop: boolean;
   sourceDurationS: number | null;
 }): ComposerBlocker | null {
+  const t = getText(modelsText).blocker;
   const { prompt, modelId, model, modelsLoading, edit } = input;
 
   if (!modelId || !model) {
-    if (modelsLoading) return { sentence: "Loading the model list." };
+    if (modelsLoading) return { sentence: t.loadingModels };
     return {
-      sentence: "No model chosen yet.",
-      link: { to: "/models", label: "Choose one in Models" },
+      sentence: t.noModel,
+      link: { to: "/models", label: t.noModelLink },
     };
   }
 
   switch (model.status) {
     case "not_installed":
-      if (model.browser_bytes) return { sentence: "Load this model to start creating." };
+      if (model.browser_bytes) return { sentence: t.browserNotLoaded };
       return {
-        sentence: `${model.name} isn't installed: its weights need downloading before it can run.`,
-        link: { to: "/models", label: "Download it in Models" },
+        sentence: fmt(t.notInstalled, { model: model.name }),
+        link: { to: "/models", label: t.notInstalledLink },
       };
     case "needs_runtime":
       if (model.runtime_outdated) {
         return {
-          sentence: `${model.name} needs audio.cpp ${model.min_runtime_version ?? "a newer version"} or newer.`,
-          link: { to: "/models", label: "Update the runtime in Models" },
+          sentence: model.min_runtime_version
+            ? fmt(t.runtimeOutdated, { model: model.name, version: model.min_runtime_version })
+            : fmt(t.runtimeOutdatedUnknown, { model: model.name }),
+          link: { to: "/models", label: t.runtimeOutdatedLink },
         };
       }
       return {
         sentence: model.extras.length
-          ? `${model.name} is downloaded, but this server has no runtime for it (needs ${model.extras.join(", ")}).`
-          : `${model.name} is downloaded, but this server has no runtime for it.`,
-        link: { to: "/models", label: "See the install command in Models" },
+          ? fmt(t.needsPackages, { model: model.name, packages: model.extras.join(", ") })
+          : fmt(t.runtimeMissing, { model: model.name }),
+        link: { to: "/models", label: t.runtimeMissingLink },
       };
     case "downloading":
-      if (model.browser_bytes) return { sentence: "The model is loading in your browser." };
+      if (model.browser_bytes) return { sentence: t.browserLoading };
       return {
-        sentence: `${model.name} is still downloading. Generate unlocks when it finishes.`,
-        link: { to: "/models", label: "Watch progress in Models" },
+        sentence: fmt(t.downloading, { model: model.name }),
+        link: { to: "/models", label: t.downloadingLink },
       };
     case "incomplete":
-      if (model.browser_bytes) return { sentence: "Partially loaded. Open the model selector to resume." };
+      if (model.browser_bytes) return { sentence: t.browserPartial };
       return {
-        sentence: `${model.name}'s download did not finish, so its weights can't be used yet. What is already there is kept.`,
-        link: { to: "/models", label: "Repair it in Models" },
+        sentence: fmt(t.incomplete, { model: model.name }),
+        link: { to: "/models", label: t.incompleteLink },
       };
     case "error":
-      if (model.browser_bytes) return { sentence: "Couldn’t load this model. Open the model selector to retry or choose another." };
+      if (model.browser_bytes) return { sentence: t.browserError };
       return {
         sentence:
-          model.error || `${model.name} is in an error state and can't generate right now.`,
-        link: { to: "/models", label: "Open Models" },
+          model.error || fmt(t.error, { model: model.name }),
+        link: { to: "/models", label: t.openModels },
       };
     default:
       // A status this switch does not name yet (a new one added to the
       // model) still blocks if the shared ready-check says so, with its
       // sentence, rather than leaving the button live to fail as a turn.
       if (isNotReady(model)) {
-        return { sentence: notReadyReason(model), link: { to: "/models", label: "Open Models" } };
+        return { sentence: notReadyReason(model), link: { to: "/models", label: t.openModels } };
       }
       break;
   }
@@ -101,30 +101,30 @@ export function composerBlocker(input: {
   if (edit) {
     if (!model.supports[edit]) {
       return {
-        sentence: `${model.name} can't ${EDIT_VERB[edit]} a sound. Pick a model that can.`,
-        link: { to: "/models", label: "Compare models" },
+        sentence: fmt(t.cannotEdit[edit], { model: model.name }),
+        link: { to: "/models", label: t.cannotEditLink },
       };
     }
     if (edit === "extend") {
       const source = input.sourceDurationS ?? 0;
       if (input.duration <= source) {
         return {
-          sentence: `Extending needs a duration longer than the source's ${source.toFixed(1)}s.`,
+          sentence: fmt(t.extendTooShort, { seconds: source.toFixed(1) }),
         };
       }
     }
   }
 
   if (input.loop && input.duration < MIN_LOOP_S) {
-    return { sentence: `A loop needs at least ${MIN_LOOP_S}s.` };
+    return { sentence: fmt(t.loopTooShort, { seconds: MIN_LOOP_S }) };
   }
 
   if (!prompt.trim()) {
     return {
       sentence:
         model.task === "tts"
-          ? "Type what the voice should say."
-          : "Describe the sound to make.",
+          ? t.emptySpeech
+          : t.emptySound,
       focusPrompt: true,
     };
   }

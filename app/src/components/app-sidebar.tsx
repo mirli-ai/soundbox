@@ -82,6 +82,10 @@ import { ThemeDialog } from "@/components/theme-dialog";
 import { UpdateLink, UpdateToast } from "@/components/update-dialog";
 import { hidesSidebar, useSidebarPeek } from "@/components/sidebar-peek";
 import { WhatsNew } from "@/tours/whats-new";
+import { count, useText } from "@/i18n/app";
+import { fmt } from "@/i18n/format";
+import { sharedText } from "@/i18n/en/app/shared";
+import { shellText, type PageKey } from "@/i18n/en/app/shell";
 
 /**
  * `Recent` is a dynamic group, not a nav link, and reads as content you're
@@ -111,17 +115,17 @@ import { WhatsNew } from "@/tours/whats-new";
 const NAV_STUDIO: NavItem[] = [
   {
     to: "/studio",
-    label: "Studio",
+    label: "studio",
     icon: ChartNoAxesGanttIcon,
     end: false,
     hue: "studio",
   },
-  { to: "/voice/lab", label: "Voice Lab", icon: MicIcon, end: false, hue: "voice" },
+  { to: "/voice/lab", label: "voiceLab", icon: MicIcon, end: false, hue: "voice" },
   // One entry for making books and listening to them: the pages' own tabs
   // (listen-tabs.tsx) move between the editor's shelf, Listen and Explore.
   {
     to: "/audiobooks",
-    label: "Audiobooks",
+    label: "audiobooks",
     icon: BookOpenIcon,
     end: false,
     hue: "voice",
@@ -130,20 +134,20 @@ const NAV_STUDIO: NavItem[] = [
   // Singing: pulled from releases until it is ready (lib/features.ts).
   ...(SING_ENABLED
     ? ([
-        { to: "/voice/convert", label: "Convert Vocals", icon: MicVocalIcon, end: false, hue: "voice" },
-        { to: "/voice/singing", label: "Singing Voices", icon: AudioWaveformIcon, end: false, hue: "voice" },
+        { to: "/voice/convert", label: "convertVocals", icon: MicVocalIcon, end: false, hue: "voice" },
+        { to: "/voice/singing", label: "singingVoices", icon: AudioWaveformIcon, end: false, hue: "voice" },
       ] as NavItem[])
     : []),
   // A project is a folder over many samples, not a single kind of one — so
   // unlike Samples below it isn't category-scoped, and it isn't a browse
   // surface either (it's where you organize what Studio work produced). That
   // makes it a Studio entry, not a third group between Studio and Samples.
-  { to: "/projects", label: "Projects", icon: FolderIcon, end: false, hue: "projects" },
-  { to: "/models", label: "Models", icon: CpuIcon, end: false, hue: "models" },
+  { to: "/projects", label: "projects", icon: FolderIcon, end: false, hue: "projects" },
+  { to: "/models", label: "models", icon: CpuIcon, end: false, hue: "models" },
   // MCP is a first-class surface, not a footer utility link: this is where an
   // agent connected over MCP shows up, so it lives beside the areas a human
   // works in, not tucked under Settings/Activity.
-  { to: "/agents", label: "Agents", icon: BotIcon, end: false, hue: "agents" },
+  { to: "/agents", label: "agents", icon: BotIcon, end: false, hue: "agents" },
 ];
 
 /** Samples: what you have already made, split by kind so an SFX browse never
@@ -154,7 +158,7 @@ const NAV_SAMPLES: NavItem[] = [
   // are tabs in that panel); Library is everything made, in one list.
   {
     to: "/create",
-    label: "Create",
+    label: "create",
     icon: PlusIcon,
     end: false,
     hue: "sfx",
@@ -165,29 +169,29 @@ const NAV_SAMPLES: NavItem[] = [
   // Calls and Video Dubbing have no entry of their own, so their pages light this one.
   {
     to: "/tools",
-    label: "Tools",
+    label: "tools",
     icon: LayoutGridIcon,
     end: true,
     hue: "studio",
     match: /^\/(tools|calls|dubs)(\/|$)/,
   },
-  { to: "/library", label: "Library", icon: LibraryIcon, end: true, hue: "sfx" },
+  { to: "/library", label: "library", icon: LibraryIcon, end: true, hue: "sfx" },
 ];
 
 /** The way back to the dashboard in the desktop app. A browser has the logo
  *  for that, top left; the desktop window draws no logo (see the header
  *  below), so without this entry nothing in the sidebar leads home. */
-const NAV_HOME: NavItem = { to: "/dashboard", label: "Home", icon: HomeIcon, end: true };
+const NAV_HOME: NavItem = { to: "/dashboard", label: "home", icon: HomeIcon, end: true };
 
 /** App-level nav — not content you're working in, so it lives in the sticky
  *  footer alongside About/theme/device rather than the scrollable content
  *  area, where it would otherwise drift out of view under a long Recent
  *  list. */
 const NAV_FOOTER: NavItem[] = [
-  { to: "/settings", label: "Settings", icon: SettingsIcon, end: false },
-  { to: "/activity", label: "Activity", icon: ActivityIcon, end: false },
+  { to: "/settings", label: "settings", icon: SettingsIcon, end: false },
+  { to: "/activity", label: "activity", icon: ActivityIcon, end: false },
   // Where a delete comes back from once its Undo toast has gone.
-  { to: "/trash", label: "Trash", icon: Trash2Icon, end: false },
+  { to: "/trash", label: "trash", icon: Trash2Icon, end: false },
   // No "API & MCP" entry: the reference is published once, on the public site
   // at /docs/reference, instead of being maintained as a second in-app copy
   // that drifted. Agents (above) is the in-app MCP surface.
@@ -222,6 +226,7 @@ function SidebarSearchInput({
   autoFocus?: boolean;
   onClose: () => void;
 }) {
+  const t = useText(shellText);
   return (
     <div className="relative px-2 pb-1">
       <SearchIcon className="text-muted-foreground pointer-events-none absolute top-1/2 left-4.5 size-3.5 -translate-y-1/2" />
@@ -241,7 +246,7 @@ function SidebarSearchInput({
       />
       <button
         type="button"
-        aria-label="Close search"
+        aria-label={t.sidebar.closeSearch}
         className="text-muted-foreground hover:text-foreground absolute top-1/2 right-3.5 -translate-y-1/2"
         onClick={onClose}
       >
@@ -266,6 +271,8 @@ function libraryPathFor(category: Model["category"] | undefined): string {
 }
 
 function RecentSessions() {
+  const t = useText(shellText);
+  const shared = useText(sharedText);
   const { data: sessions, isLoading } = useSessions(12);
   const activeId = useSessionStore((s) => s.sessionId);
   const navigate = useNavigate();
@@ -326,7 +333,7 @@ function RecentSessions() {
               )}
               aria-hidden="true"
             />
-            <SidebarGroupLabel className="px-0">Recent</SidebarGroupLabel>
+            <SidebarGroupLabel className="px-0">{t.sidebar.recent}</SidebarGroupLabel>
           </CollapsibleTrigger>
           {!isLoading && nonEmpty.length > SEARCH_THRESHOLD && !searchOpen && (
             <Tooltip>
@@ -335,13 +342,13 @@ function RecentSessions() {
                   variant="ghost"
                   size="icon-sm"
                   className="size-5"
-                  aria-label="Search recent"
+                  aria-label={t.sidebar.searchRecent}
                   onClick={() => setSearchOpen(true)}
                 >
                   <SearchIcon />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent side="right">Search recent</TooltipContent>
+              <TooltipContent side="right">{t.sidebar.searchRecent}</TooltipContent>
             </Tooltip>
           )}
         </div>
@@ -349,7 +356,7 @@ function RecentSessions() {
           <SidebarSearchInput
             value={search}
             onChange={setSearch}
-            placeholder="Search recent"
+            placeholder={t.sidebar.searchRecent}
             autoFocus
             onClose={() => {
               setSearchOpen(false);
@@ -367,21 +374,21 @@ function RecentSessions() {
                       <SidebarMenuButton
                         isActive={s.id === activeId}
                         title={`${s.title}
-${s.sound_count} sound${s.sound_count === 1 ? "" : "s"} · ${formatRelative(s.updated_at)}`}
+${count(shared.sounds, s.sound_count)} · ${formatRelative(s.updated_at)}`}
                         onClick={() => void open(s)}
                       >
                         <span className="truncate">{s.title}</span>
                       </SidebarMenuButton>
                       <SidebarMenuAction
                         showOnHover
-                        aria-label={`Delete session ${s.title}`}
+                        aria-label={fmt(t.sidebar.deleteSession, { title: s.title })}
                         onClick={(e) => {
                           e.stopPropagation();
                           // To the trash, with Undo: no "are you sure".
                           deleteSession(
                             { id: s.id, name: s.title },
                             {
-                              description: `With its ${s.sound_count} sound${s.sound_count === 1 ? "" : "s"}. In the trash for 30 days.`,
+                              description: count(t.sidebar.deletedWith, s.sound_count),
                               // If the thread on screen was this one, clear it
                               // rather than leaving turns whose sounds are gone.
                               onDone: () => {
@@ -425,7 +432,8 @@ const HUE_CLASS: Record<NavHue, string> = {
 
 interface NavItem {
   to: string;
-  label: string;
+  /** Its name, as a key of `shellText.pages`. */
+  label: PageKey;
   icon: typeof LibraryIcon;
   end: boolean;
   /** A child path that belongs to a *different* nav item, and so must not
@@ -493,6 +501,7 @@ function NavGroup({
   label?: string;
 }) {
   const { pathname } = useLocation();
+  const t = useText(shellText);
   return (
     <SidebarGroup className={className}>
       {label && <SidebarGroupLabel>{label}</SidebarGroupLabel>}
@@ -504,7 +513,7 @@ function NavGroup({
                 {({ isActive }) => (
                   <SidebarMenuButton
                     isActive={item.match ? item.match.test(pathname) : isActive && !matchesExcept(item, pathname)}
-                    tooltip={item.label}
+                    tooltip={t.pages[item.label]}
                     className={cn(
                       "transition-colors duration-(--duration-fast)",
                       item.hue
@@ -515,7 +524,7 @@ function NavGroup({
                   >
                     <span>
                       <item.icon />
-                      <span>{item.label}</span>
+                      <span>{t.pages[item.label]}</span>
                     </span>
                   </SidebarMenuButton>
                 )}
@@ -535,17 +544,19 @@ function NavGroup({
  */
 function UpdateNotice() {
   const { data } = useUpdateStatus();
+  const t = useText(shellText);
   if (!data?.available || !data.url) return null;
+  const version = data.latest ?? "";
   return (
     <SidebarMenuItem>
       <SidebarMenuButton
-        tooltip={`Update to ${data.latest}`}
+        tooltip={fmt(t.sidebar.updateAvailable, { version })}
         className="bg-sidebar-accent text-sidebar-accent-foreground font-medium"
         asChild
       >
         <UpdateLink>
           <DownloadIcon />
-          <span>Update to {data.latest}</span>
+          <span>{fmt(t.sidebar.updateTo, { version })}</span>
         </UpdateLink>
       </SidebarMenuButton>
     </SidebarMenuItem>
@@ -559,6 +570,7 @@ function UpdateNotice() {
  * row when a generation has just failed for lack of it.
  */
 function DeviceStatus() {
+  const t = useText(shellText);
   const { data, isLoading, isError } = useHealth();
   const { data: models } = useModels();
   const { unload } = useModelAction();
@@ -584,9 +596,9 @@ function DeviceStatus() {
     ? (models?.find((m) => m.id === data.loaded_model) ?? null)
     : null;
   const loadedName = loaded?.name ?? data?.loaded_model ?? null;
-  const title = offline ? "Backend offline" : (data.gpu_name ?? data.device);
+  const title = offline ? t.device.offline : (data.gpu_name ?? data.device);
   const subtitle = offline
-    ? "Start the server"
+    ? t.device.startServer
     : used !== null
       ? `${formatMb(used)} / ${formatMb(data.vram_total_mb)} VRAM`
       : data.device;
@@ -600,7 +612,7 @@ function DeviceStatus() {
     <PopoverTrigger asChild>
       <SidebarMenuButton
         size="lg"
-        aria-label={`Device: ${title}, ${subtitle}. Show details.`}
+        aria-label={fmt(t.device.label, { title, subtitle })}
         aria-expanded={open}
         className="group-data-[collapsible=icon]:justify-center"
       >
@@ -629,10 +641,9 @@ function DeviceStatus() {
       <PopoverContent side="right" align="end" className="w-72 p-3">
         {offline ? (
           <div className="space-y-1 text-sm">
-            <p className="font-medium">Backend offline</p>
+            <p className="font-medium">{t.device.offline}</p>
             <p className="text-muted-foreground text-xs leading-relaxed">
-              The app cannot reach the Mirli server. Start it (or the desktop app) and this
-              row turns green on its own; nothing in the library is affected.
+              {t.device.offlineHint}
             </p>
           </div>
         ) : (
@@ -640,33 +651,33 @@ function DeviceStatus() {
             <div>
               <p className="text-sm font-medium">{data.gpu_name ?? data.device}</p>
               <p className="text-muted-foreground text-xs">
-                {data.gpu_name ? `Running on ${data.device}` : "No discrete GPU reported"}
+                {data.gpu_name ? fmt(t.device.runningOn, { device: data.device }) : t.device.noGpu}
                 {" · "}Mirli {data.version}
               </p>
             </div>
             {used !== null && data.vram_total_mb ? (
               <div>
                 <div className="flex items-baseline justify-between text-xs">
-                  <span className="text-muted-foreground">VRAM in use</span>
+                  <span className="text-muted-foreground">{t.device.vramInUse}</span>
                   <span className="readout tabular-nums">
                     {formatMb(used)} / {formatMb(data.vram_total_mb)}
                   </span>
                 </div>
-                <Progress value={percent ?? 0} className="mt-1.5 h-1.5" aria-label="VRAM in use" />
+                <Progress value={percent ?? 0} className="mt-1.5 h-1.5" aria-label={t.device.vramInUse} />
                 <p className="text-muted-foreground mt-1 text-xs">
-                  {formatMb(data.vram_free_mb)} free
+                  {fmt(t.device.free, { amount: formatMb(data.vram_free_mb) })}
                 </p>
               </div>
             ) : (
               <p className="text-muted-foreground text-xs">
-                No VRAM readout on this device.
+                {t.device.noVram}
               </p>
             )}
             <div className="border-border/60 border-t pt-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="text-muted-foreground text-xs">Loaded model</p>
-                  <p className="truncate text-sm">{loadedName ?? "None"}</p>
+                  <p className="text-muted-foreground text-xs">{t.device.loadedModel}</p>
+                  <p className="truncate text-sm">{loadedName ?? t.device.none}</p>
                 </div>
                 {data.loaded_model && (
                   <Button
@@ -677,16 +688,16 @@ function DeviceStatus() {
                     disabled={unload.isPending || data.queue_length > 0}
                     onClick={() => unload.mutate(data.loaded_model as string)}
                   >
-                    {unload.isPending ? "Unloading…" : "Unload (frees VRAM)"}
+                    {unload.isPending ? t.device.unloading : t.device.unload}
                   </Button>
                 )}
               </div>
               <p className="text-muted-foreground mt-1.5 text-xs leading-relaxed">
                 {data.queue_length > 0
-                  ? `${data.queue_length} job${data.queue_length === 1 ? "" : "s"} running: the model stays loaded until they finish.`
+                  ? count(t.device.busy, data.queue_length)
                   : data.loaded_model
-                    ? "The next generation loads it again, which takes a few seconds."
-                    : "The first generation loads whichever model it needs."}
+                    ? t.device.loadsAgain
+                    : t.device.loadsFirst}
               </p>
             </div>
           </div>
@@ -714,18 +725,19 @@ function CloudButton() {
 }
 
 function ThemeButton() {
+  const t = useText(shellText);
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme !== "light";
   const [open, setOpen] = useState(false);
   return (
     <>
       <SidebarMenuButton
-        tooltip="Theme"
+        tooltip={t.sidebar.theme}
         onClick={() => setOpen(true)}
         className="[&_svg]:transition-transform [&_svg]:duration-300 hover:[&_svg]:rotate-45"
       >
         {isDark ? <MoonIcon /> : <SunIcon />}
-        <span>Theme</span>
+        <span>{t.sidebar.theme}</span>
       </SidebarMenuButton>
       <ThemeDialog open={open} onOpenChange={setOpen} />
     </>
@@ -733,6 +745,7 @@ function ThemeButton() {
 }
 
 export function AppSidebar({ siteHome, privacy }: { siteHome?: string; privacy?: React.ReactNode } = {}) {
+  const t = useText(shellText);
   const { setOpenMobile } = useSidebar();
   const { pathname } = useLocation();
   const peek = useSidebarPeek((s) => s.peek);
@@ -758,6 +771,8 @@ export function AppSidebar({ siteHome, privacy }: { siteHome?: string; privacy?:
       <Sidebar
         collapsible={hidesSidebar(pathname) ? "offcanvas" : "icon"}
         variant="inset"
+        role="navigation"
+        aria-label={t.header.mainNav}
         className={cn(
           "pr-2.5",
           // Peeking: on screen, over the page rather than beside it, so it
@@ -774,9 +789,9 @@ export function AppSidebar({ siteHome, privacy }: { siteHome?: string; privacy?:
         <SidebarHeader className="h-14 justify-center">
           <SidebarMenu>
             <SidebarMenuItem>
-              <SidebarMenuButton size="lg" asChild tooltip="Mirli home">
+              <SidebarMenuButton size="lg" asChild tooltip={t.sidebar.homeLink}>
                 {siteHome ? (
-                  <a href={siteHome} aria-label="Mirli home">{logo}</a>
+                  <a href={siteHome} aria-label={t.sidebar.homeLink}>{logo}</a>
                 ) : (
                   <NavLink to="/" end onClick={() => setOpenMobile(false)}>{logo}</NavLink>
                 )}
@@ -789,7 +804,7 @@ export function AppSidebar({ siteHome, privacy }: { siteHome?: string; privacy?:
         <SidebarContent>
           {/* Mini keeps saved sounds under Created on each creation page. */}
           <NavGroup items={can.browser_only ? NAV_SAMPLES.filter(i => i.to === "/create") : desktop ? [NAV_HOME, ...NAV_SAMPLES] : NAV_SAMPLES} onNavigate={() => setOpenMobile(false)} className="mt-3" />
-          <NavGroup label={can.browser_only ? "Workspace" : "Studio"} items={can.browser_only ? [...NAV_STUDIO.filter(i => i.to === "/projects"), { to: "/stem-splitter", label: "Stem splitter", icon: ScissorsIcon, end: true, hue: "music" }] : NAV_STUDIO} onNavigate={() => setOpenMobile(false)} />
+          <NavGroup label={can.browser_only ? t.sidebar.workspace : t.pages.studio} items={can.browser_only ? [...NAV_STUDIO.filter(i => i.to === "/projects"), { to: "/stem-splitter", label: "stemSplitter", icon: ScissorsIcon, end: true, hue: "music" }] : NAV_STUDIO} onNavigate={() => setOpenMobile(false)} />
 
           {!can.browser_only && <RecentSessions />}
 
@@ -807,10 +822,10 @@ export function AppSidebar({ siteHome, privacy }: { siteHome?: string; privacy?:
                 so this leaves the app rather than routing inside it — the
                 app has no /welcome route any more. */}
             <SidebarMenuItem>
-              <SidebarMenuButton tooltip="About Mirli" asChild>
+              <SidebarMenuButton tooltip={t.sidebar.about} asChild>
                 <a href={can.browser_only ? "https://mirli.app" : SITE_URL} target="_blank" rel="noreferrer noopener">
                   <InfoIcon />
-                  <span>About Mirli</span>
+                  <span>{t.sidebar.about}</span>
                 </a>
               </SidebarMenuButton>
             </SidebarMenuItem>

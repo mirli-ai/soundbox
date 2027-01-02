@@ -754,6 +754,9 @@ export interface EnhanceResponse {
 /** Re-exported rather than redeclared: the assistant and the studio planner
  *  are handed the very same snapshot. */
 export type { StudioContext } from "./studio-command";
+import { getText } from "@/i18n/app";
+import { requestsText } from "@/i18n/en/app/requests";
+import { fmt } from "@/i18n/format";
 import type { DownloadFormat } from "./format";
 import type { DeviceSpec } from "./devices";
 import type { StudioContext } from "./studio-command";
@@ -1495,6 +1498,9 @@ export type FailureTopic =
   | "disk_full"
   | "hf_gated"
   | "hf_unreachable"
+  | "assistant_unreachable"
+  | "assistant_refused"
+  | "assistant_error"
   | "download_stalled"
   | "download_truncated"
   | "model_not_installed"
@@ -2557,7 +2563,7 @@ export const httpApi: MirliApi = {
 
   downloadStems: async (soundId, stemIds) => {
     const res = await fetch(`/api/sounds/${encodeURIComponent(soundId)}/stems.zip${qs({ ids: stemIds })}`);
-    if (!res.ok) throw new ApiError(`Download failed (${res.status})`, res.status);
+    if (!res.ok) throw new ApiError(fmt(getText(requestsText).downloadStatus, { status: res.status }), res.status);
     return res.blob();
   },
 
@@ -3019,7 +3025,7 @@ export const httpApi: MirliApi = {
     // Per segment: VSCO's file names carry `#` and spaces.
     const url = `${filesUrl}/${sample.split("/").map(encodeURIComponent).join("/")}`;
     const res = await fetch(url);
-    if (!res.ok) throw new ApiError(`Could not load the sample ${sample}`, res.status);
+    if (!res.ok) throw new ApiError(fmt(getText(requestsText).sampleFailed, { sample }), res.status);
     return await res.arrayBuffer();
   },
 

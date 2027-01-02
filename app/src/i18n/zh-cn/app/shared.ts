@@ -1,0 +1,43 @@
+import type { sharedText } from "../../en/app/shared";
+import type { TranslationOf } from "../../messages";
+
+const shared: TranslationOf<typeof sharedText> = {
+  cancel: "取消",
+  close: "关闭",
+  save: "保存",
+  delete: "删除",
+  undo: "撤销",
+  search: "搜索",
+  clearSearch: "清除搜索",
+  rename: "重命名",
+  done: "完成",
+  back: "返回",
+  next: "下一步",
+  tryAgain: "重试",
+  unknownError: "未知错误",
+  justNow: "刚刚",
+  progress: "进度",
+  empty: "空",
+  clickToEdit: "点击编辑",
+  notifications: "通知",
+  closeToast: "关闭通知",
+  sidebar: "侧边栏",
+  sidebarBlurb: "显示移动端侧边栏。",
+  toggleSidebar: "切换侧边栏",
+  resizePanel: "调整面板大小",
+  resizeHint: "拖动调整大小 · 双击重置",
+  resizePanels: "调整面板大小",
+  resizePanelsHint: "拖动调整大小；双击恢复",
+  changeFilter: "{label}：{value}。更改。",
+  filterBy: "按{label}筛选",
+  changeSort: "排序：{current}。更改。",
+  clearNamed: "清除{label}",
+  choose: "选择…",
+  nothingMatches: "没有匹配项",
+  didNotGoThrough: "操作未成功",
+  couldNotUndo: "无法撤销",
+  downloadFailed: "下载失败（{status}）",
+  sounds: { other: "{count} 个音频" },
+};
+
+export default shared;

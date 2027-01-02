@@ -31,6 +31,9 @@ import { Button } from "@/components/ui/button";
 import { useSidebar } from "@/components/ui/sidebar";
 import { appWindow, desktopPlatform } from "@/lib/desktop";
 import { cn } from "@/lib/utils";
+import { useText } from "@/i18n/app";
+import { sharedText } from "@/i18n/en/app/shared";
+import { shellText } from "@/i18n/en/app/shell";
 
 /** Height of the bar. Windows' own standard title bar is 32px and its "tall"
  *  one, for bars that hold controls, is 48px
@@ -55,6 +58,8 @@ export function startWindowDrag(event: ReactMouseEvent<HTMLElement>) {
 }
 
 export function WindowTitleBar() {
+  const t = useText(shellText);
+  const shared = useText(sharedText);
   const mac = desktopPlatform() === "macos";
   const open = useSidebar().state === "expanded";
 
@@ -105,8 +110,8 @@ export function WindowTitleBar() {
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label="Search"
-          title="Search (Ctrl K)"
+          aria-label={shared.search}
+          title={t.header.searchHint}
           onClick={() => window.dispatchEvent(new Event(OPEN_COMMAND_PALETTE_EVENT))}
         >
           <SearchIcon />
@@ -128,6 +133,8 @@ export function WindowTitleBar() {
  * snaps.
  */
 export function WindowButtons() {
+  const t = useText(shellText);
+  const shared = useText(sharedText);
   const maximized = useMaximized();
   // Segoe Fluent Icons ships with Windows 11 and Segoe MDL2 Assets with 10;
   // the same code points draw the caption glyphs in both. Linux has neither,
@@ -137,10 +144,10 @@ export function WindowButtons() {
     void appWindow().then((w) => w[fn]());
   return (
     <div className="ml-1 flex h-full shrink-0 self-start">
-      <CaptionButton label="Minimize" onClick={call("minimize")}>
+      <CaptionButton label={t.window.minimize} onClick={call("minimize")}>
         {windows ? "" : <MinusIcon className="size-4" />}
       </CaptionButton>
-      <CaptionButton label={maximized ? "Restore" : "Maximize"} onClick={call("toggleMaximize")}>
+      <CaptionButton label={maximized ? t.window.restore : t.window.maximize} onClick={call("toggleMaximize")}>
         {windows ? (
           maximized ? "" : ""
         ) : maximized ? (
@@ -149,7 +156,7 @@ export function WindowButtons() {
           <SquareIcon className="size-3.5" />
         )}
       </CaptionButton>
-      <CaptionButton label="Close" onClick={call("close")} close>
+      <CaptionButton label={shared.close} onClick={call("close")} close>
         {windows ? "" : <XIcon className="size-4" />}
       </CaptionButton>
     </div>

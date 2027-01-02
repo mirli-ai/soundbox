@@ -32,6 +32,10 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { LicenseChip } from "@/components/license-badge";
 
+import { count, getText, useText } from "@/i18n/app";
+import { settingsText } from "@/i18n/en/app/settings";
+import { sharedText } from "@/i18n/en/app/shared";
+import { fmt, rich } from "@/i18n/format";
 import { formatBytes } from "@/lib/format";
 import { useJobStream } from "@/hooks/use-job-stream";
 import {
@@ -44,6 +48,8 @@ import {
 import type { ImageModelEntry, Settings } from "@/lib/api";
 
 export function ArtworkSettingsCard({ settings }: { settings: Settings }) {
+  const t = useText(settingsText);
+  const shared = useText(sharedText);
   const { data: status } = useImageStatus();
   const update = useUpdateSettings();
   const installEngine = useImageEngineInstall();
@@ -76,20 +82,17 @@ export function ArtworkSettingsCard({ settings }: { settings: Settings }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Artwork</CardTitle>
+        <CardTitle className="text-base">{t.settings.artwork.label}</CardTitle>
         <CardDescription>
-          Cover art for music you generate, and avatars for saved voices, drawn locally
-          by a small image model. Off by default — nothing is downloaded until you turn
-          it on. Stem instrument icons are drawn by the app itself and need none of this.
+          {t.artwork.description}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-0.5">
-            <Label htmlFor="image-mode">Mode</Label>
+            <Label htmlFor="image-mode">{t.artwork.mode}</Label>
             <p className="text-muted-foreground text-xs">
-              Local runs an image model Mirli installs; External points at a server you
-              already run (Automatic1111, ComfyUI's API, anything OpenAI-compatible).
+              {t.artwork.modeHint}
             </p>
           </div>
           <Select
@@ -102,9 +105,9 @@ export function ArtworkSettingsCard({ settings }: { settings: Settings }) {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="off">Off</SelectItem>
-              <SelectItem value="managed">Local</SelectItem>
-              <SelectItem value="external">External</SelectItem>
+              <SelectItem value="off">{t.modes.off}</SelectItem>
+              <SelectItem value="managed">{t.modes.local}</SelectItem>
+              <SelectItem value="external">{t.modes.external}</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -123,9 +126,16 @@ export function ArtworkSettingsCard({ settings }: { settings: Settings }) {
               className="border-border flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed px-3 py-2"
             >
               <p className="text-xs">
-                <span className="font-medium">{d.label}</span> is already running at{" "}
-                <span className="font-mono">{d.base_url}</span>
-                {d.models.length > 0 && ` with ${d.models.length} checkpoint(s)`}.
+                {rich(
+                  d.models.length > 0
+                    ? count(t.artwork.detectedCheckpoints, d.models.length)
+                    : t.form.detected,
+                  {
+                    name: (c) => <span className="font-medium">{c}</span>,
+                    url: (c) => <span className="font-mono">{c}</span>,
+                  },
+                  { name: d.label, url: d.base_url },
+                )}
               </p>
               <Button
                 size="sm"
@@ -143,7 +153,7 @@ export function ArtworkSettingsCard({ settings }: { settings: Settings }) {
                   });
                 }}
               >
-                Use it
+                {t.form.useIt}
               </Button>
             </div>
           ))}
@@ -152,17 +162,19 @@ export function ArtworkSettingsCard({ settings }: { settings: Settings }) {
           <div className="space-y-3 border-t pt-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="space-y-0.5">
-                <p className="text-sm font-medium">Engine</p>
+                <p className="text-sm font-medium">{t.artwork.engine}</p>
                 <p className="text-muted-foreground text-xs">
                   {status?.engine.installed
-                    ? `sd-server ${status.engine.version ?? "(your own build)"}${
-                        status.engine.backend ? ` · ${status.engine.backend}` : ""
-                      }`
-                    : "stable-diffusion.cpp — one native binary, no Python."}
+                    ? `${
+                        status.engine.version
+                          ? `sd-server ${status.engine.version}`
+                          : t.artwork.engineOwnBuild
+                      }${status.engine.backend ? ` · ${status.engine.backend}` : ""}`
+                    : t.artwork.engineAbout}
                 </p>
               </div>
               {status?.engine.installed ? (
-                <span className="text-muted-foreground text-xs">Installed</span>
+                <span className="text-muted-foreground text-xs">{t.artwork.installed}</span>
               ) : (
                 <Button
                   size="sm"
@@ -177,17 +189,17 @@ export function ArtworkSettingsCard({ settings }: { settings: Settings }) {
                   {installing ? (
                     <>
                       <Loader2Icon className="size-3.5 animate-spin" aria-hidden="true" />
-                      {engineJob?.message ?? "Installing…"}
+                      {engineJob?.message ?? t.artwork.installing}
                     </>
                   ) : (
-                    "Install"
+                    t.artwork.install
                   )}
                 </Button>
               )}
             </div>
 
             <div className="space-y-2">
-              <p className="text-sm font-medium">Model</p>
+              <p className="text-sm font-medium">{t.artwork.model}</p>
               {(status?.catalog ?? []).map((spec) => (
                 <ImageModelRow
                   key={spec.id}
@@ -207,10 +219,9 @@ export function ArtworkSettingsCard({ settings }: { settings: Settings }) {
           <div className="space-y-3 border-t pt-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="space-y-0.5">
-                <Label htmlFor="image-kind">API</Label>
+                <Label htmlFor="image-kind">{t.artwork.api}</Label>
                 <p className="text-muted-foreground text-xs">
-                  There is no common image API the way there is for chat, so this can't be
-                  detected from the URL.
+                  {t.artwork.apiHint}
                 </p>
               </div>
               <Select
@@ -224,13 +235,13 @@ export function ArtworkSettingsCard({ settings }: { settings: Settings }) {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="a1111">Automatic1111</SelectItem>
-                  <SelectItem value="openai">OpenAI-compatible</SelectItem>
+                  <SelectItem value="openai">{t.artwork.openaiCompatible}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="image-base-url">Base URL</Label>
+              <Label htmlFor="image-base-url">{t.form.baseUrl}</Label>
               <Input
                 id="image-base-url"
                 value={baseUrl}
@@ -246,11 +257,11 @@ export function ArtworkSettingsCard({ settings }: { settings: Settings }) {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="image-model-name">Checkpoint (optional)</Label>
+              <Label htmlFor="image-model-name">{t.artwork.checkpoint}</Label>
               <Input
                 id="image-model-name"
                 value={externalModel}
-                placeholder="Leave empty to use whatever it has loaded"
+                placeholder={t.artwork.checkpointPlaceholder}
                 className="font-mono text-xs"
                 onChange={(e) => setExternalModel(e.target.value)}
                 onBlur={() => {
@@ -262,7 +273,7 @@ export function ArtworkSettingsCard({ settings }: { settings: Settings }) {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="image-api-key">API key (optional)</Label>
+              <Label htmlFor="image-api-key">{t.form.apiKeyOptional}</Label>
               <div className="flex items-center gap-2 text-xs">
                 <EyeOffIcon className="text-muted-foreground size-3.5" aria-hidden="true" />
                 <span
@@ -270,7 +281,7 @@ export function ArtworkSettingsCard({ settings }: { settings: Settings }) {
                     settings.image_external_api_key_set ? "text-foreground" : "text-muted-foreground"
                   }
                 >
-                  {settings.image_external_api_key_set ? "A key is saved." : "No key saved."}
+                  {settings.image_external_api_key_set ? t.artwork.keySaved : t.artwork.noKey}
                 </span>
               </div>
               <div className="flex gap-2">
@@ -281,8 +292,8 @@ export function ArtworkSettingsCard({ settings }: { settings: Settings }) {
                   autoComplete="off"
                   placeholder={
                     settings.image_external_api_key_set
-                      ? "Replace saved key"
-                      : "Most local servers don't need one"
+                      ? t.form.replaceKey
+                      : t.form.keyNotNeeded
                   }
                   onChange={(e) => setApiKey(e.target.value)}
                 />
@@ -296,7 +307,7 @@ export function ArtworkSettingsCard({ settings }: { settings: Settings }) {
                     )
                   }
                 >
-                  Save
+                  {shared.save}
                 </Button>
               </div>
             </div>
@@ -306,11 +317,9 @@ export function ArtworkSettingsCard({ settings }: { settings: Settings }) {
         {settings.image_mode !== "off" && (
           <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
             <div className="space-y-0.5">
-              <Label htmlFor="image-auto">Draw covers automatically</Label>
+              <Label htmlFor="image-auto">{t.artwork.auto}</Label>
               <p className="text-muted-foreground text-xs">
-                Queue a cover after each music render. Off by default: the image model
-                wants the same VRAM the audio model is holding, so this runs after your
-                audio is finished, never before it.
+                {t.artwork.autoHint}
               </p>
             </div>
             <Switch
@@ -334,14 +343,16 @@ export function ArtworkSettingsCard({ settings }: { settings: Settings }) {
  * whose files you supplied has no download at all, and says so.
  */
 function sizeLabel(spec: ImageModelEntry): string {
-  if (spec.size_bytes === 0) return "already on your disk";
+  const t = getText(settingsText).artwork;
+  if (spec.size_bytes === 0) return t.onDisk;
   const size = formatBytes(spec.size_bytes);
-  return spec.files.length > 1 ? `${size} across ${spec.files.length} files` : size;
+  return spec.files.length > 1 ? count(t.sizeAcross, spec.files.length, { size }) : size;
 }
 
 /** One installable checkpoint: download, then "Use" to make it the active one.
  *  Same row shape as the prompt assistant's model list on the Models page. */
 function ImageModelRow({ spec, active }: { spec: ImageModelEntry; active: boolean }) {
+  const t = useText(settingsText).artwork;
   const download = useImageModelDownload();
   const remove = useImageModelDelete();
   const update = useUpdateSettings();
@@ -368,12 +379,12 @@ function ImageModelRow({ spec, active }: { spec: ImageModelEntry; active: boolea
           <span className="truncate text-sm font-medium">{spec.name}</span>
           {spec.source === "custom" && (
             <span className="text-muted-foreground shrink-0 label-caps">
-              Custom
+              {t.custom}
             </span>
           )}
           {spec.recommended && (
             <span className="text-muted-foreground shrink-0 label-caps">
-              Recommended
+              {t.recommended}
             </span>
           )}
           {/* The licence is shown before the download, not after: one of these
@@ -390,7 +401,7 @@ function ImageModelRow({ spec, active }: { spec: ImageModelEntry; active: boolea
           // Nothing to fetch and not present: a model of yours whose paths
           // don't resolve. A Download button would be a lie, so say what is
           // actually wrong instead.
-          <span className="text-muted-foreground text-xs">Files not found</span>
+          <span className="text-muted-foreground text-xs">{t.filesNotFound}</span>
         ) : !spec.installed ? (
           <Button
             size="sm"
@@ -406,21 +417,21 @@ function ImageModelRow({ spec, active }: { spec: ImageModelEntry; active: boolea
                 {Math.round((job?.progress ?? 0) * 100)}%
               </>
             ) : (
-              "Download"
+              t.download
             )}
           </Button>
         ) : active ? (
-          <span className="text-muted-foreground text-xs">Active</span>
+          <span className="text-muted-foreground text-xs">{t.active}</span>
         ) : (
           <Button size="sm" variant="outline" onClick={() => update.mutate({ image_model: spec.id })}>
-            Use
+            {t.use}
           </Button>
         )}
         {spec.installed && spec.hf_repo && (
           <Button
             size="icon"
             variant="ghost"
-            aria-label={`Delete ${spec.name}`}
+            aria-label={fmt(t.deleteModel, { name: spec.name })}
             disabled={remove.isPending}
             onClick={() => remove.mutate(spec.id)}
           >

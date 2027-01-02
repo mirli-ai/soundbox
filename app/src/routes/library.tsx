@@ -8,6 +8,10 @@
  *  a music generation never shows up while browsing SFX. */
 
 import { LibrarySource } from "@/components/library-source";
+import { count, useText } from "@/i18n/app";
+import { libraryText } from "@/i18n/en/app/library";
+import { sharedText } from "@/i18n/en/app/shared";
+import { fmt, rich } from "@/i18n/format";
 import { useContext, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { BotIcon, DownloadIcon, SearchIcon, StarIcon } from "@/lib/icons";
@@ -42,32 +46,16 @@ import type { Model, SoundQuery, SoundSort } from "@/lib/api";
 
 const ALL = "__all__";
 
-const SORTS: { value: SoundSort; label: string }[] = [
-  { value: "newest", label: "Newest first" },
-  { value: "oldest", label: "Oldest first" },
-  { value: "longest", label: "Longest first" },
-  { value: "shortest", label: "Shortest first" },
-  { value: "name", label: "Name A–Z" },
-];
+const SORTS: SoundSort[] = ["newest", "oldest", "longest", "shortest", "name"];
 
 /** Matches `Model.category` — "voice" covers both the "tts" and "vc" models
  *  behind the Voice studio, which is why the nav label for it reads "Text to
  *  Speech" rather than "Voice". */
 export type LibraryCategory = "sfx" | "music" | "voice";
 
-const CATEGORY_LABEL: Record<LibraryCategory, string> = {
-  sfx: "SFX",
-  music: "Music",
-  voice: "Text to Speech",
-};
-
-const CATEGORY_EMPTY_HINT: Record<LibraryCategory, string> = {
-  sfx: "Generated sound effects are saved automatically — start one in the Music Builder.",
-  music: "Generated tracks are saved automatically — start one in the Music Builder.",
-  voice: "Spoken reads are saved automatically — write one in the Script Builder.",
-};
-
 export function LibraryPage({ category }: { category?: LibraryCategory }) {
+  const t = useText(libraryText).page;
+  const shared = useText(sharedText);
   const browser = useCan().browser_only;
   const Source = useContext(LibrarySource);
   const navigate = useNavigate();
@@ -94,7 +82,7 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
   const [exporting, setExporting] = useState(false);
   // In the URL so it survives opening a sound and coming back.
   const sortParam = searchParams.get("sort");
-  const sort: SoundSort = SORTS.some((o) => o.value === sortParam) ? (sortParam as SoundSort) : "newest";
+  const sort: SoundSort = SORTS.some((value) => value === sortParam) ? (sortParam as SoundSort) : "newest";
   const setSort = (next: SoundSort) => {
     const params = new URLSearchParams(searchParams);
     if (next === "newest") params.delete("sort");
@@ -282,12 +270,12 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
     }
   };
 
-  const title = project ? project.name : category ? CATEGORY_LABEL[category] : "Library";
+  const title = project ? project.name : category ? t.titles[category] : t.title;
 
   const created = (
     <>
       {Source && !projectId && data && (
-        <p className="text-muted-foreground text-sm">{total} sound{total === 1 ? "" : "s"} saved in this browser.</p>
+        <p className="text-muted-foreground text-sm">{count(t.savedInBrowser, total)}</p>
       )}
       {/* ------------------------------------------------------------ filters */}
       {/* One row: search, then each filter as a small pill. A dropdown pill
@@ -300,28 +288,28 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
             aria-hidden="true"
           />
           <Label htmlFor="library-search" className="sr-only">
-            Search
+            {shared.search}
           </Label>
           <Input
             id="library-search"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Search names, prompts and tags"
+            placeholder={t.searchPlaceholder}
             className="h-10 pl-9 text-base md:text-base"
           />
         </div>
         <FilterMenu
-          label="Tag"
+          label={t.tag}
           value={tag === ALL ? null : tag}
-          anyLabel="Any tag"
+          anyLabel={t.anyTag}
           options={(tags ?? []).map((t) => ({ value: t.tag, label: t.tag, hint: String(t.count) }))}
           onChange={(v) => setTag(v ?? ALL)}
         />
         <FilterMenu
-          label="Model"
+          label={t.model}
           value={modelId === ALL ? null : modelId}
           valueLabel={categoryModels.find((m: Model) => m.id === modelId)?.name}
-          anyLabel="Any model"
+          anyLabel={t.anyModel}
           options={categoryModels.map((m: Model) => ({ value: m.id, label: m.name }))}
           onChange={(v) => setModelId(v ?? ALL)}
         />
@@ -329,17 +317,17 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
           pressed={favoritesOnly}
           onToggle={() => setFavoritesOnly((f) => !f)}
           icon={<StarIcon className={favoritesOnly ? "fill-current" : ""} />}
-          label="Favourites"
+          label={t.favourites}
         />
         {!browser && <TogglePill
           pressed={agentsOnly}
           onToggle={() => setAgentsOnly((a) => !a)}
           icon={<BotIcon />}
-          label="By agents"
+          label={t.byAgents}
         />}
         {project && (
           <FilterChip
-            label={`Project: ${project.name}`}
+            label={fmt(t.projectFilter, { name: project.name })}
             onClear={() => {
               const params = new URLSearchParams(searchParams);
               params.delete("project");
@@ -348,19 +336,19 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
           />
         )}
         {filtered && (
-          <Button variant="ghost" size="sm" onClick={clear} aria-label="Clear all filters" className="h-9">
-            Clear
+          <Button variant="ghost" size="sm" onClick={clear} aria-label={t.clearFilters} className="h-9">
+            {t.clear}
           </Button>
         )}
         <div className="ml-auto flex items-center gap-2">
           {!browser && items.length > 0 && (
             <Button variant="outline" size="sm" className="h-9" onClick={() => setExporting(true)}>
               <DownloadIcon />
-              Export
+              {t.export}
             </Button>
           )}
           {exporting && <SoundExportDialog sounds={items} onClose={() => setExporting(false)} />}
-          <SortMenu value={sort} options={SORTS} onChange={setSort} />
+          <SortMenu value={sort} options={SORTS.map((value) => ({ value, label: t.sort[value] }))} onChange={setSort} />
         </div>
       </div>
 
@@ -372,30 +360,32 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
           ))}
         </div>
       ) : isError ? (
-        <EmptyState tone="error" title="Could not load the library">
-          {error instanceof Error ? error.message : "Unknown error"}
+        <EmptyState tone="error" title={t.loadFailed}>
+          {error instanceof Error ? error.message : shared.unknownError}
         </EmptyState>
       ) : !items.length && !pending.length && !failed.length ? (
         <EmptyState>
           {filtered ? (
             <p className="text-sm">
-              No sounds match these filters.{" "}
-              <button
-                type="button"
-                onClick={clear}
-                className="text-foreground underline underline-offset-4"
-              >
-                Clear them
-              </button>
-              .
+              {rich(t.noMatches, {
+                clear: (c) => (
+                  <button
+                    type="button"
+                    onClick={clear}
+                    className="text-foreground underline underline-offset-4"
+                  >
+                    {c}
+                  </button>
+                ),
+              })}
             </p>
           ) : (
             <>
-              <p className="text-foreground text-sm font-medium">Nothing here yet</p>
+              <p className="text-foreground text-sm font-medium">{t.empty}</p>
               <p className="max-w-xs text-sm">
-                {browser ? "Create a sound to save it here." : category
-                  ? CATEGORY_EMPTY_HINT[category]
-                  : "Generated sounds are saved automatically — head to Generate and describe something."}
+                {browser ? t.emptyBrowser : category
+                  ? t.emptyKind[category]
+                  : t.emptyAll}
               </p>
             </>
           )}
@@ -407,7 +397,7 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
               key={turn.id}
               failure={turn.failure}
               error={turn.error}
-              context={`${turn.request.prompt.trim() || "New sound"} · ${modelNames.get(turn.request.model) ?? turn.request.model}`}
+              context={`${turn.request.prompt.trim() || t.newSound} · ${modelNames.get(turn.request.model) ?? turn.request.model}`}
               onRetry={turn.request.edit ? undefined : () => retryTurn(turn)}
               onDismiss={() => dismissTurn(turn.id)}
             />
@@ -415,14 +405,14 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
           {pending.map((turn) => (
             <PendingSoundRow
               key={turn.id}
-              label={turn.request.prompt.trim() || "New sound"}
+              label={turn.request.prompt.trim() || t.newSound}
               sublabel={modelNames.get(turn.request.model) ?? turn.request.model}
               job={turn.jobId ? (jobs[turn.jobId] ?? null) : null}
               onCancel={() => cancelTurn(turn)}
             />
           ))}
           {items.length > 0 && (
-            <ul data-tour="lib-sounds" aria-label="Sounds" className="@container -mx-2 grid gap-px">
+            <ul data-tour="lib-sounds" aria-label={t.list} className="@container -mx-2 grid gap-px">
           {items.map((sound, i) => (
             <SoundCard
               key={sound.id}
@@ -488,16 +478,9 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="max-w-2xl" data-tour="lib-header">
             <h1 className="font-heading text-3xl font-semibold tracking-tight">{title}</h1>
-            {!Source && <p className="text-muted-foreground mt-1 text-base leading-relaxed">
-              {data && (
-                <span className="text-foreground font-medium">
-                  {total} sound{total === 1 ? "" : "s"}.{" "}
-                </span>
-              )}
-              Click a row to play it. From any row you can split it into stems
-              (vocals, drums, bass and the rest), open it in the Studio, or — for
-              music — extend it. The ··· menu, or a right-click, has the rest.
-            </p>}
+            {!Source && data && (
+              <p className="text-muted-foreground mt-1 text-base">{count(t.total, total)}</p>
+            )}
           </div>
         </div>
       )}
