@@ -48,6 +48,7 @@ import {
   XIcon,
   ZoomInIcon,
   ZoomOutIcon,
+  FilmIcon,
 } from "@/lib/icons";
 
 import { Button } from "@/components/ui/button";
@@ -68,6 +69,10 @@ import { useDucking } from "@/hooks/use-ducking";
 import { DUCK_BLOCK_S, carriesSpeech } from "@/lib/duck";
 import { usePlayerStore } from "@/lib/player-store";
 import { useRecorder } from "@/hooks/use-recorder";
+import { VIDEO_ACCEPT } from "@/hooks/use-story-video";
+import { useToolOverflow } from "@/hooks/use-tool-overflow";
+import { useText } from "@/i18n/app";
+import { createText } from "@/i18n/en/app/create";
 import { toast } from "sonner";
 
 import { AUDIO_ACCEPT, stemOf, toWav } from "@/lib/audio-file";
@@ -77,6 +82,12 @@ import { cn } from "@/lib/utils";
 import { createLaneChain } from "@/lib/device-chain";
 import { currentSoundDrag, getSoundDrag, isSoundDrag } from "@/lib/dnd";
 import { ClipPicker } from "@/components/clip-picker";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { estimateDuration, laneColor, laneIsFree, lanesFor, nextFreeTrack, openLane } from "@/lib/lanes";
 import { computeFades, fadeCurve } from "@/lib/fades";
 import { chainShapeChanged } from "@/lib/devices";
@@ -119,6 +130,8 @@ const BEATS_PER_BAR = 4;
  *  controls to be pressable rather than fiddly, which is the whole reason it
  *  stopped being a 44px number. */
 const GUTTER = 168;
+/** Markers closer than this are at the same time. */
+const SAME_MARKER_S = 0.01;
 /** How far the pointer has to travel before a press counts as a drag rather
  *  than a click. Without it, the pixel of jitter in a normal trackpad click
  *  commits a move — so selecting a clip would quietly nudge it out of place,
@@ -445,7 +458,7 @@ export interface StoryTimelineProps {
    * the page to open the real one — which is also the only version that
    * remembers your model, your history and your filters.
    */
-  onOpenPanel: (panel: "insert" | "library") => void;
+  onOpenPanel: (panel: "insert" | "library" | "video") => void;
   /** There is a Prompt panel to open. */
   canPrompt?: boolean;
   /** Fade a clip in or out, by dragging the handle in its top corner. */
@@ -549,11 +562,14 @@ export interface StoryTimelineProps {
   /** A dropped or picked file that has a picture. Without this, a video file
    *  is imported as its sound. */
   onVideoFile?: (file: File) => Promise<void>;
+  /** One is on its way already. */
+  videoUploading?: boolean;
   /** Named points in time. Dragged clips snap to them. */
   markers?: StoryMarker[];
   /** Absent where a timeline has no markers, which hides every control. */
   markerEdits?: {
-    add: (at_s: number) => void;
+    /** Returns the new marker's id. */
+    add: (at_s: number) => string;
     move: (id: string, at_s: number) => void;
     rename: (id: string, name: string) => void;
     remove: (id: string) => void;
@@ -617,6 +633,7 @@ export function StoryTimeline({
   video = null,
   onRemoveVideo,
   onVideoFile,
+  videoUploading = false,
   markers = NO_MARKERS,
   markerEdits,
   canDuck = false,
@@ -624,6 +641,19 @@ export function StoryTimeline({
 }: StoryTimelineProps) {
   // The rows above the lanes. Everything that turns a pointer's height into a
   // lane has to allow for them.
+  const words = useText(createText).clips;
+  /** The marker whose name is being typed. */
+  const [naming, setNaming] = useState<string | null>(null);
+  /** A new marker is named straight away. One already there is named instead,
+   *  since two at one time can't be told apart. */
+  const addMarker = (at: number): void => {
+    const at_s = round3(at);
+    const there = markers.find((m) => Math.abs(m.at_s - at_s) < SAME_MARKER_S);
+    setNaming(there?.id ?? markerEdits?.add(at_s) ?? null);
+  };
+  /** Chosen in the More tools menu, and run once it has closed: it hands the
+   *  focus back then, which would take it from the new marker's name. */
+  const afterMenu = useRef<(() => void) | null>(null);
   const markerRow = markerEdits !== undefined && (video !== null || markers.length > 0);
   const lanesTop =
     RULER_HEIGHT + (video ? FILMSTRIP_HEIGHT : 0) + (markerRow ? MARKER_ROW_HEIGHT : 0);
@@ -661,6 +691,7 @@ export function StoryTimeline({
    *  which is modal and takes as long as the user takes. */
   const importAtRef = useRef<{ start_s: number; track_index: number } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const videoInputRef = useRef<HTMLInputElement>(null);
   const [importing, setImporting] = useState(false);
 
   /**
@@ -1719,7 +1750,7 @@ export function StoryTimeline({
       // Before mute, which is the same letter without Shift.
       if (e.key.toLowerCase() === "m" && e.shiftKey && !mod && markerEdits) {
         e.preventDefault();
-        if (!readOnly) markerEdits.add(round3(playheadRef.current));
+        if (!readOnly) addMarker(playheadRef.current);
         return;
       }
 
@@ -2078,9 +2109,174 @@ export function StoryTimeline({
     },
   );
 
+  /** The library, and the other ways to get a clip. */
+  const picker = (trigger?: React.ReactNode): React.ReactNode => (
+    <ClipPicker
+      trigger={trigger}
+      disabled={readOnly}
+      onPick={(sound) => {
+        // Beside what is selected when there is room, never on top of it.
+        const lane = selected?.track_index ?? 0;
+        // A line nobody has read yet takes the room it will need.
+        const taken = segments.map((s) => ({ ...s, duration_s: s.duration_s ?? estimateDuration(s) }));
+        onInsertSound(sound.id, {
+          start_s: round3(playhead),
+          track_index: openLane(taken, tracks, lane, playhead, Math.max(sound.duration_s, 0.05)),
+          name: sound.name,
+        });
+      }}
+      onImport={() => {
+        importAtRef.current = { start_s: round3(playhead), track_index: nextFreeTrack(segments, tracks) };
+        fileInputRef.current?.click();
+      }}
+      onGenerate={
+        canPrompt
+          ? () => {
+              // With a clip selected it would land on that one's start.
+              onSelect(null);
+              onOpenPanel("insert");
+            }
+          : undefined
+      }
+      onVoiceLine={() =>
+        setInsertAt({
+          startS: playhead,
+          track: selected?.track_index ?? 0,
+          x: GUTTER + playhead * pxPerSecond,
+          y: lanesTop + LANE_HEIGHT,
+        })
+      }
+    />
+  );
+
+  /** Everything after the +, in the order they are drawn. */
+  const tools: (ToolButtonProps & { id: ToolId; zoom?: boolean })[] = [
+    {
+      id: "split",
+      label: selected?.sound_id
+        ? "Split the selected clip at the playhead"
+        : "Select a generated clip to split it",
+      icon: <ScissorsIcon />,
+      active: splitArmed,
+      disabled: !selected?.sound_id,
+      onClick: () => {
+        if (!selected?.sound_id) return;
+        // Splitting at the playhead is the precise gesture; arming for a
+        // click on the clip is the quick one. Offer whichever the
+        // playhead's position makes sensible.
+        const inside =
+          playhead > selected.start_s &&
+          playhead < selected.start_s + estimateDuration(selected);
+        if (inside) onSplit([{ id: selected.id, atS: playhead - selected.start_s }]);
+        else setSplitArmed((a) => !a);
+      },
+    },
+    ...(markerEdits
+      ? [
+          {
+            id: "marker" as const,
+            label: "Add a marker at the playhead (Shift+M)",
+            icon: <FlagIcon />,
+            disabled: readOnly,
+            onClick: () => addMarker(playhead),
+          },
+        ]
+      : []),
+    {
+      id: "duplicate",
+      label: "Duplicate the selected clip",
+      icon: <CopyIcon />,
+      disabled: !selected,
+      onClick: () => selected && onDuplicate([selected]),
+    },
+    {
+      id: "mute",
+      label: selected?.muted ? "Unmute the selected clip" : "Mute the selected clip",
+      icon: selected?.muted ? <VolumeXIcon /> : <Volume2Icon />,
+      active: Boolean(selected?.muted),
+      disabled: !selected,
+      onClick: () => selected && onToggleMute(selected),
+    },
+    // One button, three situations. With a region marked it is a plain
+    // on/off. With none, the selected clip is the region you almost
+    // certainly meant — looping the thing you are working on is the whole
+    // reason to loop — and shift-dragging the ruler is still there for
+    // any other span.
+    {
+      id: "loop",
+      label:
+        loop !== null
+          ? looping
+            ? "Stop looping"
+            : "Loop the marked region"
+          : selected
+            ? "Loop the selected clip. Shift-drag the ruler for any other span."
+            : "Select a clip to loop it, or shift-drag the ruler to mark a span",
+      icon: <RepeatIcon />,
+      active: looping && loop !== null,
+      disabled: loop === null && !selected,
+      onClick: () => {
+        if (loop !== null) {
+          setLooping((on) => !on);
+          return;
+        }
+        if (!selected) return;
+        const length = selected.duration_s ?? estimateDuration(selected);
+        setLoop({ start: selected.start_s, end: selected.start_s + length });
+        setLooping(true);
+      },
+    },
+    {
+      id: "undo",
+      label: canUndo ? `Undo ${undoLabel ?? "the last edit"}` : "Nothing to undo",
+      icon: <Undo2Icon />,
+      disabled: !canUndo,
+      onClick: undo,
+    },
+    {
+      id: "redo",
+      label: canRedo ? "Redo" : "Nothing to redo",
+      icon: <Redo2Icon />,
+      disabled: !canRedo,
+      onClick: redo,
+    },
+    {
+      id: "delete",
+      label: "Delete the selected clip",
+      icon: <Trash2Icon />,
+      disabled: !selected,
+      onClick: () => selected && onDelete([selected.id]),
+    },
+    {
+      id: "zoom-out",
+      zoom: true,
+      label: "Zoom out",
+      icon: <ZoomOutIcon />,
+      disabled: pxPerSecond <= MIN_PPS,
+      onClick: () => zoom(1 / 1.5),
+    },
+    {
+      id: "zoom-in",
+      zoom: true,
+      label: "Zoom in",
+      icon: <ZoomInIcon />,
+      disabled: pxPerSecond >= MAX_PPS,
+      onClick: () => zoom(1.5),
+    },
+  ];
+  const [bar, setBar] = useState<HTMLElement | null>(null);
+  const [fixed, setFixed] = useState<HTMLElement | null>(null);
+  const room = useToolOverflow(toolbarHost ?? bar, fixed, tools.length, ZOOM_WORD_PX);
+  const shown = new Set(
+    TOOL_ORDER.filter((id) => tools.some((tool) => tool.id === id)).slice(0, room),
+  );
+  // Both zoom buttons or neither.
+  if (!shown.has("zoom-in")) shown.delete("zoom-out");
+
   const portaled = toolbarHost !== undefined;
   const toolbar = (
-      <div className={cn("flex items-center gap-1", portaled ? "min-w-0" : "px-3 py-2")}>
+      <div ref={setBar} className={cn("flex items-center gap-1", portaled ? "min-w-0 flex-1" : "px-3 py-2")}>
+        <div ref={setFixed} className="flex shrink-0 items-center gap-1">
         <Button
           variant="ghost"
           size="icon-sm"
@@ -2093,7 +2289,7 @@ export function StoryTimeline({
           {formatDuration(playhead)} / {formatDuration(totalDuration)}
         </span>
 
-        <Separator orientation="vertical" className="mx-2 h-5" />
+        <Separator orientation="vertical" className="mx-2 h-5 max-medium:hidden" />
 
         {/* Add lands wherever the playhead is parked, on the selected clip's
             track (or track 0). Parking the playhead is already how you say
@@ -2149,153 +2345,62 @@ export function StoryTimeline({
           </span>
         )}
 
-        <ClipPicker
-          disabled={readOnly}
-          onPick={(sound) => {
-            // Beside what is selected when there is room, never on top of it.
-            const lane = selected?.track_index ?? 0;
-            // A line nobody has read yet takes the room it will need.
-            const taken = segments.map((s) => ({ ...s, duration_s: s.duration_s ?? estimateDuration(s) }));
-            onInsertSound(sound.id, {
-              start_s: round3(playhead),
-              track_index: openLane(taken, tracks, lane, playhead, Math.max(sound.duration_s, 0.05)),
-              name: sound.name,
-            });
-          }}
-          onImport={() => {
-            importAtRef.current = { start_s: round3(playhead), track_index: nextFreeTrack(segments, tracks) };
-            fileInputRef.current?.click();
-          }}
-          onGenerate={
-            canPrompt
-              ? () => {
-                  // With a clip selected it would land on that one's start.
-                  onSelect(null);
-                  onOpenPanel("insert");
-                }
-              : undefined
-          }
-          onVoiceLine={() =>
-            setInsertAt({
-              startS: playhead,
-              track: selected?.track_index ?? 0,
-              x: GUTTER + playhead * pxPerSecond,
-              y: lanesTop + LANE_HEIGHT,
-            })
-          }
-        />
+        {picker()}
 
-        <ToolButton
-          label={
-            selected?.sound_id
-              ? "Split the selected clip at the playhead"
-              : "Select a generated clip to split it"
-          }
-          icon={<ScissorsIcon />}
-          active={splitArmed}
-          disabled={!selected?.sound_id}
-          onClick={() => {
-            if (!selected?.sound_id) return;
-            // Splitting at the playhead is the precise gesture; arming for a
-            // click on the clip is the quick one. Offer whichever the
-            // playhead's position makes sensible.
-            const inside =
-              playhead > selected.start_s &&
-              playhead < selected.start_s + estimateDuration(selected);
-            if (inside) onSplit([{ id: selected.id, atS: playhead - selected.start_s }]);
-            else setSplitArmed((a) => !a);
-          }}
-        />
-        {markerEdits && (
-          <ToolButton
-            label="Add a marker at the playhead (Shift+M)"
-            icon={<FlagIcon />}
-            disabled={readOnly}
-            onClick={() => markerEdits.add(round3(playhead))}
-          />
+        </div>
+        {tools.filter((tool) => shown.has(tool.id) && !tool.zoom).map(({ id, ...tool }) => (
+          <ToolButton key={id} {...tool} />
+        ))}
+        {shown.size < tools.length && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="shrink-0"
+                aria-label={words.more}
+                title={words.more}
+                // Space opens the menu rather than playing the story.
+                onKeyDown={(e) => e.key === " " && e.stopPropagation()}
+              >
+                <EllipsisIcon />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="end"
+              className="w-max max-w-[min(22rem,calc(100vw-1.5rem))]"
+              // Space chooses the tool rather than playing the story.
+              onKeyDown={(e) => e.key === " " && e.stopPropagation()}
+              onCloseAutoFocus={(e) => {
+                if (!afterMenu.current) return;
+                e.preventDefault();
+                afterMenu.current();
+                afterMenu.current = null;
+              }}
+            >
+              {tools.filter((tool) => !shown.has(tool.id)).map((tool) => (
+                <DropdownMenuItem
+                  key={tool.id}
+                  disabled={tool.disabled}
+                  onSelect={(e) => {
+                    // Zooming is done a few steps at a time.
+                    if (tool.zoom) e.preventDefault();
+                    if (tool.id === "marker") afterMenu.current = tool.onClick;
+                    else tool.onClick();
+                  }}
+                >
+                  {tool.icon}
+                  {tool.label}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
         )}
-        <ToolButton
-          label="Duplicate the selected clip"
-          icon={<CopyIcon />}
-          disabled={!selected}
-          onClick={() => selected && onDuplicate([selected])}
-        />
-        <ToolButton
-          label={selected?.muted ? "Unmute the selected clip" : "Mute the selected clip"}
-          icon={selected?.muted ? <VolumeXIcon /> : <Volume2Icon />}
-          active={Boolean(selected?.muted)}
-          disabled={!selected}
-          onClick={() => selected && onToggleMute(selected)}
-        />
-        {/* One button, three situations. With a region marked it is a plain
-            on/off. With none, the selected clip is the region you almost
-            certainly meant — looping the thing you are working on is the whole
-            reason to loop — and shift-dragging the ruler is still there for
-            any other span. */}
-        <ToolButton
-          label={
-            loop !== null
-              ? looping
-                ? "Stop looping"
-                : "Loop the marked region"
-              : selected
-                ? "Loop the selected clip. Shift-drag the ruler for any other span."
-                : "Select a clip to loop it, or shift-drag the ruler to mark a span"
-          }
-          icon={<RepeatIcon />}
-          active={looping && loop !== null}
-          disabled={loop === null && !selected}
-          onClick={() => {
-            if (loop !== null) {
-              setLooping((on) => !on);
-              return;
-            }
-            if (!selected) return;
-            const length = selected.duration_s ?? estimateDuration(selected);
-            setLoop({ start: selected.start_s, end: selected.start_s + length });
-            setLooping(true);
-          }}
-        />
-        <ToolButton
-          label={canUndo ? `Undo ${undoLabel ?? "the last edit"}` : "Nothing to undo"}
-          icon={<Undo2Icon />}
-          disabled={!canUndo}
-          onClick={undo}
-        />
-        <ToolButton
-          label={canRedo ? "Redo" : "Nothing to redo"}
-          icon={<Redo2Icon />}
-          disabled={!canRedo}
-          onClick={redo}
-        />
-
-        <ToolButton
-          label="Delete the selected clip"
-          icon={<Trash2Icon />}
-          disabled={!selected}
-          onClick={() => selected && onDelete([selected.id])}
-        />
-
-        <div className="ml-auto flex items-center gap-1">
-          <span className="text-muted-foreground mr-1 text-xs">Zoom</span>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Zoom out"
-            disabled={pxPerSecond <= MIN_PPS}
-            onClick={() => zoom(1 / 1.5)}
-          >
-            <ZoomOutIcon />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Zoom in"
-            disabled={pxPerSecond >= MAX_PPS}
-            onClick={() => zoom(1.5)}
-          >
-            <ZoomInIcon />
-          </Button>
+        <div className="ml-auto flex shrink-0 items-center gap-1">
+          {shown.size === tools.length && <span className="text-muted-foreground mr-1 text-xs">Zoom</span>}
+          {tools.filter((tool) => shown.has(tool.id) && tool.zoom).map(({ id, ...tool }) => (
+            <ToolButton key={id} {...tool} />
+          ))}
         </div>
       </div>
   );
@@ -2387,7 +2492,9 @@ export function StoryTimeline({
                   readOnly={readOnly}
                   snap={(at, id) => round3(snapTime(at, snapTargets(id), pxPerSecond, gridS))}
                   onSeek={seekTo}
-                  onAdd={(at) => markerEdits.add(round3(at ?? playhead))}
+                  onAdd={(at) => addMarker(at ?? playhead)}
+                  naming={naming}
+                  onNaming={setNaming}
                   onMove={markerEdits.move}
                   onRename={markerEdits.rename}
                   onRemove={markerEdits.remove}
@@ -2694,6 +2801,28 @@ export function StoryTimeline({
         </div>
       </div>
 
+      {segments.length === 0 && pending.length === 0 && !readOnly && !importing && !videoUploading && recorder.state !== "recording" && (
+        <div
+          className="pointer-events-none absolute inset-x-0 bottom-8 z-40 flex flex-wrap items-center justify-center gap-2 px-3 [&>*]:pointer-events-auto [&>*]:bg-card"
+          style={{ top: lanesTop + LANE_HEIGHT * 2 }}
+          // Space presses the button rather than playing the story.
+          onKeyDown={(e) => e.key === " " && e.stopPropagation()}
+        >
+          {picker(
+            <Button variant="outline">
+              <PlusIcon />
+              {words.addSound}
+            </Button>,
+          )}
+          {onVideoFile && video === null && (
+            <Button variant="outline" onClick={() => videoInputRef.current?.click()}>
+              <FilmIcon />
+              {words.addVideo}
+            </Button>
+          )}
+        </div>
+      )}
+
       {clipMenu && (
         <ClipMenu
           segment={segments.find((s) => s.id === clipMenu.id) ?? null}
@@ -2738,6 +2867,21 @@ export function StoryTimeline({
           e.target.value = "";
           importAtRef.current = null;
           if (file && at) void importFile(file, at);
+        }}
+      />
+
+      <input
+        ref={videoInputRef}
+        type="file"
+        accept={VIDEO_ACCEPT}
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (!file) return;
+          // Its upload shows there.
+          onOpenPanel("video");
+          void onVideoFile?.(file);
         }}
       />
 
@@ -3405,19 +3549,24 @@ function TrackHead({
   );
 }
 
-function ToolButton({
-  label,
-  icon,
-  active,
-  disabled,
-  onClick,
-}: {
+interface ToolButtonProps {
   label: string;
   icon: React.ReactNode;
   active?: boolean;
   disabled?: boolean;
   onClick: () => void;
-}) {
+}
+
+/** The timeline's tools, the last to go into the menu first. */
+const TOOL_ORDER = [
+  "undo", "delete", "zoom-out", "zoom-in", "split", "redo", "marker", "duplicate", "mute", "loop",
+] as const;
+type ToolId = (typeof TOOL_ORDER)[number];
+
+/** The word beside the zoom buttons, shown when everything fits. */
+const ZOOM_WORD_PX = 56;
+
+function ToolButton({ label, icon, active, disabled, onClick }: ToolButtonProps) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -3637,8 +3786,15 @@ function Clip({
       {segment.sound?.peaks?.length ? (
         <Waveform peaks={clipPeaks(segment, segment.sound)} width={width} color={laneColor(lane, 0.85)} />
       ) : null}
-      <div className="absolute inset-x-0 top-0 flex items-center gap-1 px-1.5 py-0.5">
-        {voice && width > 36 && (
+      {/* Clear of the fade handles in the corners, when there are any. A narrow
+          clip's name runs under the second one, or there'd be no room for it. */}
+      <div
+        className={cn(
+          "absolute inset-x-0 top-0 flex items-center gap-1 py-0.5",
+          width > 72 ? "px-5" : width > 36 ? "pr-1.5 pl-5" : "px-1.5",
+        )}
+      >
+        {voice && width > 72 && (
           <VoiceAvatar voice={voice} className="size-3 rounded-full" />
         )}
         <span className="truncate text-[10px] font-medium">

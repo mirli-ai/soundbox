@@ -176,6 +176,8 @@ export function MarkerRow({
   onRename,
   onRemove,
   onTempo,
+  naming,
+  onNaming,
 }: {
   markers: StoryMarker[];
   /** The video's frame rate, when there is one. */
@@ -194,11 +196,13 @@ export function MarkerRow({
   onRemove: (id: string) => void;
   /** Write music at this tempo. Without it none is offered. */
   onTempo?: (bpm: number, start_s: number) => void;
+  /** The marker whose name is being typed. */
+  naming: string | null;
+  onNaming: (id: string | null) => void;
 }) {
   const [beat, setBeat] = useState<{ bpm: number; start_s: number } | null>(null);
   const drag = useRef<{ id: string; pointerId: number; x: number; from: number; at: number; moved: boolean } | null>(null);
   const [dragging, setDragging] = useState<{ id: string; at: number } | null>(null);
-  const [editing, setEditing] = useState<string | null>(null);
 
   const finish = (e: React.PointerEvent, marker: StoryMarker): void => {
     const held = drag.current;
@@ -260,7 +264,7 @@ export function MarkerRow({
               style={{ left: at * pxPerSecond }}
             >
               <span className="bg-foreground/60 h-full w-px shrink-0" aria-hidden="true" />
-              {editing === marker.id ? (
+              {naming === marker.id ? (
                 <input
                   autoFocus
                   aria-label="Marker name"
@@ -269,7 +273,7 @@ export function MarkerRow({
                   className="bg-background border-input h-4 w-28 rounded-r border px-1 text-[11px] outline-none"
                   onFocus={(e) => e.currentTarget.select()}
                   onBlur={(e) => {
-                    setEditing(null);
+                    onNaming(null);
                     const name = e.currentTarget.value.trim();
                     if (name && name !== marker.name) onRename(marker.id, name);
                   }}
@@ -310,12 +314,12 @@ export function MarkerRow({
                   }}
                   onPointerUp={(e) => finish(e, marker)}
                   onPointerCancel={(e) => finish(e, marker)}
-                  onDoubleClick={() => !readOnly && setEditing(marker.id)}
+                  onDoubleClick={() => !readOnly && onNaming(marker.id)}
                   onKeyDown={(e) => {
                     if (readOnly) return;
                     if (e.key === "Enter" || e.key === "F2") {
                       e.preventDefault();
-                      setEditing(marker.id);
+                      onNaming(marker.id);
                     }
                     if (e.key === "Delete" || e.key === "Backspace") {
                       e.preventDefault();
@@ -329,7 +333,7 @@ export function MarkerRow({
                   {marker.name}
                 </button>
               )}
-              {!readOnly && editing !== marker.id && (
+              {!readOnly && naming !== marker.id && (
                 <button
                   type="button"
                   aria-label={`Delete ${marker.name}`}

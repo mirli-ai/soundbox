@@ -857,6 +857,8 @@ export function useGenerateSession({ hotkey = true, kind }: GenerateSessionOptio
         },
         {
           onSuccess: (res) => {
+            // Written for a form that is no longer there.
+            if (useSessionStore.getState().settings.modelId !== settings.modelId) return;
             if (n === 1 && res.variations[0]) {
               setPreviousPrompt(settings.prompt);
               patch({ prompt: res.variations[0], tags: mergeTags(settings.tags, res.tags) });
@@ -869,7 +871,7 @@ export function useGenerateSession({ hotkey = true, kind }: GenerateSessionOptio
         },
       );
     },
-    [settings.prompt, settings.lyrics, settings.tags, model, isTts, patch, enhanceMutation],
+    [settings.prompt, settings.lyrics, settings.tags, settings.modelId, model, isTts, patch, enhanceMutation],
   );
 
   const applyVariation = useCallback(
@@ -887,6 +889,13 @@ export function useGenerateSession({ hotkey = true, kind }: GenerateSessionOptio
     setPendingTags([]);
   }, []);
 
+  // A music prompt is nothing to restore, or to offer, for a sound effect.
+  const category = model?.category;
+  useEffect(() => {
+    setPreviousPrompt(null);
+    clearVariations();
+  }, [category, clearVariations]);
+
   const undoEnhance = useCallback(() => {
     if (previousPrompt === null) return;
     patch({ prompt: previousPrompt });
@@ -903,7 +912,8 @@ export function useGenerateSession({ hotkey = true, kind }: GenerateSessionOptio
   const enhanceLyricsMutation = useEnhanceLyrics();
   const [lyricsError, setLyricsError] = useState<string | null>(null);
 
-  const writeLyrics = useCallback(() => {
+  /** `keep` takes the lyrics if Music has been left by the time they come. */
+  const writeLyrics = useCallback((keep?: (lyrics: string) => void) => {
     const theme = settings.lyrics.trim() || settings.prompt.trim();
     if (!theme) return;
     setLyricsError(null);
@@ -911,12 +921,15 @@ export function useGenerateSession({ hotkey = true, kind }: GenerateSessionOptio
       { theme, style: settings.prompt.trim() || undefined },
       {
         onSuccess: (res) => {
-          if (res.lyrics) patch({ lyrics: res.lyrics });
+          if (!res.lyrics) return;
+          const now = useSessionStore.getState().settings.modelId;
+          if (keep && models?.find((m) => m.id === now)?.category !== "music") keep(res.lyrics);
+          else patch({ lyrics: res.lyrics });
         },
         onError: (err) => setLyricsError(errorMessage(err)),
       },
     );
-  }, [settings.lyrics, settings.prompt, patch, enhanceLyricsMutation]);
+  }, [settings.lyrics, settings.prompt, models, patch, enhanceLyricsMutation]);
 
   return {
     models,

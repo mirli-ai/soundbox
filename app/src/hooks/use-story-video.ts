@@ -19,6 +19,7 @@ import {
 } from "@/lib/api";
 import type { EditHistory } from "@/hooks/use-edit-history";
 import { getText } from "@/i18n/app";
+import { createText } from "@/i18n/en/app/create";
 import { timelineText } from "@/i18n/en/app/timeline";
 import { formatDuration } from "@/lib/format";
 import { qk } from "@/lib/queries";
@@ -41,7 +42,8 @@ export interface StoryVideoEdits {
   unpacking: boolean;
   attach: (file: File) => Promise<void>;
   remove: () => void;
-  addMarker: (at_s: number) => void;
+  /** Returns the new marker's id. */
+  addMarker: (at_s: number) => string;
   /** One marker on each cut, as one step. */
   markCuts: (times: number[]) => void;
   moveMarker: (id: string, at_s: number) => void;
@@ -93,7 +95,10 @@ export function useStoryVideo(storyId: string, history: EditHistory): StoryVideo
     commit(() => api.detachVideo(storyId), getText(timelineText).video.removeFailed);
 
   const attach = async (file: File): Promise<void> => {
-    if (uploading !== null) return;
+    if (uploading !== null) {
+      toast.error(getText(createText).clips.videoBusy);
+      return;
+    }
     if (file.size > MAX_VIDEO_BYTES) {
       toast.error(getText(timelineText).video.tooBig);
       return;
@@ -161,7 +166,7 @@ export function useStoryVideo(storyId: string, history: EditHistory): StoryVideo
     return commit(() => api.updateMarker(storyId, id, change), "Could not change the marker");
   };
 
-  const addMarker = (at_s: number): void => {
+  const addMarker = (at_s: number): string => {
     const taken = new Set(markers.map((m) => m.name));
     let n = markers.length + 1;
     while (taken.has(`Marker ${n}`)) n++;
@@ -175,6 +180,7 @@ export function useStoryVideo(storyId: string, history: EditHistory): StoryVideo
         });
       }
     });
+    return marker.id;
   };
   const markCuts = (times: number[]): void => {
     const first = nextCutNumber(markers.map((m) => m.name));

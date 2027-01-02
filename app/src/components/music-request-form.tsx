@@ -422,7 +422,7 @@ export function MusicRequestForm({
               className="min-h-24 resize-y text-sm"
             />
             {llmEnabled && (
-              <Button variant="outline" size="sm" onClick={writeLyrics} disabled={writingLyrics}>
+              <Button variant="outline" size="sm" onClick={() => writeLyrics()} disabled={writingLyrics}>
                 {writingLyrics ? <LoaderCircleIcon className="animate-spin" /> : <MicVocalIcon />}
                 {writingLyrics ? <LoadingVerb /> : t.writeLyrics}
               </Button>

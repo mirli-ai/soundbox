@@ -285,6 +285,11 @@ const create: TranslationOf<typeof createText> = {
     import: "导入",
     generate: "生成",
     voiceLine: "语音台词",
+    addSound: "添加音频",
+    addVideo: "添加视频",
+    videoBusy: "正在添加另一个视频",
+    more: "更多工具",
+    count: { other: "{count} 个片段" },
   },
 };
 
