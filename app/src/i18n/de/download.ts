@@ -2,7 +2,7 @@ import type { Messages } from "../en";
 
 const download: Messages["download"] = {
   seo: {
-    title: "Mirli für Windows, macOS und Linux herunterladen | Mirli",
+    title: "Mirli kostenlos herunterladen für Windows, macOS und Linux",
     description:
       "Lade die Desktop-App Mirli für Windows 10/11, macOS oder Linux herunter. Kostenlos, Open Source, kein Konto. Modelle werden direkt in der App heruntergeladen.",
   },

@@ -2,10 +2,9 @@ import type { Messages } from "../en";
 
 const home: Messages["home"] = {
   seo: {
-    title:
-      "Mirli: ローカルで動く無料の ElevenLabs・Suno 代替。AI で効果音、音楽、音声を生成",
+    title: "Mirli | 無料の AI 音楽・効果音・音声生成",
     description:
-      "自分の GPU で動く、ElevenLabs と Suno の無料オープンソース代替です。AI 効果音、歌詞付きの音楽、音声合成、ボイスクローンに対応。アカウントもクレジットも不要でオフラインでも使え、Claude Code や Cursor 向けの MCP サーバーも備えています。",
+      "AI で音楽、効果音、音声をブラウザやアプリで作成。ElevenLabs と Suno の無料オープンソース代替です。アカウントは不要です。",
   },
   hero: {
     title: "AIで音楽・効果音・音声を作成",

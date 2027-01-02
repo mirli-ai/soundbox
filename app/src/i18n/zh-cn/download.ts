@@ -2,7 +2,7 @@ import type { Messages } from "../en";
 
 const download: Messages["download"] = {
   seo: {
-    title: "下载 Windows、macOS 和 Linux 版 Mirli | Mirli",
+    title: "免费下载 Mirli（Windows、macOS 和 Linux）",
     description:
       "下载适用于 Windows 10/11、macOS 或 Linux 的 Mirli 桌面应用。免费开源，无需账号。模型在应用内下载。",
   },
