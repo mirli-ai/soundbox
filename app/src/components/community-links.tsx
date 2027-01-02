@@ -30,7 +30,7 @@ import { StarIcon } from "@/lib/icons";
 import { REPO_URL } from "@/lib/marketing-links";
 import { useUpdateStatus } from "@/lib/queries";
 import { cn } from "@/lib/utils";
-import { count, useText } from "@/i18n/app";
+import { useText } from "@/i18n/app";
 import { shellText } from "@/i18n/en/app/shell";
 
 /** `src` values the waitlist records, so it can tell the app's asks apart from
@@ -63,11 +63,10 @@ export function StarPill({ className }: { className?: string }) {
       target="_blank"
       rel="noreferrer noopener"
       title={t.title}
-      aria-label={stars === null ? t.label : count(t.labelWithCount, stars)}
       className={cn(pill, "h-7 px-3", className)}
     >
       <StarIcon className="size-3.5" aria-hidden="true" />
-      {t.button}
+      {t.button}<span className="sr-only">{t.rest}</span>
       {stars !== null && (
         <>
           <span aria-hidden="true" className="bg-border-strong/60 -my-1 h-3.5 w-px" />

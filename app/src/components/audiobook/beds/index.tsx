@@ -98,6 +98,7 @@ function NumberField({
       <Input
         type="number"
         inputMode="decimal"
+        aria-label={`${label} (${suffix})`}
         className="h-8"
         value={text}
         min={min}
@@ -398,7 +399,7 @@ function BedCard({
             <>
               <Field label="Plays">
                 <Select value={bed.mode} onValueChange={(mode) => onPatch({ mode: mode as BedMode })}>
-                  <SelectTrigger size="sm" className="w-full">
+                  <SelectTrigger size="sm" aria-label="Plays" className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -508,7 +509,7 @@ function AddBed({
       {kind === "sfx" && (
         <Field label="At paragraph">
           <Select value={anchor} onValueChange={setAnchor}>
-            <SelectTrigger size="sm" className="w-full">
+            <SelectTrigger size="sm" aria-label="At paragraph" className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

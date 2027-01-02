@@ -1380,9 +1380,11 @@ export function useDeleteSegment(storyId: string) {
 /** Speak one line. Returns a job — the caller watches it with `useJobStream`
  *  and refreshes the segment list when it lands, same as the composer does. */
 export function useGenerateSegment(storyId: string) {
+  const qc = useQueryClient();
   return useMutation<JobRef, Error, { id: string; req: SegmentGenerate }>({
     mutationFn: ({ id, req }) => api.generateSegment(storyId, id, req),
     onError: fail(getText(requestsText).startReadFailed),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: qk.jobs }),
   });
 }
 

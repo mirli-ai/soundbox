@@ -91,6 +91,8 @@ export const onboardingText = area("onboarding", {
       music: "Install a music model",
       voice: "Install a speech & voices model",
     },
+    /** The menu of other models on each row, for screen readers. */
+    model: "Model",
     noneFit: "Nothing in the catalog fits that answer right now. The Models page lists everything, with its licence.",
     /** Why a model was picked, under its name. */
     reasons: {

@@ -24,7 +24,7 @@
  * it was. Nothing is greyed out and nothing is relabelled to mean two things.
  */
 
-import { BrowserModelPicker } from "@/components/model-shared";
+import { BrowserLoadButton, BrowserModelPicker, needsBrowserLoad } from "@/components/model-shared";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -703,7 +703,7 @@ export function GenerateComposer({
           before the button it explains. Never a bare disabled button: that
           says something is wrong and nothing about what. Hidden while a job
           runs, when the stage label already has the floor. */}
-      {blocker && !running && !(model?.browser_bytes && ["not_installed", "downloading"].includes(model.status)) && (
+      {blocker && !running && !(needsBrowserLoad(model) && model.status !== "error") && (
         <p
           role="status"
           className="text-muted-foreground mx-1 mt-0.5 mb-1 flex flex-wrap items-center gap-x-1.5 text-xs leading-relaxed"
@@ -722,18 +722,17 @@ export function GenerateComposer({
       )}
 
       {/* ---------------------------------------------------------- controls */}
-      <div className={cn(panel ? "flex flex-1 flex-col gap-3" : "mt-1 flex items-center gap-2 px-0.5")}>
-        {/* At 375px seven pills wrap into five rows and the composer swallows a
-            third of the screen, so below `sm` they scroll sideways instead —
-            the same move the reference makes with its category strip. The
-            submit control is a sibling, never inside the scroller. */}
+      <div className={cn(panel ? "flex flex-1 flex-col gap-3" : "mt-1 flex items-center gap-2 px-0.5 max-sm:flex-wrap max-sm:justify-end")}>
+        {/* Below `sm` the pills take the full width and wrap, with Generate on
+            the row under them: in one scrolling row beside it, every setting
+            after the first was out of sight. */}
         <div
           className={cn(
             panel
               ? // Each pill becomes a labelled field: the label the bar keeps for
                 // screen readers is shown, the value under it.
                 "grid grid-cols-2 gap-1.5 [&_button]:h-auto [&_button]:w-full [&_button]:flex-wrap [&_button]:justify-start [&_button]:rounded-md [&_button]:border [&_button]:border-border [&_button]:bg-field [&_button]:px-2.5 [&_button]:py-1.5 [&_button]:text-foreground [&_button_.sr-only]:not-sr-only [&_button_.sr-only]:label-caps [&_button_.sr-only]:basis-full [&_button_.sr-only]:text-left [&_button_.sr-only]:text-muted-foreground [&_button>svg:first-child]:hidden"
-              : "no-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-0.5 sm:flex-wrap sm:gap-y-1.5 sm:overflow-visible",
+              : "flex min-w-0 flex-1 flex-wrap items-center gap-1 py-0.5 max-sm:basis-full sm:gap-y-1.5",
           )}
         >
         {/* ------------------------------------------------------ project */}
@@ -1224,36 +1223,40 @@ export function GenerateComposer({
           >
             <SquareIcon />
           </Button>
-          <Button
-            type="button"
-            size="sm"
-            onClick={handleSubmit}
-            aria-disabled={Boolean(blocker)}
-            aria-busy={running}
-            aria-label={
-              running
-                ? `${stageLabel}. ${verb} again to queue another.`
-                : blocker
-                  ? `${verb} is unavailable: ${blocker.sentence}`
-                  : verb
-            }
-            className={cn(
-              "h-8 w-36 justify-start gap-1.5 overflow-hidden rounded-full pr-3 pl-2.5 text-xs shadow-sm transition-[transform,opacity]",
-              blocker
-                ? "cursor-default opacity-50 hover:bg-primary active:scale-100"
-                : "hover:scale-[1.03] active:scale-95",
-            )}
-          >
-            {running ? (
-              <span
-                className="bg-primary-foreground/80 size-2 shrink-0 animate-pulse rounded-full motion-reduce:animate-none"
-                aria-hidden="true"
-              />
-            ) : (
-              <ArrowUpIcon className="size-4 shrink-0" aria-hidden="true" />
-            )}
-            <span className="truncate text-left tabular-nums">{stageLabel}</span>
-          </Button>
+          {needsBrowserLoad(model) && !running ? (
+            <BrowserLoadButton model={model} size="sm" className="h-8 rounded-full text-xs shadow-sm" />
+          ) : (
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleSubmit}
+              aria-disabled={Boolean(blocker)}
+              aria-busy={running}
+              aria-label={
+                running
+                  ? `${stageLabel}. ${verb} again to queue another.`
+                  : blocker
+                    ? `${verb} is unavailable: ${blocker.sentence}`
+                    : verb
+              }
+              className={cn(
+                "h-8 w-36 justify-start gap-1.5 overflow-hidden rounded-full pr-3 pl-2.5 text-xs shadow-sm transition-[transform,opacity]",
+                blocker
+                  ? "cursor-default opacity-50 hover:bg-primary active:scale-100"
+                  : "hover:scale-[1.03] active:scale-95",
+              )}
+            >
+              {running ? (
+                <span
+                  className="bg-primary-foreground/80 size-2 shrink-0 animate-pulse rounded-full motion-reduce:animate-none"
+                  aria-hidden="true"
+                />
+              ) : (
+                <ArrowUpIcon className="size-4 shrink-0" aria-hidden="true" />
+              )}
+              <span className="truncate text-left tabular-nums">{stageLabel}</span>
+            </Button>
+          )}
         </div>
       </div>
 

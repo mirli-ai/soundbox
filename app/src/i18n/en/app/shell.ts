@@ -113,6 +113,8 @@ export const shellText = area("shell", {
     /** The main navigation, for screen readers. */
     mainNav: "Main",
     openMenu: "Open menu",
+    /** A link past the navigation, shown on the first press of Tab. */
+    skipToContent: "Skip to content",
     searchHint: "Search (Ctrl K)",
   },
 
@@ -138,11 +140,8 @@ export const shellText = area("shell", {
     /** Button: give the project a star on GitHub. */
     button: "Star",
     title: "Mirli is free and open source. A star on GitHub helps other people find it.",
-    label: "Star Mirli on GitHub",
-    labelWithCount: {
-      one: "Star Mirli on GitHub, {count} star",
-      other: "Star Mirli on GitHub, {count} stars",
-    } as Plural,
+    /** Read out straight after the button's word, so it starts with a space. */
+    rest: " Mirli on GitHub",
   },
 
   /** A profile is a separate library with its own folder. */
@@ -196,6 +195,21 @@ export const shellText = area("shell", {
       selftest: "Model self-test",
       design: "Voice design",
     },
+  },
+
+  /** Said by screen readers as renders start and end. `{name}` is the prompt. */
+  spoken: {
+    rendering: "Rendering: {name}",
+    finished: "Finished: {name}",
+    failed: "Failed: {name}",
+    /** A run of script lines or audiobook paragraphs. */
+    renderingLines: "Rendering lines",
+    linesFinished: { one: "Finished: {count} line", other: "Finished: {count} lines" } as Plural,
+    linesSomeFailed: {
+      one: "Finished: {count} line, {failed} failed",
+      other: "Finished: {count} lines, {failed} failed",
+    } as Plural,
+    linesFailed: { one: "Failed: {count} line", other: "Failed: {count} lines" } as Plural,
   },
 
   player: {
@@ -447,6 +461,8 @@ export const shellText = area("shell", {
 
   /** The toast and window for a new version of the app. */
   update: {
+    /** The corner the toast appears in, for screen readers. */
+    label: "Updates",
     toast: "Mirli {version} is out",
     /** Button on the toast. */
     action: "Update",

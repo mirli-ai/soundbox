@@ -58,6 +58,7 @@ function SidebarProvider({
   defaultOpen = true,
   open: openProp,
   onOpenChange: setOpenProp,
+  onUserToggle,
   className,
   style,
   children,
@@ -66,6 +67,8 @@ function SidebarProvider({
   defaultOpen?: boolean
   open?: boolean
   onOpenChange?: (open: boolean) => void
+  /** Someone folded or unfolded it by hand, not the app. */
+  onUserToggle?: (open: boolean) => void
 }) {
   // Below the expanded size class the sidebar is a sheet; the tab bar (phone)
   // or the rail (tablet) is what stays on screen.
@@ -93,8 +96,10 @@ function SidebarProvider({
 
   // Helper to toggle the sidebar.
   const toggleSidebar = React.useCallback(() => {
-    return isMobile ? setOpenMobile((open) => !open) : setOpen((open) => !open)
-  }, [isMobile, setOpen, setOpenMobile])
+    if (isMobile) return setOpenMobile((open) => !open)
+    setOpen(!open)
+    onUserToggle?.(!open)
+  }, [isMobile, open, onUserToggle, setOpen, setOpenMobile])
 
   // Adds a keyboard shortcut to toggle the sidebar.
   React.useEffect(() => {
@@ -305,9 +310,11 @@ function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
   )
 }
 
-function SidebarInset({ className, ...props }: React.ComponentProps<"main">) {
+// A div, not the kit's `main`: App.tsx puts the page's own `main` inside it,
+// after the header.
+function SidebarInset({ className, ...props }: React.ComponentProps<"div">) {
   return (
-    <main
+    <div
       data-slot="sidebar-inset"
       className={cn(
         "relative flex w-full flex-1 flex-col bg-background expanded:peer-data-[variant=inset]:m-2 expanded:peer-data-[variant=inset]:ml-0 expanded:peer-data-[variant=inset]:rounded-xl expanded:peer-data-[variant=inset]:ring-1 expanded:peer-data-[variant=inset]:ring-border expanded:peer-data-[variant=inset]:peer-data-[collapsible=offcanvas]:ml-2",

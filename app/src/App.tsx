@@ -17,6 +17,9 @@ import { AppCommandPalette } from "@/components/app-command-palette";
 import { AppHeader } from "@/components/app-header";
 import { WindowTitleBar, WINDOW_TITLE_BAR_HEIGHT_PX } from "@/components/window-title-bar";
 import { isDesktop, routeExternalLinksToBrowser } from "@/lib/desktop";
+import { JobAnnouncer } from "@/components/job-announcer";
+import { PageTitle } from "@/components/page-title";
+import { MAIN_ID, SkipLink } from "@/components/skip-link";
 import { SidebarPeekEdge } from "@/components/sidebar-peek";
 import { HeaderSlotProvider } from "@/components/header-slot";
 import { AppSidebar } from "@/components/app-sidebar";
@@ -32,6 +35,7 @@ import { Button } from "@/components/ui/button";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { PLAYER_DOCK_HEIGHT_PX } from "@/components/player-dock";
 import { usePlayerStore } from "@/lib/player-store";
+import { useSidebarOpen } from "@/hooks/use-sidebar-open";
 import { useCapabilities } from "@/lib/queries";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
@@ -142,6 +146,7 @@ function AppShell() {
 function AppShellReady() {
   const { pathname } = useLocation();
   const fullBleed = isFullBleed(pathname);
+  const sidebar = useSidebarOpen(pathname);
   const nowPlaying = usePlayerStore((s) => s.sound !== null);
   // The desktop app has no native title bar: it draws its own across the top
   // of the window, and every panel starts below it.
@@ -155,7 +160,7 @@ function AppShellReady() {
     // along the bottom under both, outside either panel. `--dock-h` is how
     // much room that strip takes, so both panels stop above it.
     <SidebarProvider
-      defaultOpen={false}
+      {...sidebar}
       // --top-h: the slim header bar above every panel. --panel-h: what is
       // left for a panel between that bar and the player, less the panels'
       // own 8px margins. Every panel's height reads it.
@@ -174,6 +179,9 @@ function AppShellReady() {
           own controls into the bar above it — see `header-slot`. The bar is a
           slim strip across the window, above the panels, not inside one. */}
       <HeaderSlotProvider>
+      <SkipLink />
+      <JobAnnouncer />
+      <PageTitle />
       {/* The moving ground, behind every panel: see ambient-background.tsx. */}
       <AmbientBackground />
       {desktop && <WindowTitleBar />}
@@ -210,10 +218,13 @@ function AppShellReady() {
             here gets the free space under the header and above the dock, and
             a page that does not is laid out exactly as before. */}
         <main
+          id={MAIN_ID}
+          // For the skip link to land on.
+          tabIndex={-1}
           className={
             fullBleed
-              ? "flex w-full min-h-0 min-w-0 flex-1 flex-col px-4 py-6 expanded:p-0"
-              : "w-full flex-1 px-6 py-6 [&_p]:max-w-prose"
+              ? "flex w-full min-h-0 min-w-0 flex-1 flex-col px-4 py-6 outline-none expanded:p-0"
+              : "w-full flex-1 px-6 py-6 outline-none [&_p]:max-w-prose"
           }
         >
           <Suspense fallback={null}>

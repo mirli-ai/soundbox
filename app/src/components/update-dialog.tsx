@@ -137,6 +137,7 @@ export function UpdateToast() {
   return (
     <>
       <Toaster
+        containerAriaLabel={t.label}
         id={TOAST_ID}
         position="bottom-left"
         closeButton
