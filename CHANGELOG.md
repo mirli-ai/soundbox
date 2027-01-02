@@ -36,6 +36,7 @@ to follow [Semantic Versioning](https://semver.org/).
 - Apps that use ElevenLabs' `stream-input` WebSocket, including the Python SDK's `convert_realtime`, can use Mirli. See [ElevenLabs-compatible endpoints](docs/API-ELEVENLABS.md#stream-text-into-speech).
 - An empty studio timeline offers **Add a sound** and **Add a video**.
 - A new marker's name is ready to type. Adding one where there already is one renames it instead.
+- Describe a sound effect in the studio: the **Prompt** panel has **Music** and **SFX**, each with its own form and models.
 - Mark every cut in a studio video: **Find cuts** in the **Video** panel shows the first frame of each shot, with a sensitivity slider, and adds a marker to the ones you keep. **Find a tempo** on the **Markers** row lists the tempos whose beats come closest to your markers, in frames. Agents can pass `at_cuts` to `mirli.add_markers`.
 - **The app in Simplified Chinese.** It follows your system's language, or pick one under **Settings → Interface → Language**. Navigation, first-run setup, Settings, Models, the Library and a sound's own page are translated; the remaining pages still show in English.
 - **Describe a voice.** Write what a voice sounds like, hear three takes and save one as a voice you can use anywhere. Works with VoxCPM2, Qwen3 TTS VoiceDesign and the Irodori VoiceDesign models. Also `POST /api/voices/design` and `mirli.design_voice`.

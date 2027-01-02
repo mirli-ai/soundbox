@@ -8,6 +8,9 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
+import { getText, useText } from "@/i18n/app";
+import { singingText } from "@/i18n/en/app/singing";
+import { fmt } from "@/i18n/format";
 import { SitePlayButton, SiteShelf, SiteShelfTile, SiteTrackList, SiteTrackRow } from "@/components/site/site-tracks";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -23,13 +26,16 @@ import { NewVoiceDialog } from "@/routes/singing-voices";
 import { VoiceArt, demoSound, shortDate, usePlay, voiceCentre, voiceGenre } from "@/routes/singing-voice-page";
 
 function subOf(v: Voice): string {
-  if (v.trained?.status === "ready") return [voiceGenre(v), voiceCentre(v)].filter(Boolean).join(" · ") || "Ready";
-  if (v.trained?.status === "training") return "Training";
+  const t = getText(singingText).index;
+  if (v.trained?.status === "ready") return [voiceGenre(v), voiceCentre(v)].filter(Boolean).join(" · ") || t.ready;
+  if (v.trained?.status === "training") return t.training;
   const s = (v.samples ?? []).reduce((n, x) => n + (x.duration_s ?? 0), 0);
-  return s > 0 ? `In the booth · ${formatClock(Math.round(s))} of takes` : "New · no takes yet";
+  return s > 0 ? fmt(t.inBooth, { time: formatClock(Math.round(s)) }) : t.fresh;
 }
 
 export function SingingVoicesIndexPage() {
+  const text = useText(singingText);
+  const t = text.index;
   const voices = useTrainedVoices();
   const navigate = useNavigate();
   const [creating, setCreating] = useState(false);
@@ -54,7 +60,9 @@ export function SingingVoicesIndexPage() {
       .slice(0, 8);
   }, [sounds.data, ready]);
 
-  const demos = useMemo(() => ready.map(demoSound), [ready]);
+  // `text`: a demo is named in the language of the moment.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const demos = useMemo(() => ready.map(demoSound), [ready, text]);
   const player = usePlay([...demos, ...recent.map((r) => r.s)]);
   const openDock = useDock((st) => st.open);
   const openDetails = (s: Sound) => openDock({ kind: "sound", id: s.id }, { seed: s });
@@ -64,11 +72,11 @@ export function SingingVoicesIndexPage() {
     <div className="mx-auto w-full max-w-5xl px-4 pb-36">
       <section className="grid items-center gap-10 pt-8 md:grid-cols-[minmax(0,1fr)_16rem] lg:gap-16 lg:pt-12 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0">
-          <h1 className="mt-3 max-w-xl text-4xl leading-none text-balance sm:text-6xl">Singing voices</h1>
+          <h1 className="mt-3 max-w-xl text-4xl leading-none text-balance sm:text-6xl">{text.singingVoices}</h1>
           <div className="mt-7 flex flex-wrap items-center gap-3">
             <Button size="lg" onClick={() => setCreating(true)}>
               <PlusIcon />
-              New singing voice
+              {text.newVoice}
             </Button>
           </div>
         </div>
@@ -88,11 +96,11 @@ export function SingingVoicesIndexPage() {
         )}
       </section>
 
-      {voices.isError && <ErrorPanel title="Could not load your singing voices" error={voices.error} />}
+      {voices.isError && <ErrorPanel title={text.loadFailed} error={voices.error} />}
 
       <section aria-labelledby="voices" className="pt-14">
         <h2 id="voices" className="font-display mb-4 text-2xl leading-none font-extrabold uppercase">
-          Voices
+          {t.voices}
         </h2>
         {voices.isLoading ? (
           <div className="flex gap-5">
@@ -130,7 +138,7 @@ export function SingingVoicesIndexPage() {
                 )}
               >
                 <PlusIcon className="size-6" />
-                <span className="text-sm font-medium">New voice</span>
+                <span className="text-sm font-medium">{t.newVoice}</span>
               </button>
             </li>
           </SiteShelf>
@@ -140,7 +148,7 @@ export function SingingVoicesIndexPage() {
       {recent.length > 0 && (
         <section aria-labelledby="recent" className="pt-14">
           <h2 id="recent" className="font-display text-2xl leading-none font-extrabold uppercase">
-            Recently sung
+            {t.recentlySung}
           </h2>
           <SiteTrackList className="mt-4">
             {recent.map(({ s, v }) => (
@@ -160,7 +168,7 @@ export function SingingVoicesIndexPage() {
                 playing={player.isPlaying(s.id)}
                 onPlay={() => player.toggle(s)}
                 actions={
-                  <Button variant="ghost" size="icon-sm" aria-label={`Details for ${s.name}`} title="Details" onClick={() => openDetails(s)}>
+                  <Button variant="ghost" size="icon-sm" aria-label={fmt(text.detailsFor, { name: s.name })} title={text.details} onClick={() => openDetails(s)}>
                     <PanelRightOpenIcon />
                   </Button>
                 }

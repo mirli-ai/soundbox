@@ -81,10 +81,13 @@ export function SortMenu<T extends string>({
   value,
   options,
   onChange,
+  compact,
 }: {
   value: T;
   options: { value: T; label: string }[];
   onChange: (v: T) => void;
+  /** Only the icon, for a row with no room. The button keeps its full name. */
+  compact?: boolean;
 }) {
   const current = options.find((o) => o.value === value)?.label ?? value;
   return (
@@ -92,7 +95,7 @@ export function SortMenu<T extends string>({
       <DropdownMenuTrigger asChild>
         <button type="button" className={cn(PILL, PILL_OFF)} aria-label={fmt(getText(sharedText).changeSort, { current })}>
           <ArrowUpDownIcon aria-hidden="true" />
-          <span className="text-foreground">{current}</span>
+          {!compact && <span className="text-foreground">{current}</span>}
           <ChevronDownIcon aria-hidden="true" />
         </button>
       </DropdownMenuTrigger>

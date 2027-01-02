@@ -12,7 +12,7 @@ export const MIN_MARKED_LOOP_S = 0.05;
 
 /** Loop is for sound effects made on the server, from a prompt alone. */
 export function canLoop(settings: ComposerSettings, model: Model | undefined): boolean {
-  return model?.category === "sfx" && !model.browser_bytes && !settings.edit && !settings.stems;
+  return model?.category === "sfx" && !model.browser_bytes && !settings.edit;
 }
 
 export function formatLoop(loop: LoopPoints | null | undefined): string | null {

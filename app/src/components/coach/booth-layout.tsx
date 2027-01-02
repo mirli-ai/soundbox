@@ -17,6 +17,10 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
+import { useText } from "@/i18n/app";
+import { sharedText } from "@/i18n/en/app/shared";
+import { singingText } from "@/i18n/en/app/singing";
+import { fmt } from "@/i18n/format";
 import { ArtifactStack, type Artifact } from "@/components/artifact-stack";
 import { cn } from "@/lib/utils";
 
@@ -67,6 +71,8 @@ export function resetBoothLayout(): void {
 export const GLASS = "booth-panel squircle";
 
 export function BoothLayout({ stage, panels }: { stage: ReactNode; panels: BoothPanel[] }) {
+  const t = useText(singingText).layout;
+  const shared = useText(sharedText);
   const [arr, setArr] = useState<Arrangement>(load);
   useEffect(() => {
     try {
@@ -173,13 +179,13 @@ export function BoothLayout({ stage, panels }: { stage: ReactNode; panels: Booth
     <div
       role="separator"
       aria-orientation={which === "bottom" ? "horizontal" : "vertical"}
-      aria-label={`Resize the ${which} panels`}
+      aria-label={t.resize[which]}
       tabIndex={0}
       onPointerDown={resize(which)}
       onKeyDown={nudge(which)}
       // As in Logic for iPad: a double press puts the divider back.
       onDoubleClick={() => setArr((a) => ({ ...a, [which]: DEFAULTS[which] }))}
-      title="Drag to resize; double-click to put it back"
+      title={shared.resizePanelsHint}
       className={cn(
         "group flex shrink-0 touch-none items-center justify-center outline-none",
         which === "bottom" ? "h-2 cursor-row-resize" : "w-2 cursor-col-resize",
@@ -246,7 +252,7 @@ export function BoothLayout({ stage, panels }: { stage: ReactNode; panels: Booth
             >
               {moving.over === d && (
                 <span className="booth-panel squircle px-3 py-1.5 text-sm">
-                  {moving.label} goes {d === "bottom" ? "along the bottom" : `on the ${d}`}
+                  {fmt(t.lands[d], { panel: moving.label })}
                 </span>
               )}
             </div>
