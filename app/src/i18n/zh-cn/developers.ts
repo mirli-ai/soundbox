@@ -56,7 +56,7 @@ const developers: Messages["developers"] = {
         when: "用户自己的 Windows 10/11 x64 或 macOS 电脑（Apple 芯片或 Intel）。",
         steps: [
           "从 https://mirli.app/download/ 下载对应电脑的安装包（最新的 GitHub release：`x64-setup.exe`、`aarch64.dmg` 或 `x64.dmg`）并运行。应用自带 Node 和服务器。",
-          "安装包目前还没有代码签名，所以首次启动会弹出 SmartScreen（Windows）或 Gatekeeper（macOS）。智能体无法点击通过，请让用户确认。",
+          "Windows 安装包尚未签名，所以首次启动会弹出 SmartScreen。智能体无法点击通过，请让用户确认。macOS 应用已签名并通过公证。",
           "应用打开后，服务器会在 `127.0.0.1:17494` 上响应：",
         ],
       },

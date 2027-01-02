@@ -2,9 +2,9 @@ import type { Messages } from "../en";
 
 const download: Messages["download"] = {
   seo: {
-    title: "Tải Mirli cho Windows và macOS | Mirli",
+    title: "Tải Mirli cho Windows, macOS và Linux | Mirli",
     description:
-      "Tải ứng dụng desktop Mirli cho Windows 10/11 hoặc macOS. Miễn phí, mã nguồn mở, không cần tài khoản. Mô hình được tải ngay trong ứng dụng.",
+      "Tải ứng dụng desktop Mirli cho Windows 10/11, macOS hoặc Linux. Miễn phí, mã nguồn mở, không cần tài khoản. Mô hình được tải ngay trong ứng dụng.",
   },
   hero: {
     latest: "Mới nhất",
@@ -25,6 +25,8 @@ const download: Messages["download"] = {
     latestRelease: "Bản phát hành mới nhất",
     windows:
       "Windows có thể hiện cảnh báo vì bộ cài chưa được ký số. Chọn <b>More info</b>, rồi chọn <b>Run anyway</b>.",
+    mac:
+      "Mở tệp .dmg rồi kéo ứng dụng vào <b>Applications</b>. Ứng dụng đã được ký và được Apple công chứng.",
     linux:
       "Dùng Linux? <latest>Bản phát hành mới nhất</latest> có AppImage và .deb. Các bản cũ hơn có trên <releases>trang phát hành</releases>.",
   },
