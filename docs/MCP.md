@@ -32,7 +32,7 @@ There are sixty-five tools in eleven groups. Every name is prefixed `soundbox.`,
 | Group | Tools | Page |
 |---|---|---|
 | Sounds | `generate`, `separate`, `master`, `clean_speech`, `repair_sound`, `make_variants`, `list_variation_sets`, `save_variation_set`, `enhance_prompt`, `list_models`, `list_sounds`, `get_sound`, `find_similar_sounds`, `delete_sound`, `list_export_presets`, `export_sounds`, `batch_sounds` | [Sound tools](./MCP-SOUNDS.md) |
-| Trash | `list_trash`, `restore_from_trash` | [Sound tools](./MCP-SOUNDS.md#soundboxlist_trash) |
+| Trash | `list_trash`, `restore_from_trash` | [Sound tools](./MCP-SOUNDS.md#mirlilist_trash) |
 | Voices | `list_voices`, `design_voice`, `speak` | [Voice and story tools](./MCP-STORIES.md#voices) |
 | Stories | `create_story`, `list_stories`, `get_story`, `add_lines`, `update_line`, `speak_story`, `delete_line`, `split_line`, `export_story` | [Voice and story tools](./MCP-STORIES.md#stories) |
 | Video | `attach_video`, `get_video_frames`, `add_markers`, `remove_marker`, `export_video` | [Voice and story tools](./MCP-STORIES.md#video) |
@@ -41,7 +41,7 @@ There are sixty-five tools in eleven groups. Every name is prefixed `soundbox.`,
 | Audiobooks | `create_audiobook`, `import_manuscript`, `list_audiobooks`, `get_audiobook`, `delete_audiobook`, `set_character_voice`, `add_pronunciation` | [Audiobook tools](./MCP-AUDIOBOOKS.md#books) |
 | Book text | `edit_paragraph`, `cast_paragraphs`, `lock_paragraphs`, `split_paragraph`, `merge_paragraphs`, `find_replace`, `add_chapter`, `edit_chapter`, `move_chapter`, `delete_chapter` | [Audiobook tools](./MCP-AUDIOBOOKS.md#paragraphs) |
 | Voicing and export | `render_audiobook`, `add_bed`, `master_and_export_audiobook` | [Audiobook tools](./MCP-AUDIOBOOKS.md#voicing-and-export) |
-| Documentation | `search_docs` | [Sound tools](./MCP-SOUNDS.md#soundboxsearch_docs) |
+| Documentation | `search_docs` | [Sound tools](./MCP-SOUNDS.md#mirlisearch_docs) |
 
 Fifteen of them wait on a render, a split or an export before they answer: `generate`, `separate`, `master`, `clean_speech`, `design_voice`, `speak`,
 `speak_story`, `export_story`, `export_video`, `export_sounds`, `batch_sounds`, `open_in_studio`, `render_audiobook`,

@@ -81,7 +81,7 @@ const music: Messages["music"] = {
       hardware: {
         question: "Perangkat keras apa yang saya butuhkan?",
         answer:
-          "Stable Audio 3.0 Small Music butuh sekitar 2.4 GB memori video dan ACE-Step 1.5 Turbo sekitar 3.9 GB. Model XL butuh sekitar 14 GB. Setiap model juga bisa berjalan di prosesor, tetapi lebih lambat.",
+          "Stable Audio 3.0 Small Music butuh sekitar 2.4 GB memori video dan ACE-Step 1.5 Turbo sekitar 7.1 GB. Model XL butuh sekitar 14 GB. Setiap model juga bisa berjalan di prosesor, tetapi lebih lambat.",
       },
     },
   },

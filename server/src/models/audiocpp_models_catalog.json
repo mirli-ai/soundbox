@@ -97,7 +97,8 @@
       "max_duration_s": 60.0,
       "sample_rate": 48000,
       "channels": 2,
-      "vram_estimate_mb": 4000,
+      "vram_estimate_mb": 7300,
+      "session_options": { "ace_step.mem_saver": "true" },
       "defaults": {
         "duration_s": 10.0,
         "steps": 8,
@@ -211,7 +212,8 @@
       "max_duration_s": 60.0,
       "sample_rate": 48000,
       "channels": 2,
-      "vram_estimate_mb": 4000,
+      "vram_estimate_mb": 7300,
+      "session_options": { "ace_step.mem_saver": "true" },
       "defaults": {
         "duration_s": 10.0,
         "steps": 27,
@@ -329,7 +331,7 @@
       "max_duration_s": 600.0,
       "sample_rate": 44100,
       "channels": 2,
-      "vram_estimate_mb": 3000,
+      "vram_estimate_mb": 1000,
       "defaults": {},
       "request_options": {},
       "supports": {
@@ -365,7 +367,7 @@
       "max_duration_s": 600.0,
       "sample_rate": 16000,
       "channels": 1,
-      "vram_estimate_mb": 2000,
+      "vram_estimate_mb": 2900,
       "defaults": {},
       "request_options": {},
       "supports": {
@@ -473,7 +475,7 @@
       "max_duration_s": 600.0,
       "sample_rate": 44100,
       "channels": 2,
-      "vram_estimate_mb": 3000,
+      "vram_estimate_mb": 1600,
       "defaults": {},
       "request_options": {},
       "supports": {
@@ -551,7 +553,7 @@
       "max_duration_s": 60.0,
       "sample_rate": 44100,
       "channels": 1,
-      "vram_estimate_mb": 3000,
+      "vram_estimate_mb": 3100,
       "defaults": {
         "duration_s": 10.0,
         "steps": 8,
@@ -718,7 +720,7 @@
       "max_duration_s": 600.0,
       "sample_rate": 24000,
       "channels": 1,
-      "vram_estimate_mb": 3000,
+      "vram_estimate_mb": 4900,
       "defaults": {
         "steps": 8,
         "cfg": 1.0
@@ -2168,7 +2170,7 @@
       "max_duration_s": 60.0,
       "sample_rate": 44100,
       "channels": 1,
-      "vram_estimate_mb": 3600,
+      "vram_estimate_mb": 4400,
       "defaults": {
         "duration_s": 10.0,
         "steps": 8,
@@ -2479,7 +2481,7 @@
       "max_duration_s": 300,
       "sample_rate": 24000,
       "channels": 1,
-      "vram_estimate_mb": 600,
+      "vram_estimate_mb": 1700,
       "defaults": {
         "duration_s": 10,
         "steps": 8,
@@ -2571,7 +2573,7 @@
       "max_duration_s": 120,
       "sample_rate": 24000,
       "channels": 1,
-      "vram_estimate_mb": 1800,
+      "vram_estimate_mb": 2200,
       "defaults": {
         "duration_s": 10,
         "steps": 8,
