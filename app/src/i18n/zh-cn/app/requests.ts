@@ -64,6 +64,8 @@ const requests: TranslationOf<typeof requestsText> = {
   deleteSessionFailed: "无法删除会话",
   deleteSoundFailed: "无法删除音频",
   deleteProjectFailed: "无法删除项目",
+  saveSetFailed: "无法保存变体组",
+  deleteSetFailed: "无法删除变体组",
   couldNotRestore: "无法恢复",
   notAVoiceFile: "这不是 Mirli 声音文件。",
   modelEnabled: "已启用 {name}",

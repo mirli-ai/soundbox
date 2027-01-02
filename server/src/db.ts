@@ -24,6 +24,7 @@ import { HistoryStore } from "./history.js";
 import { AudiobookStore } from "./audiobook/store.js"; // [audiobooks:core]
 import { StoryVideoStore } from "./story-video/store.js";
 import { clipMidiSchema } from "./schemas.js";
+import { VariationSetStore } from "./variations/store.js";
 import {
   NO_ATTRIBUTES,
   defaultAttributes,
@@ -529,6 +530,7 @@ export class Database {
    *  joins against, and this file is long enough already. */
   readonly history: HistoryStore;
   readonly audiobooks: AudiobookStore; // [audiobooks:core]
+  readonly variationSets: VariationSetStore;
   readonly storyVideos: StoryVideoStore;
   private readonly conn: Sqlite;
   /** Shared connection for feature stores that run their own SCHEMA (audiobooks). */
@@ -557,6 +559,12 @@ export class Database {
       () => new Date().toISOString(),
     );
     this.audiobooks = new AudiobookStore(this.conn, () => randomUUID(), () => new Date().toISOString()); // [audiobooks:core]
+    this.variationSets = new VariationSetStore(
+      this.conn,
+      () => randomUUID(),
+      () => new Date().toISOString(),
+      (alias) => this.visibleSound(alias),
+    );
     this.storyVideos = new StoryVideoStore(this.conn, isoNow);
   }
 
@@ -2025,6 +2033,12 @@ export class Database {
       | undefined;
     if (row === undefined) return null;
     return rowToSound(row, this.tagsFor([soundId]).get(soundId) ?? []);
+  }
+
+  /** `getSound`, but null for one in the trash or trashed with its session or book. */
+  getVisibleSound(soundId: string): Sound | null {
+    const row = this.prep(`SELECT 1 FROM sounds s WHERE s.id=? AND ${this.visibleSound("s")}`).get(soundId);
+    return row === undefined ? null : this.getSound(soundId);
   }
 
   getFilename(soundId: string): string | null {

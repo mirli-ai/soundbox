@@ -1517,7 +1517,7 @@ export function useDeleteSound() {
  * Delete with Undo instead of "Are you sure?": the item leaves every list at
  * once, and the request goes when the toast closes (see lib/undo.ts).
  */
-function useDeleteWithUndo(
+export function useDeleteWithUndo(
   kind: HiddenKind,
   del: (id: string) => Promise<unknown>,
   keys: QueryKey[],

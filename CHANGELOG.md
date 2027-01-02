@@ -50,6 +50,9 @@ to follow [Semantic Versioning](https://semver.org/).
 
 - Make seamless loops: a **Loop** setting for sound effects, `loop` in the API and `mirli.generate`, and loop points you can set from a waveform selection. Loops repeat in the player and in studio clips, and their WAV files carry the points for game engines.
 
+- **Variation sets for games.** **Make variants…** in a sound's menu makes up to 16 copies with small random changes of pitch, volume and tone, without a model. Group them or your own takes in **Library > Sets**, hear them as a game would play them, and export the set with a random-playback file for Godot, Unity or Unreal. Also over HTTP, and as `mirli.make_variants`, `mirli.list_variation_sets` and `mirli.save_variation_set`. See [Vary a sound for a game](docs/VARIATION-SETS.md).
+- **Select** in the library ticks several sounds to export or group at once.
+
 - Mirli Web offers optional Google Analytics for repeat visits and audio creation, with controls in Privacy.
 
 - Mirli Web remembers model terms in this browser and includes review outcomes in optional usage counts.

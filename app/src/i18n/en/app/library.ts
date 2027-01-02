@@ -10,6 +10,8 @@ export const libraryText = area("library", {
     sfx: "SFX",
     music: "Music",
     voice: "Speech",
+    /** Groups of takes of one sound; see `sets`. */
+    sets: "Sets",
   },
 
   page: {
@@ -48,6 +50,12 @@ export const libraryText = area("library", {
     clear: "Clear",
     /** Button: opens the export window for the listed sounds. */
     export: "Export",
+    /** Button: tick sounds in the list to act on several at once. */
+    select: "Select",
+    /** Button: leave that mode. */
+    doneSelecting: "Done",
+    selected: { one: "{count} selected", other: "{count} selected" } as Plural,
+    selectAll: "Select all",
     loadFailed: "Could not load the library",
     /** `clear` is a button that clears the filters. */
     noMatches: "No sounds match these filters. <clear>Clear them</clear>.",
@@ -178,8 +186,63 @@ export const libraryText = area("library", {
     list: "Deleted items",
   },
 
+  /** Variation sets: takes of one sound (six footsteps, say) that a game plays
+   *  at random so that it never sounds the same twice. */
+  sets: {
+    title: "Sets",
+    set: "Set",
+    newSet: "New set",
+    setName: "Set name",
+    addToSet: "Add to set",
+    add: "Add",
+    addedTo: "Added to {name}",
+    /** Button in that toast. */
+    open: "Open",
+    empty: "No sets yet",
+    emptySet: "No sounds in this set",
+    loadFailed: "Could not load the set",
+    delete: "Delete {name}",
+    /** Under "deleted" in the Undo toast. */
+    soundsStay: "Its sounds stay in the library.",
+    /** Screen reader name of the list of sounds in a set. */
+    takes: "Takes",
+    remove: "Remove from set",
+    removeFromSet: "Remove {name} from the set",
+    export: "Export",
+    /** Button: play one take, as the game would. */
+    playNext: "Play next",
+    playFailed: "That audio could not be played.",
+    /** How the next take is picked. */
+    order: "Order",
+    modes: {
+      /** Random, but never the same take twice in a row. */
+      shuffle: "Random, no repeats",
+      random: "Random",
+      sequence: "In order",
+    },
+    randomPitch: "Random pitch",
+    randomVolume: "Random volume",
+    /** Window title: copies of a sound with small random changes. */
+    makeVariants: "Make variants",
+    variants: "Variants",
+    /** Button. */
+    makeCount: { one: "Make {count} variant", other: "Make {count} variants" } as Plural,
+    pitch: "Pitch",
+    volume: "Volume",
+    /** Brighter or darker. */
+    tone: "Tone",
+    /** st: semitones. */
+    semitones: "±{amount} st",
+    decibels: "±{amount} dB",
+  },
+
   /** One sound's row. {name} is the sound's name. */
   card: {
+    /** Checkbox on a row. */
+    select: "Select {name}",
+    /** Menu items. */
+    makeVariants: "Make variants…",
+    addToSet: "Add to set…",
     play: "Play {name}",
     detailsFor: "Details for {name}",
     moreActions: "More actions for {name}",

@@ -2344,7 +2344,22 @@ export class MirliService {
       throw new ModelError(exc instanceof Error ? exc.message : String(exc));
     }
 
-    a = dsp.clip(a);
+    return this.saveDerived(source, a, sampleRate, {
+      name: `${source.name} (${EDIT_LABELS[req.op]})`,
+      // A repair is the same take in better shape, so it stays where the take
+      // is filed and keeps its voice.
+      ...(report ? { project_id: source.project_id, voice_id: source.voice_id, qa: report } : {}),
+    });
+  }
+
+  /** Save audio made from a library sound as a new sound beside it. */
+  saveDerived(
+    source: Sound,
+    audio: dsp.Audio,
+    sampleRate: number,
+    fields: Pick<Sound, "name"> & Partial<Pick<Sound, "project_id" | "voice_id" | "qa">>,
+  ): Sound {
+    const a = dsp.clip(audio);
     const newId = randomUUID();
     const path = join(this.config.paths.sounds, `${newId}.wav`);
     const size = dsp.writeWav(path, a, sampleRate);
@@ -2367,17 +2382,20 @@ export class MirliService {
       peaks,
       favorite: false,
       tags: source.tags,
-      name: `${source.name} (${EDIT_LABELS[req.op]})`,
       size_bytes: size,
       session_id: source.session_id,
       source: source.source,
       client: source.client,
       parent_id: source.id,
-      // A repair is the same take in better shape, so it stays where the take
-      // is filed and keeps its voice.
-      ...(report ? { project_id: source.project_id, voice_id: source.voice_id, qa: report } : {}),
+      ...fields,
     };
-    this.db.insertSound(sound, `${newId}.wav`);
+    try {
+      this.db.insertSound(sound, `${newId}.wav`);
+    } catch (exc) {
+      // The source was deleted for good meanwhile. Nothing may point at the file.
+      rmSync(path, { force: true });
+      throw exc;
+    }
     return sound;
   }
 
