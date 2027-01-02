@@ -53,6 +53,7 @@ import { listGpus, pickGpu } from "./gpu.js";
 import { HistoryStore } from "./history.js";
 import { beds } from "./audiobook/beds.js"; // [audiobooks:soundscape]
 import { EmptyMixError, type MixPlan, type PlannedClip, renderMixLanes, runLaneBusses, sumLanes } from "./audiobook/export-mix.js"; // [audiobooks:export]
+import { storyVideos } from "./story-video/service.js";
 import { DOWNLOAD_FAILURES_FILE, DownloadFailureStore } from "./models/downloadFailures.js";
 import { ModelManager } from "./models/manager.js";
 import * as audiocppBinary from "./models/audiocppBinary.js";
@@ -379,6 +380,9 @@ function chooseSeed(seed: number | null | undefined): number {
   if (seed !== null && seed !== undefined) return seed;
   return Math.floor(Math.random() * 2 ** 31);
 }
+
+/** Nothing on the timeline is heard. A video export goes out silent instead. */
+export class NothingToMixError extends ModelError {}
 
 /** What "New story" names a story before you name it yourself. Also the
  *  marker `pruneEmptyStories` uses to tell an abandoned one from a deliberate
@@ -1238,9 +1242,11 @@ export class MirliService {
    *  with it or stays in the library unfiled — see `Database.deleteStory`. */
   async deleteStory(storyId: string, deleteSounds = false): Promise<boolean> {
     if (this.db.getStory(storyId) === null) return false;
+    const videoFiles = this.db.storyVideos.filenames(storyId);
     for (const filename of this.db.deleteStory(storyId, deleteSounds)) {
       await this.unlinkSoundFiles(filename);
     }
+    await storyVideos(this).removeFiles(videoFiles);
     return true;
   }
 
@@ -1837,7 +1843,7 @@ export class MirliService {
           !s.muted && s.sound_id && trackGain(s.track_index) !== null && (options.tracks?.(s.track_index) ?? true),
       );
     if (segments.length === 0) {
-      throw new ModelError("Nothing to export: no line in this story has audio yet.");
+      throw new NothingToMixError("Nothing to export: no line in this story has audio yet.");
     }
 
     /**
@@ -1941,7 +1947,7 @@ export class MirliService {
     try {
       rendered = renderMixLanes(plan, dsp.readWav);
     } catch (exc) {
-      if (exc instanceof EmptyMixError) throw new ModelError(exc.message);
+      if (exc instanceof EmptyMixError) throw new NothingToMixError(exc.message);
       throw exc;
     }
     const { sampleRate } = rendered;

@@ -59,6 +59,18 @@ people, and the band and track names are invented.
   (Apache-2.0 upstream; the GGUF conversion's licence carry-through is
   unverified).
 
+## Video libraries
+
+The studio's video support ships two libraries that are not MIT:
+
+- **Mediabunny** reads and writes video files. MPL-2.0, unmodified.
+  Source: <https://github.com/Vanilagy/mediabunny>.
+- **@mediabunny/aac-encoder** writes AAC sound. MPL-2.0. It contains a
+  WebAssembly build of FFmpeg's AAC encoder, which is under the LGPL 2.1 or
+  later. The package's README says how to rebuild it. FFmpeg's source: <https://github.com/FFmpeg/FFmpeg>.
+
+Both licence texts ship with the app, under `/licenses/`.
+
 ## Removing or replacing assets
 
 If you fork Mirli and don't want to carry these terms, the public pages

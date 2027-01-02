@@ -32,6 +32,9 @@ import { Button } from "@/components/ui/button";
 import { useDragOut } from "@/hooks/use-drag-out";
 import { NOT_A_GRIP, type PopOutAt } from "@/lib/popout";
 import { cn } from "@/lib/utils";
+import { useText } from "@/i18n/app";
+import { createText } from "@/i18n/en/app/create";
+import { fmt } from "@/i18n/format";
 
 /** No panel can be dragged smaller than this. Below it the body is a sliver
  *  that shows nothing, and the handle becomes hard to grab back. */
@@ -116,6 +119,7 @@ export function ArtifactStack({
    */
   onPickUp?: (id: string, event: React.PointerEvent<HTMLElement>) => void;
 }) {
+  const t = useText(createText).stack;
   const [closed, setClosed] = useState<Set<string>>(
     () => new Set(artifacts.filter((a) => a.defaultOpen === false).map((a) => a.id)),
   );
@@ -262,7 +266,7 @@ export function ArtifactStack({
               <div
                 role="separator"
                 aria-orientation="horizontal"
-                aria-label={`Resize ${above.label} and ${artifact.label}`}
+                aria-label={fmt(t.resize, { above: above.label, below: artifact.label })}
                 tabIndex={0}
                 className="hover:bg-primary/40 active:bg-primary/60 focus-visible:bg-primary/60 -my-1 h-2 shrink-0 cursor-row-resize touch-none rounded-full transition-colors"
                 onPointerDown={(e) => onHandleDown(e, above.id, artifact.id)}
@@ -293,7 +297,7 @@ export function ArtifactStack({
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label={open ? `Collapse ${artifact.label}` : `Expand ${artifact.label}`}
+                    aria-label={fmt(open ? t.collapse : t.expand, { panel: artifact.label })}
                     aria-expanded={open}
                     onClick={() => toggle(artifact.id)}
                   >
@@ -321,8 +325,8 @@ export function ArtifactStack({
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label={`Open ${artifact.label} in a new window`}
-                    title="Open in a new window"
+                    aria-label={fmt(t.popOut, { panel: artifact.label })}
+                    title={t.popOutTitle}
                     onClick={(e) => {
                       const rect = e.currentTarget.closest("section")?.getBoundingClientRect();
                       artifact.onPopOut?.({
@@ -340,7 +344,7 @@ export function ArtifactStack({
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label={`Close ${artifact.label}`}
+                    aria-label={fmt(t.close, { panel: artifact.label })}
                     onClick={artifact.onClose}
                   >
                     <XIcon />

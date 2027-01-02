@@ -48,6 +48,9 @@ import { masterSettingsSchema } from "../schemas.js";
 import type { MirliService } from "../service.js";
 import { storyCaptions } from "../story-captions.js";
 import { findSections } from "../llm/docs.js";
+import { markerAtSchema, markerNameSchema } from "../routes/story-video.js";
+import { MAX_FRAMES, storyVideos } from "../story-video/service.js";
+import type { StoryMarker } from "../story-video/store.js";
 import { STUDIO_ACTIONS_HELP, applyToStudio, liveContext, resolveStudio } from "../studio-link.js";
 import type { CallRecord, TrackOptions } from "../telemetry.js";
 import {
@@ -153,6 +156,12 @@ studio_apply action can cover many clips with \`select\` (all, selected, a lane,
 or a label match) and can generate a take straight onto a lane. Read the
 context first: only its ids apply. Deletes need \`allow_delete\` and the user's
 say-so.
+
+To score a video, attach it with mirli.attach_video, look at it with
+mirli.get_video_frames, and mark the moments that need a sound with
+mirli.add_markers. Story time is video time: generate each sound, then place it
+with mirli.add_lines (\`sound_id\`, \`start_s\`, \`track_index\`). Finish with
+mirli.export_video, which returns the path of the video with its new sound.
 
 For questions about Mirli itself — which model, what a licence allows, how a
 feature works — call mirli.search_docs and answer from what it returns.
@@ -697,6 +706,51 @@ export const MCP_TOOLS: McpToolInfo[] = [
       "and `captions` to also get the spoken lines as SRT or VTT, timed to that sound.",
     calls: 0,
   },
+  {
+    name: "mirli.attach_video",
+    title: "Attach a video",
+    description:
+      "Put a video from this computer behind a story, to score it. The file is " +
+      "copied; the video's own sound goes on its own lane at 0:00. Story time " +
+      "is video time, so a clip at start_s 4.2 is heard at 4.2 s in the " +
+      "picture. MP4, MOV, WebM or MKV, up to 15 minutes. Replaces the video " +
+      "that was there. Look at it with mirli.get_video_frames, and place " +
+      "library sounds with mirli.add_lines (sound_id, start_s, track_index).",
+    calls: 0,
+  },
+  {
+    name: "mirli.get_video_frames",
+    title: "Look at the video",
+    description:
+      "Stills from the story's video, as images. Give `times` in seconds, or " +
+      "leave it out for eight frames spread over the whole video. Call again " +
+      "with closer times to find the exact moment something happens.",
+    calls: 0,
+  },
+  {
+    name: "mirli.add_markers",
+    title: "Add markers",
+    description:
+      "Put named markers on a story's timeline, for cues such as a cut, a " +
+      "door closing or a line's start. Clips snap to them in the studio.",
+    calls: 0,
+  },
+  {
+    name: "mirli.remove_marker",
+    title: "Remove a marker",
+    description: "Take one marker off a story's timeline. mirli.get_story lists them with their ids.",
+    calls: 0,
+  },
+  {
+    name: "mirli.export_video",
+    title: "Export the video",
+    description:
+      "Write the story's video with the timeline as its sound, and return the " +
+      "file's path. The picture is copied untouched and keeps its length. Pass " +
+      "`mastering` to master the sound as well. For the sound alone, use " +
+      "mirli.export_story.",
+    calls: 0,
+  },
   // [audiobooks:soundscape] audiobook tools, implemented in ./audiobook.ts
   {
     name: "mirli.create_audiobook",
@@ -963,6 +1017,13 @@ export const TOOL_ANNOTATIONS: Record<string, ToolAnnotations> = {
   "mirli.split_line": CHANGES,
   // Mixes down to a new library sound; the story is untouched.
   "mirli.export_story": ADDS,
+  // Takes the story's current video off when there is one.
+  "mirli.attach_video": CHANGES,
+  "mirli.get_video_frames": READ_ONLY,
+  "mirli.add_markers": ADDS,
+  "mirli.remove_marker": CHANGES,
+  // Writes a new file; the story is untouched.
+  "mirli.export_video": ADDS,
   "mirli.studio_context": READ_ONLY,
   "mirli.studio_apply": CHANGES,
   "mirli.search_docs": READ_ONLY,
@@ -1231,6 +1292,27 @@ async function claiming<T>(
 function studioUrl(svc: MirliService, story_id: string): string {
   const builder = svc.getStory(story_id)?.builder ?? "script";
   return `http://${DEFAULT_HOST}:${DEFAULT_PORT}/#/studio/${builder}/${story_id}`;
+}
+
+function markerView(m: StoryMarker): { id: string; at_s: number; name: string } {
+  return { id: m.id, at_s: m.at_s, name: m.name };
+}
+
+/** A story's video and markers, as the tools show them. */
+function pictureView(svc: MirliService, story_id: string) {
+  const { video, markers } = storyVideos(svc).picture(story_id);
+  return {
+    video: video && {
+      name: video.name,
+      duration_s: video.duration_s,
+      width: video.width,
+      height: video.height,
+      fps: video.fps,
+      audio: video.audio,
+      audio_sound_id: video.audio_sound_id,
+    },
+    markers: markers.map(markerView),
+  };
 }
 
 /**
@@ -1989,6 +2071,7 @@ export function buildMcp(
           ...story,
           open_in_studio: studioUrl(svc, story_id),
           lines: svc.listSegments(story_id).map(lineView),
+          ...pictureView(svc, story_id),
           // Only lanes that have been touched have a row; the rest are at
           // defaults with an empty rack.
           tracks: svc.listTracks(story_id),
@@ -2148,6 +2231,136 @@ export function buildMcp(
           ...(captionFile ? { captions: captionFile } : {}),
           open_in_studio: studioUrl(svc, story_id),
         });
+        });
+      }),
+  );
+
+  mcp.registerTool(
+    "mirli.attach_video",
+    {
+      title: meta["mirli.attach_video"].title ?? undefined,
+      annotations: TOOL_ANNOTATIONS["mirli.attach_video"],
+      description: meta["mirli.attach_video"].description,
+      inputSchema: {
+        story_id: z.string(),
+        path: z.string().describe("Full path to a video file on this computer."),
+      },
+    },
+    async ({ story_id, path }, extra) =>
+      await track(extra, "mirli.attach_video", { story_id, path }, async () => {
+        const svc = getService();
+        return claiming(svc, story_id, "adding a video", async () => {
+          const { video } = await storyVideos(svc).attachPath(story_id, path);
+          return json({
+            ...pictureView(svc, story_id),
+            ...(video?.audio === "pending"
+              ? { note: "The video's own sound is added the next time this story is open in the studio." }
+              : {}),
+            open_in_studio: studioUrl(svc, story_id),
+          });
+        });
+      }),
+  );
+
+  mcp.registerTool(
+    "mirli.get_video_frames",
+    {
+      title: meta["mirli.get_video_frames"].title ?? undefined,
+      annotations: TOOL_ANNOTATIONS["mirli.get_video_frames"],
+      description: meta["mirli.get_video_frames"].description,
+      inputSchema: {
+        story_id: z.string(),
+        times: z
+          .array(z.number().min(0))
+          .min(1)
+          .max(MAX_FRAMES)
+          .optional()
+          .describe(`Seconds into the video, up to ${MAX_FRAMES}.`),
+        width: z.number().int().min(160).max(1280).default(640).describe("Width of each image in pixels."),
+      },
+    },
+    async ({ story_id, times, width }, extra) =>
+      await track(extra, "mirli.get_video_frames", { story_id, times, width }, async () => {
+        const frames = await storyVideos(getService()).frames(story_id, times ?? null, width);
+        if (frames.length === 0) throw new Error("No frame of that video could be read.");
+        return {
+          content: frames.flatMap((f): CallToolResult["content"] => [
+            { type: "text", text: `${f.at_s} s` },
+            { type: "image", data: f.jpeg.toString("base64"), mimeType: "image/jpeg" },
+          ]),
+        };
+      }),
+  );
+
+  mcp.registerTool(
+    "mirli.add_markers",
+    {
+      title: meta["mirli.add_markers"].title ?? undefined,
+      annotations: TOOL_ANNOTATIONS["mirli.add_markers"],
+      description: meta["mirli.add_markers"].description,
+      inputSchema: {
+        story_id: z.string(),
+        markers: z
+          .array(z.object({ at_s: markerAtSchema, name: markerNameSchema.optional() }))
+          .min(1)
+          .max(200),
+      },
+    },
+    async ({ story_id, markers }, extra) =>
+      await track(extra, "mirli.add_markers", { story_id, markers }, () => {
+        const added = storyVideos(getService()).addMarkers(story_id, markers);
+        return json({ added: added.map(markerView) });
+      }),
+  );
+
+  mcp.registerTool(
+    "mirli.remove_marker",
+    {
+      title: meta["mirli.remove_marker"].title ?? undefined,
+      annotations: TOOL_ANNOTATIONS["mirli.remove_marker"],
+      description: meta["mirli.remove_marker"].description,
+      inputSchema: { story_id: z.string(), marker_id: z.string() },
+    },
+    async ({ story_id, marker_id }, extra) =>
+      await track(extra, "mirli.remove_marker", { story_id, marker_id }, () => {
+        if (!storyVideos(getService()).removeMarker(story_id, marker_id)) {
+          throw new Error(`No marker ${marker_id} in that story`);
+        }
+        return json({ removed: marker_id });
+      }),
+  );
+
+  mcp.registerTool(
+    "mirli.export_video",
+    {
+      title: meta["mirli.export_video"].title ?? undefined,
+      annotations: TOOL_ANNOTATIONS["mirli.export_video"],
+      description: meta["mirli.export_video"].description,
+      inputSchema: {
+        story_id: z.string(),
+        mastering: z.object(MASTER_INPUT).optional().describe("Also master the sound."),
+        without_original: z.boolean().optional().describe("Export although the video's own sound is not on the timeline yet."),
+      },
+    },
+    async ({ story_id, mastering, without_original }, extra) =>
+      await track(extra, "mirli.export_video", { story_id, mastering, without_original }, async () => {
+        const svc = getService();
+        return claiming(svc, story_id, "exporting the video", async () => {
+          const progress = new ProgressReporter(extra);
+          const { id } = storyVideos(svc).submitExport(story_id, {
+            mastering: mastering ?? null,
+            keep: true,
+            withoutOriginal: without_original,
+          });
+          const job = await awaitJob(svc, id, (j) => progress.job(j));
+          if (job.status !== "done") throw new Error(job.error ?? "The export " + job.status);
+          const made = job.result?.export as { path: string; size_bytes: number; duration_s: number };
+          return json({
+            path: made.path,
+            duration_s: made.duration_s,
+            size_bytes: made.size_bytes,
+            open_in_studio: studioUrl(svc, story_id),
+          });
         });
       }),
   );
@@ -3114,6 +3327,7 @@ export function buildMcp(
           story_id: id,
           title: svc.getStory(id)?.title ?? null,
           ...ctx,
+          ...pictureView(svc, id),
           open_in_studio: studioUrl(svc, id),
         });
       }),

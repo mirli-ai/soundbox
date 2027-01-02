@@ -3,8 +3,9 @@
 A story is a script that persists and gets arranged: each line has a place in
 the reading order and a place on the timeline. The studio's timelines are
 stories too. Lines and clips are on
-[Story segments endpoints](./API-SEGMENTS.md), and lanes on
-[Story tracks endpoints](./API-TRACKS.md). Agents reach the same work through
+[Story segments endpoints](./API-SEGMENTS.md), lanes on
+[Story tracks endpoints](./API-TRACKS.md), and a story's video and markers on
+[Story video endpoints](./API-STORY-VIDEO.md). Agents reach the same work through
 the [MCP tools](./MCP-STORIES.md#stories).
 
 Each endpoint lists the errors it returns itself. Any endpoint can also return
@@ -226,8 +227,8 @@ Opens a server-sent event stream of changes to one story. Each event is a
   stream always starts with one.
 - `{ "type": "changed" }`: the story, its segments or its lanes changed.
 - `{ "type": "request", "id", "op", "payload" }`: a question for an open
-  studio. `op` is `context` (its live state) or `apply` (edits to run through
-  its own handlers). Sent only to the most recently opened stream with
+  studio. `op` is `context` (its live state), `apply` (edits to run through
+  its own handlers) or `frames` (stills from its video). Sent only to the most recently opened stream with
   `?answer=1`.
 
 | Name | Type | Required | Description |

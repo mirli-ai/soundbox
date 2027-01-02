@@ -105,6 +105,7 @@ export const qk = {
   story: (id: string) => ["story", id] as const,
   segments: (storyId: string) => ["story", storyId, "segments"] as const,
   tracks: (storyId: string) => ["story", storyId, "tracks"] as const,
+  picture: (storyId: string) => ["story", storyId, "picture"] as const,
   voices: ["voices"] as const,
   trainedVoices: ["voices", "trained"] as const,
   trainer: ["trainer"] as const,

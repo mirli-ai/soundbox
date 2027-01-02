@@ -39,6 +39,9 @@ re-running `mirli.speak` on a changed script re-reads all of it.
 | `mirli.update_line` | Reword, recast, or move a line in time |
 | `mirli.speak_story` | Read every line that has no audio yet. **Slow** |
 | `mirli.export_story` | Mix the arrangement down to one sound |
+| `mirli.attach_video` / `mirli.get_video_frames` | Put a video behind the story, and look at it |
+| `mirli.add_markers` / `mirli.remove_marker` | Named cues on the timeline |
+| `mirli.export_video` | Write the video with the story as its sound |
 | `mirli.open_in_studio` | Put an existing library sound on a timeline, split into stems |
 | `mirli.delete_line` / `mirli.split_line` | Remove a line, or cut a voiced one in two |
 | `mirli.mix_track` | Name, mute, solo or set the level of a whole lane |
