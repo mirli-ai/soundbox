@@ -5,11 +5,12 @@ import { join } from "node:path";
 
 import type { FastifyInstance } from "fastify";
 import { WaveFile } from "wavefile";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { buildApp } from "../src/app.js";
 import { Config, Settings } from "../src/config.js";
 import { decodePcm16, requestAudio } from "../src/endpoints/client.js";
+import { EndpointModel } from "../src/endpoints/model.js";
 import { ENDPOINT_PRESETS } from "../src/endpoints/presets.js";
 import {
   bpmFromPrompt,
@@ -21,7 +22,8 @@ import {
   validateUrlTemplate,
 } from "../src/endpoints/template.js";
 import { type AudioEndpoint, isLocalUrl } from "../src/endpoints/types.js";
-import { ModelError } from "../src/errors.js";
+import { CancelledJob, ModelError } from "../src/errors.js";
+import type { ProgressFn } from "../src/models/audiocpp.js";
 
 /** A short 16-bit mono WAV, as an endpoint would send it. */
 function wavBytes(seconds = 0.5, rate = 22_050): Buffer {
@@ -291,6 +293,40 @@ describe("hosted providers", () => {
 });
 
 /* ---------------------------------------------------------- end to end */
+
+describe("cancelling a request that is still waiting", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("ends as cancelled when the progress timer fires before the cancel is seen", async () => {
+    vi.useFakeTimers();
+    const endpoint = {
+      ...ENDPOINT_PRESETS.find((p) => p.id === "localai-ace-step")!.endpoint,
+      id: "slow",
+      name: "Slow",
+      task: "music",
+      url: "http://127.0.0.1:1/v1/sound-generation",
+    } as AudioEndpoint;
+    // A server that never answers.
+    const model = new EndpointModel(endpoint, (_url, init) =>
+      new Promise((_, reject) =>
+        init!.signal!.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")))),
+    );
+    const handle = { cancelled: false };
+    // As the job's own handle does: reporting on a cancelled job throws.
+    const progress = Object.assign(
+      () => {
+        if (handle.cancelled) throw new CancelledJob();
+      },
+      { handle },
+    ) as unknown as ProgressFn;
+
+    const ended = model.generate("rain", 5, { progress }).catch((exc: unknown) => exc);
+    await vi.advanceTimersByTimeAsync(700);
+    handle.cancelled = true;
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(await ended).toBeInstanceOf(CancelledJob);
+  });
+});
 
 describe("custom endpoints through the API", () => {
   let app: FastifyInstance;
