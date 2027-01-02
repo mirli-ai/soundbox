@@ -62,12 +62,12 @@ export const mockVariationSetApi: VariationSetApi = {
   },
   async makeVariants(soundId, req) {
     const source = await mockApi.getSound(soundId);
-    const base = source.name.replace(/ \(variant \d+\)$/, "");
+    const base = source.name.replace(/ \((?:variant|variation) \d+\)$/, "");
     const variants = [];
     for (let i = 0; i < req.count; i++) {
       const at = req.count === 1 ? 1 : (2 * i) / (req.count - 1) - 1;
       const made = await mockApi.editSound(soundId, { op: "pitch", semitones: at * req.pitch_semitones });
-      variants.push({ sound: await mockApi.updateSound(made.id, { name: `${base} (variant ${i + 1})` }) });
+      variants.push({ sound: await mockApi.updateSound(made.id, { name: `${base} (variation ${i + 1})` }) });
     }
     const set = await this.create(base, [source.id, ...variants.map((v) => v.sound.id)]);
     return { set, variants };

@@ -55,11 +55,13 @@ export interface Capabilities {
   setup: SetupMode;
   /** The server can't run models itself, so the setup is always "simple". */
   setup_locked: boolean;
+  /** The file manager `reveal` opens. Absent from an older server. */
+  file_manager?: "finder" | "explorer" | "other";
 }
 
 export type SetupMode = "full" | "simple";
 
-export type CapabilityKey = Exclude<keyof Capabilities, "sandboxed" | "settings_locked" | "setup" | "setup_locked">;
+export type CapabilityKey = Exclude<keyof Capabilities, "sandboxed" | "settings_locked" | "setup" | "setup_locked" | "file_manager">;
 
 export const DESKTOP_CAPABILITIES: Capabilities = {
   sandboxed: false,

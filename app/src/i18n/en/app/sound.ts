@@ -90,7 +90,6 @@ export const soundText = area("sound", {
     splitIntoStems: "Split into stems",
     moreOptions: "More options for {name}",
     moveToProject: "Move to another project",
-    showFile: "Show the file",
     /** Screen reader name of the waveform section. */
     timeline: "Timeline",
     /** {character} is Warm, Balanced or Bright; {loudness} is Low, Medium or High. */
@@ -124,8 +123,8 @@ export const soundText = area("sound", {
     seed: "Seed",
     /** How many steps the model took. */
     steps: "Steps",
-    cfgScale: "CFG scale",
-    cfg: "CFG",
+    cfgScale: "Guidance",
+    cfg: "Guidance",
     prompt: "Prompt",
     negativePrompt: "Negative prompt",
     /** Short for negative prompt: what to keep out of the sound. */
@@ -173,9 +172,10 @@ export const soundText = area("sound", {
     extended: "extended",
     covered: "covered",
     repainted: "repainted",
-    // Parts of a line such as "Stable Audio · 5.0s · seed 1000 · 8 steps · CFG 3".
+    // Parts of a line such as "Stable Audio · 5.0s · seed 1000 · 8 steps · guidance 3".
     seedValue: "seed {value}",
     stepsValue: "{value} steps",
+    guidanceValue: "guidance {value}",
     withLyrics: "with lyrics",
     byValue: "by {value}",
     /** Heading over the lyrics in the copied text. */
@@ -241,6 +241,7 @@ export const soundText = area("sound", {
     applyLowPass: "Apply low-pass",
     pitchAndSpeed: "Pitch & speed",
     pitchShift: "Pitch shift",
+    semitones: { one: "{count} semitone", other: "{count} semitones" } as Plural,
     applyPitchShift: "Apply pitch shift",
     speed: "Speed",
     speedHint: "Above 1× is faster and shorter; below 1× slower and longer. Pitch is preserved.",

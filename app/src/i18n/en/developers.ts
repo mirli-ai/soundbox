@@ -155,7 +155,7 @@ export default {
       "The MCP server runs inside the main Mirli process. There is no separate daemon: if the app or `soundbox` server is running, the tools are there; if not, connecting fails.",
       "The URL has no trailing slash.",
       "The server name in the configs above (`soundbox`) is the client-side label; the tool names are `soundbox.*` whatever you call it.",
-      "Generation is serialised: one GPU, one job at a time. Parallel calls queue. Use `variations` for several takes of one idea.",
+      "Generation is serialised: one GPU, one job at a time. Parallel calls queue. Use `variations` for several variations of one idea.",
       "Tool calls block until the audio is on disk and return absolute file paths, so there is no job id to poll over MCP.",
       "Licences are per model. `mirli.list_models` reports `commercial_use` as yes, conditional or no; check it before generating for commercial work.",
       "Optional agent skills ship with the server: `mirli skills install` copies them to `~/.claude/skills/` (`--target cursor` for `~/.cursor/skills/`).",

@@ -192,7 +192,7 @@ export function McpTools() {
       <Note>
         Generation is serialised (one GPU, one job at a time), so five parallel{" "}
         <C>mirli.generate</C> calls queue and run one after another. Use <C>variations</C> for
-        several takes of one idea. If no model is installed, <C>generate</C> returns an
+        several variations of one idea. If no model is installed, <C>generate</C> returns an
         actionable error naming the Models screen: surface it, do not retry.
       </Note>
     </DocSection>

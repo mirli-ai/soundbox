@@ -54,7 +54,7 @@ export const toursText = area("tours", {
     steps: {
       checked: {
         title: "Checked as it's made",
-        body: "Each render is listened to for silence, clipping and a blown-out level as it's saved. A silent or clipped take is made once more with a new seed.",
+        body: "Each render is listened to for silence, clipping and a blown-out level as it's saved. A silent or clipped sound is made once more with a new seed.",
       },
       badge: {
         title: "A red light",
