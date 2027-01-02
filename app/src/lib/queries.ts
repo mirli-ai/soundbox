@@ -1535,8 +1535,8 @@ export function useInsertTrack(storyId: string) {
 }
 
 export function useExportStory(storyId: string) {
-  return useMutation<JobRef, Error, MasterSettings | null>({
-    mutationFn: (mastering) => api.exportStory(storyId, mastering),
+  return useMutation<JobRef, Error, { mastering: MasterSettings | null; file?: string }>({
+    mutationFn: ({ mastering, file }) => api.exportStory(storyId, mastering, file),
     onError: fail(getText(requestsText).startExportFailed),
   });
 }
@@ -1552,7 +1552,7 @@ export function useDeleteSound() {
  * Delete with Undo instead of "Are you sure?": the item leaves every list at
  * once, and the request goes when the toast closes (see lib/undo.ts).
  */
-function useDeleteWithUndo(
+export function useDeleteWithUndo(
   kind: HiddenKind,
   del: (id: string) => Promise<unknown>,
   keys: QueryKey[],

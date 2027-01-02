@@ -458,12 +458,19 @@ describe("speech sockets", () => {
       });
     });
     const gone = [];
-    for (let i = 0; i < 12; i++) gone.push((await open(`${ELEVEN}?${PCM}`)).send({ text: " " }, { text: "Hello there. ", flush: true }));
-    await vi.waitFor(() => expect(waiting).toBe(MAX_READING));
+    for (let i = 0; i < 12; i++) {
+      gone.push((await open(`${ELEVEN}?${PCM}`)).send({ text: " " }, { text: "Hello there. ", flush: true }));
+      // The first ones take the places, in order.
+      if (i < MAX_READING) await vi.waitFor(() => expect(waiting).toBe(i + 1));
+    }
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(waiting).toBe(MAX_READING);
     expect(svc.jobs.queuedGenerations).toBeLessThan(MAX_READING);
     // Hanging up gives the places back, and the ones in line never start.
+    // The line goes first, or its next one could start before its own hang-up
+    // arrives.
+    for (const client of gone.splice(MAX_READING)) client.ws.terminate();
+    await vi.waitFor(() => expect(sessions.size).toBe(MAX_READING));
     for (const client of gone) client.ws.terminate();
     await vi.waitFor(() => expect(sessions.size).toBe(0));
     free();

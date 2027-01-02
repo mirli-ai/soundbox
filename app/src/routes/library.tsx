@@ -14,7 +14,7 @@ import { sharedText } from "@/i18n/en/app/shared";
 import { fmt, rich } from "@/i18n/format";
 import { useContext, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { BotIcon, DownloadIcon, SearchIcon, StarIcon } from "@/lib/icons";
+import { BotIcon, CheckIcon, DownloadIcon, LayersIcon, SearchIcon, StarIcon } from "@/lib/icons";
 
 import { BrowserModelUnavailable } from "@/components/create-panel";
 import { useCan } from "@/lib/queries";
@@ -29,6 +29,7 @@ import { GenerateComposer } from "@/components/generate-composer";
 import { FailureCard } from "@/components/failure-card";
 import { PendingSoundRow } from "@/components/pending-sound-row";
 import { PLAYER_DOCK_HEIGHT_PX } from "@/components/player-dock";
+import { AddToSetDialog } from "@/components/add-to-set-dialog";
 import { SoundCard } from "@/components/sound-card";
 import { SoundExportDialog } from "@/components/sound-export-dialog";
 import {
@@ -39,10 +40,11 @@ import {
 import { useGenerateSession } from "@/hooks/use-generate-session";
 import { prefillFromSound, usePrefillStore } from "@/lib/generate-store";
 import { usePlayerStore } from "@/lib/player-store";
+import { useHiddenStore } from "@/lib/undo";
 import { useSizeClass } from "@/hooks/use-size-class";
 import { useModels, useProjects, useSounds, useTags } from "@/lib/queries";
 import { clampDuration, preferredModel } from "@/lib/session-store";
-import type { Model, SoundQuery, SoundSort } from "@/lib/api";
+import type { Model, Sound, SoundQuery, SoundSort } from "@/lib/api";
 
 const ALL = "__all__";
 
@@ -55,6 +57,7 @@ export type LibraryCategory = "sfx" | "music" | "voice";
 
 export function LibraryPage({ category }: { category?: LibraryCategory }) {
   const t = useText(libraryText).page;
+  const sets = useText(libraryText).sets;
   const shared = useText(sharedText);
   const browser = useCan().browser_only;
   const Source = useContext(LibrarySource);
@@ -79,7 +82,25 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
   const [modelId, setModelId] = useState<string>(ALL);
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [agentsOnly, setAgentsOnly] = useState(false);
-  const [exporting, setExporting] = useState(false);
+  const [exporting, setExporting] = useState<Sound[] | null>(null);
+  /** The ticked sounds while selecting, or null. Kept whole rather than as ids,
+   *  so a sound stays ticked when a search or filter takes it off the list. */
+  const [selected, setSelected] = useState<Map<string, Sound> | null>(null);
+  const [addingToSet, setAddingToSet] = useState(false);
+  // A sound deleted while it is ticked leaves the selection for good.
+  const deleting = useHiddenStore((s) => s.ids);
+  useEffect(() => {
+    setSelected((was) => {
+      const gone = was && [...was.keys()].filter((id) => deleting[`sound:${id}`]);
+      return gone?.length ? new Map([...was!].filter(([id]) => !gone.includes(id))) : was;
+    });
+  }, [deleting]);
+  const toggle = (sound: Sound) =>
+    setSelected((was) => {
+      const next = new Map(was);
+      if (!next.delete(sound.id)) next.set(sound.id, sound);
+      return next;
+    });
   // In the URL so it survives opening a sound and coming back.
   const sortParam = searchParams.get("sort");
   const sort: SoundSort = SORTS.some((value) => value === sortParam) ? (sortParam as SoundSort) : "newest";
@@ -342,15 +363,44 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
         )}
         <div className="ml-auto flex items-center gap-2">
           {!browser && items.length > 0 && (
-            <Button variant="outline" size="sm" className="h-9" onClick={() => setExporting(true)}>
-              <DownloadIcon />
-              {t.export}
-            </Button>
+            <>
+              <Button variant="outline" size="sm" className="h-9" aria-pressed={selected !== null} onClick={() => setSelected(selected ? null : new Map())}>
+                <CheckIcon />
+                {t.select}
+              </Button>
+              <Button variant="outline" size="sm" className="h-9" onClick={() => setExporting(items)}>
+                <DownloadIcon />
+                {t.export}
+              </Button>
+            </>
           )}
-          {exporting && <SoundExportDialog sounds={items} onClose={() => setExporting(false)} />}
+          {exporting && <SoundExportDialog sounds={exporting} onClose={() => setExporting(null)} />}
+          {addingToSet && selected && (
+            <AddToSetDialog sounds={[...selected.values()]} onClose={() => setAddingToSet(false)} onDone={() => setSelected(null)} />
+          )}
           <SortMenu value={sort} options={SORTS.map((value) => ({ value, label: t.sort[value] }))} onChange={setSort} />
         </div>
       </div>
+
+      {selected && (
+        <div className="bg-card border-border sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2">
+          <span role="status" className="mr-auto text-sm">{count(t.selected, selected.size)}</span>
+          <Button variant="ghost" size="sm" onClick={() => setSelected(new Map([...selected, ...items.map((s) => [s.id, s] as const)]))}>
+            {t.selectAll}
+          </Button>
+          <Button variant="outline" size="sm" disabled={!selected.size} onClick={() => setAddingToSet(true)}>
+            <LayersIcon />
+            {sets.addToSet}
+          </Button>
+          <Button variant="outline" size="sm" disabled={!selected.size} onClick={() => setExporting([...selected.values()])}>
+            <DownloadIcon />
+            {t.export}
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => setSelected(null)}>
+            {t.doneSelecting}
+          </Button>
+        </div>
+      )}
 
       {/* -------------------------------------------------------------- list */}
       {isLoading || !modelsReady ? (
@@ -436,6 +486,7 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
                       }
               }
               sound={sound}
+              selection={selected ? { selected: selected.has(sound.id), onToggle: () => toggle(sound) } : undefined}
               modelName={modelNames.get(sound.model)}
               className="animate-in fade-in-0 slide-in-from-bottom-1 duration-300 fill-mode-both"
               style={{ animationDelay: `${Math.min(i, 8) * 30}ms` }}

@@ -20,11 +20,13 @@ import {
   BookOpenIcon,
   Disc3Icon,
   Gamepad2Icon,
+  LayersIcon,
   LibraryIcon,
   MicVocalIcon,
   MusicIcon,
   PauseIcon,
   PlayIcon,
+  SlidersHorizontalIcon,
 } from "@/lib/icons";
 
 import { SitePanel } from "@/components/site/site-frame";
@@ -293,7 +295,8 @@ export function AlbumStack({ items }: { items: MusicItem[] }) {
 
 /* ----------------------------------------------------------------- frame */
 
-function railGroups(t: Messages["music"]["rail"]): SiteRailGroup[] {
+function railGroups(m: Messages): SiteRailGroup[] {
+  const t = m.music.rail;
   return [
     {
       heading: t.music,
@@ -301,6 +304,8 @@ function railGroups(t: Messages["music"]["rail"]): SiteRailGroup[] {
         { href: "/music", label: t.links.overview, icon: Disc3Icon },
         { href: "/music/library", label: t.links.library, icon: LibraryIcon },
         { href: MUSIC_PROMPTING_HREF, label: t.links.craft, icon: BookOpenIcon },
+        { href: "/music/mastering", label: m.features.mastering.link, icon: SlidersHorizontalIcon },
+        { href: "/music/stems", label: m.features.stems.link, icon: LayersIcon },
       ],
     },
     {
@@ -345,7 +350,8 @@ export function MusicFrame({
   overview?: boolean;
   children: ReactNode;
 }) {
-  const t = useMessages().music.rail;
+  const m = useMessages();
+  const t = m.music.rail;
   const panel = (
     <SitePanel>
       <main className="record-page min-w-0 px-4 pb-28 md:pb-24 lg:px-8">{children}</main>
@@ -357,7 +363,7 @@ export function MusicFrame({
         {player.element}
         {overview ? panel : <SiteRailLayout>
           <SiteRail
-            groups={railGroups(t)}
+            groups={railGroups(m)}
             cta={
               <SiteRailCard
                 title={t.cta.title}

@@ -5,7 +5,8 @@ The sounds in your library stay as they are.
 
 ## Export sounds
 
-1. In the library, narrow the list to the sounds you want, and then click **Export**. For one sound, select
+1. In the library, narrow the list to the sounds you want, and then click **Export**. Or click **Select**, tick some, and
+   export those. For one sound, select
    **Export…** in its row's **⋯** menu. The same menu is on the card that appears when you export a story from the
    studio.
 2. Pick a preset.
@@ -111,10 +112,14 @@ Every export folder has a `manifest.json` for an import script to read:
 }
 ```
 
+A [variation set](./VARIATION-SETS.md#export-a-set) adds `set`, with its name, `mode`, `pitch_semitones`, `volume_db`,
+`engine` and `notes`, and `helpers`, the engine files in the folder.
+
 `duration_s` and `frames` are the length of the audio written, before any padding a lossy codec adds. `bit_depth` is
 `null` for the lossy formats. Loop points are not exported, in the manifest or the files. To keep them, download the sound's WAV from the library.
 
 ## What's next
 
+- [Export a variation set](./VARIATION-SETS.md#export-a-set) with a random-playback file for Godot, Unity or Unreal.
 - [Sound export endpoints](./API-SOUNDS.md#export-sounds) to export over HTTP.
 - [`mirli.export_sounds`](./MCP-SOUNDS.md#soundboxexport_sounds) to have an agent do it.

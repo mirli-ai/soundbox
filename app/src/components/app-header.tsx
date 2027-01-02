@@ -16,6 +16,7 @@ import { QueueIndicator } from "@/components/queue-indicator";
 import { SidebarButton } from "@/components/sidebar-peek";
 import { YouButton } from "@/components/you-sheet";
 import { useSound, useTrainedVoices } from "@/lib/queries";
+import { useVariationSet } from "@/lib/variation-sets";
 import { BookCrumb } from "@/components/audiobook/shelf/book-crumb"; // [audiobooks:core]
 import { cn } from "@/lib/utils";
 import { useText } from "@/i18n/app";
@@ -31,6 +32,7 @@ export const TITLES: Record<string, PageKey> = {
   "/library/sfx": "sfx",
   "/library/music": "music",
   "/library/speech": "textToSpeech",
+  "/library/sets": "variationSets",
   "/studio": "studio",
   "/tools": "tools",
   "/calls": "calls",
@@ -73,6 +75,22 @@ function SoundCrumb({ id }: { id: string }) {
   );
 }
 
+/** An opened set: Library / Sets / its name. */
+function VariationSetCrumb({ id }: { id: string }) {
+  const t = useText(shellText);
+  const { data: set } = useVariationSet(id);
+  return (
+    <>
+      <span aria-hidden="true">/</span>
+      <Link to="/library/sets" className="hover:text-foreground">
+        {t.pages.variationSets}
+      </Link>
+      <span aria-hidden="true">/</span>
+      <span className="text-foreground max-w-64 truncate font-medium">{set?.name ?? "…"}</span>
+    </>
+  );
+}
+
 /** Where you are: "Mirli / Library / Rain on tin". Shared by the page
  *  header (web) and the window title bar (desktop). */
 export function Breadcrumb({ className, home }: { className?: string; home?: string }) {
@@ -95,6 +113,7 @@ export function Breadcrumb({ className, home }: { className?: string; home?: str
   const bookId = /^\/audiobooks\/([^/]+)$/.exec(pathname)?.[1] ?? null; // [audiobooks:core]
   // A singing voice drills into Singing Voices the same way: the shelf, then
   // the voice's name.
+  const setId = /^\/library\/sets\/([^/]+)$/.exec(pathname)?.[1] ?? null;
   const singingId = /^\/voice\/singing\/([^/]+)/.exec(pathname)?.[1] ?? null;
 
   return (
@@ -105,6 +124,8 @@ export function Breadcrumb({ className, home }: { className?: string; home?: str
       {home ? <a href={home} className="hover:text-foreground hover:underline" aria-label={t.header.website}>Mirli</a> : <span>Mirli</span>}
       {soundId ? (
         <SoundCrumb id={soundId} />
+      ) : setId ? (
+        <VariationSetCrumb id={setId} />
       ) : bookId ? ( // [audiobooks:core]
         <BookCrumb id={bookId} />
       ) : singingId !== null ? (

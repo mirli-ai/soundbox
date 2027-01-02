@@ -8,7 +8,7 @@
  * beyond the project tint `ProjectThumb` already uses.
  */
 
-import { Link, NavLink } from "react-router-dom";
+import { Link, NavLink, useNavigate } from "react-router-dom";
 import { PlayIcon } from "@/lib/icons";
 
 import { count as countText, useText } from "@/i18n/app";
@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { ProjectThumb } from "@/components/project-thumb";
 import { formatDuration } from "@/lib/format";
 import { usePlayerStore } from "@/lib/player-store";
+import { useCan } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import type { Project, Sound, TagCount } from "@/lib/api";
 
@@ -25,26 +26,30 @@ const KINDS = ["all", "music", "sfx", "voice"] as const;
 
 export type KindFilter = (typeof KINDS)[number];
 
-/** All / Music / SFX / Speech as a filter on the combined Library. */
+/** All / Music / SFX / Speech as a filter on the combined Library, and Sets,
+ *  which is a page of its own. */
 export function LibraryKindChips({
   value,
   onChange,
   className,
 }: {
-  value: KindFilter;
+  value: KindFilter | "sets";
   onChange: (v: KindFilter) => void;
   className?: string;
 }) {
   const t = useText(libraryText).kinds;
+  const navigate = useNavigate();
+  // Sets live on the server.
+  const tabs = useCan().browser_only ? KINDS : ([...KINDS, "sets"] as const);
   return (
     <div role="tablist" aria-label={t.label} className={cn("border-border flex gap-5 border-b", className)}>
-      {KINDS.map((kind) => (
+      {tabs.map((kind) => (
         <button
           key={kind}
           type="button"
           role="tab"
           aria-selected={value === kind}
-          onClick={() => onChange(kind)}
+          onClick={() => (kind === "sets" ? navigate("/library/sets") : onChange(kind))}
           className={cn(
             "focus-visible:ring-ring/50 -mb-px border-b-2 pb-2 text-sm font-medium outline-none transition-colors focus-visible:ring-2",
             value === kind

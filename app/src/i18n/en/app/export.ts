@@ -26,6 +26,17 @@ export const exportText = area("export", {
     /** After a preset's name when its settings were changed. */
     edited: "edited",
     saved: "Saved {name}",
+    /** Choice: also write a file that plays the sounds at random in a game
+     *  engine. The options are engine names, and none. */
+    playbackFile: "Random playback file",
+    noPlaybackFile: "None",
+    /** After a Godot export with random volume, which goes up as well as down.
+     *  Volume dB is the field's name in Godot. */
+    godotVolume: "Volume dB on the player in Godot: -{amount}",
+    /** After an Unreal export: what the Sound Cue doesn't have. Sound Cue and
+     *  Modulator are Unreal's own names. */
+    unrealVariation: "Random pitch and volume in Unreal: Modulator node",
+    unrealOrder: "Order in the Sound Cue: random",
     format: "Format",
     sampleRate: "Sample rate",
     bitDepth: "Bit depth",
@@ -84,6 +95,16 @@ export const exportText = area("export", {
     /** The span of the video marked on the timeline's ruler. */
     region: "Marked region",
     audio: "Audio",
+    /** The kind of audio file: WAV, MP3 or OGG. */
+    file: "File",
+    /** Under a file format this computer can't write. */
+    needsFfmpeg: "Needs ffmpeg",
+    download: "Download",
+    /** Opens the folder the exported file is in. */
+    showFile: "Show file",
+    dismiss: "Dismiss",
+    fileFailed: "In the library, but the file could not be written",
+    folderFailed: "Could not open the folder",
     /** The video's own sound is still being read. */
     readingSound: "Reading sound",
     withoutOriginal: "Without the original sound",

@@ -620,6 +620,22 @@ function Footer() {
                 {m.features.loops.link}
               </Link>
             </li>
+            <li>
+              <Link
+                to="/music/mastering"
+                className="hover:text-foreground focus-visible:ring-ring rounded focus-visible:ring-2 focus-visible:outline-none"
+              >
+                {m.features.mastering.link}
+              </Link>
+            </li>
+            <li>
+              <Link
+                to="/music/stems"
+                className="hover:text-foreground focus-visible:ring-ring rounded focus-visible:ring-2 focus-visible:outline-none"
+              >
+                {m.features.stems.link}
+              </Link>
+            </li>
           </ul>
           <h2 className="mt-6 text-sm font-semibold tracking-tight">{t.languages}</h2>
           <LanguageLinks className="text-muted-foreground mt-3 flex flex-wrap gap-x-3 gap-y-2 text-sm" />

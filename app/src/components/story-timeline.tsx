@@ -73,6 +73,7 @@ import { bufferKey, clipPeaks, loopPosition, loopSafeDecoder } from "@/lib/loops
 import { cn } from "@/lib/utils";
 import { createLaneChain } from "@/lib/device-chain";
 import { currentSoundDrag, getSoundDrag, isSoundDrag } from "@/lib/dnd";
+import { ClipPicker } from "@/components/clip-picker";
 import { laneColor, laneIsFree, lanesFor, nextFreeTrack } from "@/lib/lanes";
 import { computeFades, fadeCurve } from "@/lib/fades";
 import { chainShapeChanged } from "@/lib/devices";
@@ -426,6 +427,8 @@ export interface StoryTimelineProps {
    * remembers your model, your history and your filters.
    */
   onOpenPanel: (panel: "insert" | "library") => void;
+  /** There is a Prompt panel to open. */
+  canPrompt?: boolean;
   /** Fade a clip in or out, by dragging the handle in its top corner. */
   onFade: (id: string, patch: { fade_in_s?: number; fade_out_s?: number }) => void;
   /** Trim or lengthen a clip by dragging an edge. `trim_start_s` moves the
@@ -568,6 +571,7 @@ export function StoryTimeline({
   devices,
   onRecorded,
   onImported,
+  canPrompt = false,
   onOpenPanel,
   onFade,
   onResize,
@@ -2085,21 +2089,40 @@ export function StoryTimeline({
           </span>
         )}
 
-        <ToolButton
-          label="Add a clip at the playhead"
-          icon={<PlusIcon />}
-          active={insertAt !== null}
-          onClick={() =>
-            setInsertAt((open) =>
-              open
-                ? null
-                : {
-                    startS: playhead,
-                    track: selected?.track_index ?? 0,
-                    x: GUTTER + playhead * pxPerSecond,
-                    y: lanesTop + LANE_HEIGHT,
-                  },
-            )
+        <ClipPicker
+          disabled={readOnly}
+          onPick={(sound) => {
+            // Beside what is selected when there is room, never on top of it.
+            const lane = selected?.track_index ?? 0;
+            // A line nobody has read yet takes the room it will need.
+            const taken = segments.map((s) => ({ ...s, duration_s: s.duration_s ?? estimateDuration(s) }));
+            const free = laneIsFree(taken, lane, playhead, Math.max(sound.duration_s, 0.05));
+            onInsertSound(sound.id, {
+              start_s: round3(playhead),
+              track_index: free ? lane : nextFreeTrack(segments, tracks),
+              name: sound.name,
+            });
+          }}
+          onImport={() => {
+            importAtRef.current = { start_s: round3(playhead), track_index: nextFreeTrack(segments, tracks) };
+            fileInputRef.current?.click();
+          }}
+          onGenerate={
+            canPrompt
+              ? () => {
+                  // With a clip selected it would land on that one's start.
+                  onSelect(null);
+                  onOpenPanel("insert");
+                }
+              : undefined
+          }
+          onVoiceLine={() =>
+            setInsertAt({
+              startS: playhead,
+              track: selected?.track_index ?? 0,
+              x: GUTTER + playhead * pxPerSecond,
+              y: lanesTop + LANE_HEIGHT,
+            })
           }
         />
 
@@ -3071,11 +3094,8 @@ function LaneMenu({
 /**
  * A line, written straight onto a point on the timeline.
  *
- * It used to carry a second tab that searched the library, back when there was
- * nowhere else to reach one from. There is now — the library pane sits beside
- * the lanes and its sounds are dragged onto them — and a search box in a 320px
- * popover was always the lesser version of that. So this is one field again:
- * where you right-clicked, what it says.
+ * One field: where you right-clicked, what it says. Sounds come from the
+ * toolbar's picker (`ClipPicker`) or the library pane.
  */
 function InsertPopover({
   at,
@@ -3131,9 +3151,6 @@ function InsertPopover({
           <PlusIcon />
           Add line here
         </Button>
-        <p className="text-muted-foreground/70 mt-2 text-[11px] leading-snug">
-          For something you already have, drag it here from the library.
-        </p>
       </div>
     </>
   );

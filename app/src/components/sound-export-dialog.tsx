@@ -30,10 +30,12 @@ import { formatDuration } from "@/lib/format";
 import { DownloadIcon, FolderOpenIcon, Loader2Icon } from "@/lib/icons";
 import { useCan } from "@/lib/queries";
 import {
+  EXPORT_ENGINES,
   soundExportApi,
   useDeletePreset,
   useExportPresets,
   useSavePreset,
+  type ExportEngine,
   type ExportFormat,
   type ExportPreset,
   type NameCase,
@@ -133,7 +135,22 @@ function OptionPicker<T extends string | number>({
 
 const presetText = (p: ExportPreset): string => `${p.name} ${summary(p)}`;
 
-export function SoundExportDialog({ sounds, onClose }: { sounds: Sound[]; onClose: () => void }) {
+const ENGINE_NAMES: Record<ExportEngine, string> = { godot: "Godot", unity: "Unity", unreal: "Unreal" };
+
+/** The engine a built-in preset is for. */
+const engineOf = (presetId: string): ExportEngine | null =>
+  EXPORT_ENGINES.find((e) => presetId === e || presetId === `${e}-music`) ?? null;
+
+export function SoundExportDialog({
+  sounds,
+  set,
+  onClose,
+}: {
+  sounds: Sound[];
+  /** Export as this variation set. */
+  set?: { id: string; name: string };
+  onClose: () => void;
+}) {
   const t = useText(exportText).dialog;
   const shared = useText(sharedText);
   const can = useCan();
@@ -142,6 +159,7 @@ export function SoundExportDialog({ sounds, onClose }: { sounds: Sound[]; onClos
   const remove = useDeletePreset();
 
   const [presetId, setPresetId] = useState("godot");
+  const [engine, setEngine] = useState<ExportEngine | null>("godot");
   /** The form when it differs from the preset, or null when it doesn't. */
   const [edits, setEdits] = useState<PresetSettings | null>(null);
   const [peakText, setPeakText] = useState<string | null>(null);
@@ -179,6 +197,8 @@ export function SoundExportDialog({ sounds, onClose }: { sounds: Sound[]; onClos
 
   const choose = (id: string): void => {
     setPresetId(id);
+    // Your own preset says nothing about an engine, so the choice stands.
+    if (all.some((p) => p.id === id && p.built_in)) setEngine(engineOf(id));
     setEdits(null);
     setPeakText(null);
     setNewName(null);
@@ -213,7 +233,13 @@ export function SoundExportDialog({ sounds, onClose }: { sounds: Sound[]; onClos
     setBusy(true);
     setError(null);
     try {
-      setDone(await soundExportApi.run(ids, edits ? { settings: edits } : { preset_id: preset.id }));
+      setDone(
+        await soundExportApi.run(
+          ids,
+          edits ? { settings: edits } : { preset_id: preset.id },
+          set && { set_id: set.id, engine },
+        ),
+      );
     } catch (e) {
       fail(e);
     } finally {
@@ -222,17 +248,20 @@ export function SoundExportDialog({ sounds, onClose }: { sounds: Sound[]; onClos
   };
 
   const files = done?.manifest.sounds ?? [];
-  const single = files.length === 1 ? files[0]!.file : undefined;
+  const helpers = done?.manifest.helpers ?? [];
+  const single = files.length === 1 && !helpers.length ? files[0]!.file : undefined;
   const url = done && soundExportApi.downloadUrl(done.id, single);
 
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
-      <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="grid-cols-[minmax(0,1fr)] max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{done ? t.exported : t.export}</DialogTitle>
           <DialogDescription className="truncate pr-6">
             {done
               ? done.folder
+              : set
+                ? set.name
               : sounds.length === 1
                 ? sounds[0]!.name
                 : count(t.picked, ids.length, { total: sounds.length })}
@@ -248,8 +277,22 @@ export function SoundExportDialog({ sounds, onClose }: { sounds: Sound[]; onClos
                   <span className="readout text-muted-foreground">{formatDuration(f.duration_s)}</span>
                 </li>
               ))}
-              <li className="text-muted-foreground px-2 py-1 text-sm">manifest.json</li>
+              {[...helpers, "manifest.json"].map((f) => (
+                <li key={f} className="text-muted-foreground truncate px-2 py-1 text-sm">
+                  {f}
+                </li>
+              ))}
             </ul>
+            {/* What is left to set in the engine: see `engineNotes` on the server. */}
+            {done.manifest.set?.engine === "godot" && done.manifest.set.volume_db > 0 && (
+              <p className="text-muted-foreground text-sm">{fmt(t.godotVolume, { amount: done.manifest.set.volume_db })}</p>
+            )}
+            {done.manifest.set?.engine === "unreal" && (
+              <ul className="text-muted-foreground text-sm empty:hidden">
+                {(done.manifest.set.pitch_semitones > 0 || done.manifest.set.volume_db > 0) && <li>{t.unrealVariation}</li>}
+                {done.manifest.set.mode === "sequence" && <li>{t.unrealOrder}</li>}
+              </ul>
+            )}
             <DialogFooter>
               {url && (
                 <Button variant="outline" asChild>
@@ -301,6 +344,18 @@ export function SoundExportDialog({ sounds, onClose }: { sounds: Sound[]; onClos
               placeholder={t.preset}
               ariaLabel={t.preset}
             />
+
+            {set && (
+              <OptionPicker
+                label={t.playbackFile}
+                options={[
+                  ...EXPORT_ENGINES.map((e) => ({ value: e as ExportEngine | "none", label: ENGINE_NAMES[e] })),
+                  { value: "none", label: t.noPlaybackFile },
+                ]}
+                value={engine ?? "none"}
+                onChange={(e) => setEngine(e === "none" ? null : e)}
+              />
+            )}
 
             <div className="grid grid-cols-2 gap-3">
               <OptionPicker label={t.format} options={FORMATS} value={form.format} onChange={(format) => edit({ format })} />
