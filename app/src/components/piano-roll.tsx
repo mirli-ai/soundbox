@@ -30,6 +30,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { count, useText } from "@/i18n/app";
+import { midiText } from "@/i18n/en/app/midi";
+import { fmt, rich } from "@/i18n/format";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -86,13 +89,15 @@ interface Drag {
 /** The roll's controls. Split out because the artifact stack owns the header
  *  this sits in — same division as the device rack's lane picker. */
 export function PianoRollTitle() {
+  const text = useText(midiText);
+  const t = text.roll;
   const bpm = useMidiStore((s) => s.bpm);
   const setBpm = useMidiStore((s) => s.setBpm);
   const noteCount = useMidiStore((s) => s.notes.length);
 
   return (
     <div className="flex min-w-0 items-center gap-3">
-      <span className="text-sm font-semibold">Piano roll</span>
+      <span className="text-sm font-semibold">{t.title}</span>
       <div className="flex items-center gap-1.5">
         <Label htmlFor="roll-bpm" className="text-muted-foreground text-[0.7rem]">
           BPM
@@ -108,17 +113,17 @@ export function PianoRollTitle() {
         />
       </div>
       <span className="text-muted-foreground truncate text-xs">
-        {noteCount === 0 ? "empty" : `${noteCount} ${noteCount === 1 ? "note" : "notes"}`}
+        {noteCount === 0 ? t.empty : count(t.notes, noteCount)}
       </span>
       <Button
         size="icon-xs"
         variant="ghost"
-        aria-label="Export take as .mid"
-        title="Export take as .mid"
+        aria-label={t.exportTake}
+        title={t.exportTake}
         disabled={noteCount === 0}
         onClick={() => {
-          const count = exportTake();
-          if (count) toast.success(`Saved take.mid — ${count} ${count === 1 ? "note" : "notes"}`);
+          const saved = exportTake();
+          if (saved) toast.success(count(text.saved, saved));
         }}
       >
         <DownloadIcon />
@@ -135,6 +140,7 @@ export function PianoRoll({
   canCover = false,
   onPlace,
 }: TakeActionsProps) {
+  const t = useText(midiText).roll;
   const notes = useMidiStore((s) => s.notes);
   const bpm = useMidiStore((s) => s.bpm);
   const instrument = useMidiStore((s) => s.instrument);
@@ -350,14 +356,14 @@ export function PianoRoll({
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex items-center gap-1.5">
           <Label htmlFor="roll-snap" className="text-muted-foreground text-[0.7rem]">
-            Snap
+            {t.snap}
           </Label>
           <Select value={snap} onValueChange={setSnap}>
             <SelectTrigger id="roll-snap" size="sm" className="h-7 w-24">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="0">Off</SelectItem>
+              <SelectItem value="0">{t.snapOff}</SelectItem>
               <SelectItem value="1">1/4</SelectItem>
               <SelectItem value="0.5">1/8</SelectItem>
               <SelectItem value="0.25">1/16</SelectItem>
@@ -369,7 +375,7 @@ export function PianoRoll({
           <Button
             size="icon-xs"
             variant="outline"
-            aria-label="Zoom out"
+            aria-label={t.zoomOut}
             disabled={pxPerBeat <= ZOOMS[0]!}
             onClick={() =>
               setPxPerBeat((z) => ZOOMS[Math.max(0, ZOOMS.indexOf(z) - 1)] ?? z)
@@ -380,7 +386,7 @@ export function PianoRoll({
           <Button
             size="icon-xs"
             variant="outline"
-            aria-label="Zoom in"
+            aria-label={t.zoomIn}
             disabled={pxPerBeat >= ZOOMS[ZOOMS.length - 1]!}
             onClick={() =>
               setPxPerBeat((z) => ZOOMS[Math.min(ZOOMS.length - 1, ZOOMS.indexOf(z) + 1)] ?? z)
@@ -394,7 +400,7 @@ export function PianoRoll({
             size="icon-xs"
             variant="outline"
             className="hidden pointer-coarse:inline-flex"
-            aria-label="Delete note"
+            aria-label={t.deleteNote}
             disabled={readOnly || selectedId === null}
             onClick={() => selectedId !== null && removeNote(selectedId)}
           >
@@ -402,8 +408,7 @@ export function PianoRoll({
           </Button>
         </div>
         <span className="text-muted-foreground text-xs">
-          Drag to draw · drag a note&apos;s right edge to lengthen ·{" "}
-          <kbd className="text-foreground">Alt</kbd> defeats snapping
+          {rich(t.hint, { key: (c) => <kbd className="text-foreground">{c}</kbd> })}
         </span>
       </div>
 
@@ -483,7 +488,10 @@ export function PianoRoll({
                     key={note.id}
                     role="button"
                     tabIndex={-1}
-                    aria-label={`${noteLabel(note.note)}, ${note.duration_s.toFixed(2)} seconds`}
+                    aria-label={fmt(t.noteLabel, {
+                      note: noteLabel(note.note),
+                      seconds: note.duration_s.toFixed(2),
+                    })}
                     onPointerDown={(event) => onNotePointerDown(event, note)}
                     onPointerMove={onPointerMove}
                     onPointerUp={onPointerUp}
