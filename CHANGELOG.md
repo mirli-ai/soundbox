@@ -12,6 +12,7 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- The download page says how to get past the Windows warning about the unsigned installer, and no longer says the installer files are named Soundbox.
 - **The desktop app asks before it updates.** A small notice says when a new version is out, and **Update** opens its release notes with a **Download and restart** button. Earlier versions installed it at launch without asking. To keep that, turn on **Settings > Updates & telemetry > Install updates automatically**.
 - Reading and writing WAV files is hundreds of times faster, so mastering, exports, mixes, loops and repairs of long sounds finish much sooner. The audio is unchanged.
 - Added flag-controlled Google AdSense placements to sound effect collections, featured effects and the empty stereo splitter.

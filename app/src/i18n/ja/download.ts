@@ -20,9 +20,11 @@ const download: Messages["download"] = {
   installers: {
     label: "インストール",
     title: "プラットフォームを選ぶ",
-    body: "必要なものがすべて入ったインストーラー 1 つです。モデルは初めて使うときにアプリからダウンロードされます。Mirli の旧名は Soundbox で、インストーラーのファイル名はまだその名前のままです。",
+    body: "必要なものがすべて入ったインストーラー 1 つです。モデルは初めて使うときにアプリからダウンロードされます。Mirli の旧名は Soundbox です。",
     yours: "お使いの環境",
     latestRelease: "最新リリース",
+    windows:
+      "インストーラーはまだ署名されていないため、Windows の警告が表示されることがあります。<b>詳細情報</b>、<b>実行</b> の順に選んでください。",
     linux:
       "Linux をお使いですか? <latest>最新リリース</latest>に AppImage と .deb があります。過去のビルドは<releases>リリースページ</releases>にあります。",
   },
