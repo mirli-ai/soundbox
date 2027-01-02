@@ -20,9 +20,11 @@ const download: Messages["download"] = {
   installers: {
     label: "安装",
     title: "选择你的平台",
-    body: "一个安装包，所需的一切都在里面。模型会在你第一次使用时从应用内下载。Mirli 以前叫 Soundbox，安装包文件名仍沿用旧名。",
+    body: "一个安装包，所需的一切都在里面。模型会在你第一次使用时从应用内下载。Mirli 以前叫 Soundbox。",
     yours: "你的系统",
     latestRelease: "最新版本",
+    windows:
+      "安装包尚未签名，Windows 可能会弹出警告。请依次点击<b>更多信息</b>和<b>仍要运行</b>。",
     linux:
       "用 Linux？<latest>最新版本</latest>提供 AppImage 和 .deb。旧版本可在<releases>发布页面</releases>找到。",
   },

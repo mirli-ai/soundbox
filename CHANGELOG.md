@@ -12,12 +12,13 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- The website's sound effect collections and library groups say "free" in their page titles.
-- The sound effects maker page opens Mirli Web, with no sign-up, and compares it with the desktop app. The game sound effects page adds a ten-sound starter list and steps for Godot, Unity and Roblox. The game pages say that Stability AI asks commercial users to register.
+- The download page says how to get past the Windows warning about the unsigned installer, and no longer says the installer files are named Soundbox.
 - **The desktop app asks before it updates.** A small notice says when a new version is out, and **Update** opens its release notes with a **Download and restart** button. Earlier versions installed it at launch without asking. To keep that, turn on **Settings > Updates & telemetry > Install updates automatically**.
 - Reading and writing WAV files is hundreds of times faster, so mastering, exports, mixes, loops and repairs of long sounds finish much sooner. The audio is unchanged.
 - Added flag-controlled Google AdSense placements to sound effect collections, featured effects and the empty stereo splitter.
 - Mirli Web's stereo splitter now supports drag and drop and explains the center and side tracks before splitting.
+- The website's sound effect collections and library groups say "free" in their page titles.
+- The sound effects maker page opens Mirli Web, with no sign-up, and compares it with the desktop app. The game sound effects page adds a ten-sound starter list and steps for Godot, Unity and Roblox. The game pages say that Stability AI asks commercial users to register.
 
 - Removed the breadcrumb row from public website pages.
 
@@ -25,12 +26,12 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- A website page that compares Mirli's sound effects with ElevenLabs' free plan, at `/alternatives/elevenlabs-sound-effects/`.
 - **Describe a voice.** Write what a voice sounds like, hear three takes and save one as a voice you can use anywhere. Works with VoxCPM2, Qwen3 TTS VoiceDesign and the Irodori VoiceDesign models. Also `POST /api/voices/design` and `mirli.design_voice`.
 - Apps written for ElevenLabs can use Mirli by changing their base URL to `http://127.0.0.1:17494/elevenlabs`. Text to speech (whole or streamed), sound effects, speech to text, voices and models are covered, with the access token as `xi-api-key`. See [ElevenLabs-compatible endpoints](docs/API-ELEVENLABS.md).
 - **Master a song or a studio mix.** **Master…** in a sound's menu, and **Export** in the studio, offer three characters (Warm, Balanced, Bright) at three loudness levels. The master is a new sound that lists its integrated loudness, true peak (never above -1 dBTP) and loudness range, and it plays against the original at matched loudness. Also `POST /api/sounds/<SOUND_ID>/master` and `mirli.master`.
 - Voices have tags and attributes (gender, age, accent, language and use case). Filter by them in the Voice Lab, every voice picker and `mirli.list_voices`.
 - Search the Kokoro voices on the website by name, language, accent or gender, and filter the list. A filtered list has its own link.
+- A website page that compares Mirli's sound effects with ElevenLabs' free plan, at `/alternatives/elevenlabs-sound-effects/`.
 - Studio stories export captions of their spoken lines as SRT or VTT, with speaker names on or off. `mirli.export_story` takes `captions` too.
 - Download models where huggingface.co is blocked: set **Download mirror** in Settings, or `HF_ENDPOINT`. Files from a mirror are checked against checksums that ship with Mirli, and your Hugging Face token is never sent to one.
 - Mix a split track's stems on its own page: volume, mute and solo for each stem as it plays, **Save this mix**, and **Download stems** as a zip. **Open stems in Studio** carries the balance across. New stems keep the level they had in the track instead of each being evened to the same loudness.
@@ -66,6 +67,9 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- When Windows Smart App Control blocks the audio.cpp runtime, Mirli says so instead of showing "spawn UNKNOWN" or "The download stopped receiving data". The runtime still needs a signed build to run on those PCs.
+- An engine or model that isn't installed is no longer reported as a download that stopped.
+- A gated model refused by Hugging Face no longer shows the card for a download mirror.
 - The Linux `.deb` installs alongside the `nodejs` package. Both contained `/usr/bin/node`, so whichever came second failed to install. Mirli's own copy of Node is now `mirli-node`, and updating removes the old one. If you used Mirli's `node` command yourself, or forced the old package over `nodejs`, run `sudo apt install --reinstall nodejs` after updating.
 - `/v1/audio/speech` with no voice named no longer picks a model that only clones when another speech model is ready.
 - Cancelling a job while its model loads shows it as cancelled, not failed.
