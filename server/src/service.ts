@@ -54,6 +54,7 @@ import {
 import { listGpus, pickGpu } from "./gpu.js";
 import { HistoryStore } from "./history.js";
 import { beds } from "./audiobook/beds.js"; // [audiobooks:soundscape]
+import { duckLanes } from "./duck-lanes.js";
 import { EmptyMixError, type MixPlan, type PlannedClip, renderMixLanes, runLaneBusses, sumLanes } from "./audiobook/export-mix.js"; // [audiobooks:export]
 import { storyVideos } from "./story-video/service.js";
 import { DOWNLOAD_FAILURES_FILE, DownloadFailureStore } from "./models/downloadFailures.js";
@@ -1314,8 +1315,17 @@ export class MirliService {
     return this.db.listTracks(storyId);
   }
 
+  /** Whether a story is a chapter of an audiobook. */
+  isChapter(storyId: string): boolean {
+    return this.db.audiobooks.chapterForStory(storyId) !== null;
+  }
+
   updateTrack(storyId: string, trackIndex: number, patch: TrackPatch): StoryTrack | null {
     if (this.db.getStory(storyId) === null) return null;
+    // A book's export and player lower its music by the bed's own settings.
+    if (patch.duck && this.isChapter(storyId)) {
+      throw new ModelError("An audiobook chapter's music is lowered with its own settings, in the book.");
+    }
     // Every chain is normalised on the way in, whoever sent it, so what reads
     // back is always a chain the studio's rack can build.
     if (patch.devices !== undefined) patch = { ...patch, devices: normalizeChain(patch.devices) };
@@ -2075,6 +2085,12 @@ export class MirliService {
     const bussed = runLaneBusses(rendered.lanes, plan.lanes, sampleRate);
     let lanes = bussed.lanes;
     lanes = beds(this).duckChapterLanes(story.id, lanes, sampleRate, options.includeBeds ?? true); // [audiobooks:soundscape]
+    const bedLanes = new Set(plan.beds.map(([lane]) => lane));
+    const faders = new Map(plan.lanes!.map(([lane, bus]) => [lane, bus.gain_db]));
+    lanes = duckLanes(
+      lanes, rendered.lanes, (lane) => faders.get(lane) ?? 0, this.db.listTracks(storyId),
+      this.db.listSegments(storyId), sampleRate, (lane) => bedLanes.has(lane),
+    );
     return { story, segments, audio: dsp.trimTail(sumLanes(lanes), bussed.dryFrames), sampleRate };
   }
 
