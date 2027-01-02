@@ -112,7 +112,7 @@ to follow [Semantic Versioning](https://semver.org/).
 - **Settings > Performance > Compute device** works. Models ran on the graphics card whatever you chose. If you set it to CPU before, it now applies. When the graphics card runs out of memory, the card offers **Use the processor**.
 - Speech to text from ElevenLabs' Python SDK no longer fails with `entity_detection is not supported`.
 - New sounds no longer land on a muted track in the studio.
-- Searching the website's sound effects lists matching sounds first, and a collection only when its name fits the search. Sounds named for what you searched come first, so "doors" opens with doors, not a stairwell.
+- Searching the website's sound effects lists matching sounds first, and a collection only when its name fits the search. Sounds named for what you searched come first, so "doors" opens with doors, not a stairwell. "Boxes" and "knives" find a box and a knife.
 - When the prompt assistant can't be reached, takes too long, refuses the request or returns an error, the message says so instead of blaming Hugging Face.
 - In Mirli Web, the analytics notice is at the top of the page and no longer covers the **Load model** button.
 - A sound that takes more than five minutes to make no longer fails on a slow computer. The card used to blame Hugging Face. The limit is 30 minutes.

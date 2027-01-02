@@ -8,7 +8,7 @@
  * the `import()` in `loadLibrarySearch`.
  */
 
-import { matchesWords, queryWords, startsWords } from "../../lib/match-words.ts";
+import { hasTyped, matchesWords, queryWords, sameWord, startsWords } from "../../lib/match-words.ts";
 import type { LibrarySound } from "./library.ts";
 
 /** Title, the prompt's and tags' words that the title does not have, the first
@@ -71,11 +71,6 @@ function hit(list: string, [title, , id, durationS]: LibrarySearchRow): LibraryH
 const LEAD = 3;
 const LOOSEST = 6;
 
-/** One word or its plural: "door" and "doors". */
-function sameWord(a: string, b: string): boolean {
-  return a === b || a === `${b}s` || b === `${a}s` || a === `${b}es` || b === `${a}es`;
-}
-
 /**
  * How near one word of a search is to what a sound is, 0 the nearest. What
  * follows a title's first comma tells takes apart ("heavy rain, busy"), so a
@@ -95,10 +90,11 @@ function distance(word: string, subject: string[], variant: string[], group: str
 }
 
 /** Every sound with all the words in its title, prompt, tags or group name,
- *  the closest first: a sound is as close as its farthest word. */
+ *  the closest first: a sound is as close as its farthest word. Among equals,
+ *  the word as typed comes before its singular or plural. */
 export function searchLibrary(index: LibrarySearchIndex, query: string[]): LibraryHit[] {
   if (!query.length) return [];
-  const ranked: LibraryHit[][] = Array.from({ length: LOOSEST + 1 }, () => []);
+  const ranked: LibraryHit[][] = Array.from({ length: 2 * (LOOSEST + 1) }, () => []);
   for (const [list, rows] of Object.entries(index)) {
     // Not the category: "shot" would find every sound filed under "oneshot".
     const group = list.split("/")[1];
@@ -111,7 +107,7 @@ export function searchLibrary(index: LibrarySearchIndex, query: string[]): Libra
       const variant = comma < 0 ? [] : queryWords(row[0].slice(comma));
       const rest = queryWords(row[1]);
       const rank = Math.max(...query.map((word) => distance(word, subject, variant, groupWords, rest)));
-      ranked[rank].push(startsWords(text, query) ? hit(list, row) : { ...hit(list, row), loose: true });
+      ranked[2 * rank + (hasTyped(text, query) ? 0 : 1)].push(startsWords(text, query) ? hit(list, row) : { ...hit(list, row), loose: true });
     }
   }
   return ranked.flat();

@@ -170,7 +170,15 @@ async function footstepSet(page) {
   const set = await page.evaluate(async () => {
     const { mockVariationSetApi: sets } = await import("/src/lib/variation-sets-mock.ts");
     const { mockApi: api } = await import("/src/lib/mock.ts");
-    const source = (await api.listSounds({ q: "Gravel footsteps" })).items[0];
+    const model = (await api.listSounds({ q: "Vault door slam" })).items[0].model;
+    const { job_id } = await api.generate({ prompt: "Boot step on gravel, single heavy footfall", duration_s: 0.6, model, category: "sfx" });
+    let job = await api.getJob(job_id);
+    while (job.status !== "done") {
+      if (job.status === "error") throw new Error(job.error);
+      await new Promise((r) => setTimeout(r, 200));
+      job = await api.getJob(job_id);
+    }
+    const source = await api.getSound(job.result.sounds[0]);
     const made = await sets.makeVariants(source.id, { count: 5, pitch_semitones: 2, volume_db: 3, tone_db: 2 });
     await sets.update(made.set.id, { pitch_semitones: 1, volume_db: 2 });
     return made.set.id;
