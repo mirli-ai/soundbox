@@ -1375,6 +1375,20 @@ export interface StoryTrack {
    *  an agent's change over MCP reaches the studio; heard on the timeline,
    *  not in the export mixdown. */
   devices: DeviceSpec[];
+  /** Turned down under speech, or null. */
+  duck: TrackDuck | null;
+  /** Whether tracks with `duck` go down under this one. Null: when its clips
+   *  are written lines or recordings. */
+  speech: boolean | null;
+}
+
+export interface TrackDuck {
+  /** How far the track drops. */
+  depth_db: number;
+  /** Pauses in the speech shorter than this keep it down. */
+  hold_ms: number;
+  /** Speech quieter than this is ignored. */
+  threshold_db: number;
 }
 
 export interface TrackPatch {
@@ -1384,6 +1398,8 @@ export interface TrackPatch {
   gain_db?: number;
   /** Replaces the whole chain; [] empties it. */
   devices?: DeviceSpec[];
+  duck?: TrackDuck | null;
+  speech?: boolean | null;
 }
 
 export interface SegmentCreate {

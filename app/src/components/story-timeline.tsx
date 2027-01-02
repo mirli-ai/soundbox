@@ -63,6 +63,9 @@ import {
   MARKER_ROW_HEIGHT,
   MarkerRow,
 } from "@/components/timeline-picture";
+import { DuckCurve, TrackDuckButton } from "@/components/track-duck";
+import { useDucking } from "@/hooks/use-ducking";
+import { DUCK_BLOCK_S, carriesSpeech } from "@/lib/duck";
 import { usePlayerStore } from "@/lib/player-store";
 import { useRecorder } from "@/hooks/use-recorder";
 import { toast } from "sonner";
@@ -145,6 +148,31 @@ function laneGain(tracks: StoryTrack[], lane: number): number {
   const audible = soloing ? (track?.soloed ?? false) : !(track?.muted ?? false);
   if (!audible) return 0;
   return 10 ** ((track?.gain_db ?? 0) / 20);
+}
+
+/** Run the curves of lowered tracks from where playback is now. */
+function scheduleDucks(
+  audio: { ctx: AudioContext; ducks: Map<number, GainNode>; from: number; base: number },
+  curves: ReadonlyMap<number, Float32Array>,
+): void {
+  if (!Number.isFinite(audio.base)) return; // not started yet
+  const now = Math.max(audio.ctx.currentTime, audio.base);
+  const at = audio.from + (now - audio.base);
+  for (const [lane, { gain }] of audio.ducks) {
+    const playing = gain.value;
+    gain.cancelScheduledValues(0);
+    const rest = curves.get(lane)?.subarray(Math.floor(at / DUCK_BLOCK_S));
+    if (!rest || rest.length < 2) {
+      gain.setTargetAtTime(rest?.length ? 10 ** (rest[0]! / 20) : 1, now, 0.01);
+      continue;
+    }
+    const levels = Float32Array.from(rest, (db) => 10 ** (db / 20));
+    // Changed while it plays: over a few blocks, not in a jump that clicks.
+    if (audio.ctx.currentTime > audio.base) {
+      for (let i = 0; i < Math.min(5, levels.length); i++) levels[i] = playing + (levels[i]! - playing) * (i / 5);
+    }
+    gain.setValueCurveAtTime(levels, now, (levels.length - 1) * DUCK_BLOCK_S);
+  }
 }
 
 /** Ruler tick spacing that keeps labels ~80px apart at any zoom, chosen from
@@ -532,6 +560,8 @@ export interface StoryTimelineProps {
     /** Write music at a tempo found for the markers. */
     setTempo?: (bpm: number) => void;
   };
+  /** Tracks can be lowered under speech here. */
+  canDuck?: boolean;
   /** The marked span on the ruler, whether or not it is looping. */
   onRegionChange?: (region: { start: number; end: number } | null) => void;
 }
@@ -589,6 +619,7 @@ export function StoryTimeline({
   onVideoFile,
   markers = NO_MARKERS,
   markerEdits,
+  canDuck = false,
   onRegionChange,
 }: StoryTimelineProps) {
   // The rows above the lanes. Everything that turns a pointer's height into a
@@ -809,6 +840,17 @@ export function StoryTimeline({
 
   /** Which lanes exist — see `lanesFor`. */
   const lanes = useMemo(() => lanesFor(segments, tracks), [segments, tracks]);
+  /** The tracks another can be lowered under. */
+  const duckedBy = useMemo(
+    () =>
+      lanes.flatMap((lane) => {
+        const clips = segments.filter((s) => s.track_index === lane);
+        const track = tracks.find((t) => t.track_index === lane) ?? null;
+        if (clips.length === 0 || track?.duck) return [];
+        return [{ lane, name: track?.name ?? `Track ${lane}`, on: carriesSpeech(track, clips) }];
+      }),
+    [lanes, segments, tracks],
+  );
 
   const totalDuration = useMemo(
     () =>
@@ -1253,6 +1295,11 @@ export function StoryTimeline({
     /** One gain per lane, so mute, solo and volume can move while it plays
      *  instead of only taking effect on the next press of play. */
     trackGains: Map<number, GainNode>;
+    /** Per lane, the level a lowered track plays at under speech. */
+    ducks: Map<number, GainNode>;
+    /** Where time `from` of the story falls on the context's clock. */
+    from: number;
+    base: number;
     /** The insert chain feeding each lane's fader, and what the clips on that
      *  lane are actually connected to. */
     chains: Map<number, LaneChain>;
@@ -1305,7 +1352,8 @@ export function StoryTimeline({
     const trackGains = new Map<number, GainNode>();
     const chains = new Map<number, LaneChain>();
     const built = new Map<number, DeviceSpec[]>();
-    audioRef.current = { ctx, sources, trackGains, chains, built };
+    const ducks = new Map<number, GainNode>();
+    audioRef.current = { ctx, sources, trackGains, ducks, from: 0, base: Infinity, chains, built };
 
     /**
      * One fader and one insert chain per lane, created on first use and
@@ -1322,8 +1370,11 @@ export function StoryTimeline({
       if (!chain) {
         const fader = ctx.createGain();
         fader.gain.value = laneGain(tracksRef.current, lane);
-        fader.connect(ctx.destination);
-        if (ambient) fader.connect(ambient);
+        const duck = ctx.createGain();
+        fader.connect(duck);
+        duck.connect(ctx.destination);
+        if (ambient) duck.connect(ambient);
+        ducks.set(lane, duck);
         trackGains.set(lane, fader);
         const specs = devicesRef.current[lane] ?? [];
         chain = createLaneChain(ctx, fader, specs);
@@ -1341,6 +1392,7 @@ export function StoryTimeline({
     // can decode — is skipped and named, rather than failing the whole play
     // with nothing but silence to say so.
     const unplayable: string[] = [];
+    const ducked = duckingRef.current.ready();
     await Promise.all(
       audible.map(async (segment) => {
         const key = bufferKey(segment.sound!);
@@ -1368,7 +1420,7 @@ export function StoryTimeline({
     // impulse response by the time the first clip reaches it — otherwise the
     // opening line of a story plays dry and the rest does not.
     for (const segment of audible) laneNode(segment.track_index);
-    await Promise.all([...chains.values()].map((c) => c.ready));
+    await Promise.all([...[...chains.values()].map((c) => c.ready), ducked]);
     if (audioRef.current?.ctx !== ctx) return;
 
     // A loop restart passes where to start; everything else plays from
@@ -1466,6 +1518,9 @@ export function StoryTimeline({
       }
     }
 
+    audioRef.current.from = from;
+    audioRef.current.base = base;
+    scheduleDucks(audioRef.current, duckingRef.current.curves);
     void ctx.resume();
     useStoryClock.getState().setClock({ ctx, from, base });
     setPlaying(true);
@@ -1538,6 +1593,9 @@ export function StoryTimeline({
 
   // Read through a ref inside play(), which is a callback that must not be
   // rebuilt (and so restart the graph) every time a fader moves.
+  const ducking = useDucking(segments, tracks, laneGain, totalDuration);
+  const duckingRef = useRef(ducking);
+  duckingRef.current = ducking;
   const tracksRef = useRef(tracks);
   tracksRef.current = tracks;
   const devicesRef = useRef(devices);
@@ -1564,6 +1622,11 @@ export function StoryTimeline({
       audio.built.set(lane, next);
     }
   }, [devices]);
+
+  // The same for the tracks lowered under speech.
+  useEffect(() => {
+    if (audioRef.current) scheduleDucks(audioRef.current, ducking.curves);
+  }, [ducking.curves]);
 
   // Move the faders under a graph that is already running. A short ramp rather
   // than a jump: setting gain instantly on live audio clicks.
@@ -2383,6 +2446,17 @@ export function StoryTimeline({
                 readOnly={readOnly}
                 onTrack={onTrack}
                 onRemove={onRemoveTrack}
+                duck={
+                  canDuck && segments.some((s) => s.track_index === lane) ? (
+                    <TrackDuckButton
+                      lane={lane}
+                      duck={tracks.find((t) => t.track_index === lane)?.duck ?? null}
+                      others={duckedBy.filter((other) => other.lane !== lane)}
+                      readOnly={readOnly}
+                      onTrack={onTrack}
+                    />
+                  ) : null
+                }
                 onMenu={
                   readOnly
                     ? undefined
@@ -2495,6 +2569,9 @@ export function StoryTimeline({
                 onPointerUp={onLanePointerUp}
                 onPointerCancel={onLanePointerUp}
               >
+                {ducking.curves.has(lane) && (
+                  <DuckCurve env={ducking.curves.get(lane)!} pxPerSecond={pxPerSecond} height={LANE_HEIGHT} />
+                )}
                 {segments
                   .filter((s) => (drag?.[s.id] ? drag[s.id]!.track : s.track_index) === lane)
                   .map((segment) => (
@@ -3183,6 +3260,7 @@ function TrackHead({
   readOnly,
   onTrack,
   onRemove,
+  duck,
   onMenu,
 }: {
   lane: number;
@@ -3193,6 +3271,8 @@ function TrackHead({
   readOnly: boolean;
   onTrack: (trackIndex: number, patch: TrackPatch) => void;
   onRemove: (trackIndex: number, clips: number) => void;
+  /** Its button for lowering it under speech. */
+  duck?: React.ReactNode;
   /** Opens the empty-lane menu at the playhead; the touch stand-in for a
    *  right-click on the lane. Absent when the story is read-only. */
   onMenu?: (lane: number, anchor: HTMLElement) => void;
@@ -3281,6 +3361,7 @@ function TrackHead({
         >
           S
         </Button>
+        {duck}
         {/* Native range: a 90px slider needs no more than this, and it stays
             keyboard-operable for free. */}
         <input

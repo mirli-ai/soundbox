@@ -2265,6 +2265,7 @@ export function StudioEditor({
               },
             }}
             onRegionChange={setRegion}
+            canDuck
             onOpenPanel={openPanelFocused}
             canPrompt
             onSelectionChange={setSelectedIds}

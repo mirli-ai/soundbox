@@ -54,6 +54,7 @@ import {
 import { listGpus, pickGpu } from "./gpu.js";
 import { HistoryStore } from "./history.js";
 import { beds } from "./audiobook/beds.js"; // [audiobooks:soundscape]
+import { duckLanes } from "./duck-lanes.js";
 import { EmptyMixError, type MixPlan, type PlannedClip, renderMixLanes, runLaneBusses, sumLanes } from "./audiobook/export-mix.js"; // [audiobooks:export]
 import { storyVideos } from "./story-video/service.js";
 import { DOWNLOAD_FAILURES_FILE, DownloadFailureStore } from "./models/downloadFailures.js";
@@ -2094,6 +2095,12 @@ export class MirliService {
     const bussed = runLaneBusses(rendered.lanes, plan.lanes, sampleRate);
     let lanes = bussed.lanes;
     lanes = beds(this).duckChapterLanes(story.id, lanes, sampleRate, options.includeBeds ?? true); // [audiobooks:soundscape]
+    const bedLanes = new Set(plan.beds.map(([lane]) => lane));
+    const faders = new Map(plan.lanes!.map(([lane, bus]) => [lane, bus.gain_db]));
+    lanes = duckLanes(
+      lanes, rendered.lanes, (lane) => faders.get(lane) ?? 0, this.db.listTracks(storyId),
+      this.db.listSegments(storyId), sampleRate, (lane) => bedLanes.has(lane),
+    );
     return { story, segments, audio: dsp.trimTail(sumLanes(lanes), bussed.dryFrames), sampleRate };
   }
 

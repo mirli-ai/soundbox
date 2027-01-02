@@ -282,7 +282,7 @@ export class StoryVideoService {
     this.svc.createSegment(storyId, {
       sound_id: soundId, track_index: lane, start_s: 0, text: "", kind: "line", speaker: "Original sound",
     });
-    this.svc.updateTrack(storyId, lane, { name: "Original sound" });
+    this.svc.updateTrack(storyId, lane, { name: "Original sound", speech: true });
   }
 
   /** The video's sound track turned out to be empty. */
