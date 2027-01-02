@@ -12,6 +12,8 @@
  *   GET|POST /characters, GET|PATCH|DELETE /characters/:id, GET /characters/:id/portrait
  */
 
+import { getText } from "@/i18n/app";
+import { callsText } from "@/i18n/en/app/calls";
 import { IS_MOCK } from "@/lib/api";
 import { mockCallsFetch } from "@/lib/mock";
 
@@ -102,7 +104,7 @@ export function createCallsClient(baseUrl = "/api", opts: { fetch?: typeof fetch
     try {
       r = await send(base + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
     } catch {
-      throw new CallApiError(0, "unreachable", "Can't reach the Mirli server.");
+      throw new CallApiError(0, "unreachable", getText(callsText).problems.serverUnreachable);
     }
     if (r.status === 204) return undefined as T;
     const data = await r.json().catch(() => ({}));

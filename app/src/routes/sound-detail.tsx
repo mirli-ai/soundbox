@@ -40,6 +40,7 @@ import {
   MoreHorizontalIcon,
   PencilIcon,
   RotateCcwIcon,
+  ScanSearchIcon,
   ScissorsIcon,
   SlidersHorizontalIcon,
   StarIcon,
@@ -702,6 +703,14 @@ function SoundDetail() {
               <AudioWaveformIcon />
               {actions.master}
             </DropdownMenuItem></>}
+            {!can.browser_only && (
+              <DropdownMenuItem asChild>
+                <Link to={`/sounds/${sound.id}/similar`}>
+                  <ScanSearchIcon />
+                  {actions.findSimilar}
+                </Link>
+              </DropdownMenuItem>
+            )}
             {splittable && !splitUpFront && (
               <DropdownMenuItem disabled={busy} onClick={() => setPickerOpen(true)}>
                 <ScissorsIcon />

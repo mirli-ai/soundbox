@@ -29,6 +29,7 @@ to follow [Semantic Versioning](https://semver.org/).
 
 - **One pronunciation dictionary.** Say how a name or word is read under **Settings > Sound & files > Pronunciation**, and Speech, the studio, audiobooks, the API and MCP all use it. Calls do not yet. Rules you added for **All books** are in it already, and a book's own rules still come first. `POST /api/speak` takes `use_dictionary: false` to leave it out.
 - **Home Assistant.** Use your voices and local speech recognition in Home Assistant, over the Wyoming protocol. Off by default: turn on **Wyoming server** under **Settings** > **Home Assistant**. It answers this computer only until you allow other devices, and the protocol has no password. See [Use Mirli with Home Assistant](docs/HOME-ASSISTANT.md).
+- **Word timings for speech.** Send `word_timings: true` with a read, over the API or MCP, to learn when each word is said. ElevenLabs' `with-timestamps` works too. Needs the new **Qwen3 Forced Aligner** model (1.1 GB, Apache 2.0). See [Word timings](docs/API-SPEECH.md#word-timings).
 - **Speak text while it is being written.** `GET /api/speak/socket` is a WebSocket that takes text a few words at a time, reads each sentence as soon as it is complete, and stops when you cancel. See [Stream text into speech](docs/API-SPEECH.md#stream-text-into-speech).
 - Apps that use ElevenLabs' `stream-input` WebSocket, including the Python SDK's `convert_realtime`, can use Mirli. See [ElevenLabs-compatible endpoints](docs/API-ELEVENLABS.md#stream-text-into-speech).
 - **The app in Simplified Chinese.** It follows your system's language, or pick one under **Settings → Interface → Language**. Navigation, first-run setup, Settings, Models, the Library and a sound's own page are translated; the remaining pages still show in English.
@@ -44,7 +45,7 @@ to follow [Semantic Versioning](https://semver.org/).
 - The website has a page for exporting sounds to Godot, Unity, Unreal, the web and mobile, with packs to download. The speech API page shows how to point an app written for ElevenLabs at Mirli.
 - Studio stories export captions of their spoken lines as SRT or VTT, with speaker names on or off. `mirli.export_story` takes `captions` too.
 - Download models where huggingface.co is blocked: set **Download mirror** in Settings, or `HF_ENDPOINT`. Files from a mirror are checked against checksums that ship with Mirli, and your Hugging Face token is never sent to one.
-- The create panel, the assistant chat, Voice Lab, Agents, audiobooks and Listen are in Simplified Chinese too.
+- The create panel, the assistant chat, Voice Lab, Agents, audiobooks, Listen and Calls are in Simplified Chinese too.
 - Mix a split track's stems on its own page: volume, mute and solo for each stem as it plays, **Save this mix**, and **Download stems** as a zip. **Open stems in Studio** carries the balance across. New stems keep the level they had in the track instead of each being evened to the same loudness.
 - Repair a clipped or clicky sound without generating it again. The Library shows **Repair** next to the quality label, and it is available as the `declip`, `declick` and `repair` edits and the `mirli.repair_sound` MCP tool.
 - **Numbers are read the way you would say them.** English prices, dates, times, years, phone numbers, fractions and units are written as words before a speech model reads them: in Speech, the studio, audiobooks, the API and MCP. **Settings > Sound & files > Numbers in speech** has Auto, On and Off. Also `read_numbers` in the API and `apply_text_normalization` on the ElevenLabs-compatible routes.
@@ -64,6 +65,7 @@ to follow [Semantic Versioning](https://semver.org/).
 - Split saved sounds from the list or detail page. Stereo recordings can be separated into center and sides without a model.
 - **+** on the studio timeline opens your library: search for a sound and it goes in at the playhead, from the keyboard too. Import, generate and voice line are below the list.
 - The website's home page shows Mirli's GitHub stars and the systems it runs on.
+- **Find similar.** In a sound's menu, **Find similar** lists the sounds in your library that sound most like it. It compares the audio itself, needs no model or download, and measures your library in the background. Also over HTTP, and as `mirli.find_similar_sounds`. See [Find similar sounds](docs/LIBRARY.md#find-similar-sounds).
 - Draw a cover on demand in WebGPU browsers with Chitra Tiny. The first use loads about 833 MB.
 - The studio's **Export** asks for WAV, MP3 or OGG, and then shows the file and its folder, with **Show file** and **Download**.
 

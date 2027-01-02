@@ -116,9 +116,10 @@ Reads one line, or a dialogue, into one finished sound in the library, and block
 | `gap_s` | number | No | Silence between lines, 0–5. Default `0.4` |
 | `name` | string | No | The sound's name in the library, up to 200 characters |
 | `delivery` | object | No | How the read is performed |
+| `word_timings` | boolean | No | Also return [when each word is said](./API-SPEECH.md#word-timings). Needs the Qwen3 Forced Aligner model |
 
 **Result:** an array of sounds, each with `models` (lines per model id) when the read spanned model families, and
-`notes`.
+`notes`. With `word_timings`, also `words` and `untimed_lines`.
 
 **Errors:** no text-to-speech model ready; the read failed.
 

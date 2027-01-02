@@ -138,6 +138,20 @@ A successful response is `200 OK` with the audio. `X-Soundbox-Model` and
 | `404` | `model_not_found`: the named model is not downloaded, or no speech model is ready |
 | `409` | `conflict`: cancelled from the app |
 
+## Create speech with timestamps
+
+`POST /elevenlabs/v1/text-to-speech/<VOICE_ID>/with-timestamps`
+
+Takes the same request as [Create speech](#create-speech) and returns JSON. It
+needs the Qwen3 Forced Aligner model; see
+[Word timings](./API-SPEECH.md#word-timings).
+
+| Field | Type | Description |
+|---|---|---|
+| `audio_base64` | string | The audio, in `output_format` |
+| `alignment` | object or null | `characters`, `character_start_times_seconds` and `character_end_times_seconds`, one entry for each character of `text`. Mirli times words, and spreads a word's time over its characters. Null when the read can't be timed |
+| `normalized_alignment` | null | Always null |
+
 ## Stream speech
 
 `POST /elevenlabs/v1/text-to-speech/<VOICE_ID>/stream`
@@ -435,7 +449,7 @@ This endpoint returns only the errors any endpoint can return.
 ## Supported fields
 
 Anything not listed on this page, such as dubbing, voice design, adding or
-deleting voices, history, timestamps and the other WebSocket endpoints, returns
+deleting voices, history, streaming with timestamps and the other WebSocket endpoints, returns
 `404`.
 
 ### Speech

@@ -316,4 +316,20 @@ export const createText = area("create", {
     /** The row of tabs on a phone, one per open panel. */
     panels: "Panels",
   },
+
+  /** The studio timeline's +: sounds from the library, and what isn't there. */
+  clips: {
+    add: "Add a clip at the playhead",
+    sounds: "Sounds",
+    search: "Search your library",
+    /** Over a list too long to show whole: "60 of 412". */
+    shown: "{shown} of {total}",
+    loading: "Loading…",
+    loadFailed: "Could not load your library",
+    none: "No sounds yet",
+    import: "Import",
+    generate: "Generate",
+    /** A line for a voice to read. */
+    voiceLine: "Voice line",
+  },
 });

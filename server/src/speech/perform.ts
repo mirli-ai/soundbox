@@ -77,7 +77,7 @@ export async function speakPlan(
     if (before && "text" in before) joined.push(silence(channels, partGapS(before.text), rate));
     const start_s = at();
     joined.push(clips.get(i)!);
-    parts.push({ text: p.text, start_s, end_s: at() });
+    parts.push({ text: p.text, start_s, end_s: at(), after_pause: Boolean(before && "pause_s" in before) });
   });
   return {
     audio: dsp.concatAudio(joined, rate),

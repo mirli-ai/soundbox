@@ -131,7 +131,7 @@ const tours: TranslationOf<typeof toursText> = {
     summary: "与角色实时语音通话。在“工具”中可以找到。",
     needs: "从“工具”中打开“通话”即可开始此导览。",
     steps: {
-      status: { title: "只需设置一次", body: "通话需要 Windows 和 NVIDIA GPU。第一次使用时，点击“Set up calls”下载模型。" },
+      status: { title: "只需设置一次", body: "通话需要 Windows 和 NVIDIA GPU。第一次使用时，点击“设置通话”下载模型。" },
       characters: { title: "选择要打给谁", body: "圣诞老人是自带的。点击卡片上的电话图标即可呼叫。请戴上耳机，以免角色的声音又被麦克风收进去。" },
       new: { title: "创建你自己的角色", body: "写下这个角色是谁，再从你的声音中选一个。" },
     },

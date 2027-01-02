@@ -146,7 +146,7 @@ import { useText } from "@/i18n/app";
 import { exportText } from "@/i18n/en/app/export";
 import { api } from "@/lib/api";
 import { toWav } from "@/lib/audio-file";
-import { laneIsFree, lanesFor, nextFreeTrack } from "@/lib/lanes";
+import { estimateDuration, lanesFor, nextFreeTrack, openLane } from "@/lib/lanes";
 import { MidiPanel } from "@/components/midi-panel";
 import type { CoverRequest } from "@/components/take-actions";
 import { takeNotes, useMidiStore } from "@/lib/midi-store";
@@ -158,6 +158,7 @@ import { clampDuration, preferredModel, useSessionStore } from "@/lib/session-st
 import type { ComposerSettings, TurnInsert } from "@/lib/session-store";
 import { usePrefillStore } from "@/lib/generate-store";
 import { voiceReferenceError } from "@/lib/voice-reference";
+import { useExportStore } from "@/lib/export-store";
 import { useTransportStore } from "@/lib/transport-store";
 import { usePlayerStore } from "@/lib/player-store";
 import type {
@@ -783,7 +784,8 @@ export function StudioEditor({
     if (resizeRef.current?.pointerId === event.pointerId) resizeRef.current = null;
   };
   const [exportOpen, setExportOpen] = useState(false);
-  const [exportJobId, setExportJobId] = useState<string | null>(null);
+  const exportJobId = useExportStore((s) => s.jobs[storyId] ?? null);
+  const setExportJobId = (jobId: string | null): void => useExportStore.getState().track(storyId, jobId);
   const exportJob = useJobStream(exportJobId);
   const exportFile = (exportJob.job?.result?.file ?? null) as SoundExport | null;
 
@@ -954,7 +956,7 @@ export function StudioEditor({
       // and what the model made of it are the same performance, and stacking
       // them is what lets you solo between the two.
       const startS = Math.round(useTransportStore.getState().at * 1000) / 1000;
-      const lane = nextFreeTrack(lines);
+      const lane = nextFreeTrack(lines, tracks.data);
       const sound = await api.uploadSound(name, wav, "midi");
       // The notes go on both clips, so either one can be reopened in the roll
       // and the take rendered again — see `ClipMidi`.
@@ -1054,7 +1056,7 @@ export function StudioEditor({
           sound_id: sound.id,
           speaker: sound.name,
           start_s: anchor.start_s,
-          track_index: nextFreeTrack(live),
+          track_index: nextFreeTrack(live, tracks.data),
           midi: midi("dry"),
         });
       }
@@ -1143,7 +1145,10 @@ export function StudioEditor({
   // Place every turn aimed at this story once it settles. Claimed in the
   // store before anything else happens, so a re-render (or a second studio
   // for the same story) cannot place it twice.
+  const arranging = segments.isLoading || tracks.isLoading;
   useEffect(() => {
+    // Which lanes are taken or muted isn't known yet.
+    if (arranging) return;
     for (const turn of musicSession.turns) {
       const insert = turn.insert;
       if (!insert || insert.placed || insert.storyId !== storyId) continue;
@@ -1175,7 +1180,7 @@ export function StudioEditor({
         ...(segments.data ?? []).map((seg) => ({
           track_index: seg.track_index,
           start_s: seg.start_s,
-          duration_s: seg.duration_s ?? 0,
+          duration_s: estimateDuration(seg),
         })),
         ...landingRef.current,
       ];
@@ -1223,14 +1228,14 @@ export function StudioEditor({
           insert.durationS !== undefined && i === 0
             ? Math.min(insert.durationS, sound.duration_s)
             : sound.duration_s;
-        // The lane you were looking at, if the take fits there; otherwise
+        // The lane you were looking at, if it is heard and the take fits; otherwise
         // a lane of its own. New audio never lands on top of old audio —
         // see `nextFreeTrack` — and two quick generations at the same
         // playhead would otherwise crossfade into each other.
-        const wanted = i === 0 ? insert.trackIndex : nextFreeTrack(occupied);
+        const rows = tracks.data ?? [];
         const lane = Math.min(
           16,
-          laneIsFree(occupied, wanted, insert.startS, length) ? wanted : nextFreeTrack(occupied),
+          i === 0 ? openLane(occupied, rows, insert.trackIndex, insert.startS, length) : nextFreeTrack(occupied, rows),
         );
         const landing = { track_index: lane, start_s: insert.startS, duration_s: length };
         occupied.push(landing);
@@ -1252,7 +1257,7 @@ export function StudioEditor({
           });
       });
     }
-  }, [musicSession.turns, storyId, createSegment, updateSegment, history, segments.data]);
+  }, [musicSession.turns, storyId, createSegment, updateSegment, history, segments.data, tracks.data, arranging]);
 
   /**
    * The clips being generated for this story, drawn on the lanes they will
@@ -2013,20 +2018,27 @@ export function StudioEditor({
       videoExport.start(mastering, what === "region" ? region : null);
       return;
     }
-    exportStory.mutate({ mastering, file }, { onSuccess: (ref) => setExportJobId(ref.job_id) });
+    exportStory.mutate({ mastering, file });
   };
 
-  const exportWords = useText(exportText).master;
+  const exportWords = useText(exportText);
   const qc = useQueryClient();
   const exportStatus = exportJob.job?.status;
+  // The server restarted since and no longer knows the job.
+  const exportLost = exportJob.error !== null && exportJob.job === null;
   useEffect(() => {
-    if (exportStatus !== "done") return;
+    if (exportLost) useExportStore.getState().track(storyId, null);
+  }, [exportLost, storyId]);
+  useEffect(() => {
+    if (exportStatus !== "done" || exportJobId === null) return;
+    if (useExportStore.getState().announced.has(exportJobId)) return;
+    useExportStore.getState().announce(exportJobId);
     const failed = exportJob.job?.result?.file_error;
-    if (typeof failed === "string") toast.error(exportWords.fileFailed, { description: failed });
-    else toast.success("Exported");
+    if (typeof failed === "string") toast.error(exportWords.master.fileFailed, { description: failed });
+    else toast.success(exportWords.dialog.exported);
     void qc.invalidateQueries({ queryKey: ["sounds"] });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per export
-  }, [exportStatus, qc]);
+  }, [exportStatus, exportJobId, qc]);
 
   if (story.isLoading) {
     return <div className="flex-1 p-4"><Skeleton className="h-full rounded-xl" /></div>;

@@ -85,4 +85,12 @@ These models make an existing recording sound like another voice.
 
 Mirli uses it to fill in the transcript of a voice clip in the **Voice Lab**.
 
+## Word timings
+
+| Model | Video memory | Licence | Tested |
+|---|---|---|---|
+| Qwen3 Forced Aligner 0.6B | None, it runs on the processor | Commercial OK | Yes |
+
+Mirli uses it when a read asks for [word timings](./API-SPEECH.md#word-timings).
+
 The catalogue has more speech models than these tables show. The **Models** page lists all of them.

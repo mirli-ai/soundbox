@@ -99,6 +99,7 @@ A model is described by a `ModelSpec` and carries a `task`:
 | `vc` | Voice conversion | RVC, Seed-VC |
 | `sep` | Source separation into stems | HTDemucs |
 | `asr` | Speech to text | Qwen3-ASR |
+| `align` | When each word of a read is said | Qwen3 Forced Aligner |
 
 ## Web app
 

@@ -20,43 +20,48 @@ describe("the words of a text", () => {
 
 describe("times on the words as written", () => {
   it("gives a number the time of all its words", () => {
-    expect(short(timeWritten("It cost $5 at 3:30.", said("It cost five dollars at three thirty")))).toEqual([
+    expect(short(timeWritten("It cost $5 at 3:30.", [said("It cost five dollars at three thirty")]))).toEqual([
       "It 0-1", "cost 1-2", "$5 2-4", "at 4-5", "3:30. 5-7",
     ]);
   });
 
   it("gives a respelled name its own time", () => {
-    expect(short(timeWritten("Ask Siobhan now.", said("Ask shiVAWN now")))).toEqual(["Ask 0-1", "Siobhan 1-2", "now. 2-3"]);
+    expect(short(timeWritten("Ask Siobhan now.", [said("Ask shiVAWN now")]))).toEqual(["Ask 0-1", "Siobhan 1-2", "now. 2-3"]);
   });
 
   it("shares the time of a run that differs by length", () => {
-    expect(short(timeWritten("a PR or two b", said("a pull request b", 2)))).toEqual([
+    expect(short(timeWritten("a PR or two b", [said("a pull request b", 2)]))).toEqual([
       "a 0-2", "PR 2-3.143", "or 3.143-4.286", "two 4.286-6", "b 6-8",
     ]);
   });
 
+  it("keeps two reworded words apart when a pause is between them", () => {
+    const words = timeWritten("at 3:30. [pause 1s] [laugh] Siobhan left", [said("at three thirty"), said("shivawn left", 1, 8)]);
+    expect(short(words)).toEqual(["at 0-1", "3:30. 1-3", "Siobhan 8-9", "left 9-10"]);
+  });
+
   it("matches kana a character at a time", () => {
     const times = [{ word: "東", start_s: 0, end_s: 1 }, { word: "ですね", start_s: 1, end_s: 4 }];
-    expect(short(timeWritten("東ですね。", times))).toEqual(["東 0-1", "で 1-2", "す 2-3", "ね。 3-4"]);
+    expect(short(timeWritten("東ですね。", [times]))).toEqual(["東 0-1", "で 1-2", "す 2-3", "ね。 3-4"]);
   });
 
   it("never goes back in time, and keeps a word nothing was said for", () => {
-    const words = timeWritten("one two three", [
+    const words = timeWritten("one two three", [[
       { word: "one", start_s: 2, end_s: 3 }, { word: "three", start_s: 1, end_s: 4 },
-    ]);
+    ]]);
     expect(short(words)).toEqual(["one 2-3", "two 3-3", "three 3-4"]);
   });
 
   it("is quick on a long text with nothing in common", () => {
     const began = performance.now();
-    const words = timeWritten("a ".repeat(6000), said("b ".repeat(5999).trim()));
+    const words = timeWritten("a ".repeat(6000), [said("b ".repeat(5999).trim())]);
     expect(words).toHaveLength(6000);
     expect(performance.now() - began).toBeLessThan(2000);
   });
 });
 
 describe("timing a read", () => {
-  const parts = [{ text: "One two.", start_s: 0.5, end_s: 2 }, { text: "[laugh] Three.", start_s: 5, end_s: 6 }];
+  const parts = [{ text: "One two.", start_s: 0.5, end_s: 2 }, { text: "[laugh] Three.", start_s: 5, end_s: 6, after_pause: true }];
 
   it("aligns each part by itself, and keeps words out of the pause", async () => {
     const asked: string[] = [];

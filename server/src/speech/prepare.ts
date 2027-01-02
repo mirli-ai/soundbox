@@ -82,8 +82,9 @@ export function spokenLanguage(text: string, ctx: Pick<SpokenContext, "language"
   if (/\p{Script=Han}/u.test(text)) return ctx.voiceLanguage && /^(?:yue|cantonese)/i.test(ctx.voiceLanguage) ? "yue" : "zh";
   const found = detectLanguage(text);
   if (found) return found;
-  if (isEnglish(text, ctx)) return "en";
-  return ctx.voiceLanguage ?? null;
+  if (ctx.voiceLanguage && !ENGLISH.test(ctx.voiceLanguage)) return ctx.voiceLanguage;
+  // "Yes." says nothing either way, and English is the likeliest.
+  return /\p{Script=Latin}|\d/u.test(text) && !likelyForeign(text) ? "en" : null;
 }
 
 /** `text` with the dictionary's rules, which keep out of stage directions, markup and links. */

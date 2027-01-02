@@ -272,6 +272,19 @@ const create: TranslationOf<typeof createText> = {
     close: "关闭“{panel}”",
     panels: "面板",
   },
+
+  clips: {
+    add: "在播放头处添加片段",
+    sounds: "音频",
+    search: "搜索作品库",
+    shown: "{shown}/{total}",
+    loading: "正在加载…",
+    loadFailed: "无法加载作品库",
+    none: "还没有音频",
+    import: "导入",
+    generate: "生成",
+    voiceLine: "语音台词",
+  },
 };
 
 export default create;

@@ -178,6 +178,7 @@ import { audibleLevels, mixStems } from "./stem-mix.js";
 import { currentStems, isStemOf, PARTIAL_SPLIT } from "./stem-set.js";
 import { StoryHub } from "./story-hub.js";
 import { McpTelemetry } from "./telemetry.js";
+import { SimilarSounds } from "./similar/index.js";
 import { UpdateChecker } from "./updateCheck.js";
 import { envVar } from "./env.js";
 import { InstrumentLibrary, instrumentManifest } from "./instruments/index.js";
@@ -524,6 +525,8 @@ export class MirliService {
 
   /** The daily "is there a newer version?" question — see updateCheck.ts. */
   readonly updates: UpdateChecker;
+  /** Sounds like a sound, and the background measuring behind it. */
+  similar: SimilarSounds;
 
   constructor(config: Config) {
     this.config = config;
@@ -555,6 +558,7 @@ export class MirliService {
     this.image = new ImageService(config);
     this.telemetry = new McpTelemetry(this.db, config);
     this.updates = new UpdateChecker(config);
+    this.similar = new SimilarSounds(this.db, (id) => this.absolutePath(id));
   }
 
   /** Start the background machinery. The Python took the event loop to bind
@@ -565,6 +569,8 @@ export class MirliService {
     // Tests count voices from an empty library; test/starterVoices.test.ts
     // covers the seed itself.
     if (!process.env.VITEST) this.seedStarters();
+    // Tests start it themselves: test/similar.test.ts.
+    if (!process.env.VITEST) this.similar.start();
     // Tests and the dev server must not phone anyone: the endpoint counts
     // requests, and a contributor's restarts are not installs.
     if (!process.env.VITEST && this.serverCapabilities.updates) this.updates.start();
@@ -588,6 +594,7 @@ export class MirliService {
     this.designTakes.clear();
     this.updates.stop();
     this.telemetry.close();
+    await this.similar.close();
     await this.models.unload();
     // Our child process, so it does not outlive us.
     await this.models.runtime.stop();
@@ -1574,8 +1581,8 @@ export class MirliService {
     return this.jobs.submit("export", request, async (handle) => {
       /** The sound is in the library by now, so a file that can't be written
        *  is reported beside it rather than failing the job. */
-      const written = async (sound: Sound | null) => {
-        if (file === null || sound === null) return {};
+      const written = async (sound: Sound) => {
+        if (file === null) return {};
         handle.progress(0.95, "Writing the file", "encoding");
         const { exportSounds } = await import("./soundExport/index.js");
         try {
@@ -1584,23 +1591,27 @@ export class MirliService {
               format: file, sample_rate: 48_000, bit_depth: 24, channels: "source",
               // As mixed: 0 only stops the resampling from clipping it.
               peak_db: 0, naming: "{name}", name_case: "keep", name: "story",
-            }),
+              // Cancelled while it was written: the file goes too.
+            }, () => handle.checkCancelled()),
           };
         } catch (exc) {
+          if (handle.cancelled) throw exc;
           return { file_error: exc instanceof Error ? exc.message : String(exc) };
         }
       };
       const sound = this.exportStory(storyId, handle);
-      if (sound === null || mastering === null) {
-        return { sounds: sound ? [sound.id] : [], story_id: storyId, ...(await written(sound)) };
-      }
+      if (sound === null) return { sounds: [], story_id: storyId };
+      /** What this export made, newest first. */
+      const made = [sound];
       try {
-        const master = await this.masterSound(sound, mastering, handle);
-        return { sounds: [master.id, sound.id], story_id: storyId, ...(await written(master)) };
+        if (mastering) made.unshift(await this.masterSound(sound, mastering, handle));
+        return { sounds: made.map((s) => s.id), story_id: storyId, ...(await written(made[0]!)) };
       } catch (exc) {
-        // A mastered export is both sounds or neither: a failed or cancelled
-        // one must not leave a mix behind that nothing reports.
-        await this.discardSound(sound.id).catch((e) => log.info(`kept the mix ${sound.id}: ${String(e)}`));
+        // All of it or none: a failed or cancelled export must not leave a
+        // sound behind that nothing reports.
+        for (const s of made) {
+          await this.discardSound(s.id).catch((e) => log.info(`kept the export ${s.id}: ${String(e)}`));
+        }
         throw exc;
       }
     });
@@ -2188,7 +2199,7 @@ export class MirliService {
         joined.push(Array.from({ length: p.audio.length }, () => new Float32Array(gap)));
       }
       const at = joined.reduce((n, a) => n + dsp.frameCount(a), 0) / rate;
-      said.push(...p.parts.map((s) => ({ text: s.text, start_s: at + s.start_s, end_s: at + s.end_s })));
+      said.push(...p.parts.map((s, k) => ({ ...s, start_s: at + s.start_s, end_s: at + s.end_s, after_pause: s.after_pause || (k === 0 && p.before_s > 0) })));
       joined.push(p.audio);
     });
     return { audio: dsp.concatAudio(joined, rate), sampleRate: rate, faults: [...faults], paused_s: paused, parts: said };
@@ -5057,10 +5068,14 @@ export class MirliService {
 
     const previous = this.config.profile;
     this.designTakes.clear();
+    const { started } = this.similar;
+    void this.similar.close();
     this.db.close();
     this.config.useProfile(id);
     this.db = openDatabase(this.config.paths.db, false);
     this.telemetry.useDatabase(this.db);
+    this.similar = new SimilarSounds(this.db, (soundId) => this.absolutePath(soundId));
+    if (started) this.similar.start();
     for (const hook of this.onSettings) await hook();
 
     // Settings are per-profile, so the ones that describe the shared model

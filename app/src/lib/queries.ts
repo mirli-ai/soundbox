@@ -18,6 +18,7 @@ import { forgetStoryDevices } from "@/hooks/use-track-devices";
 import { followPlacement } from "@/lib/reading-order";
 import { followMasterJob } from "@/lib/master-jobs";
 import { useDock } from "@/lib/dock";
+import { useExportStore } from "@/lib/export-store";
 import { reversible, undoable, useHiddenFilter, useHiddenStore, type HiddenKind } from "@/lib/undo";
 import {
   api,
@@ -1537,6 +1538,8 @@ export function useInsertTrack(storyId: string) {
 export function useExportStory(storyId: string) {
   return useMutation<JobRef, Error, { mastering: MasterSettings | null; file?: string }>({
     mutationFn: ({ mastering, file }) => api.exportStory(storyId, mastering, file),
+    // Here rather than at the call, which is forgotten when the studio closes.
+    onSuccess: (ref) => useExportStore.getState().track(storyId, ref.job_id),
     onError: fail(getText(requestsText).startExportFailed),
   });
 }
