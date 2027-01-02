@@ -1,23 +1,31 @@
 import { useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation } from "react-router-dom";
+
+const TEXT_BOX = 'input:not([type="checkbox"], [type="radio"], [type="button"]), textarea';
 
 /**
  * A search box and its filters, kept in the query string so Back, a reload and
- * a shared link all bring the search back. The values are copied to the
- * address a moment after the last change: the router is too slow to hold the
- * box's text itself, and drops letters typed quickly.
+ * a shared link all bring the search back.
+ *
+ * Text is written to the address when the visitor leaves the box, which
+ * includes clicking a result. A filter is written at once. It goes through
+ * `history`, not the router: a router navigation scrolls the page to the top,
+ * drops the `#section` and loads the page's data again. Writing at every pause
+ * would also count each half-typed word as a page view.
  *
  * `keys` has to be the same array on every render.
  */
 export function useUrlQuery<K extends string>(keys: readonly K[]) {
   type Values = Partial<Record<K, string>>;
-  const [params, setParams] = useSearchParams();
+  const location = useLocation();
   const [values, setValues] = useState<Values>({});
   // The prerendered page has the full list, so the first render has to as well.
   const [ready, setReady] = useState(false);
   // The query string as this page last read or wrote it.
   const synced = useRef<string | null>(null);
+
   useEffect(() => {
+    const params = new URLSearchParams(location.search);
     if (params.toString() === synced.current) return;
     synced.current = params.toString();
     const start: Values = {};
@@ -27,23 +35,38 @@ export function useUrlQuery<K extends string>(keys: readonly K[]) {
     }
     setValues(start);
     setReady(true);
-  }, [params, keys]);
+  }, [location, keys]);
 
   useEffect(() => {
     if (!ready) return;
-    const next = new URLSearchParams(params);
-    for (const key of keys) {
-      const value = values[key];
-      if (value) next.set(key, value);
-      else next.delete(key);
-    }
-    if (next.toString() === params.toString()) return;
-    const timer = setTimeout(() => {
-      synced.current = next.toString();
-      setParams(next, { replace: true, preventScrollReset: true });
-    }, 200);
-    return () => clearTimeout(timer);
-  }, [ready, values, params, setParams, keys]);
+    const write = () => {
+      // Back has already changed the address by the time the box loses focus.
+      if (window.location.pathname !== location.pathname) return;
+      const params = new URLSearchParams(window.location.search);
+      const before = params.toString();
+      for (const key of keys) {
+        const value = values[key];
+        if (value) params.set(key, value);
+        else params.delete(key);
+      }
+      const after = params.toString();
+      if (after === before) return;
+      synced.current = after;
+      const { pathname, hash } = window.location;
+      window.history.replaceState(window.history.state, "", `${pathname}${after && `?${after}`}${hash}`);
+    };
+    if (!document.activeElement?.matches(TEXT_BOX)) write();
+    // A tap on a link can leave the focus in the box, so links count as leaving it.
+    const onClick = (event: MouseEvent) => {
+      if (event.target instanceof Element && event.target.closest("a")) write();
+    };
+    document.addEventListener("focusout", write);
+    document.addEventListener("click", onClick, true);
+    return () => {
+      document.removeEventListener("focusout", write);
+      document.removeEventListener("click", onClick, true);
+    };
+  }, [ready, values, location, keys]);
 
   return {
     values,

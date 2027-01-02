@@ -40,7 +40,7 @@ it("does not match the category a sound is filed under", () => {
   expect(searchLibrary(index, queryWords("guns")).map((h) => h.id)).toEqual(["pistol-v1"]);
 });
 
-it("keeps a whole section only when its whole name is typed", () => {
+it("keeps a whole section when its name is typed from the start", () => {
   const left = (query: string, label: string) => withoutLabel(queryWords(query), label);
   expect(left("shot", "One-shots")).toEqual(["shot"]);
   expect(left("one-shots", "One-shots")).toEqual([]);
@@ -48,6 +48,10 @@ it("keeps a whole section only when its whole name is typed", () => {
   expect(left("texture metal", "Textures")).toEqual(["metal"]);
   expect(left("ambience rain", "Ambience")).toEqual(["rain"]);
   expect(left("ambience rain", "Textures")).toEqual(["ambience", "rain"]);
+  expect(left("amb", "Ambience")).toEqual([]);
+  expect(left("metal textur", "Textures")).toEqual(["metal"]);
+  expect(left("one sh", "One-shots")).toEqual([]);
+  expect(left("sho", "One-shots")).toEqual(["sho"]);
 });
 
 it("points each result at the sound's own file and group", () => {
