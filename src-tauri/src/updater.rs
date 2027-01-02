@@ -28,6 +28,7 @@ use std::time::Duration;
 
 use tauri::async_runtime::Mutex;
 use tauri::{AppHandle, Emitter, Manager, State};
+use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
 use crate::{backend, AppState};
@@ -36,10 +37,15 @@ use crate::{backend, AppState};
 /// slow network costs a launch at most this much before the app opens as usual.
 const CHECK_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// Left in the temp directory just before an install, so the launch the
-/// installer starts afterwards knows it is one and brings its window to the
-/// front. Started by the installer rather than by a click, that window
-/// otherwise tends to open behind whatever the person was looking at.
+/// How long a download can go without receiving anything before it fails.
+/// Each chunk starts the clock again, so a slow download is left alone.
+const STALL_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// Left in the temp directory just before an install, holding the version
+/// being installed. The launch that follows compares it with its own version to
+/// tell whether the install worked, and brings its window to the front.
+/// Started by the installer rather than by a click, that window otherwise
+/// tends to open behind whatever the person was looking at.
 const UPDATED_MARKER: &str = "mirli-updated.flag";
 
 /// How old a marker can be and still count: long enough for a slow install,
@@ -51,17 +57,44 @@ fn marker_path() -> std::path::PathBuf {
     std::env::temp_dir().join(UPDATED_MARKER)
 }
 
-/// Did an update just install and relaunch us? Consumes the marker, so only
-/// the first launch after an update answers yes.
-pub fn just_updated() -> bool {
+/// The version an install was just started for, if there was one.
+fn attempted_version() -> Option<String> {
     let path = marker_path();
-    let fresh = std::fs::metadata(&path)
-        .and_then(|m| m.modified())
-        .ok()
-        .and_then(|t| t.elapsed().ok())
-        .is_some_and(|age| age <= MARKER_MAX_AGE);
-    let _ = std::fs::remove_file(&path);
-    fresh
+    let age = std::fs::metadata(&path).ok()?.modified().ok()?.elapsed().ok()?;
+    if age > MARKER_MAX_AGE {
+        return None;
+    }
+    std::fs::read_to_string(path).ok()
+}
+
+fn install_failed(attempted: &str, running: &str) -> bool {
+    attempted.trim() != running
+}
+
+/// What to do on the first launch after an install: bring the window forward,
+/// and say so if this is still the old version. Consumes the marker.
+pub fn after_install(app: &AppHandle) {
+    let attempted = attempted_version();
+    let _ = std::fs::remove_file(marker_path());
+    let Some(attempted) = attempted else {
+        return;
+    };
+    crate::bring_to_front(app);
+    let running = app.package_info().version.to_string();
+    if !install_failed(&attempted, &running) {
+        backend::log_line("reopened after an update; bringing the window forward");
+        return;
+    }
+    backend::log_line(&format!("update: still on {running} after an install"));
+    let mut dialog = app
+        .dialog()
+        .message(format!("The update did not install. This is still Mirli {running}."))
+        .title("Mirli")
+        .kind(MessageDialogKind::Warning);
+    if let Some(window) = app.get_webview_window("main") {
+        dialog = dialog.parent(&window);
+    }
+    dialog.show(|_| {});
 }
 
 /// If there is an update, download and install it, reporting on the splash
@@ -71,6 +104,12 @@ pub fn just_updated() -> bool {
 /// Every failure is logged and swallowed: an offline machine, a GitHub hiccup
 /// or a release without `latest.json` must never stop the app from opening.
 pub fn update_at_launch(app: &AppHandle, notify: &dyn Fn(&str, &str)) {
+    // An install that fails restarts the app. Trying again on that launch
+    // would download and fail forever, and the app would never open.
+    if attempted_version().is_some() {
+        backend::log_line("update: skipped, an install was just tried");
+        return;
+    }
     if let Err(e) = tauri::async_runtime::block_on(run(app, notify)) {
         backend::log_line(&format!("update: {e}"));
         notify("waiting", "Opening Mirli…");
@@ -81,6 +120,9 @@ pub fn update_at_launch(app: &AppHandle, notify: &dyn Fn(&str, &str)) {
 async fn find_update(app: &AppHandle) -> Result<Option<Update>, String> {
     app.updater_builder()
         .timeout(CHECK_TIMEOUT)
+        // The timeout above is for the check alone. This one carries over to
+        // the download, where nothing else ends a stalled connection.
+        .configure_client(|client| client.read_timeout(STALL_TIMEOUT))
         .build()
         .map_err(|e| e.to_string())?
         .check()
@@ -160,6 +202,10 @@ pub struct AppUpdate {
     notes: String,
 }
 
+fn log_error(e: &String) {
+    backend::log_line(&format!("update: {e}"));
+}
+
 /// Only an installed copy can replace itself.
 fn can_install(app: &AppHandle) -> bool {
     crate::find_server_home(app).is_some_and(|home| home.bundled)
@@ -171,7 +217,8 @@ pub async fn check_app_update(app: AppHandle) -> Result<Option<AppUpdate>, Strin
     if !can_install(&app) {
         return Ok(None);
     }
-    Ok(find_update(&app).await?.map(|u| AppUpdate {
+    let update = find_update(&app).await.inspect_err(log_error)?;
+    Ok(update.map(|u| AppUpdate {
         version: u.version.clone(),
         notes: u.body.clone().unwrap_or_default(),
     }))
@@ -188,7 +235,10 @@ pub async fn download_app_update(
         return Err("This copy of Mirli can't update itself.".into());
     }
     let mut ready = downloaded.0.lock().await;
-    let update = find_update(&app).await?.ok_or("There is no newer version.")?;
+    let update = find_update(&app)
+        .await
+        .and_then(|found| found.ok_or_else(|| "There is no newer version.".into()))
+        .inspect_err(log_error)?;
     if ready.as_ref().is_some_and(|(have, _)| have.version == update.version) {
         return Ok(());
     }
@@ -196,7 +246,7 @@ pub async fn download_app_update(
         let _ = app.emit("app-update-progress", pct);
     })
     .await
-    .inspect_err(|e| backend::log_line(&format!("update: {e}")))?;
+    .inspect_err(log_error)?;
     *ready = Some((update, bytes));
     Ok(())
 }
@@ -210,4 +260,16 @@ pub async fn install_app_update(
     let (update, bytes) =
         downloaded.0.lock().await.take().ok_or("The update isn't downloaded yet.")?;
     install(&app, &update, bytes)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_install_failed_if_the_old_version_is_still_running() {
+        assert!(install_failed("0.12.0", "0.11.1"));
+        assert!(!install_failed("0.12.0", "0.12.0"));
+        assert!(!install_failed("0.12.0\n", "0.12.0"));
+    }
 }

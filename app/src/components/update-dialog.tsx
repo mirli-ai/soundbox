@@ -125,17 +125,19 @@ export function UpdateToast() {
   }, [version, url]);
 
   const beside = isMobile
-    ? "0px"
+    ? "var(--rail-w, 0px)"
     : state === "expanded"
       ? "var(--sidebar-width)"
       : "var(--sidebar-width-icon)";
+  const above = "var(--dock-h, 0px) + var(--tabbar-h, 0px)";
   return (
     <>
       <Toaster
         id={TOAST_ID}
         position="bottom-left"
         closeButton
-        offset={{ left: `calc(${beside} + 1.5rem)`, bottom: "calc(var(--dock-h, 0px) + 1.5rem)" }}
+        offset={{ left: `calc(${beside} + 1.5rem)`, bottom: `calc(${above} + 1.5rem)` }}
+        mobileOffset={{ left: `calc(${beside} + 1rem)`, bottom: `calc(${above} + 1rem)` }}
       />
       {version && url && <UpdateDialog open={open} onOpenChange={setOpen} latest={version} url={url} />}
     </>
@@ -156,14 +158,17 @@ function UpdateDialog({
   url: string;
 }) {
   // Null when this copy can't update itself (a source checkout) or GitHub has
-  // not caught up with the version the daily check named.
+  // not caught up with the version the daily check named. Asked even when the
+  // browser says it is offline, so that it fails and says so instead of waiting.
   const update = useQuery({
     queryKey: ["app-update"],
     queryFn: checkAppUpdate,
     enabled: open,
     retry: false,
     staleTime: 0,
+    networkMode: "always",
   });
+  const checking = update.isFetching && !update.data;
   const { data: jobs } = useJobs();
   const active = jobs?.filter((j) => j.status === "queued" || j.status === "running").length ?? 0;
   const [step, setStep] = useState<Step>({ at: "idle" });
@@ -210,7 +215,7 @@ function UpdateDialog({
           <DialogDescription className="sr-only">What&apos;s new in this version</DialogDescription>
         </DialogHeader>
 
-        {update.isLoading ? (
+        {checking ? (
           <div className="space-y-2">
             <Skeleton className="h-4 w-24" />
             <Skeleton className="h-4 w-full" />
@@ -233,6 +238,11 @@ function UpdateDialog({
           )
         )}
 
+        {!checking && !update.data && (
+          <p className={update.isError ? "text-danger text-sm" : "text-sm"} role="alert">
+            {update.isError ? "Update check failed." : "Not available to install here yet."}
+          </p>
+        )}
         {busy && (
           <div className="space-y-1.5" role="status">
             <p className="text-sm">
@@ -253,15 +263,17 @@ function UpdateDialog({
         )}
 
         <DialogFooter>
-          <Button variant={update.data || update.isLoading ? "outline" : "default"} asChild>
+          <Button variant="outline" asChild>
             <a href={url} target="_blank" rel="noreferrer noopener">
               Release page
             </a>
           </Button>
-          {(update.data || update.isLoading) && (
+          {update.data || checking ? (
             <Button disabled={busy || !update.data} onClick={() => void start()}>
               Download and restart
             </Button>
+          ) : (
+            <Button onClick={() => void update.refetch()}>Try again</Button>
           )}
         </DialogFooter>
       </DialogContent>

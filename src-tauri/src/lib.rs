@@ -416,12 +416,9 @@ pub fn run() {
 
                 // The installer started this launch, not a click, so the window
                 // would otherwise come up behind whatever the person has open
-                // and the update looks like the app closed for good.
-                if updater::just_updated() {
-                    backend::log_line("reopened after an update; bringing the window forward");
-                    bring_to_front(&handle);
-                }
-
+                // and the update looks like the app closed for good. Also says
+                // so if the install failed.
+                updater::after_install(&handle);
             });
 
             let _ = window;
