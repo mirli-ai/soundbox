@@ -32,6 +32,7 @@ export const SETTINGS_GROUPS: SettingsGroupMeta[] = [
   { id: "performance" },
   { id: "models" },
   { id: "helpers" },
+  { id: "home" },
   { id: "setup" },
   { id: "storage" },
   { id: "interface" },
@@ -162,6 +163,22 @@ export const SETTINGS: SettingMeta[] = [
     group: "interface",
     keywords: ["ambient", "visualizer", "audio", "reactive", "music", "mouse", "pointer", "cursor"],
   },
+  // Home Assistant
+  {
+    id: "wyoming",
+    group: "home",
+    keywords: ["home assistant", "wyoming", "voice assistant", "assist", "tts", "stt", "smart home", "hass"],
+  },
+  {
+    id: "wyoming-lan",
+    group: "home",
+    keywords: ["home assistant", "wyoming", "network", "lan", "remote", "security", "password"],
+  },
+  {
+    id: "wyoming-port",
+    group: "home",
+    keywords: ["home assistant", "wyoming", "10200", "address"],
+  },
   // Updates & telemetry
   {
     id: "update-check",
@@ -209,6 +226,9 @@ const NEEDS: Record<string, CapabilityKey> = {
   "update-check": "updates",
   // The server sends traces to a URL you give it: the same trust as an endpoint.
   "otel-endpoint": "custom_endpoints",
+  wyoming: "wyoming",
+  "wyoming-lan": "wyoming",
+  "wyoming-port": "wyoming",
   "clear-hf-token": "downloads",
   "rerun-setup": "setup_wizard",
 };

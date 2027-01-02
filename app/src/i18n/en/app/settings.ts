@@ -21,6 +21,10 @@ export const settingsText = area("settings", {
       title: "Prompt assistant & artwork",
       description: "Optional helper models. Both are off by default.",
     },
+    home: {
+      title: "Home Assistant",
+      description: "Speech for Home Assistant and other Wyoming clients. Off by default.",
+    },
     setup: {
       title: "Setup",
       description: "Where sounds are made: with models on this computer, or only with models that run elsewhere.",
@@ -147,6 +151,18 @@ export const settingsText = area("settings", {
       label: "Reactive background",
       description: "The pointer pushes the background and whatever is playing moves it. Off, it just drifts on its own.",
     },
+    wyoming: {
+      label: "Wyoming server",
+      description: "Text to speech and speech to text. No password: anything that can reach the port can use it.",
+    },
+    "wyoming-lan": {
+      label: "Allow other devices",
+      description: "Any device on your network, without a password. Off: this computer only.",
+    },
+    "wyoming-port": {
+      label: "Port",
+      description: "1024 to 65535.",
+    },
     "update-check": {
       label: "Check for updates",
       description: "Ask once a day whether a newer version is out.",
@@ -211,6 +227,11 @@ export const settingsText = area("settings", {
     detected: "<name>{name}</name> is already running at <url>{url}</url>.",
     /** Button: switch to the server that was found running. */
     useIt: "Use it",
+  },
+
+  /** The "Home Assistant" panel. */
+  home: {
+    address: "Address",
   },
 
   sound: {

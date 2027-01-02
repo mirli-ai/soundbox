@@ -48,6 +48,8 @@ export interface Capabilities {
   skills_install: boolean;
   logs: boolean;
   setup_wizard: boolean;
+  /** Open a Wyoming port. Absent from a server older than this flag. */
+  wyoming?: boolean;
   /** Which path is in force: models on this computer ("full"), or only
    *  models that run elsewhere ("simple"). See Settings → Setup. */
   setup: SetupMode;
@@ -73,6 +75,7 @@ export const DESKTOP_CAPABILITIES: Capabilities = {
   skills_install: true,
   logs: true,
   setup_wizard: true,
+  wyoming: true,
   setup: "full",
   setup_locked: false,
 };
@@ -1644,6 +1647,21 @@ export interface Settings {
   /** Absent from an older server, which only had the full setup. */
   setup?: SetupMode;
   setup_include_local?: boolean;
+  /** The Wyoming server, for Home Assistant. Absent from a server older than
+   *  these fields. */
+  wyoming_enabled?: boolean;
+  wyoming_port?: number;
+  /** Answer other devices on the network, not just this computer. */
+  wyoming_lan?: boolean;
+}
+
+/** Whether the Wyoming server is running, and where. */
+export interface WyomingStatus {
+  enabled: boolean;
+  listening: boolean;
+  /** `host:port` values to type into Home Assistant. */
+  addresses: string[];
+  error: string | null;
 }
 
 /** What the daily update check knows. See Settings → Updates. */
@@ -1709,6 +1727,9 @@ export interface SettingsPatch {
   auto_update?: boolean;
   setup?: SetupMode;
   setup_include_local?: boolean;
+  wyoming_enabled?: boolean;
+  wyoming_port?: number;
+  wyoming_lan?: boolean;
 }
 
 /**
@@ -2238,6 +2259,7 @@ export interface MirliApi {
   /** What this server lets its user do. See `Capabilities`. */
   getCapabilities(): Promise<Capabilities>;
   updateSettings(patch: SettingsPatch): Promise<Settings>;
+  getWyomingStatus(): Promise<WyomingStatus>;
   getUpdateStatus(): Promise<UpdateStatus>;
   /** Ask now, whatever the once-a-day throttle says. A no-op when the check is off. */
   checkForUpdate(): Promise<UpdateStatus>;
@@ -3047,6 +3069,8 @@ export const httpApi: MirliApi = {
       method: "PATCH",
       body: JSON.stringify(patch),
     }),
+
+  getWyomingStatus: () => request<WyomingStatus>("/api/wyoming"),
 
   getUpdateStatus: () => request<UpdateStatus>("/api/update"),
 
