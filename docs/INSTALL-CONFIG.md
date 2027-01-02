@@ -44,12 +44,13 @@ $env:MIRLI_DATA_DIR = "C:\mirli"
 npx mirli
 ```
 
-## Loudness and MP3
+## Loudness and file formats
 
 | Feature | Behaviour |
 |---|---|
 | Loudness normalisation | Built in (an EBU R 128 meter in the server). On by default at -16 LUFS. Set the target or turn it off under **Settings > Sound & files > Normalise loudness**. If metering fails on an unusual input, the server falls back to peak normalisation and logs it. |
 | MP3 export | Needs `ffmpeg` on `PATH`. Without it, `/files/<ID>.wav?format=mp3` answers with the WAV and an `X-Soundbox-Format-Fallback: wav` header, and the app says the MP3 was not made. |
+| OGG and Opus export | Needs an `ffmpeg` with `libvorbis` and `libopus` on `PATH`. Without it the request is refused with a message that says so. |
 
 Every environment variable is listed in
 [Environment variables](./INSTALL-ENV.md).

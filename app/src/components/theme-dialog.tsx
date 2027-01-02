@@ -3,7 +3,7 @@
  * behind the panels. Both apply as you pick them, so the dialog is a live
  * preview with no Save button.
  *
- * The mode is next-themes' (`light` / `dark`); the background and whether it
+ * The mode is next-themes' (`system` / `light` / `dark`); the background and whether it
  * reacts are per-browser `ui-prefs`, the same ones Settings → Interface edits.
  * The swatches draw from each style's own theme colours
  * (`--ambient-<style>-1..3` in index.css), so they change with the mode.
@@ -83,8 +83,7 @@ function Tile({
 }
 
 export function ThemeDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const { resolvedTheme, setTheme } = useTheme();
-  const mode = resolvedTheme === "light" ? "light" : "dark";
+  const { theme: mode, themes, setTheme } = useTheme();
   const background = useUiPrefs((s) => s.background);
   const reactive = useUiPrefs((s) => s.backgroundReactive);
   const set = useUiPrefs((s) => s.set);
@@ -99,7 +98,15 @@ export function ThemeDialog({ open, onOpenChange }: { open: boolean; onOpenChang
 
         <section className="grid gap-2">
           <h3 className="text-muted-foreground text-xs font-medium tracking-wide uppercase">Mode</h3>
-          <div role="radiogroup" aria-label="Mode" className="grid grid-cols-2 gap-2">
+          <div role="radiogroup" aria-label="Mode" className="grid auto-cols-fr grid-flow-col gap-2">
+            {themes.includes("system") && (
+              <Tile selected={mode === "system"} onSelect={() => setTheme("system")} label="System">
+                <span className="bg-background flex h-14 items-center justify-center gap-1 rounded-md border">
+                  <SunIcon className="size-4" />
+                  <MoonIcon className="size-4" />
+                </span>
+              </Tile>
+            )}
             {(["light", "dark"] as const).map((m) => (
               <Tile key={m} selected={mode === m} onSelect={() => setTheme(m)} label={m === "light" ? "Light" : "Dark"}>
                 <span

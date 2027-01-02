@@ -33,6 +33,7 @@ import type {
   UpdateStatus,
   Job,
   JobRef,
+  MasterSettings,
   ImageModelEntry,
   ImageStatus,
   LlmModelEntry,
@@ -56,6 +57,8 @@ import type {
   TrainerStatus,
   TrainingFolderResult,
   Voice,
+  VoiceDesignTake,
+  VoiceAttributes,
   SettingsPatch,
   SkillInstallRequest,
   SkillInstallResult,
@@ -102,6 +105,9 @@ import {
   demoTracks,
   demoVoices,
 } from "./mock-demo";
+import { mockZip } from "./mock-zip";
+import { currentStems, separatorIds, stemGains, stemLabel } from "./stems";
+import { PARTIAL_SPLIT } from "../../../server/src/stem-set";
 import { followPlacement } from "./reading-order";
 
 /**
@@ -395,6 +401,9 @@ const EDIT_LABELS: Record<SoundEditRequest["op"], string> = {
   lowpass: "low-pass",
   pitch: "pitch shift",
   stretch: "time-stretch",
+  declip: "de-clipped",
+  declick: "de-clicked",
+  repair: "repaired",
 };
 
 /* ----------------------------------------------------------------- state */
@@ -694,6 +703,80 @@ const models: Model[] = [
     ],
   },
   {
+    id: "audiocpp-voxcpm2",
+    family: "voxcpm2",
+    name: "VoxCPM2 (audio.cpp)",
+    vendor: "OpenBMB",
+    description: "Clones from a clip, and designs a voice from a written description.",
+    license: {
+      name: "Apache-2.0",
+      commercial: "yes",
+      url: "https://huggingface.co/openbmb/VoxCPM2",
+      note: null,
+    },
+    hf_repo: "audio-cpp/audio.cpp-gguf",
+    gated: false,
+    task: "tts",
+    voice_ids: [],
+    voice_design: {
+      sample_text:
+        "It rained all morning, so we stayed in and told stories. Do you remember the one about the lighthouse? There was a lamp, a boat, and a very patient dog.",
+    },
+    category: "voice",
+    max_duration_s: 0,
+    sample_rate: 24000,
+    channels: 1,
+    supports: {
+      negative_prompt: false, seed: true, steps: true, cfg: true, lyrics: false,
+      text: true, voice_reference: true, extend: false, cover: false, repaint: false,
+    },
+    defaults: { duration_s: 0 },
+    vram_estimate_mb: 5000,
+    extras: ["audio-cpp"],
+    status: "installed",
+    installed_deps: true,
+    auto_installable: false,
+    error: null,
+    params: [],
+  },
+  {
+    id: "audiocpp-qwen3-tts-1-7b-voicedesign",
+    family: "qwen3_tts",
+    name: "Qwen3 TTS 1.7B VoiceDesign (audio.cpp)",
+    vendor: "Alibaba",
+    description: "Designs a voice from a written description. Cannot read from a clip.",
+    license: {
+      name: "Apache-2.0",
+      commercial: "yes",
+      url: "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      note: null,
+    },
+    hf_repo: "audio-cpp/audio.cpp-gguf",
+    gated: false,
+    task: "tts",
+    voice_ids: [],
+    voice_design: {
+      sample_text:
+        "It rained all morning, so we stayed in and told stories. Do you remember the one about the lighthouse? There was a lamp, a boat, and a very patient dog.",
+    },
+    category: "voice",
+    max_duration_s: 0,
+    sample_rate: 24000,
+    channels: 1,
+    supports: {
+      negative_prompt: false, seed: true, steps: true, cfg: true, lyrics: false,
+      text: true, voice_reference: false, extend: false, cover: false, repaint: false,
+    },
+    defaults: { duration_s: 0 },
+    vram_estimate_mb: 5000,
+    extras: ["audio-cpp"],
+    status: "installed",
+    installed_deps: true,
+    auto_installable: false,
+    error: null,
+    params: [],
+  },
+  {
     id: "audiocpp-qwen3-asr-0-6b",
     family: "qwen3_asr",
     name: "Qwen3-ASR 0.6B transcription (audio.cpp)",
@@ -853,6 +936,10 @@ export interface SeedSound {
   lyrics?: string;
   voice_id?: string;
   project_id?: string | null;
+  /** The seed this was split or edited from. */
+  parent_id?: string;
+  /** The split that wrote this seed stem. */
+  split_id?: string;
   /** The quality check's report, for a seed that should show the failed badge. */
   qa?: SoundQa;
 }
@@ -922,6 +1009,19 @@ const plainSeedSounds: SeedSound[] = [
     favorite: false,
     source: "mcp",
     client: "cursor 1.4.2",
+    // Passable but clicky: the row offers Repair without a failure label.
+    qa: {
+      verdict: "warn",
+      reasons: ["12 clicks"],
+      lufs: -16,
+      true_peak_db: -1.2,
+      overs: 0,
+      flat_tops: 0,
+      silence: 0.05,
+      dc_offset: 0,
+      clicks: 12,
+      version: 1,
+    },
   },
   {
     name: "Distant explosion",
@@ -968,6 +1068,33 @@ const plainSeedSounds: SeedSound[] = [
     lyrics:
       "[verse]\nPaper lanterns on the water\nCarry what we could not say\nEvery light a little letter\nDrifting slowly out of frame\n\n[chorus]\nLet them go, let them glow\nLet the river take them home\nWhat we were, what we know\nFloating out where the dark is slow\n\n[verse]\nMorning finds the banks are empty\nJust the reeds and one grey bird\nBut I can hear it, low and steady\nEvery word I never heard",
   },
+  // A track that is already split, so its page opens on the stem mixer.
+  {
+    id: "snd-split",
+    name: "Harbour Lights",
+    prompt: "slow synth pop, warm bass, brushed drums, airy female vocal, 88 BPM",
+    tags: ["synth pop"],
+    model: "audiocpp-ace-step",
+    duration_s: 12,
+    shape: "tonal",
+    favorite: false,
+    hours_ago: 2,
+  },
+  ...(["vocals", "drums", "bass", "other"] as const).map(
+    (stem): SeedSound => ({
+      id: `snd-split-${stem}`,
+      name: `Harbour Lights (${stem})`,
+      prompt: "slow synth pop, warm bass, brushed drums, airy female vocal, 88 BPM",
+      tags: ["synth pop"],
+      model: "audiocpp-htdemucs",
+      duration_s: 12,
+      shape: stem === "drums" ? "burst" : "tonal",
+      favorite: false,
+      hours_ago: 1.9,
+      parent_id: "snd-split",
+      split_id: "split-seed",
+    }),
+  ),
 ];
 
 const seedSounds: SeedSound[] = DEMO ? demoSounds : plainSeedSounds;
@@ -1034,6 +1161,9 @@ export function addToMockTrash(
  * a cold start — one builtin (PocketTTS ships real voice names) and one clone,
  * which are the two kinds the studio has to render differently.
  */
+/** Takes of described voices nobody has saved. */
+const designTakes = new Map<string, VoiceDesignTake>();
+
 const voices: Voice[] = [
   {
     id: "voice-mock-narrator",
@@ -1044,6 +1174,8 @@ const voices: Voice[] = [
     voice_id: "peter_yearsley",
     model_id: "audiocpp-pocket-tts",
     notes: "Measured, documentary read.",
+    tags: ["Measured"],
+    attributes: { gender: null, age: null, accent: null, language: "en", use_case: "narration" },
   },
   {
     id: "voice-mock-ada",
@@ -1061,8 +1193,12 @@ const voices: Voice[] = [
     // picker, which is exactly what happens to the builtin above.
     model_id: "audiocpp-chatterbox",
     notes: "Cloned from a studio read.",
+    tags: ["Warm", "Studio"],
+    attributes: { gender: "female", age: "young_adult", accent: "British", language: "en", use_case: "characters" },
   },
 ];
+
+const NO_ATTRIBUTES: VoiceAttributes = { gender: null, age: null, accent: null, language: null, use_case: null };
 
 /** A voice as the server returns it: with its library count, which the
  *  server computes rather than stores. */
@@ -1134,6 +1270,8 @@ const sounds: MockSound[] = seedSounds.map((s, i) => {
     source: s.source ?? "app",
     client: s.client ?? null,
     voice_id: s.voice_id ?? null,
+    parent_id: s.parent_id ?? null,
+    split_id: s.split_id ?? null,
     qa: s.qa ?? null,
     _shape: s.shape,
     _seed: seed,
@@ -1236,6 +1374,7 @@ function mockListing(path: string): DirectoryListing {
 let settings: Settings = {
   data_dir: "C:\\Users\\you\\.soundbox",
   hf_token_set: false,
+  hf_endpoint: "",
   output_format: "wav",
   normalize_lufs: -16,
   trim_silence: true,
@@ -1863,6 +2002,51 @@ function startMockJob(
 }
 
 
+/** A master's shape without its DSP: a tilt per character and a peak-safe
+ *  gain, with readings taken from plain RMS. */
+async function mockMaster(id: string, settings: MasterSettings): Promise<MockSound> {
+  await ensureAudio();
+  const source = sounds.find((s) => s.id === id);
+  if (!source) throw new Error(`Unknown sound ${id}`);
+  const { samples, sampleRate } = await decodeMono(source.file);
+  const level = (s: Float32Array) => {
+    let sum = 0;
+    for (const v of s) sum += v * v;
+    return 10 * Math.log10(sum / Math.max(1, s.length) + 1e-12);
+  };
+  const lows = onePoleLowpass(samples, sampleRate, 1200);
+  const tilt = { warm: -0.5, balanced: 0.1, bright: 0.8 }[settings.character];
+  const toned = samples.map((v, i) => v + tilt * (v - lows[i]));
+  const target = { low: -16, medium: -14, high: -11 }[settings.loudness];
+  const gain = 10 ** ((target - level(toned)) / 20);
+  const ceiling = 10 ** (-1.2 / 20);
+  const out = toned.map((v) => ceiling * Math.tanh((v * gain) / ceiling));
+  let peak = 0;
+  for (const v of out) peak = Math.max(peak, Math.abs(v));
+  const round1 = (v: number) => Math.round(v * 10) / 10;
+  return {
+    ...source,
+    id: nextId("snd"),
+    created_at: new Date().toISOString(),
+    channels: 1,
+    sample_rate: sampleRate,
+    file: URL.createObjectURL(encodeMonoWav(out, sampleRate)),
+    peaks: computePeaksFromSamples(out),
+    favorite: false,
+    name: `${source.name} (${settings.character} master)`,
+    size_bytes: out.length * 2 + 44,
+    parent_id: source.id,
+    mastering: {
+      ...settings,
+      target_lufs: target,
+      lufs: round1(level(out)),
+      true_peak_db: round1(20 * Math.log10(peak + 1e-12)),
+      loudness_range: samples.length / sampleRate < 3 ? null : 4.2,
+      source_lufs: round1(level(samples)),
+    },
+  };
+}
+
 /* ------------------------------------------------------ trained voices */
 
 /**
@@ -2121,6 +2305,7 @@ async function runGenerateJob(job: Job, req: GenerateRequest) {
       tags: req.tags ?? [],
       name: `${req.prompt.split(",")[0].slice(0, 34)}${variations > 1 ? ` ${v + 1}` : ""}`,
       size_bytes: Math.round(req.duration_s * 44100 * 2),
+      loop_points: req.loop ? { start_s: 0, end_s: req.duration_s } : null,
       session_id: req.session_id ?? null,
       // Never set at generation time — inherited from the session instead,
       // same as the server. Explicit filing happens afterwards, from the
@@ -2353,12 +2538,17 @@ async function runSeparateJob(
     emit(job);
   }
 
+  const dropped = selection?.rest !== "merge" && names.length < STEM_NAMES.length;
+  const splitId = nextId("split") + (dropped ? PARTIAL_SPLIT : "");
   const created: string[] = [];
   for (const [i, stemName] of names.entries()) {
     const seed = source._seed + i * 17;
     const peaks = synthPeaks(seed, source._shape);
     const id = nextId("snd");
-    const file = await renderBlobUrl(Math.min(source.duration_s, 6), peaks, source._shape, seed);
+    // The source's whole length, as a real stem has: they play as one track.
+    const file = await renderBlobUrl(
+      source.duration_s, peaks, source._shape, seed, source.duration_s > 15 ? 8000 : 44100,
+    );
     const stem: MockSound = {
       ...source,
       id,
@@ -2370,6 +2560,7 @@ async function runSeparateJob(
       tags: source.tags,
       name: `${source.name} (${stemName})`,
       parent_id: source.id,
+      split_id: splitId,
       _shape: source._shape,
       _seed: seed,
     };
@@ -2947,6 +3138,9 @@ export const mockApi: MirliApi = {
   async generate(req): Promise<JobRef> {
     await wait(80);
     if (!req.prompt.trim()) throw new Error("Prompt must not be empty.");
+    if (req.loop && req.duration_s < 2) {
+      throw new Error(`A loop needs at least 2s; ${req.duration_s}s is a one-shot.`);
+    }
     // Same contract as the server: a stale or missing session id starts a
     // fresh session titled from the prompt, and the resolved id rides on the
     // job's request so the composer learns which session it is in.
@@ -3154,6 +3348,14 @@ export const mockApi: MirliApi = {
     await wait(80);
   },
 
+  async masterSound(id, settings): Promise<JobRef> {
+    const master = await mockMaster(id, settings);
+    return startMockJob("master", () => {
+      sounds.unshift(master);
+      return { sounds: [master.id] };
+    }, { sound_id: id, ...settings });
+  },
+
   async editSound(id, req: SoundEditRequest) {
     await ensureAudio();
     const source = sounds.find((s) => s.id === id);
@@ -3194,6 +3396,12 @@ export const mockApi: MirliApi = {
         if (req.rate === undefined) throw new Error("Time-stretch needs a rate value.");
         out = resample(samples, req.rate);
         break;
+      case "declip":
+      case "declick":
+      case "repair":
+        // The mock's audio is synthesised clean, so only the level moves.
+        out = peakNormalizeSamples(samples, -1);
+        break;
       default:
         throw new Error(`Unknown edit op ${String(req.op)}`);
     }
@@ -3214,9 +3422,61 @@ export const mockApi: MirliApi = {
       name: `${source.name} (${EDIT_LABELS[req.op]})`,
       size_bytes: out.length * 2 + 44,
       parent_id: source.id,
+      qa:
+        source.qa && (req.op === "declip" || req.op === "declick" || req.op === "repair")
+          ? { ...source.qa, verdict: "pass", reasons: [], true_peak_db: -1, overs: 0, flat_tops: 0, clicks: 0, retried: undefined }
+          : null,
     };
     sounds.unshift(edited);
     return { ...edited };
+  },
+
+  async saveStemMix(soundId, stems): Promise<Sound> {
+    await ensureAudio();
+    const source = sounds.find((s) => s.id === soundId);
+    if (!source) throw new Error(`Unknown sound ${soundId}`);
+    const gains = stemGains(stems);
+    let out = new Float32Array(0);
+    let rate = source.sample_rate;
+    for (const [id, gain] of gains) {
+      const stem = sounds.find((s) => s.id === id);
+      if (!stem || gain === 0) continue;
+      const { samples, sampleRate } = await decodeMono(stem.file);
+      if (samples.length > out.length) {
+        const longer = new Float32Array(samples.length);
+        longer.set(out);
+        out = longer;
+      }
+      rate = sampleRate;
+      for (let i = 0; i < samples.length; i++) out[i] += samples[i] * gain;
+    }
+    if (!out.length) throw new Error("Every stem is muted.");
+    const peak = out.reduce((max, v) => Math.max(max, Math.abs(v)), 0);
+    if (peak > 1) out = out.map((v) => (v * 0.9885) / peak);
+    const mix: MockSound = {
+      ...source,
+      id: nextId("snd"),
+      created_at: new Date().toISOString(),
+      model: "mix",
+      duration_s: out.length / rate,
+      sample_rate: rate,
+      channels: 1,
+      file: URL.createObjectURL(encodeMonoWav(out, rate)),
+      peaks: computePeaksFromSamples(out),
+      favorite: false,
+      tags: [],
+      name: `${source.name} (mix)`,
+      size_bytes: out.length * 2 + 44,
+      parent_id: source.id,
+    };
+    sounds.unshift(mix);
+    return { ...mix };
+  },
+
+  async downloadStems(_soundId, stemIds): Promise<Blob> {
+    await ensureAudio();
+    const stems = stemIds.flatMap((id) => sounds.find((s) => s.id === id) ?? []);
+    return mockZip(stems.map((s) => ({ name: `${stemLabel(s)}.wav`, url: s.file })));
   },
 
   /* ------------------------------------------------------------- history */
@@ -3626,17 +3886,22 @@ export const mockApi: MirliApi = {
     return [{ ...segment }, { ...tail }];
   },
 
-  async storyFromSound(soundId, separate = false, stems = null): Promise<JobRef> {
+  async storyFromSound(soundId, separate = false, stems = null, levels = null): Promise<JobRef> {
     await wait(80);
     const source = sounds.find((s) => s.id === soundId);
     if (!source) throw new Error(`Unknown sound ${soundId}`);
     // As the server does: a derived sound opens whole, and a sound that was
     // already split reuses its stems instead of being separated again.
     const split = separate && source.parent_id == null;
-    const existing = (): MockSound[] =>
-      sounds.filter((s) => s.parent_id === source.id && /\((vocals|drums|bass|other|rest)\)$/.test(s.name));
+    const existing = (): MockSound[] => {
+      const separators = separatorIds(models);
+      return currentStems(sounds.filter((s) => s.parent_id === source.id && separators.has(s.model) && !s.mastering)).sort(
+        (a, b) => a.name.localeCompare(b.name),
+      );
+    };
     const layOut = (): { sounds: string[]; story_id: string } => {
-      const lanes = split && existing().length ? [...existing()].reverse() : [source];
+      const mixed = (levels ?? []).flatMap((l) => sounds.find((s) => s.id === l.sound_id) ?? []);
+      const lanes = mixed.length ? mixed : split && existing().length ? existing() : [source];
       const now = new Date().toISOString();
       const story: Story = {
         id: nextId("story"), title: source.name, created_at: now, updated_at: now,
@@ -3655,6 +3920,9 @@ export const mockApi: MirliApi = {
           muted: false, gain_db: 0,
           created_at: now, updated_at: now,
         });
+      });
+      levels?.forEach(({ gain_db, muted, soloed }, lane) => {
+        tracks.push({ story_id: story.id, track_index: lane, name: null, gain_db, muted, soloed, devices: [] });
       });
       return { sounds: lanes.map((l) => l.id), story_id: story.id };
     };
@@ -3729,12 +3997,35 @@ export const mockApi: MirliApi = {
     return { removed_clips: doomed.length };
   },
 
-  async exportStory(storyId): Promise<JobRef> {
+  async exportStory(storyId, mastering = null): Promise<JobRef> {
     await wait(80);
-    return startMockJob("export", () => {
-      const first = segments.find((s) => s.story_id === storyId && s.sound_id);
-      return { sounds: first?.sound_id ? [first.sound_id] : [] };
+    const first = segments.find((s) => s.story_id === storyId && s.sound_id)?.sound_id;
+    if (first && mastering) {
+      const master = await mockMaster(first, mastering);
+      return startMockJob("export", () => {
+        sounds.unshift(master);
+        return { sounds: [master.id, first] };
+      });
+    }
+    return startMockJob("export", () => ({ sounds: first ? [first] : [] }));
+  },
+
+  // One cue per line. The server also splits, trims and wraps them.
+  async storyCaptions(storyId, { format, speakers }): Promise<string> {
+    await wait(80);
+    const heard = segments
+      .filter((s) => s.story_id === storyId && s.sound_id && !s.muted && s.text.trim())
+      .sort((a, b) => a.start_s - b.start_s);
+    const stamp = (s: number): string => {
+      const at = new Date(Math.round(s * 1000)).toISOString().slice(11, 23);
+      return format === "srt" ? at.replace(".", ",") : at;
+    };
+    const cues = heard.map((s, i) => {
+      const text = speakers && s.speaker ? `${s.speaker}: ${s.text}` : s.text;
+      const time = `${stamp(s.start_s)} --> ${stamp(s.start_s + (s.duration_s ?? 1))}`;
+      return `${format === "srt" ? `${i + 1}\n` : ""}${time}\n${text}\n`;
     });
+    return `${format === "vtt" ? "WEBVTT\n\n" : ""}${cues.join("\n")}`;
   },
 
   async listProjects(): Promise<Project[]> {
@@ -3790,6 +4081,11 @@ export const mockApi: MirliApi = {
       voice_id: req.voice_id ?? null,
       model_id: req.model_id ?? null,
       notes: req.notes ?? null,
+      tags: [],
+      attributes: {
+        ...NO_ATTRIBUTES,
+        ...models.find((m) => m.id === req.model_id)?.voice_attributes?.[req.voice_id ?? ""],
+      },
     };
     if (voice.kind === "clone" && voice.reference_file) {
       voice.samples = [{ id: nextId("sample"), file: voice.reference_file,
@@ -3798,6 +4094,52 @@ export const mockApi: MirliApi = {
     }
     voices.unshift(voice);
     return { ...voice };
+  },
+
+  async designVoice(req): Promise<JobRef> {
+    await wait(80);
+    const design = models.find((m) => m.id === req.model)?.voice_design;
+    const made: VoiceDesignTake[] = [];
+    for (let i = 0; i < (req.count ?? 3); i++) {
+      const seed = Math.floor(Math.random() * 1e6);
+      const duration = 7 + Math.random() * 2;
+      const id = nextId("take");
+      const file = await renderBlobUrl(duration, synthPeaks(seed, "tonal"), "tonal", seed);
+      made.push({ id, file, model: req.model, description: req.description,
+        text: req.text || design?.sample_text || "", seed, duration_s: duration });
+    }
+    return startMockJob("design", () => {
+      for (const t of made) designTakes.set(t.id, t);
+      return { sounds: [], takes: made };
+    }, req);
+  },
+
+  async saveDesignTake(takeId, name, modelId): Promise<Voice> {
+    await wait(80);
+    const take = designTakes.get(takeId);
+    if (!take) throw new ApiError("Take not found", 404);
+    designTakes.delete(takeId);
+    const created = new Date().toISOString();
+    const voice: Voice = {
+      id: nextId("voice"),
+      name,
+      kind: "clone",
+      created_at: created,
+      reference_file: take.file,
+      voice_id: null,
+      model_id: modelId ?? take.model,
+      notes: take.description,
+      tags: [],
+      attributes: { ...NO_ATTRIBUTES },
+      samples: [{ id: nextId("sample"), file: take.file, duration_s: take.duration_s,
+        created_at: created, reference_text: take.text }],
+    };
+    voices.unshift(voice);
+    return withVoiceCounts(voice);
+  },
+
+  async deleteDesignTake(takeId): Promise<void> {
+    designTakes.delete(takeId);
   },
 
   async uploadSound(name): Promise<Sound> {
@@ -3920,6 +4262,8 @@ export const mockApi: MirliApi = {
         voice_id: voice.voice_id ?? null,
         model_id: voice.model_id ?? null,
         notes: voice.notes ?? null,
+        tags: voice.tags ?? [],
+        attributes: voice.attributes,
       },
       samples: [],
     };
@@ -3943,6 +4287,8 @@ export const mockApi: MirliApi = {
       voice_id: f.voice.voice_id ?? null,
       model_id: f.voice.model_id ?? null,
       notes: f.voice.notes ?? null,
+      tags: f.voice.tags ?? [],
+      attributes: f.voice.attributes ?? { ...NO_ATTRIBUTES },
       samples: [],
     };
     voices.unshift(voice);
@@ -3955,6 +4301,8 @@ export const mockApi: MirliApi = {
     if (!voice) throw new Error(`Unknown voice ${id}`);
     if (patch.name !== undefined) voice.name = patch.name;
     if (patch.notes !== undefined) voice.notes = patch.notes ?? null;
+    if (patch.tags) voice.tags = [...patch.tags];
+    if (patch.attributes) voice.attributes = { ...NO_ATTRIBUTES, ...voice.attributes, ...patch.attributes };
     if (patch.model_id !== undefined && voice.kind === "clone") voice.model_id = patch.model_id ?? null;
     for (const sample of patch.samples ?? []) {
       const stored = voice.samples?.find((s) => s.id === sample.id);

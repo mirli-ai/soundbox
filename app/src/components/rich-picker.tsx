@@ -14,6 +14,7 @@ import type { ReactNode } from "react";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ChevronDownIcon, SearchIcon } from "@/lib/icons";
+import { homeIndex } from "@/lib/picker";
 import { cn } from "@/lib/utils";
 
 export interface PickerGroup<T> {
@@ -35,6 +36,8 @@ export function RichPicker<T>({
   ariaLabel,
   className,
   contentClassName,
+  toolbar,
+  shows,
 }: {
   groups: PickerGroup<T>[];
   value: string | null;
@@ -51,6 +54,11 @@ export function RichPicker<T>({
   ariaLabel: string;
   className?: string;
   contentClassName?: string;
+  /** Between the search field and the list: filters. */
+  toolbar?: ReactNode;
+  /** Whether those filters let an item through. The chosen one still shows
+   *  on the trigger. */
+  shows?: (item: T) => boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -62,23 +70,23 @@ export function RichPicker<T>({
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return groups
-      .map((g) => ({ ...g, items: q ? g.items.filter((i) => textOf(i).toLowerCase().includes(q)) : g.items }))
+      .map((g) => ({ ...g, items: g.items.filter((i) => (!q || textOf(i).toLowerCase().includes(q)) && (shows?.(i) ?? true)) }))
       .filter((g) => g.items.length > 0);
-  }, [groups, query, textOf]);
+  }, [groups, query, textOf, shows]);
   const flat = filtered.flatMap((g) => g.items);
 
   useEffect(() => {
-    if (!open) return;
-    setQuery("");
-    const i = all.findIndex((x) => keyOf(x) === value);
-    setActive(Math.max(0, i));
-    // On open only.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (open) setQuery("");
   }, [open]);
-  useEffect(() => setActive(0), [query]);
+  // `active` indexes `flat`, so it starts over whenever that list changes:
+  // on open, on typing and on a filter.
+  const flatKeys = flat.map(keyOf);
+  const flatKey = JSON.stringify(flatKeys);
+  const home = homeIndex(flatKeys, value, query);
+  useEffect(() => setActive(home), [open, flatKey, home]);
   useEffect(() => {
     list.current?.querySelector(`[data-index="${active}"]`)?.scrollIntoView({ block: "nearest" });
-  }, [active]);
+  }, [active, open]);
 
   const choose = (item: T) => {
     onChange(keyOf(item), item);
@@ -132,6 +140,7 @@ export function RichPicker<T>({
             }}
           />
         </div>
+        {toolbar}
         <div ref={list} role="listbox" aria-label={ariaLabel} className="max-h-80 overflow-y-auto p-1">
           {flat.length === 0 && <p className="text-muted-foreground px-3 py-6 text-center text-sm">{empty}</p>}
           {filtered.map((g, gi) => (

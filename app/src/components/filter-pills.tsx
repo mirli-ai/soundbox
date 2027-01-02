@@ -19,6 +19,8 @@ import { cn } from "@/lib/utils";
 
 const PILL =
   "focus-visible:ring-ring/50 inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium outline-none transition-colors focus-visible:ring-3 [&_svg]:size-3.5";
+/** For a picker's popover, where a row of full pills would not fit. */
+const PILL_COMPACT = "h-7 gap-1 px-2.5 text-xs [&_svg]:size-3";
 const PILL_OFF = "border-border text-muted-foreground hover:text-foreground hover:bg-muted";
 const PILL_ON = "bg-primary text-primary-foreground border-primary";
 
@@ -30,6 +32,7 @@ export function FilterMenu({
   anyLabel,
   options,
   onChange,
+  compact,
 }: {
   label: string;
   value: string | null;
@@ -37,13 +40,14 @@ export function FilterMenu({
   anyLabel: string;
   options: { value: string; label: string; hint?: string }[];
   onChange: (v: string | null) => void;
+  compact?: boolean;
 }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className={cn(PILL, value ? PILL_ON : PILL_OFF)}
+          className={cn(PILL, compact && PILL_COMPACT, value ? PILL_ON : PILL_OFF)}
           aria-label={value ? `${label}: ${valueLabel ?? value}. Change.` : `Filter by ${label.toLowerCase()}`}
         >
           {label}

@@ -46,6 +46,8 @@ import { ScriptImportPanel } from "@/components/script-import-panel";
 import { autoCast, castVoices, SAMPLE_SCRIPT } from "@/lib/script-parse";
 import { PeakScrubber } from "@/components/peak-scrubber";
 import { VoiceAvatar } from "@/components/voice-avatar";
+import { VoiceFilterBar } from "@/components/voice-filters";
+import { searchVoices, type AttributeFilter } from "@/lib/voice-attributes";
 import { cn } from "@/lib/utils";
 import type {
   Model,
@@ -685,12 +687,15 @@ function VoiceMenu({
   // Filter on whatever was typed after the slash, matching how every other
   // slash menu behaves.
   const q = filter.trim().toLowerCase();
-  const matches = voices.filter((v) => !q || v.name.toLowerCase().includes(q));
+  const [attributes, setAttributes] = useState<AttributeFilter>({});
+  const { matches, unknown } = searchVoices(voices, filter, attributes);
+  const filtering = Object.values(attributes).some(Boolean);
 
   return (
     <>
       <div className="fixed inset-0 z-40" onClick={onClose} />
-      <div className="bg-popover border-border absolute top-full left-8 z-50 mt-1 w-60 rounded-lg border p-1 shadow-lg">
+      <div className="bg-popover border-border absolute top-full left-8 z-50 mt-1 w-80 rounded-lg border p-1 shadow-lg">
+        <VoiceFilterBar voices={voices} filter={attributes} onChange={setAttributes} className="p-1" />
         {allowModelDefault && (
           <MenuItem active={currentId === null} onClick={() => onPick(null)}>
             Model default
@@ -707,7 +712,7 @@ function VoiceMenu({
         ))}
         {matches.length === 0 && (
           <p className="text-muted-foreground px-2 py-2 text-xs">
-            {q ? (
+            {unknown ? (
               <>
                 No voice matches “{q}”.{" "}
                 <button
@@ -718,6 +723,8 @@ function VoiceMenu({
                   Use it as a speaker name
                 </button>
               </>
+            ) : filtering ? (
+              "No voices match."
             ) : (
               "No voices yet — make one in the Voice Lab."
             )}

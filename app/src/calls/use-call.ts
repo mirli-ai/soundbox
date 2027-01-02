@@ -6,7 +6,7 @@ import { CallApiError, calls, type CallCharacter } from "./live-client";
 import { bookCallNo, nextCallNo } from "./prefs";
 import { callKeys } from "./queries";
 
-export interface EndedInfo { seconds: number; replies: number; last: string; reason: string }
+export interface EndedInfo { seconds: number; replies: number; last: string; reason: string; /** Something went wrong while hanging up. */ problem?: string }
 
 /**
  * Starting, running and ending one voice call from a React screen. `begin`
@@ -49,7 +49,12 @@ export function useCall(handlers: CallHandlers & { persona?: () => string | unde
     const s: CallSession = new CallSession(live, grant, { persona: h.current.persona?.() ?? grant.persona, voiceId: h.current.voiceId?.() || grant.voice_id || undefined }, {
       ...h.current,
       state: (st) => { setState(st); h.current.state?.(st); },
-      note: (t, err) => { if (err && !s.startedAt) setError(t); h.current.note?.(t, err); },
+      note: (t, err) => {
+        if (err && !s.startedAt) setError(t);
+        // After the call is over nothing else is on screen to carry it.
+        if (err && s.over) setEnded((e) => (e ? { ...e, problem: t } : e));
+        h.current.note?.(t, err);
+      },
       ended: (reason) => {
         setEnded({ seconds: s.seconds, replies: s.replies, last: s.lastReply, reason });
         // The hang-up reaches the server just after this; refresh the history once it has.

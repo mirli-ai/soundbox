@@ -68,6 +68,8 @@ import {
   type VoiceKindTab,
 } from "@/components/voice-library";
 import { FilterMenu } from "@/components/filter-pills";
+import { VoiceCombobox, VoiceFilterMenus } from "@/components/voice-filters";
+import { matchesFacets, voiceSearchText, type AttributeFilter } from "@/lib/voice-attributes";
 import { useVoiceLabPrefs } from "@/lib/voice-lab-prefs";
 import { VoiceAvatar } from "@/components/voice-avatar";
 import { WaveformPlayer } from "@/components/waveform-player";
@@ -96,14 +98,15 @@ const SEARCH_THRESHOLD = 6;
 /** "all", "clone" or "builtin". */
 type KindFilter = string;
 
-/** Case-insensitive match against the two fields a voice actually carries any
- *  memorable words in. */
+/** Case-insensitive match against the fields a voice carries any memorable
+ *  words in. */
 function matchesQuery(voice: Voice, query: string): boolean {
   if (!query.trim()) return true;
   const q = query.trim().toLowerCase();
   return (
     voice.name.toLowerCase().includes(q) ||
-    (voice.notes ?? "").toLowerCase().includes(q)
+    (voice.notes ?? "").toLowerCase().includes(q) ||
+    voiceSearchText(voice).toLowerCase().includes(q)
   );
 }
 
@@ -181,11 +184,14 @@ function CompareTake({ job }: { job: Job }) {
  */
 function ComparePanel({
   voices,
+  offered,
   models,
   line,
   onLineChange,
 }: {
   voices: Voice[];
+  /** The ones the page's filters let through; a picked voice stays listed. */
+  offered: Voice[];
   models: Model[];
   line: string;
   onLineChange: (v: string) => void;
@@ -320,7 +326,7 @@ function ComparePanel({
       </div>
 
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Voices to compare">
-        {voices.map((voice) => {
+        {voices.filter((v) => offered.includes(v) || picked.includes(v.id)).map((voice) => {
           const at = picked.indexOf(voice.id);
           const model = modelFor(voice, models);
           const full = at < 0 && picked.length >= COMPARE_MAX;
@@ -509,25 +515,16 @@ function VoiceConvertPanel({ models, voices }: { models: Model[]; voices: Voice[
         </div>
 
         <div className="w-48 space-y-1.5">
-          <Label htmlFor="voice-vc-target">Target voice</Label>
-          <Select value={voiceId} onValueChange={setVoiceId} disabled={!clones.length}>
-            <SelectTrigger id="voice-vc-target" className="w-full">
-              <SelectValue placeholder={clones.length ? "Pick a voice" : "No clones"} />
-            </SelectTrigger>
-            <SelectContent>
-              {clones.map((v) => (
-                <SelectItem key={v.id} value={v.id}>
-                  {/* Radix renders the chosen item's own children inside
-                      `SelectValue`, so putting the avatar here puts it in the
-                      closed trigger too — one change, both states. */}
-                  <span className="flex items-center gap-2">
-                    <VoiceAvatar voice={v} className="size-5 rounded-full" />
-                    {v.name}
-                  </span>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <Label>Target voice</Label>
+          <VoiceCombobox
+            aria-label="Target voice"
+            voices={clones}
+            options={clones.map((v) => ({ value: v.id, label: v.name }))}
+            value={voiceId || null}
+            onChange={setVoiceId}
+            disabled={!clones.length}
+            placeholder={clones.length ? "Pick a voice" : "No clones"}
+          />
         </div>
       </div>
 
@@ -566,6 +563,7 @@ export function VoiceLabPage() {
   const [kind, setKind] = useState<KindFilter>("all");
   /** A model id, or null for any. */
   const [modelFilter, setModelFilter] = useState<string | null>(null);
+  const [attributes, setAttributes] = useState<AttributeFilter>({});
   const view = useVoiceLabPrefs((st) => st.view);
   const setView = useVoiceLabPrefs((st) => st.setView);
   /** The voice whose details are open in the docked panel (the shell
@@ -626,18 +624,20 @@ export function VoiceLabPage() {
       .sort((x, y) => x.label.localeCompare(y.label));
   }, [all, modelsById]);
 
+  /** What the attribute pills count: everything the other filters let by. */
+  const beforeAttributes = all.filter((v) => {
+    if (!matchesQuery(v, query)) return false;
+    if (kind !== "all" && v.kind !== kind) return false;
+    if (modelFilter && v.model_id !== modelFilter) return false;
+    return true;
+  });
   /** Most-read first: the voices you actually cast lead the page, which is
    *  what the old "Your voices" shelf was for. */
-  const filtered = all
-    .filter((v) => {
-      if (!matchesQuery(v, query)) return false;
-      if (kind !== "all" && v.kind !== kind) return false;
-      if (modelFilter && v.model_id !== modelFilter) return false;
-      return true;
-    })
+  const filtered = beforeAttributes
+    .filter((v) => matchesFacets(v, attributes))
     .sort((a, b) => (b.read_count ?? 0) - (a.read_count ?? 0));
   const showSearch = all.length >= SEARCH_THRESHOLD;
-  const narrowed = Boolean(query.trim()) || kind !== "all" || modelFilter !== null;
+  const narrowed = Boolean(query.trim()) || kind !== "all" || modelFilter !== null || Object.values(attributes).some(Boolean);
 
 
 
@@ -733,6 +733,7 @@ export function VoiceLabPage() {
                 onChange={setModelFilter}
               />
             )}
+            <VoiceFilterMenus voices={beforeAttributes} filter={attributes} onChange={setAttributes} />
             <div className="ml-auto">
               <VoiceViewSwitch value={view} onChange={setView} />
             </div>
@@ -777,6 +778,7 @@ export function VoiceLabPage() {
               setQuery("");
               setKind("all");
               setModelFilter(null);
+              setAttributes({});
             }}
             className="text-foreground underline underline-offset-4"
           >
@@ -845,6 +847,7 @@ export function VoiceLabPage() {
       {all.length >= COMPARE_MIN && (
         <ComparePanel
           voices={all}
+          offered={filtered}
           models={readyTts}
           line={tryLine}
           onLineChange={setTryLine}

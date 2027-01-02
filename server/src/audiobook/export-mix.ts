@@ -25,6 +25,8 @@ import { type DuckOptions, applyDucking } from "../audio/duck.js";
 import * as dsp from "../audio/dsp.js";
 import * as rack from "../audio/rack.js";
 import type { DeviceSpec } from "../devices.js";
+import { repeatLoop } from "../audio/loop.js";
+import type { LoopPoints } from "../schemas.js";
 
 /** One audible clip, everything the renderer needs to place it. */
 export interface PlannedClip {
@@ -40,6 +42,8 @@ export interface PlannedClip {
   /** The clip's own gain. The track's gain is its lane's `gain_db` in
    *  `MixPlan.lanes`, applied after the lane's devices. */
   gain_db: number;
+  /** The sound's loop, which a clip longer than what is left of it repeats. */
+  loop?: LoopPoints | null;
 }
 
 /** A lane's insert chain (bypassed devices already left out) and fader. */
@@ -233,6 +237,36 @@ export function duckLanes(
 export class EmptyMixError extends Error {}
 
 /**
+ * What a clip plays of its source, at the mix's rate: `lengthS` from `fromS`
+ * (the rest of it when null), or the sound's loop repeated when the clip is
+ * longer than what is left. Null when nothing is left.
+ *
+ * A loop is repeated at the source's own rate and resampled afterwards:
+ * resampling first treats the file's edges as silence, which puts a click at
+ * every seam.
+ */
+export function clipAudio(
+  source: { audio: dsp.Audio; sampleRate: number },
+  sampleRate: number,
+  fromS: number,
+  lengthS: number | null,
+  loop?: LoopPoints | null,
+): dsp.Audio | null {
+  const atMixRate = (a: dsp.Audio): dsp.Audio =>
+    source.sampleRate === sampleRate ? a : dsp.resampleAudio(a, source.sampleRate, sampleRate);
+  const sourceS = dsp.frameCount(source.audio) / source.sampleRate;
+  if (loop && lengthS !== null && fromS + lengthS > sourceS + 0.001) {
+    return atMixRate(repeatLoop(source.audio, source.sampleRate, loop, fromS, lengthS));
+  }
+  const audio = atMixRate(source.audio);
+  if (fromS <= 0 && lengthS === null) return audio;
+  const full = dsp.frameCount(audio) / sampleRate;
+  const to = lengthS === null ? full : Math.min(full, fromS + lengthS);
+  if (to <= fromS) return null;
+  return fromS > 0 || to < full ? dsp.trimRange(audio, sampleRate, fromS, to) : audio;
+}
+
+/**
  * Read, trim, fade and place every planned clip. Everything mixes at the
  * first clip's rate, as `exportStory` always has.
  */
@@ -245,16 +279,10 @@ export function renderMixLanes(
   for (const c of plan.clips) {
     const clip = read(c.path);
     if (sampleRate === 0) sampleRate = clip.sampleRate;
-    let audio = clip.sampleRate === sampleRate ? clip.audio : dsp.resampleAudio(clip.audio, clip.sampleRate, sampleRate);
     // What plays is `length_s` of the source from `trim_start_s`; a trim
     // that leaves nothing drops the clip.
-    const from = c.trim_start_s;
-    if (from > 0 || c.length_s !== null) {
-      const full = dsp.frameCount(audio) / sampleRate;
-      const to = c.length_s === null ? full : Math.min(full, from + c.length_s);
-      if (to <= from) continue;
-      if (from > 0 || to < full) audio = dsp.trimRange(audio, sampleRate, from, to);
-    }
+    const audio = clipAudio(clip, sampleRate, c.trim_start_s, c.length_s, c.loop);
+    if (audio === null) continue;
     const faded = c.fade_in_s > 0 || c.fade_out_s > 0 ? dsp.applyFades(audio, sampleRate, c.fade_in_s, c.fade_out_s) : audio;
     placed.push({ audio: c.gain_db ? dsp.applyGainDb(faded, c.gain_db) : faded, startS: c.start_s, lane: c.lane });
   }

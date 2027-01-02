@@ -55,7 +55,7 @@ const LICENSE_BADGE: Record<CommercialUse, string> = {
   unknown: "bg-muted text-muted-foreground",
 };
 
-/* The catalog is 46 models deep, 42 of them opt-in extras. This is a marketing
+/* Most of the catalog is opt-in extras. This is a marketing
    section, not the catalog: it shows the tier the app lists by default and
    sends the reader to /models for the rest. */
 const LISTED_MODELS = MODELS.filter((model) => model.tier === "listed");

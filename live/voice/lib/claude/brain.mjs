@@ -7,6 +7,9 @@ import { createHash } from "node:crypto";
 
 const LOCAL_HOST = /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/;
 const text = (c) => (typeof c === "string" ? c : Array.isArray(c) ? c.map((p) => p?.text ?? "").join("") : "");
+/** Claude Code's ways of saying "not signed in" (or signed in with a login that has lapsed). */
+export const isAuthFailure = (msg) => /\b401\b|authentication_error|invalid api key|oauth token|\/login|not logged in|unauthorized/i.test(String(msg ?? ""));
+export const SIGN_IN_HELP = "Claude isn't signed in on this computer, so it can't answer. Run `claude` in a terminal, sign in, then call again.";
 const chunk = (delta, finish = null) =>
   `data: ${JSON.stringify({ object: "chat.completion.chunk", choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`;
 
@@ -53,14 +56,31 @@ export function createBrain({ open, key = "", log = () => {}, settleMs = 4000 })
     res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
     let done = false;
     res.on("close", () => { if (!done) { log(`turn ${id}: caller cut it off`); proc?.interrupt(); } });
-    const out = await proc.send(prefix + text(last.content), (d) => {
+    const onDelta = (d) => {
       if (!first) first = Date.now() - t0;
       if (!res.writableEnded) res.write(chunk({ content: d }));
-    });
+    };
+    // An interrupted turn that never reports back would hold up every later one (they queue behind it).
+    const ask = (p, message) => {
+      let timer;
+      const stuck = new Promise((r) => { res.on("close", () => { if (!done) timer = setTimeout(() => r({ error: "interrupted turn did not end" }), settleMs); }); });
+      return Promise.race([p.send(message, onDelta), stuck]).finally(() => clearTimeout(timer));
+    };
+    let out = await ask(proc, prefix + text(last.content));
+    if (out.error && !first && !res.destroyed && isAuthFailure(out.error)) {
+      // A login that went stale while this process sat open (the token was renewed by another claude). A new
+      // process reads the current one; if that fails too, the user really is signed out.
+      log(`turn ${id}: ${out.error}; starting a new claude process and asking again`);
+      proc.close();
+      proc = open({ systemPrompt: system });
+      const before = history.slice(0, -1).map((m) => `${m.role === "user" ? "Caller" : "You"}: ${text(m.content)}`).join("\n");
+      out = await ask(proc, (before ? `Earlier in this conversation:\n${before.slice(-8000)}\n\nThe caller now says: ` : "") + text(last.content));
+    }
     done = true;
     log(`turn ${id}: first token ${first || "-"} ms, total ${Date.now() - t0} ms${out.error ? `, error: ${out.error}` : ""}`);
     if (out.error) {
-      if (!res.writableEnded) res.write(`data: ${JSON.stringify({ error: { message: out.error } })}\n\n`);
+      const message = isAuthFailure(out.error) ? `${SIGN_IN_HELP} (${String(out.error).slice(0, 160)})` : out.error;
+      if (!res.writableEnded) res.write(`data: ${JSON.stringify({ error: { message } })}\n\n`);
       proc?.close();
     } else if (!res.writableEnded) res.write(chunk({}, "stop"));
     if (!res.writableEnded) res.end("data: [DONE]\n\n");

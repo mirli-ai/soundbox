@@ -35,13 +35,16 @@ export function findClaude(env = process.env, platform = process.platform) {
 
 /**
  * Children get a clean environment: inherited CLAUDE_* markers go (a bridge started from inside a Claude Code session
- * would otherwise inherit its flags), and so do API keys, so the call uses the user's signed-in login as intended.
+ * would otherwise inherit its flags), and so does everything ANTHROPIC_* (keys, base URL, headers), so the call uses
+ * the user's signed-in login against Anthropic's own endpoint, as intended.
  */
 export function cleanEnv(base = process.env) {
   const env = {};
   for (const [k, v] of Object.entries(base)) {
     if (/^(CLAUDE_|CLAUDECODE$)/.test(k) && k !== "CLAUDE_CONFIG_DIR") continue;
-    if (k === "ANTHROPIC_API_KEY" || k === "ANTHROPIC_AUTH_TOKEN") continue;
+    // Every ANTHROPIC_* goes, not only the keys: a worker started from inside a Claude Code session inherits that
+    // session's ANTHROPIC_BASE_URL, and a base URL without the credentials that went with it answers 401.
+    if (/^ANTHROPIC_/.test(k)) continue;
     env[k] = v;
   }
   return { ...env, CLAUDE_CODE_DISABLE_CLAUDE_MDS: "1", CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1" };

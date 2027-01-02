@@ -49,6 +49,7 @@ import {
   CircleDashedIcon as HCircleDashedIcon,
   CircleIcon as HCircleIcon,
   CircleSlashIcon as HCircleSlashIcon,
+  CaptionsIcon as HCaptionsIcon,
   ClipboardListIcon as HClipboardListIcon,
   ClipboardPasteIcon as HClipboardPasteIcon,
   ClockIcon as HClockIcon,
@@ -259,6 +260,7 @@ export const CircleDashedIcon = make(HCircleDashedIcon, "CircleDashed");
 export const CircleHelpIcon = make(HHelpCircleIcon, "CircleHelp");
 export const CircleIcon = make(HCircleIcon, "Circle");
 export const CircleSlashIcon = make(HCircleSlashIcon, "CircleSlash");
+export const CaptionsIcon = make(HCaptionsIcon, "Captions");
 export const ClipboardListIcon = make(HClipboardListIcon, "ClipboardList");
 export const ClipboardPasteIcon = make(HClipboardPasteIcon, "ClipboardPaste");
 export const ClockIcon = make(HClockIcon, "Clock");

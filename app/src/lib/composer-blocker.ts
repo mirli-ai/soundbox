@@ -11,6 +11,7 @@
  */
 
 import type { EditKind, Model } from "@/lib/api";
+import { MIN_LOOP_S } from "@/lib/loops";
 import { isNotReady, notReadyReason } from "@/lib/model-ready";
 
 export interface ComposerBlocker {
@@ -35,6 +36,7 @@ export function composerBlocker(input: {
   modelsLoading: boolean;
   edit: EditKind | null;
   duration: number;
+  loop: boolean;
   sourceDurationS: number | null;
 }): ComposerBlocker | null {
   const { prompt, modelId, model, modelsLoading, edit } = input;
@@ -49,6 +51,7 @@ export function composerBlocker(input: {
 
   switch (model.status) {
     case "not_installed":
+      if (model.browser_bytes) return { sentence: "Load this model to start creating." };
       return {
         sentence: `${model.name} isn't installed: its weights need downloading before it can run.`,
         link: { to: "/models", label: "Download it in Models" },
@@ -67,16 +70,19 @@ export function composerBlocker(input: {
         link: { to: "/models", label: "See the install command in Models" },
       };
     case "downloading":
+      if (model.browser_bytes) return { sentence: "The model is loading in your browser." };
       return {
         sentence: `${model.name} is still downloading. Generate unlocks when it finishes.`,
         link: { to: "/models", label: "Watch progress in Models" },
       };
     case "incomplete":
+      if (model.browser_bytes) return { sentence: "Partially loaded. Open the model selector to resume." };
       return {
         sentence: `${model.name}'s download did not finish, so its weights can't be used yet. What is already there is kept.`,
         link: { to: "/models", label: "Repair it in Models" },
       };
     case "error":
+      if (model.browser_bytes) return { sentence: "Couldn’t load this model. Open the model selector to retry or choose another." };
       return {
         sentence:
           model.error || `${model.name} is in an error state and can't generate right now.`,
@@ -107,6 +113,10 @@ export function composerBlocker(input: {
         };
       }
     }
+  }
+
+  if (input.loop && input.duration < MIN_LOOP_S) {
+    return { sentence: `A loop needs at least ${MIN_LOOP_S}s.` };
   }
 
   if (!prompt.trim()) {

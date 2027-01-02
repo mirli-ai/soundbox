@@ -2,26 +2,23 @@
  * The tool registry: every self-contained thing Mirli can do, once.
  *
  * The Tools page draws its grid from this list, and a new tool gets onto that
- * page by adding an entry here and a lazy route in App.tsx. Nothing else has
- * to know it exists. A tool behind a build flag (lib/features.ts) is left out
+ * page by adding an entry and a picture here and a lazy route in App.tsx.
+ * Nothing else has to know it exists. A tool behind a build flag (lib/features.ts) is left out
  * of the list entirely, so the grid never shows a card that leads nowhere.
  */
 
-import {
-  AudioLinesIcon,
-  AudioWaveformIcon,
-  BookOpenIcon,
-  ChartNoAxesGanttIcon,
-  KeyboardIcon,
-  MessageSquareTextIcon,
-  MicIcon,
-  MicVocalIcon,
-  MusicIcon,
-  PhoneIcon,
-  ScrollTextIcon,
-  SlidersHorizontalIcon,
-  type LucideIcon,
-} from "@/lib/icons";
+import audiobooksImage from "@/assets/tools/audiobooks.webp";
+import callsImage from "@/assets/tools/calls.webp";
+import chatImage from "@/assets/tools/chat.webp";
+import cloneVoiceImage from "@/assets/tools/clone-voice.webp";
+import consoleImage from "@/assets/tools/console.webp";
+import convertVocalsImage from "@/assets/tools/convert-vocals.webp";
+import musicImage from "@/assets/tools/music.webp";
+import musicBuilderImage from "@/assets/tools/music-builder.webp";
+import scriptBuilderImage from "@/assets/tools/script-builder.webp";
+import sfxImage from "@/assets/tools/sfx.webp";
+import singingVoicesImage from "@/assets/tools/singing-voices.webp";
+import speechImage from "@/assets/tools/speech.webp";
 import { CALLS_ENABLED, SING_ENABLED } from "@/lib/features";
 
 export interface Tool {
@@ -31,7 +28,8 @@ export interface Tool {
   blurb: string;
   /** Where the tool opens: a route inside the shell. */
   to: string;
-  icon: LucideIcon;
+  /** The card's picture, 16:10 (scripts/gen-tool-covers.py). */
+  image: string;
   /** Not released yet: the card carries a tag. */
   beta?: boolean;
   /** Extra words search should find it by. */
@@ -44,7 +42,7 @@ export const TOOLS: Tool[] = [
     name: "Music",
     blurb: "Songs and instrumentals from a prompt",
     to: "/library/music",
-    icon: MusicIcon,
+    image: musicImage,
     keywords: "song track lyrics generate",
   },
   {
@@ -52,7 +50,7 @@ export const TOOLS: Tool[] = [
     name: "Sound Effects",
     blurb: "Effects, foley and ambience from a prompt",
     to: "/library/sfx",
-    icon: AudioLinesIcon,
+    image: sfxImage,
     keywords: "sfx foley ambience generate",
   },
   {
@@ -60,7 +58,7 @@ export const TOOLS: Tool[] = [
     name: "Text to Speech",
     blurb: "Text read in any voice",
     to: "/library/speech",
-    icon: MessageSquareTextIcon,
+    image: speechImage,
     keywords: "tts narration voiceover read",
   },
   {
@@ -68,7 +66,7 @@ export const TOOLS: Tool[] = [
     name: "Script Builder",
     blurb: "Cast a script and lay it on a timeline",
     to: "/studio?builder=script",
-    icon: ScrollTextIcon,
+    image: scriptBuilderImage,
     keywords: "studio dialogue scene story podcast",
   },
   {
@@ -76,7 +74,7 @@ export const TOOLS: Tool[] = [
     name: "Music Builder",
     blurb: "Arrange takes, stems and effects on a timeline",
     to: "/studio?builder=music",
-    icon: ChartNoAxesGanttIcon,
+    image: musicBuilderImage,
     keywords: "studio daw arrange mix",
   },
   {
@@ -84,7 +82,7 @@ export const TOOLS: Tool[] = [
     name: "Clone a Voice",
     blurb: "A new voice from a short recording",
     to: "/voice/new/clone",
-    icon: MicIcon,
+    image: cloneVoiceImage,
     keywords: "voice lab clone record",
   },
   {
@@ -92,7 +90,7 @@ export const TOOLS: Tool[] = [
     name: "Audiobooks",
     blurb: "A manuscript narrated chapter by chapter",
     to: "/audiobooks",
-    icon: BookOpenIcon,
+    image: audiobooksImage,
     keywords: "book narrate chapters listen",
   },
   ...(SING_ENABLED
@@ -102,7 +100,7 @@ export const TOOLS: Tool[] = [
           name: "Convert Vocals",
           blurb: "A vocal re-sung in another voice",
           to: "/voice/convert",
-          icon: MicVocalIcon,
+          image: convertVocalsImage,
           beta: true,
           keywords: "singing voice swap cover",
         },
@@ -111,7 +109,7 @@ export const TOOLS: Tool[] = [
           name: "Singing Voices",
           blurb: "Train a voice that sings",
           to: "/voice/singing",
-          icon: AudioWaveformIcon,
+          image: singingVoicesImage,
           beta: true,
           keywords: "sing train vocals",
         },
@@ -124,7 +122,7 @@ export const TOOLS: Tool[] = [
           name: "Calls",
           blurb: "Live voice calls with characters",
           to: "/calls",
-          icon: PhoneIcon,
+          image: callsImage,
           beta: true,
           keywords: "real-time talk character conversation",
         },
@@ -135,7 +133,7 @@ export const TOOLS: Tool[] = [
     name: "Console",
     blurb: "Generate from a hardware-style front panel",
     to: "/console",
-    icon: SlidersHorizontalIcon,
+    image: consoleImage,
     keywords: "knobs panel generate",
   },
   {
@@ -143,7 +141,7 @@ export const TOOLS: Tool[] = [
     name: "Chat",
     blurb: "Describe a sound and refine it in a thread",
     to: "/chat",
-    icon: KeyboardIcon,
+    image: chatImage,
     keywords: "generate assistant conversation",
   },
 ];

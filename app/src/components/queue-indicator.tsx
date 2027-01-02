@@ -29,7 +29,7 @@ import type { Job } from "@/lib/api";
 /** Kinds that run on the generation worker — the ones that queue behind each
  *  other. A model download is not one: it does not compete for the worker, and
  *  listing it here would put "downloading Chatterbox" in a render queue. */
-const GENERATION_KINDS = new Set(["generate", "speak", "convert", "separate"]);
+const GENERATION_KINDS = new Set(["generate", "speak", "convert", "separate", "design"]);
 
 /** Readable names for a job with nothing quotable in its request. */
 const KIND_LABEL: Record<string, string> = {
@@ -38,6 +38,7 @@ const KIND_LABEL: Record<string, string> = {
   convert: "Voice conversion",
   separate: "Stem separation",
   selftest: "Model self-test",
+  design: "Voice design",
 };
 
 function isActive(job: Job): boolean {
@@ -55,7 +56,7 @@ function isActive(job: Job): boolean {
  */
 function describe(job: Job): string {
   const req = job.request as Record<string, unknown>;
-  const direct = req.prompt ?? req.name;
+  const direct = req.prompt ?? req.name ?? (job.kind === "design" ? req.description : undefined);
   if (typeof direct === "string" && direct.trim()) return direct.trim();
 
   const lines = req.lines;

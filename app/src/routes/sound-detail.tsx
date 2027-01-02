@@ -19,9 +19,11 @@
  * its own "Open stems in Studio".
  */
 
+import { prefillFromSound, usePrefillStore } from "@/lib/generate-store";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import {
+  AudioWaveformIcon,
   CheckIcon,
   ChevronRightIcon,
   CopyIcon,
@@ -61,8 +63,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { LicenseChip } from "@/components/license-badge";
 import { PeakGlyph } from "@/components/peak-glyph";
 import { SoundTileArt } from "@/components/sound-card";
+import { MasterCompare } from "@/components/master-compare";
+import { MasterDialog } from "@/components/master-dialog";
 import { SoundEditor, type SoundEditorHandle } from "@/components/sound-editor";
-import { StemGroup } from "@/components/stem-group";
+import { StemMixer } from "@/components/stem-mixer";
 import { StemPickerDialog } from "@/components/stem-picker";
 import { useVoice } from "@/components/voice-avatar";
 import { useJobStream } from "@/hooks/use-job-stream";
@@ -74,6 +78,7 @@ import {
   formatHz,
   formatRelative,
 } from "@/lib/format";
+import { formatLoop } from "@/lib/loops";
 import {
   useCan,
   useDeleteSound,
@@ -90,9 +95,11 @@ import {
   useUpdateSound,
 } from "@/lib/queries";
 import { recipeText } from "@/lib/recipe";
+import { currentStems, separatorIds, toStemLevels, type StemLevels } from "@/lib/stems";
 import { SiteCollectionHeader } from "@/components/site/site-tracks";
 import { cn } from "@/lib/utils";
 import type { Model, Sound, StemSelection } from "@/lib/api";
+import { characterLabel, loudnessLabel } from "@/lib/mastering";
 
 /* ------------------------------------------------------------------ parts */
 
@@ -104,15 +111,6 @@ function kindLabel(sound: Sound, model: Model | undefined, isStem: boolean): str
   if (model?.category === "music") return sound.lyrics?.trim() ? "Song" : "Music";
   if (model?.category === "sfx") return "Sound effect";
   return "Sound";
-}
-
-/** Stems in the order a mixer lays them out, whatever order they were
- *  written in: the voice on top, the leftovers at the bottom. */
-const STEM_ORDER = ["vocals", "drums", "bass", "guitar", "piano", "other", "rest"];
-function stemRank(name: string): number {
-  const stem = /\(([^()]+)\)\s*$/.exec(name)?.[1]?.toLowerCase() ?? "";
-  const at = STEM_ORDER.indexOf(stem);
-  return at === -1 ? STEM_ORDER.length : at;
 }
 
 /** The cover: generated art, or the voice's avatar for a read, or the sound's
@@ -349,6 +347,7 @@ function SoundDetail() {
    *  closed and let go of focus (the same handoff as `sound-card.tsx`). */
   const renameAfterMenu = useRef(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [masterOpen, setMasterOpen] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [work, setWork] = useState<Work | null>(null);
   const { job } = useJobStream(work?.jobId ?? null);
@@ -356,23 +355,20 @@ function SoundDetail() {
   // Separation is only offered when something can actually do it; without a
   // separator installed, "open in the studio" still works, just as one track.
   const sepModel = models?.find((m) => m.task === "sep");
-  const sepIds = useMemo(
-    () => new Set((models ?? []).filter((m) => m.task === "sep").map((m) => m.id)),
-    [models],
-  );
+  const sepIds = useMemo(() => separatorIds(models), [models]);
   // A sound's children are its stems and its edits. A stem is what a
-  // separator wrote; everything else derived from this sound is a version.
+  // separator wrote; everything else derived from this sound is a version,
+  // and so is a stem a later split replaced.
   const stems = useMemo(
-    () =>
-      (children?.items ?? [])
-        .filter((s) => sepIds.has(s.model))
-        .sort((a, b) => stemRank(a.name) - stemRank(b.name)),
+    // A master copies its source's model, so a stem's master has one too.
+    () => currentStems((children?.items ?? []).filter((s) => sepIds.has(s.model) && !s.mastering)),
     [children, sepIds],
   );
   const versions = useMemo(
-    () => (children?.items ?? []).filter((s) => !sepIds.has(s.model)),
-    [children, sepIds],
+    () => (children?.items ?? []).filter((s) => !stems.includes(s)),
+    [children, stems],
   );
+  const [levels, setLevels] = useState<StemLevels>({});
 
   // The split or hand-off finishing: go to the studio, or show the stems.
   useEffect(() => {
@@ -390,7 +386,7 @@ function SoundDetail() {
       }
       const n = job.result?.sounds?.length ?? 0;
       toast.success(n ? `Split into ${n} stem${n === 1 ? "" : "s"}` : "Stems ready", {
-        action: { label: "Open in Studio", onClick: () => startOpen(true) },
+        action: can.browser_only ? undefined : { label: "Open in Studio", onClick: () => startOpen(true) },
       });
       // Past the next paint, so the section the stems land in exists.
       window.setTimeout(
@@ -408,19 +404,21 @@ function SoundDetail() {
   }, [job, work]);
 
   /** Put this sound in the studio: whole on one track, or (with `asStems`)
-   *  a lane per stem. The server reuses stems that already exist. */
+   *  a lane per stem. Stems already on the page go as they are, with their
+   *  volume, mute and solo, unless `selection` asks for a split of its own. */
   function startOpen(asStems: boolean, selection: StemSelection | null = null) {
     if (!id) return;
+    const mixed = asStems && !selection && stems.length ? toStemLevels(stems, levels) : null;
     openInStudio.mutate(
-      { soundId: id, separate: asStems, stems: selection },
+      { soundId: id, separate: asStems, stems: selection, levels: mixed },
       { onSuccess: ({ job_id }) => setWork({ jobId: job_id, kind: asStems ? "split-open" : "open" }) },
     );
   }
 
-  function startSplit(selection: StemSelection) {
+  function startSplit(selection: StemSelection, stereo = false) {
     if (!sepModel || !id) return;
     separate.mutate(
-      { modelId: sepModel.id, sourceSoundId: id, stems: selection },
+      { modelId: stereo ? "mirli-stereo" : sepModel.id, sourceSoundId: id, stems: stereo ? null : selection },
       { onSuccess: ({ job_id }) => setWork({ jobId: job_id, kind: "split" }) },
     );
   }
@@ -447,17 +445,22 @@ function SoundDetail() {
   const model = models?.find((e) => e.id === sound.model);
   const modelName = model?.name ?? sound.model;
   const currentProject = projects?.find((p) => p.id === sound.effective_project_id);
-  const isStem = sound.parent_id != null && sepIds.has(sound.model);
+  const isStem = sound.parent_id != null && sepIds.has(sound.model) && !sound.mastering;
   // A derived sound — a stem, a split half, an edit — has already been
   // taken apart as far as it goes, so it only ever opens whole.
-  const splittable = Boolean(sepModel) && sound.parent_id == null;
+  const splittable = Boolean(sepModel) && sound.parent_id == null && sound.model !== "mirli-stereo";
   // Stems are a music idea. A door slam can still be split, but the offer
   // moves into the menu instead of sitting beside Play.
-  const splitUpFront = splittable && (model === undefined || model.category === "music");
+  const splitUpFront = splittable && (can.browser_only || model === undefined || model.category === "music");
   const busy = work !== null || separate.isPending || openInStudio.isPending;
   const percent = job && work && job.id === work.jobId ? Math.round(job.progress * 100) : 0;
 
   const reuse = () => {
+    if (can.browser_only) {
+      usePrefillStore.getState().setPrefill(prefillFromSound(sound));
+      navigate("/library/" + (model?.category === "voice" ? "speech" : model?.category ?? "music"));
+      return;
+    }
     navigate("/chat", {
       state: {
         reuse: {
@@ -482,8 +485,8 @@ function SoundDetail() {
           description: "Install ffmpeg and it'll transcode automatically next time.",
         });
       }
-    } catch {
-      toast.error("Download failed");
+    } catch (e) {
+      toast.error("Download failed", { description: e instanceof Error ? e.message : undefined });
     } finally {
       setDownloading(false);
     }
@@ -530,6 +533,7 @@ function SoundDetail() {
         </FactGroup>
         <FactGroup title="Audio">
           <Fact label="Length" value={formatDuration(sound.duration_s)} />
+          <Fact label="Loop" value={formatLoop(sound.loop_points)} />
           <Fact
             label="Format"
             value={`${formatHz(sound.sample_rate)} ${sound.channels === 2 ? "stereo" : "mono"}`}
@@ -641,10 +645,10 @@ function SoundDetail() {
 
         <span aria-hidden="true" className="bg-border mx-1 hidden h-6 w-px sm:block" />
 
-        <Button variant="outline" size="lg" disabled={busy} onClick={() => startOpen(false)}>
+        {!can.browser_only && <><Button variant="outline" size="lg" disabled={busy} onClick={() => startOpen(false)}>
           {work?.kind === "open" ? <Loader2Icon className="animate-spin" /> : <SlidersHorizontalIcon />}
           Open in Studio
-        </Button>
+        </Button></>}
         {splitUpFront && (
           <Button variant="outline" size="lg" disabled={busy} onClick={() => setPickerOpen(true)}>
             {work && work.kind !== "open" ? <Loader2Icon className="animate-spin" /> : <ScissorsIcon />}
@@ -668,14 +672,18 @@ function SoundDetail() {
               setRenaming(true);
             }}
           >
-            <DropdownMenuItem onClick={reuse}>
+            {(!can.browser_only || model?.task !== "sep") && <DropdownMenuItem onClick={reuse}>
               <RotateCcwIcon />
               Reuse prompt
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => navigate(`/voice/new/clone?from=${sound.id}`)}>
+            </DropdownMenuItem>}
+            {!can.browser_only && <><DropdownMenuItem onClick={() => navigate(`/voice/new/clone?from=${sound.id}`)}>
               <MicIcon />
               Make a voice from this
             </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => setMasterOpen(true)}>
+              <AudioWaveformIcon />
+              Master…
+            </DropdownMenuItem></>}
             {splittable && !splitUpFront && (
               <DropdownMenuItem disabled={busy} onClick={() => setPickerOpen(true)}>
                 <ScissorsIcon />
@@ -756,23 +764,29 @@ function SoundDetail() {
         />
       </section>
 
+      {sound.mastering && (
+        <section
+          aria-labelledby="master"
+          className="bg-card ring-border/70 mt-4 rounded-xl p-4 ring-1 sm:p-5"
+        >
+          <h2 id="master" className="font-heading text-lg font-semibold tracking-tight">
+            {characterLabel(sound.mastering.character)} master · {loudnessLabel(sound.mastering.loudness)}
+          </h2>
+          <MasterCompare sound={sound} className="mt-3" />
+        </section>
+      )}
+      {masterOpen && <MasterDialog sound={sound} open onOpenChange={setMasterOpen} />}
+
       <div className={cn("mt-8 grid gap-8", hasMain && "lg:grid-cols-[minmax(0,1fr)_21rem]")}>
         {hasMain && (
           <div className="min-w-0 space-y-10">
             {(stems.length > 0 || splitting) && (
               <section ref={stemsRef} aria-labelledby="stems" className="scroll-mt-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h2 id="stems" className="font-heading text-lg font-semibold tracking-tight">
-                      Stems
-                    </h2>
-                    <p className="text-muted-foreground text-sm">
-                      {stems.length
-                        ? "Play them together, mute any of them, or take them to the studio."
-                        : "Pulling the track apart."}
-                    </p>
-                  </div>
-                  {stems.length > 0 && (
+                  <h2 id="stems" className="font-heading text-lg font-semibold tracking-tight">
+                    Stems
+                  </h2>
+                  {!can.browser_only && stems.length > 0 && (
                     <Button disabled={busy} onClick={() => startOpen(true)}>
                       {work?.kind === "split-open" ? (
                         <Loader2Icon className="animate-spin" />
@@ -797,7 +811,17 @@ function SoundDetail() {
                     <Progress value={percent} className="mt-2 h-1" />
                   </div>
                 )}
-                {stems.length > 0 && <StemGroup sourceId={sound.id} stems={stems} className="mt-3" />}
+                {stems.length > 0 && (
+                  <StemMixer
+                    key={stems.map((s) => s.id).join()}
+                    source={sound}
+                    stems={stems}
+                    levels={levels}
+                    onLevelsChange={setLevels}
+                    canSave={!can.browser_only}
+                    className="mt-3"
+                  />
+                )}
               </section>
             )}
 
@@ -834,15 +858,16 @@ function SoundDetail() {
           open={pickerOpen}
           onOpenChange={setPickerOpen}
           busy={busy}
-          description={`Each stem you keep becomes its own sound under “${sound.name}”. Open them in the studio now, or later from this page.`}
+          description={can.browser_only ? sepModel.description : `Each stem you keep becomes its own sound under “${sound.name}”. Open them in the studio now, or later from this page.`}
           confirmLabel="Split"
-          onConfirm={(selection) => {
+          allowStereo={can.browser_only && sound.channels === 2}
+          onConfirm={(selection, stereo) => {
             // A plain split shows its progress on the page, where the stems
             // will land, so the dialog gets out of the way.
             setPickerOpen(false);
-            startSplit(selection);
+            startSplit(selection, stereo);
           }}
-          secondaryLabel="Split and open in Studio"
+          secondaryLabel={can.browser_only ? undefined : "Split and open in Studio"}
           onSecondary={(selection) => {
             // The same: progress on the page, then the studio opens.
             setPickerOpen(false);

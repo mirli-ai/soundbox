@@ -15,11 +15,13 @@ import { MarketingLink } from "@/components/marketing-link";
 import { SeoHead, breadcrumbJsonLd } from "@/components/seo-head";
 import { useSiteAudio } from "@/components/site/site-tracks";
 import { familyBySlug } from "@/content/music/families";
-import { GENERATOR_HREF } from "@/lib/marketing-links";
+import { creatorHref } from "@/lib/marketing-links";
 import {
+  AlbumStack,
   MUSIC_PROMPTING_HREF,
   MusicFrame,
   MusicItemList,
+  PlayButton,
   Section,
   familyItems,
   publishedFamilies,
@@ -64,20 +66,24 @@ export function MusicGenrePage() {
         ]}
       />
 
-      <header className="pt-8 lg:pt-14">
+      <header className="record-catalog">
+        <div className="min-w-0">
         <p className="label-caps text-muted-foreground">
           {members.length} tracks · {models.length === 1 ? models[0] : `${models.length} models`}
         </p>
         <h1 className="mt-3 text-4xl leading-none text-balance sm:text-5xl">{family.heading}</h1>
         <p className="text-muted-foreground mt-4 max-w-2xl text-base leading-relaxed sm:text-lg">{family.intro}</p>
         <div className="mt-6 flex flex-wrap items-center gap-3">
+          {members[0] && <PlayButton id={player.current?.id ?? members[0].id} title={player.current?.title ?? members[0].title} />}
           <Button asChild>
-            <MarketingLink href={GENERATOR_HREF}>Generate your own</MarketingLink>
+            <MarketingLink href={creatorHref("music", members[0]?.prompt, members[0]?.lyrics)}>Generate your own</MarketingLink>
           </Button>
           <Button variant="ghost" asChild>
             <Link to={MUSIC_PROMPTING_HREF}>How to prompt</Link>
           </Button>
         </div>
+        </div>
+        <AlbumStack items={members} />
       </header>
 
       <div className="mt-10">

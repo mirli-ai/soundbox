@@ -4,7 +4,7 @@
     "beforeBuildCommand": "node scripts/desktop-stage.mjs"
   },
   "bundle": {
-    "externalBin": ["binaries/node"],
+    "externalBin": ["binaries/mirli-node"],
     "resources": {
       "../build/desktop": "app"
     },

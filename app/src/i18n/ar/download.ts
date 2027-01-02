@@ -39,8 +39,8 @@ const download: Messages["download"] = {
     video:
       "Mirli في ثلاثين ثانية: اكتب وصفًا، واستمع إلى مؤثرات صوتية وموسيقى وأصوات، وبدّل بين النماذج",
     stars: "نجوم GitHub",
-    downloads: "تنزيلات المثبّت",
-    latestDownloads: "{count} لأحدث إصدار",
+    downloads: "إجمالي تنزيلات المثبّت",
+    latestDownloads: "{count} للإصدار {version}",
     forks: "النسخ المتفرعة",
     inside: {
       app: "<title>تطبيق سطح المكتب</title> <rest>وخادمه المحلي. لا يغادر شيء جهازك.</rest>",

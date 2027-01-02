@@ -1,3 +1,4 @@
+import { TryPrompt } from "@/components/site/try-prompt";
 /**
  * The cards around a hero headline (the homepage and /video): real renders,
  * each one a still of a shot the sound would fit
@@ -33,16 +34,16 @@ import { cn } from "@/lib/utils";
  * out in every class below because Tailwind only finds whole class names.
  *
  * One slot per card, in the order the ids are passed: the slot's corner and
- * width inside the hero (which is 780px tall at this size). The second and
+ * width inside the hero. The second and
  * fifth are the large cards.
  */
 const SLOTS = [
-  "xl:top-11 xl:left-[22%] xl:w-[16.5%]",
-  "xl:top-8 xl:left-[71.5%] xl:w-[27%]",
-  "xl:top-[286px] xl:left-[7%] xl:w-[17%]",
-  "xl:top-[390px] xl:left-[76%] xl:w-[19%]",
-  "xl:-bottom-2.5 xl:left-[9%] xl:w-[27%]",
-  "xl:top-[640px] xl:left-[62%] xl:w-[16%]",
+  "xl:top-[6%] xl:right-[calc(50%+21.5rem)] xl:w-[16.5%]",
+  "xl:top-8 xl:right-[2%] xl:w-[calc(48%-21.5rem)]",
+  "xl:top-[40%] xl:left-[3%] xl:w-[17%]",
+  "xl:top-[42%] xl:right-[3%] xl:w-[19%]",
+  "xl:bottom-[4%] xl:left-[2%] xl:w-[calc(48%-21.5rem)]",
+  "xl:bottom-[6%] xl:left-[calc(50%+21.5rem)] xl:w-[16%]",
 ];
 
 /** The squircle cut for a card this size (see `lib/squircle.ts`). */
@@ -73,7 +74,7 @@ function DockPrompt({ id }: { id: string | undefined }) {
   const copyLabel = useMessages().common.clips.copyPrompt;
   const example: Example | undefined = id ? EXAMPLES[id as ExampleId] : undefined;
   const words = example?.prompt ?? example?.text;
-  if (!words) return null;
+  if (!example || !words) return null;
   return (
     <>
       <p
@@ -82,7 +83,7 @@ function DockPrompt({ id }: { id: string | undefined }) {
       >
         {words}
       </p>
-      <CopyButton value={words} label={copyLabel} className="shrink-0" />
+      <><TryPrompt kind={example.kind} prompt={words} lyrics={example.lyrics} /><CopyButton value={words} label={copyLabel} className="shrink-0" /></>
     </>
   );
 }

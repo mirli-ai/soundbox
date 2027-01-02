@@ -859,10 +859,10 @@ export const MODELS: ModelContent[] = [
     capabilities: ["tts"],
     metaTitle: "VibeVoice 1.5B TTS: run it locally, free | Mirli",
     metaDescription:
-      "Microsoft's VibeVoice 1.5B TTS, run locally in Mirli. MIT, though the model card says research only. The only voice model run end to end here.",
-    tagline: "MIT-licensed, up to ten minutes of speech, and the only voice model run end-to-end here.",
+      "Microsoft's VibeVoice 1.5B TTS, run locally in Mirli. MIT, though the model card says research only. Up to ten minutes a clip.",
+    tagline: "MIT-licensed, up to ten minutes of speech.",
     distinctiveness:
-      "The only voice model here that has been run end-to-end, and the only one built for long output: 600 seconds, against 60 for the others. Microsoft removed the inference code from GitHub after finding misuse, and later restored the repo without the synthesis code. The weights stayed up. The licence is MIT, but the model card says the model is intended for research and not for commercial deployment. Those two statements conflict; know both before you rely on either.",
+      "Built for long output: up to 600 seconds a clip, the longest of the voice models here. Microsoft removed the inference code from GitHub after finding misuse, and later restored the repo without the synthesis code. The weights stayed up. The licence is MIT, but the model card says the model is intended for research and not for commercial deployment. Those two statements conflict; know both before you rely on either.",
     spec: {
       vendor: "Microsoft",
       family: "vibevoice",
@@ -900,10 +900,57 @@ export const MODELS: ModelContent[] = [
     },
     downloadSize: null,
     quirks: [
-      "24kHz mono, the lowest sample rate in the catalog. Fine for speech, obvious if you mix it against 44.1kHz material.",
+      "24kHz mono. Fine for speech, obvious if you mix it against 44.1kHz material.",
       "Verified: someone here has run it end-to-end. That is a claim about this adapter working, not about quality.",
     ],
     sources: [hf("microsoft/VibeVoice-1.5B"), gh("microsoft/VibeVoice"), GGUF_TABLE],
+  },
+  {
+    slug: "kokoro",
+    catalogId: "audiocpp-kokoro",
+    name: "Kokoro 82M",
+    vendor: "hexgrad",
+    category: "voice",
+    tier: "extra",
+    // The catalog still says false, from before eSpeak NG was installed here.
+    // The samples on /voices/languages were rendered with this model since.
+    verified: true,
+    capabilities: ["tts"],
+    metaTitle: "Kokoro 82M TTS: run it locally, free | Mirli",
+    metaDescription:
+      "Run Kokoro TTS on your own computer, free. 49 built-in voices, a 190 MB download, about 600 MB of VRAM, Apache-2.0. Needs eSpeak NG. No voice cloning.",
+    tagline: "49 built-in voices, a 190 MB download, Apache-2.0. No cloning.",
+    distinctiveness:
+      "A small text-to-speech model: 82 million parameters, about 600 MB of VRAM. In Mirli it has 49 built-in voices in English, Spanish, French, Italian, Portuguese, Hindi and Mandarin. It can't clone a voice, and it needs eSpeak NG installed.",
+    spec: {
+      vendor: "hexgrad",
+      family: "kokoro_tts",
+      hfRepo: GGUF_REPO,
+      weightsGlob: ["Kokoro-82M-GGUF/kokoro-82m-q8_0.gguf"],
+      maxDurationS: 300,
+      sampleRate: 24000,
+      channels: 1,
+      vramEstimateMb: 600,
+    },
+    license: apache2([hf("hexgrad/Kokoro-82M"), gh("hexgrad/kokoro")]),
+    licenceChecked: "14 December 2026",
+    downloadSize: "~190 MB",
+    voicesHref: "/voices/languages",
+    quirks: [
+      "Install eSpeak NG first. Without it, requests fail.",
+      "Very short lines, under about 20 tokens, can come out weak, per the model's voice notes.",
+      "The model card says it was trained only on permissively licensed or non-copyrighted audio, including synthetic speech from closed commercial models.",
+    ],
+    sources: [
+      hf("hexgrad/Kokoro-82M"),
+      {
+        label: "Kokoro's voice list, with its author's grades",
+        href: "https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md",
+      },
+      gh("hexgrad/kokoro"),
+      { label: "eSpeak NG downloads", href: "https://github.com/espeak-ng/espeak-ng/releases" },
+      GGUF_TABLE,
+    ],
   },
   {
     slug: "chatterbox",
@@ -1636,7 +1683,7 @@ export const MODELS: ModelContent[] = [
       "A 9.36M-parameter speech model with one fixed synthetic voice, Apache-2.0, ~400 MB of VRAM. It takes no reference audio, so it cannot clone a voice.",
     tagline: "9.36M parameters, ~400 MB, one fixed synthetic voice. Apache-2.0.",
     distinctiveness:
-      "By far the smallest model in the catalog, and the only one that cannot clone a voice: it has one fixed synthetic English voice and takes no reference audio or external model at inference. Apache-2.0, ~400 MB of VRAM. Use it for speech on a machine that cannot run anything else.",
+      "By far the smallest model here. It cannot clone a voice: it has one fixed synthetic English voice and takes no reference audio or external model at inference. Apache-2.0, ~400 MB of VRAM. Use it for speech on a machine that cannot run anything else.",
     spec: {
       vendor: "Owen Song",
       family: "inflect_v2",
@@ -2179,7 +2226,7 @@ export const MODELS: ModelContent[] = [
       "Kyutai's Pocket TTS with 26 bundled speakers. CC-BY-4.0 weights and MIT code. Each voice carries its own licence, and some collections are non-commercial.",
     tagline: "26 named speakers, CC-BY-4.0 weights, and a separate licence for each voice.",
     distinctiveness:
-      "The only entry in the catalog with a named voice list (26 voices), and the only one with two layers of licence. The weights are CC-BY-4.0 and the code is MIT. The voices are licensed separately, per collection: Kyutai's voice repository ranges from CC0 through CC-BY-4.0 to CC-BY-NC-4.0, so the speaker you pick can decide whether your use is commercial-safe.",
+      "26 named voices, and two layers of licence. The weights are CC-BY-4.0 and the code is MIT. The voices are licensed separately, per collection: Kyutai's voice repository ranges from CC0 through CC-BY-4.0 to CC-BY-NC-4.0, so the speaker you pick can decide whether your use is commercial-safe.",
     spec: {
       vendor: "Kyutai",
       family: "pocket_tts",
@@ -2376,7 +2423,7 @@ export function getModelByCatalogId(id: string | undefined): ModelContent | unde
 }
 
 /** Counts the hub quotes in its own header. Derived rather than written down,
- *  because a hand-maintained "46 models" line is a lie waiting to happen. */
+ *  because a hand-maintained "N models" line is a lie waiting to happen. */
 export const MODEL_STATS = {
   total: MODELS.length,
   listed: MODELS.filter((m) => m.tier === "listed").length,

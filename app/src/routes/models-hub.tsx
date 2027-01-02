@@ -2,7 +2,7 @@
  * `/models` — every model Mirli can run, in one list.
  *
  * This page used to advertise "five open-weight sound effect models" from a
- * Python backend that no longer exists. The real catalog is 46 models across
+ * Python backend that no longer exists. The real catalog spans
  * sound effects, music, voice and separation, all driven by one native
  * binary. See the docstring in `content/models/models.ts` for the rebuild.
  *
@@ -15,7 +15,7 @@
  * - **No render-time clocks or randomness**, for the same reason: whatever
  *   the prerender produced has to match what hydration produces.
  * - Counts in the copy come from `MODEL_STATS`, derived from the array. A
- *   hand-written "46 models" would be stale by the next catalog commit.
+ *   hand-written count would be stale by the next catalog commit.
  */
 
 import { Button } from "@/components/ui/button";

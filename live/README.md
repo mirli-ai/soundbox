@@ -1,26 +1,41 @@
 # Live voice (Calls)
 
 Talk out loud with a character, in real time: you speak, it answers in one of
-your Mirli voices, and you can interrupt it. Use it from the **Calls** page in
+your Mirli voices, and you can interrupt it. Use it from **Tools > Calls** in
 Mirli, or bring a character into a Discord voice channel.
 
 Video calls (a talking face) are not part of this yet.
 
+Calls are on by default. They need Windows and an NVIDIA GPU. The Windows installer has the voice worker in it; the
+other installers and the Docker image have only the **Calls** page and the Call API. `MIRLI_CALLS=0` turns the API off,
+and building the app with `VITE_CALLS=0` removes the page.
+
 | Part | Where | What |
 |---|---|---|
-| App | `app/src/routes/calls/`, `app/src/calls/` | **Calls** in the sidebar: the hub (`/calls`), a voice call (`/calls/voice[/:id]`), make or edit a character (`/calls/new`, `/calls/characters/:id`). Talks to the server only through `app/src/calls/live-client.ts`. |
+| App | `app/src/routes/calls/`, `app/src/calls/` | **Calls** under **Tools**: the hub (`/calls`), a voice call (`/calls/voice[/:id]`), make or edit a character (`/calls/new`, `/calls/characters/:id`). Talks to the server only through `app/src/calls/live-client.ts`. |
 | Server | `server/src/routes/calls.ts`, `server/src/calls/` | The Call API inside the Mirli server: characters (Santa built in), call grants, tokens, heartbeats. |
 | Worker | `live/voice/` | The process that holds the conversation: VAD, speech-to-text, the LLM, streaming TTS. See [voice/README.md](voice/README.md). |
 | Discord | `integrations/discord/` | A bot that joins your voice channel as one of your characters. See [its README](../integrations/discord/README.md). |
 
-## Running it
+## From the Windows installer
+
+1. Open **Calls** and press **Set up calls**. It downloads what is missing: the speech models (3.9 GB), the reply model
+   (1.8 GB) and, if Mirli doesn't have them yet, the audio.cpp and llama.cpp engines.
+2. Place a call. Mirli starts the worker with it, which takes 10 to 25 s, and stops it after **auto-unload** minutes
+   without a call, since it holds about 8.5 GB of VRAM.
+
+Mirli keeps no transcript of these calls on disk. A worker that already answers is used instead and never stopped, and
+setting `MIRLI_CALL_VOICE_URL` turns the built-in one off. `server/src/calls/bundledWorker.ts` runs it;
+`scripts/desktop-stage.mjs` puts it in the installer.
+
+## Running it from a checkout
 
 1. Start Mirli (`npm run dev`, or the desktop app). The first start writes the
    call secret the worker checks tokens with.
 2. Start the worker: `cd live/voice`, then `npm install`, `npm run setup` once,
    and `npm start`. To answer with your own Claude instead of the local model:
    `LLM_PROVIDER=claude npm start` (see the worker's README).
-3. Open **Calls** in Mirli. Pick a character, or **Talk to Mirli**. Use
+3. Open **Tools > Calls** in Mirli. Pick a character, or **Talk to Mirli**. Use
    headphones: with speakers it can hear itself and interrupt itself.
 
 The Mirli server finds the worker at `MIRLI_CALL_VOICE_URL` (default
@@ -59,7 +74,8 @@ Where a `character` is taken, an id or a name works.
 | `POST` | `/calls/:id/heartbeat` | `{ expires, token }`, every `heartbeat_s`. No beat for 3 × `heartbeat_s` ends the call. |
 | `POST` | `/calls/:id/character` `{ character }` | `{ character, name, persona, voice_id }`: switch character mid-call. The client then sends the persona and voice on its socket. |
 | `DELETE` | `/calls/:id` | The ledger row `{ call, mode, character, seconds, reason }`. The worker drops the socket (`4001`). |
-| `GET` | `/calls/status`, `/calls/voices`, `/calls/history` | Whether the worker answers, its voices, recent calls. |
+| `GET` | `/calls/status`, `/calls/voices`, `/calls/history` | Whether the worker answers and, under `worker`, the state of the built-in one; its voices; recent calls. |
+| `POST` | `/calls/setup` | `202 { job_id }`: download what the built-in worker is missing. |
 | `GET` `POST` | `/characters`; `GET` `PATCH` `DELETE` `/characters/:id`; `GET /characters/:id/portrait` | Characters. `POST`/`PATCH` take `name`, `persona`, `voice_id`, and a portrait as `image` (data URL) or `prompt` (drawn). |
 
 A client then opens `new WebSocket(ws_url, ["mirli.v1", "bearer." + token])`,

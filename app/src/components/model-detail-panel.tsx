@@ -221,7 +221,7 @@ function ModelBody({ model, entry }: { model: Model; entry?: AudioCppCatalogEntr
   return (
     <div className="space-y-5 p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <ModelStatusPill status={model.status} runtimeOutdated={model.runtime_outdated} />
+        <ModelStatusPill browser={Boolean(model.browser_bytes)} status={model.status} runtimeOutdated={model.runtime_outdated} />
         {entry && !entry.verified && <UnverifiedTag />}
         <div className="ml-auto flex gap-1.5">
           {(can.load || can.unload) && (model.task === "gen" || model.task === "tts") && (

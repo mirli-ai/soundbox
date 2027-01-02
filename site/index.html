@@ -19,7 +19,11 @@
       data and ad personalisation are denied everywhere, since the site runs no ads.
     -->
     <script>
-      if (location.hostname === "mirli.app") {
+      function mirliInternal() {
+        try { return localStorage.getItem("mirli.web.internal") === "1"; }
+        catch { return true; }
+      }
+      if (location.hostname === "mirli.app" && !mirliInternal()) {
         window.dataLayer = window.dataLayer || [];
         window.gtag = function () {
           window.dataLayer.push(arguments);

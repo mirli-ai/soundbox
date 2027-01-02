@@ -100,8 +100,8 @@ describe("route coverage", () => {
     const { buildApp: build } = await import("../src/app.js");
     const { Config: Cfg } = await import("../src/config.js");
     const dataDir = await mkdtemp(join(tmpdir(), "mirli-routes-test-"));
-    // Calls and singing are off in releases (MIRLI_CALLS, MIRLI_SING); build
-    // with them on so their routes stay covered for when they come back.
+    // Singing is off in releases (MIRLI_SING), and calls can be turned off
+    // (MIRLI_CALLS); build with both on so their routes stay covered.
     const savedEnv = { calls: process.env.MIRLI_CALLS, sing: process.env.MIRLI_SING, secret: process.env.MIRLI_CALL_SECRET };
     Object.assign(process.env, { MIRLI_CALLS: "1", MIRLI_SING: "1", MIRLI_CALL_SECRET: savedEnv.secret ?? "route-coverage-test" });
     const app = build(new Cfg(dataDir), { serveUi: false });

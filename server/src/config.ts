@@ -22,6 +22,7 @@ import {
 import { type AudioEndpoint, withEndpointDefaults } from "./endpoints/types.js";
 import { envVar } from "./env.js";
 import { ModelError } from "./errors.js";
+import { checkHubEndpoint, type HubEndpoint } from "./models/hub.js";
 import { checkLocalDir } from "./safePath.js";
 
 export const APP_NAME = "mirli";
@@ -49,7 +50,7 @@ export const VERSION: string = (
 export const DEFAULT_HOST = "127.0.0.1";
 export const DEFAULT_PORT = 17494;
 
-export type OutputFormat = "wav" | "mp3";
+export type OutputFormat = "wav" | "mp3" | "ogg" | "opus";
 export type DeviceChoice = "auto" | "cuda" | "mps" | "cpu";
 export type OtelSource = "env" | "settings" | "none";
 export type LlmMode = "off" | "managed" | "external";
@@ -96,6 +97,9 @@ export interface SettingsData {
   trim_silence: boolean;
   auto_unload_minutes: number;
   hf_token: string | null;
+  /** A Hugging Face mirror to download models from, as an origin. "" (the
+   *  default) is huggingface.co, or `HF_ENDPOINT` when that is set. */
+  hf_endpoint: string;
   device: DeviceChoice;
   otel_endpoint: string;
   enabled_audiocpp_models: string[];
@@ -168,6 +172,7 @@ const DEFAULT_SETTINGS: SettingsData = {
   trim_silence: true,
   auto_unload_minutes: 10,
   hf_token: null,
+  hf_endpoint: "",
   device: "auto",
   otel_endpoint: "",
   enabled_audiocpp_models: [],
@@ -209,6 +214,7 @@ export const NULLABLE_SETTINGS: readonly (keyof SettingsData)[] = ["normalize_lu
 export interface PublicSettings {
   data_dir: string;
   hf_token_set: boolean;
+  hf_endpoint: string;
   output_format: OutputFormat;
   normalize_lufs: number | null;
   trim_silence: boolean;
@@ -247,6 +253,7 @@ export class Settings {
   trim_silence: boolean = DEFAULT_SETTINGS.trim_silence;
   auto_unload_minutes: number = DEFAULT_SETTINGS.auto_unload_minutes;
   hf_token: string | null = DEFAULT_SETTINGS.hf_token;
+  hf_endpoint: string = DEFAULT_SETTINGS.hf_endpoint;
   device: DeviceChoice = DEFAULT_SETTINGS.device;
   otel_endpoint: string = DEFAULT_SETTINGS.otel_endpoint;
   enabled_audiocpp_models: string[] = [];
@@ -297,6 +304,7 @@ export class Settings {
     return {
       data_dir: paths.root,
       hf_token_set: Boolean(this.hf_token || process.env.HF_TOKEN),
+      hf_endpoint: this.hf_endpoint,
       output_format: this.output_format,
       normalize_lufs: this.normalize_lufs,
       trim_silence: this.trim_silence,
@@ -362,6 +370,15 @@ export class Settings {
     );
   }
 
+  /** The Hugging Face mirror to use and where it was set, or null for
+   *  huggingface.co. The setting wins over the variable, as the token's does.
+   *  Not checked here: `Hub` does that when a download starts. */
+  effectiveHubEndpoint(): HubEndpoint | null {
+    if (this.hf_endpoint) return { url: this.hf_endpoint, from: "settings" };
+    const env = process.env.HF_ENDPOINT?.trim();
+    return env ? { url: env, from: "env" } : null;
+  }
+
   toJSON(): SettingsData {
     return {
       output_format: this.output_format,
@@ -369,6 +386,7 @@ export class Settings {
       trim_silence: this.trim_silence,
       auto_unload_minutes: this.auto_unload_minutes,
       hf_token: this.hf_token,
+      hf_endpoint: this.hf_endpoint,
       device: this.device,
       otel_endpoint: this.otel_endpoint,
       enabled_audiocpp_models: this.enabled_audiocpp_models,
@@ -582,6 +600,10 @@ export class Config {
       // the folder that was checked.
       if (key === "sounds_dir" && typeof value === "string") {
         this.settings.sounds_dir = checkSoundsDir(value);
+        continue;
+      }
+      if (key === "hf_endpoint" && typeof value === "string") {
+        this.settings.hf_endpoint = value.trim() ? checkHubEndpoint(value, "settings") : "";
         continue;
       }
       // Same convention, for the opposite reason: "" is how Settings' "Run

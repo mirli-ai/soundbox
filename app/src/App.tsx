@@ -25,7 +25,8 @@ import { OnboardingDialog } from "@/components/onboarding/onboarding-dialog";
 import { NowPlayingBar } from "@/components/now-playing-bar";
 import { ListenPlayerHost } from "@/components/listen/mini-player"; // [audiobooks:listen]
 import { TourOffer, TourRunner, WhatsNewDialog } from "@/tours/whats-new";
-import { CreatePanel, CreateRedirect } from "@/components/create-panel";
+import { libraryRoutes } from "./library-routes";
+import { CreatePanel } from "@/components/create-panel";
 import { DetailDock } from "@/components/detail-dock";
 import { Button } from "@/components/ui/button";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
@@ -43,16 +44,14 @@ import { CALLS_ENABLED, SING_ENABLED } from "@/lib/features";
  * (timeline, MIDI, Tone.js, the device rack) is most of that, and plenty of
  * sessions never open it.
  */
+const ModelsPage = lazy(() => import("@/routes/models").then((m) => ({ default: m.ModelsPage })));
 const GeneratePage = lazy(() => import("@/routes/generate").then((m) => ({ default: m.GeneratePage })));
 const ConsolePage = lazy(() => import("@/routes/console").then((m) => ({ default: m.ConsolePage })));
-const LibraryPage = lazy(() => import("@/routes/library").then((m) => ({ default: m.LibraryPage })));
-const SfxLibraryPage = lazy(() => import("@/routes/sfx-library").then((m) => ({ default: m.SfxLibraryPage })));
-const SpeechLibraryPage = lazy(() => import("@/routes/speech-library").then((m) => ({ default: m.SpeechLibraryPage })));
-const ProjectsPage = lazy(() => import("@/routes/projects").then((m) => ({ default: m.ProjectsPage })));
 const StudioIndexPage = lazy(() => import("@/routes/studio-index").then((m) => ({ default: m.StudioIndexPage })));
 const StudioPage = lazy(() => import("@/routes/studio").then((m) => ({ default: m.StudioPage })));
 const VoiceCreatePage = lazy(() => import("@/routes/voice-create").then((m) => ({ default: m.VoiceCreatePage })));
 const VoiceCloneCreatePage = lazy(() => import("@/routes/voice-create").then((m) => ({ default: m.VoiceCloneCreatePage })));
+const VoiceDesignPage = lazy(() => import("@/routes/voice-design").then((m) => ({ default: m.VoiceDesignPage })));
 const VoiceBuiltinCreatePage = lazy(() => import("@/routes/voice-create").then((m) => ({ default: m.VoiceBuiltinCreatePage })));
 const VoiceLabPage = lazy(() => import("@/routes/voice-lab").then((m) => ({ default: m.VoiceLabPage })));
 const SingingVoicesPage = lazy(() => import("@/routes/singing-voices").then((m) => ({ default: m.SingingVoicesPage })));
@@ -64,11 +63,9 @@ const ConvertVocalsPage = lazy(() =>
   import("@/routes/convert-vocals").then((m) => ({ default: m.ConvertVocalsPage })),
 );
 const ToolsPage = lazy(() => import("@/routes/tools").then((m) => ({ default: m.ToolsPage })));
-const ModelsPage = lazy(() => import("@/routes/models").then((m) => ({ default: m.ModelsPage })));
 const AgentsPage = lazy(() => import("@/routes/agents").then((m) => ({ default: m.AgentsPage })));
 const SettingsPage = lazy(() => import("@/routes/settings").then((m) => ({ default: m.SettingsPage })));
 const ActivityPage = lazy(() => import("@/routes/activity").then((m) => ({ default: m.ActivityPage })));
-const TrashPage = lazy(() => import("@/routes/trash").then((m) => ({ default: m.TrashPage })));
 const AudiobooksPage = lazy(() => import("@/routes/audiobooks").then((m) => ({ default: m.AudiobooksPage }))); // [audiobooks:core]
 const AudiobookPage = lazy(() => import("@/routes/audiobook").then((m) => ({ default: m.AudiobookPage }))); // [audiobooks:core]
 const ListenPage = lazy(() => import("@/routes/listen").then((m) => ({ default: m.ListenPage }))); // [audiobooks:listen]
@@ -77,7 +74,6 @@ const ListenBookPage = lazy(() => import("@/routes/listen-book").then((m) => ({ 
 const CallsHomePage = lazy(() => import("@/routes/calls/calls-home").then((m) => ({ default: m.CallsHomePage })));
 const VoiceCallPage = lazy(() => import("@/routes/calls/voice-call").then((m) => ({ default: m.VoiceCallPage })));
 const CharacterEditorPage = lazy(() => import("@/routes/calls/character-editor").then((m) => ({ default: m.CharacterEditorPage })));
-const SoundDetailPage = lazy(() => import("@/routes/sound-detail").then((m) => ({ default: m.SoundDetailPage })));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -267,6 +263,7 @@ function AppShellReady() {
             )}
             <Route path="/voice/new" element={<VoiceCreatePage />} />
             <Route path="/voice/new/clone" element={<VoiceCloneCreatePage />} />
+            <Route path="/voice/new/describe" element={<VoiceDesignPage />} />
             <Route path="/voice/new/builtin" element={<VoiceBuiltinCreatePage />} />
             {/* Calls: real-time voice calls with characters. Pulled from
                 releases until they are ready (lib/features.ts); without the
@@ -288,22 +285,15 @@ function AppShellReady() {
                 just one. */}
             {/* Every tool on one page: see routes/tools.tsx and lib/tools.ts. */}
             <Route path="/tools" element={<ToolsPage />} />
-            <Route path="/create" element={<CreateRedirect />} />
-            <Route path="/library" element={<LibraryPage />} />
-            <Route path="/library/sfx" element={<SfxLibraryPage />} />
-            <Route path="/library/music" element={<LibraryPage category="music" />} />
-            <Route path="/library/speech" element={<SpeechLibraryPage />} />
-            <Route path="/projects" element={<ProjectsPage />} />
+            {libraryRoutes}
+            <Route path="/models" element={<ModelsPage />} />
             <Route path="/audiobooks" element={<AudiobooksPage />} /> {/* [audiobooks:core] */}
             <Route path="/audiobooks/:id" element={<AudiobookPage />} /> {/* [audiobooks:core] */}
             <Route path="/listen" element={<ListenPage />} /> {/* [audiobooks:listen] */}
             <Route path="/listen/explore" element={<ListenExplorePage />} /> {/* [audiobooks:listen] */}
             <Route path="/listen/:id" element={<ListenBookPage />} /> {/* [audiobooks:listen] */}
-            <Route path="/sounds/:id" element={<SoundDetailPage />} />
-            <Route path="/models" element={<ModelsPage />} />
             <Route path="/agents" element={<AgentsPage />} />
             <Route path="/activity" element={<ActivityPage />} />
-            <Route path="/trash" element={<TrashPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>

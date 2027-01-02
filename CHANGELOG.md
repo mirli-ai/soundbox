@@ -6,13 +6,109 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-### Added
+### Removed
 
-- **Four optional questions after joining the Mirli Cloud waitlist.** What you would make, what it is for, whether you have a graphics card that runs AI, and how you heard about Mirli. One tap each; **Skip** sends nothing. They show only once the waitlist at cloud.mirli.app asks for them.
+- Mirli Synth FX is no longer offered in Mirli Web.
 
 ### Changed
 
 - **mirli.app and the README open on a film.** "Just ask Claude" plays at the top of both: a Claude chat installs the Mirli plugin and builds a scene, voices first, then the sounds around them.
+- Reading and writing WAV files is hundreds of times faster, so mastering, exports, mixes, loops and repairs of long sounds finish much sooner. The audio is unchanged.
+- Added flag-controlled Google AdSense placements to sound effect collections, featured effects and the empty stereo splitter.
+- Mirli Web's stereo splitter now supports drag and drop and explains the center and side tracks before splitting.
+
+- Removed the breadcrumb row from public website pages.
+
+- Moved Mirli Web breadcrumbs into page content and removed the Library shortcut from site and web app navigation.
+
+### Added
+
+- **Describe a voice.** Write what a voice sounds like, hear three takes and save one as a voice you can use anywhere. Works with VoxCPM2, Qwen3 TTS VoiceDesign and the Irodori VoiceDesign models. Also `POST /api/voices/design` and `mirli.design_voice`.
+- Apps written for ElevenLabs can use Mirli by changing their base URL to `http://127.0.0.1:17494/elevenlabs`. Text to speech (whole or streamed), sound effects, speech to text, voices and models are covered, with the access token as `xi-api-key`. See [ElevenLabs-compatible endpoints](docs/API-ELEVENLABS.md).
+- **Master a song or a studio mix.** **Master…** in a sound's menu, and **Export** in the studio, offer three characters (Warm, Balanced, Bright) at three loudness levels. The master is a new sound that lists its integrated loudness, true peak (never above -1 dBTP) and loudness range, and it plays against the original at matched loudness. Also `POST /api/sounds/<SOUND_ID>/master` and `mirli.master`.
+- Voices have tags and attributes (gender, age, accent, language and use case). Filter by them in the Voice Lab, every voice picker and `mirli.list_voices`.
+- Search the Kokoro voices on the website by name, language, accent or gender, and filter the list. A filtered list has its own link.
+- Studio stories export captions of their spoken lines as SRT or VTT, with speaker names on or off. `mirli.export_story` takes `captions` too.
+- Download models where huggingface.co is blocked: set **Download mirror** in Settings, or `HF_ENDPOINT`. Files from a mirror are checked against checksums that ship with Mirli, and your Hugging Face token is never sent to one.
+- Mix a split track's stems on its own page: volume, mute and solo for each stem as it plays, **Save this mix**, and **Download stems** as a zip. **Open stems in Studio** carries the balance across. New stems keep the level they had in the track instead of each being evened to the same loudness.
+- Repair a clipped or clicky sound without generating it again. The Library shows **Repair** next to the quality label, and it is available as the `declip`, `declick` and `repair` edits and the `mirli.repair_sound` MCP tool.
+- Export sounds with a preset for Godot, Unity, Unreal, web or mobile, or save your own. Many sounds go to one folder with a JSON manifest. Downloads can also be OGG Vorbis or Opus. Available in the library, over HTTP and over MCP.
+
+- Restored the Star on GitHub link in the website header on desktop and mobile.
+
+- Make seamless loops: a **Loop** setting for sound effects, `loop` in the API and `mirli.generate`, and loop points you can set from a waveform selection. Loops repeat in the player and in studio clips, and their WAV files carry the points for game engines.
+
+- Mirli Web offers optional Google Analytics for repeat visits and audio creation, with controls in Privacy.
+
+- Mirli Web remembers model terms in this browser and includes review outcomes in optional usage counts.
+- Split saved sounds from the list or detail page. Stereo recordings can be separated into center and sides without a model.
+- The website's home page shows Mirli's GitHub stars and the systems it runs on.
+- Draw a cover on demand in WebGPU browsers with Chitra Tiny. The first use loads about 833 MB.
+
+- Browse all 135 sound effect collections in Mirli Web. Use a library prompt with Stable Audio on WebGPU.
+
+- Mirli Web asks you to confirm input rights and review model terms before first use, and checks permission for each track you split.
+- The website links examples to the browser creator. Explore Mirli’s sample project, try a stock voice or split local stereo audio into center and sides for free.
+- The browser creator has a privacy control for aggregate counts and an optional one-time prompt review flow. Smoke and Liquid respond more gently to sound and pointer movement.
+
+- Mirli Web shares the app’s creation, library, project, sound detail and trash pages. Try prompts from the website with local speech, music and sound effects models. Mirli Synth FX uses MiniLM to select one of nine synthesized game and interface effects on the CPU.
+
+- Compare six local ElevenLabs alternatives and solo the voices, score and sound effects on the *Six Knocks* timeline. The website follows your system theme by default, and the theme picker can switch back to System.
+
+- Crescent Bay now picks from three seated views, with a 5% chance of a bear taking the chair instead. The bear also appears in link previews. Beach ambience now starts at 25% volume.
+
+- Sharing Crescent Bay now shows a wide preview of the beach and radio, with a description for screen readers.
+
+- Explore Crescent Bay at `/crescent-bay/`, an interactive radio demo with music, voices and beach sounds made in Mirli. Preview individual clips in the sound library or tune in to Surf Club and Mirli Mix. Hide the bottom menu with its chevron and bring it back in Settings. The beach adjusts rendering to your device and keeps the radio usable without WebGL.
+
+### Fixed
+
+- The Linux `.deb` installs alongside the `nodejs` package. Both contained `/usr/bin/node`, so whichever came second failed to install. Mirli's own copy of Node is now `mirli-node`, and updating removes the old one. If you used Mirli's `node` command yourself, or forced the old package over `nodejs`, run `sudo apt install --reinstall nodejs` after updating.
+- `/v1/audio/speech` with no voice named no longer picks a model that only clones when another speech model is ready.
+- Cancelling a job while its model loads shows it as cancelled, not failed.
+- VoxCPM2 no longer reserves about 10 GB of memory it never uses. On Windows that could run the PC out of memory and fail the read.
+- 32-bit float WAV files above 48 kHz or with more than two channels, as ffmpeg writes them, no longer load as noise.
+- Opening web.mirli.app takes you to the same browser library as the website’s Create link. Breadcrumbs now sit inside the page panel below the navigation.
+
+## [0.11.1] - 2026-12-28
+
+### Fixed
+
+- The Linux AppImage no longer freezes when you play a sound. The GStreamer plugins that play audio are now packed inside it. ([#369](https://github.com/mirli-ai/soundbox/issues/369))
+
+### Changed
+
+- **Includes everything in 0.11.0.** Calls from the Windows installer, Calls under **Tools**, and a picture for every tool are listed under [0.11.0](https://github.com/mirli-ai/soundbox/blob/v0.11.1/CHANGELOG.md#0110---2026-12-17).
+
+## [0.11.0] - 2026-12-17
+
+### Screens
+
+![The Tools page: ten tools, each with its own picture](https://raw.githubusercontent.com/mirli-ai/soundbox/v0.11.0/site/public/product/app-tools.webp)
+
+### Added
+
+- **Calls work from the Windows installer.** The voice worker now comes with the app. Press **Set up calls** once on the Calls page to download its models (up to about 6 GB, less if you already have the prompt assistant's), then place a call: Mirli starts the worker, and stops it again after the idle time set in Settings. Needs an NVIDIA GPU. A worker you run yourself is still used if it is up. The voice list fills before the first call.
+- **A Calls walkthrough in What's new.** Three steps: set up, pick who to call, make your own character.
+
+### Changed
+
+- **Calls is under Tools.** It no longer has its own entry in the sidebar: open it from **Tools**, or with **Go to Calls** in the command palette.
+- **A picture for every tool.** The cards on the **Tools** page show what each tool is, in place of the plain gradient tiles.
+
+## [0.10.0] - 2026-12-16
+
+### Added
+
+- **Calls.** Talk out loud with a character in real time: it answers in one of your voices, with live captions, and you can talk over it. Santa is built in; write your own with a persona, a voice and a portrait. **Calls** is in the sidebar and under **Tools**, and the Discord bot's calls work again. The voice worker that runs a call is not in the installers or the Docker image: it needs Windows, an NVIDIA GPU and a [separate setup from the source](https://github.com/mirli-ai/soundbox/blob/main/live/README.md). Until it is running, the page says so. `MIRLI_CALLS=0` turns the Call API off.
+- **Four optional questions after joining the Mirli Cloud waitlist.** What you would make, what it is for, whether you have a graphics card that runs AI, and how you heard about Mirli. One tap each; **Skip** sends nothing. They show only once the waitlist at cloud.mirli.app asks for them.
+
+### Fixed
+
+- **The import window's footer stays inside it.** Back and Next in **Import a manuscript** sat on a bar wider than the window.
+- **Kokoro no longer offers five Japanese voices that always failed.** `jf_alpha`, `jf_gongitsune`, `jf_nezumi`, `jf_tebukuro` and `jm_kumo` need a Japanese dictionary that the model Mirli downloads does not include. The other 49 voices are unchanged.
+- **Calls stop cutting you off and going quiet on a long call.** The end of your turn waits for 600 ms of silence instead of 400, and up to 1.4 seconds when what was heard can't be a whole sentence yet (English only), so a pause in the middle of a thought isn't taken for the end. This adds about 200 ms before a reply starts. A long conversation is trimmed to the local model's context window (`LLM_CONTEXT`); before, once it outgrew the window every later turn failed and the call sat on "thinking". A reply that fails now ends its turn with an error. Markdown in a reply (headings, list numbers, bold, code, links, table rows) is no longer read aloud or shown in the caption.
+- **Call failures say what went wrong.** A call the live voice worker turns away (a bad or expired token, the wrong origin) shows the worker's reason instead of "Couldn't reach the live voice worker." With `LLM_PROVIDER=claude`, a sign-in failure is retried once on a fresh `claude` process and then the caller is told to sign in, where it used to be silence. A 401 or 403 from the worker comes back from the Mirli API as a 502 that names the worker, so it no longer reads as Mirli's own. If hanging up can't reach Mirli, the app tries once more, and the Call ended screen says so and how soon the line frees itself.
 
 ## [0.9.0] - 2026-12-14
 
@@ -565,7 +661,9 @@ Initial public release, MIT-licensed. Everything below is new.
   `SOUNDBOX_ALLOWED_HOSTS`), and requires JSON or an `X-Soundbox` header on
   mutating API requests.
 
-[Unreleased]: https://github.com/mirli-ai/soundbox/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/mirli-ai/soundbox/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/mirli-ai/soundbox/compare/v0.10.0...v0.11.0
+[0.10.0]: https://github.com/mirli-ai/soundbox/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/mirli-ai/soundbox/compare/v0.8.0...v0.9.0
 [0.8.1]: https://github.com/mirli-ai/soundbox/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/mirli-ai/soundbox/compare/v0.7.3...v0.8.0

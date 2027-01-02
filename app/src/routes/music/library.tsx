@@ -7,12 +7,14 @@
  * the genre pages are the cuts meant for search.
  */
 
+import { useEffect } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { SeoHead, breadcrumbJsonLd } from "@/components/seo-head";
 import { useSiteAudio } from "@/components/site/site-tracks";
 import { cn } from "@/lib/utils";
 import {
+  AlbumStack,
   MUSIC_KIND_LABELS,
   MusicFrame,
   MusicItemList,
@@ -44,17 +46,23 @@ export function MusicLibraryPage() {
   const [params, setParams] = useSearchParams();
   const kind = params.get("kind") as MusicKind | null;
   const model = params.get("model");
+  const query = params.get("q") ?? "";
+  const needle = query.trim().toLowerCase();
 
   const kinds = (Object.keys(MUSIC_KIND_LABELS) as MusicKind[]).filter((k) => items.some((i) => i.kind === k));
   const models = [...new Map(items.map((i) => [i.modelId, i.modelLabel])).entries()];
-  const shown = items.filter((i) => (!kind || i.kind === kind) && (!model || i.modelId === model));
+  const shown = items.filter((i) => (!kind || i.kind === kind) && (!model || i.modelId === model)
+    && (!needle || `${i.title} ${i.genre} ${i.prompt}`.toLowerCase().includes(needle)));
   const player = useSiteAudio(shown);
+  useEffect(() => {
+    if (!player.current && (player.playing || player.duration)) player.close();
+  }, [player.current, player.playing, player.duration, player.close]);
 
-  const set = (key: "kind" | "model", value: string | null) => {
+  const set = (key: "kind" | "model" | "q", value: string | null) => {
     const next = new URLSearchParams(params);
     if (value) next.set(key, value);
     else next.delete(key);
-    setParams(next, { replace: true });
+    setParams(next, { replace: true, preventScrollReset: true });
   };
 
   return (
@@ -71,24 +79,24 @@ export function MusicLibraryPage() {
         ]}
       />
 
-      <header className="pt-8 lg:pt-14">
+      <header className="record-catalog">
+        <div className="w-full min-w-0">
         <p className="label-caps text-muted-foreground">
           {items.length} tracks · {models.length} models
         </p>
         <h1 className="mt-3 text-4xl leading-none sm:text-5xl">Music library</h1>
-        <p className="text-muted-foreground mt-4 max-w-2xl text-base leading-relaxed">
-          Every track on the site, with the prompt that made it. Filter by model to hear what each one does with a
-          genre, or browse by{" "}
-          {publishedFamilies().map((f, i, all) => (
-            <span key={f.slug}>
-              {i === 0 ? "" : i === all.length - 1 ? " or " : ", "}
-              <Link to={`/music/genre/${f.slug}`} className="text-foreground underline underline-offset-4">
-                {f.name.toLowerCase()}
-              </Link>
-            </span>
+        <input type="search" value={query} onChange={e => set("q", e.target.value)}
+          className="bg-background/80 mt-6 w-full max-w-xl rounded-xl border px-4 py-3 text-base"
+          placeholder="Search tracks, genres and prompts" aria-label="Search tracks, genres and prompts" />
+        <nav className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-sm" aria-label="Genres">
+          {publishedFamilies().map(f => (
+            <Link key={f.slug} to={`/music/genre/${f.slug}`} className="underline-offset-4 hover:underline">
+              {f.name}
+            </Link>
           ))}
-          .
-        </p>
+        </nav>
+        </div>
+        <AlbumStack items={items} />
       </header>
 
       <div className="mt-8 grid gap-3">
@@ -122,9 +130,9 @@ export function MusicLibraryPage() {
           <MusicItemList items={shown} />
         ) : (
           <p className="text-muted-foreground border-border/60 border-t py-10 text-sm">
-            Nothing matches both filters.{" "}
+            No matching tracks.{" "}
             <button type="button" className="text-foreground underline underline-offset-4" onClick={() => setParams({})}>
-              Clear them
+              Clear filters
             </button>
             .
           </p>

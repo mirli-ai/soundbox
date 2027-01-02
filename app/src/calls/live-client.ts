@@ -8,6 +8,7 @@
  *   POST   /calls/:id/character   { character } -> { character, name, persona, voice_id }
  *   DELETE /calls/:id             -> ledger row
  *   GET    /calls/status, /calls/voices, /calls/history
+ *   POST   /calls/setup           -> { job_id }
  *   GET|POST /characters, GET|PATCH|DELETE /characters/:id, GET /characters/:id/portrait
  */
 
@@ -55,6 +56,13 @@ export interface CallStatus {
   voice: boolean;
   url?: string;
   active_calls: number;
+  /** The voice worker Mirli runs itself (the Windows installer has it). Missing from an older server. */
+  worker?: {
+    state: "absent" | "unsupported" | "needs_setup" | "stopped" | "starting" | "running";
+    download_bytes: number;
+    error: string | null;
+    setup_job: string | null;
+  };
 }
 
 export interface CallHistory {
@@ -110,6 +118,8 @@ export function createCallsClient(baseUrl = "/api", opts: { fetch?: typeof fetch
     baseUrl: base,
     url: (path: string) => assetUrl(base, path),
     status: () => req<CallStatus>("GET", "/calls/status"),
+    /** Download what the bundled worker needs; follow the job like any other. */
+    setup: () => req<{ job_id: string }>("POST", "/calls/setup", {}),
     history: () => req<CallHistory>("GET", "/calls/history"),
     voices: () => req<{ voices: CallVoice[] }>("GET", "/calls/voices").then((d) => d.voices),
 

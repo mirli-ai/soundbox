@@ -104,7 +104,9 @@ Run these from the repository root.
 Mirli's own downloader fetches the prompt assistant, the artwork models and
 the engines. It also fetches audio models when the audio.cpp runtime has no
 package manager of its own; when it has one, audio.cpp does the transfer and
-Mirli reports its progress.
+Mirli reports its progress. With a
+[mirror](./INSTALL-MODELS.md#download-where-hugging-face-is-blocked) or a proxy
+in force, Mirli does the transfer itself.
 
 | Stage | Behaviour |
 |---|---|

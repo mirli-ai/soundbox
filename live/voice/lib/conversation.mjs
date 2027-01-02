@@ -8,12 +8,17 @@
 // hides most of the pipeline's own latency inside the endpoint wait.
 
 import { config } from "./config.mjs";
+import { looksUnfinished } from "./endpoint.mjs";
+import { approxTokens, fitHistory, isContextOverflow } from "./history.mjs";
 import { chat, SentenceChunker } from "./llm.mjs";
+import { speakable } from "./speakable.mjs";
 import { transcribe, Utterance } from "./stt.mjs";
 import { speak } from "./tts.mjs";
 import { Vad, VAD_FRAME } from "./vad.mjs";
 
 const now = () => performance.now();
+// With no speculative reply, how much silence before the words so far are read to see if the caller is mid-thought.
+const PEEK_MS = 160;
 const ms = (a, b) => (a == null || b == null ? null : Math.round(b - a));
 /** A transcript reduced to its words, for "did they say the same thing?" */
 const words = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, "").replace(/\s+/g, " ").trim();
@@ -55,7 +60,8 @@ export class Conversation {
   }
 
   async init() {
-    this.#vad = await Vad.create();
+    // `deps.vad` is for tests: the real one needs the Silero model on disk.
+    this.#vad = this.#deps.vad ?? (await Vad.create());
   }
 
   /** Mic audio: s16le mono 16 kHz, any length. Order is preserved. */
@@ -160,14 +166,37 @@ export class Conversation {
         this.#spec = null;
         turn.speculationsDropped++;
       }
+      // A new stretch of speech: whatever the last pause decided no longer applies.
+      turn.pause = (turn.pause ?? 0) + (turn.peeked ? 1 : 0);
+      turn.peeked = false;
+      turn.holdMs = undefined;
       this.#maybePartial(t);
       return;
     }
     const silence = t - this.#lastVoiceAt;
-    if (silence >= config.vad.endpointMs) return this.#endUserTurn(t);
+    if (silence >= (turn.holdMs ?? config.vad.endpointMs)) return this.#endUserTurn(t);
     if (!this.#spec && config.vad.speculateMs > 0 && silence >= config.vad.speculateMs) {
       this.#spec = this.#beginReply(turn, this.#utt.pcm(), t);
+      this.#holdIfUnfinished(turn, this.#spec.heard);
+    } else if (config.vad.speculateMs <= 0 && !turn.peeked && silence >= PEEK_MS) {
+      // No speculative reply to borrow a transcript from: decode the words so far just for this.
+      this.#holdIfUnfinished(turn, transcribe(this.#deps.stt, this.#utt.pcm()).then((r) => r.text));
     }
+  }
+
+  /** If the words so far stop mid-thought, give the caller longer before the turn ends (lib/endpoint.mjs). */
+  #holdIfUnfinished(turn, heard) {
+    if (!(config.vad.endpointMaxMs > config.vad.endpointMs)) return;
+    turn.peeked = true;
+    const pause = turn.pause ?? 0;
+    Promise.resolve(heard)
+      .then((text) => {
+        if (this.#turn !== turn || !this.#userSpeaking || (turn.pause ?? 0) !== pause) return;
+        if (!looksUnfinished(text, config.stt.language)) return;
+        turn.holdMs = config.vad.endpointMaxMs;
+        turn.heldForMore = true;
+      })
+      .catch(() => {});
   }
 
   #startUserTurn(t) {
@@ -259,6 +288,8 @@ export class Conversation {
     const ac = new AbortController();
     const held = [];
     let confirmed = false;
+    let settled = false; // the work is over, one way or another
+    let complete = () => {};
     const emit = (fn) => (confirmed ? fn() : held.push(fn));
     let heardResolve;
     const reply = {
@@ -269,6 +300,8 @@ export class Conversation {
       confirm: () => {
         confirmed = true;
         for (const fn of held.splice(0)) fn();
+        // A speculative reply can be over (finished, or failed) before the turn is confirmed.
+        if (settled) complete();
       },
     };
     // Timings belong to this attempt; they are copied to the turn if it wins.
@@ -276,7 +309,9 @@ export class Conversation {
     const { tts, stt, llm, tap } = this.#deps;
     let voiceRef = this.#currentRef(); // fixed for the reply once a voice is known
     let text = "";
+    let spoken = "";
     let userText = "";
+    let failed = false;
 
     const run = async () => {
       const heard = knownText === null ? await transcribe(stt, pcm, ac.signal) : { text: knownText, wallMs: null };
@@ -286,7 +321,7 @@ export class Conversation {
       heardResolve(userText);
       emit(() => this.#send({ type: "final", turn: turn.id, text: userText }));
       if (!userText) return;
-      const history = [...this.#history, { role: "user", content: userText }];
+      let history = this.#fit([...this.#history, { role: "user", content: userText }]);
 
       const pieces = [];
       let llmDone = false;
@@ -331,19 +366,36 @@ export class Conversation {
       ttsLoop.catch(() => {});
 
       const chunker = new SentenceChunker();
+      // Markdown never reaches the voice or the captions: each piece is reduced to its words first
+      // (lib/speakable.mjs), and the caption is what is about to be said, a sentence at a time.
+      const say = (done) => {
+        const plain = done.map(speakable).filter(Boolean);
+        if (!plain.length) return;
+        t.firstPiece ??= now();
+        const caption = (spoken ? " " : "") + plain.join(" ");
+        spoken += caption;
+        emit(() => this.#send({ type: "reply_delta", turn: turn.id, text: caption }));
+        pieces.push(...plain);
+        wake();
+      };
       try {
-        for await (const delta of chat(llm, history, ac.signal, this.#system)) {
-          t.firstToken ??= now();
-          text += delta;
-          emit(() => this.#send({ type: "reply_delta", turn: turn.id, text: delta }));
-          const done = chunker.push(delta);
-          if (done.length) {
-            t.firstPiece ??= now();
-            pieces.push(...done);
-            wake();
+        for (let attempt = 0; ; attempt++) {
+          try {
+            for await (const delta of chat(llm, history, ac.signal, this.#system)) {
+              t.firstToken ??= now();
+              text += delta;
+              say(chunker.push(delta));
+            }
+            break;
+          } catch (e) {
+            // The endpoint's window turned out smaller than we thought: forget the older half and ask once more.
+            if (attempt || text || ac.signal.aborted || !isContextOverflow(e) || history.length < 2) throw e;
+            this.#history = this.#history.slice(Math.ceil(this.#history.length / 2));
+            history = fitHistory([...this.#history, { role: "user", content: userText }], approxTokens(history.map((m) => m.content).join("")) / 2);
+            console.log(`llm: the conversation no longer fits the model; kept its newest ${history.length} messages`);
           }
         }
-        pieces.push(...chunker.flush());
+        say(chunker.flush());
       } finally {
         t.llmDone = now();
         llmDone = true;
@@ -356,24 +408,40 @@ export class Conversation {
     run()
       .catch((e) => {
         heardResolve("");
-        if (!ac.signal.aborted) this.#error(e);
+        failed = !ac.signal.aborted;
+        // Held back like everything else: a failed guess at an unfinished sentence is nobody's business.
+        if (failed) emit(() => this.#error(e));
       })
       .finally(() => {
-        if (!confirmed) return; // a dropped speculation leaves no trace
-        if (this.#active === reply) this.#active = null;
-        Object.assign(turn.t, t);
-        turn.user = userText;
-        turn.reply = text.trim();
-        if (!userText) turn.discarded = "empty transcript";
-        else {
-          this.#history.push({ role: "user", content: userText });
-          // Simplification: after a barge-in this stores what was generated,
-          // not what was actually heard before playback stopped.
-          if (turn.reply) this.#history.push({ role: "assistant", content: turn.reply });
-        }
-        this.#finish(turn);
+        settled = true;
+        if (confirmed) complete(); // a dropped speculation leaves no trace
       });
+    complete = () => {
+      complete = () => {};
+      if (this.#active === reply) this.#active = null;
+      Object.assign(turn.t, t);
+      turn.user = userText;
+      turn.reply = text.trim();
+      turn.spoken = spoken;
+      if (!userText) turn.discarded = "empty transcript";
+      // A turn the LLM never answered is left out, so the next prompt isn't two callers' turns in a row.
+      else if (failed && !turn.reply) turn.discarded = "the reply failed";
+      else {
+        this.#history.push({ role: "user", content: userText });
+        // Simplification: after a barge-in this stores what was generated,
+        // not what was actually heard before playback stopped.
+        if (turn.reply) this.#history.push({ role: "assistant", content: turn.reply });
+        if (this.#history.length > 400) this.#history.splice(0, this.#history.length - 400);
+      }
+      this.#finish(turn);
+    };
     return reply;
+  }
+
+  /** The newest turns that fit the model's window beside the persona and the reply (lib/history.mjs). */
+  #fit(history) {
+    const l = config.llm;
+    return fitHistory(history, l.contextTokens - l.maxTokens - 64 - approxTokens(this.#system ?? l.system));
   }
 
   #finish(turn) {
@@ -383,6 +451,10 @@ export class Conversation {
       at: new Date().toISOString(),
       user: turn.user ?? "",
       reply: turn.reply ?? "",
+      // What the voice said: the reply without its markdown.
+      spoken: turn.spoken ?? "",
+      // The words stopped mid-thought, so the turn was given longer to continue.
+      held_for_more: turn.heldForMore ?? false,
       barged_in: turn.bargedIn,
       discarded: turn.discarded ?? null,
       speculative: turn.speculative ?? false,

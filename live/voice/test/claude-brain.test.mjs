@@ -4,7 +4,8 @@ import { createServer } from "node:http";
 import { PassThrough } from "node:stream";
 import { test } from "node:test";
 
-import { createBrain } from "../lib/claude/brain.mjs";
+import { createBrain, isAuthFailure } from "../lib/claude/brain.mjs";
+import { chat } from "../lib/llm.mjs";
 import { cleanEnv, openClaude } from "../lib/claude/claude-proc.mjs";
 
 /** A fake `claude` child speaking stream-json. `script(line, out)` reacts to each stdin line. */
@@ -29,8 +30,11 @@ function fakeChild(script) {
 const delta = (t) => ({ type: "stream_event", event: { type: "content_block_delta", delta: { type: "text_delta", text: t } } });
 
 test("cleanEnv drops API keys and CLAUDE_ markers, keeps the config dir, switches CLAUDE.md off", () => {
-  const e = cleanEnv({ ANTHROPIC_API_KEY: "k", CLAUDE_CODE_CHILD_SESSION: "1", CLAUDECODE: "1", CLAUDE_CONFIG_DIR: "/c", PATH: "/p" });
+  const e = cleanEnv({ ANTHROPIC_API_KEY: "k", ANTHROPIC_BASE_URL: "https://proxy.example", ANTHROPIC_CUSTOM_HEADERS: "x: y", CLAUDE_CODE_CHILD_SESSION: "1", CLAUDECODE: "1", CLAUDE_CONFIG_DIR: "/c", PATH: "/p" });
   assert.equal(e.ANTHROPIC_API_KEY, undefined);
+  // A base URL inherited from a parent Claude Code session, without that session's credentials, answers 401.
+  assert.equal(e.ANTHROPIC_BASE_URL, undefined);
+  assert.equal(e.ANTHROPIC_CUSTOM_HEADERS, undefined);
   assert.equal(e.CLAUDE_CODE_CHILD_SESSION, undefined);
   assert.equal(e.CLAUDECODE, undefined);
   assert.equal(e.CLAUDE_CONFIG_DIR, "/c");
@@ -169,4 +173,47 @@ test("brain: errors surface, remote hosts and browser origins are refused, keys 
   assert.equal((await fetch(u)).status, 401);
   assert.equal((await fetch(u, { headers: { authorization: "Bearer s3cret" } })).status, 200);
   server.close();
+});
+
+const AUTH_401 = 'API Error: 401 {"type":"error","error":{"type":"authentication_error","message":"OAuth token has expired."}}';
+
+test("brain: a 401 from a login that went stale is retried once on a new claude process", async () => {
+  assert.ok(isAuthFailure(AUTH_401) && isAuthFailure("Invalid API key · Please run /login") && !isAuthFailure("overloaded_error"));
+  let n = 0;
+  const b = await boot(async (t, onDelta) => { if (++n === 1) return { error: AUTH_401 }; onDelta("Hello again."); return {}; });
+  const history = [sys, { role: "user", content: "one" }, { role: "assistant", content: "ok." }, { role: "user", content: "two" }];
+  const r = await b.ask(history);
+  assert.equal(contentOf(r.text), "Hello again.");
+  assert.doesNotMatch(r.text, /401/);
+  assert.equal(b.opened.length, 2);
+  assert.ok(b.opened[0].closed && !b.opened[1].closed);
+  assert.match(b.opened[1].sent[0], /Caller: one\nYou: ok\.\n\nThe caller now says: two$/); // the new process knows the call so far
+  b.stop();
+});
+
+test("brain: signed out for real: the caller is told how to sign in, and the worker's LLM client treats it as a failed reply", async () => {
+  const b = await boot(async () => ({ error: AUTH_401 }));
+  const r = await b.ask([sys, { role: "user", content: "hi" }]);
+  assert.match(r.text, /Claude isn't signed in on this computer/);
+  assert.equal(b.opened.length, 2);
+  // lib/llm.mjs used to read this stream as an empty reply: silence, with the 401 only in the worker's console.
+  const llm = { baseUrl: `${b.url}/v1`, model: "claude", apiKey: "" };
+  await assert.rejects(async () => { for await (const _ of chat(llm, [{ role: "user", content: "hi" }], undefined, "You are Pip.")) { /* nothing */ } }, /Claude isn't signed in/);
+  b.stop();
+});
+
+test("brain: an interrupted turn that never reports back does not hold up the next one", async () => {
+  let n = 0;
+  const b = await boot((t, onDelta) => { if (++n === 1) { onDelta("Once upon "); return new Promise(() => {}); } onDelta("Four."); return Promise.resolve({}); });
+  const ac = new AbortController();
+  const first = b.ask([sys, { role: "user", content: "story" }], { signal: ac.signal }).catch(() => {});
+  await new Promise((r) => setTimeout(r, 80));
+  ac.abort();
+  await first;
+  const t0 = Date.now();
+  const r = await b.ask([sys, { role: "user", content: "what is two plus two" }]);
+  assert.equal(contentOf(r.text), "Four.");
+  assert.ok(Date.now() - t0 < 2000, `waited ${Date.now() - t0} ms`);
+  assert.ok(b.opened[0].closed);
+  b.stop();
 });

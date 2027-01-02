@@ -39,8 +39,8 @@ const download: Messages["download"] = {
     video:
       "Mirli dalam tiga puluh detik: ketik prompt, dengarkan efek suara, musik, dan suara, lalu ganti model",
     stars: "Bintang GitHub",
-    downloads: "Unduhan installer",
-    latestDownloads: "{count} dari rilis terbaru",
+    downloads: "Total unduhan installer",
+    latestDownloads: "{count} untuk {version}",
     forks: "Fork",
     inside: {
       app: "<title>Aplikasi desktop</title> <rest>beserta server lokalnya. Tidak ada yang keluar dari komputer Anda.</rest>",

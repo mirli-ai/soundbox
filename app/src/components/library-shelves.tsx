@@ -118,7 +118,7 @@ export function ShelfTile({
   name,
   count,
   ...rest
-}: { name: string; count: number } & ({ to: string } | { onClick: () => void })) {
+}: { name: string; count: number | "catalogue" } & ({ to: string } | { onClick: () => void })) {
   const body = (
     <>
       <span className="relative block aspect-square overflow-hidden rounded-md ring-1 ring-border ring-inset">
@@ -128,7 +128,7 @@ export function ShelfTile({
         </span>
       </span>
       <span className="readout text-muted-foreground">
-        {count} sound{count === 1 ? "" : "s"}
+        {count === "catalogue" ? "Sample catalogue" : `${count} sound${count === 1 ? "" : "s"}`}
       </span>
     </>
   );

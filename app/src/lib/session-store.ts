@@ -44,6 +44,8 @@ export interface ComposerSettings {
   steps: number | null;
   cfg: number | null;
   variations: number;
+  /** Make the take a seamless loop. Read through `canLoop`. */
+  loop: boolean;
   tags: string[];
   /** An audio-to-audio edit of an existing library sound, or null for a
    *  plain render. The sound rides along so the form can show what is being
@@ -158,6 +160,7 @@ const EMPTY_SETTINGS: ComposerSettings = {
   steps: null,
   cfg: null,
   variations: 1,
+  loop: false,
   tags: [],
   edit: null,
   sourceSound: null,

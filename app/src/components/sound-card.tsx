@@ -1,16 +1,20 @@
+import { webEvents } from "@/lib/web-events";
 /** One saved sound: rename, play, tag, favourite, download, reuse, delete. */
 
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   AudioLinesIcon,
+  AudioWaveformIcon,
   BotIcon,
   DownloadIcon,
   ExpandIcon,
+  FileAudioIcon,
   RepeatIcon,
   FolderIcon,
   FolderOpenIcon,
   Maximize2Icon,
+  ImageIcon,
   MicIcon,
   MoreHorizontalIcon,
   PencilIcon,
@@ -27,7 +31,7 @@ import {
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 
-import { QualityBadge } from "@/components/quality-badge";
+import { QualityRepair } from "@/components/quality-repair";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -43,7 +47,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { MasterDialog } from "@/components/master-dialog";
+import { SoundExportDialog } from "@/components/sound-export-dialog";
 import { OpenInStudioDialog, StemPickerDialog } from "@/components/stem-picker";
+import { stockPortrait } from "@/lib/stock-voices";
 import { useVoice } from "@/components/voice-avatar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { PeakGlyph } from "@/components/peak-glyph";
@@ -62,6 +69,8 @@ import {
   useSettings,
   useUpdateSound,
   useCan,
+  useImageStatus,
+  useSoundArtwork,
 } from "@/lib/queries";
 import { api } from "@/lib/api";
 import { usePlayerStore } from "@/lib/player-store";
@@ -102,6 +111,15 @@ interface SoundCardProps {
 /** How recent a sound has to be, when its row first mounts, to count as one
  *  that has just arrived rather than one the page is merely listing. */
 const FRESH_MS = 20_000;
+
+function BrowserArtworkAction({ sound }: { sound: Sound }) {
+  const artwork = useSoundArtwork();
+  const status = useImageStatus();
+  if (!status.data?.ready) return null;
+  return <DropdownMenuItem disabled={artwork.isPending} onClick={() => artwork.mutate(sound.id)}>
+    <ImageIcon />{sound.artwork ? "Redraw cover" : "Draw cover"}
+  </DropdownMenuItem>;
+}
 
 export function SoundCard({
   sound,
@@ -165,6 +183,8 @@ export function SoundCard({
    *  onto lanes). */
   const [stemPicker, setStemPicker] = useState(false);
   const [studioDialog, setStudioDialog] = useState(false);
+  const [masterDialog, setMasterDialog] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const qc = useQueryClient();
   // First available stem-separation model, if any — sep models aren't
   // model-per-sound configurable from here, so "split into stems" always
@@ -172,7 +192,7 @@ export function SoundCard({
   const sepModel = models?.find((e) => e.task === "sep");
   // A derived sound — a stem, a split half, an edit — has already been
   // taken apart as far as it goes, so it only ever opens whole.
-  const splittable = Boolean(sepModel) && sound.parent_id == null;
+  const splittable = Boolean(sepModel) && sound.parent_id == null && sound.model !== "mirli-stereo";
   const canExtend = Boolean(onEdit) && Boolean(models?.some((m) => m.task === "gen" && m.supports.extend));
   const canCover = Boolean(onEdit) && Boolean(models?.some((m) => m.task === "gen" && m.supports.cover));
   const [projectMenuOpen, setProjectMenuOpen] = useState(false);
@@ -311,17 +331,20 @@ export function SoundCard({
     />
   );
 
+  const exportDialogEl = exporting && <SoundExportDialog sounds={[sound]} onClose={() => setExporting(false)} />;
+
   /** The library split: each stem kept becomes its own sound. */
   const stemDialog = sepModel && (
     <StemPickerDialog
       open={stemPicker}
       onOpenChange={setStemPicker}
       busy={separating}
-      description={`Each stem you keep becomes its own sound in the library, under “${sound.name}”.`}
-      onConfirm={(stems) => {
+      description={can.browser_only ? sepModel.description : `Each stem you keep becomes its own sound in the library, under “${sound.name}”.`}
+      allowStereo={can.browser_only && sound.channels === 2}
+      onConfirm={(stems, stereo) => {
         setSeparating(true);
         separate.mutate(
-          { modelId: sepModel.id, sourceSoundId: sound.id, stems },
+          { modelId: stereo ? "mirli-stereo" : sepModel.id, sourceSoundId: sound.id, stems: stereo ? null : stems },
           {
             onSuccess: ({ job_id }) => {
               const stop = api.subscribeJob(job_id, (job) => {
@@ -466,14 +489,20 @@ export function SoundCard({
             >
               {/* What you make from a sound comes first: split it, take it
                   to the Studio, extend it. Housekeeping follows. */}
-              <DropdownMenuItem disabled={separating} onClick={splitStems}>
+              {(!can.browser_only || splittable) && <DropdownMenuItem disabled={separating} onClick={splitStems}>
                 <ScissorsIcon />
                 Split into stems…
-              </DropdownMenuItem>
-              <DropdownMenuItem disabled={opening} onClick={startStudio}>
+              </DropdownMenuItem>}
+              {!can.browser_only && <><DropdownMenuItem disabled={opening} onClick={startStudio}>
                 <SlidersHorizontalIcon />
                 {sound.parent_id == null ? "Open in Studio…" : "Open in Studio"}
-              </DropdownMenuItem>
+              </DropdownMenuItem></>}
+              {!can.browser_only && (
+                <DropdownMenuItem onClick={() => setMasterDialog(true)}>
+                  <AudioWaveformIcon />
+                  Master…
+                </DropdownMenuItem>
+              )}
               {canExtend && (
                 <DropdownMenuItem onClick={() => onEdit!("extend", sound)}>
                   <ExpandIcon />
@@ -486,10 +515,10 @@ export function SoundCard({
                   Cover in a new style
                 </DropdownMenuItem>
               )}
-              <DropdownMenuItem onClick={() => navigate(`/voice/new/clone?from=${sound.id}`)}>
+              {!can.browser_only && <><DropdownMenuItem onClick={() => navigate(`/voice/new/clone?from=${sound.id}`)}>
                 <MicIcon />
                 Make a voice from this
-              </DropdownMenuItem>
+              </DropdownMenuItem></>}
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={() => openDetails(sound)}>
                 <Maximize2Icon />
@@ -501,6 +530,12 @@ export function SoundCard({
                   Open full page
                 </Link>
               </DropdownMenuItem>
+              {can.browser_only && <BrowserArtworkAction sound={sound} />}
+              {webEvents.share && sound.prompt.trim() && sound.model !== "browser-htdemucs" && (
+                <DropdownMenuItem onSelect={() => webEvents.share?.(sound)}>
+                  <SendIcon /> Share prompt with Mirli…
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem onClick={() => (renameAfterMenu.current = true)}>
                 <PencilIcon />
                 Rename
@@ -527,8 +562,8 @@ export function SoundCard({
                         description: "Install ffmpeg and it'll transcode automatically next time.",
                       });
                     }
-                  } catch {
-                    toast.error("Download failed");
+                  } catch (e) {
+                    toast.error("Download failed", { description: e instanceof Error ? e.message : undefined });
                   } finally {
                     setDownloading(false);
                   }
@@ -537,6 +572,12 @@ export function SoundCard({
                 <DownloadIcon />
                 Download
               </DropdownMenuItem>
+              {!can.browser_only && (
+                <DropdownMenuItem onSelect={() => setExporting(true)}>
+                  <FileAudioIcon />
+                  Export…
+                </DropdownMenuItem>
+              )}
               {can.reveal && (
                 <DropdownMenuItem onClick={() => reveal.mutate(sound.id)}>
                   <FolderOpenIcon />
@@ -569,6 +610,7 @@ export function SoundCard({
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          {masterDialog && <MasterDialog sound={sound} open onOpenChange={setMasterDialog} />}
     </>
   );
 
@@ -600,9 +642,10 @@ export function SoundCard({
       <TooltipContent className="@4xl:hidden">{label}</TooltipContent>
     </Tooltip>
   );
+  const splitAction = can.browser_only && splittable && quickAction("split", "Split stems", <ScissorsIcon />, splitStems, separating);
   const quickActions = (
     <>
-      {quickAction("studio", "Open in Studio", <SlidersHorizontalIcon />, startStudio, opening)}
+      {!can.browser_only && quickAction("studio", "Open in Studio", <SlidersHorizontalIcon />, startStudio, opening)}
       {canExtend && quickAction("extend", "Extend", <ExpandIcon />, () => onEdit!("extend", sound))}
     </>
   );
@@ -648,7 +691,7 @@ export function SoundCard({
             className="text-muted-foreground mt-0.5 flex min-w-0 items-center gap-1 truncate text-xs"
             title={recipeLine(sound, modelName)}
           >
-            <QualityBadge qa={sound.qa} className="mr-1" />
+            <QualityRepair sound={sound} className="mr-1" />
             <UserRoundIcon className="size-3 shrink-0" aria-hidden="true" />
             <span className="truncate">{recipeLine(sound, modelName)}</span>
             {sound.tags.length > 0 && (
@@ -686,6 +729,7 @@ export function SoundCard({
             </Tooltip>
           )}
 
+          {splitAction}
           {actions}
         </div>
     </>
@@ -768,7 +812,7 @@ export function SoundCard({
             "text-base font-medium",
           )}
           <p className="text-muted-foreground mt-0.5 truncate text-sm" title={log}>
-            <QualityBadge qa={sound.qa} className="mr-2 align-middle" />
+            <QualityRepair sound={sound} className="mr-2 align-middle" />
             {/* The model rides here until the row is wide enough for its own
                 column. */}
             <span className="@6xl:hidden">{modelName ?? sound.model} · </span>
@@ -785,11 +829,13 @@ export function SoundCard({
         <div className="flex items-center gap-0.5">
           {/* On a phone-width list the name needs the room; the same three
               actions head the ··· menu. */}
+          {splitAction}
           <span className="hidden @xl:contents">{quickActions}</span>
           {actions}
         </div>
         {stemDialog}
         {studioDialogEl}
+        {exportDialogEl}
       </li>
     );
   }
@@ -807,6 +853,7 @@ export function SoundCard({
         {row}
         {stemDialog}
         {studioDialogEl}
+        {exportDialogEl}
       </div>
     );
   }
@@ -824,6 +871,7 @@ export function SoundCard({
       {row}
       {stemDialog}
       {studioDialogEl}
+      {exportDialogEl}
     </Card>
   );
 }
@@ -850,7 +898,7 @@ export function SoundTileArt({ sound }: { sound: Sound }) {
   // Unconditionally, not folded into the `??` chain below: short-circuiting
   // past it would make the hook conditional on the sound having its own cover.
   const voice = useVoice(sound.voice_id);
-  const art = sound.artwork ?? voice?.artwork ?? null;
+  const art = sound.artwork ?? voice?.artwork ?? stockPortrait(voice?.voice_id) ?? null;
 
   if (art && !failed) {
     return (

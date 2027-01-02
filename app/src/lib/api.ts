@@ -32,6 +32,8 @@ export type ModelProvider = "local" | "endpoint";
  * flag is true; a sandboxed server (MIRLI_SANDBOXED=1) turns them all off.
  */
 export interface Capabilities {
+  /** All inference and storage stay in this browser. */
+  browser_only?: boolean;
   sandboxed: boolean;
   /** Settings keys the server ignores on PATCH. */
   settings_locked: string[];
@@ -159,6 +161,8 @@ export interface VcControls {
 }
 
 export interface Model {
+  /** Network size on first use for an in-browser model. */
+  browser_bytes?: number;
   id: string;
   name: string;
   vendor: string;
@@ -186,10 +190,15 @@ export interface Model {
   /** Built-in voice names this model ships (for a "tts" model that has them),
    *  or empty when a reference clip is the only way to pick a voice. */
   voice_ids: string[];
+  /** What is documented about those voices, by voice id. */
+  voice_attributes?: Record<string, VoiceAttributes>;
   /** True for a cloning/conversion-only family with no default voice at all
    *  (e.g. Chatterbox) — pickers must not offer a "Model default" choice for
    *  one of these. */
   requires_voice_reference?: boolean;
+  /** Set when this model makes a voice from a written description, with the
+   *  line its takes say by default. Absent from an older server. */
+  voice_design?: { sample_text: string } | null;
   /** "vc" models: what a conversion can be steered with. Null or absent for
    *  every other task, and on an older server. */
   vc_controls?: VcControls | null;
@@ -344,6 +353,28 @@ export interface TrainingFolderResult {
   skipped: { file: string; reason: string }[];
 }
 
+/** What a voice sounds like; null where unset. Mirrors the server's
+ *  voices/attributes.ts. */
+export interface VoiceAttributes {
+  gender: "female" | "male" | "neutral" | null;
+  age: "child" | "teen" | "young_adult" | "middle_aged" | "senior" | null;
+  /** As typed: "American". */
+  accent: string | null;
+  /** ISO 639 code: "en". */
+  language: string | null;
+  use_case:
+    | "narration"
+    | "conversational"
+    | "characters"
+    | "assistant"
+    | "support"
+    | "broadcast"
+    | "education"
+    | "meditation"
+    | "advertising"
+    | null;
+}
+
 export interface Voice {
   id: string;
   name: string;
@@ -360,6 +391,9 @@ export interface Voice {
   /** Free text about the voice — and the description a generated avatar is
    *  drawn from, so it is worth filling in. */
   notes?: string | null;
+  /** Free tags and structured attributes. Absent on an older server. */
+  tags?: string[];
+  attributes?: VoiceAttributes;
   /** Served URL of a generated avatar (`/artwork/…png`), or null/absent when
    *  none has been drawn. Optional so a server predating artwork still fits. */
   artwork?: string | null;
@@ -411,6 +445,10 @@ export interface VoiceCreate {
 export interface VoicePatch {
   name?: string;
   notes?: string | null;
+  /** Replaces the whole list. */
+  tags?: string[];
+  /** Only the fields given change; null clears one. */
+  attributes?: Partial<VoiceAttributes>;
   /** A clone's model; null unpins it. A built-in voice can't move. */
   model_id?: string | null;
   samples?: { id: string; reference_text?: string | null }[];
@@ -716,6 +754,7 @@ export interface EnhanceResponse {
 /** Re-exported rather than redeclared: the assistant and the studio planner
  *  are handed the very same snapshot. */
 export type { StudioContext } from "./studio-command";
+import type { DownloadFormat } from "./format";
 import type { DeviceSpec } from "./devices";
 import type { StudioContext } from "./studio-command";
 
@@ -844,6 +883,24 @@ export interface TrashList {
   items: TrashItem[];
 }
 
+export type MasterCharacter = "warm" | "balanced" | "bright";
+export type MasterLoudness = "low" | "medium" | "high";
+export interface MasterSettings {
+  character: MasterCharacter;
+  loudness: MasterLoudness;
+}
+
+/** What a master was made with, and what it measures. */
+export interface SoundMastering extends MasterSettings {
+  target_lufs: number;
+  lufs: number;
+  true_peak_db: number;
+  /** LU, or null under 3 seconds. */
+  loudness_range: number | null;
+  /** Integrated loudness of the original (`parent_id`). */
+  source_lufs: number;
+}
+
 export interface Sound {
   id: string;
   created_at: string;
@@ -891,6 +948,8 @@ export interface Sound {
    *  normalise, reverse, gain, EQ, pitch/time-stretch), or null for an
    *  original generation. */
   parent_id?: string | null;
+  /** Shared by the stems one split wrote; absent on an older server. */
+  split_id?: string | null;
   /** Served URL of generated cover art (`/artwork/…png`), or null/absent.
    *  Only music tracks get one in the app. */
   artwork?: string | null;
@@ -903,8 +962,18 @@ export interface Sound {
    *  renders. Null/absent for sounds it never ran on (older sounds, imports,
    *  stems, splits and mixes). */
   qa?: SoundQa | null;
+  /** Set on a master: its presets and measured levels. */
+  mastering?: SoundMastering | null;
+  /** Where it repeats, in seconds, or null for a sound that is not a loop.
+   *  `end_s` is where playback jumps back to `start_s`. */
+  loop_points?: LoopPoints | null;
   /** When it went to the trash, or null. Lists leave trashed sounds out. */
   deleted_at?: string | null;
+}
+
+export interface LoopPoints {
+  start_s: number;
+  end_s: number;
 }
 
 /** What the automatic check found about one sound (server `audio/qa.ts`). */
@@ -937,7 +1006,11 @@ export type SoundEditOp =
   | "highpass"
   | "lowpass"
   | "pitch"
-  | "stretch";
+  | "stretch"
+  | "declip"
+  | "declick"
+  /** Both of the above in one pass. */
+  | "repair";
 
 /** One non-destructive edit — always produces a new derived `Sound` rather
  *  than mutating the source. Only the fields the chosen `op` needs matter. */
@@ -980,6 +1053,8 @@ export interface GenerateRequest {
   steps?: number | null;
   cfg?: number | null;
   variations?: number;
+  /** Make the take repeat with no audible seam. */
+  loop?: boolean;
   tags?: string[];
   /** Group this generation into an existing session. Omit and the server
    *  starts a new one titled from the prompt; the id comes back on the job's
@@ -1010,6 +1085,14 @@ export interface GenerateRequest {
 export interface StemSelection {
   keep: string[];
   rest: "discard" | "merge";
+}
+
+/** One stem in a balance: the same three controls a studio track has. */
+export interface StemLevel {
+  sound_id: string;
+  gain_db: number;
+  muted: boolean;
+  soloed: boolean;
 }
 
 /** What htdemucs and its siblings produce. A default for a picker that has to
@@ -1104,6 +1187,8 @@ export interface Project {
  * the timeline afterwards.
  */
 export type StoryBuilder = "script" | "music";
+
+export type CaptionFormat = "srt" | "vtt";
 
 /** Where a story opens, by which builder owns it. The one place that turns a
  *  story into a URL. */
@@ -1347,6 +1432,7 @@ export type JobKind =
   | "convert"
   | "segment"
   | "export"
+  | "master"
   /** A model self-test: one short render, timed, nothing saved. */
   | "selftest"
   /** Speech to text for a voice clip's transcript. */
@@ -1355,7 +1441,28 @@ export type JobKind =
   | "train_voice"
   /** Setting up the voice trainer's Python environment. */
   | "install_trainer"
-  | "sing";
+  | "sing"
+  /** Takes of a voice from a written description. */
+  | "design";
+/** One unsaved take of a described voice, in a "design" job's `result.takes`. */
+export interface VoiceDesignTake {
+  id: string;
+  file: string;
+  model: string;
+  description: string;
+  text: string;
+  seed: number;
+  duration_s: number;
+}
+
+export interface VoiceDesignRequest {
+  model: string;
+  description: string;
+  /** What the takes say; null for the model's own sample line. */
+  text?: string | null;
+  count?: number;
+}
+
 /** What `POST /api/transcribe` answers. */
 export interface Transcription {
   text: string;
@@ -1468,7 +1575,10 @@ export interface ProfileList {
 export interface Settings {
   data_dir: string;
   hf_token_set: boolean;
-  output_format: "wav" | "mp3";
+  /** Hugging Face mirror models download from. "" is huggingface.co. Absent
+   *  from a server older than this field. */
+  hf_endpoint?: string;
+  output_format: DownloadFormat;
   normalize_lufs: number | null;
   trim_silence: boolean;
   auto_unload_minutes: number;
@@ -1547,11 +1657,13 @@ export interface UpdateStatus {
 
 /** `hf_token` is write-only — the server never echoes it back. */
 export interface SettingsPatch {
-  output_format?: "wav" | "mp3";
+  output_format?: DownloadFormat;
   normalize_lufs?: number | null;
   trim_silence?: boolean;
   auto_unload_minutes?: number;
   hf_token?: string;
+  /** "" goes back to huggingface.co. */
+  hf_endpoint?: string;
   device?: "auto" | "cuda" | "mps" | "cpu";
   otel_endpoint?: string;
   /** Replaces the whole list — send every id that should stay enabled, not
@@ -1678,6 +1790,8 @@ export interface SoundPatch {
    *  override that beats whatever it would otherwise inherit from its
    *  session. Omit entirely to leave filing untouched. */
   project_id?: string | null;
+  /** Set where the sound repeats, or (explicit `null`) clear it. */
+  loop_points?: LoopPoints | null;
 }
 
 export interface TagCount {
@@ -1918,6 +2032,8 @@ export interface MirliApi {
   /** Non-destructive: always returns a new derived sound rather than
    *  modifying `id`'s audio in place. */
   editSound(id: string, req: SoundEditRequest): Promise<Sound>;
+  /** Master a sound into a new one. Async: returns a job. */
+  masterSound(id: string, settings: MasterSettings): Promise<JobRef>;
   /** Reveal the sound's WAV on disk in the OS file manager. Local-only, like
    *  everything else here. */
   revealSound(id: string): Promise<void>;
@@ -1929,6 +2045,10 @@ export interface MirliApi {
     sourceSoundId: string,
     stems?: StemSelection | null,
   ): Promise<JobRef>;
+  /** Render a balance of a sound's stems to a new sound made from it. */
+  saveStemMix(soundId: string, stems: StemLevel[]): Promise<Sound>;
+  /** The named stems as one zip of WAVs. */
+  downloadStems(soundId: string, stemIds: string[]): Promise<Blob>;
   /** Regenerate one window of a sound, keeping the rest of it. Async like
    *  `generate` — it is a model render, so it returns a job. */
   repaintSound(req: RepaintRequest): Promise<JobRef>;
@@ -1999,14 +2119,21 @@ export interface MirliApi {
   insertTrack(storyId: string, trackIndex: number, patch: TrackPatch): Promise<StoryTrack>;
   deleteTrack(storyId: string, trackIndex: number): Promise<{ removed_clips: number }>;
   /** Mix the whole timeline down to one sound. Async: returns a job. */
-  exportStory(storyId: string): Promise<JobRef>;
+  exportStory(storyId: string, mastering?: MasterSettings | null): Promise<JobRef>;
+  /** The story's spoken lines as a caption file's text, timed to its export. */
+  storyCaptions(
+    storyId: string,
+    options: { format: CaptionFormat; speakers: boolean },
+  ): Promise<string>;
   /** Open a library sound in the studio. With `separate`, it is split into
-   *  stems first and each lands on its own track. Async: the job's result
-   *  carries `story_id`. */
+   *  stems first and each lands on its own track. With `levels`, those
+   *  existing stems are laid out with their volume, mute and solo. Async: the
+   *  job's result carries `story_id`. */
   storyFromSound(
     soundId: string,
     separate?: boolean,
     stems?: StemSelection | null,
+    levels?: StemLevel[] | null,
   ): Promise<JobRef>;
   listProjects(): Promise<Project[]>;
   createProject(name: string): Promise<Project>;
@@ -2025,6 +2152,12 @@ export interface MirliApi {
     tidy?: boolean,
     referenceText?: string | null,
   ): Promise<Voice>;
+  /** Takes of a voice from a written description, as a job. */
+  designVoice(req: VoiceDesignRequest): Promise<JobRef>;
+  /** Keep a take as a clone voice. `modelId` only matters when the model that
+   *  designed it cannot read from a clip. */
+  saveDesignTake(takeId: string, name: string, modelId?: string | null): Promise<Voice>;
+  deleteDesignTake(takeId: string): Promise<void>;
   /** Add a clip to a clone voice: a WAV from disk or the mic, or a library
    *  sound by id. Returns the voice with its new clip list. */
   addVoiceSample(
@@ -2181,6 +2314,13 @@ export class ApiError extends Error {
 }
 
 export async function request<T>(path: string, init?: RequestInit): Promise<T> { // [audiobooks:core] exported
+  const res = await send(path, init);
+  if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
+}
+
+/** The request behind `request`: throws an `ApiError` unless it succeeded. */
+async function send(path: string, init?: RequestInit): Promise<Response> {
   let res: Response;
   try {
     res = await fetch(path, {
@@ -2219,8 +2359,7 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
     }
     throw new ApiError(detail, res.status, failure);
   }
-  if (res.status === 204) return undefined as T;
-  return (await res.json()) as T;
+  return res;
 }
 
 function qs(query: object | undefined): string {
@@ -2385,6 +2524,12 @@ export const httpApi: MirliApi = {
       body: JSON.stringify(req),
     }),
 
+  masterSound: (id, settings) =>
+    request<JobRef>(`/api/sounds/${encodeURIComponent(id)}/master`, {
+      method: "POST",
+      body: JSON.stringify(settings),
+    }),
+
   /** Reveal the sound's WAV on disk — Explorer, Finder, or the Linux
    *  desktop's default file manager. Only makes sense locally, which is the
    *  only way Mirli runs. */
@@ -2396,6 +2541,18 @@ export const httpApi: MirliApi = {
       method: "POST",
       body: JSON.stringify({ model: modelId, source_sound_id: sourceSoundId, stems }),
     }),
+
+  saveStemMix: (soundId, stems) =>
+    request<Sound>(`/api/sounds/${encodeURIComponent(soundId)}/stem-mix`, {
+      method: "POST",
+      body: JSON.stringify({ stems }),
+    }),
+
+  downloadStems: async (soundId, stemIds) => {
+    const res = await fetch(`/api/sounds/${encodeURIComponent(soundId)}/stems.zip${qs({ ids: stemIds })}`);
+    if (!res.ok) throw new ApiError(`Download failed (${res.status})`, res.status);
+    return res.blob();
+  },
 
   repaintSound: (req) =>
     request<JobRef>("/api/repaint", { method: "POST", body: JSON.stringify(req) }),
@@ -2571,13 +2728,19 @@ export const httpApi: MirliApi = {
       { method: "DELETE" },
     ),
 
-  exportStory: (storyId) =>
-    request<JobRef>(`/api/stories/${encodeURIComponent(storyId)}/export`, { method: "POST" }),
+  exportStory: (storyId, mastering = null) =>
+    request<JobRef>(`/api/stories/${encodeURIComponent(storyId)}/export`, {
+      method: "POST",
+      body: JSON.stringify({ mastering }),
+    }),
 
-  storyFromSound: (soundId, separate = false, stems = null) =>
+  storyCaptions: async (storyId, options) =>
+    (await send(`/api/stories/${encodeURIComponent(storyId)}/captions${qs(options)}`)).text(),
+
+  storyFromSound: (soundId, separate = false, stems = null, levels = null) =>
     request<JobRef>("/api/stories/from-sound", {
       method: "POST",
-      body: JSON.stringify({ sound_id: soundId, separate, stems }),
+      body: JSON.stringify({ sound_id: soundId, separate, stems, levels }),
     }),
 
   listProjects: () => request<Project[]>("/api/projects"),
@@ -2613,6 +2776,18 @@ export const httpApi: MirliApi = {
         headers: { "Content-Type": "audio/wav" },
       },
     ),
+
+  designVoice: (req) =>
+    request<JobRef>("/api/voices/design", { method: "POST", body: JSON.stringify(req) }),
+
+  saveDesignTake: (takeId, name, modelId) =>
+    request<Voice>(`/api/voices/design/takes/${encodeURIComponent(takeId)}/save`, {
+      method: "POST",
+      body: JSON.stringify({ name, model_id: modelId ?? null }),
+    }),
+
+  deleteDesignTake: (takeId) =>
+    request<void>(`/api/voices/design/takes/${encodeURIComponent(takeId)}`, { method: "DELETE" }),
 
   transcribe: (source, language) =>
     "file" in source

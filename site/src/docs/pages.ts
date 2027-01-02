@@ -44,6 +44,7 @@ import * as studioEffects from "../../../docs/STUDIO-EFFECTS.md?doc";
 import * as audiobooks from "../../../docs/AUDIOBOOKS.md?doc"; // [audiobooks:soundscape]
 import * as library from "../../../docs/LIBRARY.md?doc";
 import * as libraryEditing from "../../../docs/LIBRARY-EDITING.md?doc";
+import * as exportPresets from "../../../docs/EXPORT-PRESETS.md?doc";
 import * as artwork from "../../../docs/ARTWORK.md?doc";
 import * as api from "../../../docs/API.md?doc";
 import * as apiQuickstart from "../../../docs/API-QUICKSTART.md?doc";
@@ -69,6 +70,7 @@ import * as apiAgents from "../../../docs/API-AGENTS.md?doc";
 import * as apiAssistant from "../../../docs/API-ASSISTANT.md?doc";
 import * as apiConversations from "../../../docs/API-CONVERSATIONS.md?doc";
 import * as apiOpenai from "../../../docs/API-OPENAI.md?doc";
+import * as apiElevenlabs from "../../../docs/API-ELEVENLABS.md?doc";
 import * as mcp from "../../../docs/MCP.md?doc";
 import * as install from "../../../docs/INSTALL.md?doc";
 import * as installModels from "../../../docs/INSTALL-MODELS.md?doc";
@@ -468,6 +470,15 @@ export const DOC_PAGES: DocPage[] = [
     kind: "how-to",
     blurb: "Trim, reverse, change volume, EQ, pitch or speed, and split a track into stems, without losing the original.",
     ...libraryEditing,
+  },
+  {
+    slug: "export-presets",
+    label: "Export presets",
+    section: "Your library",
+    parent: "library",
+    kind: "how-to",
+    blurb: "Export sounds as WAV, OGG, Opus or MP3 files ready for Godot, Unity, Unreal, the web or mobile.",
+    ...exportPresets,
   },
   {
     slug: "install",
@@ -879,6 +890,15 @@ export const DOC_PAGES: DocPage[] = [
     kind: "reference",
     blurb: "Speech and transcription in OpenAI's request shapes, with a supported-fields table.",
     ...apiOpenai,
+  },
+  {
+    slug: "api-elevenlabs",
+    label: "ElevenLabs-compatible",
+    section: "HTTP API",
+    parent: "api",
+    kind: "reference",
+    blurb: "Speech, sound effects, transcription and voices in ElevenLabs' request shapes, with a supported-fields table.",
+    ...apiElevenlabs,
   },
   {
     slug: "agents",

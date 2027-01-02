@@ -22,7 +22,9 @@ export const MODEL_NAMES: Record<string, string> = {
   "audiocpp-stable-audio-3-sfx": "Stable Audio 3.0 SFX",
   "audiocpp-stable-audio-3-small-music": "Stable Audio 3.0 Small Music",
   "audiocpp-ace-step": "ACE-Step 1.5 Turbo",
+  "audiocpp-ace-step-xl-turbo": "ACE-Step 1.5 XL Turbo",
   "audiocpp-chatterbox": "Chatterbox",
+  "audiocpp-chatterbox-turbo": "Chatterbox Turbo",
   "audiocpp-kokoro": "Kokoro",
   "audiocpp-voxcpm2": "VoxCPM2",
 };

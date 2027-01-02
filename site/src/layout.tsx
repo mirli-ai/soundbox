@@ -56,7 +56,7 @@ export function Layout() {
   useEffect(installClickTracking, []);
   const { tag, dir } = localeInfo(useLocale());
   return (
-    <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
+    <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
       {/* The page's language on <html>, for screen readers, search engines and
           the browser's own translate prompt. index.html carries none, so this
           is the only one. */}

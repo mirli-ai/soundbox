@@ -150,7 +150,7 @@ function SoundGroup({ settings }: { settings: Settings }) {
         control={
           <Select
             value={settings.output_format}
-            onValueChange={(v) => save("output-format", { output_format: v as "wav" | "mp3" })}
+            onValueChange={(v) => save("output-format", { output_format: v as Settings["output_format"] })}
           >
             <SelectTrigger id="output-format" className="w-32">
               <SelectValue />
@@ -158,6 +158,8 @@ function SoundGroup({ settings }: { settings: Settings }) {
             <SelectContent>
               <SelectItem value="wav">WAV</SelectItem>
               <SelectItem value="mp3">MP3</SelectItem>
+              <SelectItem value="ogg">OGG Vorbis</SelectItem>
+              <SelectItem value="opus">Opus</SelectItem>
             </SelectContent>
           </Select>
         }
@@ -296,6 +298,7 @@ function ModelsGroup({ settings }: { settings: Settings }) {
   const { save, pending } = useSettingSave();
   const { data: runtime } = useAudioCppRuntime();
   const [modelsDir, setModelsDir] = useDraft(settings.audiocpp_models_dir);
+  const [mirror, setMirror] = useDraft(settings.hf_endpoint ?? "");
   const [token, setToken] = useState("");
   const external = settings.audiocpp_mode === "external";
   const modelsDefault = runtime?.models_dir_default;
@@ -437,6 +440,28 @@ function ModelsGroup({ settings }: { settings: Settings }) {
               </Button>
             </div>
           </div>
+        }
+      />
+
+      <SettingRow
+        id="hf-endpoint"
+        stack
+        htmlFor="hf-endpoint"
+        modified={!!settings.hf_endpoint}
+        onReset={() => save("hf-endpoint", { hf_endpoint: "" })}
+        control={
+          <Input
+            id="hf-endpoint"
+            type="url"
+            value={mirror}
+            placeholder="https://huggingface.co"
+            className="font-mono text-xs"
+            onChange={(e) => setMirror(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+            onBlur={() => {
+              if (mirror.trim() !== (settings.hf_endpoint ?? "")) save("hf-endpoint", { hf_endpoint: mirror.trim() });
+            }}
+          />
         }
       />
     </SettingsGroup>

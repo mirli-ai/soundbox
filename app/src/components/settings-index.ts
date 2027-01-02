@@ -104,8 +104,8 @@ export const SETTINGS: SettingMeta[] = [
     id: "output-format",
     group: "sound",
     label: "File format",
-    description: "WAV keeps full quality; MP3 is transcoded on download.",
-    keywords: ["wav", "mp3", "export", "codec"],
+    description: "WAV keeps full quality. MP3, OGG and Opus need ffmpeg.",
+    keywords: ["wav", "mp3", "ogg", "vorbis", "opus", "export", "codec"],
   },
   {
     id: "normalize",
@@ -165,6 +165,13 @@ export const SETTINGS: SettingMeta[] = [
     label: "Hugging Face token",
     description: "Needed for gated repositories. Write-only: never shown again once saved.",
     keywords: ["huggingface", "hf", "access token", "credentials", "account", "gated"],
+  },
+  {
+    id: "hf-endpoint",
+    group: "models",
+    label: "Download mirror",
+    description: "For networks that block huggingface.co. Empty uses Hugging Face.",
+    keywords: ["huggingface", "hf", "mirror", "endpoint", "china", "proxy", "blocked", "HF_ENDPOINT"],
   },
   // Prompt assistant & artwork
   {
@@ -290,6 +297,8 @@ const NEEDS: Record<string, CapabilityKey> = {
 
 /** Rows that depend on the setup rather than on a single capability. */
 const WHEN: Record<string, (can: Capabilities) => boolean> = {
+  // A URL the server fetches model files from, so it needs both.
+  "hf-endpoint": (can) => can.downloads && can.custom_endpoints,
   "setup-simple": (can) => !can.setup_locked,
   "setup-include-local": (can) => can.setup === "simple" && !can.setup_locked,
 };
@@ -297,7 +306,7 @@ const WHEN: Record<string, (can: Capabilities) => boolean> = {
 export function settingAllowed(id: string, can: Capabilities): boolean {
   const need = NEEDS[id];
   const when = WHEN[id];
-  return (!need || can[need]) && (!when || when(can));
+  return (!need || Boolean(can[need])) && (!when || when(can));
 }
 
 export function settingMeta(id: string): SettingMeta {

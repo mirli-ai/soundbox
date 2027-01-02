@@ -39,8 +39,8 @@ const download: Messages["download"] = {
     video:
       "30초로 보는 Mirli: 프롬프트를 입력하고, 효과음·음악·음성을 듣고, 모델을 바꿔 봅니다",
     stars: "GitHub Star",
-    downloads: "설치 파일 다운로드",
-    latestDownloads: "최신 릴리스 {count}회",
+    downloads: "설치 파일 총 다운로드",
+    latestDownloads: "{version} {count}회",
     forks: "포크",
     inside: {
       app: "<title>데스크톱 앱과 로컬 서버</title> <rest>아무것도 내 컴퓨터 밖으로 나가지 않습니다.</rest>",

@@ -93,8 +93,8 @@ const models: Messages["models"] = {
       "MIT referans kodu. Checkpoint'in lisansı kaynağın hiçbir yerinde belirtilmemiş.",
     "mel-band-roformer-sep":
       "Vokal ayırma kardeşi. Yazarı MIT olarak etiketlemiş, ama yalnızca depo meta verisinde.",
-    vibevoice:
-      "MIT lisanslı, on dakikaya kadar konuşma ve burada baştan sona çalıştırılmış tek ses modeli.",
+    vibevoice: "MIT lisanslı, on dakikaya kadar konuşma.",
+    kokoro: "49 yerleşik ses, 190 MB indirme, Apache-2.0. Klonlama yok.",
     chatterbox: "Düz MIT; gelir sınırı yok, erişim kapısı yok.",
     "fish-audio": "Yalnızca araştırma ve ticari olmayan kullanım. Ticari kullanım için yazılı anlaşma gerekir.",
     "index-tts2":

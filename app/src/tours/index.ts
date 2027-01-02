@@ -14,13 +14,17 @@ import { audiobookBedsTour } from "./audiobook-beds";
 import { audiobookEditorTour } from "./audiobook-editor";
 import { audiobookExportTour } from "./audiobook-export";
 import { audiobookImportTour } from "./audiobook-import";
+import { callsTour } from "./calls";
 import { listenExploreTour, listenPlayerTour, listenShelfTour } from "./listen";
 import { qualityCheckTour } from "./quality-check";
 import { trashTour } from "./trash";
 import type { Tour } from "./types";
 
+import { CALLS_ENABLED } from "@/lib/features";
+
 /** Newest first; within a version, in the order you would use them. */
 export const TOURS: Tour[] = [
+  ...(CALLS_ENABLED ? [callsTour] : []),
   audiobookImportTour,
   audiobookEditorTour,
   audiobookBedsTour,

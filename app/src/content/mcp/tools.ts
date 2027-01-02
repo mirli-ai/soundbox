@@ -106,6 +106,7 @@ export const MCP_TOOLS: McpToolDoc[] = [
       { name: "negative_prompt", type: "string", note: "Ignored by models that lack it." },
       { name: "seed", type: "integer", note: "For reproducibility." },
       { name: "variations", type: "integer", note: "1–4 takes of the same idea, default 1." },
+      { name: "loop", type: "boolean", note: "Make a seamless loop: rain, wind, room tone. Needs duration_s of at least 2." },
       { name: "tags", type: "string[]", note: "Library tags." },
       {
         name: "lyrics",
@@ -192,12 +193,54 @@ export const MCP_TOOLS: McpToolDoc[] = [
     ],
   },
   {
+    name: "mirli.master",
+    title: "Master a song",
+    blurb:
+      "Masters a song or mix from a character and a loudness level, saved as a new sound with its integrated loudness, true peak and loudness range. The true peak never goes above -1 dBTP.",
+    group: "sounds",
+    slow: true,
+    args: [
+      { name: "sound_id", type: "string", required: true },
+      { name: "character", type: '"warm" | "balanced" | "bright"', note: "Default balanced." },
+      { name: "loudness", type: '"low" | "medium" | "high"', note: "−16, −14 or −11 LUFS. Default medium." },
+    ],
+  },
+  {
+    name: "mirli.repair_sound",
+    title: "Repair clipping and clicks",
+    blurb:
+      "Rebuilds clipped peaks and removes clicks without generating the sound again. The repaired version is checked and saved as a new sound beside the original.",
+    group: "sounds",
+    args: [
+      { name: "sound_id", type: "string", required: true },
+      { name: "op", type: '"repair" | "declip" | "declick"', note: "Which repair to run. Default repair, which is both." },
+    ],
+  },
+  {
     name: "mirli.delete_sound",
     title: "Delete a sound",
     blurb: "Moves a sound to the trash. It leaves the library and is deleted for good after 30 days unless restored.",
     group: "sounds",
     destructive: true,
     args: [{ name: "sound_id", type: "string", required: true }],
+  },
+  {
+    name: "mirli.list_export_presets",
+    title: "List export presets",
+    blurb: "The file formats export_sounds can write: Godot, Unity, Unreal, web and mobile, plus your own presets.",
+    group: "sounds",
+    args: [],
+  },
+  {
+    name: "mirli.export_sounds",
+    title: "Export sounds with a preset",
+    blurb:
+      "Converts library sounds to a preset's format and writes them to one folder, with a JSON manifest of names and lengths. OGG, Opus and MP3 need ffmpeg.",
+    group: "sounds",
+    args: [
+      { name: "sound_ids", type: "string[]", required: true },
+      { name: "preset", type: "string", required: true, note: "A preset's id, such as godot." },
+    ],
   },
   {
     name: "mirli.list_trash",
@@ -226,7 +269,32 @@ export const MCP_TOOLS: McpToolDoc[] = [
     blurb:
       "The voices a script can be read in. Call it before writing one, so lines can be cast to real voice ids.",
     group: "voices",
-    args: [],
+    args: [
+      { name: "gender", type: "string", note: "female, male or neutral." },
+      { name: "age", type: "string", note: "child, teen, young_adult, middle_aged or senior." },
+      { name: "accent", type: "string", note: "Such as British. Case is ignored." },
+      { name: "language", type: "string", note: "A language code, such as en." },
+      { name: "use_case", type: "string", note: "Such as narration, characters or assistant." },
+      { name: "tag", type: "string", note: "One free tag." },
+    ],
+  },
+  {
+    name: "mirli.design_voice",
+    title: "Design a voice from a description",
+    blurb:
+      "Makes a few takes of one line in a voice that fits the description, then saves the one you pick as a voice any line can be cast to. Unsaved takes are deleted after an hour.",
+    group: "voices",
+    slow: true,
+    args: [
+      { name: "description", type: "string", note: "The voice in words: age, gender, pitch, pace, tone. Makes takes." },
+      { name: "text", type: "string", note: "What the takes say. Omit for the model's own sample line." },
+      { name: "model", type: "string", note: "A model with voice_design in list_models. Omit for a ready one." },
+      { name: "count", type: "integer", note: "1–5 takes, default 3." },
+      { name: "seed", type: "integer", note: "The first take's seed; the others count up." },
+      { name: "take_id", type: "string", note: "Saves this take from an earlier call. Needs name." },
+      { name: "name", type: "string", note: "The saved voice's name." },
+      { name: "model_id", type: "string", note: "With take_id: the model the voice speaks through." },
+    ],
   },
   {
     name: "mirli.speak",
@@ -378,7 +446,12 @@ export const MCP_TOOLS: McpToolDoc[] = [
       "Mixes the whole arrangement to one sound, honouring where each clip sits, its trim, its gain, and whether it is muted.",
     group: "stories",
     slow: true,
-    args: [{ name: "story_id", type: "string", required: true }],
+    args: [
+      { name: "story_id", type: "string", required: true },
+      { name: "mastering", type: "object", note: "`character` and `loudness`, as in master. Masters the mix too." },
+      { name: "captions", type: '"srt" | "vtt"', note: "Also returns the spoken lines as captions in this format." },
+      { name: "speaker_names", type: "boolean", note: "Speaker names in the captions. Default true." },
+    ],
   },
 
   /* -------------------------------------------------------- arrangement */

@@ -21,7 +21,8 @@ import {
 import { closingCredits, narratorLine, openingCredits, pickSample } from "../src/audiobook/credits.js";
 import { checkBook, checkReport } from "../src/audiobook/export-qc.js";
 import { crc32, writeZip } from "../src/audiobook/export-zip.js";
-import { cues, paragraphTimings, splitText, toSrt, toVtt } from "../src/audiobook/timings.js";
+import { paragraphTimings } from "../src/audiobook/timings.js";
+import { cues, splitText, toSrt, toVtt } from "../src/captions.js";
 import type { LoudnessReport, ParagraphTiming } from "../src/audiobook/types.js";
 
 const dir = mkdtempSync(join(tmpdir(), "mirli-export-"));

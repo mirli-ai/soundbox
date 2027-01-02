@@ -24,7 +24,9 @@ The model endpoints return this object:
 | `category` | string | `sfx`, `music`, `voice` or `utility` |
 | `params` | object[] | The knobs the family accepts: the keys `request_options` takes. Empty means the words and the voice are the only controls |
 | `voice_ids` | string[] | Built-in voice names. Empty when only a reference clip picks a voice |
+| `voice_attributes` | object | The documented [attributes](./API-VOICES.md#voice-attributes) of those voices, by voice id. Voices with none are left out |
 | `requires_voice_reference` | boolean | No default voice; reads only with a cloned one |
+| `voice_design` | object or null | Set when the model [makes a voice from a description](./API-VOICES.md#design-a-voice): `sample_text`, the line its takes say by default, and `option`, the request option that carries the description (null: in parentheses before the text) |
 | `max_duration_s` | number | Longest render in seconds |
 | `sample_rate`, `channels` | integer | Output format |
 | `supports` | object | What the model takes; see [the supports flags](#supports-flags) |

@@ -24,6 +24,7 @@ export function MarketingLink({
   children: ReactNode;
   className?: string;
 }) {
+  if (href.includes("/#/")) return <a href={href} className={className}>{children}</a>;
   if (isExternalHref(href)) {
     return (
       <a href={href} className={className} target="_blank" rel="noreferrer noopener">

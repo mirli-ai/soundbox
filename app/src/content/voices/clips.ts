@@ -1,12 +1,11 @@
 /**
- * Content for the `/voices` landing page: a small cast of example agents and
- * the spoken clips they read.
+ * Content for the `/voices` landing page: the starter voices and the spoken
+ * clips they read.
  *
- * The cast is invented for this page. Each one is a voice and a model you can
- * pick in Mirli, given a name, a job and a portrait so the examples have
- * someone behind them. Clones are made only from reference clips we are free
- * to use: the GLOBE_V2 speakers (a Common Voice derivative, CC0-1.0). Nobody's
- * real voice is copied.
+ * Each is a voice and a model with a name and a job, saved in Voice Lab on first
+ * launch (`server/src/voices/starters.ts`; a test keeps the two in step).
+ * Clones are made only from reference clips we are free to use: the GLOBE_V2
+ * speakers (a Common Voice derivative, CC0-1.0). Nobody's real voice is copied.
  *
  * Audio lives in `site/public/voices/<slug>.mp3` with durations in
  * `site/public/voices/manifest.json`, both written by
@@ -25,20 +24,11 @@ export const VOICE_MODEL_NAMES: Record<VoiceModelId, string> = {
   "audiocpp-chatterbox-turbo": "Chatterbox Turbo",
 };
 
-/** Commercial terms by model, as `/models` records them. */
-export const VOICE_MODEL_LICENCE: Record<VoiceModelId, string> = {
-  "audiocpp-kokoro": "Apache 2.0",
-  "audiocpp-chatterbox": "MIT",
-  "audiocpp-chatterbox-turbo": "MIT",
-};
-
 export interface VoiceAgent {
   slug: string;
   name: string;
   /** What the agent does, in a few words. */
   role: string;
-  /** One line on its personality, shown on its card. */
-  about: string;
   model: VoiceModelId;
   /** The voice name Mirli resolves: a model's own preset or a saved clone. */
   voice: string;
@@ -55,7 +45,6 @@ export const VOICE_AGENTS: VoiceAgent[] = [
     slug: "juno",
     name: "Juno",
     role: "Support agent",
-    about: "Patient, warm, never reads you a policy.",
     model: "audiocpp-kokoro",
     voice: "af_heart",
     kind: "preset",
@@ -66,7 +55,6 @@ export const VOICE_AGENTS: VoiceAgent[] = [
     slug: "atlas",
     name: "Atlas",
     role: "Narrator",
-    about: "Reads audiobooks and documentaries at an unhurried pace.",
     model: "audiocpp-kokoro",
     voice: "bm_george",
     kind: "preset",
@@ -77,7 +65,6 @@ export const VOICE_AGENTS: VoiceAgent[] = [
     slug: "wren",
     name: "Wren",
     role: "Game character",
-    about: "Gives out quests and won't tell you the whole story.",
     model: "audiocpp-chatterbox",
     voice: "NF Wren",
     kind: "clone",
@@ -89,7 +76,6 @@ export const VOICE_AGENTS: VoiceAgent[] = [
     slug: "otis",
     name: "Otis",
     role: "Radio host",
-    about: "Late shows, podcast intros and the occasional big announcement.",
     model: "audiocpp-chatterbox",
     voice: "NF Otis",
     kind: "clone",
@@ -101,7 +87,6 @@ export const VOICE_AGENTS: VoiceAgent[] = [
     slug: "sol",
     name: "Sol",
     role: "Sleep and focus guide",
-    about: "Speaks softly and leaves a lot of room between sentences.",
     model: "audiocpp-kokoro",
     voice: "af_nicole",
     kind: "preset",
@@ -112,7 +97,6 @@ export const VOICE_AGENTS: VoiceAgent[] = [
     slug: "pip",
     name: "Pip",
     role: "Bedtime storyteller",
-    about: "Small, cheerful and very good at voices.",
     model: "audiocpp-kokoro",
     voice: "am_puck",
     kind: "preset",
@@ -123,7 +107,6 @@ export const VOICE_AGENTS: VoiceAgent[] = [
     slug: "dex",
     name: "Dex",
     role: "Coding agent",
-    about: "Tells you what broke, what it fixed and what it isn't sure about.",
     model: "audiocpp-chatterbox-turbo",
     voice: "default",
     kind: "preset",
@@ -134,7 +117,6 @@ export const VOICE_AGENTS: VoiceAgent[] = [
     slug: "marisol",
     name: "Marisol",
     role: "Concierge",
-    about: "Looks after guests, in Spanish.",
     model: "audiocpp-kokoro",
     voice: "ef_dora",
     kind: "preset",
@@ -152,7 +134,7 @@ export type ClipSection = "intro" | "narration" | "assistants" | "characters" | 
 export interface ClipLine {
   /** A cast member, whose voice and model read the line. */
   agent?: string;
-  /** Or a voice of its own (the language clips). */
+  /** Or a voice of its own (the Kokoro samples in `kokoro.ts`). */
   voice?: { model: VoiceModelId; voice: string; kind: "preset" | "clone" };
   speaker?: string;
   text: string;
@@ -163,13 +145,11 @@ export interface VoiceClip {
   title: string;
   section: ClipSection;
   lines: ClipLine[];
-  /** Languages section: the language's own name, and a short code for the tile. */
+  /** Kokoro samples: the language's own name, and a short code for the tile. */
   language?: { name: string; code: string };
   /** Overrides the agent's delivery for this clip. */
   delivery?: Record<string, string>;
 }
-
-const kokoro = (voice: string) => ({ model: "audiocpp-kokoro" as const, voice, kind: "preset" as const });
 
 export const VOICE_CLIPS: VoiceClip[] = [
   /* --------------------------------------------- each agent says hello */
@@ -427,50 +407,6 @@ export const VOICE_CLIPS: VoiceClip[] = [
       { agent: "dex", speaker: "Guard", text: "Nobody goes up tonight. Captain's orders." },
       { agent: "wren", speaker: "Wren", text: "Then it's a good thing I'm not nobody." },
     ],
-  },
-
-  /* -------------------------------------------------------- languages */
-  {
-    slug: "lang-es",
-    title: "Spanish",
-    section: "languages",
-    language: { name: "Español", code: "ES" },
-    lines: [{ agent: "marisol", text: "Si necesita un taxi para el aeropuerto, dígamelo esta noche y lo reservo para mañana temprano." }],
-  },
-  {
-    slug: "lang-fr",
-    title: "French",
-    section: "languages",
-    language: { name: "Français", code: "FR" },
-    lines: [{ voice: kokoro("ff_siwis"), text: "Bonjour, je suis votre assistante. Qu'est-ce que vous aimeriez écouter aujourd'hui ?" }],
-  },
-  {
-    slug: "lang-it",
-    title: "Italian",
-    section: "languages",
-    language: { name: "Italiano", code: "IT" },
-    lines: [{ voice: kokoro("if_sara"), text: "Ciao, sono la tua assistente. Cosa ti piacerebbe ascoltare oggi?" }],
-  },
-  {
-    slug: "lang-pt",
-    title: "Portuguese",
-    section: "languages",
-    language: { name: "Português", code: "PT" },
-    lines: [{ voice: kokoro("pf_dora"), text: "Olá, eu sou a sua assistente. O que você gostaria de ouvir hoje?" }],
-  },
-  {
-    slug: "lang-zh",
-    title: "Mandarin",
-    section: "languages",
-    language: { name: "中文", code: "ZH" },
-    lines: [{ voice: kokoro("zf_xiaobei"), text: "你好，我是你的助手。今天你想听点什么？" }],
-  },
-  {
-    slug: "lang-hi",
-    title: "Hindi",
-    section: "languages",
-    language: { name: "हिन्दी", code: "HI" },
-    lines: [{ voice: kokoro("hf_alpha"), text: "नमस्ते, मैं आपकी सहायक हूँ। आज आप क्या सुनना चाहेंगे?" }],
   },
 ];
 

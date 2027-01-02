@@ -34,6 +34,7 @@ import type {
 } from "./api";
 import { createDevice } from "./devices";
 import type { SeedSound } from "./mock";
+import { kokoroAttributes } from "./voice-attributes";
 
 /* ----------------------------------------------------------------- models */
 
@@ -119,6 +120,12 @@ function toModel(id: string, status: ModelStatus): Model {
     params: [],
     task: r.task ?? "gen",
     voice_ids: [...(r.voice_ids ?? [])],
+    voice_attributes: id === "audiocpp-kokoro"
+      ? Object.fromEntries((r.voice_ids ?? []).flatMap((v) => {
+          const known = kokoroAttributes(v);
+          return known ? [[v, known]] : [];
+        }))
+      : {},
     requires_voice_reference: r.requires_voice_reference ?? false,
     vc_controls: r.vc_controls
       ? {
@@ -186,6 +193,7 @@ export const demoVoices: Voice[] = [
     voice_id: "bm_george",
     model_id: KOKORO,
     notes: "Low, unhurried trailer read.",
+    attributes: { ...kokoroAttributes("bm_george")!, use_case: "narration" },
   },
   {
     id: "voice-demo-mara",
@@ -196,6 +204,8 @@ export const demoVoices: Voice[] = [
     voice_id: null,
     model_id: VIBEVOICE,
     notes: "The lead. Cloned from a 20 second studio read.",
+    tags: ["Lead"],
+    attributes: { gender: "female", age: "young_adult", accent: null, language: "en", use_case: "characters" },
   },
   {
     id: "voice-demo-reyes",
@@ -206,6 +216,7 @@ export const demoVoices: Voice[] = [
     voice_id: null,
     model_id: VIBEVOICE,
     notes: "Gravel and patience. Two clips, joined.",
+    attributes: { gender: "male", age: "middle_aged", accent: null, language: "en", use_case: "characters" },
   },
   {
     id: "voice-demo-juno",
@@ -216,6 +227,7 @@ export const demoVoices: Voice[] = [
     voice_id: "af_heart",
     model_id: KOKORO,
     notes: "The ship's computer. Bright, a little too calm.",
+    attributes: { ...kokoroAttributes("af_heart")!, use_case: "assistant" },
   },
   {
     id: "voice-demo-archivist",
@@ -226,6 +238,7 @@ export const demoVoices: Voice[] = [
     voice_id: null,
     model_id: VIBEVOICE,
     notes: "Old tapes, read slowly.",
+    attributes: { gender: null, age: "senior", accent: null, language: "en", use_case: "narration" },
   },
 ];
 
@@ -677,6 +690,7 @@ export const demoMcpTools: Omit<McpToolInfo, "calls">[] = (
     ["enhance_prompt", "Rewrite a prompt for a sound model"],
     ["generate", "Generate a sound effect"],
     ["separate", "Split a sound into stems"],
+    ["repair_sound", "Repair clipping and clicks"],
     ["list_models", "List sound models"],
     ["list_sounds", "Search the sound library"],
     ["get_sound", "Get one sound"],

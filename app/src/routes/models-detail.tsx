@@ -1,7 +1,7 @@
 /**
  * `/models/:slug` — the per-model page.
  *
- * One template renders all 46 models; everything that differs is in
+ * One template renders every model; everything that differs is in
  * `@/content/models/models.ts`, so a corrected licence is a content commit
  * and the template improves for every model at once.
  *
@@ -84,8 +84,8 @@ function SpecRow({ label, value }: { label: string; value: React.ReactNode }) {
 }
 
 function ModelBody({ model }: { model: ModelContent }) {
-  // Siblings by category rather than "all the others": with 46 models, a flat
-  // list of 45 buttons is noise. Same loader family first — that is the set a
+  // Siblings by category rather than "all the others": a flat
+  // list of the whole catalog is noise. Same loader family first — that is the set a
   // reader is actually choosing between.
   const family = MODELS.filter(
     (other) => other.slug !== model.slug && other.spec.family === model.spec.family,
@@ -139,6 +139,11 @@ function ModelBody({ model }: { model: ModelContent }) {
         </p>
 
         <div className="mt-6 flex flex-wrap gap-2">
+          {model.voicesHref && (
+            <Button asChild>
+              <Link to={model.voicesHref}>Hear the voices</Link>
+            </Button>
+          )}
           {model.sources[0] && (
             <Button variant="outline" asChild className="max-w-full shrink">
               <a href={model.sources[0].href} target="_blank" rel="noreferrer noopener">
@@ -162,7 +167,7 @@ function ModelBody({ model }: { model: ModelContent }) {
       <Section
         id="license"
         title="The licence"
-        lede={`Summarized from the linked source documents, last checked ${RESEARCH_DATE}. Every claim links to its source; anything unconfirmed is marked unconfirmed.`}
+        lede={`Summarized from the linked source documents, last checked ${model.licenceChecked ?? RESEARCH_DATE}. Every claim links to its source; anything unconfirmed is marked unconfirmed.`}
       >
         <div className="max-w-2xl">
           <ModelsLicensePanel license={model.license} />
@@ -343,7 +348,7 @@ function ModelBody({ model }: { model: ModelContent }) {
           corrections, so a second section restating it in the first person was
           the site talking about itself. */}
       <div className="border-border/60 mx-auto max-w-2xl border-t pt-6">
-        <ModelsLicenceNote />
+        <ModelsLicenceNote date={model.licenceChecked} />
       </div>
 
       {(family.length > 0 || sameCategory.length > 0) && (

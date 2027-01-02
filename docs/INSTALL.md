@@ -13,7 +13,7 @@ your computer can run the models, see the
   22, so `nvm use` picks a matching version.
 - Make sure you have free disk space for model weights. Each model takes one
   to ten gigabytes.
-- Optional: Put `ffmpeg` on your `PATH` if you want MP3 export.
+- Optional: Put `ffmpeg` on your `PATH` if you want MP3, OGG or Opus export.
 
 The commands are the same on Windows, macOS and Linux.
 

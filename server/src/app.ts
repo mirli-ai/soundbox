@@ -33,6 +33,7 @@ import {
 import { registerJobs } from "./routes/jobs.js";
 import { registerSpeakStream } from "./routes/speakStream.js";
 import { registerRender } from "./routes/render.js";
+import { elevenLabsNotFound, registerElevenLabs } from "./routes/elevenlabs.js";
 import { crossSiteRefusal, isOpenAiPath, openAiError, registerOpenAi } from "./routes/openai.js";
 import { registerAgent } from "./routes/agent.js";
 import { registerTrash } from "./routes/trash.js";
@@ -40,7 +41,7 @@ import { startTrashPurge } from "./trash.js";
 import { registerLlm } from "./routes/llm.js";
 import { registerImage } from "./routes/image.js";
 import { registerEndpoints } from "./routes/endpoints.js";
-import { AccessGuard, FAILURE_WINDOW_MS, MAX_FAILURES, registerAuth } from "./auth.js";
+import { AccessGuard, FAILURE_WINDOW_MS, MAX_FAILURES, isElevenLabsPath, registerAuth } from "./auth.js";
 import { registerCapabilityGuards } from "./capabilities.js";
 import { registerIdleExit } from "./idle.js";
 import { mountMcp, toolInfos } from "./mcp/server.js";
@@ -48,6 +49,7 @@ import { hostnameOf, isListedHost } from "./origins.js";
 import { registerMcp, type McpToolsProvider } from "./routes/mcp.js";
 import { registerHistory } from "./routes/history.js";
 import { registerSessions } from "./routes/sessions.js";
+import { registerStemMix } from "./routes/stem-mix.js";
 import { registerStories } from "./routes/stories.js";
 import { registerProfiles } from "./routes/profiles.js";
 import { registerSettings } from "./routes/settings.js";
@@ -62,6 +64,7 @@ import { registerAudiobookListen } from "./routes/audiobook-listen.js"; // [audi
 import { registerAudiobookBeds } from "./routes/audiobook-beds.js"; // [audiobooks:soundscape]
 import { registerAudiobookExport } from "./routes/audiobook-export.js"; // [audiobooks:export]
 import { registerAudiobookVoice } from "./routes/audiobook-voice.js"; // [audiobooks:voice]
+import { registerSoundExport } from "./routes/sound-export.js";
 import { registerCalls } from "./routes/calls.js";
 import { envVar } from "./env.js";
 import { MirliService } from "./service.js";
@@ -202,12 +205,16 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
         });
       }
     }
-    // The OpenAI-compatible routes can't use that rule: their clients send no
+    // The OpenAI- and ElevenLabs-compatible routes can't use that rule: their clients send no
     // custom header and upload as multipart. They refuse what a browser marks
     // as coming from another site instead (see crossSiteRefusal).
     if (MUTATING.has(request.method) && isOpenAiPath(request.url)) {
       const refused = crossSiteRefusal(request);
       if (refused) return reply.code(403).send(openAiError(403, refused, "cross_site_request"));
+    }
+    if (MUTATING.has(request.method) && isElevenLabsPath(request.url)) {
+      const refused = crossSiteRefusal(request);
+      if (refused) return reply.code(403).send({ detail: refused });
     }
   });
 
@@ -265,17 +272,20 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
   });
   // /v1/audio/speech and friends, for clients with an OpenAI base URL setting.
   registerOpenAi(app, svc);
+  // The same for clients with an ElevenLabs base URL setting.
+  registerElevenLabs(app, svc);
   registerSounds(app, svc);
+  registerStemMix(app, svc);
+  registerSoundExport(app, svc);
   registerVoices(app, svc);
-  // Singing is pulled from releases until it is ready, like calls below: the
+  // Singing is pulled from releases until it is ready: the
   // trainer API and text to vocals (sing.ts) only exist with MIRLI_SING=1.
   if (envVar("MIRLI_SING") === "1") {
     registerTraining(app, svc);
     registerSing(app, svc);
   }
-  // Live voice calls are pulled from releases until they are ready: the Call
-  // API (and the call secret it writes) only exists with MIRLI_CALLS=1.
-  if (envVar("MIRLI_CALLS") === "1") registerCalls(app, svc);
+  // Live voice calls. MIRLI_CALLS=0 turns off the Call API (and the call secret it writes).
+  if (envVar("MIRLI_CALLS") !== "0") registerCalls(app, svc);
   registerSessions(app, svc);
   registerHistory(app, svc);
   registerStories(app, svc);
@@ -347,7 +357,8 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
     return reply.code(status).send({ detail: err.message });
   });
 
-  app.setNotFoundHandler((_request, reply) => {
+  app.setNotFoundHandler((request, reply) => {
+    if (isElevenLabsPath(request.url)) return elevenLabsNotFound(request, reply);
     reply.code(404).send({ detail: "Not Found" });
   });
 

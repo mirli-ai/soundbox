@@ -1,6 +1,6 @@
 [package]
 name = "soundbox-desktop"
-version = "0.9.0"
+version = "0.11.0"
 description = "Local sound effects, music and speech from open-weight models"
 authors = ["Mirli contributors"]
 license = "MIT"

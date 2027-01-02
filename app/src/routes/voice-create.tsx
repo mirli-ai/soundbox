@@ -15,6 +15,8 @@
  * rest — the same two endpoints the old dialog and the clips dialog used.
  * `?from=<soundId>` puts a library sound in as the first clip.
  *
+ * `/voice/new/describe` makes one from words (routes/voice-design.tsx).
+ *
  * `/voice/new/builtin` saves a voice a model already ships.
  */
 
@@ -45,7 +47,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { VoiceAvatar } from "@/components/voice-avatar";
 import { TidySwitch } from "@/components/voice-clips";
+import { VoiceCombobox } from "@/components/voice-filters";
 import { formatClock, isReady } from "@/components/voice-shared";
 import { useRecorder } from "@/hooks/use-recorder";
 import { AUDIO_ACCEPT, stemOf, toWav } from "@/lib/audio-file";
@@ -180,7 +184,7 @@ function MethodCard({
   );
 }
 
-function BackLink() {
+export function BackLink() {
   return (
     <Link
       to="/voice/new"
@@ -214,7 +218,7 @@ export function VoiceCreatePage() {
         </p>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <MethodCard
           title="Clone"
           description="Copy a speaker from clips you upload or record — up to five of the same person."
@@ -231,6 +235,21 @@ export function VoiceCreatePage() {
           action={
             <Button asChild>
               <Link to="/voice/new/clone">Create</Link>
+            </Button>
+          }
+        />
+        <MethodCard
+          title="Describe"
+          description="Write what it sounds like, hear three takes and keep one."
+          gauge={
+            <RingGauge value={0} max={1}>
+              <WandSparklesIcon className={iconCls} />
+            </RingGauge>
+          }
+          marks="No audio needed"
+          action={
+            <Button asChild>
+              <Link to="/voice/new/describe">Create</Link>
             </Button>
           }
         />
@@ -932,22 +951,20 @@ export function VoiceBuiltinCreatePage() {
         ) : (
           <>
             <div className="space-y-1.5">
-              <Label htmlFor="builtin-voice">Voice</Label>
-              <Select value={key} onValueChange={setKey}>
-                <SelectTrigger id="builtin-voice" className="w-full">
-                  <SelectValue placeholder="Pick a voice" />
-                </SelectTrigger>
-                <SelectContent>
-                  {builtins.map((b) => (
-                    <SelectItem key={b.key} value={b.key}>
-                      <span>{b.voiceId}</span>
-                      <span className="text-muted-foreground ml-2 text-xs">
-                        {b.model.name}
-                      </span>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Label>Voice</Label>
+              <VoiceCombobox
+                aria-label="Voice"
+                voices={builtins.map((b) => ({ id: b.key, attributes: b.model.voice_attributes?.[b.voiceId] }))}
+                options={builtins.map((b) => ({
+                  value: b.key,
+                  label: b.voiceId,
+                  hint: b.model.name,
+                  icon: <VoiceAvatar voice={{ name: b.voiceId, voice_id: b.voiceId }} className="size-5 shrink-0 rounded-full" />,
+                }))}
+                value={key || null}
+                onChange={setKey}
+                placeholder="Pick a voice"
+              />
             </div>
             <p className="text-muted-foreground text-xs">
               {chosen

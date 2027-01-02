@@ -19,14 +19,14 @@ import { Navigate, NavLink, useLocation } from "react-router-dom";
 import { GenerateComposer } from "@/components/generate-composer";
 import { MusicRequestForm } from "@/components/music-request-form";
 import { useGenerateSession } from "@/hooks/use-generate-session";
-import { useModels } from "@/lib/queries";
+import { useCan, useModels } from "@/lib/queries";
 import { clampDuration, preferredModel } from "@/lib/session-store";
 import { cn } from "@/lib/utils";
 import { usePanelWidth } from "@/hooks/use-panel-width";
 
 type Kind = "music" | "sfx" | "voice";
 
-const KINDS: { to: string; label: string; kind: Kind }[] = [
+export const KINDS: { to: string; label: string; kind: Kind }[] = [
   { to: "/library/music", label: "Music", kind: "music" },
   { to: "/library/sfx", label: "SFX", kind: "sfx" },
   { to: "/library/speech", label: "Speech", kind: "voice" },
@@ -58,9 +58,14 @@ function useModelForKind(kind: Kind) {
   return { ...session, kindModels };
 }
 
+export function BrowserModelUnavailable() {
+  return <p className="text-muted-foreground text-sm">This model needs WebGPU. Try Chrome or Edge, or <NavLink to="/library/speech" className="underline">make speech on the CPU</NavLink>.</p>;
+}
+
 function MusicForm() {
   const s = useModelForKind("music");
   const { data: models } = useModels();
+  if (useCan().browser_only && !s.modelsLoading && !s.kindModels.length) return <BrowserModelUnavailable />;
   return (
     <MusicRequestForm
       settings={s.settings}
@@ -84,13 +89,14 @@ function MusicForm() {
       projects={s.projects}
       projectId={s.projectId}
       onChangeProject={s.changeProject}
-      canSeparate={Boolean(models?.some((m) => m.task === "sep"))}
+      canSeparate={Boolean(models?.some((m) => m.task === "sep" && !m.browser_bytes))}
     />
   );
 }
 
 function SoundForm({ kind }: { kind: "sfx" | "voice" }) {
   const s = useModelForKind(kind);
+  if (useCan().browser_only && !s.modelsLoading && !s.kindModels.length) return <BrowserModelUnavailable />;
   return (
     <GenerateComposer
       panel
@@ -134,9 +140,10 @@ function SoundForm({ kind }: { kind: "sfx" | "voice" }) {
 
 const LAST_KIND_KEY = "mirli.create.kind";
 
-/** `/create`: the kind page you used last, Music the first time. */
+/** `/create`: the last kind used. Start small on phones running Mirli Web. */
 export function CreateRedirect() {
-  let to = "/library/music";
+  const smallBrowser = useCan().browser_only && window.matchMedia("(max-width: 839px)").matches;
+  let to = smallBrowser ? "/library/speech" : "/library/music";
   try {
     const saved = localStorage.getItem(LAST_KIND_KEY);
     if (saved && KINDS.some((k) => k.to === saved)) to = saved;

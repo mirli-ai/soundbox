@@ -114,7 +114,7 @@ export async function startLlm() {
     "-m", l.gguf,
     "--host", "127.0.0.1",
     "--port", String(config.llmPort),
-    "-c", "4096",
+    "-c", String(Number.isFinite(l.contextTokens) ? l.contextTokens : 4096),
     "--no-webui",
     "--parallel", "1",
     "-ngl", String(l.gpuLayers),

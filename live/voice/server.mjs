@@ -20,8 +20,18 @@ import { Vad } from "./lib/vad.mjs";
 import { voiceLock } from "./lib/voice-lock.mjs";
 import { listVoices } from "./lib/voices.mjs";
 
+// Started by the Mirli server (server/src/calls/bundledWorker.ts), which holds an IPC channel: when it closes, because
+// Mirli stopped this worker or died, the engines go too. On Windows a plain kill would leave them holding the GPU.
+if (process.send) {
+  process.on("disconnect", () => {
+    stopEngines();
+    process.exit(0);
+  });
+}
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const gpu = new GpuMeter();
+process.on("exit", () => gpu.stop());
 await gpu.start();
 const vram = { baseline: gpu.current };
 console.log(`VRAM before engines: ${vram.baseline} MiB`);
@@ -61,13 +71,15 @@ const lockDir = join(config.scratch, "voice-lock");
 rmSync(lockDir, { recursive: true, force: true });
 const locks = voiceLock(lockDir, () => (tap.format.channels === 1 ? tap.format.sample_rate : 0));
 
-mkdirSync(join(config.root, "runs"), { recursive: true });
-const turnsLog = join(config.root, "runs", process.env.SPIKE_RUN_LOG ?? "turns.jsonl");
+// Every turn, words included, for measuring. `off` keeps no record of what was said: that is how Mirli starts it.
+const runLog = process.env.SPIKE_RUN_LOG ?? "turns.jsonl";
+const turnsLog = runLog === "off" ? null : join(config.root, "runs", runLog);
+if (turnsLog) mkdirSync(join(config.root, "runs"), { recursive: true });
 const recent = [];
 function logTurn(rec) {
   recent.push(rec);
   if (recent.length > 200) recent.shift();
-  appendFileSync(turnsLog, JSON.stringify(rec) + "\n");
+  if (turnsLog) appendFileSync(turnsLog, JSON.stringify(rec) + "\n");
   const f = (v) => (v == null ? "   -" : String(v).padStart(4));
   console.log(
     `turn ${String(rec.turn).padStart(2)} | eos->transcript ${f(rec.eos_to_transcript_ms)} | ->first token ${f(rec.eos_to_first_token_ms)}` +
@@ -124,7 +136,14 @@ server.on("upgrade", (req, socket, head) => {
   try {
     who = gate.check(req, path === "/tap" ? "tap" : "voice");
   } catch (e) {
-    socket.end(`HTTP/1.1 ${e.status ?? 401} ${e.status === 403 ? "Forbidden" : "Unauthorized"}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
+    const status = e.status ?? 401;
+    console.log(`refused a ${path} socket: ${status} ${e.message}`);
+    // A page can't read the status of a failed WebSocket handshake, only that it failed. So a browser's socket is
+    // opened and closed at once with the reason (4401 / 4403), and the Calls page can say what is wrong.
+    if (req.headers.origin && CallGate.pickProtocol(new Set(String(req.headers["sec-websocket-protocol"] ?? "").split(",").map((s) => s.trim())))) {
+      return wss.handleUpgrade(req, socket, head, (ws) => ws.close(4000 + status, refusal(status, e.message)));
+    }
+    socket.end(`HTTP/1.1 ${status} ${status === 403 ? "Forbidden" : "Unauthorized"}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
     return;
   }
   wss.handleUpgrade(req, socket, head, (ws) => {
@@ -138,6 +157,14 @@ server.on("upgrade", (req, socket, head) => {
     converse(ws, who.call);
   });
 });
+
+/** Why a call's socket was turned away, in words a caller can act on (a close reason holds 123 bytes). */
+function refusal(status, why) {
+  if (status === 403) return `The voice worker refused this page: ${why}.`;
+  if (why === "expired") return "This call's token had expired. Call again.";
+  if (why === "bad signature") return "Mirli and the voice worker have different call secrets. Restart the voice worker.";
+  return `The voice worker refused the call: ${why}.`;
+}
 
 async function converse(ws, call) {
   routes.attach(call, ws);

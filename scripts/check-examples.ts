@@ -4,6 +4,7 @@
  * file in `site/public/examples/` is not listed.
  *
  * - `catalogue` entries must equal the SFX catalogue sample of the same slug.
+ * - `voices` entries must equal the clip of the same slug in content/voices/clips.ts.
  * - `render` entries must equal their record in `site/public/examples/renders.json`.
  * - Every served file is level-matched to -18 LUFS with a -2 dBTP ceiling. A
  *   mostly-transient sound (a click, a blade swing) cannot reach -18 without
@@ -17,6 +18,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 
 import { EXAMPLES } from "../app/src/content/examples";
 import { SFX_CATEGORIES } from "../app/src/content/sfx/categories";
+import { VOICE_CLIPS, clipModels } from "../app/src/content/voices/clips";
 
 interface Render {
   model: string;
@@ -39,6 +41,14 @@ for (const [id, ex] of Object.entries(EXAMPLES) as [string, (typeof EXAMPLES)[ke
     if (!sample) problems.push(`${id}: no such sfx sample`);
     else if (sample.prompt !== ex.prompt || sample.model !== ex.model || sample.source !== "model")
       problems.push(`${id}: differs from the sfx catalogue`);
+  } else if (ex.origin === "voices") {
+    const clip = VOICE_CLIPS.find((c) => c.slug === id);
+    if (!clip) problems.push(`${id}: no such voice clip`);
+    else if (
+      clip.lines.map((l) => l.text).join("\n\n") !== ex.text ||
+      clipModels(clip).join() !== ex.model
+    )
+      problems.push(`${id}: differs from content/voices/clips.ts`);
   } else {
     const r = renders[id];
     const e = ex as { prompt?: string; lyrics?: string; text?: string; model: string };

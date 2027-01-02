@@ -1,3 +1,4 @@
+import { TryPrompt } from "@/components/site/try-prompt";
 /**
  * What `/music`, `/music/library` and `/music/genre/:slug` share: every piece
  * of music the site can play as one list, the player that plays it, the rail
@@ -13,6 +14,7 @@
  */
 
 import { createContext, useContext } from "react";
+import "./record.css";
 import type { ReactNode } from "react";
 import {
   BookOpenIcon,
@@ -52,7 +54,7 @@ import { MIN_FAMILY_TRACKS, MUSIC_FAMILIES, familySize } from "@/content/music/f
 import type { MusicFamily } from "@/content/music/families";
 import { artistAudioUrl, trackAudioUrl, useArtistManifest, useMusicManifest } from "@/lib/music-track";
 import { formatDuration } from "@/lib/format";
-import { GENERATOR_HREF } from "@/lib/marketing-links";
+import { creatorHref } from "@/lib/marketing-links";
 import { cn } from "@/lib/utils";
 import { useMessages } from "@/i18n/context";
 import { fmt } from "@/i18n/format";
@@ -74,6 +76,8 @@ export const MUSIC_KIND_LABELS: Record<MusicKind, string> = {
 
 /** One playable piece, whatever list it came from. */
 export interface MusicItem extends SiteTrack {
+  peaks?: number[];
+  lyrics?: string;
   /** `track:<slug>`, `sample:<slug>` or `game:<category>/<sample>`. */
   key: string;
   kind: MusicKind;
@@ -101,6 +105,7 @@ export function useMusicItems(): MusicItem[] {
   const tracks: MusicItem[] = MUSIC_TRACKS.map((track) => ({
     key: `track:${track.slug}`,
     id: `music-${track.slug}`,
+    lyrics: track.lyrics,
     kind: track.lyrics ? "song" : "instrumental",
     title: track.title,
     genre: track.scene ?? track.genre,
@@ -112,6 +117,7 @@ export function useMusicItems(): MusicItem[] {
     modelId: track.model,
     modelLabel: MUSIC_MODEL_NAMES[track.model],
     durationS: manifest?.[track.slug]?.durationS,
+    peaks: manifest?.[track.slug]?.peaks,
   }));
 
   const samples: MusicItem[] = artistsFailed
@@ -228,7 +234,7 @@ export function Section({
   children: ReactNode;
 }) {
   return (
-    <section aria-labelledby={id} className={cn("pt-16", className)}>
+    <section aria-labelledby={id} className={cn("pt-10 sm:pt-12", className)}>
       <div className="flex items-baseline justify-between gap-4">
         <h2 id={id} className="font-display text-2xl leading-none font-extrabold text-balance uppercase sm:text-3xl">
           {title}
@@ -260,7 +266,7 @@ export function MusicItemRow({ item }: { item: MusicItem }) {
       isCurrent={current?.id === item.id}
       playing={playing}
       onPlay={() => toggle(item.id)}
-      actions={<CopyButton value={item.prompt} label="Copy prompt" className="shrink-0" />}
+      actions={<><TryPrompt kind="music" prompt={item.prompt} lyrics={item.lyrics} /><CopyButton value={item.prompt} label="Copy prompt" className="shrink-0" /></>}
     />
   );
 }
@@ -272,6 +278,16 @@ export function MusicItemList({ items }: { items: MusicItem[] }) {
         <MusicItemRow key={item.key} item={item} />
       ))}
     </SiteTrackList>
+  );
+}
+
+export function AlbumStack({ items }: { items: MusicItem[] }) {
+  const covers = items.filter(item => item.key.startsWith("track:")).slice(0, 3);
+  if (!covers.length) return null;
+  return (
+    <div className="record-stack" aria-hidden="true">
+      {covers.map(item => <span key={item.id}>{item.tile}</span>)}
+    </div>
   );
 }
 
@@ -321,18 +337,25 @@ function DockPrompt({ items }: { items: MusicItem[] }) {
 export function MusicFrame({
   player,
   items,
+  overview = false,
   children,
 }: {
   player: SiteAudio;
   items: MusicItem[];
+  overview?: boolean;
   children: ReactNode;
 }) {
   const t = useMessages().music.rail;
+  const panel = (
+    <SitePanel>
+      <main className="record-page min-w-0 px-4 pb-28 md:pb-24 lg:px-8">{children}</main>
+    </SitePanel>
+  );
   return (
     <MusicPlayerProvider value={player}>
       <div className="text-foreground">
         {player.element}
-        <SiteRailLayout>
+        {overview ? panel : <SiteRailLayout>
           <SiteRail
             groups={railGroups(t)}
             cta={
@@ -341,16 +364,14 @@ export function MusicFrame({
                 body={t.cta.body}
                 action={
                   <Button size="sm" className="w-full" asChild>
-                    <MarketingLink href={GENERATOR_HREF}>{t.cta.action}</MarketingLink>
+                    <MarketingLink href={creatorHref("music")}>{t.cta.action}</MarketingLink>
                   </Button>
                 }
               />
             }
           />
-          <SitePanel>
-            <main className="min-w-0 px-4 pt-4 pb-28 md:pb-12 lg:px-8">{children}</main>
-          </SitePanel>
-        </SiteRailLayout>
+          {panel}
+        </SiteRailLayout>}
         <SiteDock audio={player} trailing={<DockPrompt items={items} />} />
       </div>
     </MusicPlayerProvider>

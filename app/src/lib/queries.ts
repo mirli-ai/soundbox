@@ -12,6 +12,7 @@ import { toast } from "sonner";
 
 import { forgetStoryDevices } from "@/hooks/use-track-devices";
 import { followPlacement } from "@/lib/reading-order";
+import { followMasterJob } from "@/lib/master-jobs";
 import { useDock } from "@/lib/dock";
 import { reversible, undoable, useHiddenFilter, useHiddenStore, type HiddenKind } from "@/lib/undo";
 import {
@@ -43,6 +44,7 @@ import {
   type UpdateStatus,
   type Job,
   type JobRef,
+  type MasterSettings,
   type ImageStatus,
   type InstrumentInfo,
   type LlmStatus,
@@ -71,12 +73,14 @@ import {
   type SoundQuery,
   type SoundsPage,
   type SpeakRequest,
+  type StemLevel,
   type StemSelection,
   type ConvertRequest,
   type TagCount,
   type TrainerStatus,
   type Voice,
   type VoiceCreate,
+  type VoiceDesignRequest,
   type VoicePatch,
 } from "./api";
 
@@ -629,7 +633,10 @@ export function useInstallSkills() {
 
 /** Nothing fails silently — every mutation surfaces its error as a toast. */
 function fail(action: string) {
-  return (err: unknown) => toast.error(action, { description: errorMessage(err) });
+  return (err: unknown) => {
+    if (err instanceof DOMException && err.name === "AbortError") return;
+    toast.error(action, { description: errorMessage(err) });
+  };
 }
 
 export function useGenerate() {
@@ -755,6 +762,17 @@ export function useEditSound() {
   });
 }
 
+/** Master a sound. The job is followed in `lib/master-jobs`. */
+export function useMasterSound() {
+  const qc = useQueryClient();
+  return useMutation<JobRef, Error, { id: string; settings: MasterSettings }>({
+    mutationFn: ({ id, settings }) => api.masterSound(id, settings),
+    // Here, not on `mutate`: this still runs after the dialog has closed.
+    onSuccess: ({ job_id }, { id, settings }) => followMasterJob(id, job_id, settings, qc),
+    onError: fail("Could not start mastering"),
+  });
+}
+
 /**
  * Split a sound into stems. Async, unlike editSound — separation runs the
  * same audio.cpp subprocess path as generation, so it returns a job to poll
@@ -772,6 +790,27 @@ export function useCreateVoice() {
   const qc = useQueryClient();
   return useMutation<Voice, Error, VoiceCreate>({
     mutationFn: (req) => api.createVoice(req),
+    onError: fail("Could not save the voice"),
+    onSuccess: (voice) => {
+      toast.success(`Saved “${voice.name}”`);
+      void qc.invalidateQueries({ queryKey: qk.voices });
+    },
+  });
+}
+
+export function useDesignVoice() {
+  const qc = useQueryClient();
+  return useMutation<JobRef, Error, VoiceDesignRequest>({
+    mutationFn: (req) => api.designVoice(req),
+    onError: fail("Could not start the takes"),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: qk.jobs }),
+  });
+}
+
+export function useSaveDesignedVoice() {
+  const qc = useQueryClient();
+  return useMutation<Voice, Error, { takeId: string; name: string; modelId?: string | null }>({
+    mutationFn: ({ takeId, name, modelId }) => api.saveDesignTake(takeId, name, modelId),
     onError: fail("Could not save the voice"),
     onSuccess: (voice) => {
       toast.success(`Saved “${voice.name}”`);
@@ -808,7 +847,18 @@ export function useUpdateVoice() {
   const qc = useQueryClient();
   return useMutation<Voice, Error, { id: string; patch: VoicePatch }>({
     mutationFn: ({ id, patch }) => api.updateVoice(id, patch),
-    onError: fail("Could not update the voice"),
+    // A tag change sends the whole list, so the next one has to build on this
+    // one before the refetch lands.
+    onMutate: ({ id, patch }) => {
+      const { tags } = patch;
+      if (!tags) return;
+      void qc.cancelQueries({ queryKey: qk.voices });
+      qc.setQueryData<Voice[]>(qk.voices, (list) => list?.map((v) => (v.id === id ? { ...v, tags } : v)));
+    },
+    onError: (error) => {
+      fail("Could not update the voice")(error);
+      void qc.invalidateQueries({ queryKey: qk.voices });
+    },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: qk.voices });
     },
@@ -977,6 +1027,22 @@ export function useSeparateSound() {
       api.separateSound(modelId, sourceSoundId, stems ?? null),
     onError: fail("Could not start stem separation"),
     onSuccess: () => void qc.invalidateQueries({ queryKey: qk.jobs }),
+  });
+}
+
+export function useSaveStemMix() {
+  const qc = useQueryClient();
+  return useMutation<Sound, Error, { soundId: string; stems: StemLevel[] }>({
+    mutationFn: ({ soundId, stems }) => api.saveStemMix(soundId, stems),
+    onError: fail("Could not save the mix"),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["sounds"] }),
+  });
+}
+
+export function useDownloadStems() {
+  return useMutation<Blob, Error, { soundId: string; stemIds: string[] }>({
+    mutationFn: ({ soundId, stemIds }) => api.downloadStems(soundId, stemIds),
+    onError: fail("Could not download the stems"),
   });
 }
 
@@ -1334,10 +1400,10 @@ export function useStoryFromSound() {
   return useMutation<
     JobRef,
     Error,
-    { soundId: string; separate?: boolean; stems?: StemSelection | null }
+    { soundId: string; separate?: boolean; stems?: StemSelection | null; levels?: StemLevel[] | null }
   >({
-    mutationFn: ({ soundId, separate, stems }) =>
-      api.storyFromSound(soundId, separate, stems ?? null),
+    mutationFn: ({ soundId, separate, stems, levels }) =>
+      api.storyFromSound(soundId, separate, stems ?? null, levels ?? null),
     onError: fail("Could not open this in the studio"),
     onSuccess: () => void qc.invalidateQueries({ queryKey: qk.stories }),
   });
@@ -1416,8 +1482,8 @@ export function useInsertTrack(storyId: string) {
 }
 
 export function useExportStory(storyId: string) {
-  return useMutation<JobRef, Error, void>({
-    mutationFn: () => api.exportStory(storyId),
+  return useMutation<JobRef, Error, MasterSettings | null>({
+    mutationFn: (mastering) => api.exportStory(storyId, mastering),
     onError: fail("Could not start the export"),
   });
 }

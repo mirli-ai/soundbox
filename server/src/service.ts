@@ -5,16 +5,20 @@
  * MCP tools call the same methods, which is why the two surfaces can't drift.
  */
 
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import { constants as fsConstants, existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { copyFile, mkdtemp, rename, rm, unlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve, extname } from "node:path";
 
 import * as dsp from "./audio/dsp.js";
+import { MIN_LOOP_S, loopRenderSeconds, makeLoop, repeatLoop, seamWarnings } from "./audio/loop.js";
 import * as qa from "./audio/qa.js";
+import { setWavLoop, wavFrames } from "./audio/smpl.js";
+import { repairAudio } from "./audio/repair.js";
 import type { GenerationModel } from "./models/types.js";
 import { partGapS, type SpokenPart } from "./audiobook/dialogue-parts.js"; // [audiobooks:voice]
+import { runMusicMaster } from "./audio/music-master-worker.js";
 import { extendWindowed as extendInPasses } from "./audio/extendWindowed.js";
 import * as reference from "./audio/reference.js";
 import {
@@ -117,6 +121,7 @@ import type {
   GenerateRequest,
   HealthStatus,
   Job,
+  LoopPoints,
   McpStatus,
   McpToolInfo,
   ConvertRequest,
@@ -125,6 +130,7 @@ import type {
   SegmentGenerate,
   SegmentPatch,
   RepaintRequest,
+  MasterSettings,
   SeparateRequest,
   Session,
   Sound,
@@ -132,6 +138,7 @@ import type {
   SoundPage,
   SpeakRequest,
   SpeakStreamRequest,
+  StemLevel,
   Story,
   StoryBuilder,
   StorySegment,
@@ -144,10 +151,13 @@ import type {
   TrainVoiceRequest,
   Voice,
   VoiceCreate,
+  VoiceDesignRequest,
+  VoiceDesignSave,
+  VoiceDesignTake,
   VoiceExport,
   VoicePatch,
 } from "./schemas.js";
-import { originLabel, trainVoiceRequestSchema } from "./schemas.js";
+import { originLabel, trainVoiceRequestSchema, voiceDesignRequestSchema } from "./schemas.js";
 import { emptyTrainedInfo } from "./db.js";
 import { detectPitch } from "./audio/pitch.js";
 import * as trainer from "./training/rvcTrainer.js";
@@ -159,11 +169,15 @@ import {
   stemKey,
   type StemSelection,
 } from "./stems.js";
+import { audibleLevels, mixStems } from "./stem-mix.js";
+import { currentStems, PARTIAL_SPLIT } from "./stem-set.js";
 import { StoryHub } from "./story-hub.js";
 import { McpTelemetry } from "./telemetry.js";
 import { UpdateChecker } from "./updateCheck.js";
 import { envVar } from "./env.js";
 import { InstrumentLibrary, instrumentManifest } from "./instruments/index.js";
+import { newVoiceLabels } from "./voices/attributes.js";
+import { DesignTakes, designRequest } from "./voices/design.js";
 import { seedStarterVoices } from "./voices/starters.js";
 
 const log = getLogger("mirli.service");
@@ -211,6 +225,26 @@ function reporter(
   return Object.assign(fn, { handle });
 }
 
+/**
+ * The quality check on a repaired sound. What the first check found by
+ * listening to the words, or in one line of a dialogue, still holds: a repair
+ * does not touch it and the signal check cannot see it, so it is carried over.
+ *
+ * The check looks for clipping in the model's own output, which is hotter than
+ * the levelled file. At full scale the file stands in for it, so a peak that
+ * could not be rebuilt is still reported.
+ */
+function recheck(audio: dsp.Audio, sampleRate: number, before: qa.AudioQa | null | undefined): qa.AudioQa {
+  const kept = (before?.reasons ?? []).filter((r) => /garbled|unclear speech|^line \d+: (silent|empty render)/.test(r));
+  const soft = (r: string): boolean => r.includes("unclear speech");
+  const report = qa.withFindings(
+    qa.analyseRender(dsp.peakNormalize(audio, 0), audio, sampleRate),
+    kept.filter((r) => !soft(r)),
+    kept.filter(soft),
+  );
+  return before?.speech ? { ...report, speech: before.speech } : report;
+}
+
 const EDIT_LABELS: Record<SoundEditRequest["op"], string> = {
   trim: "trimmed",
   normalize: "normalised",
@@ -220,6 +254,9 @@ const EDIT_LABELS: Record<SoundEditRequest["op"], string> = {
   lowpass: "low-pass",
   pitch: "pitch shift",
   stretch: "time-stretch",
+  declip: "de-clipped",
+  declick: "de-clicked",
+  repair: "repaired",
 };
 
 /** How a derived take is named after its source: "Night drive (extended)". */
@@ -328,6 +365,10 @@ function speechSummary(checks: qa.SpeechCheck[], model: string | null): qa.Audio
  */
 const SPEECH_CHECK_BUDGET_S = 60;
 
+/** The shortest loop that can be marked by hand. A sampler can use one far
+ *  shorter than a generated loop, but not one of no length. */
+const MIN_MARKED_LOOP_S = 0.05;
+
 /** Seed the generation. There is no global RNG to seed here (the sampler lives
  *  in the audio.cpp process and takes `--seed`), so this only *chooses* the
  *  seed — the Python `seed_everything()` also had to seed torch/numpy. */
@@ -339,6 +380,8 @@ function chooseSeed(seed: number | null | undefined): number {
 /** What "New story" names a story before you name it yourself. Also the
  *  marker `pruneEmptyStories` uses to tell an abandoned one from a deliberate
  *  blank. */
+/** The job model name of the one-time download for calls. */
+export const CALLS_SETUP = "calls";
 const DEFAULT_STORY_TITLE = "Untitled story";
 
 /**
@@ -454,6 +497,9 @@ export class MirliService {
    *  Reads the models directory at call time, like everything under `paths`. */
   readonly instruments = new InstrumentLibrary(() => this.config.paths.models);
 
+  /** Takes of designed voices nobody has saved yet — see voices/design.ts. */
+  readonly designTakes = new DesignTakes(() => join(this.config.paths.cache, "voice-design"));
+
   /** The daily "is there a newer version?" question — see updateCheck.ts. */
   readonly updates: UpdateChecker;
 
@@ -472,6 +518,7 @@ export class MirliService {
       [endpointSource],
       this.serverCapabilities.local_models,
     );
+    this.models.setHubEndpoint(config.settings.effectiveHubEndpoint());
     this.endpoints = new EndpointService(
       config,
       this.models,
@@ -491,6 +538,7 @@ export class MirliService {
   /** Start the background machinery. The Python took the event loop to bind
    *  its worker thread to; here the job worker is a plain async loop. */
   start(): void {
+    this.designTakes.clear(); // what a server that was killed left behind
     this.jobs.start();
     // Tests count voices from an empty library; test/starterVoices.test.ts
     // covers the seed itself.
@@ -515,6 +563,7 @@ export class MirliService {
 
   async close(): Promise<void> {
     this.jobs.stop();
+    this.designTakes.clear();
     this.updates.stop();
     this.telemetry.close();
     await this.models.unload();
@@ -644,8 +693,10 @@ export class MirliService {
         { handle },
       );
       try {
-        await this.models.download(modelId, cancellable);
-      } catch (exc) {
+        await this.models.download(modelId, cancellable, handle.signal);
+      } catch (raw) {
+        // Ending a request by its signal throws whatever fetch or audio.cpp says.
+        const exc = handle.cancelled ? new CancelledJob() : raw;
         // Remembered so the Models page can still say why after a restart. A
         // cancel is the user's own doing and is not a failure to report.
         if (!(exc instanceof CancelledJob)) {
@@ -776,6 +827,21 @@ export class MirliService {
       );
     }
 
+    if (request.loop) {
+      if (request.duration_s < MIN_LOOP_S) {
+        throw new ModelError(
+          `A loop needs at least ${MIN_LOOP_S}s; ${g(request.duration_s)}s is a one-shot. ` +
+            `Ask for a longer duration, or turn Loop off.`,
+        );
+      }
+      if (request.edit || request.separate) {
+        throw new ModelError(
+          `Loop works on a new render, so it cannot be combined with ` +
+            `${request.edit ? `"${request.edit}"` : "a split into stems"}.`,
+        );
+      }
+    }
+
     // A named separator is checked on submit, like the edit source above, so a
     // wrong id fails now rather than after a full render.
     if (request.separate?.model) {
@@ -886,6 +952,8 @@ export class MirliService {
 
     const soundIds: string[] = [];
     const n = req.variations;
+    // A loop spends some of the take on its crossfade.
+    const renderS = req.loop ? loopRenderSeconds(req.duration_s, info.max_duration_s) : req.duration_s;
     try {
       for (let i = 0; i < n; i++) {
         handle.checkCancelled();
@@ -906,7 +974,7 @@ export class MirliService {
             // the peaks, the Sound row — is the same either way.
             return windowed
               ? await this.extendWindowed(model, info, req, windowed, seed, handle)
-              : await model.generate(req.prompt, req.duration_s, {
+              : await model.generate(req.prompt, renderS, {
                   negativePrompt: req.negative_prompt,
                   seed,
                   steps: req.steps,
@@ -949,13 +1017,28 @@ export class MirliService {
         const soundId = randomUUID();
         const path = join(this.config.paths.sounds, `${soundId}.wav`);
         const settings = this.config.settings;
-        const { sizeBytes, durationS, peaks, channels, qa: report } = writeChecked(
-          generated.audio,
+        // Trimmed before the loop is cut and not after: silence at the edges
+        // has no business in the seam, and trimming a finished loop breaks it.
+        const loop = req.loop
+          ? makeLoop(
+              settings.trim_silence ? dsp.trimSilence(generated.audio, generated.sampleRate) : generated.audio,
+              generated.sampleRate,
+              req.duration_s,
+            )
+          : null;
+        const written = writeChecked(
+          loop?.audio ?? generated.audio,
           generated.sampleRate,
           path,
-          { trim: settings.trim_silence, normalizeLufs: settings.normalize_lufs },
-          { retryReasons },
+          { trim: loop ? false : settings.trim_silence, normalizeLufs: settings.normalize_lufs },
+          loop
+            ? { retryReasons, raw: generated.audio, warnings: seamWarnings(loop.seam) }
+            : { retryReasons },
         );
+        const { durationS, peaks, channels, qa: report } = written;
+        const sizeBytes = loop
+          ? setWavLoop(path, { start: 0, end: dsp.frameCount(loop.audio) }, generated.sampleRate)
+          : written.sizeBytes;
 
         const sound: Sound = {
           id: soundId,
@@ -986,6 +1069,9 @@ export class MirliService {
           client: originLabel(origin),
           parent_id: source?.id ?? null,
           qa: report,
+          loop_points: loop
+            ? { start_s: 0, end_s: dsp.frameCount(loop.audio) / generated.sampleRate }
+            : null,
         };
         this.db.insertSound(sound, `${soundId}.wav`);
         soundIds.push(soundId);
@@ -1055,7 +1141,7 @@ export class MirliService {
     for (const filename of this.db.deleteSession(sessionId)) {
       // Removing the row does not reclaim the disk, and the audio is the part
       // that actually takes space.
-      await unlinkQuiet(join(this.config.paths.sounds, filename));
+      await this.unlinkSoundFiles(filename);
     }
     return true;
   }
@@ -1150,8 +1236,7 @@ export class MirliService {
   async deleteStory(storyId: string, deleteSounds = false): Promise<boolean> {
     if (this.db.getStory(storyId) === null) return false;
     for (const filename of this.db.deleteStory(storyId, deleteSounds)) {
-      await unlinkQuiet(join(this.config.paths.sounds, filename));
-      await unlinkQuiet(join(this.config.paths.cache, `${filename.replace(/\.[^.]*$/, "")}.mp3`));
+      await this.unlinkSoundFiles(filename);
     }
     return true;
   }
@@ -1173,9 +1258,14 @@ export class MirliService {
       const sound = this.db.getSound(values.sound_id);
       if (sound === null) throw new ModelError(`Sound '${values.sound_id}' not found.`);
       // A stated duration is a trimmed clip being put back; it can play less
-      // of the sound than there is, never more.
+      // of the sound than there is, never more, unless the sound is a loop.
       const available = Math.max(0, sound.duration_s - (values.trim_start_s ?? 0));
-      durationS = values.duration_s != null ? Math.min(values.duration_s, available) : available;
+      durationS =
+        values.duration_s == null
+          ? available
+          : sound.loop_points
+            ? values.duration_s
+            : Math.min(values.duration_s, available);
     }
     const segment = this.db.createSegment(randomUUID(), storyId, now(), {
       ...values,
@@ -1422,14 +1512,95 @@ export class MirliService {
     });
   }
 
-  submitStoryExport(storyId: string): Job {
+  /**
+   * Mix a story down to the library. With `mastering`, the mix is mastered
+   * too and both are kept: the master first, with the mix as its `parent_id`
+   * so the two can be compared.
+   */
+  submitStoryExport(storyId: string, mastering: MasterSettings | null = null): Job {
     if (this.db.getStory(storyId) === null) {
       throw new ModelError("Story not found.");
     }
-    return this.jobs.submit("export", { story_id: storyId }, async (handle) => {
+    const request = { story_id: storyId, ...(mastering ? { mastering } : {}) };
+    return this.jobs.submit("export", request, async (handle) => {
       const sound = this.exportStory(storyId, handle);
-      return { sounds: sound ? [sound.id] : [], story_id: storyId };
+      if (sound === null || mastering === null) {
+        return { sounds: sound ? [sound.id] : [], story_id: storyId };
+      }
+      try {
+        const master = await this.masterSound(sound, mastering, handle);
+        return { sounds: [master.id, sound.id], story_id: storyId };
+      } catch (exc) {
+        // A mastered export is both sounds or neither: a failed or cancelled
+        // one must not leave a mix behind that nothing reports.
+        await this.discardSound(sound.id).catch((e) => log.info(`kept the mix ${sound.id}: ${String(e)}`));
+        throw exc;
+      }
     });
+  }
+
+  /** Master a library sound into a new one. The original is not changed. */
+  submitMaster(soundId: string, settings: MasterSettings): Job {
+    const source = this.db.getSound(soundId);
+    if (source === null) throw new ModelError(`Sound '${soundId}' not found.`);
+    return this.jobs.submit("master", { sound_id: soundId, ...settings }, async (handle) => {
+      const sound = await this.masterSound(source, settings, handle);
+      return { sounds: [sound.id] };
+    });
+  }
+
+  private async masterSound(source: Sound, settings: MasterSettings, handle: JobHandle): Promise<Sound> {
+    handle.progress(0.6, "Mastering", "encoding");
+    const sourcePath = this.absolutePath(source.id);
+    if (sourcePath === null) throw new ModelError(`Sound '${source.id}' has no file on disk.`);
+    const id = randomUUID();
+    const path = join(this.config.paths.sounds, `${id}.wav`);
+    // The source can be deleted for good while the worker runs: a master may
+    // not point at it, and nothing may be left on disk.
+    const current = () => {
+      const found = this.db.getSound(source.id);
+      if (found === null) throw new ModelError("The original was deleted while it was being mastered.");
+      return found;
+    };
+    let result: Awaited<ReturnType<typeof runMusicMaster>>;
+    let original: Sound;
+    try {
+      result = await runMusicMaster({ source: sourcePath, target: path, settings }, handle.signal);
+      handle.checkCancelled();
+      original = current();
+    } catch (exc) {
+      await rm(path, { force: true });
+      if (!(exc instanceof CancelledJob)) current();
+      throw exc;
+    }
+    const sound: Sound = {
+      id,
+      created_at: now(),
+      model: original.model,
+      prompt: original.prompt,
+      negative_prompt: original.negative_prompt,
+      lyrics: original.lyrics,
+      duration_s: round3(result.durationS),
+      seed: original.seed,
+      steps: original.steps,
+      cfg: original.cfg,
+      sample_rate: result.sampleRate,
+      channels: result.channels,
+      file: `/files/${id}.wav`,
+      peaks: result.peaks,
+      favorite: false,
+      tags: original.tags,
+      name: `${original.name} (${settings.character} master)`,
+      size_bytes: result.sizeBytes,
+      session_id: original.session_id,
+      project_id: original.project_id,
+      source: original.source,
+      client: original.client,
+      parent_id: original.id,
+      mastering: result.mastering,
+    };
+    this.db.insertSound(sound, `${id}.wav`);
+    return sound;
   }
 
   /**
@@ -1457,7 +1628,9 @@ export class MirliService {
     // of the source when no length is set — the same reading the export makes.
     const inPoint = segment.trim_start_s ?? 0;
     const available = segment.sound.duration_s - inPoint;
-    const duration = Math.min(segment.duration_s ?? available, available);
+    const loop = segment.sound.loop_points;
+    const repeats = Boolean(loop) && (segment.duration_s ?? 0) > available + 0.001;
+    const duration = repeats ? segment.duration_s! : Math.min(segment.duration_s ?? available, available);
     if (atS <= 0 || atS >= duration) {
       throw new ModelError("Split point has to fall inside the clip.");
     }
@@ -1467,10 +1640,13 @@ export class MirliService {
     const { audio, sampleRate } = dsp.readWav(join(this.config.paths.sounds, filename));
 
     const source = segment.sound;
-    const cut = inPoint + atS;
+    // A repeating clip is written out as it plays, then cut like any other.
+    const played = repeats ? repeatLoop(audio, sampleRate, loop!, inPoint, duration) : audio;
+    const from = repeats ? 0 : inPoint;
+    const cut = from + atS;
     const halves = [
-      { audio: dsp.trimRange(audio, sampleRate, inPoint, cut), suffix: "a" },
-      { audio: dsp.trimRange(audio, sampleRate, cut, inPoint + duration), suffix: "b" },
+      { audio: dsp.trimRange(played, sampleRate, from, cut), suffix: "a" },
+      { audio: dsp.trimRange(played, sampleRate, cut, from + duration), suffix: "b" },
     ].map(({ audio: half, suffix }) =>
       this.writeSound(half, sampleRate, {
         model: source.model,
@@ -1721,6 +1897,7 @@ export class MirliService {
         fade_in_s: fades.in,
         fade_out_s: fades.out,
         gain_db: segment.gain_db,
+        loop: segment.sound?.loop_points ?? null,
       });
     }
     // Each lane is a bus: its devices run over its clips' sum, then its
@@ -1993,6 +2170,33 @@ export class MirliService {
     return this.db.getSound(soundId);
   }
 
+  /** Mark where a sound repeats, or clear it with null, in the library and in
+   *  its WAV file. Null when there is no such sound. */
+  setLoopPoints(soundId: string, loop: LoopPoints | null): Sound | null {
+    const sound = this.db.getSound(soundId);
+    const path = this.absolutePath(soundId);
+    if (sound === null || path === null) return null;
+    let points: LoopPoints | null = null;
+    let frames: { start: number; end: number } | null = null;
+    if (loop) {
+      const rate = sound.sample_rate;
+      const start = Math.round(loop.start_s * rate);
+      const end = Math.min(Math.round(loop.end_s * rate), wavFrames(path));
+      // `duration_s` is rounded to the millisecond, so a selection that runs
+      // to the end can point just past the last frame.
+      if (loop.end_s > sound.duration_s + 0.001) {
+        throw new ModelError(`The loop ends past the sound, which is ${g(sound.duration_s)}s long.`);
+      }
+      if (end - start < MIN_MARKED_LOOP_S * rate) {
+        throw new ModelError(`A loop's end must be at least ${MIN_MARKED_LOOP_S}s after its start.`);
+      }
+      frames = { start, end };
+      points = { start_s: start / rate, end_s: end / rate };
+    }
+    this.db.setLoopPoints(soundId, points, setWavLoop(path, frames, sound.sample_rate));
+    return this.db.getSound(soundId);
+  }
+
   updateSound(soundId: string, patch: UpdateSoundPatch): Sound | null {
     return this.db.updateSound(soundId, patch);
   }
@@ -2000,10 +2204,17 @@ export class MirliService {
   async deleteSound(soundId: string): Promise<boolean> {
     const filename = this.db.deleteSound(soundId);
     if (filename === null) return false;
-    const stem = filename.replace(/\.[^.]*$/, "");
-    await unlinkQuiet(join(this.config.paths.sounds, filename));
-    await unlinkQuiet(join(this.config.paths.cache, `${stem}.mp3`));
+    await this.unlinkSoundFiles(filename);
     return true;
+  }
+
+  /** A sound's audio, and the copies `/files/?format=` left in the cache. */
+  private async unlinkSoundFiles(filename: string): Promise<void> {
+    await unlinkQuiet(join(this.config.paths.sounds, filename));
+    const stem = filename.replace(/\.[^.]*$/, "");
+    for (const format of ["mp3", "ogg", "opus"]) {
+      await unlinkQuiet(join(this.config.paths.cache, `${stem}.${format}`));
+    }
   }
 
   /**
@@ -2032,6 +2243,7 @@ export class MirliService {
     const filename = this.db.getFilename(soundId)!; // getSound just succeeded
     const { audio, sampleRate } = dsp.readWav(join(this.config.paths.sounds, filename));
     let a = audio;
+    let report: qa.AudioQa | null = null;
 
     try {
       switch (req.op) {
@@ -2081,6 +2293,19 @@ export class MirliService {
           }
           a = dsp.timeStretch(a, req.rate);
           break;
+        case "declip":
+        case "declick":
+        case "repair": {
+          const done = repairAudio(a, sampleRate, req.op);
+          if (!done.peaks && !done.clicks) {
+            throw new ModelError(
+              { declip: "No clipped peaks found.", declick: "No clicks found.", repair: "No clipped peaks or clicks found." }[req.op],
+            );
+          }
+          a = done.audio;
+          report = recheck(a, sampleRate, source.qa);
+          break;
+        }
         default:
           // The schema already restricts this.
           throw new ModelError(`Unknown edit op '${String(req.op)}'`);
@@ -2121,6 +2346,9 @@ export class MirliService {
       source: source.source,
       client: source.client,
       parent_id: source.id,
+      // A repair is the same take in better shape, so it stays where the take
+      // is filed and keeps its voice.
+      ...(report ? { project_id: source.project_id, voice_id: source.voice_id, qa: report } : {}),
     };
     this.db.insertSound(sound, `${newId}.wav`);
     return sound;
@@ -2335,19 +2563,22 @@ export class MirliService {
 
     handle.progress(0.95, "Writing stems", "encoding");
 
+    // One id for the whole split, marked when stems were thrown away.
+    const splitId = randomUUID() + (rest.length && wanted?.rest !== "merge" ? PARTIAL_SPLIT : "");
     const soundIds: string[] = [];
     for (const { stemName, audio } of write) {
       const soundId = randomUUID();
       const path = join(this.config.paths.sounds, `${soundId}.wav`);
-      const settings = this.config.settings;
       const { sizeBytes, durationS, peaks, channels } = dsp.processAndWrite(
         audio.audio,
         audio.sampleRate,
         path,
         // Stems are already normalized/trimmed as part of the source — don't
         // re-trim silence out of a stem that's legitimately silent for long
-        // stretches (e.g. "vocals" on an instrumental section).
-        { trim: false, normalizeLufs: settings.normalize_lufs },
+        // stretches (e.g. "vocals" on an instrumental section), and don't
+        // level each one on its own: that lifts a quiet part to the loudness
+        // of a loud one, and the stems no longer add up to the track.
+        { trim: false, normalizeLufs: null },
       );
 
       const sound: Sound = {
@@ -2372,6 +2603,7 @@ export class MirliService {
         source: source.source,
         client: source.client,
         parent_id: source.id,
+        split_id: splitId,
       };
       this.db.insertSound(sound, `${soundId}.wav`);
       soundIds.push(soundId);
@@ -2398,23 +2630,56 @@ export class MirliService {
     );
     if (separators.size === 0) return [];
     const [children] = this.db.listSounds({ parent_id: soundId, limit: 64 });
-    const stems = children.filter((c) => separators.has(c.model));
+    const stems = children.filter((c) => separators.has(c.model) && !c.mastering);
 
-    // One set, not every set ever made. A sound separated twice — before this
-    // reuse existed, or with two different separators — has two full sets of
-    // children, and laying both out would give eight tracks of four stems.
-    // Keyed by name because that is what distinguishes "vocals" from "drums",
-    // keeping the newest of each.
-    const newest = new Map<string, (typeof stems)[number]>();
-    for (const stem of stems) {
-      const seen = newest.get(stem.name);
-      if (!seen || stem.created_at > seen.created_at) newest.set(stem.name, stem);
-    }
-    return [...newest.values()]
+    // One set, not every set ever made: the one the sound's page shows.
+    return currentStems(stems)
       .sort((a, b) => a.name.localeCompare(b.name))
       // The stem's own name is the parenthesised suffix the separation gave
       // it ("Take 3 (vocals)"), which is what a selection is matched against.
       .map((c) => ({ id: c.id, stemName: /\(([^()]*)\)\s*$/.exec(c.name)?.[1] ?? c.name }));
+  }
+
+  /**
+   * The files behind a sound's stems, in the order asked for. Throws when one
+   * is not a stem of this sound, so a request cannot mix or pack anything else.
+   */
+  stemFiles(soundId: string, stemIds: readonly string[]): { id: string; name: string; path: string }[] {
+    return stemIds.map((id) => {
+      const stem = this.db.getSound(id);
+      if (stem === null || stem.parent_id !== soundId) {
+        throw new ModelError(`Sound '${id}' is not a stem of this sound.`);
+      }
+      const path = this.absolutePath(id);
+      if (path === null || !existsSync(path)) throw new ModelError(`${stem.name} has no file on disk.`);
+      return { id, name: stem.name, path };
+    });
+  }
+
+  /** Render a balance of a sound's stems to a new sound made from it. Null
+   *  when the source does not exist. See ./stem-mix.ts. */
+  saveStemMix(soundId: string, levels: StemLevel[]): Sound | null {
+    const source = this.db.getSound(soundId);
+    if (source === null) return null;
+    const files = new Map(this.stemFiles(soundId, levels.map((l) => l.sound_id)).map((f) => [f.id, f.path]));
+    const audible = audibleLevels(levels);
+    if (audible.length === 0) throw new ModelError("Every stem is muted.");
+    const { audio, sampleRate } = mixStems(
+      audible.map((l) => ({ path: files.get(l.sound_id)!, gain_db: l.gain_db })),
+    );
+    return this.writeSound(audio, sampleRate, {
+      model: "mix",
+      prompt: source.prompt,
+      name: `${source.name} (mix)`,
+      seed: null,
+      steps: null,
+      cfg: null,
+      projectId: source.effective_project_id ?? null,
+      parentId: source.id,
+      trim: false,
+      // The level is part of the balance someone set.
+      normalize: false,
+    });
   }
 
   /* ----------------------------------------------------------- transcribe */
@@ -2556,17 +2821,25 @@ export class MirliService {
    */
   submitStoryFromSound(
     soundId: string,
-    options: { separate?: boolean; model?: string | null; stems?: StemSelection | null } = {},
+    options: {
+      separate?: boolean;
+      model?: string | null;
+      stems?: StemSelection | null;
+      /** Stems that already exist, laid out with this balance. */
+      levels?: StemLevel[] | null;
+    } = {},
   ): Job {
     const source = this.db.getSound(soundId);
     if (source === null) throw new ModelError(`Sound '${soundId}' not found.`);
+    const levels = options.levels?.length ? options.levels : null;
+    if (levels) this.stemFiles(soundId, levels.map((l) => l.sound_id));
 
     // A sound derived from another — a stem, a split half, an edit — has
     // already been taken apart as far as it goes. Asking a separator to split
     // a vocal stem out of a vocal stem produces four near-identical files and
     // no information, so this quietly opens it whole instead of refusing: the
     // user asked to work with it, and that part still makes sense.
-    const separate = (options.separate ?? false) && source.parent_id == null;
+    const separate = levels === null && (options.separate ?? false) && source.parent_id == null;
 
     // An explicitly named model is checked now, so a wrong id fails on the
     // click. Choosing one automatically needs the async catalogue, so it
@@ -2582,7 +2855,7 @@ export class MirliService {
       "separate",
       { source_sound_id: soundId, model: options.model ?? undefined, open_in_studio: true },
       async (handle) => {
-        let ids = [soundId];
+        let ids = levels?.map((l) => l.sound_id) ?? [soundId];
         if (separate) {
           // Splitting the same sound twice would double its stems in the
           // library for no gain — separation is deterministic enough that the
@@ -2630,6 +2903,9 @@ export class MirliService {
             sound_id: id,
             durationS: sound?.duration_s ?? null,
           });
+        });
+        levels?.forEach(({ gain_db, muted, soloed }, lane) => {
+          this.updateTrack(story.id, lane, { gain_db, muted, soloed });
         });
         return { story_id: story.id, sounds: ids };
       },
@@ -2681,7 +2957,7 @@ export class MirliService {
           );
         }
       }
-      return this.db.createVoice(
+      this.db.createVoice(
         {
           id,
           name: req.name,
@@ -2690,9 +2966,11 @@ export class MirliService {
           voice_id: req.voice_id,
           model_id: req.model_id ?? null,
           notes: req.notes ?? null,
+          ...newVoiceLabels({ id, kind: "builtin", model_id: req.model_id ?? null, voice_id: req.voice_id }, req),
         },
         null,
       );
+      return this.db.getVoice(id)!;
     }
 
     // A clone is tied to a model too. The clip itself is portable — any
@@ -2734,6 +3012,7 @@ export class MirliService {
         reference_file: `/files/${filename}`,
         model_id: req.model_id ?? null,
         notes: req.notes ?? null,
+        ...newVoiceLabels({ id, kind: "clone", model_id: req.model_id ?? null, voice_id: null }, req),
       },
       filename,
     );
@@ -2930,6 +3209,8 @@ export class MirliService {
         voice_id: voice.voice_id ?? null,
         model_id: voice.model_id ?? null,
         notes: voice.notes ?? null,
+        tags: voice.tags ?? [],
+        attributes: voice.attributes,
       },
       samples,
     };
@@ -2951,6 +3232,10 @@ export class MirliService {
     let name = file.voice.name;
     for (let n = 2; names.has(name); n++) name = `${file.voice.name} (${n})`;
 
+    const labels = {
+      tags: file.voice.tags ?? undefined,
+      attributes: file.voice.attributes ?? undefined,
+    };
     let modelId = file.voice.model_id ?? null;
     if (modelId !== null) {
       try {
@@ -2973,6 +3258,7 @@ export class MirliService {
         voice_id: file.voice.voice_id ?? null,
         model_id: modelId,
         notes: file.voice.notes ?? null,
+        ...labels,
       });
     }
 
@@ -2987,7 +3273,7 @@ export class MirliService {
       }
     });
     const voice = this.createVoice(
-      { name, kind: "clone", model_id: modelId, notes: file.voice.notes ?? null,
+      { name, kind: "clone", model_id: modelId, notes: file.voice.notes ?? null, ...labels,
         reference_text: file.samples[0]?.reference_text },
       clips[0],
     );
@@ -3050,6 +3336,136 @@ export class MirliService {
   private voiceRefPath(voiceId: string): string | null {
     const filename = this.db.voiceFilename(voiceId);
     return filename === null ? null : resolve(this.config.paths.sounds, filename);
+  }
+
+  /* ---------------------------------------------------------- voice design */
+
+  /** Queue takes of a voice that exists only as a description. */
+  async submitVoiceDesign(raw: VoiceDesignRequest): Promise<Job> {
+    const req = voiceDesignRequestSchema.parse(raw);
+    const modelId = req.model || (await this.pickDesigner());
+    const model = this.models.get(modelId);
+    const info = model.describe();
+    const design = info.voice_design;
+    if (!design) throw new ModelError(`${info.name} cannot make a voice from a description.`);
+    const text = req.text || design.sample_text;
+    const asked = designRequest(design.option, req.description, text);
+
+    const runner = async (handle: JobHandle): Promise<Record<string, unknown>> => {
+      if (!model.loaded) {
+        handle.phase("loading", `Loading ${info.name}`);
+        await this.models.load(modelId, (f, m) => handle.progress(f * 0.2, m, "loading"));
+      }
+      const listener = await this.qaListener();
+      const budget = { seconds: SPEECH_CHECK_BUDGET_S };
+      const takes: VoiceDesignTake[] = [];
+      let fault = "";
+      try {
+        for (let i = 0; i < req.count; i++) {
+          handle.checkCancelled();
+          this.models.touch();
+          const label = `Take ${i + 1} of ${req.count}`;
+          handle.phase("generating", label);
+          const pinned = req.seed !== null && req.seed !== undefined;
+          let seed = 0;
+          const spoken = await speakChecked(
+            () => {
+              seed = pinned ? req.seed! + i : randomInt(2 ** 31 - 1);
+              return model.speak(asked.text, {
+                seed,
+                requestOptions: asked.requestOptions,
+                progress: reporter(handle, 0.2 + (i / req.count) * 0.75, 0.75 / req.count, label),
+              });
+            },
+            pinned,
+            (f) => log.info(`${label} of a designed voice failed its check (${f.join("; ")}); making it again`),
+            listener ? (c) => this.listenTo(c, text, listener, budget) : undefined,
+          );
+          // A take with a fault would make a voice with that fault, and one
+          // that says other words would be saved with the wrong transcript.
+          let clip;
+          try {
+            if (spoken.faults.length) throw new ModelError(spoken.faults[0]!);
+            clip = this.prepareReferenceClip(spoken.clip, true);
+            // VoxCPM2's takes of one line came out 25 dB apart, so they are
+            // levelled like any render: the voice is judged, not the volume.
+            clip.audio = dsp.processAudio(clip.audio, clip.sampleRate, { trim: false });
+          } catch (exc) {
+            fault = exc instanceof Error ? exc.message : String(exc);
+            log.info(`${label} of a designed voice was dropped: ${fault}`);
+            continue;
+          }
+          const id = randomUUID();
+          const take: VoiceDesignTake = {
+            id,
+            file: `/api/voices/design/takes/${id}`,
+            model: modelId,
+            description: req.description,
+            text,
+            seed,
+            duration_s: round3(dsp.frameCount(clip.audio) / clip.sampleRate),
+          };
+          this.designTakes.add(take, clip);
+          takes.push(take);
+        }
+        handle.checkCancelled();
+        this.designTakes.trim();
+      } catch (exc) {
+        for (const t of takes) this.designTakes.delete(t.id);
+        throw exc;
+      }
+      if (!takes.length) throw new ModelError(`No usable take: ${fault}`);
+      return { sounds: [], takes };
+    };
+    return this.jobs.submit("design", { ...req, model: modelId, text }, runner);
+  }
+
+  /** A ready model that designs voices, preferring the loaded one. */
+  private async pickDesigner(): Promise<string> {
+    const ready = (await this.readyTts()).filter((m) => m.voice_design);
+    const pick = ready.find((m) => m.status === "loaded") ?? ready[0];
+    if (!pick) {
+      throw new ModelError(
+        "No model that designs voices is installed. Download one, such as VoxCPM2, from the Models tab.",
+      );
+    }
+    return pick.id;
+  }
+
+  /** Installed text-to-speech models that don't bill per read. */
+  private async readyTts(): Promise<ModelInfo[]> {
+    return (await this.listModels()).filter(
+      (m) => m.task === "tts" && !m.metered && (m.status === "loaded" || m.status === "installed"),
+    );
+  }
+
+  /** Save a take as a clone voice. Null when the take is gone. */
+  async saveDesignedVoice(takeId: string, req: VoiceDesignSave): Promise<Voice | null> {
+    const found = this.designTakes.get(takeId);
+    if (found === null) return null;
+    const designer = this.models.get(found.model).describe();
+    let modelId = req.model_id ?? null;
+    if (!modelId && designer.supports.voice_reference) modelId = designer.id;
+    if (!modelId) {
+      // Qwen3 TTS VoiceDesign cannot clone; its own guide hands the clip to
+      // the Base model, so the same family comes first.
+      const cloners = (await this.readyTts()).filter((m) => m.supports.voice_reference);
+      modelId = (cloners.find((m) => m.family === designer.family) ?? cloners[0])?.id ?? null;
+      if (!modelId) {
+        throw new ModelError(
+          `${designer.name} cannot read from a clip, so the voice needs a cloning model too. Download one from the Models tab.`,
+        );
+      }
+    }
+    // Picking a model waits, and the take may have gone meanwhile.
+    const take = this.designTakes.get(takeId);
+    if (take === null) return null;
+    const voice = this.createVoice(
+      { name: req.name, kind: "clone", model_id: modelId, notes: take.description, reference_text: take.text },
+      dsp.readWav(take.path),
+    );
+    this.designTakes.delete(takeId);
+    return voice;
   }
 
   /* ---------------------------------------------------------- trained voices */
@@ -4013,6 +4429,7 @@ export class MirliService {
       await this.unloadResidentLocal();
     }
     if ("hf_token" in patch) this.models.setHfToken(this.config.settings.effectiveHfToken());
+    if ("hf_endpoint" in patch) this.models.setHubEndpoint(this.config.settings.effectiveHubEndpoint());
     if ("otel_endpoint" in patch) this.telemetry.otel.reconfigure();
     if ("enabled_audiocpp_models" in patch) {
       await this.models.setAudiocppEnabled(this.config.settings.enabled_audiocpp_models);
@@ -4264,6 +4681,7 @@ export class MirliService {
     }
 
     const previous = this.config.profile;
+    this.designTakes.clear();
     this.db.close();
     this.config.useProfile(id);
     this.db = openDatabase(this.config.paths.db, false);
@@ -4273,6 +4691,7 @@ export class MirliService {
     // pool have to be re-applied: which audio.cpp models are on and the token
     // used to fetch gated weights.
     this.models.setHfToken(this.config.settings.effectiveHfToken());
+    this.models.setHubEndpoint(this.config.settings.effectiveHubEndpoint());
     await this.models.setAudiocppEnabled(this.config.settings.enabled_audiocpp_models);
     this.models.setAudiocppRoot(
       this.config.settings.effectiveAudiocppModelsDir(this.config.paths),
@@ -4807,6 +5226,28 @@ export class MirliService {
   }
 
   /**
+   * The one-time download calls need (calls/bundledWorker.ts): engines and
+   * models that aren't on this machine yet. One job, however often it's asked for.
+   */
+  submitCallsSetup(
+    setup: (
+      progress: (fraction: number, message: string) => void,
+      installAudiocpp: () => Promise<void>,
+    ) => Promise<void>,
+  ): Job {
+    const active = this.jobs.findActive("download", CALLS_SETUP);
+    if (active !== null) return active;
+    return this.jobs.submit("download", { model: CALLS_SETUP }, async (handle) => {
+      handle.phase("downloading", "Setting up calls");
+      await setup(
+        (fraction, message) => handle.progress(fraction, message, "downloading"),
+        () => this.installAudiocppEngine(handle),
+      );
+      return { model: CALLS_SETUP };
+    });
+  }
+
+  /**
    * One audio.cpp install at a time. A job that finds another install running
    * waits for it, then stops there if that left a runtime and it asked for no
    * particular version or backend; otherwise it installs.
@@ -4830,7 +5271,10 @@ export class MirliService {
       version ?? audiocppBinary.DEFAULT_VERSION,
       backend ?? null,
       (fraction, message) => handle.progress(fraction, message, "installing"),
-    );
+      handle.signal,
+    ).catch((exc: unknown) => {
+      throw handle.cancelled ? new CancelledJob() : exc;
+    });
     const entry = { done, jobId: handle.job.id };
     this.audiocppInstall = entry;
     try {

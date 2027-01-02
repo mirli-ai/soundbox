@@ -16,6 +16,8 @@ import type { ExampleId } from "@/content/examples";
 import { MCP_TOOLS } from "@/content/mcp/tools";
 import { COMMERCIAL, FREE, GPU, MAC, OFFLINE, type Faq } from "@/content/faq";
 
+import { GAME_LANDERS } from "./games";
+
 export interface Trick {
   title: string;
   body: string;
@@ -25,9 +27,16 @@ export interface Trick {
   link?: { to: string; label: string };
 }
 
+/** A page to listen to, with how much is on it. */
+export interface ListenLink {
+  to: string;
+  label: string;
+  count: string;
+}
+
 export interface Lander {
   slug: string;
-  /** Under `/alternatives/` or `/make/`, no leading slash. */
+  /** Under `/alternatives/`, `/make/` or `/games`, no leading slash. */
   path: string;
   /** `<title>`, under about 60 characters. */
   seoTitle: string;
@@ -36,11 +45,47 @@ export interface Lander {
   headline: string;
   lede: string;
   /** Played in the hero. */
-  hero: ExampleId;
+  hero?: ExampleId;
+  /** Only the sample's title, for a reading too long to print. */
+  heroCompact?: boolean;
   tricksTitle: string;
+  /** The small label over the list. Defaults to "What it does". */
+  tricksLabel?: string;
   tricks: Trick[];
   /** A real screenshot under the tricks. */
-  shot: { src: string; alt: string };
+  shot?: { src: string; alt: string };
+  /**
+   * A second hero button. With `lead` it goes first and is the filled one,
+   * for a page whose main offer is not the app.
+   */
+  button?: { to: string; label: string; lead?: boolean };
+  /** The share card, 1200x630 (scripts/gen-og-cards.py). */
+  image?: string;
+  imageAlt?: string;
+  /** The licence question, answered right under the hero. */
+  licence?: { title: string; body: string; link: { to: string; label: string } };
+  /** A film, under the hero. */
+  film?: { src: string; poster: string; title: string; label: string; caption: string };
+  /** A command to copy, with what to do before and after it. */
+  command?: {
+    title: string;
+    intro: string;
+    code: string;
+    /** What the copy button says it copies. */
+    label: string;
+    after: string;
+    link: { to: string; label: string };
+  };
+  /**
+   * Pages to listen to, as a grid, with an optional second group. It sits
+   * above the numbered list, or below it with `last`.
+   */
+  listen?: {
+    title: string;
+    links: ListenLink[];
+    more?: { title: string; links: ListenLink[] };
+    last?: boolean;
+  };
   /**
    * Lead with the headline across the full width, the lede and download on
    * the left and the sample on the right, instead of the centred hero.
@@ -58,41 +103,47 @@ export const LANDERS: Lander[] = [
   {
     slug: "elevenlabs",
     path: "alternatives/elevenlabs",
-    seoTitle: "Free Open-Source ElevenLabs Alternative, Runs Locally | Mirli",
+    seoTitle: "6 Free ElevenLabs Alternatives for Local Text to Speech | Mirli",
     seoDescription:
-      "Sound effects, speech and voice cloning from open-weight models on your own machine. No account, no credits, works offline. MIT licensed.",
+      "Compare six free ElevenLabs alternatives. Hear an original audio thriller and see how Mirli brings voice cloning, music and sound effects together offline.",
     eyebrow: "Alternatives · ElevenLabs",
-    headline: "A free, open-source alternative to ElevenLabs",
-    lede: "Describe a sound and get a WAV. Read a script in a cloned voice. Everything runs on your own GPU, so there is no account, no credits and nothing to upload.",
-    hero: "chip-ambience",
+    headline: "6 free ElevenLabs alternatives you can run offline",
+    lede: "Mirli generates voices, music and sound effects on your computer. Cast your script, score the scene and mix it all on one timeline. Free, open source and offline after setup.",
     shot: {
       src: "/product/app-studio.webp",
       alt: 'The Mirli studio: a script cast across three voices above a timeline with narration, dialogue, a music bed, ambience and sound effects on five lanes.',
     },
-    tricksTitle: "What you can do with it",
+    tricksTitle: "How to build a scene like Six Knocks in Mirli",
+    tricksLabel: "Inside the mix",
     tricks: [
       {
-        title: "Sound effects from a description",
-        body: "Name the material, the action and the space. The prompt shown next to each sound on this site is the exact text that made it.",
-        sample: "door-heavy-vault",
+        title: "Cast the diver and the captain",
+        body: "Six Knocks casts Kokoro’s Heart as the diver, George as the captain and Fenrir as the voice on the radio. You can also clone a voice with permission or describe a new one in Qwen3-TTS VoiceDesign.",
+        link: { to: "/voices", label: "Audition voices" },
       },
       {
-        title: "Speech and voice cloning",
-        body: "Read a script aloud, clone a voice from a short clip, and save voices to cast onto the lines of a script. Only clone a voice you have permission to use.",
-        sample: "voice-intro",
+        title: "Direct a single line",
+        body: "Our first take rushed the reveal. We changed it to “Wait. Six? I knocked three times.” In Mirli you can regenerate just that line and keep the captain’s take.",
       },
       {
-        title: "Music, instrumental or with lyrics",
-        body: "A style prompt gives an instrumental. Add a lyric sheet and a model that supports it sings.",
-        sample: "song-own-machine",
+        title: "Make steel sound like steel",
+        body: "Start with one hammer strike on a hollow steel hull. Repeat it three times, then slow the second set down so it sounds like a reply from inside the wreck.",
+        link: { to: "/sfx", label: "Explore sound effects" },
       },
       {
-        title: "One timeline for all of it",
-        body: "Arrange sounds, music and spoken lines on a multi-track timeline, then export a mixdown.",
+        title: "Score the silence",
+        body: "We asked for a slow bass pulse in D minor and bowed strings. The strings build under the distress call and cut out for the captain’s final word. For a song, give Mirli lyrics as well as a style.",
+        link: { to: "/music", label: "Hear songs and scores" },
       },
       {
-        title: "Your agent can drive it",
-        body: `An MCP server with ${MCP_TOOLS.length} tools lets Claude Code, Cursor or any MCP client make and place the audio for you.`,
+        title: "Mix on one timeline",
+        body: "Lay underwater ambience beneath the dialogue. Give the knocks their own track so you can move the reply a fraction later without shifting the score. Export the mix as a WAV.",
+        link: { to: "/studio", label: "Explore the studio" },
+      },
+      {
+        title: "Try a different ending",
+        body: "Ask your coding agent to make one last knock and place it after the music fades. Mirli’s MCP tools let the agent generate audio and arrange clips in the studio.",
+        link: { to: "/mcp", label: "Connect an agent" },
       },
     ],
     compare: "Mirli next to a hosted service",
@@ -101,14 +152,14 @@ export const LANDERS: Lander[] = [
       {
         question: "Is the quality the same as ElevenLabs?",
         answer:
-          "No, and this page does not claim it. Open-weight models are not tuned into one consistent product, and quality varies by model. Every sample on this site shows its prompt and model so you can judge the output before you install anything.",
+          "It varies by model and voice. Choose Voices in the Six Knocks player to hear the three Kokoro performances without the score or effects. Try your own script before committing to a long recording.",
       },
       GPU,
       OFFLINE,
       COMMERCIAL,
       MAC,
     ],
-    related: ["alternatives/suno", "make/voiceovers", "make/sound-effects"],
+    related: ["alternatives/suno", "make/voiceovers", "make/sound-effects", "games"],
   },
   {
     slug: "suno",
@@ -165,7 +216,7 @@ export const LANDERS: Lander[] = [
       GPU,
       COMMERCIAL,
     ],
-    related: ["alternatives/elevenlabs", "make/game-audio", "make/sound-effects"],
+    related: ["alternatives/elevenlabs", "make/game-audio", "make/sound-effects", "games/music"],
   },
   {
     slug: "sound-effects",
@@ -224,7 +275,7 @@ export const LANDERS: Lander[] = [
       OFFLINE,
       COMMERCIAL,
     ],
-    related: ["make/game-audio", "alternatives/elevenlabs", "make/voiceovers"],
+    related: ["games/sound-effects", "games", "make/game-audio", "alternatives/elevenlabs", "make/voiceovers"],
   },
   {
     slug: "game-audio",
@@ -287,7 +338,7 @@ export const LANDERS: Lander[] = [
       GPU,
       OFFLINE,
     ],
-    related: ["make/sound-effects", "alternatives/suno", "alternatives/elevenlabs"],
+    related: ["games", "games/vibe-coding", "make/sound-effects", "alternatives/suno", "alternatives/elevenlabs"],
   },
   {
     slug: "voiceovers",
@@ -343,12 +394,12 @@ export const LANDERS: Lander[] = [
       GPU,
       OFFLINE,
     ],
-    related: ["audiobooks", "alternatives/elevenlabs", "make/game-audio", "make/sound-effects"],
+    related: ["audiobooks", "games/voices", "alternatives/elevenlabs", "make/game-audio", "make/sound-effects"],
   },
   {
     // Every line is from docs/AUDIOBOOKS.md. This is the site's /audiobooks
-    // page: the header links here, and the walkthrough sections from
-    // routes/audiobooks.tsx sit under the read-along in place of `tricks`.
+    // page: the header links here, and the steps from routes/audiobooks.tsx
+    // sit under the read-along in place of `tricks`.
     slug: "audiobooks",
     path: "audiobooks",
     seoTitle: "Free multi-voice audiobook maker from EPUB or PDF | Mirli Audiobooks",
@@ -356,7 +407,7 @@ export const LANDERS: Lander[] = [
       "Make an audiobook from an EPUB, PDF or Word manuscript with AI narration: a narrator and a text-to-speech voice for each character, ACX checks and MP3, M4B, FLAC or WAV export. Free and MIT licensed.",
     eyebrow: "Audiobooks",
     headline: "Give every character in your audiobook their own voice",
-    lede: "Mirli Audiobooks is a free audiobook maker. Import an EPUB, PDF or Word manuscript, cast a narrator and a voice for each character, and export MP3, M4B, FLAC or WAV.",
+    lede: "A free audiobook maker for EPUB, PDF and Word manuscripts. It runs on your own machine.",
     hero: "voice-intro",
     heroWide: true,
     readAlong: true,
@@ -364,33 +415,9 @@ export const LANDERS: Lander[] = [
       src: "/product/app-audiobook-cast.webp",
       alt: "The Mirli audiobook editor: a chapter list, the chapter's paragraphs tagged with who reads each one (Narrator, Tomas, Mara), the Cast tab with a voice and model for the narrator and each character, and the chapter's timeline.",
     },
-    tricksTitle: "From a manuscript to finished files",
-    tricks: [
-      {
-        title: "Import a file, a web page or pasted text",
-        body: "Mirli reads EPUB, PDF, Word (DOCX), OpenDocument (ODT), RTF, FB2, plain text, Markdown and HTML. Chapters are found from the file's structure, and front and back matter are marked, so a copyright page can stay in the book without being read.",
-      },
-      {
-        title: "A narrator, and a voice for each character",
-        body: "Use one narrator for the whole book, or detect the speakers and give each character a voice. Any paragraph can have a voice of its own.",
-      },
-      {
-        title: "Pronunciation rules for names",
-        body: "Keep a pronunciation dictionary for each book and one shared by every book. A rule can be an alias, IPA or CMU.",
-      },
-      {
-        title: "Redo one paragraph, keep the rest",
-        body: "Each paragraph keeps its takes. Regenerate the one that is wrong, restore an earlier take, and lock the ones that are right.",
-      },
-      {
-        title: "Checked against ACX's published numbers",
-        body: "Mastering presets set loudness and peak. Each chapter is checked for RMS, peak, noise floor, room tone and length, and shown as pass or fail. Export MP3, M4B with chapter markers, FLAC or WAV.",
-      },
-      {
-        title: "Your agent can make the book",
-        body: "Every step has an MCP tool, so Claude Code, Cursor or any MCP client connected to Mirli can import, cast, render and export a book.",
-      },
-    ],
+    tricksTitle: "From manuscript to finished files",
+    // The steps are screenshots: AudiobookFlow in routes/audiobooks.tsx.
+    tricks: [],
     faq: [
       {
         question: "Which file types can it turn into an audiobook?",
@@ -402,24 +429,117 @@ export const LANDERS: Lander[] = [
         answer:
           "Mirli checks each chapter against the audio figures ACX publishes. Passing them does not mean ACX will accept a book: ACX also reviews the audio by ear, and its narration policy applies.",
       },
+      FREE,
+      GPU,
+    ],
+    related: ["make/epub-to-audiobook", "make/pdf-to-audiobook", "make/voiceovers"],
+  },
+  {
+    // From server/src/audiobook/import/epub.ts and drm.ts, and docs/AUDIOBOOKS.md.
+    slug: "epub-to-audiobook",
+    path: "make/epub-to-audiobook",
+    seoTitle: "EPUB to Audiobook Converter, Free and Offline | Mirli",
+    seoDescription:
+      "Turn an EPUB into an M4B or MP3 audiobook on your own computer, with chapters, cover and a voice for each character. No account, no upload. MIT licensed.",
+    eyebrow: "Make · EPUB to audiobook",
+    headline: "Turn an EPUB into an audiobook",
+    lede: "Free, on your own computer. Chapters and cover come with it.",
+    hero: "audiobook-carol",
+    heroCompact: true,
+    shot: {
+      src: "/product/app-audiobook-import.webp",
+      alt: "Importing Pride and Prejudice: the sections Mirli found in the file, each marked as a chapter or as front or back matter, with a switch to include it.",
+    },
+    tricksTitle: "Three steps",
+    tricks: [
       {
-        question: "Which voices read the book?",
-        answer:
-          "Any text-to-speech model Mirli runs, installed in the app or reached through an endpoint you add. Read the model's licence first: it decides what you may do with the recording.",
+        title: "Open the EPUB",
+        body: "Chapters come from the book's table of contents, with the title, author and cover. Leave out the copyright page and anything else you don't want read.",
       },
       {
-        question: "Can an agent make the whole book?",
+        title: "Pick the voices",
+        body: "One narrator for the whole book, or a voice for each character.",
+      },
+      {
+        title: "Export",
+        body: "M4B with chapter markers and the cover, or MP3, FLAC or WAV.",
+      },
+    ],
+    faq: [
+      {
+        question: "Does it work with Kindle books or DRM?",
         answer:
-          "Yes. Every step has an MCP tool, and the export tool returns the file's path and any ACX check that failed.",
+          "No. Kindle files and DRM-protected EPUBs are refused, and Mirli says why. Use a DRM-free EPUB, a PDF or a Word copy.",
+      },
+      {
+        question: "Which EPUB versions does it read?",
+        answer: "EPUB 2 and EPUB 3.",
       },
       FREE,
       GPU,
-      OFFLINE,
     ],
-    related: ["make/voiceovers", "alternatives/elevenlabs", "make/sound-effects"],
+    related: ["audiobooks", "make/pdf-to-audiobook"],
   },
+  {
+    // From server/src/audiobook/import/pdf.ts and docs/AUDIOBOOKS.md.
+    slug: "pdf-to-audiobook",
+    path: "make/pdf-to-audiobook",
+    seoTitle: "PDF to Audiobook Converter, Free and Offline | Mirli",
+    seoDescription:
+      "Turn a PDF into an MP3 or M4B audiobook on your own computer. Page numbers and running headers are left out of the reading. No account, no upload.",
+    eyebrow: "Make · PDF to audiobook",
+    headline: "Turn a PDF into an audiobook",
+    lede: "Free, on your own computer. It skips the page numbers and running headers.",
+    hero: "audiobook-carol",
+    heroCompact: true,
+    shot: {
+      src: "/product/app-audiobook-cast.webp",
+      alt: "The Mirli audiobook editor: paragraphs tagged with who reads each one, and a voice for the narrator and each character.",
+    },
+    tricksTitle: "Three steps",
+    tricks: [
+      {
+        title: "Open the PDF",
+        body: "Broken lines are joined back into paragraphs, words split by a hyphen are mended, and headings become chapters you can check first.",
+      },
+      {
+        title: "Pick a voice",
+        body: "Any voice you have saved. Fix a wrong paragraph without redoing the rest.",
+      },
+      {
+        title: "Export",
+        body: "One MP3, a file per chapter, or an M4B with chapter markers.",
+      },
+    ],
+    faq: [
+      {
+        question: "Does it read scanned PDFs?",
+        answer:
+          "Not directly. A scan is a picture of the page with no text in it, so run it through OCR first. Mirli tells you when a PDF, or some of its pages, has no text.",
+      },
+      {
+        question: "Is my PDF uploaded anywhere?",
+        answer:
+          "No. The file is read and voiced on your own machine, unless you choose to add a text-to-speech endpoint that runs somewhere else.",
+      },
+      FREE,
+      GPU,
+    ],
+    related: ["audiobooks", "make/epub-to-audiobook"],
+  },
+  ...GAME_LANDERS,
 ];
 
 export function getLander(path: string): Lander | undefined {
   return LANDERS.find((l) => l.path === path);
+}
+
+/** Where a lander sits: `Games / Music` for the pages under /games, and the
+ *  eyebrow alone for the rest, which have no parent page. */
+export function landerTrail(lander: Lander): { label: string; to: string }[] {
+  const [group, leaf] = lander.eyebrow.split(" · ");
+  const to = `/${lander.path}`;
+  return leaf && lander.path.startsWith("games/")
+    ? [{ label: group, to: "/games" }, { label: leaf, to }]
+    : [{ label: lander.eyebrow, to }];
 }

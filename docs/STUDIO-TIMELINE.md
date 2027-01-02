@@ -20,6 +20,9 @@ To place a clip without snapping, hold <kbd>Alt</kbd> (<kbd>Option</kbd> on macO
 1. Point to the start or end edge of the clip until the pointer changes.
 2. Drag the edge inward to hide part of the sound, or outward to bring it back.
 
+A clip whose sound has [loop points](./LIBRARY-EDITING.md#set-loop-points) can be dragged longer than the sound. It
+repeats the loop to fill its length, in playback and in the export.
+
 ## Split a clip
 
 1. Click the ruler to put the playhead where you want the cut.

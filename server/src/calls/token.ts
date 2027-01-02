@@ -43,13 +43,22 @@ export function verifyCallToken(token: string, secret: string, aud?: Audience, n
   return p;
 }
 
-/** MIRLI_CALL_SECRET, else the shared file (created when missing). */
+/**
+ * MIRLI_CALL_SECRET, else the shared file (created when missing). This runs at
+ * every server start, so a home folder that can't be read or written must not
+ * stop Mirli: the secret then lives in memory, and a worker, which has no file
+ * to read it from, needs MIRLI_CALL_SECRET set on both sides.
+ */
 export function callSecret(env: NodeJS.ProcessEnv = process.env): string {
   if (env.MIRLI_CALL_SECRET) return env.MIRLI_CALL_SECRET;
   const file = env.MIRLI_CALL_SECRET_FILE ?? join(homedir(), ".mirli-live", "call-secret");
-  if (existsSync(file)) return readFileSync(file, "utf8").trim();
-  mkdirSync(dirname(file), { recursive: true });
-  const s = randomBytes(32).toString("base64url");
-  writeFileSync(file, s, { mode: 0o600 });
-  return s;
+  const fresh = randomBytes(32).toString("base64url");
+  try {
+    if (existsSync(file)) return readFileSync(file, "utf8").trim();
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, fresh, { mode: 0o600 });
+  } catch (e) {
+    console.warn(`Calls: couldn't use the call secret at ${file} (${(e as Error).message}). Set MIRLI_CALL_SECRET for Mirli and the voice worker.`);
+  }
+  return fresh;
 }

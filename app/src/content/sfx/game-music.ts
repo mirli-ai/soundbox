@@ -53,3 +53,8 @@ export function gameMusic(): GameMusicEntry[] {
     return category && sample ? [{ category, sample }] : [];
   });
 }
+
+export function sampleKind(category: string, slug?: string) {
+  return category.endsWith("-music") || GAME_MUSIC_KEYS.some(key => key === category + "/" + slug)
+    ? "music" : "sfx";
+}

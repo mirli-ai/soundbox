@@ -16,7 +16,7 @@ and sets up code signing for releases. How the shell works is described in
   |---|---|
   | Windows | Microsoft C++ Build Tools, and WebView2 (preinstalled on Windows 11) |
   | macOS | Xcode Command Line Tools |
-  | Linux | `webkit2gtk` 4.1 and the other packages on Tauri's page |
+  | Linux | `webkit2gtk` 4.1 and the other packages on Tauri's page. For an AppImage, also the GStreamer plugins: `gstreamer1.0-plugins-base`, `-good`, `-bad`, `gstreamer1.0-pulseaudio` and `gstreamer1.0-alsa` on Ubuntu |
 
 - Run `npm install` in the repository root.
 
@@ -96,7 +96,7 @@ and the app reports that the server did not start in time. To check which
 kind a build is, inspect its Node:
 
 ```bash
-codesign -dv Soundbox.app/Contents/MacOS/node
+codesign -dv Soundbox.app/Contents/MacOS/mirli-node
 ```
 
 An ad-hoc build shows `flags=0x2(adhoc)`, without `runtime`.

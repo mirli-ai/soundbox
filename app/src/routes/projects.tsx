@@ -11,7 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ShelfTile } from "@/components/library-shelves";
 
 import { SearchInput } from "@/components/search-input";
-import { useCreateProject, useDeleteProject, useProjects } from "@/lib/queries";
+import { useCan, useCreateProject, useDeleteProject, useProjects } from "@/lib/queries";
 import type { Project } from "@/lib/api";
 
 export function ProjectsPage() {
@@ -27,6 +27,9 @@ export function ProjectsPage() {
   // Client-side: the whole list is already here (there is no paged projects
   // endpoint), so a round trip per keystroke would buy nothing.
   const needle = query.trim().toLowerCase();
+  const builtIn = useCan().browser_only;
+  const showMirli = builtIn && "mirli".includes(needle);
+  const total = (projects?.length ?? 0) + Number(builtIn);
   const shown = needle
     ? (projects ?? []).filter((p) => p.name.toLowerCase().includes(needle))
     : (projects ?? []);
@@ -47,7 +50,7 @@ export function ProjectsPage() {
         <div>
           <h1 className="font-heading text-2xl font-semibold tracking-tight">Projects</h1>
           <p className="text-muted-foreground text-sm">
-            {projects ? `${projects.length} project${projects.length === 1 ? "" : "s"}` : " "}
+            {projects ? `${total} project${total === 1 ? "" : "s"}` : " "}
           </p>
         </div>
         <Button onClick={() => setCreating(true)}>
@@ -58,7 +61,7 @@ export function ProjectsPage() {
 
       {/* Only once there are enough to be worth filtering — a search box over
           three projects is chrome. */}
-      {(projects?.length ?? 0) > 5 && (
+      {total > 5 && (
         <SearchInput
           value={query}
           onChange={setQuery}
@@ -96,7 +99,7 @@ export function ProjectsPage() {
         <EmptyState tone="error" title="Could not load projects">
           {error instanceof Error ? error.message : "Unknown error"}
         </EmptyState>
-      ) : !shown.length ? (
+      ) : !shown.length && !showMirli ? (
         <EmptyState
           icon={FolderIcon}
           title={needle ? "No projects match that" : "No projects yet"}
@@ -110,6 +113,7 @@ export function ProjectsPage() {
            out as a wrapping grid: a project reads as a collection to open,
            not a folder row. Delete shows on hover, as before. */
         <div className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-4">
+          {showMirli && <ShelfTile name="Mirli" count="catalogue" to="/projects/mirli" />}
           {shown.map((p, i) => (
             <div
               key={p.id}

@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 use std::os::windows::process::CommandExt;
 
 /// Suppresses the console window Windows would otherwise pop up alongside the
-/// GUI when spawning a console subsystem executable like node.exe.
+/// GUI when spawning a console subsystem executable like mirli-node.exe.
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
@@ -246,12 +246,16 @@ pub fn wait_until_healthy(port: u16, timeout: Duration) -> bool {
     false
 }
 
+/// The Node installed beside this executable. Tauri puts an `externalBin`
+/// there, named without its target triple. It is not called `node` because the
+/// .deb installs it in /usr/bin, where that name belongs to the nodejs package.
+const BUNDLED_NODE: &str = if cfg!(windows) { "mirli-node.exe" } else { "mirli-node" };
+
 /// Locate the Node interpreter to run the server with.
 ///
 /// Order matters: an explicit override wins; then, for the installed server,
-/// the Node installed beside this executable (Tauri puts an `externalBin`
-/// there, named without its target triple); then whatever is on PATH, which
-/// is what a checkout's dependencies were built against.
+/// `BUNDLED_NODE`; then whatever is on PATH, which is what a checkout's
+/// dependencies were built against.
 pub fn find_node(bundled: bool) -> Option<PathBuf> {
     if let Ok(explicit) = std::env::var("SOUNDBOX_NODE") {
         let p = PathBuf::from(explicit);
@@ -261,10 +265,9 @@ pub fn find_node(bundled: bool) -> Option<PathBuf> {
     }
 
     if bundled {
-        let name = if cfg!(windows) { "node.exe" } else { "node" };
         if let Some(beside) = std::env::current_exe()
             .ok()
-            .and_then(|exe| exe.parent().map(|dir| dir.join(name)))
+            .and_then(|exe| exe.parent().map(|dir| dir.join(BUNDLED_NODE)))
         {
             if beside.is_file() {
                 return Some(beside);

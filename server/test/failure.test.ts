@@ -19,6 +19,8 @@ describe("classify", () => {
     ["ENOSPC: no space left on device, write", "disk_full"],
     ["X is a gated model. Accept the licence at https://huggingface.co/x/y with your Hugging Face account", "hf_gated"],
     ["Could not reach huggingface.co. Check your network.\n\n(TypeError: fetch failed)", "hf_unreachable"],
+    ["Could not reach mirror.test (ENOTFOUND), used by the download mirror. Check the address in HF_ENDPOINT.", "hf_unreachable"],
+    ["The download mirror at https://mirror.test answered HTTP 403 for a/b.gguf.", "hf_gated"],
     ["audio.cpp did not finish within 600s.", "timeout"],
     ["audio.cpp finished but wrote no audio.\n\n<tail>", "no_audio"],
     ["gguf_init_from_file: invalid magic characters", "model_file_corrupt"],

@@ -3,7 +3,7 @@
  * layout, and render runs on a real MirliService with a stubbed TTS model.
  */
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { voiceStores } from "../src/audiobook/render-access.js";
 import { estimate, layoutChapter, qcClip, wordErrorRate, placeholderSeconds } from "../src/audiobook/render-qc.js";
@@ -214,6 +214,22 @@ describe("RenderService", { timeout: 30_000 }, () => {
     const done = await again.settled(run.id);
     expect(done.status).toBe("done");
     expect(h.spoken).toEqual(["The ship left at dawn."]);
+  });
+
+  it("stops quietly when the server closes mid-run", async () => {
+    const unhandled: unknown[] = [];
+    const note = (e: unknown) => unhandled.push(e);
+    process.on("unhandledRejection", note);
+    try {
+      const run = render.start("book1", { kind: "chapter", chapter_id: chapterId }, false);
+      h.svc.db.close();
+      const driving = (render as unknown as { driving: Set<string> }).driving;
+      await vi.waitFor(() => expect(driving.has(run.id)).toBe(false), 10_000);
+      await new Promise((r) => setTimeout(r, 20));
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", note);
+    }
   });
 
   it("estimates a chapter before rendering", async () => {

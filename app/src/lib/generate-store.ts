@@ -8,6 +8,7 @@ import type { Sound } from "./api";
 
 export interface GeneratePrefill {
   model: string;
+  voice_id?: string | null;
   prompt: string;
   negative_prompt: string;
   lyrics: string;
@@ -32,6 +33,7 @@ export const usePrefillStore = create<PrefillState>((set) => ({
 export function prefillFromSound(sound: Sound): GeneratePrefill {
   return {
     model: sound.model,
+    voice_id: sound.voice_id,
     prompt: sound.prompt,
     negative_prompt: sound.negative_prompt ?? "",
     lyrics: sound.lyrics ?? "",

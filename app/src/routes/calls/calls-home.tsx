@@ -4,10 +4,10 @@ import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-import { WORKER_DOWN } from "@/calls/components/call-bits";
+import { WorkerDown } from "@/calls/components/call-bits";
 import { CharacterGrid } from "@/calls/components/character-grid";
 import { clock } from "@/calls/prefs";
-import { useCallHistory, useCallStatus, useCharacters } from "@/calls/queries";
+import { canCall, useCallHistory, useCallStatus, useCharacters } from "@/calls/queries";
 
 /** The Calls area's landing: who you can call, the voice worker's state, and what you've talked. */
 export function CallsHomePage() {
@@ -28,13 +28,13 @@ export function CallsHomePage() {
             Real-time voice calls with characters, on your own GPU. You talk, they answer out loud in their own voice, and you can talk over them any time.
           </p>
         </div>
-        <ServiceLine loading={status.isLoading} unreachable={status.isError} voice={voiceUp} />
+        <ServiceLine loading={status.isLoading} unreachable={status.isError} voice={voiceUp} ready={canCall(status.data)} />
       </header>
 
-      {!status.isLoading && !voiceUp ? (
-        <p className="rounded-lg border border-border bg-card px-4 py-3 font-log text-sm text-muted-foreground" role="status" data-testid="worker-down">
-          {status.isError ? `Can't reach the Mirli server: ${(status.error as Error).message}` : WORKER_DOWN}
-        </p>
+      {!status.isLoading && !canCall(status.data) ? (
+        <div className="rounded-lg border border-border bg-card px-4 py-3 font-log text-sm text-muted-foreground" role="status" data-testid="worker-down">
+          {status.isError ? `Can't reach the Mirli server: ${(status.error as Error).message}` : <WorkerDown />}
+        </div>
       ) : null}
 
       <section className="grid gap-3 sm:grid-cols-2">
@@ -43,14 +43,14 @@ export function CallsHomePage() {
           <b className="font-display text-3xl font-extrabold uppercase tracking-wide">Talk to Mirli</b>
           <span className="text-sm text-muted-foreground">A voice call with Mirli herself, with live captions.</span>
         </Link>
-        <Link to="/calls/new" className="grid gap-2 rounded-xl border border-dashed border-border-strong/60 bg-card p-5 hover:border-foreground" data-testid="new-character-card">
+        <Link to="/calls/new" className="grid gap-2 rounded-xl border border-dashed border-border-strong/60 bg-card p-5 hover:border-foreground" data-testid="new-character-card" data-tour="calls-new">
           <span className="flex items-center gap-2 font-log text-xs text-muted-foreground"><Plus className="size-3.5" /> character</span>
           <b className="font-display text-3xl font-extrabold uppercase tracking-wide">New character</b>
           <span className="text-sm text-muted-foreground">Write who they are and pick a voice. A portrait is optional: upload one or have Mirli draw it.</span>
         </Link>
       </section>
 
-      <section className="grid gap-4">
+      <section className="grid gap-4" data-tour="calls-characters">
         <h2 className="font-medium">Characters</h2>
         {chars.isLoading ? <p className="text-sm text-muted-foreground">Loading…</p> : chars.isError ? (
           <p className="text-sm text-danger">Couldn't load characters: {(chars.error as Error).message}</p>
@@ -93,11 +93,11 @@ export function CallsHomePage() {
   );
 }
 
-function ServiceLine({ loading, unreachable, voice }: { loading: boolean; unreachable: boolean; voice: boolean }) {
+function ServiceLine({ loading, unreachable, voice, ready }: { loading: boolean; unreachable: boolean; voice: boolean; ready: boolean }) {
   return (
-    <div className="flex items-center gap-2 font-log text-xs text-muted-foreground" data-testid="call-service">
-      <span className={cn("size-2 rounded-full", loading ? "bg-muted-foreground/40" : voice ? "bg-ok" : "bg-danger")} />
-      voice worker {loading ? "…" : unreachable ? "unknown" : voice ? "running" : "not running"}
+    <div className="flex items-center gap-2 font-log text-xs text-muted-foreground" data-testid="call-service" data-tour="calls-status">
+      <span className={cn("size-2 rounded-full", loading ? "bg-muted-foreground/40" : voice || ready ? "bg-ok" : "bg-danger")} />
+      voice worker {loading ? "…" : unreachable ? "unknown" : voice ? "running" : ready ? "ready" : "not running"}
     </div>
   );
 }

@@ -1,4 +1,6 @@
 /// <reference path="../../sfx-sample-facts.d.ts" />
+import { sampleKind } from "@/content/sfx/game-music";
+import { TryPrompt } from "@/components/site/try-prompt";
 /**
  * The samples on a `/sfx/<category>` page, as the app's track rows: No., a
  * tile that plays the sample in the page's dock, the title in display caps,
@@ -233,7 +235,7 @@ export function SampleRow({
       onPlay={() => audio.toggle(id)}
       actions={
         <>
-          <CopyButton value={sample.prompt} label={m.copyPrompt} className="shrink-0" />
+          <><TryPrompt kind={sampleKind(categorySlug, sample.slug)} prompt={sample.prompt} /><CopyButton value={sample.prompt} label={m.copyPrompt} className="shrink-0" /></>
           <Button variant="ghost" size="icon-sm" asChild>
             <a href={sampleAudioUrl(categorySlug, take.slug)} download aria-label={fmt(m.download, { title: sample.title })}>
               <DownloadIcon />

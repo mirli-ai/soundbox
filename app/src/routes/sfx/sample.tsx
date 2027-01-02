@@ -1,4 +1,6 @@
+import { sampleKind } from "@/content/sfx/game-music";
 /// <reference path="../../sfx-sample-facts.d.ts" />
+import { TryPrompt } from "@/components/site/try-prompt";
 /**
  * `/sfx/:slug/:sample` — one sample's own indexable page.
  *
@@ -19,13 +21,13 @@ import { CopyButton } from "@/components/docs-primitives";
 import { MarketingLink } from "@/components/marketing-link";
 import { SeoHead, breadcrumbJsonLd } from "@/components/seo-head";
 import { getCategory } from "@/content/sfx/categories";
-import { COVER_SIZE, coverCard, isPublished } from "@/content/sfx/types";
+import { coverCard, isPublished } from "@/content/sfx/types";
+import { Stage, StageImage } from "./stage";
 import type { PublishedCategory, SfxSample } from "@/content/sfx/types";
 import { getModelByCatalogId } from "@/content/models/models";
 import { sampleAudioUrl } from "@/lib/sfx-sample";
 import { PlaceholderBadge, SampleRow, sampleId, sampleQueue } from "@/components/sfx/sample-list";
 import {
-  SiteCollectionHeader,
   SiteFactLog,
   SiteInlinePlayer,
   SitePlayButton,
@@ -33,8 +35,8 @@ import {
   WaveTile,
   useSiteAudio,
 } from "@/components/site/site-tracks";
-import { GENERATOR_HREF } from "@/lib/marketing-links";
-import { assetUrl, pageUrl, siteUrl } from "@/lib/asset-url";
+import { creatorHref } from "@/lib/marketing-links";
+import { pageUrl, siteUrl } from "@/lib/asset-url";
 import sampleFacts from "virtual:sfx-sample-facts";
 
 /** The prompt cut at a word boundary, for a meta description. */
@@ -136,18 +138,10 @@ function SampleBody({
         ]}
       />
 
-      <SiteCollectionHeader
+      <Stage
         tile={
           category.coverImage ? (
-            <img
-              src={assetUrl(category.coverImage)}
-              alt=""
-              width={COVER_SIZE.width}
-              height={COVER_SIZE.height}
-              fetchPriority="high"
-              decoding="async"
-              className="size-full object-cover"
-            />
+            <StageImage src={category.coverImage} />
           ) : (
             <WaveTile />
           )
@@ -161,13 +155,6 @@ function SampleBody({
         ]
           .filter(Boolean)
           .join(" · ")}
-        lede={
-          <>
-            A {category.name.toLowerCase()} sound effect
-            {modelName ? <>, generated with {modelLink}</> : ""} from the prompt below. Copy the prompt,
-            change a word and generate your own version.
-          </>
-        }
       >
         <SitePlayButton playing={isPlaying} onClick={() => audio.toggle(id)} label={sample.title} size="icon-lg" />
         <Button variant="outline" size="sm" asChild>
@@ -177,10 +164,10 @@ function SampleBody({
           </a>
         </Button>
         <Button size="sm" asChild>
-          <MarketingLink href={GENERATOR_HREF}>Generate a variation</MarketingLink>
+          <MarketingLink href={creatorHref(sampleKind(category.slug, sample.slug), sample.prompt)}>Generate a variation</MarketingLink>
         </Button>
         {sample.source === "placeholder" && <PlaceholderBadge note={sample.placeholderNote} />}
-      </SiteCollectionHeader>
+      </Stage>
 
       <SiteInlinePlayer audio={audio} id={id} label={sample.title} />
 
@@ -207,25 +194,16 @@ function SampleBody({
         <div className="bg-muted/50 ring-border mt-4 min-w-0 overflow-hidden rounded-xl ring-1 ring-inset">
           <div className="flex items-start justify-between gap-2 px-4 py-4">
             <p className="min-w-0 font-mono text-sm leading-relaxed">{sample.prompt}</p>
-            <CopyButton value={sample.prompt} label="Copy prompt" className="shrink-0" />
+            <><TryPrompt kind={sampleKind(category.slug, sample.slug)} prompt={sample.prompt} /><CopyButton value={sample.prompt} label="Copy prompt" className="shrink-0" /></>
           </div>
         </div>
-        <p className="text-muted-foreground mt-4 max-w-2xl text-base leading-relaxed">
-          Generated{modelName ? <> with {modelLink}</> : ""}. These models respond to
-          material, action and space, so the most useful edit is usually swapping one concrete
-          noun for another.
-        </p>
       </section>
 
       {(sample.compare?.length ?? 0) > 0 && (
         <section aria-labelledby="models" className="pt-14">
           <h2 id="models" className="font-display text-2xl leading-none font-extrabold uppercase">
-            The same prompt on other models
+            Compare {(sample.compare?.length ?? 0) + 1} models
           </h2>
-          <p className="text-muted-foreground mt-3 max-w-2xl text-base leading-relaxed">
-            Same words, rendered on {(sample.compare?.length ?? 0) + 1} models. Switch under the prompt to hear
-            each one. Takes that came out as hum or hiss were left out rather than shown as a model&rsquo;s best.
-          </p>
           <SiteTrackList className="mt-4">
             <SampleRow categorySlug={category.slug} sample={sample} audio={audio} />
           </SiteTrackList>
@@ -275,9 +253,9 @@ export function SfxSamplePage() {
 
   return (
     <SitePanel>
-      <div className="mx-auto w-full max-w-3xl px-4 pb-28 md:pb-12">
+      <main className="sfx-page sfx-detail">
         <SampleBody key={`${category.slug}/${sample.slug}`} category={category} sample={sample} />
-      </div>
+      </main>
     </SitePanel>
   );
 }

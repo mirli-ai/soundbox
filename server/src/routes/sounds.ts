@@ -11,9 +11,10 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 
 import * as dsp from "../audio/dsp.js";
+import { masterPresets } from "../audio/music-master.js";
 import { SOUND_SORTS, UNSET, type UpdateSoundPatch } from "../db.js";
 import type { Source } from "../schemas.js";
-import { soundEditRequestSchema, soundPatchSchema } from "../schemas.js";
+import { masterSettingsSchema, soundEditRequestSchema, soundPatchSchema } from "../schemas.js";
 import type { MirliService } from "../service.js";
 import { trashItem } from "../trash.js";
 import { HttpError, boolQuery, enumQuery, intQuery, listQuery, permanent, strQuery } from "./helpers.js";
@@ -22,7 +23,7 @@ import { HttpError, boolQuery, enumQuery, intQuery, listQuery, permanent, strQue
  *  Mirli is local-only by design — the server and the browser hitting it
  *  always share a machine — so shelling out here is the same trust boundary
  *  as reading the file off disk in the first place. */
-function revealInFileManager(path: string): void {
+export function revealInFileManager(path: string): void {
   const child =
     process.platform === "win32"
       ? spawn("explorer.exe", [`/select,${path}`], { detached: true, stdio: "ignore" })
@@ -89,6 +90,10 @@ export function registerSounds(app: FastifyInstance, svc: MirliService): void {
       // "explicitly undefined" into the same value, hence the raw-body probe.
       project_id: hasKey(request.body, "project_id") ? parsed.project_id ?? null : UNSET,
     };
+    // First, because it can be refused, and then nothing else should change.
+    if (hasKey(request.body, "loop_points")) {
+      svc.setLoopPoints(request.params.sound_id, parsed.loop_points ?? null);
+    }
     const sound = svc.updateSound(request.params.sound_id, patch);
     if (sound === null) throw new HttpError(404, "Sound not found");
     return sound;
@@ -159,6 +164,16 @@ export function registerSounds(app: FastifyInstance, svc: MirliService): void {
     if (sound === null) throw new HttpError(404, "Sound not found");
     return reply.code(201).send(sound);
   });
+
+  /** Master a sound into a new one: a character and a loudness level. */
+  app.post<IdParams>("/api/sounds/:sound_id/master", async (request, reply) => {
+    const settings = masterSettingsSchema.parse(request.body ?? {});
+    if (svc.getSound(request.params.sound_id) === null) throw new HttpError(404, "Sound not found");
+    const job = svc.submitMaster(request.params.sound_id, settings);
+    return reply.code(202).send({ job_id: job.id });
+  });
+
+  app.get("/api/master/presets", async () => masterPresets());
 
   /** Reveal the WAV on disk in the OS file manager — Explorer, Finder, or
    *  whatever the desktop's default is on Linux. Only meaningful because

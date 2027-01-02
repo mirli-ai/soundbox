@@ -138,12 +138,13 @@ export function ModelsEngineNote() {
  * third person, and the per-model pages carry the detail (dates, sources,
  * corrections) where it is actually load-bearing.
  */
-export function ModelsLicenceNote() {
+/** `date` overrides the shared check date, for a model checked on another day. */
+export function ModelsLicenceNote({ date }: { date?: string }) {
   const t = useMessages().models;
   const locale = useLocale();
   return (
     <p className="text-muted-foreground text-xs leading-relaxed">
-      {fmt(t.licenceNote, { date: researchDate(locale) })}
+      {fmt(t.licenceNote, { date: date ?? researchDate(locale) })}
     </p>
   );
 }
