@@ -2559,7 +2559,7 @@ export class AudioCppModel {
     const { progress } = options;
     // The hint ends up on the audiocpp_cli command line, so what goes there is
     // a constant from ASR_LANGUAGES, never the caller's own string.
-    const language = asrLanguage(options.language);
+    const language = asrLanguageName(asrLanguage(options.language));
 
     const body: Record<string, unknown> = { task: "asr", audio: wavPath };
     if (language) body["language"] = language;
@@ -2973,4 +2973,14 @@ export function asrLanguage(hint: string | null | undefined): string | null {
     throw new ModelError(`"${hint}" is not a supported transcription language.`);
   }
   return ASR_LANGUAGES[key]!;
+}
+
+/**
+ * What to call that language when asking Qwen3-ASR for it. audio.cpp pastes
+ * the value into the prompt as it is, and the model was trained on "English",
+ * not "en". Exported for tests.
+ */
+export function asrLanguageName(code: string | null): string | null {
+  const name = Object.keys(ASR_LANGUAGES).find((key) => key !== code && ASR_LANGUAGES[key] === code);
+  return name ? name[0]!.toUpperCase() + name.slice(1) : null;
 }

@@ -1,15 +1,20 @@
 /**
  * Video dubbing, the pure parts: cutting a timed transcript into lines,
  * picking the stretch of speech to clone, fitting each take into its slot and
- * mixing the result. No files, no models; tested in test/dub.test.ts.
+ * mixing the result. No files, no models; tested in test/dub.test.ts and
+ * test/dubText.test.ts.
  */
 
 import * as dsp from "../audio/dsp.js";
+import { language } from "./languages.js";
+import { CLOSERS, endsSentence } from "./text.js";
 
 export interface TimedWord {
   word: string;
   start_s: number;
   end_s: number;
+  /** What the transcript has between this word and the next: a space, or nothing. */
+  after?: string;
 }
 
 export interface SourceLine {
@@ -22,10 +27,20 @@ export interface SourceLine {
 const PAUSE_S = 0.6;
 /** A sentence longer than this is split at a comma when it has one. */
 const LONG_LINE_S = 9;
-/** Words that end in a full stop without ending a sentence. */
-const ABBREVIATIONS = new Set(["mr.", "mrs.", "ms.", "dr.", "st.", "vs.", "etc.", "e.g.", "i.e.", "no.", "jr.", "sr."]);
+/** Where a long sentence can be split. */
+const COMMA = new RegExp(`[,;:，、；：،؛][${CLOSERS}\\s]*$`, "u");
 
-const letters = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}]/gu, "");
+/**
+ * A word as it is matched: no case, punctuation or accents. Other marks stay,
+ * since they are the vowels of Hindi and the like. The aligner leaves 々 out.
+ */
+const letters = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f\u20e3\ufe00-\ufe0f々]/g, "")
+    .normalize("NFC")
+    .replace(/[^\p{L}\p{N}\p{M}]/gu, "");
 
 /** Costs of leaving a word unmatched, and of pairing two that are spelled differently. */
 const SKIP = 0.9;
@@ -34,38 +49,94 @@ const MISMATCH = 1;
 const JOIN_MAX = 4;
 /** Longest a word the aligner left out is taken to last, seconds. */
 const MISSING_WORD_S = 0.5;
+/** The same for one character of Chinese or Japanese. */
+const MISSING_CHARACTER_S = 0.25;
+
+/** A Chinese or Japanese character. */
+const CHARACTER = "(?=[\\p{L}\\p{N}])[\\p{scx=Hani}\\p{scx=Hira}\\p{scx=Kana}\\p{scx=Hang}]";
+const OTHER = `(?:(?!${CHARACTER})[\\p{L}\\p{N}\\p{M}])+`;
+/** Unspaced text in pieces: a character, a whole foreign word or number ("Node.js", "3.5"), or a mark. */
+const UNSPACED_PIECE = new RegExp(
+  `${CHARACTER}\\p{M}*|${OTHER}(?:(?:[.'’&@_/+-]|(?<=\\p{N})[,:．](?=\\p{N}))${OTHER})*|\\S`,
+  "gu",
+);
+/** Punctuation that belongs to the word after it. */
+const OPENING = /^[\p{Ps}\p{Pi}\p{Sc}¿¡]/u;
+
+interface Token {
+  /** Where it is in the text, with its punctuation. */
+  from: number;
+  to: number;
+  want: string;
+}
+
+/** The written words of `text`, or its characters when it has no spaces. */
+function tokenise(text: string, unspaced: boolean): Token[] {
+  const tokens: Token[] = [];
+  /** Where punctuation waiting for its word begins. */
+  let opened: number | null = null;
+  for (const { 0: piece, index } of text.matchAll(unspaced ? UNSPACED_PIECE : /\S+/g)) {
+    const to = index + piece.length;
+    const want = letters(piece);
+    const previous = tokens.at(-1);
+    if (want) {
+      tokens.push({ from: opened ?? index, to, want });
+      opened = null;
+    } else if (previous && opened === null && !OPENING.test(piece)) previous.to = to;
+    else opened ??= index;
+  }
+  if (opened !== null && tokens.length) tokens.at(-1)!.to = text.length;
+  return tokens;
+}
+
+/** `span` shared out by length. */
+function share(span: { start_s: number; end_s: number }, parts: readonly string[]) {
+  const total = parts.reduce((sum, p) => sum + p.length, 0);
+  let at = span.start_s;
+  return parts.map((p, i) => {
+    const start_s = at;
+    at = i === parts.length - 1 ? span.end_s : at + ((span.end_s - span.start_s) * p.length) / total;
+    return { start_s, end_s: at };
+  });
+}
 
 /**
  * Give every written word of `text` a time. The aligner drops punctuation, may
  * split a written word ("forty-two") in two or join two, and can leave one
  * out, so the two lists are matched as a whole by their letters. A word with
  * no match is put in the gap between its neighbours, and moves no other word.
+ * Chinese and Japanese are matched by character: the aligner times a run of
+ * kana as one, and its characters share that time.
  */
-export function timeText(text: string, timed: readonly TimedWord[]): TimedWord[] {
-  const tokens: { word: string; want: string }[] = [];
-  for (const word of text.split(/\s+/).filter(Boolean)) {
-    const want = letters(word);
-    const previous = tokens[tokens.length - 1];
-    if (want) tokens.push({ word, want });
-    // A dash on its own belongs to the word before it.
-    else if (previous) previous.word += ` ${word}`;
-  }
-  const heard = timed.map((t) => letters(t.word));
+export function timeText(text: string, timed: readonly TimedWord[], code = "en"): TimedWord[] {
+  const unspaced = Boolean(language(code)?.unspaced);
+  const clean = text.replace(/[ \t\r\n]+/g, " ").trim();
+  const tokens = tokenise(clean, unspaced);
+  const wordAt = (i: number) => clean.slice(tokens[i]!.from, tokens[i]!.to);
+  const times = unspaced
+    ? timed.flatMap((t) => {
+        const parts = tokenise(t.word, true).map((p) => p.want);
+        return share(t, parts).map((span, i) => ({ ...span, heard: parts[i]! }));
+      })
+    : timed.map((t) => ({ start_s: t.start_s, end_s: t.end_s, heard: letters(t.word) }));
+  const heard = times.map((t) => t.heard);
   const n = tokens.length;
-  const m = timed.length;
+  const m = times.length;
 
-  // cost[i][j]: the cheapest way to pair the words from i on with the times from j on.
-  const cost = Array.from({ length: n + 1 }, () => new Float64Array(m + 1));
-  const step: [number, number][][] = Array.from({ length: n + 1 }, () => []);
+  // cost[i, j]: the cheapest way to pair the words from i on with the times from j on.
+  // step[i, j]: how many of each it takes first, as words * 8 + times.
+  const row = m + 1;
+  const cost = new Float64Array((n + 1) * row);
+  const step = new Uint8Array((n + 1) * row);
   for (let i = n; i >= 0; i--) {
     for (let j = m; j >= 0; j--) {
       if (i === n && j === m) continue;
       let best = Infinity;
       const take = (di: number, dj: number, price: number) => {
-        const total = price + cost[i + di]![j + dj]!;
+        const total = price + cost[(i + di) * row + j + dj]!;
         if (total < best - 1e-9) {
           best = total;
-          step[i]![j] = [di, dj];
+          step[i * row + j] = di * 8 + dj;
         }
       };
       if (i < n && j < m) {
@@ -83,25 +154,20 @@ export function timeText(text: string, timed: readonly TimedWord[]): TimedWord[]
       }
       if (i < n) take(1, 0, SKIP);
       if (j < m) take(0, 1, SKIP);
-      cost[i]![j] = best;
+      cost[i * row + j] = best;
     }
   }
 
   const spans: ({ start_s: number; end_s: number } | null)[] = [];
   for (let i = 0, j = 0; i < n || j < m; ) {
-    const [di, dj] = step[i]![j]!;
+    const di = step[i * row + j]! >> 3;
+    const dj = step[i * row + j]! & 7;
     if (di && !dj) spans.push(null);
     else if (di) {
-      const start = timed[j]!.start_s;
-      const end = Math.max(start, timed[j + dj - 1]!.end_s);
+      const start_s = times[j]!.start_s;
+      const end_s = Math.max(start_s, times[j + dj - 1]!.end_s);
       // Words the aligner joined share its time by their length.
-      const total = tokens.slice(i, i + di).reduce((sum, t) => sum + t.want.length, 0);
-      let at = start;
-      for (let k = i; k < i + di; k++) {
-        const to = k === i + di - 1 ? end : at + ((end - start) * tokens[k]!.want.length) / total;
-        spans.push({ start_s: at, end_s: to });
-        at = to;
-      }
+      spans.push(...share({ start_s, end_s }, tokens.slice(i, i + di).map((t) => t.want)));
     }
     i += di;
     j += dj;
@@ -115,34 +181,33 @@ export function timeText(text: string, timed: readonly TimedWord[]): TimedWord[]
     const after = spans[to]?.start_s;
     const from = before ?? after ?? 0;
     const gap = Math.max(0, (after ?? from) - from);
-    const each = Math.min(MISSING_WORD_S, gap / (to - i));
+    const each = Math.min(unspaced ? MISSING_CHARACTER_S : MISSING_WORD_S, gap / (to - i));
     // The first words of a sentence belong by what follows them, not before the pause.
-    const late = i > 0 && after !== undefined && endsSentence(tokens[i - 1]!.word);
+    const late = i > 0 && after !== undefined && endsSentence(wordAt(i - 1), code);
     let at = late ? after - each * (to - i) : from;
     for (; i < to; i++) {
       spans[i] = { start_s: at, end_s: at + each };
       at += each;
     }
   }
-  return tokens.map((t, i) => ({ word: t.word, ...spans[i]! }));
+  return tokens.map((t, i) => ({ word: wordAt(i), ...spans[i]!, after: clean.slice(t.to, tokens[i + 1]?.from) }));
 }
 
-const endsSentence = (word: string) => /[.!?…]["'”’)]*$/.test(word) && !ABBREVIATIONS.has(word.toLowerCase());
-
 /** Cut timed words into lines: at sentence ends, long pauses, and a comma in a long sentence. */
-export function splitLines(words: readonly TimedWord[]): SourceLine[] {
+export function splitLines(words: readonly TimedWord[], code = "en"): SourceLine[] {
+  const space = language(code)?.unspaced ? "" : " ";
   const groups: TimedWord[][] = [];
   let current: TimedWord[] = [];
   words.forEach((w, i) => {
     current.push(w);
     const next = words[i + 1];
-    if (!next || endsSentence(w.word) || next.start_s - w.end_s >= PAUSE_S) {
+    if (!next || endsSentence(w.word, code) || next.start_s - w.end_s >= PAUSE_S) {
       groups.push(current);
       current = [];
     }
   });
   return groups.flatMap(splitLong).map((g) => ({
-    text: g.map((w) => w.word).join(" "),
+    text: g.map((w, i) => w.word + (i < g.length - 1 ? (w.after ?? space) : "")).join(""),
     start_s: g[0]!.start_s,
     end_s: g[g.length - 1]!.end_s,
   }));
@@ -155,7 +220,7 @@ function splitLong(group: TimedWord[]): TimedWord[][] {
   const middle = (start + end) / 2;
   let best = -1;
   group.forEach((w, i) => {
-    if (i === group.length - 1 || !/[,;:]$/.test(w.word)) return;
+    if (i === group.length - 1 || !COMMA.test(w.word)) return;
     if (best < 0 || Math.abs(w.end_s - middle) < Math.abs(group[best]!.end_s - middle)) best = i;
   });
   if (best < 0) return [group];

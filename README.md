@@ -289,7 +289,7 @@ An app written for ElevenLabs can point its base URL at
 | Write prompts these models answer | [Generating](docs/GENERATING.md) |
 | Arrange, mix and export | [Studio](docs/STUDIO.md) · [Library](docs/LIBRARY.md) |
 | Make an audiobook | [Audiobooks](docs/AUDIOBOOKS.md) |
-| Dub a short video into Spanish | [Dubbing](docs/DUBBING.md) |
+| Dub a short video into other languages | [Dubbing](docs/DUBBING.md) |
 | Drive it from an agent or a script | [MCP](docs/MCP.md) · [HTTP API](docs/API.md) |
 | Add or verify a model | [audio.cpp](docs/AUDIOCPP.md) · [Contributing](CONTRIBUTING.md) |
 | Understand how the pieces fit | [Architecture](docs/ARCHITECTURE.md) |

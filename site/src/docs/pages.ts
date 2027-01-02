@@ -461,7 +461,7 @@ export const DOC_PAGES: DocPage[] = [
     label: "Dub a video",
     section: "Video",
     kind: "how-to",
-    blurb: "Turn a short English video into Spanish in the speaker's own voice, and correct any line.",
+    blurb: "Turn a short video into 28 languages in the speaker's own voice, and correct any line.",
     ...dubbing,
   },
   {
@@ -817,7 +817,7 @@ export const DOC_PAGES: DocPage[] = [
     section: "HTTP API",
     parent: "api",
     kind: "reference",
-    blurb: "Videos to dub, their lines, and the jobs that transcribe, translate and speak them.",
+    blurb: "Videos to dub, their lines and languages, and the jobs that transcribe, translate and speak them.",
     ...apiDubbing,
   },
   {

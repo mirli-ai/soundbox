@@ -1,259 +1,53 @@
 /**
- * One dub: the video and the voice on the left, every line on the right.
+ * One dub: the video, the voices and the next step on the left; every line on
+ * the right, in one of the dub's languages at a time.
  *
- * The video plays its own sound or the dub. The dub is a separate audio
- * element kept in step with the picture, so a redone line can be heard at
- * once; the MP4 is only put together on export (lib/dub-video.ts).
+ * The MP4 is only put together on export (lib/dub-video.ts).
  */
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 
+import { ConfirmDialog, type Confirmation } from "@/components/dub/confirm-dialog";
+import { ExportBar } from "@/components/dub/export-bar";
+import { LanguagesRow } from "@/components/dub/languages-row";
+import { LineRow } from "@/components/dub/line-row";
+import { exportKey, languageInfo, languageOption, lineCount, linesToTranslate, needsConsent, nextWork, rowsOf, workLeft, type Work } from "@/components/dub/model";
+import { createNowPlaying } from "@/components/dub/now-playing";
+import { Player, type PlayerHandle } from "@/components/dub/player";
+import { Speakers } from "@/components/dub/speakers";
+import { useLineEdits } from "@/components/dub/use-line-edits";
 import { EmptyState } from "@/components/empty-state";
 import { FailureCard } from "@/components/failure-card";
-import { VoiceCombobox } from "@/components/voice-filters";
 import { Button } from "@/components/ui/button";
+import { Combobox } from "@/components/ui/combobox";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Textarea } from "@/components/ui/textarea";
+import { VoiceAvatar } from "@/components/voice-avatar";
 import { useJobStream } from "@/hooks/use-job-stream";
 import { errorMessage, type JobRef } from "@/lib/api";
-import { dubApi, dubMedia, linesToSpeak, type Dub, type DubLine } from "@/lib/dub-api";
-import { formatClock, saveBlob } from "@/lib/format";
-import { CaptionsIcon, DownloadIcon, LanguagesIcon, Loader2Icon, PlayIcon, RefreshCwIcon } from "@/lib/icons";
+import { dubApi, type Dub, type DubPatch } from "@/lib/dub-api";
+import { AudioLinesIcon, LanguagesIcon } from "@/lib/icons";
 import { qk, useCancelJob, useVoices } from "@/lib/queries";
 import { createSaveQueue } from "@/lib/save-queue";
-import { cn } from "@/lib/utils";
 
-/** Value of "the speaker's own voice" in the voice picker. */
-const OWN = "own";
-/** Seconds the dub may drift from the picture before it is pulled back. */
-const DRIFT_S = 0.12;
+/** Value of "find out what is spoken" in the language picker. */
+const DETECT = "detect";
 
 type Side = "original" | "dub";
 
-interface PlayerHandle {
-  /** Play from one time to another, then stop. */
-  play: (fromS: number, toS: number) => void;
-}
-
-function Player({ dub, side, playerRef }: { dub: Dub; side: Side; playerRef: React.Ref<PlayerHandle> }) {
-  const video = useRef<HTMLVideoElement>(null);
-  const audio = useRef<HTMLAudioElement>(null);
-  const gain = useRef<{ ctx: AudioContext; node: GainNode } | null>(null);
-  const stopAt = useRef<number | null>(null);
-  const dubbed = side === "dub" && dub.mix_version !== null;
-
-  // The video's own volume control has to work for both sounds, so the
-  // original is silenced behind it and not with `muted`.
-  const sync = useCallback(() => {
-    const v = video.current;
-    const a = audio.current;
-    if (!v || !a) return;
-    if (gain.current) gain.current.node.gain.value = dubbed ? 0 : 1;
-    a.volume = v.volume;
-    a.muted = v.muted;
-    a.playbackRate = v.playbackRate;
-    if (!dubbed || v.paused || v.seeking || v.ended) {
-      a.pause();
-      return;
-    }
-    if (Math.abs(a.currentTime - v.currentTime) > DRIFT_S) a.currentTime = v.currentTime;
-    if (a.paused) void a.play().catch(() => {});
-  }, [dubbed]);
-
-  useEffect(sync, [sync, dub.mix_version]);
-  useEffect(() => () => void gain.current?.ctx.close(), []);
-
-  useImperativeHandle(playerRef, () => ({
-    play: (fromS, toS) => {
-      const v = video.current;
-      if (!v) return;
-      stopAt.current = toS;
-      v.currentTime = fromS;
-      void v.play().catch(() => {});
-    },
-  }), []);
-
-  const onPlay = () => {
-    const v = video.current;
-    if (v && !gain.current) {
-      const ctx = new AudioContext();
-      const node = ctx.createGain();
-      ctx.createMediaElementSource(v).connect(node).connect(ctx.destination);
-      gain.current = { ctx, node };
-    }
-    void gain.current?.ctx.resume();
-    sync();
-  };
-
-  // `timeupdate` comes four times a second: too coarse to stop on a word.
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      const v = video.current;
-      if (!v || v.paused || stopAt.current === null || v.seeking) return;
-      if (v.currentTime >= stopAt.current) {
-        stopAt.current = null;
-        v.pause();
-      }
-    }, 30);
-    return () => window.clearInterval(timer);
-  }, []);
-
-  return (
-    <>
-      <video
-        ref={video}
-        src={dub.video.ready ? dubMedia.video(dub.id) : undefined}
-        controls
-        playsInline
-        preload="metadata"
-        className="bg-dusk max-h-[60vh] w-full rounded-lg"
-        onPlay={onPlay}
-        onPause={sync}
-        onSeeking={sync}
-        onSeeked={sync}
-        onPlaying={sync}
-        onWaiting={() => audio.current?.pause()}
-        onRateChange={sync}
-        onVolumeChange={sync}
-        onTimeUpdate={sync}
-        onEnded={sync}
-      />
-      <audio ref={audio} src={dub.mix_version ? dubMedia.mix(dub) : undefined} preload="auto" />
-    </>
-  );
-}
-
-/** A text box that saves when it is left. Give it `value` as its key, so a new value replaces the draft. */
-function LineText({
-  label,
-  value,
-  disabled,
-  onSave,
-  onDrop,
-}: {
-  label: string;
-  value: string;
-  disabled: boolean;
-  onSave: (text: string) => void;
-  /** The box is gone, and an edit that was never stored went with it. */
-  onDrop: () => void;
-}) {
-  const [text, setText] = useState(value);
-  // Not `value`: after a failed save, going back to the old text is a change too.
-  const sent = useRef(value);
-  const drop = useRef(onDrop);
-  useEffect(() => {
-    drop.current = onDrop;
-  });
-  useEffect(() => () => drop.current(), []);
-  return (
-    <Textarea
-      aria-label={label}
-      value={text}
-      disabled={disabled}
-      spellCheck={false}
-      className="min-h-9"
-      onChange={(e) => setText(e.target.value)}
-      onBlur={() => {
-        const next = text.trim();
-        if (next === sent.current) return;
-        sent.current = next;
-        onSave(next);
-      }}
-    />
-  );
-}
-
-function LineRow({
-  line,
-  busy,
-  onPlay,
-  onSave,
-  onDrop,
-  onTranslate,
-  onSpeak,
-  canSpeak,
-}: {
-  line: DubLine;
-  busy: boolean;
-  onPlay: () => void;
-  onSave: (field: "source" | "target", text: string) => void;
-  onDrop: (field: "source" | "target") => void;
-  onTranslate: () => void;
-  onSpeak: () => void;
-  canSpeak: boolean;
-}) {
-  const at = formatClock(line.start_s, true);
-  const marks = [
-    line.take && line.take_stale && "Changed",
-    line.take && !line.take_stale && line.take.problem && "Unclear",
-    line.place?.long && "Too long",
-  ].filter(Boolean);
-  return (
-    <li className="space-y-2 py-4">
-      <div className="flex min-h-8 items-center gap-2">
-        <span className="readout text-muted-foreground">{at}</span>
-        {marks.map((m) => (
-          <span
-            key={String(m)}
-            className="text-warn text-xs font-medium"
-            title={m === "Unclear" && line.take?.heard ? `Heard: ${line.take.heard}` : undefined}
-          >
-            {m}
-          </span>
-        ))}
-        <span className="flex-1" />
-        {line.translation_stale && line.source && (
-          <Button variant="ghost" size="sm" disabled={busy} onClick={onTranslate}>
-            <LanguagesIcon />
-            Translate
-          </Button>
-        )}
-        <Button variant="ghost" size="icon" aria-label={`Play the line at ${at}`} onClick={onPlay}>
-          <PlayIcon />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={line.take ? `Redo the line at ${at}` : `Speak the line at ${at}`}
-          title={line.take ? "Redo" : "Speak"}
-          disabled={busy || !canSpeak || !line.target.trim()}
-          onClick={onSpeak}
-        >
-          <RefreshCwIcon />
-        </Button>
-      </div>
-      <div className="grid gap-2 sm:grid-cols-2">
-        <LineText
-          key={`en ${line.source}`}
-          label={`English at ${at}`}
-          value={line.source}
-          disabled={busy}
-          onSave={(text) => text && onSave("source", text)}
-          onDrop={() => onDrop("source")}
-        />
-        <LineText
-          key={`es ${line.target}`}
-          label={`Spanish at ${at}`}
-          value={line.target}
-          disabled={busy}
-          onSave={(text) => onSave("target", text)}
-          onDrop={() => onDrop("target")}
-        />
-      </div>
-    </li>
-  );
-}
-
 export function DubPage() {
   const { id = "" } = useParams();
+  // Everything the page holds belongs to one dub.
+  return <DubEditor key={id} id={id} />;
+}
+
+function DubEditor({ id }: { id: string }) {
+  const navigate = useNavigate();
   const qc = useQueryClient();
   const key = useMemo(() => ["dubs", "one", id], [id]);
   const query = useQuery({
@@ -266,16 +60,27 @@ export function DubPage() {
   const voices = useVoices();
   const cancel = useCancelJob();
   const [side, setSide] = useState<Side>("dub");
+  const [picked, setPicked] = useState<string | null>(null);
   const [started, setStarted] = useState<string | null>(null);
+  const [ask, setAsk] = useState<Confirmation | null>(null);
+  /** "Detect" was chosen after the lines were made: the first of those lines. New lines settle it. */
+  const [redetectFrom, setRedetectFrom] = useState<string | null>(null);
   const player = useRef<PlayerHandle>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const [playing] = useState(createNowPlaying);
   const [saves] = useState(createSaveQueue);
   const dub = query.data;
 
   const running = dub?.job_id ?? null;
-  // A job started before this page opened is followed too.
+  // A job this page didn't start is followed too, and remembered, so that how
+  // it ended is still shown once the dub no longer names it.
+  if (running && running !== started) setStarted(running);
   const jobId = running ?? started;
-  const { job, active } = useJobStream(jobId);
+  const { job, active: following, error: lost } = useJobStream(jobId);
+  // Jobs are forgotten when the server restarts; one it can't find isn't running.
+  const active = following && !lost;
   const busy = Boolean(running) || active;
+  const exporting = useIsMutating({ mutationKey: exportKey(id) }) > 0;
   const finished = job && !active ? job.status : null;
   useEffect(() => {
     if (finished) void qc.invalidateQueries({ queryKey: ["dubs"] });
@@ -286,32 +91,31 @@ export function DubPage() {
     if (jobId) void qc.invalidateQueries({ queryKey: qk.jobs });
   }, [jobId, qc]);
 
+  const current = () => qc.getQueryData<Dub>(key);
   const put = (next: Dub) => qc.setQueryData(key, next);
   const fail = (error: unknown) => {
     toast.error(errorMessage(error));
     void query.refetch();
   };
   // Shown before the save counts as done, so what waits for it sees the result.
-  const keep = (change: () => Promise<Dub>, key?: string) => saves.add(async () => void put(await change()), key);
+  const keep = (change: () => Promise<Dub>) => saves.add(async () => void put(await change()));
+  const edits = useLineEdits(dub, saves, { current, put, onError: fail });
   const saved = async () => {
     if (!(await saves.settled())) throw new Error("Your last change isn't saved. Try again.");
+    return current()!;
   };
   const update = useMutation({
-    mutationFn: (patch: { voice_id?: string | null; consent?: boolean }) =>
-      keep(() => dubApi.update(id, patch)),
+    // Worked out when its turn comes, from what the changes before it left.
+    mutationFn: (patch: (now: Dub) => DubPatch) => keep(() => dubApi.update(id, patch(current()!))),
     onError: fail,
   });
-  const saveLine = useMutation({
-    mutationFn: (v: { line: string; field: "source" | "target"; text: string }) =>
-      keep(() => dubApi.updateLine(id, v.line, { [v.field]: v.text }), `${v.line} ${v.field}`),
+  const setSpeaker = useMutation({
+    mutationFn: (v: { line: string; speaker: string }) => keep(() => dubApi.updateLine(id, v.line, { speaker: v.speaker })),
     onError: fail,
   });
   const run = useMutation({
     // The click that starts a job also leaves the text box, which saves it.
-    mutationFn: async (start: () => Promise<JobRef | null>) => {
-      await saved();
-      return await start();
-    },
+    mutationFn: async (start: (now: Dub) => Promise<JobRef | null>) => await start(await saved()),
     onSuccess: (ref) => {
       if (!ref) return;
       setStarted(ref.job_id);
@@ -319,86 +123,171 @@ export function DubPage() {
     },
     onError: fail,
   });
-  const save = useMutation({
-    mutationFn: async (kind: "mp4" | "srt") => {
-      await saved();
-      const current = qc.getQueryData<Dub>(key) ?? dub!;
-      const stem = `${current.name.replace(/[\\/:*?"<>|]+/g, "").trim() || "dub"} (Spanish)`;
-      if (kind === "srt") {
-        saveBlob(new Blob([await dubApi.subtitles(id)], { type: "text/plain;charset=utf-8" }), `${stem}.srt`);
-        return;
-      }
-      const { exportDub } = await import("@/lib/dub-video");
-      saveBlob(await exportDub(dubMedia.video(id), dubMedia.mix(current), dubMedia.original(id)), `${stem}.mp4`);
+  const remove = useMutation({
+    mutationFn: () => dubApi.remove(id),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["dubs", "list"] });
+      navigate("/dubs");
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: fail,
   });
 
-  const cloned = useMemo(() => (voices.data ?? []).filter((v) => v.kind === "clone" && v.reference_file), [voices.data]);
+  const shown = dub?.languages.find((l) => l.code === picked) ?? dub?.languages[0] ?? null;
+  const rows = useMemo(() => (dub ? rowsOf(dub, shown) : []), [dub, shown]);
+  const heard = side === "dub" && shown?.mix_version ? shown : null;
+  const spans = useMemo(
+    () => rows.map(({ line, text }) => ({ ...((heard && text?.place) || line), id: line.id })),
+    [rows, heard],
+  );
 
-  if (query.isError) {
+  // A refetch that fails leaves the lines, and any unsaved edit, on screen.
+  if (query.isError && !dub) {
     return (
       <EmptyState title={errorMessage(query.error)} tone="error" action={<Link to="/dubs" className="underline underline-offset-4">All dubs</Link>} />
     );
   }
   if (!dub) return <Skeleton className="h-96 w-full" />;
 
+  const info = (code: string) => languageInfo(setup.data, code);
+  const source = dub.source_language ? info(dub.source_language) : null;
+  const target = shown && info(shown.code);
   const missing = setup.data?.needs.some((n) => !n.ready) ?? false;
-  const ownVoice = dub.voice_id === null;
-  const allowed = !ownVoice || Boolean(dub.consent_at);
-  const pending = linesToSpeak(dub);
-  const untranslated = dub.lines.filter((l) => l.translation_stale);
-  const locked = busy || run.isPending;
-  // An English line saved by this very click needs translating first.
-  const speakAll = async () => {
-    if (!qc.getQueryData<Dub>(key)?.lines.some((l) => l.translation_stale)) return await dubApi.speak(id);
-    toast("Translate the changed lines first.");
-    return null;
+  const locked = busy || run.isPending || exporting;
+  const work = workLeft(dub, shown);
+  const left = [work.all, work.one].filter((w) => w !== null);
+  const redetect = redetectFrom !== null && redetectFrom === dub.lines[0]?.id;
+  const rechosen = dub.source_choice === null ? redetect : dub.source_choice !== dub.source_language;
+
+  const speakerOptions =
+    dub.speakers.length > 1
+      ? dub.speakers.map((s) => {
+          const voice = voices.data?.find((v) => v.id === s.voice_id);
+          return {
+            value: s.id,
+            label: s.name,
+            keywords: voice?.name,
+            icon: voice && <VoiceAvatar voice={voice} className="size-5 shrink-0 rounded-full" />,
+          };
+        })
+      : null;
+
+  const prepare = () => run.mutate(() => dubApi.prepare(id));
+  const translate = (languages: string[], line_ids?: string[]) =>
+    run.mutate(() => dubApi.translate(id, { languages, line_ids }));
+  const speak = (languages: string[], line_ids?: string[]) =>
+    run.mutate(async (now) => {
+      // A line saved by this very click needs translating first.
+      const stale = now.languages
+        .filter((l) => languages.includes(l.code))
+        .flatMap(linesToTranslate)
+        .some((t) => !line_ids || line_ids.includes(t.line_id));
+      if (!stale) return await dubApi.speak(id, { languages, line_ids });
+      toast(line_ids ? "Translate the changed line first." : "Translate the changed lines first.");
+      return null;
+    });
+
+  const workLabel = ({ kind, codes, texts }: Work) => {
+    const where =
+      codes.length > 1 ? ` in ${codes.length} languages` : dub.languages.length > 1 ? ` in ${info(codes[0]!).name}` : "";
+    return `${kind === "translate" ? "Translate" : "Speak"} ${lineCount(texts.length)}${where}`;
+  };
+  const addLanguage = (code: string) =>
+    update.mutate((now) => ({ languages: [...now.languages.map((l) => l.code), code] }), { onSuccess: () => setPicked(code) });
+  const removeLanguage = (code: string) => {
+    const go = () => update.mutate((now) => ({ languages: now.languages.map((l) => l.code).filter((c) => c !== code) }));
+    const language = dub.languages.find((l) => l.code === code);
+    if (!language?.lines.some((l) => l.text || l.take)) return go();
+    setAsk({
+      title: `Remove ${info(code).name}?`,
+      description: "Deletes its translation and takes.",
+      action: "Remove",
+      onConfirm: go,
+    });
   };
 
   return (
-    <div className="grid w-full items-start gap-x-8 gap-y-6 lg:grid-cols-2">
-      <div className="space-y-4 lg:sticky lg:top-0">
+    // One column on a phone, where the left side's parts join the page's own
+    // flow so the video can stay in view down the whole list.
+    <div className="flex w-full flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-8">
+      {/* Scrolls by itself when many speakers make it taller than the window;
+          the padding keeps that from cutting off focus rings. */}
+      <div className="max-lg:contents lg:sticky lg:top-0 lg:-m-1 lg:max-h-(--panel-h) lg:space-y-4 lg:overflow-x-hidden lg:overflow-y-auto lg:p-1">
         <h1 className="truncate text-lg font-semibold">{dub.name}</h1>
-        <Player dub={dub} side={side} playerRef={player} />
-        {dub.mix_version && (
+        <Player
+          ref={player}
+          dub={dub}
+          language={heard}
+          spans={spans}
+          playing={playing}
+          className="max-lg:bg-background max-lg:sticky max-lg:top-0 max-lg:z-10 max-lg:-my-2 max-lg:py-2"
+        />
+        {shown?.mix_version && target && (
           <Tabs value={side} onValueChange={(v) => setSide(v as Side)}>
             <TabsList className="w-full">
               <TabsTrigger value="original">Original</TabsTrigger>
-              <TabsTrigger value="dub">Spanish</TabsTrigger>
+              <TabsTrigger value="dub">{target.name}</TabsTrigger>
             </TabsList>
           </Tabs>
         )}
 
+        <div className="flex flex-wrap items-center gap-2">
+          <Label>From</Label>
+          <Combobox
+            aria-label="From"
+            searchPlaceholder="Search languages"
+            className="w-52 pointer-coarse:h-11"
+            value={dub.source_choice ?? DETECT}
+            disabled={locked || !setup.data}
+            options={[
+              { value: DETECT, label: source && dub.source_choice === null && !redetect ? `Detect · ${source.name}` : "Detect" },
+              ...(setup.data?.inputs ?? []).map(languageOption),
+            ]}
+            onChange={(code) => {
+              const choice = code === DETECT ? null : code;
+              if (choice === dub.source_choice) return;
+              setRedetectFrom(choice === null ? (dub.lines[0]?.id ?? null) : null);
+              update.mutate(() => ({ source_language: choice }));
+            }}
+          />
+          {dub.lines.length > 0 && rechosen && !missing && (
+            <Button
+              variant="outline"
+              className="pointer-coarse:h-11"
+              disabled={locked}
+              onClick={() =>
+                setAsk({
+                  title: "Transcribe again?",
+                  description: `Replaces ${lineCount(dub.lines.length)}, with every translation and take.`,
+                  action: "Transcribe again",
+                  onConfirm: prepare,
+                })
+              }
+            >
+              Transcribe again
+            </Button>
+          )}
+        </div>
+
         {dub.lines.length > 0 && (
-          <div className="border-border space-y-4 border-t pt-4">
-            <div className="space-y-1.5">
-              <Label>Voice</Label>
-              <VoiceCombobox
-                aria-label="Voice"
-                className="w-full"
-                voices={cloned}
-                value={dub.voice_id ?? OWN}
-                disabled={locked}
-                options={[
-                  { value: OWN, label: "Speaker's own voice" },
-                  ...cloned.map((v) => ({ value: v.id, label: v.name })),
-                ]}
-                onChange={(v) => update.mutate({ voice_id: v === OWN ? null : v })}
-              />
-            </div>
-            {ownVoice && (
-              <div className="flex items-center justify-between gap-4">
-                <Label htmlFor="dub-consent">I have permission to use this voice</Label>
-                <Switch
-                  id="dub-consent"
-                  checked={Boolean(dub.consent_at)}
-                  disabled={locked}
-                  onCheckedChange={(consent) => update.mutate({ consent })}
-                />
-              </div>
-            )}
-          </div>
+          <Speakers
+            dub={dub}
+            voices={voices.data ?? []}
+            max={setup.data?.max_speakers ?? dub.speakers.length}
+            locked={locked}
+            onChange={(change) => update.mutateAsync((now) => ({ speakers: change(now.speakers) }))}
+            onRemove={(speaker) => {
+              const go = () => update.mutate((now) => ({ speakers: now.speakers.filter((s) => s.id !== speaker.id) }));
+              const theirs = dub.lines.filter((l) => l.speaker === speaker.id).length;
+              if (!theirs) return go();
+              setAsk({
+                title: `Remove ${speaker.name}?`,
+                description: `${lineCount(theirs)} will go to ${dub.speakers.find((s) => s.id !== speaker.id)!.name}.`,
+                action: "Remove",
+                onConfirm: go,
+              });
+            }}
+            onConsent={(consent) => update.mutate(() => ({ consent }))}
+          />
         )}
 
         {busy ? (
@@ -406,76 +295,121 @@ export function DubPage() {
             <div className="flex items-center justify-between gap-3">
               <p className="text-muted-foreground text-xs">{job?.message || "Waiting to start"}</p>
               {jobId && (
-                <Button variant="ghost" size="sm" onClick={() => cancel.mutate(jobId)}>
+                <Button variant="ghost" size="sm" className="pointer-coarse:h-11" onClick={() => cancel.mutate(jobId)}>
                   Cancel
                 </Button>
               )}
             </div>
             <Progress value={(job?.progress ?? 0) * 100} className="h-1" />
           </div>
+        ) : !dub.audio_ready ? (
+          <EmptyState
+            size="sm"
+            title="No sound in this dub"
+            action={
+              <Button
+                variant="destructive"
+                disabled={remove.isPending}
+                onClick={() =>
+                  setAsk({
+                    title: `Delete ${dub.name}?`,
+                    description: "Deletes the video, its lines and its takes.",
+                    action: "Delete",
+                    onConfirm: () => remove.mutate(),
+                  })
+                }
+              >
+                Delete
+              </Button>
+            }
+          />
         ) : missing ? (
           <Button size="lg" className="w-full" asChild>
             <Link to="/dubs">Install what dubbing needs</Link>
           </Button>
         ) : dub.lines.length === 0 ? (
-          <Button size="lg" className="w-full" disabled={locked || !dub.audio_ready} onClick={() => run.mutate(() => dubApi.prepare(id))}>
+          <Button size="lg" className="w-full pointer-coarse:h-11" disabled={locked} onClick={prepare}>
             <LanguagesIcon />
             Transcribe and translate
           </Button>
-        ) : untranslated.length > 0 ? (
-          <Button size="lg" className="w-full" disabled={locked} onClick={() => run.mutate(() => dubApi.translate(id))}>
-            <LanguagesIcon />
-            {`Translate ${untranslated.length} ${untranslated.length === 1 ? "line" : "lines"}`}
-          </Button>
         ) : (
-          pending.length > 0 && (
-            <Button size="lg" className="w-full" disabled={locked || !allowed} onClick={() => run.mutate(speakAll)}>
-              {`Speak ${pending.length} ${pending.length === 1 ? "line" : "lines"}`}
-            </Button>
+          left.length > 0 && (
+            <div className="space-y-2">
+              {left.map((w, i) => (
+                <Button
+                  key={i}
+                  size="lg"
+                  variant={i === 0 ? "default" : "outline"}
+                  className="w-full pointer-coarse:h-11"
+                  disabled={locked || (w.kind === "speak" && needsConsent(dub, w.texts.map((t) => t.line_id)))}
+                  onClick={() => (w.kind === "translate" ? translate : speak)(w.codes)}
+                >
+                  {w.kind === "translate" ? <LanguagesIcon /> : <AudioLinesIcon />}
+                  {workLabel(w)}
+                </Button>
+              ))}
+            </div>
           )
         )}
         {job?.status === "error" && !busy && <FailureCard compact failure={job.failure} error={job.error} />}
 
-        {dub.mix_version && !busy && (
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant={pending.length || untranslated.length ? "outline" : "default"}
-              disabled={save.isPending}
-              onClick={() => save.mutate("mp4")}
-            >
-              {save.isPending && save.variables === "mp4" ? <Loader2Icon className="animate-spin" /> : <DownloadIcon />}
-              Export MP4
-            </Button>
-            <Button variant="outline" disabled={save.isPending} onClick={() => save.mutate("srt")}>
-              <CaptionsIcon />
-              Subtitles
-            </Button>
-          </div>
-        )}
+        <ExportBar
+          dub={dub}
+          shown={shown}
+          rows={rows}
+          finished={!shown || nextWork([shown]) === null}
+          busy={locked}
+          saved={saved}
+          onJump={(lineId) => {
+            playing.setFollow(false);
+            const row = list.current?.querySelector<HTMLElement>(`[data-line="${CSS.escape(lineId)}"]`);
+            row?.focus({ preventScroll: true, focusVisible: true });
+            row?.scrollIntoView({ block: "center" });
+          }}
+        />
       </div>
 
-      {dub.lines.length > 0 ? (
-        <ul className={cn("divide-border min-w-0 divide-y", "max-lg:border-border max-lg:border-t")} aria-label="Lines">
-          {dub.lines.map((line) => (
-            <LineRow
-              key={line.id}
-              line={line}
-              busy={locked}
-              canSpeak={allowed && !missing}
-              onPlay={() => {
-                const place = side === "dub" ? line.place : null;
-                player.current?.play(place?.start_s ?? line.start_s, place?.end_s ?? line.end_s);
-              }}
-              onSave={(field, text) => saveLine.mutate({ line: line.id, field, text })}
-              onDrop={(field) => saves.discard(`${line.id} ${field}`)}
-              onTranslate={() => run.mutate(() => dubApi.translate(id, [line.id]))}
-              onSpeak={() => run.mutate(() => dubApi.speak(id, [line.id]))}
-            />
-          ))}
-        </ul>
-      ) : (
-        !busy && <EmptyState title="No lines yet" size="sm" />
-      )}
+      <div className="max-lg:border-border min-w-0 max-lg:border-t max-lg:pt-4">
+        <LanguagesRow
+          dub={dub}
+          setup={setup.data}
+          shown={shown}
+          locked={locked || update.isPending}
+          onShow={setPicked}
+          onAdd={addLanguage}
+          onRemove={removeLanguage}
+        />
+        {dub.lines.length > 0 ? (
+          <ul ref={list} className="divide-border border-border mt-4 divide-y border-t" aria-label="Lines">
+            {rows.map((row) => {
+              const { line } = row;
+              return (
+                <LineRow
+                  key={line.id}
+                  row={row}
+                  source={source}
+                  target={target}
+                  speakers={speakerOptions}
+                  edits={edits}
+                  playing={playing}
+                  busy={locked}
+                  canSpeak={!missing && !needsConsent(dub, [line.id])}
+                  onPlay={() => {
+                    const at = spans.find((s) => s.id === line.id)!;
+                    player.current?.play(at.start_s, at.end_s);
+                  }}
+                  onSpeaker={(speaker) => setSpeaker.mutate({ line: line.id, speaker })}
+                  onTranslate={() => shown && translate([shown.code], [line.id])}
+                  onSpeak={() => shown && speak([shown.code], [line.id])}
+                />
+              );
+            })}
+          </ul>
+        ) : (
+          !busy && dub.audio_ready && <EmptyState title="No lines yet" size="sm" className="mt-4" />
+        )}
+      </div>
+      <ConfirmDialog ask={ask} onClose={() => setAsk(null)} />
     </div>
   );
 }

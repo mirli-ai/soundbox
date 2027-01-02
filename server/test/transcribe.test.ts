@@ -19,7 +19,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { buildApp } from "../src/app.js";
 import * as dsp from "../src/audio/dsp.js";
 import { Config } from "../src/config.js";
-import { asrLanguage, transcriptFrom } from "../src/models/audiocpp.js";
+import { asrLanguage, asrLanguageName, transcriptFrom } from "../src/models/audiocpp.js";
 
 const ASR_ID = "audiocpp-qwen3-asr-0-6b";
 
@@ -172,6 +172,10 @@ describe("transcriptFrom", () => {
 });
 
 describe("asrLanguage", () => {
+  it("asks the model for a language by the name it was trained on", () => {
+    expect(["en", "zh", "fil", null].map(asrLanguageName)).toEqual(["English", "Chinese", "Filipino", null]);
+  });
+
   it("maps codes and names to a constant code, and refuses anything else", () => {
     expect(asrLanguage(null)).toBeNull();
     expect(asrLanguage("  ")).toBeNull();

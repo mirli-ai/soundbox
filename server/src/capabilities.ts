@@ -223,10 +223,11 @@ export const UNGUARDED_ROUTES: readonly string[] = [
   "GET /api/dubs/:id/video",
   "PUT /api/dubs/:id/audio",
   "GET /api/dubs/:id/audio",
-  "GET /api/dubs/:id/mix",
-  "GET /api/dubs/:id/subtitles",
+  "GET /api/dubs/:id/languages/:code/mix",
+  "GET /api/dubs/:id/languages/:code/subtitles",
   "PATCH /api/dubs/:id/lines/:line_id",
-  "GET /api/dubs/:id/lines/:line_id/audio",
+  "PATCH /api/dubs/:id/languages/:code/lines/:line_id",
+  "GET /api/dubs/:id/languages/:code/lines/:line_id/audio",
   // Audiobooks, Listen and the pronunciation dictionary: books, takes,
   // exports and published files all live in the data directory. Web import
   // fetches only public addresses unless MIRLI_IMPORT_PRIVATE_HOSTS allows one.

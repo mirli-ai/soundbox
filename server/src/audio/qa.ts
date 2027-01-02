@@ -258,16 +258,21 @@ export const WER_WARN = 0.25;
  *  two-word line is 50%, and says nothing about the read. */
 export const WER_MIN_WORDS = 4;
 
-/** Scripts written without spaces between words (Chinese, Japanese, Thai...)
- *  are compared character by character instead. */
-const UNSPACED = /[぀-ヿ㐀-鿿豈-﫿฀-๿가-힯]/;
+/** Scripts written without spaces between words (Chinese, Japanese, Thai, Lao,
+ *  Khmer, Burmese) are compared character by character instead. */
+const UNSPACED = /[぀-ヿ㐀-鿿豈-﫿\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff가-힯]/;
+
+/** Marks a writer may leave out: Hebrew points, Arabic short vowels and tatweel. */
+const OPTIONAL_MARKS = /[\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7\u0610-\u061a\u0640\u064b-\u0655\u0670\u06d6-\u06dc\u06df-\u06e8\u06ea-\u06ed]/g;
 
 /**
  * Words to compare: lower case, punctuation gone, and no tokens a reader
  * says differently from how they are written. Bracketed stage directions
  * ("[laughs]", "<whisper>") are not spoken at all; numbers are spoken as
  * words ("2026" read as "twenty twenty-six"), so a token with a digit is
- * dropped from both sides rather than counted as a miss. A bracket is at most
+ * dropped from both sides rather than counted as a miss. Vowel signs (Hindi)
+ * are part of the word; spelling that is up to the writer (Arabic short vowels
+ * and alef hamzas) is not compared. A bracket is at most
  * 200 characters, so a line full of unclosed "[" stays linear.
  */
 export function werTokens(text: string): string[] {
@@ -275,8 +280,13 @@ export function werTokens(text: string): string[] {
     .replace(/\[[^\]]{0,200}\]|<[^>]{0,200}>|\{[^}]{0,200}\}/g, " ")
     .toLowerCase()
     .normalize("NFKC")
-    .replace(/[’']/g, "")
-    .replace(/[^\p{L}\p{N}\s]/gu, " ");
+    // Invisible joiners and emoji selectors sit inside or after a word. A
+    // lower-cased Turkish İ leaves its dot behind as a mark.
+    .replace(/[’'\p{Cf}\ufe00-\ufe0f]|(?<=i)\u0307/gu, "")
+    .replace(OPTIONAL_MARKS, "")
+    .replace(/[أإآٱ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/[^\p{L}\p{N}\p{M}\s]/gu, " ");
   if (UNSPACED.test(clean)) return [...clean.replace(/\s+/g, "")].filter((c) => !/\p{N}/u.test(c));
   return clean.split(/\s+/).filter((w) => w && !/\p{N}/u.test(w));
 }

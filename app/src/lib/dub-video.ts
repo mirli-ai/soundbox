@@ -145,28 +145,37 @@ export async function copyPicture(input: Input, output: Output): Promise<Convers
 /** AAC rate for speech over music, bits per second. */
 const AAC_BITRATE = 256_000;
 
+/** A sound track's language, as an MP4 stores it. */
+export interface TrackLanguage {
+  /** ISO 639-2. */
+  iso: string;
+  /** In English, which players list tracks by. */
+  name: string;
+}
+
 /**
  * The finished MP4: the original picture copied as it is, the dub as the
- * first sound track and the original sound as the second.
+ * first sound track and the original sound as the second. `original` is null
+ * when nobody knows what is spoken.
  */
-export async function exportDub(videoUrl: string, dubUrl: string, originalUrl: string): Promise<Blob> {
+export async function exportDub(
+  urls: { video: string; dub: string; original: string },
+  languages: { dub: TrackLanguage; original: TrackLanguage | null },
+): Promise<Blob> {
   // Always this encoder: the Windows one stops at 192 kbps.
   registerAacEncoder();
-  const input = open(new UrlSource(videoUrl));
+  const input = open(new UrlSource(urls.video));
   try {
-    const [dub, original] = await Promise.all([wavBuffer(dubUrl), wavBuffer(originalUrl)]);
+    const sounds = await Promise.all([wavBuffer(urls.dub), wavBuffer(urls.original)]);
     const output = new Output({ format: new Mp4OutputFormat({ fastStart: "in-memory" }), target: new BufferTarget() });
     const copy = await copyPicture(input, output);
-    const spanish = new AudioBufferSource({ codec: "aac", bitrate: AAC_BITRATE });
-    const english = new AudioBufferSource({ codec: "aac", bitrate: AAC_BITRATE });
-    output.addAudioTrack(spanish, { languageCode: "spa", name: "Spanish", disposition: { default: true, original: false } });
-    output.addAudioTrack(english, { languageCode: "eng", name: "English", disposition: { default: false, original: true } });
+    const tracks = [languages.dub, languages.original ?? { iso: "und", name: "Original" }].map(({ iso, name }, i) => {
+      const source = new AudioBufferSource({ codec: "aac", bitrate: AAC_BITRATE });
+      output.addAudioTrack(source, { languageCode: iso, name, disposition: { default: i === 0, original: i === 1 } });
+      return source;
+    });
     await output.start();
-    await Promise.all([
-      copy.execute(),
-      spanish.add(dub).then(() => spanish.close()),
-      english.add(original).then(() => english.close()),
-    ]);
+    await Promise.all([copy.execute(), ...tracks.map((track, i) => track.add(sounds[i]!).then(() => track.close()))]);
     await output.finalize();
     return new Blob([output.target.buffer!], { type: "video/mp4" });
   } finally {

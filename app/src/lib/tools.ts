@@ -97,7 +97,7 @@ export const TOOLS: Tool[] = [
   {
     id: "dubbing",
     name: "Video Dubbing",
-    blurb: "A short video spoken in Spanish",
+    blurb: "A short video in 28 languages",
     to: "/dubs",
     image: dubbingImage,
     beta: true,

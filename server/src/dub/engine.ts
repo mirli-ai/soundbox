@@ -18,7 +18,8 @@ import type { GenerationModel } from "../models/types.js";
 import type { JobHandle } from "../models/audiocpp.js";
 import type { MirliService } from "../service.js";
 import type { TimedWord } from "./lines.js";
-import { LANGUAGE_NAMES, translateWith } from "./translate.js";
+import { inputLanguage, outputLanguage } from "./languages.js";
+import { translateWith } from "./translate.js";
 
 export interface Clip {
   audio: dsp.Audio;
@@ -33,8 +34,6 @@ export function within(report: Report, from: number, size: number): Report {
   return Object.assign((fraction: number) => report(from + fraction * size), { handle: report.handle });
 }
 
-type Language = keyof typeof LANGUAGE_NAMES;
-
 /** One thing a dub needs on this machine, and which installer fetches it. */
 export interface DubRequirement {
   key: "audiocpp" | "separator" | "transcriber" | "aligner" | "voice" | "llama" | "translator";
@@ -46,13 +45,20 @@ export interface DubRequirement {
   ready: boolean;
 }
 
+export interface TranslationTask {
+  text: string;
+  target: string;
+}
+
 export interface DubEngine {
   requirements(): Promise<DubRequirement[]>;
   /** The speech, and everything else. */
   separate(clip: Clip, report: Report): Promise<{ vocals: Clip; background: Clip }>;
-  transcribe(clip: Clip, language: Language, report: Report): Promise<string>;
-  align(clip: Clip, text: string, language: Language, report: Report): Promise<TimedWord[]>;
-  translate(texts: readonly string[], target: Language, onLine: (i: number, text: string) => void): Promise<void>;
+  /** `language` is a code or a name from languages.ts, or null to detect it. */
+  transcribe(clip: Clip, language: string | null, report: Report): Promise<{ text: string; language: string | null }>;
+  align(clip: Clip, text: string, language: string, report: Report): Promise<TimedWord[]>;
+  /** Each text into its own `target`, a language code. `text` is "" for one the model had no answer to. */
+  translate(tasks: readonly TranslationTask[], onLine: (i: number, text: string) => void, wanted: (i: number) => boolean): Promise<void>;
   speak(text: string, voiceRefPath: string, seed: number, report: Report): Promise<Clip>;
 }
 
@@ -139,7 +145,7 @@ export class LocalDubEngine implements DubEngine {
       model("separator", "Voice and music splitter", separator),
       model("transcriber", "Transcription", transcriber),
       model("aligner", "Word timing", ALIGNER),
-      model("voice", "Spanish voice", VOICE_MODEL),
+      model("voice", "Voice", VOICE_MODEL),
       {
         key: "llama",
         name: "Text engine",
@@ -195,28 +201,36 @@ export class LocalDubEngine implements DubEngine {
     return splitStems(stems, clip);
   }
 
-  async transcribe(clip: Clip, language: Language, report: Report): Promise<string> {
+  async transcribe(clip: Clip, language: string | null, report: Report) {
     const { id, model } = await this.modelFor("transcriber");
     await this.load(id, report);
     const out = await this.asFile(clip, 16_000, true, (path) =>
       model.transcribe!(path, { language, progress: within(report, 0.3, 0.7) }),
     );
-    return out.text.trim();
+    return { text: out.text.trim(), language: out.language };
   }
 
-  async align(clip: Clip, text: string, language: Language, report: Report): Promise<TimedWord[]> {
+  async align(clip: Clip, text: string, language: string, report: Report): Promise<TimedWord[]> {
     const { model } = await this.modelFor("aligner");
     // It runs as its own process, so free the GPU for it first.
     await this.svc.models.unload();
     return await this.asFile(clip, 16_000, true, (path) =>
-      model.align!(path, text, LANGUAGE_NAMES[language], report),
+      model.align!(path, text, inputLanguage(language)!.name, report),
     );
   }
 
-  async translate(texts: readonly string[], target: Language, onLine: (i: number, text: string) => void) {
+  async translate(tasks: readonly TranslationTask[], onLine: (i: number, text: string) => void, wanted: (i: number) => boolean) {
     await this.svc.models.unload();
     await this.svc.llm.withModel(TRANSLATION_MODEL, (baseUrl) =>
-      translateWith(baseUrl, texts, LANGUAGE_NAMES[target], onLine),
+      translateWith(
+        baseUrl,
+        tasks.map(({ text, target }) => {
+          const { name, translate } = outputLanguage(target)!;
+          return { text, target: translate ?? name };
+        }),
+        onLine,
+        wanted,
+      ),
     );
   }
 

@@ -7,12 +7,10 @@
  * and asking for a shorter version made up sentences. See docs/DUBBING.md.
  */
 
-import { ModelError } from "../errors.js";
 import { chatCompletion, type FetchFn } from "../llm/client.js";
 import { TRANSLATION_MODEL } from "../models/llmCatalog.js";
 
-export const LANGUAGE_NAMES = { en: "English", es: "Spanish" } as const;
-
+/** `target` is the language's English name, as the card lists it. */
 export function translationPrompt(text: string, target: string): string {
   return (
     `Translate the following text into ${target}. Note that you should only output the translated ` +
@@ -23,19 +21,21 @@ export function translationPrompt(text: string, target: string): string {
 /** The model's answer as one line, without quotes it put round the whole of it. */
 export function cleanTranslation(source: string, raw: string): string {
   let text = raw.replace(/<think>[\s\S]*?<\/think>/g, "").replace(/\s+/g, " ").trim();
-  const quoted = /^["“«](.*)["”»]$/.exec(text);
-  if (quoted && !/^["“«]/.test(source.trim())) text = quoted[1]!.trim();
+  const quoted = /^["“„«「『](.*)["”“»」』]$/.exec(text);
+  if (quoted && !/^["“„«「『]/.test(source.trim())) text = quoted[1]!.trim();
   return text;
 }
 
+/** Hands over each line as it is done; "" when the model had no answer. Skips lines no longer `wanted`. */
 export async function translateWith(
   baseUrl: string,
-  texts: readonly string[],
-  target: string,
+  tasks: readonly { text: string; target: string }[],
   onLine: (index: number, text: string) => void,
+  wanted: (index: number) => boolean = () => true,
   fetchImpl: FetchFn = fetch,
 ): Promise<void> {
-  for (const [i, source] of texts.entries()) {
+  for (const [i, { text: source, target }] of tasks.entries()) {
+    if (!wanted(i)) continue;
     const raw = await chatCompletion(
       {
         baseUrl,
@@ -46,8 +46,6 @@ export async function translateWith(
       },
       fetchImpl,
     );
-    const text = cleanTranslation(source, raw);
-    if (!text) throw new ModelError("The translation model returned nothing. Try again.");
-    onLine(i, text);
+    onLine(i, cleanTranslation(source, raw));
   }
 }

@@ -3,7 +3,7 @@
  * the takes go, what each route accepts, and that a bad take is read again.
  */
 
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -210,6 +210,14 @@ describe("model helpers", () => {
     expect(judgeTake("Escribe una canción.", "escribe una cancion").problem).toBeNull();
     expect(judgeTake("Hola.", "Hola").problem).toBeNull();
     expect(judgeTake("Hola.", "Muchísimas gracias").problem).toBe("garbled");
+    expect(judgeTake("Mamá canción", "mama cancion").score).toBe(0);
+    expect(judgeTake("की", "का").score).toBeGreaterThan(0);
+    expect(judgeTake("歌を書こう。", "歌を書こう").problem).toBeNull();
+    // Only whether anything was said can be told of a number on its own.
+    expect(judgeTake("2026!", "twenty twenty-six").problem).toBeNull();
+    expect(judgeTake("2026!", "").problem).toBe("garbled");
+    expect(judgeTake("我们二零二六年见面。", "我们2026年见面").score).toBe(0);
+    expect(judgeTake("２０２６年に会いましょう。", "二千二十六年に会いましょう").score).toBe(0);
     expect(judgeTake("Elige una voz y escribe.", "el perro come pan duro hoy").problem).toMatch(/garbled/);
   });
 });
@@ -218,6 +226,7 @@ describe("translation", () => {
   it("cleans the answer but keeps quotes that were in the original", () => {
     expect(cleanTranslation("Hello", "<think>\n\n</think>\n“Hola”\n")).toBe("Hola");
     expect(cleanTranslation('"Hello"', '"Hola"')).toBe('"Hola"');
+    expect(cleanTranslation("Hello", "「こんにちは」")).toBe("こんにちは");
   });
 
   it("sends one line at a time with the model card's prompt", async () => {
@@ -231,8 +240,8 @@ describe("translation", () => {
       });
     }) as typeof fetch;
     const got: string[] = [];
-    await translateWith("http://x", ["One.", "Two."], "Spanish", (i, t) => (got[i] = t), answer);
-    expect(asked).toEqual([translationPrompt("One.", "Spanish"), translationPrompt("Two.", "Spanish")]);
+    await translateWith("http://x", [{ text: "One.", target: "Spanish" }, { text: "Two.", target: "Greek" }], (i, t) => (got[i] = t), undefined, answer);
+    expect(asked).toEqual([translationPrompt("One.", "Spanish"), translationPrompt("Two.", "Greek")]);
     expect(got).toEqual(["es 1", "es 2"]);
   });
 });
@@ -265,21 +274,40 @@ class FakeEngine implements DubEngine {
     this.handles.push(report.handle);
     return { vocals: clip, background: { audio: clip.audio.map((c) => c.map((x) => x * 0.1)), sampleRate: clip.sampleRate } };
   }
-  async transcribe(_clip: unknown, language: string, report: Report) {
+  /** What the next video is found to be in. */
+  detected: string | null = "English";
+  asked: (string | null)[] = [];
+  async transcribe(_clip: unknown, language: string | null, report: Report) {
     this.handles.push(report.handle);
-    if (language === "en") return "Write a little song. Pick a voice.";
-    return this.last.shift()!;
+    this.asked.push(language);
+    const take = this.last.shift();
+    if (take !== undefined) return { text: take, language };
+    return { text: "Write a little song. Pick a voice.", language: language ?? this.detected };
   }
   async align(_clip: unknown, _text: string, _language: string, report: Report) {
     this.handles.push(report.handle);
     this.whileAligning?.();
     return timed("Write a little song Pick a voice", 0.5);
   }
-  async translate(texts: readonly string[], _target: string, onLine: (i: number, t: string) => void) {
+  translated = 0;
+  /** Languages the model has no answer in. */
+  mute = new Set<string>();
+  async translate(
+    tasks: readonly { text: string; target: string }[],
+    onLine: (i: number, t: string) => void,
+    wanted: (i: number) => boolean,
+  ) {
     this.whileTranslating?.();
-    texts.forEach((t, i) => onLine(i, `es: ${t}`));
+    tasks.forEach(({ text, target }, i) => {
+      if (!wanted(i)) return;
+      this.translated++;
+      onLine(i, this.mute.has(target) ? "" : `${target}: ${text}`);
+    });
   }
+  /** Run as each line starts to be spoken. */
+  whileSpeaking: (() => void) | null = null;
   async speak(text: string, ref: string, seed: number, report: Report) {
+    this.whileSpeaking?.();
     this.handles.push(report.handle);
     this.spoken.push({ text, ref, seed });
     const left = this.garble.get(text) ?? 0;
@@ -401,7 +429,7 @@ describe("the local engine", () => {
         seen["separate"] = o.progress.handle;
         return [{ stemName: "vocals", audio: clip }];
       },
-      transcribe: async (_p: string, o: { progress: Report }) => ((seen["transcribe"] = o.progress.handle), { text: "a" }),
+      transcribe: async (_p: string, o: { progress: Report }) => ((seen["transcribe"] = o.progress.handle), { text: "a", language: null }),
       align: async (_p: string, _t: string, _l: string, progress: Report) => ((seen["align"] = progress.handle), []),
       speak: async (_t: string, o: { progress: Report }) => ((seen["speak"] = o.progress.handle), clip),
     };
@@ -474,17 +502,22 @@ describe("the dub routes", () => {
       await new Promise((r) => setTimeout(r, 10));
     }
   };
-  const create = async () => {
-    const resp = await call("POST", "/api/dubs", { name: "Tour", file_name: "tour.mp4", mime: "video/mp4", duration_s: 6 });
+  const create = async (more: object = {}) => {
+    const body = { name: "Tour", file_name: "tour.mp4", mime: "video/mp4", duration_s: 6, languages: ["es"], ...more };
+    const resp = await call("POST", "/api/dubs", body);
     expect(resp.statusCode).toBe(201);
     return resp.json() as DubView;
   };
   const view = async (id: string) => (await call("GET", `/api/dubs/${id}`)).json() as DubView;
+  const inLanguage = (dub: DubView, code = "es") => dub.languages.find((l) => l.code === code)!;
 
   it("refuses long videos, other types and unknown ids", async () => {
-    const body = { name: "a", file_name: "a.mp4", mime: "video/mp4", duration_s: 6 };
+    const body = { name: "a", file_name: "a.mp4", mime: "video/mp4", duration_s: 6, languages: ["es"] };
     expect((await call("POST", "/api/dubs", { ...body, duration_s: 121 })).statusCode).toBe(422);
     expect((await call("POST", "/api/dubs", { ...body, mime: "video/webm" })).statusCode).toBe(422);
+    expect((await call("POST", "/api/dubs", { ...body, languages: [] })).statusCode).toBe(422);
+    expect((await call("POST", "/api/dubs", { ...body, languages: ["tlh"] })).statusCode).toBe(422);
+    expect((await call("POST", "/api/dubs", { ...body, source_language: "hi" })).statusCode).toBe(422);
     expect((await call("GET", "/api/dubs/nope")).statusCode).toBe(404);
     expect((await call("GET", "/api/dubs/..%2f..%2fsettings")).statusCode).toBe(404);
   });
@@ -507,9 +540,10 @@ describe("the dub routes", () => {
     expect((await settle(await call("POST", `/api/dubs/${id}/prepare`))).status).toBe("done");
 
     let dub = await view(id);
-    expect(dub.lines.map((l) => l.target)).toEqual(["es: Write a little song.", "es: Pick a voice."]);
-    expect(dub.mix_version).toBeNull();
-    expect((await call("GET", `/api/dubs/${id}/mix`)).statusCode).toBe(400);
+    expect(dub.source_language).toBe("en");
+    expect(inLanguage(dub).lines.map((l) => l.text)).toEqual(["es: Write a little song.", "es: Pick a voice."]);
+    expect(inLanguage(dub).mix_version).toBeNull();
+    expect((await call("GET", `/api/dubs/${id}/languages/es/mix`)).statusCode).toBe(400);
 
     // The speaker's own voice needs a yes first.
     const refused = await call("POST", `/api/dubs/${id}/speak`);
@@ -526,34 +560,34 @@ describe("the dub routes", () => {
       "es: Write a little song.",
     ]);
     expect(engine.spoken[2]!.seed).not.toBe(engine.spoken[0]!.seed);
-    expect(engine.spoken[0]!.ref.endsWith("reference.wav")).toBe(true);
+    expect(engine.spoken[0]!.ref.endsWith("reference-s1.wav")).toBe(true);
 
     dub = await view(id);
-    expect(dub.lines.every((l) => l.take && !l.take_stale && l.take.problem === null)).toBe(true);
-    const mix = await call("GET", `/api/dubs/${id}/mix`);
+    expect(inLanguage(dub).lines.every((l) => l.take && !l.take_stale && l.take.problem === null)).toBe(true);
+    const mix = await call("GET", `/api/dubs/${id}/languages/es/mix`);
     expect(mix.statusCode).toBe(200);
     expect(dsp.frameCount(dsp.decodeWav(mix.rawPayload).audio) / RATE).toBeCloseTo(6);
-    expect((await call("GET", `/api/dubs/${id}/subtitles`)).body).toContain("es: Pick a voice.");
+    expect((await call("GET", `/api/dubs/${id}/languages/es/subtitles`)).body).toContain("es: Pick a voice.");
 
     // Change one line: only that one is spoken again.
     const first = dub.lines[0]!;
-    const before = dub.mix_version;
-    dub = (await call("PATCH", `/api/dubs/${id}/lines/${first.id}`, { target: "Escribe otra." })).json();
-    expect(linesToSpeak(dub as never).map((l) => l.id)).toEqual([first.id]);
+    const before = inLanguage(dub).mix_version;
+    dub = (await call("PATCH", `/api/dubs/${id}/languages/es/lines/${first.id}`, { text: "Escribe otra." })).json();
+    expect(linesToSpeak(inLanguage(dub)).map((l) => l.line_id)).toEqual([first.id]);
     engine.spoken = [];
     await settle(await call("POST", `/api/dubs/${id}/speak`));
     expect(engine.spoken.map((s) => s.text)).toEqual(["Escribe otra."]);
     dub = await view(id);
-    expect(dub.mix_version).not.toBe(before);
+    expect(inLanguage(dub).mix_version).not.toBe(before);
     // The take it replaced is gone from the folder.
     const dir = dubs(app.soundbox).store.dir(id);
     expect(readdirSync(dir).filter((f) => f.startsWith("take-"))).toHaveLength(2);
 
     // Change the original: the translation is out of date until it is redone.
     dub = (await call("PATCH", `/api/dubs/${id}/lines/${first.id}`, { source: "Write two songs." })).json();
-    expect(dub.lines[0]!.translation_stale).toBe(true);
+    expect(inLanguage(dub).lines[0]!.translation_stale).toBe(true);
     await settle(await call("POST", `/api/dubs/${id}/translate`));
-    expect((await view(id)).lines[0]).toMatchObject({ target: "es: Write two songs.", translation_stale: false });
+    expect(inLanguage(await view(id)).lines[0]).toMatchObject({ text: "es: Write two songs.", translation_stale: false });
 
     expect((await call("DELETE", `/api/dubs/${id}`)).statusCode).toBe(204);
     expect(existsSync(dir)).toBe(false);
@@ -568,11 +602,11 @@ describe("the dub routes", () => {
     engine.spoken = [];
     expect((await settle(await call("POST", `/api/dubs/${id}/speak`))).result).toMatchObject({ unclear: 1 });
     expect(engine.spoken).toHaveLength(4);
-    expect((await view(id)).lines[0]!.take!.problem).toMatch(/garbled/);
+    expect(inLanguage(await view(id)).lines[0]!.take!.problem).toMatch(/garbled/);
   });
 
-  const prepared = async () => {
-    const { id } = await create();
+  const prepared = async (more: object = {}) => {
+    const { id } = await create(more);
     await call("PUT", `/api/dubs/${id}/audio`, await wav(6), "audio/wav");
     await settle(await call("POST", `/api/dubs/${id}/prepare`));
     return id;
@@ -617,18 +651,177 @@ describe("the dub routes", () => {
     for (const l of [a!, b!]) await call("PATCH", `/api/dubs/${id}/lines/${l.id}`, { source: `New ${l.source}` });
     engine.whileTranslating = () =>
       void store.update(id, (d) => {
-        d.lines[0]!.target = "La mía.";
+        d.languages["es"]!.lines[d.lines[0]!.id]!.text = "La mía.";
         d.lines[1]!.source = "Newer.";
       });
     await settle(await call("POST", `/api/dubs/${id}/translate`));
     engine.whileTranslating = null;
-    const lines = (await view(id)).lines;
-    expect(lines[0]!.target).toBe("La mía.");
-    expect(lines[1]).toMatchObject({ source: "Newer.", target: "es: Pick a voice.", translation_stale: true });
+    const dub = await view(id);
+    expect(inLanguage(dub).lines[0]!.text).toBe("La mía.");
+    expect(dub.lines[1]!.source).toBe("Newer.");
+    expect(inLanguage(dub).lines[1]).toMatchObject({ text: "es: Pick a voice.", translation_stale: true });
+  });
+
+  it("makes several languages from one transcript, each with its own takes", async () => {
+    engine.handles = [];
+    engine.asked = [];
+    engine.spoken = [];
+    const id = await prepared({ languages: ["es", "ja", "he", "en"] });
+    // Split, written down and timed once, whatever the number of languages.
+    expect(engine.handles).toHaveLength(3);
+    let dub = await view(id);
+    expect(dub.languages.map((l) => l.code)).toEqual(["es", "ja", "he", "en"]);
+    expect(inLanguage(dub, "ja").lines[0]!.text).toBe("ja: Write a little song.");
+    // Already in the language that is spoken: nothing to translate.
+    expect(inLanguage(dub, "en").lines[0]!.text).toBe("Write a little song.");
+
+    await call("PATCH", `/api/dubs/${id}`, { consent: true });
+    await settle(await call("POST", `/api/dubs/${id}/speak`, { languages: ["ja", "he"] }));
+    dub = await view(id);
+    expect(inLanguage(dub, "es").mix_version).toBeNull();
+    expect(inLanguage(dub, "ja").mix_version).not.toBeNull();
+    // Nothing here can listen to Hebrew, so it says so and doesn't pretend to pass.
+    expect(inLanguage(dub, "he").lines[0]!.take).toMatchObject({ heard: null, problem: null });
+    expect(engine.asked).toEqual([null, "Japanese", "Japanese"]);
+    (engine as unknown as { last: string[] }).last = [];
+
+    // A change in one language leaves the other's takes alone.
+    const line = dub.lines[0]!.id;
+    dub = (await call("PATCH", `/api/dubs/${id}/languages/ja/lines/${line}`, { text: "歌を書こう。" })).json();
+    expect(inLanguage(dub, "ja").lines[0]!.take_stale).toBe(true);
+    expect(inLanguage(dub, "he").lines[0]!.take_stale).toBe(false);
+
+    // Taking a language away takes its files with it; adding one starts it empty.
+    const dir = dubs(app.soundbox).store.dir(id);
+    const takes = () => readdirSync(dir).filter((f) => f.startsWith("take-")).length;
+    expect(takes()).toBe(4);
+    dub = (await call("PATCH", `/api/dubs/${id}`, { languages: ["es", "he", "fr"] })).json();
+    expect(takes()).toBe(2);
+    expect(existsSync(join(dir, "mix-ja.wav"))).toBe(false);
+    expect(inLanguage(dub, "fr").lines[0]).toMatchObject({ text: "", translation_stale: true });
+    expect((await call("GET", `/api/dubs/${id}/languages/ja/mix`)).statusCode).toBe(404);
+    expect((await call("GET", `/api/dubs/${id}/languages/constructor/mix`)).statusCode).toBe(404);
+    engine.translated = 0;
+    await settle(await call("POST", `/api/dubs/${id}/translate`));
+    expect(engine.translated).toBe(2);
+  });
+
+  it("detects what is spoken, and says so when it can't dub from it", async () => {
+    engine.detected = "Korean,English";
+    expect((await view(await prepared())).source_language).toBe("ko");
+    for (const [detected, problem] of [["Hindi", /Hindi/], [null, /Choose it/]] as const) {
+      engine.detected = detected;
+      const { id } = await create();
+      await call("PUT", `/api/dubs/${id}/audio`, await wav(6), "audio/wav");
+      const job = await settle(await call("POST", `/api/dubs/${id}/prepare`));
+      expect(job.status).toBe("error");
+      expect(job.error).toMatch(problem);
+    }
+    // What the user says wins.
+    expect((await view(await prepared({ source_language: "fr" }))).source_language).toBe("fr");
+    engine.detected = "English";
+  });
+
+  it("reads each speaker in their own voice, and redoes a line that changes hands", async () => {
+    const id = await prepared();
+    await call("PATCH", `/api/dubs/${id}`, { consent: true });
+    let dub = (
+      await call("PATCH", `/api/dubs/${id}`, { speakers: [{ id: "s1", name: "Ana", voice_id: null }, { name: "Ben", voice_id: null }] })
+    ).json() as DubView;
+    expect(dub.speakers.map((p) => p.id)).toEqual(["s1", "s2"]);
+    const second = dub.lines[1]!.id;
+    expect((await call("PATCH", `/api/dubs/${id}/lines/${second}`, { speaker: "s9" })).statusCode).toBe(400);
+    await call("PATCH", `/api/dubs/${id}/lines/${second}`, { speaker: "s2" });
+    engine.spoken = [];
+    await settle(await call("POST", `/api/dubs/${id}/speak`));
+    expect(engine.spoken.map((t) => t.ref.replace(/.*reference-/, ""))).toEqual(["s1.wav", "s2.wav"]);
+
+    dub = (await call("PATCH", `/api/dubs/${id}/lines/${second}`, { speaker: "s1" })).json();
+    // Ana's own voice is now copied from both lines, so the first is out of date too.
+    expect(inLanguage(dub).lines.map((l) => l.take_stale)).toEqual([true, true]);
+    // Ben goes, and the next speaker is not mistaken for him.
+    await call("PATCH", `/api/dubs/${id}`, { speakers: [{ id: "s1", name: "Ana", voice_id: null }] });
+    dub = (
+      await call("PATCH", `/api/dubs/${id}`, { speakers: [{ id: "s1", name: "Ana", voice_id: null }, { name: "Cleo", voice_id: null }] })
+    ).json();
+    expect(dub.speakers[1]!.id).toBe("s3");
+  });
+
+  it("redoes a speaker's lines once somebody else's are out of the clip they are copied from", async () => {
+    const id = await prepared();
+    await call("PATCH", `/api/dubs/${id}`, { consent: true });
+    await settle(await call("POST", `/api/dubs/${id}/speak`));
+    let dub = (
+      await call("PATCH", `/api/dubs/${id}`, { speakers: [{ id: "s1", name: "Ana", voice_id: null }, { name: "Ben", voice_id: null }] })
+    ).json() as DubView;
+    expect(inLanguage(dub).lines.map((l) => l.take_stale)).toEqual([false, false]);
+    dub = (await call("PATCH", `/api/dubs/${id}/lines/${dub.lines[1]!.id}`, { speaker: "s2" })).json();
+    expect(inLanguage(dub).lines.map((l) => l.take_stale)).toEqual([true, true]);
+  });
+
+  it("stops working on a language that is removed", async () => {
+    const id = await prepared({ languages: ["es", "fr", "de"] });
+    await call("PATCH", `/api/dubs/${id}`, { consent: true });
+    engine.spoken = [];
+    engine.whileSpeaking = () => void dubs(app.soundbox).setLanguages(id, ["es"]);
+    const job = await settle(await call("POST", `/api/dubs/${id}/speak`));
+    expect(job.status).toBe("done");
+    expect(engine.spoken.map((t) => t.text)).toEqual(["es: Write a little song.", "es: Pick a voice."]);
+
+    engine.translated = 0;
+    await call("PATCH", `/api/dubs/${id}`, { languages: ["es", "fr", "de"] });
+    engine.whileTranslating = engine.whileSpeaking;
+    await settle(await call("POST", `/api/dubs/${id}/translate`));
+    engine.whileTranslating = engine.whileSpeaking = null;
+    expect(engine.translated).toBe(0);
+  });
+
+  it("translates the other languages when one line has no answer", async () => {
+    engine.mute.add("fr");
+    const id = await prepared({ languages: ["fr", "de"] });
+    const dub = await view(id);
+    expect(inLanguage(dub, "fr").lines.every((l) => l.translation_stale)).toBe(true);
+    expect(inLanguage(dub, "de").lines.every((l) => l.text.startsWith("de: "))).toBe(true);
+    const job = await settle(await call("POST", `/api/dubs/${id}/translate`));
+    engine.mute.clear();
+    expect(job.error).toMatch(/^2 lines couldn't be translated/);
+  });
+
+  it("opens a dub made by the first version", async () => {
+    const id = await prepared();
+    await call("PATCH", `/api/dubs/${id}`, { consent: true });
+    await settle(await call("POST", `/api/dubs/${id}/speak`));
+    const { store } = dubs(app.soundbox);
+    const { version: _v, source_choice: _c, speakers: _s, speakers_made: _n, languages, lines, ...rest } = store.get(id)!;
+    const old = {
+      ...rest,
+      source_language: "en",
+      target_language: "es",
+      voice_id: null,
+      mixed: "x",
+      lines: lines.map(({ speaker: _p, ...line }) => {
+        const { text, translated_from, take } = languages["es"]!.lines[line.id]!;
+        const { voice: _w, ...kept } = take!;
+        return { ...line, target: text, translated_from, take: { ...kept, voice_id: null } };
+      }),
+    };
+    writeFileSync(join(store.dir(id), "dub.json"), JSON.stringify(old));
+    const dub = await view(id);
+    expect(dub.source_language).toBe("en");
+    expect(inLanguage(dub).lines.map((l) => [l.text, l.translation_stale, l.take_stale])).toEqual([
+      ["es: Write a little song.", false, false],
+      ["es: Pick a voice.", false, false],
+    ]);
+    expect((await call("GET", `/api/dubs/${id}/languages/es/mix`)).statusCode).toBe(200);
   });
 
   it("refuses a library voice that isn't there", async () => {
     const { id } = await create();
-    expect((await call("PATCH", `/api/dubs/${id}`, { voice_id: "nope" })).statusCode).toBe(400);
+    expect((await call("PATCH", `/api/dubs/${id}`, { speakers: [{ id: "s1", name: "Ana", voice_id: "nope" }] })).statusCode).toBe(400);
+    expect((await call("POST", `/api/dubs/${id}/speak`, { languages: ["ja"] })).body).toMatch(/no dub in that language/);
+    // One deleted after it was chosen doesn't block the rest.
+    dubs(app.soundbox).store.update(id, (d) => void (d.speakers[0]!.voice_id = "gone"));
+    const kept = await call("PATCH", `/api/dubs/${id}`, { speakers: [{ id: "s1", name: "Bea", voice_id: "gone" }] });
+    expect(kept.statusCode).toBe(200);
   });
 });
