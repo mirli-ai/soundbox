@@ -38,6 +38,7 @@ import { crossSiteRefusal, isOpenAiPath, openAiError, registerOpenAi } from "./r
 import { registerAgent } from "./routes/agent.js";
 import { registerTrash } from "./routes/trash.js";
 import { startTrashPurge } from "./trash.js";
+import { storyVideos } from "./story-video/service.js";
 import { registerLlm } from "./routes/llm.js";
 import { registerImage } from "./routes/image.js";
 import { registerEndpoints } from "./routes/endpoints.js";
@@ -51,6 +52,7 @@ import { registerHistory } from "./routes/history.js";
 import { registerSessions } from "./routes/sessions.js";
 import { registerStemMix } from "./routes/stem-mix.js";
 import { registerStories } from "./routes/stories.js";
+import { registerStoryVideo } from "./routes/story-video.js";
 import { registerProfiles } from "./routes/profiles.js";
 import { registerSettings } from "./routes/settings.js";
 import { registerCloud } from "./routes/cloud.js";
@@ -289,6 +291,7 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
   registerSessions(app, svc);
   registerHistory(app, svc);
   registerStories(app, svc);
+  registerStoryVideo(app, svc);
   registerSettings(app, svc);
   registerCloud(app);
   registerProfiles(app, svc);
@@ -404,6 +407,7 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
     // Delete what has been in the trash past its time, now and every few
     // hours (see trash.ts).
     stopTrashPurge = startTrashPurge(svc);
+    void storyVideos(svc).sweep().catch((exc) => console.warn(`video sweep: ${String(exc)}`));
     console.info(
       `Mirli ${VERSION} ready — profile ${config.profile}, data dir ${config.paths.root}`,
     );

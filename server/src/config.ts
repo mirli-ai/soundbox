@@ -447,6 +447,8 @@ export class Paths {
    *  corner of `sounds/`: these are derived, disposable, and a user clearing
    *  artwork should never risk the audio it was made for. */
   readonly artwork: string;
+  /** Videos that stories are scored to. */
+  readonly videos: string;
   /** Trained singing voices' model files, one folder per voice
    *  (`<id>/model.pth`, `<id>/model.index`). Per profile, like the voices. */
   readonly voiceModels: string;
@@ -469,6 +471,7 @@ export class Paths {
     // or send the next generation off to download them again.
     this.models = join(base, "models");
     this.artwork = join(root, "artwork");
+    this.videos = join(root, "videos");
     this.voiceModels = join(root, "voice-models");
     this.runtimes = join(base, "runtimes");
     this.settingsFile = join(root, "settings.json");

@@ -22,6 +22,7 @@ import { SoundInUse, type StoryRef } from "./errors.js";
 import { catalogById } from "./models/audiocpp.js";
 import { HistoryStore } from "./history.js";
 import { AudiobookStore } from "./audiobook/store.js"; // [audiobooks:core]
+import { StoryVideoStore } from "./story-video/store.js";
 import { clipMidiSchema } from "./schemas.js";
 import {
   NO_ATTRIBUTES,
@@ -528,6 +529,7 @@ export class Database {
    *  joins against, and this file is long enough already. */
   readonly history: HistoryStore;
   readonly audiobooks: AudiobookStore; // [audiobooks:core]
+  readonly storyVideos: StoryVideoStore;
   private readonly conn: Sqlite;
   /** Shared connection for feature stores that run their own SCHEMA (audiobooks). */
   get sqlite(): Sqlite { return this.conn; } // [audiobooks:lead]
@@ -555,6 +557,7 @@ export class Database {
       () => new Date().toISOString(),
     );
     this.audiobooks = new AudiobookStore(this.conn, () => randomUUID(), () => new Date().toISOString()); // [audiobooks:core]
+    this.storyVideos = new StoryVideoStore(this.conn, isoNow);
   }
 
   /** Databases written before the engine->model rename still have the old
@@ -1223,12 +1226,14 @@ export class Database {
    * away strands an empty one. Sessions make the same trade and pay it the
    * same way — see `pruneEmptySessions`. Only stories with no lines *and* a
    * still-default title go: an empty story you bothered to name is one you
-   * meant to keep.
+   * meant to keep. A video or a marker counts as touching it.
    */
   pruneEmptyStories(defaultTitle: string): number {
     return this.prep(
-      `DELETE FROM stories WHERE title = ? AND id NOT IN
-         (SELECT DISTINCT story_id FROM story_segments)`,
+      `DELETE FROM stories WHERE title = ?
+          AND id NOT IN (SELECT DISTINCT story_id FROM story_segments)
+          AND id NOT IN (SELECT story_id FROM story_videos)
+          AND id NOT IN (SELECT story_id FROM story_markers)`,
     ).run(defaultTitle).changes;
   }
 
