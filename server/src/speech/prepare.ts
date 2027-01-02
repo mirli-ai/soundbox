@@ -10,6 +10,7 @@ import { detectLanguage, likelyForeign, soundsEnglish } from "../audiobook/impor
 import { applyPronunciations } from "../audiobook/pronounce.js";
 import type { PronunciationRule } from "../audiobook/types.js";
 import { readNumbers } from "./numbers.js";
+import { stripTags } from "./tags.js";
 
 export const READ_NUMBERS = ["auto", "on", "off"] as const;
 export type ReadNumbers = (typeof READ_NUMBERS)[number];
@@ -83,6 +84,6 @@ export function prepareSpeech(text: string, ctx: SpokenContext): string {
 function writeNumbers(text: string, original: string, ctx: SpokenContext): string {
   if (ctx.readNumbers === "off") return text;
   if (ctx.readNumbers !== "on" && READS_NUMBERS_ITSELF.has(ctx.family)) return text;
-  if (!isEnglish(original, ctx)) return text;
+  if (!isEnglish(stripTags(original), ctx)) return text;
   return readNumbers(text, { british: [ctx.voiceAccent, ctx.language, ctx.textLanguage].some((s) => BRITISH.test(s ?? "")) });
 }

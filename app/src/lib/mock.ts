@@ -657,6 +657,7 @@ const models: Model[] = [
     id: "audiocpp-chatterbox",
     family: "chatterbox",
     name: "Chatterbox (audio.cpp)",
+    performance_tags: ["pause"],
     vendor: "Resemble AI",
     description:
       "Voice cloning from a reference clip. Its `exaggeration` knob is the one control here that measurably changes how a line is read.",
@@ -707,6 +708,7 @@ const models: Model[] = [
     id: "audiocpp-voxcpm2",
     family: "voxcpm2",
     name: "VoxCPM2 (audio.cpp)",
+    performance_tags: ["pause"],
     vendor: "OpenBMB",
     description: "Clones from a clip, and designs a voice from a written description.",
     license: {
@@ -4132,6 +4134,10 @@ export const mockApi: MirliApi = {
   },
 
   async exportVideo(): Promise<JobRef> {
+    throw new ApiError("Video export needs the Mirli app.", 501);
+  },
+
+  async revealVideoExport(): Promise<void> {
     throw new ApiError("Video export needs the Mirli app.", 501);
   },
 

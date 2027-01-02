@@ -35,6 +35,7 @@ import {
   BookPlusIcon as HBookPlusIcon,
   BotIcon as HBotIcon,
   BoxesIcon as HBoxesIcon,
+  BracketsIcon as HBracketsIcon,
   BriefcaseIcon as HBriefcaseIcon,
   CaseSensitiveIcon as HCaseSensitiveIcon,
   ChartNoAxesGanttIcon as HChartNoAxesGanttIcon,
@@ -245,6 +246,7 @@ export const BookOpenIcon = make(HBookOpenIcon, "BookOpen");
 export const BookPlusIcon = make(HBookPlusIcon, "BookPlus");
 export const BotIcon = make(HBotIcon, "Bot");
 export const BoxesIcon = make(HBoxesIcon, "Boxes");
+export const BracketsIcon = make(HBracketsIcon, "Brackets");
 export const BriefcaseIcon = make(HBriefcaseIcon, "Briefcase");
 export const CaseSensitiveIcon = make(HCaseSensitiveIcon, "CaseSensitive");
 export const ChartNoAxesGanttIcon = make(HChartNoAxesGanttIcon, "ChartNoAxesGantt");

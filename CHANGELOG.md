@@ -12,6 +12,8 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Show file** says so when the computer Mirli runs on has no file manager.
+- A video exported from the studio is saved in Mirli's `exports/videos` folder, with its location and **Show file** in the studio. On another computer, or with Mirli in Docker, it still downloads.
 - The studio timeline's tools fit any width, phones included: those without room are under **More tools**. Clip names no longer sit under the fade handle.
 - Searching the website's sound effects matches each word, so "door slam" finds door slams, and it covers the titles and prompts of the whole sound library.
 - Search results for the translated home pages show a short title in full, and the download page's title says it's free, in every language.
@@ -39,6 +41,7 @@ to follow [Semantic Versioning](https://semver.org/).
 - Describe a sound effect in the studio: the **Prompt** panel has **Music** and **SFX**, each with its own form and models.
 - Mark every cut in a studio video: **Find cuts** in the **Video** panel shows the first frame of each shot, with a sensitivity slider, and adds a marker to the ones you keep. **Find a tempo** on the **Markers** row lists the tempos whose beats come closest to your markers, in frames. Agents can pass `at_cuts` to `mirli.add_markers`.
 - **The app in Simplified Chinese.** It follows your system's language, or pick one under **Settings → Interface → Language**. Navigation, first-run setup, Settings, Models, the Library and a sound's own page are translated; the remaining pages still show in English.
+- **Pauses, laughs and sighs in a line.** Write `[pause 1s]` or `[laugh]` in Speech, a script, an audiobook or the API, or pick one from the **[ ]** menu. Pauses work with every model and the sounds with Chatterbox Turbo. A tag the model can't perform is left out, never read aloud. See [Add pauses and sounds to a line](docs/PERFORMANCE-TAGS.md).
 - **Describe a voice.** Write what a voice sounds like, hear three takes and save one as a voice you can use anywhere. Works with VoxCPM2, Qwen3 TTS VoiceDesign and the Irodori VoiceDesign models. Also `POST /api/voices/design` and `mirli.design_voice`.
 - Apps written for ElevenLabs can use Mirli by changing their base URL to `http://127.0.0.1:17494/elevenlabs`. Text to speech (whole or streamed), sound effects, speech to text, voices and models are covered, with the access token as `xi-api-key`. See [ElevenLabs-compatible endpoints](docs/API-ELEVENLABS.md).
 - **Master a song or a studio mix.** **Master…** in a sound's menu, and **Export** in the studio, offer three characters (Warm, Balanced, Bright) at three loudness levels. The master is a new sound that lists its integrated loudness, true peak (never above -1 dBTP) and loudness range, and it plays against the original at matched loudness. Also `POST /api/sounds/<SOUND_ID>/master` and `mirli.master`.
@@ -117,6 +120,7 @@ to follow [Semantic Versioning](https://semver.org/).
 - The Linux `.deb` installs alongside the `nodejs` package. Both contained `/usr/bin/node`, so whichever came second failed to install. Mirli's own copy of Node is now `mirli-node`, and updating removes the old one. If you used Mirli's `node` command yourself, or forced the old package over `nodejs`, run `sudo apt install --reinstall nodejs` after updating.
 - Closing a dialog with the keyboard puts you back on the button that opened it, instead of at the top of the page. Popovers and a few unlabelled fields now have names for screen readers.
 - `/v1/audio/speech` with no voice named no longer picks a model that only clones when another speech model is ready.
+- A good read of a line with numbers, such as "$5 at 3:30", is no longer marked as garbled and read again.
 - Cancelling a job while its model loads shows it as cancelled, not failed.
 - Cancelling a job that is waiting on a custom endpoint no longer risks closing Mirli.
 - VoxCPM2 no longer reserves about 10 GB of memory it never uses. On Windows that could run the PC out of memory and fail the read.

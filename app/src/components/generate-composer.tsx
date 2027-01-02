@@ -25,7 +25,7 @@
  */
 
 import { BrowserLoadButton, BrowserModelPicker, needsBrowserLoad } from "@/components/model-shared";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUpIcon,
   ClockIcon,
@@ -65,6 +65,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 
 import { ModelStatusPill } from "@/components/model-status";
 import { LicenseChip } from "@/components/license-badge";
+import { SpeechTagMenu, UnsupportedTags } from "@/components/speech-tag-menu";
+import { unsupportedTags } from "@/lib/speech-tags";
 import { VoiceAvatar } from "@/components/voice-avatar";
 import { VoiceFilterBar } from "@/components/voice-filters";
 import { matchesFacets, type AttributeFilter } from "@/lib/voice-attributes";
@@ -249,6 +251,7 @@ export function GenerateComposer({
 
   /** A read, not a generation. Drives the wording and which pills exist. */
   const isTts = model?.task === "tts";
+  const promptRef = useRef<HTMLTextAreaElement>(null);
   const isSynth = model?.id === "mirli-synth-fx";
   const stableAudio = isSynth ? models?.find(m => m.id === "webgpu-stable-audio-open-small") : undefined;
 
@@ -467,6 +470,7 @@ export function GenerateComposer({
       <div className={cn("relative", panel && "bg-field ring-border focus-within:ring-ring/40 rounded-lg ring-1")}>
         <Textarea
           id="prompt"
+          ref={promptRef}
           value={settings.prompt}
           onChange={(e) => onChange({ prompt: e.target.value })}
           placeholder={
@@ -482,9 +486,16 @@ export function GenerateComposer({
           className={cn(
             "max-h-44 min-h-[3.25rem] resize-none overflow-y-auto border-transparent bg-transparent px-2.5 pt-10 pb-2 text-base leading-relaxed shadow-none placeholder:text-muted-foreground focus-visible:border-transparent focus-visible:ring-0 dark:bg-transparent",
             enhance.enabled && !isTts && "pr-16",
+            isTts && "pr-10",
             panel && "min-h-44 max-h-80",
           )}
         />
+        {isTts && !model?.browser_bytes && (
+          <UnsupportedTags
+            tags={unsupportedTags(settings.prompt, model?.performance_tags, model?.family)}
+            className="px-2.5 pb-1.5"
+          />
+        )}
 
         {/* --------------------------------------------- model / voice */}
         {/* Pinned to the textarea's own top-left corner — whatever this slot
@@ -605,6 +616,16 @@ export function GenerateComposer({
           </Popover>
         )}
         </div>
+
+        {isTts && !model?.browser_bytes && (
+          <SpeechTagMenu
+            area={promptRef}
+            value={settings.prompt}
+            onInsert={(prompt) => onChange({ prompt })}
+            supported={model?.performance_tags}
+            className="absolute top-2 right-2"
+          />
+        )}
 
         {/* ---------------------------------------------------- enhance */}
         {/* A script to speak isn't a description to rewrite, so this is

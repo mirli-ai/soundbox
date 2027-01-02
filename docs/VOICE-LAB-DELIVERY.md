@@ -43,12 +43,12 @@ To return a setting to the script's value, click its reset icon.
 Chatterbox's authors suggest an **exaggeration** of about 0.7 or more for
 dramatic speech. Higher values also speed the read up.
 
-## Write directions in the settings, not in the text
+## Write directions in square brackets
 
-> [!IMPORTANT]
-> A direction written into the line is read aloud. "(whispering) Run!" makes
-> the voice say the word "whispering". Use **instruct**, **emotion** or
-> **exaggeration** instead, on a model that has them.
+A direction in round brackets is read aloud by most models: "(whispering) Run!"
+can make the voice say the word "whispering". Use the settings on this page, or
+a [performance tag](./PERFORMANCE-TAGS.md) such as `[pause]` or `[laugh]` in
+the line. Mirli takes out a tag the model can't perform.
 
 To get an angrier read from a clone on a model with no delivery settings, clone
 from an angrier recording; see [Record a good sample](./VOICE-LAB-SAMPLE.md).
