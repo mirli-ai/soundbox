@@ -35,6 +35,9 @@ import {
   XIcon,
 } from "@/lib/icons";
 
+import { useText } from "@/i18n/app";
+import { singingText } from "@/i18n/en/app/singing";
+import { fmt, rich } from "@/i18n/format";
 import { EmptyState } from "@/components/empty-state";
 import { RichPicker } from "@/components/rich-picker";
 import { voiceCentre, voiceGenre } from "@/routes/singing-voice-page";
@@ -100,6 +103,8 @@ function VocalInput({
   sound: Sound | null;
   onSound: (sound: Sound | null) => void;
 }) {
+  const text = useText(singingText);
+  const t = text.convert;
   const qc = useQueryClient();
   const recorder = useRecorder();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -115,7 +120,7 @@ function VocalInput({
       void qc.invalidateQueries({ queryKey: ["sounds"] });
       onSound(added);
     } catch (exc) {
-      toast.error(exc instanceof Error ? exc.message : "Could not read that audio.");
+      toast.error(exc instanceof Error ? exc.message : t.unreadable);
     } finally {
       setBusy(false);
     }
@@ -125,7 +130,7 @@ function VocalInput({
     if (recorder.state === "recorded" && recorder.blob) {
       const blob = recorder.blob;
       recorder.reset();
-      void take(blob, `Vocal take ${new Date().toLocaleTimeString()}`);
+      void take(blob, `Vocal take ${new Date().toLocaleTimeString("en")}`);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recorder.state, recorder.blob]);
@@ -138,14 +143,13 @@ function VocalInput({
           <p className="min-w-0 truncate text-sm font-medium">{sound.name}</p>
           <Button variant="ghost" size="sm" onClick={() => onSound(null)}>
             <XIcon />
-            Change
+            {t.change}
           </Button>
         </div>
         <WaveformPlayer sound={sound} compact />
         {tooLong && (
           <p className="text-warn text-sm">
-            This is {formatDuration(sound.duration_s)} long; the singing models take up to{" "}
-            {formatDuration(MAX_VOCAL_S)}. Trim it first.
+            {fmt(t.tooLong, { length: formatDuration(sound.duration_s), max: formatDuration(MAX_VOCAL_S) })}
           </p>
         )}
       </div>
@@ -190,7 +194,7 @@ function VocalInput({
               <span aria-hidden className="bg-signal size-2 rounded-full" />
               {formatClock(recorder.seconds)}
             </p>
-            <span className="bg-muted block h-0.5 w-full overflow-hidden" role="meter" aria-label="Input level">
+            <span className="bg-muted block h-0.5 w-full overflow-hidden" role="meter" aria-label={t.inputLevel}>
               <span
                 className="bg-signal block h-full transition-[width] duration-75"
                 style={{ width: `${Math.round(recorder.level * 100)}%` }}
@@ -198,30 +202,30 @@ function VocalInput({
             </span>
             <Button variant="outline" onClick={recorder.stop}>
               <SquareIcon />
-              Stop
+              {t.stop}
             </Button>
           </div>
         ) : busy ? (
           <p className="text-muted-foreground flex items-center gap-2 text-sm">
             <Loader2Icon className="size-4 animate-spin" />
-            Reading the audio…
+            {t.reading}
           </p>
         ) : (
           <>
             <p className="text-sm">
-              Drop a vocal
+              {t.drop}
             </p>
             <p className="label-caps text-muted-foreground">
-              wav · mp3 · flac · ogg · m4a · up to {MAX_VOCAL_S / 60} min
+              {fmt(t.limits, { n: MAX_VOCAL_S / 60 })}
             </p>
             <div className="flex flex-wrap justify-center gap-2">
               <Button variant="outline" onClick={() => fileInput.current?.click()}>
                 <UploadIcon />
-                Upload
+                {t.upload}
               </Button>
               <Button variant="outline" onClick={() => void recorder.start()}>
                 <MicIcon />
-                Record
+                {t.record}
               </Button>
             </div>
           </>
@@ -231,7 +235,7 @@ function VocalInput({
 
       {items.length > 0 && (
         <RichPicker
-          ariaLabel="A sound from your library"
+          ariaLabel={t.librarySound}
           groups={[{ items }]}
           value={null}
           onChange={(_, s) => onSound(s)}
@@ -241,10 +245,10 @@ function VocalInput({
           placeholder={
             <span className="text-muted-foreground flex items-center gap-2 text-sm">
               <LibraryIcon className="size-4" />
-              From your library
+              {t.fromLibrary}
             </span>
           }
-          searchPlaceholder="Search your library"
+          searchPlaceholder={text.searchLibrary}
         />
       )}
     </div>
@@ -259,18 +263,19 @@ function VocalInput({
 /* ---------------------------------------------------------------- settings */
 
 function SemitoneControl({ value, onChange }: { value: number; onChange: (n: number) => void }) {
+  const t = useText(singingText).convert;
   const clamp = (n: number) => Math.max(-SEMITONE_RANGE, Math.min(SEMITONE_RANGE, n));
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-3">
-        <Label htmlFor="cv-semitones">Pitch</Label>
+        <Label htmlFor="cv-semitones">{t.pitch}</Label>
         <span className="readout text-sm tabular-nums" aria-live="polite">
           {value > 0 ? "+" : ""}
           {value} st
         </span>
       </div>
       <div className="flex items-center gap-2">
-        <Button variant="outline" size="icon" aria-label="Down a semitone" onClick={() => onChange(clamp(value - 1))}>
+        <Button variant="outline" size="icon" aria-label={t.down} onClick={() => onChange(clamp(value - 1))}>
           <MinusIcon />
         </Button>
         <Slider
@@ -280,15 +285,15 @@ function SemitoneControl({ value, onChange }: { value: number; onChange: (n: num
           step={1}
           value={[value]}
           onValueChange={([n]) => onChange(n)}
-          aria-label="Pitch shift in semitones"
+          aria-label={t.shiftLabel}
           className="flex-1"
         />
-        <Button variant="outline" size="icon" aria-label="Up a semitone" onClick={() => onChange(clamp(value + 1))}>
+        <Button variant="outline" size="icon" aria-label={t.up} onClick={() => onChange(clamp(value + 1))}>
           <PlusIcon />
         </Button>
       </div>
       <p className="text-muted-foreground text-xs">
-        12 = one octave
+        {t.octave}
       </p>
     </div>
   );
@@ -303,6 +308,7 @@ function StrengthControl({
   value: number | null;
   onChange: (n: number | null) => void;
 }) {
+  const t = useText(singingText).convert;
   const knob = model.vc_controls?.strength;
   if (!knob) return null;
   const fallback = defaultStrength(model) ?? 0.5;
@@ -310,13 +316,13 @@ function StrengthControl({
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-3">
-        <Label htmlFor="cv-strength">Strength</Label>
+        <Label htmlFor="cv-strength">{t.strength}</Label>
         <span className="flex items-center gap-2">
           <span className="readout text-sm tabular-nums">{Math.round(shown * 100)}%</span>
           {value !== null && (
             <Button variant="ghost" size="sm" onClick={() => onChange(null)}>
               <RotateCcwIcon />
-              Default
+              {t.default}
             </Button>
           )}
         </span>
@@ -328,7 +334,7 @@ function StrengthControl({
         step={5}
         value={[Math.round(shown * 100)]}
         onValueChange={([n]) => onChange(n / 100)}
-        aria-label="Conversion strength"
+        aria-label={t.strengthLabel}
         aria-valuetext={`${Math.round(shown * 100)}%`}
       />
     </div>
@@ -338,6 +344,7 @@ function StrengthControl({
 /* ------------------------------------------------------------------ output */
 
 function OutputRow({ output }: { output: ConvertOutput }) {
+  const t = useText(singingText).convert;
   const setOutputSound = useConvertPrefs((s) => s.setOutputSound);
   const removeOutput = useConvertPrefs((s) => s.removeOutput);
   // Follow the job only until there is a sound; after that the sound is the
@@ -357,18 +364,18 @@ function OutputRow({ output }: { output: ConvertOutput }) {
   let body: React.ReactNode;
   if (soundId) {
     if (sound.isLoading) body = <Skeleton className="h-8 w-full" />;
-    else if (!sound.data) body = <p className="text-muted-foreground text-sm">This take was deleted.</p>;
+    else if (!sound.data) body = <p className="text-muted-foreground text-sm">{t.takeDeleted}</p>;
     else body = <WaveformPlayer sound={sound.data} compact />;
   } else if (job?.status === "error") {
-    body = <FailureCard compact failure={job.failure} error={job.error ?? "The conversion failed."} />;
+    body = <FailureCard compact failure={job.failure} error={job.error ?? t.failed} />;
   } else if (job?.status === "cancelled") {
-    body = <p className="text-muted-foreground text-sm">Cancelled.</p>;
+    body = <p className="text-muted-foreground text-sm">{t.cancelled}</p>;
   } else if (error && !job) {
-    body = <p className="text-muted-foreground text-sm">Lost track of this one: {error}</p>;
+    body = <p className="text-muted-foreground text-sm">{fmt(t.lost, { error })}</p>;
   } else {
     body = (
       <div className="space-y-1.5">
-        <p className="text-muted-foreground text-xs">{job?.message || "Waiting to start"}</p>
+        <p className="text-muted-foreground text-xs">{job?.message || t.waiting}</p>
         <Progress value={(job?.progress ?? 0) * 100} className="h-1" />
       </div>
     );
@@ -387,7 +394,7 @@ function OutputRow({ output }: { output: ConvertOutput }) {
             <Button
               variant="ghost"
               size="icon"
-              aria-label={s.favorite ? "Unstar" : "Star in the library"}
+              aria-label={s.favorite ? t.unstar : t.star}
               aria-pressed={s.favorite}
               onClick={() => update.mutate({ id: s.id, patch: { favorite: !s.favorite } })}
             >
@@ -396,14 +403,14 @@ function OutputRow({ output }: { output: ConvertOutput }) {
             <Button
               variant="ghost"
               size="icon"
-              aria-label="Download"
+              aria-label={t.download}
               disabled={downloading}
               onClick={async () => {
                 setDownloading(true);
                 try {
                   await downloadSound(s.file, s.name, "wav");
                 } catch {
-                  toast.error("Download failed");
+                  toast.error(t.downloadFailed);
                 } finally {
                   setDownloading(false);
                 }
@@ -411,7 +418,7 @@ function OutputRow({ output }: { output: ConvertOutput }) {
             >
               <DownloadIcon />
             </Button>
-            <Button variant="ghost" size="icon" asChild aria-label="Open in the library">
+            <Button variant="ghost" size="icon" asChild aria-label={t.open}>
               <Link to={`/sounds/${s.id}`}>
                 <ArrowUpRightIcon />
               </Link>
@@ -421,7 +428,7 @@ function OutputRow({ output }: { output: ConvertOutput }) {
         <Button
           variant="ghost"
           size="icon"
-          aria-label={s ? "Delete this take" : "Remove from the list"}
+          aria-label={s ? t.deleteTake : t.removeFromList}
           disabled={running}
           onClick={() => {
             if (s) remove(s, { onDone: () => removeOutput(output.jobId) });
@@ -448,6 +455,8 @@ function PanelTitle({ name, note }: { name: string; note: string }) {
 }
 
 export function ConvertVocalsPage() {
+  const text = useText(singingText);
+  const t = text.convert;
   const models = useModels();
   const voices = useVoices();
   const trained = useTrainedVoices();
@@ -486,20 +495,23 @@ export function ConvertVocalsPage() {
       isolateVocals: prefs.isolateVocals && Boolean(separator),
       autoOctave: prefs.autoOctave,
     });
-    const shift = req.auto_octave
-      ? ", octave matched"
-      : req.semitones
-        ? `, ${req.semitones > 0 ? "+" : ""}${req.semitones} st`
-        : "";
+    const label = req.auto_octave ? t.resultOctave : req.semitones ? t.resultShift : t.result;
+    const shift = `${(req.semitones ?? 0) > 0 ? "+" : ""}${req.semitones ?? 0}`;
     convert.mutate(req, {
       onSuccess: (ref) =>
         prefs.addOutput({
           jobId: ref.job_id,
-          label: `${sound.name} in ${voice.label}${shift}`,
+          label: fmt(label, { sound: sound.name, voice: voice.label, shift }),
           startedAt: new Date().toISOString(),
         }),
     });
   };
+
+  const modelsLink = (c: string) => (
+    <Link to="/models" className="text-foreground underline underline-offset-4">
+      {c}
+    </Link>
+  );
 
   const tooLong = (sound?.duration_s ?? 0) > MAX_VOCAL_S;
 
@@ -512,7 +524,7 @@ export function ConvertVocalsPage() {
     // the ground like the Studio's, the breadcrumb is in the bar above, and a
     // line of what happens here sits in the space between.
     <div className="flex min-h-0 w-full flex-1 flex-col gap-2 expanded:pr-2 expanded:pb-2">
-      <h1 className="sr-only">Convert vocals</h1>
+      <h1 className="sr-only">{t.title}</h1>
 
       <PanelPair
         layoutKey="convert-vocals"
@@ -520,22 +532,17 @@ export function ConvertVocalsPage() {
           // In: the vocal you have.
           {
             id: "in",
-            label: "In",
+            label: t.in,
             icon: AudioLinesIcon,
-            title: <PanelTitle name="In" note="the vocal you have" />,
+            title: <PanelTitle name={t.in} note={t.inNote} />,
             body: (
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
           <VocalInput sound={sound} onSound={setSound} />
           <div className="border-border flex items-start justify-between gap-4 border-t pt-4">
             <div>
-              <Label htmlFor="cv-isolate">It has music behind it</Label>
+              <Label htmlFor="cv-isolate">{t.hasMusic}</Label>
               <p className="text-muted-foreground text-xs">
-                {!separator && "Needs a stem-separation model. "}
-                {!separator && (
-                  <Link to="/models" className="text-foreground underline underline-offset-4">
-                    Get one from Models
-                  </Link>
-                )}
+                {!separator && rich(t.needsSeparator, { models: modelsLink })}
               </p>
             </div>
             <Switch
@@ -552,35 +559,37 @@ export function ConvertVocalsPage() {
           // Out: the same vocal, in a voice you pick.
           {
             id: "out",
-            label: "Out",
+            label: t.out,
             icon: MicVocalIcon,
-            title: <PanelTitle name="Out" note="sung by" />,
+            title: <PanelTitle name={t.out} note={t.outNote} />,
             body: (
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
           {ready.length === 0 ? (
-            <EmptyState title="No singing model installed" size="sm">
-              {singingCandidates(allModels).length
-                ? `Install ${singingCandidates(allModels).map((m) => m.name).join(" or ")} from Models.`
-                : "Enable Seed-VC singing or RVC in Models, then download it."}{" "}
-              <Link to="/models" className="text-foreground underline underline-offset-4">
-                Open Models
-              </Link>
+            <EmptyState title={t.noModel} size="sm">
+              {rich(
+                singingCandidates(allModels).length ? t.installModels : t.enableModels,
+                { models: modelsLink },
+                { models: singingCandidates(allModels).map((m) => m.name).join(t.or) },
+              )}
             </EmptyState>
           ) : groups.length === 0 ? (
-            <EmptyState title="No voices yet" size="sm">
-              Clone a voice in the{" "}
-              <Link to="/voice/lab" className="text-foreground underline underline-offset-4">
-                Voice Lab
-              </Link>
-              , or{" "}
-              <Link to="/voice/singing" className="text-foreground underline underline-offset-4">
-                train a singing voice
-              </Link>
-              , and it can sing here.
+            <EmptyState title={t.noVoices} size="sm">
+              {rich(t.noVoicesHint, {
+                lab: (c) => (
+                  <Link to="/voice/lab" className="text-foreground underline underline-offset-4">
+                    {c}
+                  </Link>
+                ),
+                singing: (c) => (
+                  <Link to="/voice/singing" className="text-foreground underline underline-offset-4">
+                    {c}
+                  </Link>
+                ),
+              })}
             </EmptyState>
           ) : (
             <RichPicker
-              ariaLabel="Voice"
+              ariaLabel={t.voice}
               groups={groups.map(({ source, voices: vs }) => ({ label: source.title, items: vs }))}
               value={voice?.key ?? null}
               onChange={(key) => prefs.setVoiceKey(key)}
@@ -627,21 +636,21 @@ export function ConvertVocalsPage() {
                         : v.model.name}
                     </span>
                   </span>
-                  <span className="text-muted-foreground shrink-0 text-sm">Switch</span>
+                  <span className="text-muted-foreground shrink-0 text-sm">{t.switch}</span>
                 </span>
               )}
-              placeholder={<span className="text-muted-foreground text-sm">Pick a voice</span>}
-              searchPlaceholder="Search voices"
+              placeholder={<span className="text-muted-foreground text-sm">{t.pickVoice}</span>}
+              searchPlaceholder={t.searchVoices}
               className="p-3"
             />
           )}
 
           {voice && advanced && (
             <div className="border-border space-y-5 border-t pt-4">
-              <p className="label-caps text-muted-foreground">Settings</p>
+              <p className="label-caps text-muted-foreground">{t.settings}</p>
               {voice.source === "trained" && (
                 <div className="flex items-center justify-between gap-4">
-                  <Label htmlFor="cv-auto-octave">Match the voice&apos;s octave</Label>
+                  <Label htmlFor="cv-auto-octave">{t.matchOctave}</Label>
                   <Switch id="cv-auto-octave" checked={prefs.autoOctave} onCheckedChange={prefs.setAutoOctave} />
                 </div>
               )}
@@ -654,7 +663,7 @@ export function ConvertVocalsPage() {
 
           <Button className="w-full" size="lg" disabled={!sound || !voice || tooLong || convert.isPending} onClick={submit}>
             <MicVocalIcon />
-            {convert.isPending ? "Starting…" : !sound ? "Add a vocal" : !voice ? "Pick a voice" : `Sing it as ${voice.label}`}
+            {convert.isPending ? text.starting : !sound ? t.addVocal : !voice ? t.pickVoice : fmt(t.singAs, { name: voice.label })}
           </Button>
 
           {prefs.outputs.length > 0 && (

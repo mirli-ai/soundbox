@@ -55,6 +55,8 @@ import { LicenseChip } from "@/components/license-badge";
 import { LoadingVerb } from "@/components/loading-verb";
 import { StemChoice } from "@/components/stem-picker";
 import { COMMON_STEM_NAMES } from "@/lib/api";
+import { BlockerNote } from "@/components/blocker-note";
+import type { ComposerBlocker } from "@/lib/composer-blocker";
 import type { Model, Project } from "@/lib/api";
 import { formatDuration } from "@/lib/format";
 import { MAX_EXTEND_TOTAL_S, preferredModel } from "@/lib/session-store";
@@ -151,6 +153,9 @@ export interface MusicRequestFormProps {
   lyricsError: string | null;
   running: boolean;
   canSubmit: boolean;
+  /** Why it can't be made, where that isn't said elsewhere. An empty prompt
+   *  isn't: the box says so. */
+  blocker?: ComposerBlocker | null;
   submit: () => void;
   cancelCurrent: () => void;
   estimateS: number | null;
@@ -185,6 +190,7 @@ export function MusicRequestForm({
   lyricsError,
   running,
   canSubmit,
+  blocker,
   submit,
   cancelCurrent,
   estimateS,
@@ -787,6 +793,10 @@ export function MusicRequestForm({
           )}
         </CollapsibleContent>
       </Collapsible>
+
+      {blocker && !blocker.focusPrompt && !running && !(needsBrowserLoad(model) && model.status !== "error") && (
+        <BlockerNote blocker={blocker} />
+      )}
 
       {/* ---------------------------------------------------------- create */}
       {/* Sticky to the bottom of the studio's scrolling form column, so Create
