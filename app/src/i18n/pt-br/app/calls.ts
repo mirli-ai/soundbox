@@ -15,8 +15,8 @@ const calls: TranslationOf<typeof callsText> = {
     unreachable: "Não foi possível acessar o servidor do Mirli: {error}",
     voiceTag: "voz",
     characterTag: "personagem",
-    talkToMirli: "Falar com a Mirli",
-    talkToMirliHint: "Uma ligação de voz com a própria Mirli, com legendas ao vivo.",
+    talkToMirli: "Falar com o Mirli",
+    talkToMirliHint: "Uma ligação de voz com o próprio Mirli, com legendas ao vivo.",
     newCharacterHint:
       "Escreva quem é o personagem e escolha uma voz. O retrato é opcional: envie um ou peça ao Mirli para desenhar.",
     characters: "Personagens",
@@ -139,7 +139,7 @@ const calls: TranslationOf<typeof callsText> = {
     justTalk: "É só falar.",
     aboutSomeone:
       "Uma ligação de voz com {name}: legendas ao vivo, e você pode interromper quando quiser.",
-    aboutMirli: "Uma ligação de voz com a Mirli: legendas ao vivo, e você pode interromper quando quiser.",
+    aboutMirli: "Uma ligação de voz com o Mirli: legendas ao vivo, e você pode interromper quando quiser.",
     connecting: "Conectando…",
     start: "Iniciar ligação de voz",
     mute: "Silenciar",

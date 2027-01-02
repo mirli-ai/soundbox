@@ -9,7 +9,7 @@ const consoleDesk: TranslationOf<typeof consoleText> = {
   lamps: {
     power: "Power",
     ready: "Bereit",
-    busy: "Aktiv",
+    busy: "Belegt",
     error: "Fehl.",
   },
 
@@ -21,7 +21,7 @@ const consoleDesk: TranslationOf<typeof consoleText> = {
     generating: "RENDERT",
     encoding: "KODIERT",
     done: "FERTIG",
-    busy: "AKTIV",
+    busy: "BELEGT",
     error: "FEHLER",
     ready: "BEREIT",
     starting: "STARTET",

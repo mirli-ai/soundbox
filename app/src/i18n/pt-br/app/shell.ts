@@ -286,7 +286,7 @@ const shell: TranslationOf<typeof shellText> = {
       title: "Studio",
       where: "Editor de roteiro e Editor de música",
       play: "Tocar ou pausar a linha do tempo",
-      palette: "A paleta do próprio estúdio: painéis e ações",
+      palette: "A paleta do próprio Studio: painéis e ações",
       chat: "Painel de chat",
       script: "Painel de roteiro (Editor de roteiro)",
       prompt: "Painel de prompt",

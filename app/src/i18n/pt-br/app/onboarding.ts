@@ -93,7 +93,7 @@ const onboarding: TranslationOf<typeof onboardingText> = {
       "Duas coisas que o Mirli faz e que precisam de mais um download cada. As duas são opcionais e rodam localmente, como todo o resto.",
     assistant: "Assistente de prompt",
     assistantHint:
-      "Transforma “som assustador” no tipo de prompt ao qual estes modelos realmente respondem, escreve letras e responde no chat do estúdio.",
+      "Transforma “som assustador” no tipo de prompt ao qual estes modelos realmente respondem, escreve letras e responde no chat do Studio.",
     artwork: "Imagens",
     artworkHint:
       "Capas para as faixas que você cria e avatares para as vozes que salva, desenhados por um pequeno modelo de imagem local.",

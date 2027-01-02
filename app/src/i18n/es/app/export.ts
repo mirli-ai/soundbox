@@ -106,7 +106,7 @@ const exporting: TranslationOf<typeof exportText> = {
       drums: "batería",
       bass: "bajo",
       rest: "resto",
-      remaining: "resto",
+      remaining: "otros",
       guitar: "guitarra",
       piano: "piano",
       center: "centro",

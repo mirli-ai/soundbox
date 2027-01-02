@@ -25,7 +25,7 @@ const assistant: TranslationOf<typeof assistantText> = {
       voiceChapter: "Narrar este capítulo",
     },
     conversation: "Conversa com o assistente",
-    message: "Mensagem para o assistente do estúdio",
+    message: "Mensagem para o assistente do Studio",
     placeholder: "Do que você precisa? Um som, uma faixa ou uma dúvida sobre seus modelos.",
     bookPlaceholder: "Pergunte ou diga o que mudar…",
     studioPlaceholder: "Diga o que mudar: dar nome às faixas, silenciar a 1 e a 3, pôr reverb no vocal…",
@@ -64,9 +64,9 @@ const assistant: TranslationOf<typeof assistantText> = {
   },
 
   edits: {
-    receipt: "Aplicado no estúdio. Ctrl+Z desfaz por lá",
+    receipt: "Aplicado no Studio. Ctrl+Z desfaz por lá",
     apply: { one: "Aplicar {count} edição", many: "Aplicar {count} de edições", other: "Aplicar {count} edições" },
-    closed: "O estúdio está fechado. Abra-o de novo para aplicar.",
+    closed: "O Studio está fechado. Abra-o de novo para aplicar.",
     openPanel: "Abrir o painel “{panel}”",
     clickToOpen: "Clique para abrir o painel “{panel}”.",
     panels: {

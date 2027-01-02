@@ -26,7 +26,7 @@ const sound: TranslationOf<typeof soundText> = {
     splitDone: { one: "Separado em {count} stem", many: "Separado em {count} de stems", other: "Separado em {count} stems" },
     stemsReady: "Stems prontos",
     splitFailed: "A separação de stems falhou",
-    studioFailed: "Não foi possível abrir isto no estúdio",
+    studioFailed: "Não foi possível abrir isto no Studio",
     agent: "agente",
   },
 
@@ -87,7 +87,7 @@ const sound: TranslationOf<typeof soundText> = {
       other: "Mostrando as {shown} mais recentes. {count} mais antigas estão na Biblioteca.",
     },
     splitAbout:
-      "Cada stem que você mantiver vira um som próprio abaixo de “{name}”. Abra-os no estúdio agora ou depois, por esta página.",
+      "Cada stem que você mantiver vira um som próprio abaixo de “{name}”. Abra-os no Studio agora ou depois, por esta página.",
     split: "Separar",
     splitAndOpen: "Separar e abrir no Studio",
   },

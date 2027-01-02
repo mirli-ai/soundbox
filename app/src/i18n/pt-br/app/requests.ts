@@ -48,7 +48,7 @@ const requests: TranslationOf<typeof requestsText> = {
   updateLineFailed: "Não foi possível atualizar a fala",
   deleteLineFailed: "Não foi possível excluir a fala",
   splitClipFailed: "Não foi possível dividir o clipe",
-  openThisInTheStudioFailed: "Não foi possível abrir isto no estúdio",
+  openThisInTheStudioFailed: "Não foi possível abrir isto no Studio",
   updateTrackFailed: "Não foi possível atualizar a faixa",
   removeTrackFailed: "Não foi possível remover a faixa",
   putTrackBackFailed: "Não foi possível trazer a faixa de volta",

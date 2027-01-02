@@ -67,7 +67,7 @@ const assistant: TranslationOf<typeof assistantText> = {
   edits: {
     receipt: "Aplicado en Studio. Ctrl+Z allí lo deshace",
     apply: { one: "Aplicar {count} edición", many: "Aplicar {count} de ediciones", other: "Aplicar {count} ediciones" },
-    closed: "El estudio está cerrado; vuelve a abrirlo para aplicar.",
+    closed: "Studio está cerrado; vuelve a abrirlo para aplicar.",
     openPanel: "Abrir el panel {panel}",
     clickToOpen: "Haz clic para abrir el panel {panel}.",
     panels: {

@@ -284,7 +284,7 @@ const audiobookEditor: TranslationOf<typeof audiobookEditorText> = {
     importedSound: "Som importado",
     imported: "Importado: {name}",
     importFailed: "Não foi possível importar esse arquivo",
-    openInStudio: "Abra o capítulo no estúdio para usar os painéis de biblioteca e de prompt.",
+    openInStudio: "Abra o capítulo no Studio para usar os painéis de biblioteca e de prompt.",
     laneStays: "A faixa da narração não pode ser removida.",
   },
 

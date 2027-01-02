@@ -149,9 +149,9 @@ const settings: TranslationOf<typeof settingsText> = {
       description: "Segue o do sistema até você escolher um.",
     },
     "sidebar-keep": {
-      label: "Manter a barra lateral aberta no estúdio",
+      label: "Manter a barra lateral aberta no Studio",
       description:
-        "Desativado: nas páginas do estúdio, de Música e do Voice Lab, a navegação se recolhe a uma faixa de ícones para dar largura à linha do tempo.",
+        "Desativado: nas páginas do Studio, de Música e do Voice Lab, a navegação se recolhe a uma faixa de ícones para dar largura à linha do tempo.",
     },
     background: {
       label: "Fundo",

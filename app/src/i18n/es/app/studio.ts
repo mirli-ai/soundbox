@@ -88,7 +88,7 @@ const studio: TranslationOf<typeof studioText> = {
     logs: "registros",
     reading: "Leyendo el historial…",
     empty:
-      "Aún no hay nada. Pide algo al asistente o genera desde el panel Prompt: todo lo que ocurre en este estudio queda registrado aquí, en orden, y se conserva al recargar.",
+      "Aún no hay nada. Pide algo al asistente o genera desde el panel Prompt: todo lo que ocurre en Studio queda registrado aquí, en orden, y se conserva al recargar.",
   },
 
   actions: {

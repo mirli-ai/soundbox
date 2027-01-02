@@ -68,8 +68,8 @@ const tours: TranslationOf<typeof toursText> = {
 
   studioVideo: {
     title: "Sonorize um vídeo",
-    summary: "Ponha som em um vídeo no estúdio e exporte.",
-    needs: "Crie uma história no estúdio para fazer este tour.",
+    summary: "Ponha som em um vídeo no Studio e exporte.",
+    needs: "Crie uma história no Studio para fazer este tour.",
     steps: {
       add: {
         title: "Solte um vídeo aqui",

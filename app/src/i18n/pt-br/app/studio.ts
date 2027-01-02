@@ -88,11 +88,11 @@ const studio: TranslationOf<typeof studioText> = {
     logs: "logs",
     reading: "Lendo o histórico…",
     empty:
-      "Nada ainda. Peça algo ao assistente ou gere pelo painel de prompt: tudo o que acontece neste estúdio fica registrado aqui, em ordem, e continua depois de recarregar a página.",
+      "Nada ainda. Peça algo ao assistente ou gere pelo painel de prompt: tudo o que acontece no Studio fica registrado aqui, em ordem, e continua depois de recarregar a página.",
   },
 
   actions: {
-    commandFailed: "O assistente do estúdio retornou HTTP {status}.",
+    commandFailed: "O assistente do Studio retornou HTTP {status}.",
     clip: "“{label}” da faixa {track}",
     clipUnnamed: "clipe da faixa {track}",
     track: "faixa {track}",
@@ -104,7 +104,7 @@ const studio: TranslationOf<typeof studioText> = {
     changes: {
       mute: "silenciar",
       unmute: "reativar o som",
-      solo: "solar",
+      solo: "ativar o solo",
       unsolo: "tirar o solo",
       gain: "definir ganho em {gain} dB",
       fadeIn: "fade in de {time}",
