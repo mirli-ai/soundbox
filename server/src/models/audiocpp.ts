@@ -35,7 +35,7 @@ import {
   type StreamTaskEvent,
   type TaskResult,
 } from "./audiocppRuntime.js";
-import { defaultDataDir, getConfig } from "../config.js";
+import { defaultDataDir, getConfig, type DeviceChoice } from "../config.js";
 import {
   assertDiskSpace,
   DownloadError,
@@ -798,16 +798,32 @@ async function isFile(path: string): Promise<boolean> {
   }
 }
 
+let computeDevice: DeviceChoice = "auto";
+
+/** Apply the Compute device setting. A model already loaded moves with its next request. */
+export function setComputeDevice(choice: DeviceChoice): void {
+  computeDevice = choice;
+}
+
 /**
- * Which ggml backend to ask for. An explicit override wins; otherwise
- * best-effort detection (see audiocppBinary.detectBackend, which documents the
- * deviation from the Python's torch-based probe). Never fails: a wrong guess
- * costs speed, an exception costs the generation.
+ * Which ggml backend to ask for. `MIRLI_AUDIOCPP_BACKEND` wins, then the
+ * Compute device setting; otherwise best-effort detection (see
+ * audiocppBinary.detectBackend, which documents the deviation from the
+ * Python's torch-based probe). Never fails: a wrong guess costs speed, an
+ * exception costs the generation. A GPU this machine doesn't have falls back
+ * to what it does.
  */
 export function backend(): string {
-  const override = (envVar(BACKEND_ENV) ?? "").trim();
-  if (override) return override;
-  return detectBackend();
+  return computeDevice === "cpu" && !envBackend() ? "cpu" : gpuBackend();
+}
+
+/** The best backend this machine has, whatever Compute device says. For calls, which need a GPU. */
+export function gpuBackend(): string {
+  return envBackend() || detectBackend();
+}
+
+function envBackend(): string {
+  return (envVar(BACKEND_ENV) ?? "").trim();
 }
 
 /* -------------------------------------------------------------- progress */

@@ -26,6 +26,7 @@ const FIX = {
   models: { label: "Open Models", to: "/models" },
   settings: { label: "Open Settings", to: "/settings" },
   smallerModel: { label: "Pick a smaller model", to: "/models" },
+  processor: { label: "Use the processor", to: "/settings?s=device" },
   downloadModel: { label: "Download it in Models", to: "/models" },
   installRuntime: { label: "Install the runtime in Models", to: "/models" },
   updateRuntime: { label: "Update the runtime in Models", to: "/models" },
@@ -83,7 +84,7 @@ const RULES: Rule[] = [
       "This is video memory, not system RAM. A shorter duration, fewer steps or " +
       "variations, or a smaller model fits; closing other programs that use the GPU " +
       "frees some. Everything already in the library is kept.",
-    fixes: [FIX.smallerModel],
+    fixes: [FIX.smallerModel, FIX.processor],
     terminal: false,
   },
   {

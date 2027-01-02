@@ -26,6 +26,8 @@ The model needed more video memory than your graphics card had free. This is not
 3. Click **Retry** on the card.
 4. If it fails again, click **Pick a smaller model** and install one that fits. On the **Models** page,
    **Fits my GPU** shows only those.
+5. To keep the model, click **Use the processor** and set **Compute device** to **CPU**. It is slower, and uses your
+   computer's memory instead.
 
 ## A generation fails
 

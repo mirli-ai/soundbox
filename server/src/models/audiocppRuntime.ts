@@ -116,6 +116,7 @@ interface RunningServer {
   baseUrl: string;
   binaryPath: string;
   modelsRoot: string;
+  backend: string | null;
   stderrTail: string[];
   /** Model ids loaded into *this* process. A replacement process starts with
    *  none, however many were resident in the one it replaced. */
@@ -217,6 +218,8 @@ export class AudioCppRuntime {
   /** Cached negative result, so a machine without management doesn't pay a
    *  spawn-and-time-out on every status refresh. Cleared by `reconfigure()`. */
   private unavailable: UnavailableReason | null = null;
+  /** Renders the running process is working on. */
+  private rendering = 0;
   /** Set by `binaryChanged()`: the running process is an older binary. */
   private stale = false;
 
@@ -280,16 +283,18 @@ export class AudioCppRuntime {
     modelsRoot: string,
     backend: string | null,
   ): Promise<RunningServer | null> {
+    // Model status asks for a server too, and must not end a render under way.
+    if (this.running && this.rendering > 0) return this.running;
     if (this.stale) {
       this.stale = false;
       if (this.running) await this.stop();
     }
-    if (this.running && this.running.modelsRoot === modelsRoot) {
+    if (this.running && this.running.modelsRoot === modelsRoot && this.running.backend === backend) {
       this.lastUsed = Date.now();
       return this.running;
     }
-    // Pointed somewhere else since it started — the models root is set once,
-    // at startup, so a new root means a new process.
+    // Pointed somewhere else since it started: the models root and the backend
+    // are set once, at startup, so a new one means a new process.
     if (this.running) await this.stop();
 
     if (this.starting) {
@@ -386,7 +391,7 @@ export class AudioCppRuntime {
       throw exc;
     }
 
-    return { proc, baseUrl, binaryPath, modelsRoot, stderrTail, resident: new Set() };
+    return { proc, baseUrl, binaryPath, modelsRoot, backend, stderrTail, resident: new Set() };
   }
 
   private async waitForHealth(
@@ -646,6 +651,10 @@ export class AudioCppRuntime {
   }
 
   async unloadModel(id: string, modelsRoot: string, backend: string | null): Promise<void> {
+    if (this.running && this.running.backend !== backend && this.rendering === 0) {
+      await this.stop(); // It goes with its process, which the next request replaces.
+      return;
+    }
     this.running?.resident.delete(id);
     await this
       .request(modelsRoot, backend, "/v1/models/unload", { method: "POST", body: { id } })
@@ -702,6 +711,7 @@ export class AudioCppRuntime {
         }, CANCEL_POLL_MS)
       : null;
 
+    this.rendering++;
     try {
       // Mirli calls these request_options (matching --request-option).
       // audio.cpp's generic task JSON parser reads them from `options`.
@@ -728,6 +738,7 @@ export class AudioCppRuntime {
       if (cancelled) throw new CancelledJob();
       throw exc;
     } finally {
+      this.rendering--;
       if (watch) clearInterval(watch);
     }
   }
@@ -791,6 +802,7 @@ export class AudioCppRuntime {
     const isSse = (resp.headers.get("content-type") ?? "").includes("text/event-stream");
     return (async function* (runtime: AudioCppRuntime) {
       let finished = false;
+      runtime.rendering++;
       try {
         const messages = isSse
           ? sseMessages(stream as unknown as AsyncIterable<Uint8Array>)
@@ -820,6 +832,7 @@ export class AudioCppRuntime {
         if (signal.aborted) throw new CancelledJob();
         throw exc;
       } finally {
+        runtime.rendering--;
         signal.removeEventListener("abort", onAbort);
         if (!finished) {
           abort.abort();
@@ -881,6 +894,7 @@ export class AudioCppRuntime {
     const stream = resp.body as unknown as AsyncIterable<Uint8Array>;
     return (async function* (runtime: AudioCppRuntime) {
       let finished = false;
+      runtime.rendering++;
       try {
         for await (const msg of sseMessages(stream)) {
           runtime.lastUsed = Date.now();
@@ -902,6 +916,7 @@ export class AudioCppRuntime {
         if (signal.aborted) throw new CancelledJob();
         throw exc;
       } finally {
+        runtime.rendering--;
         signal.removeEventListener("abort", onAbort);
         if (!finished) {
           abort.abort();
