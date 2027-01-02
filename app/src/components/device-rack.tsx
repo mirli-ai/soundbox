@@ -546,7 +546,7 @@ export function DeviceCards({
             aria-label={fmt(t.addTo, { track: trackName(tracks, lane) })}
           >
             <PlusIcon />
-            <span className="text-xs">{t.add}</span>
+            <span className="text-xs whitespace-normal">{t.add}</span>
           </Button>
         </PopoverTrigger>
         <PopoverContent align="start" className="w-72 p-1">

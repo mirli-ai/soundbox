@@ -238,7 +238,7 @@ const create: TranslationOf<typeof createText> = {
     songNamePlaceholder: "歌曲名称（可选）",
     length: "时长",
     extendTo: "延长到",
-    fitRegion: "适配标记区域",
+    fitRegion: "匹配标记区域时长",
     fitLongest: "最长：{length}",
     fitShortest: "最短：{seconds} 秒",
 

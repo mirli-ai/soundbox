@@ -3,6 +3,25 @@ import { area } from "../../messages";
 
 /** The studio: the Script Builder and the Music Builder, and the list of pieces made in them. */
 export const studioText = area("studio", {
+  /** The studio's panels, as named on their headers, tabs and in the Panels menu. */
+  panels: {
+    chat: "Chat",
+    script: "Script",
+    /** The form where you describe a sound to generate. */
+    insert: "Prompt",
+    video: "Video",
+    library: "Library",
+    history: "History",
+    /** The sound behind the selected clip. */
+    sample: "Sample",
+    /** Audio effects on a track. */
+    devices: "Devices",
+    midi: "MIDI",
+    roll: "Piano roll",
+    logs: "Logs",
+    timeline: "Timeline",
+  },
+
   /** The list of pieces. */
   index: {
     title: "Studio",
@@ -32,6 +51,168 @@ export const studioText = area("studio", {
     tracks: { one: "{count} track", other: "{count} tracks" } as Plural,
     /** {when} is a time such as "3 hours ago". */
     edited: "Edited {when}",
+  },
+
+  /** The bar at the top of the studio, and its menus. */
+  header: {
+    storyTitle: "Story title",
+    /** Button, a verb. */
+    export: "Export",
+    useColumns: "Use the column layout",
+    useCanvas: "Use the canvas layout",
+    /** Tooltips of the same button: the layout it switches to. */
+    columnsTip: "Columns",
+    canvasTip: "Canvas: place panels anywhere",
+    /** Button that opens the menu of panels. */
+    panels: "Panels",
+    ownWindow: "In its own window",
+    /** Heading over the two layouts. */
+    layout: "Layout",
+    columns: "Columns",
+    /** A free surface to place panels on. */
+    canvas: "Canvas",
+    tidyCanvas: "Tidy the canvas",
+    windowsBack: "Put every window back",
+    storyOptions: "Story options",
+    deleteKeepAudio: "Delete story, keep audio",
+    deleteWithAudio: "Delete story and its audio",
+  },
+
+  /** Shown while an AI agent edits the story. {doing} comes from the server in
+   *  English, e.g. "writing lines". {count} is how many things it is doing, 2 or more. */
+  agent: {
+    working: "An agent is working on this story. Editing is paused until it finishes.",
+    workingMany: "An agent is working on this story ({count} in flight). Editing is paused until it finishes.",
+    doing: "An agent is {doing}. Editing is paused until it finishes.",
+    doingMany: "An agent is {doing} ({count} in flight). Editing is paused until it finishes.",
+  },
+
+  page: {
+    gone: "That story no longer exists.",
+    popupBlocked: "The browser blocked the new window. Allow pop-ups for Mirli and try again.",
+    jobLost: "Lost track of the job",
+    /** Button under the prompt: makes the sound and puts it on the timeline. */
+    generateInsert: "Generate & insert",
+    /** The Script and Timeline headers: lines in the story, and how many have been read aloud. */
+    lines: { one: "{count} line", other: "{count} lines" } as Plural,
+    linesVoiced: {
+      one: "{count} line, {voiced} voiced",
+      other: "{count} lines, {voiced} voiced",
+    } as Plural,
+    /** The History header: how many entries it holds. */
+    recorded: "{count} recorded",
+    nothingRecorded: "Nothing yet",
+    /** The Logs header: the log of one job, or of the whole server. */
+    oneJob: "one job · {id}",
+    serverLog: "the server’s own",
+    /** {edits} is the number of edits the assistant made. */
+    applied: { one: "Applied {count} edits", other: "Applied {count} edits" } as Plural,
+    /** Pasting a script stopped part of the way. */
+    addedSome: "Added {added} of {total} lines. The rest were not added; paste them again to continue.",
+    generationFailed: "Generation failed.",
+    /** Screen reader name of the tabs over the left column. */
+    chatAndPrompt: "Chat and prompt",
+    resizeLeft: "Resize the left panels",
+    resizeRight: "Resize the panels",
+    allInWindows: "Every open panel is in a window of its own. Close a window to bring its panel back here.",
+    /** {shortcut} is a key combination, e.g. Ctrl+L. */
+    allClosed: "Every panel is closed. {shortcut} brings the timeline back.",
+    openTimeline: "Open the timeline",
+  },
+
+  /** Takes played on the MIDI keyboard or drawn in the piano roll. "Dry" is the
+   *  plain synth sound; the cover is the same take played by an AI instrument. */
+  take: {
+    placed: "Placed on a new track — right-click it to edit its notes.",
+    notSaved: "That take could not be saved",
+    gone: "That take is no longer on the timeline — press again to place it as new.",
+    /** "Re-render instrument" is a button. */
+    dryOnly:
+      "Dry take re-rendered. Its cover still plays the old notes — Re-render instrument to update it.",
+    dry: "Dry take re-rendered.",
+    instrument: "Instrument re-rendered from the edited notes.",
+    /** Stands in for the name of a take that has none. */
+    thisTake: "this take",
+    editing: {
+      one: "Editing {count} note in the piano roll",
+      other: "Editing {count} notes in the piano roll",
+    } as Plural,
+    putAway: "The take you had not placed was put away.",
+    bringBack: "Bring it back",
+  },
+
+  /** What an edit was, lower case: shown after "Undo" on the undo button. */
+  edits: {
+    placeTake: "place take",
+    rerenderTake: "re-render take",
+    rerenderInstrument: "re-render instrument",
+    /** Lines added to the script. */
+    add: "add",
+    addMany: { one: "add {count} clip", other: "add {count} clips" } as Plural,
+    addClip: "add clip",
+    editClip: "edit clip",
+    repaint: "repaint",
+    splitStems: "split into stems",
+    import: "import",
+    mute: "mute",
+    unmute: "unmute",
+    insertSound: "insert sound",
+    paste: "paste",
+    trim: "trim",
+    record: "record",
+    fadeIn: "fade in",
+    fadeOut: "fade out",
+  },
+
+  /** Reading a line aloud. */
+  read: {
+    noModel: "No text-to-speech model is installed.",
+    otherModel: "{voice} was made on {model}, which is not installed — reading on {other} instead.",
+    failed: "The read failed",
+  },
+
+  /** Repainting: rendering part of a clip again. {span} is a time range, e.g. 0:04–0:09. */
+  repaint: {
+    running: "Repainting {span}",
+    /** Waiting for its turn to render. */
+    queued: "Queued",
+    /** {place} is an ordinal, e.g. 2nd. */
+    queuedAt: "Queued — {place} in line",
+    nothing: "The repaint produced nothing",
+    done: "Repainted {span}",
+    failed: "Repaint failed",
+    about:
+      "{span} of “{name}” is rendered again. The rest of it, and where the clip sits, are untouched.",
+    /** Stands in for {name} when the clip has none. */
+    thisClip: "this clip",
+  },
+
+  /** Splitting a clip into its stems: vocals, drums, bass and so on. */
+  stems: {
+    nothing: "The split produced nothing",
+    done: { one: "Split into {count} track", other: "Split into {count} tracks" } as Plural,
+    failed: "Stem separation failed",
+    confirm: "Split into tracks",
+    about: "“{name}” is replaced by one lane per stem you keep, all starting where it starts.",
+    /** Stands in for {name} when the clip has none. */
+    thisClip: "This clip",
+  },
+
+  /** Audio files dropped on the timeline. */
+  import: {
+    done: "Imported {name}",
+    failed: "That file could not be imported",
+  },
+
+  /** The Sample panel's header: what plays, and its buttons. */
+  nowPlaying: {
+    wholeStory: "The whole story",
+    playAll: "Play the whole arrangement",
+    download: "Download {name}",
+    open: "Open {name}",
+    stop: "Stop",
+    playLine: "Play this line",
+    playStory: "Play the story",
   },
 
   /** The script editor. */
@@ -115,6 +296,16 @@ export const studioText = area("studio", {
     reading: "Reading the history…",
     empty:
       "Nothing yet. Ask the assistant for something, or generate from the Prompt panel — everything that happens in this studio is recorded here, in order, and stays after a reload.",
+  },
+
+  /** Panels placed freely, and panels in windows of their own. {panel} is a panel's name. */
+  frame: {
+    /** Read by screen readers as what the header is. */
+    movable: "movable panel header",
+    keys: "{panel}. Arrow keys move it, Shift and arrow keys resize it.",
+    release: "Release to open in a new window",
+    putBack: "Put {panel} back in the studio",
+    putBackTip: "Put back in the studio",
   },
 
   /**
