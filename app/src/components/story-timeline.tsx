@@ -1893,7 +1893,10 @@ export function StoryTimeline({
     const left = event.currentTarget.getBoundingClientRect().left;
     capturePointer(event.currentTarget, event.pointerId);
     if (event.shiftKey) {
-      const at = Math.max(0, (event.clientX - left) / pxPerSecond);
+      const pressed = Math.max(0, (event.clientX - left) / pxPerSecond);
+      // From a marker, where there are markers.
+      const at =
+        markerRow && !event.altKey ? snapTime(pressed, snapTargets(""), pxPerSecond, gridS) : pressed;
       loopDragRef.current = { pointerId: event.pointerId, left, anchor: at };
       setLoop({ start: at, end: at });
       setLooping(true);
