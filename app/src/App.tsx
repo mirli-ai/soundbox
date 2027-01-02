@@ -3,7 +3,7 @@ import { NavRail } from "@/components/nav-rail";
 import { YouSheet } from "@/components/you-sheet";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider } from "next-themes";
-import { Suspense, lazy, useEffect, useState, type CSSProperties } from "react";
+import { Suspense, lazy, useEffect, type CSSProperties } from "react";
 import {
   Navigate,
   Route,
@@ -32,10 +32,8 @@ import { Button } from "@/components/ui/button";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { PLAYER_DOCK_HEIGHT_PX } from "@/components/player-dock";
 import { usePlayerStore } from "@/lib/player-store";
-import { useNewInstall } from "@/hooks/use-new-install";
+import { useSidebarOpen } from "@/hooks/use-sidebar-open";
 import { useCapabilities } from "@/lib/queries";
-import { firstSidebarOpen, savedSidebarOpen, saveSidebarOpen } from "@/lib/sidebar-start";
-import { useUiPrefs, wantsRail } from "@/lib/ui-prefs";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
 import { DashboardPage } from "@/routes/dashboard";
@@ -116,25 +114,6 @@ function isFullBleed(pathname: string): boolean {
     pathname.startsWith("/calls/voice") ||
     pathname === "/voice/convert"
   );
-}
-
-/** The sidebar's open state: what was last chosen, or for a browser with
- *  nothing saved, labels for a new install and as it was for everyone else. */
-function useSidebarOpen(pathname: string) {
-  const newInstall = useNewInstall();
-  const [open, onOpenChange] = useState(() => savedSidebarOpen() ?? firstSidebarOpen(false, document.cookie));
-  useEffect(() => {
-    if (newInstall === undefined || savedSidebarOpen() !== null) return;
-    const first = firstSidebarOpen(newInstall, document.cookie);
-    saveSidebarOpen(first);
-    onOpenChange(first);
-  }, [newInstall]);
-  const keepExpanded = useUiPrefs((s) => s.sidebarKeepExpanded);
-  // Where the sidebar folds itself, unfolding it is for that visit only.
-  const onUserToggle = (next: boolean) => {
-    if (keepExpanded || !wantsRail(pathname)) saveSidebarOpen(next);
-  };
-  return { open, onOpenChange, onUserToggle };
 }
 
 /** The app shell: sidebar, header, and the routes that live inside them. */

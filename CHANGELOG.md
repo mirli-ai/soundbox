@@ -81,6 +81,7 @@ to follow [Semantic Versioning](https://semver.org/).
 - A new install no longer shows What's new over the setup window, and its sidebar starts open with labels. Folding or unfolding the sidebar is remembered.
 - On a phone, the sound form shows every setting above Generate. Duration was cut off and the rest were out of sight.
 - Small grey text, log errors and warning labels are easier to read in both themes, and models you haven't installed are no longer faded in the model picker.
+- An open sidebar stays open after the update that starts remembering it, and the last smooth scrolls in the chat, the API reference and the website follow reduced motion.
 
 ## [0.11.1] - 2026-12-28
 
