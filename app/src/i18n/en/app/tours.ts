@@ -62,7 +62,7 @@ export const toursText = area("tours", {
       },
       quiet: {
         title: "Warnings stay quiet",
-        body: "A hot level is often the sound doing what it was asked, so it gets no label. Clicks get one, with Repair beside it.",
+        body: "A hot level is often the sound doing what it was asked, so it gets no label. More than a few clicks do, with Repair beside it.",
       },
       speech: {
         title: "Speech against its script",
@@ -74,7 +74,7 @@ export const toursText = area("tours", {
   studioVideo: {
     title: "Score a video",
     summary: "Put sound to a video in the studio and export it.",
-    needs: "Create a story in the studio to take this tour.",
+    needs: "Open a story in the studio, with its timeline in view, to take this tour.",
     steps: {
       add: {
         title: "Drop a video here",
@@ -82,7 +82,7 @@ export const toursText = area("tours", {
       },
       marker: {
         title: "Mark a moment",
-        body: "Shift+M marks the playhead, and clips snap to it. Find cuts, in the Video panel, marks every new shot.",
+        body: "Shift+M marks the playhead, and clips snap to it. Find cuts, in the Video panel, finds the cuts to mark for you.",
       },
       export: {
         title: "Export it",

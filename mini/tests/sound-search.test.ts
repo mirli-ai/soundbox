@@ -37,7 +37,7 @@ it("does not match the category a sound is filed under", () => {
     "oneshot/doors": [["Gun shot behind a door", "", "gun-shot-v1", 1]],
   };
   expect(searchLibrary(index, queryWords("shot")).map((h) => h.id)).toEqual(["gun-shot-v1"]);
-  expect(searchLibrary(index, queryWords("guns")).map((h) => h.id)).toEqual(["pistol-v1"]);
+  expect(searchLibrary(index, queryWords("guns")).map((h) => h.id)).toEqual(["pistol-v1", "gun-shot-v1"]);
 });
 
 it("keeps a whole section when its name is typed from the start", () => {
@@ -111,4 +111,18 @@ it("puts what a sound is before words that happen to be in it", () => {
   expect(first("oat", 3).some((h) => h.sub === "boats")).toBe(false);
   // A word in the variant counts for less: this one is about rain, not wind.
   expect(first("heavy rain")[0].sub).toBe("rain");
+});
+
+it("finds a word by its plural, and the other way round", () => {
+  const finds = (query: string, word: RegExp) => {
+    const hits = searchLibrary(INDEX, queryWords(query));
+    expect(hits.length, query).toBeGreaterThan(0);
+    expect(hits[0].title, query).toMatch(word);
+  };
+  finds("boxes", /\bbox\b/i);
+  finds("knives", /\bknife\b/i);
+  finds("leaf", /\bleaves\b/i);
+  expect(matchesWords("Cartoon boing", ["cars"])).toBe(false);
+  expect(matchesWords("Glas", ["glass"])).toBe(false);
+  expect(matchesWords("Fly past", ["flies"])).toBe(true);
 });

@@ -8,7 +8,7 @@
  * the `import()` in `loadLibrarySearch`.
  */
 
-import { matchesWords, queryWords, startsWords } from "../../lib/match-words.ts";
+import { matchesWords, queryWords, sameWord, startsWords } from "../../lib/match-words.ts";
 import type { LibrarySound } from "./library.ts";
 
 /** Title, the prompt's and tags' words that the title does not have, the first
@@ -70,11 +70,6 @@ function hit(list: string, [title, , id, durationS]: LibrarySearchRow): LibraryH
 /** How many words of a title say what the sound is: "Wooden door slam". */
 const LEAD = 3;
 const LOOSEST = 6;
-
-/** One word or its plural: "door" and "doors". */
-function sameWord(a: string, b: string): boolean {
-  return a === b || a === `${b}s` || b === `${a}s` || a === `${b}es` || b === `${a}es`;
-}
 
 /**
  * How near one word of a search is to what a sound is, 0 the nearest. What

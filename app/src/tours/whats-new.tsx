@@ -6,7 +6,7 @@
  * - `WhatsNew` is the sidebar footer's entry: every tour, with a dot on the
  *   ones not taken yet.
  * - `TourOffer` points a new tour out once, as a toast, the first time you
- *   land on a page it covers (unless the dialog already did).
+ *   land on a page that has what it shows (unless the dialog already did).
  *
  * Starting a tour from a page it cannot run on opens the page it needs and
  * starts it there by itself (`TourRunner`), so there is never a second click.
@@ -26,7 +26,7 @@ import { useNewInstall } from "@/hooks/use-new-install";
 import { useUpdateStatus } from "@/lib/queries";
 
 import { TOURS, tourById, type Tour } from "./index";
-import { runTour } from "./run";
+import { canRun, runTour } from "./run";
 import { useTourStore } from "./store";
 import { count, getText, useText } from "@/i18n/app";
 import { fmt } from "@/i18n/format";
@@ -222,10 +222,17 @@ export function TourOffer() {
   useEffect(() => {
     if (pending) return;
     const { seen, offered, markOffered } = useTourStore.getState();
-    const tour = TOURS.find((t) => t.at(pathname) && !seen.includes(t.id) && !offered.includes(t.id));
-    if (!tour) return;
-    // After the page has drawn, so the toast does not race the first paint.
-    const timer = window.setTimeout(() => {
+    const fresh = TOURS.filter((t) => t.at(pathname) && !seen.includes(t.id) && !offered.includes(t.id));
+    if (!fresh.length) return;
+    let tries = 0;
+    let timer = 0;
+    const offer = () => {
+      // Its model may not be installed, or the library empty: another visit, then.
+      const tour = fresh.find(canRun);
+      if (!tour) {
+        if (++tries < 6) timer = window.setTimeout(offer, 1000);
+        return;
+      }
       markOffered([tour.id]);
       const text = getText(toursText);
       toast(fmt(text.offer, { title: tour.title.replace(/^The /, "the ") }), {
@@ -233,7 +240,9 @@ export function TourOffer() {
         duration: 12000,
         action: { label: text.take, onClick: () => void runTour(tour) },
       });
-    }, 1200);
+    };
+    // After the page has drawn, so the toast does not race the first paint.
+    timer = window.setTimeout(offer, 1200);
     return () => window.clearTimeout(timer);
   }, [pathname, pending]);
   return null;

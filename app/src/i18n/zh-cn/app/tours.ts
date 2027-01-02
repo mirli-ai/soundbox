@@ -52,7 +52,7 @@ const tours: TranslationOf<typeof toursText> = {
       },
       quiet: {
         title: "警告不打扰",
-        body: "电平偏高往往正是这个音频该有的效果，因此不做标记。有咔嗒声的音频会有标记，旁边可以点“修复”。",
+        body: "电平偏高往往正是这个音频该有的效果，因此不做标记。咔嗒声较多的音频会有标记，旁边可以点“修复”。",
       },
       speech: {
         title: "语音与文稿核对",
@@ -64,7 +64,7 @@ const tours: TranslationOf<typeof toursText> = {
   studioVideo: {
     title: "为视频配音效",
     summary: "在 Studio 中为视频添加声音并导出。",
-    needs: "先在 Studio 中新建一个故事，即可开始此导览。",
+    needs: "在 Studio 中打开一个故事并显示时间线，即可开始此导览。",
     steps: {
       add: {
         title: "把视频拖到这里",
@@ -72,7 +72,7 @@ const tours: TranslationOf<typeof toursText> = {
       },
       marker: {
         title: "标记一个时刻",
-        body: "按 Shift+M 在播放头处添加标记，片段会吸附到标记上。“视频”面板中的“Find cuts”会标记每个新镜头。",
+        body: "按 Shift+M 在播放头处添加标记，片段会吸附到标记上。“视频”面板中的“Find cuts”可以找出镜头切换处，供你添加标记。",
       },
       export: {
         title: "导出",
