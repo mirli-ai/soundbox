@@ -441,6 +441,8 @@ export type FailureTopic =
   | "disk_full"
   | "hf_gated"
   | "hf_unreachable"
+  | "assistant_unreachable"
+  | "assistant_refused"
   | "download_stalled"
   | "download_truncated"
   | "model_not_installed"

@@ -64,6 +64,7 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- When the prompt assistant can't be reached, or refuses the API key, the error says so instead of blaming Hugging Face.
 - When Windows Smart App Control blocks the audio.cpp runtime, Mirli says so instead of showing "spawn UNKNOWN" or "The download stopped receiving data". The runtime still needs a signed build to run on those PCs.
 - An engine or model that isn't installed is no longer reported as a download that stopped.
 - A gated model refused by Hugging Face no longer shows the card for a download mirror.

@@ -120,6 +120,8 @@ The `topic` is one of these:
 | `disk_full` | There is not enough disk space |
 | `hf_gated` | Hugging Face refused the download |
 | `hf_unreachable` | The server could not reach huggingface.co |
+| `assistant_unreachable` | The prompt assistant did not answer |
+| `assistant_refused` | The prompt assistant refused the request |
 | `download_stalled` | The download stopped receiving data |
 | `download_truncated` | The download ended before the whole file arrived |
 | `model_not_installed` | The model's weights are not on this machine |

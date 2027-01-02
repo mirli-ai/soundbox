@@ -165,6 +165,26 @@ const RULES: Rule[] = [
     terminal: true,
   },
   {
+    // Before the Hugging Face rules, which also match "Could not reach" and
+    // "fetch failed".
+    topic: "assistant_unreachable",
+    all: [/Could not reach the prompt-assistant endpoint|prompt-assistant endpoint at \S+ did not respond/i],
+    title: "The prompt assistant did not answer",
+    hint:
+      "Mirli's own assistant starts again when you retry. If you use another server, such " +
+      "as Ollama or LM Studio, check that it is running and that its address in Settings is right.",
+    fixes: [FIX.settings],
+    terminal: false,
+  },
+  {
+    topic: "assistant_refused",
+    all: [/Prompt-assistant endpoint \S+ returned HTTP 40[13]\b/i],
+    title: "The prompt assistant refused the request",
+    hint: "The server wants a valid API key. Check the key for it in Settings.",
+    fixes: [FIX.settings],
+    terminal: true,
+  },
+  {
     topic: "hf_gated",
     all: [/download mirror at \S+ answered HTTP 40[13]\b/i],
     title: "The download mirror refused the file",
