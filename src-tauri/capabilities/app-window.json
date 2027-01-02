@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "app-window",
-  "description": "The page served by the local backend. The main window has no native frame (see `decorations` in src/lib.rs), so the page moves, minimizes, maximizes and closes it itself; it also sends links to other sites to the default browser (`open_in_browser`) and checks and restarts the backend from Activity. Tauri treats this origin as remote and refuses any command not listed here. Granted to that origin and nothing else: any script on it gets exactly what is listed.",
+  "description": "The page served by the local backend. The main window has no native frame (see `decorations` in src/lib.rs), so the page moves, minimizes, maximizes and closes it itself; it also sends links to other sites to the default browser (`open_in_browser`) checks and restarts the backend from Activity, and installs an update when the person asks for it. Tauri treats this origin as remote and refuses any command not listed here. Granted to that origin and nothing else: any script on it gets exactly what is listed.",
   "windows": [
     "main"
   ],
@@ -21,6 +21,9 @@
     "core:event:allow-unlisten",
     "allow-open-in-browser",
     "allow-backend-health",
-    "allow-restart-backend"
+    "allow-restart-backend",
+    "allow-check-app-update",
+    "allow-download-app-update",
+    "allow-install-app-update"
   ]
 }
