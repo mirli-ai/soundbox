@@ -22,8 +22,6 @@ export interface PackPick {
 
 export interface ModelPack {
   tier: PackTier;
-  name: string;
-  blurb: string;
   picks: PackPick[];
   /** Picks whose weights are not on this machine yet. */
   toInstall: Model[];
@@ -34,18 +32,8 @@ export interface ModelPack {
   overBudget: boolean;
 }
 
-export const INTENT_LABEL: Record<Intent, string> = {
-  sfx: "Sound effects",
-  music: "Music",
-  voice: "Voice",
-};
-
-const TIERS: { tier: PackTier; name: string; blurb: string }[] = [
-  { tier: "fast", name: "Fast", blurb: "The lightest model for each: quick renders, runs on small GPUs and on the CPU." },
-  { tier: "balanced", name: "Balanced", blurb: "What first-run setup would pick for this machine." },
-  { tier: "quality", name: "Quality", blurb: "The heaviest model for each that still fits your GPU." },
-  { tier: "max", name: "Max", blurb: "The heaviest model for each, whether or not it fits. For a bigger card, or patience." },
-];
+/** Their names and blurbs are in `modelsText.packs.tiers`. */
+const TIERS: PackTier[] = ["fast", "balanced", "quality", "max"];
 
 const ON_DISK = new Set<Model["status"]>(["installed", "loaded", "needs_runtime"]);
 
@@ -59,7 +47,7 @@ export function buildPacks(
   const recs = recommendModels(models, health, [...INTENTS], "commercial", { catalog, hfTokenSet });
   const budget = vramBudgetMb(health);
 
-  return TIERS.map(({ tier, name, blurb }) => {
+  return TIERS.map((tier) => {
     const picks: PackPick[] = [];
     for (const rec of recs) {
       const pool = [rec.model, ...rec.alternatives];
@@ -90,8 +78,6 @@ export function buildPacks(
     );
     return {
       tier,
-      name,
-      blurb,
       picks,
       toInstall,
       downloadGb: Math.max(1, Math.round(mb / 1000)),

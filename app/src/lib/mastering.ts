@@ -3,6 +3,8 @@
  * sound it was made from.
  */
 
+import { getText } from "@/i18n/app";
+import { exportText } from "@/i18n/en/app/export";
 import type { MasterCharacter, MasterLoudness, SoundMastering } from "@/lib/api";
 import { ambientTap } from "@/lib/ambient/audio-bus";
 import { useOutputStore } from "@/lib/audio-output";
@@ -10,15 +12,48 @@ import { useOutputStore } from "@/lib/audio-output";
 /** A copy of the server's table (`masterPresets` in
  *  `server/src/audio/music-master.ts`); a server test holds the two equal. */
 export const MASTER_CHARACTERS: { id: MasterCharacter; label: string }[] = [
-  { id: "warm", label: "Warm" },
-  { id: "balanced", label: "Balanced" },
-  { id: "bright", label: "Bright" },
+  {
+    id: "warm",
+    get label() {
+      return getText(exportText).master.characters.warm;
+    },
+  },
+  {
+    id: "balanced",
+    get label() {
+      return getText(exportText).master.characters.balanced;
+    },
+  },
+  {
+    id: "bright",
+    get label() {
+      return getText(exportText).master.characters.bright;
+    },
+  },
 ];
 
 export const MASTER_LOUDNESS: { id: MasterLoudness; label: string; target_lufs: number }[] = [
-  { id: "low", label: "Low", target_lufs: -16 },
-  { id: "medium", label: "Medium", target_lufs: -14 },
-  { id: "high", label: "High", target_lufs: -11 },
+  {
+    id: "low",
+    get label() {
+      return getText(exportText).master.levels.low;
+    },
+    target_lufs: -16,
+  },
+  {
+    id: "medium",
+    get label() {
+      return getText(exportText).master.levels.medium;
+    },
+    target_lufs: -14,
+  },
+  {
+    id: "high",
+    get label() {
+      return getText(exportText).master.levels.high;
+    },
+    target_lufs: -11,
+  },
 ];
 
 export const characterLabel = (id: MasterCharacter) => MASTER_CHARACTERS.find((c) => c.id === id)?.label ?? id;
@@ -77,7 +112,7 @@ export class ComparePlayer {
   private load(): Promise<void> {
     const decode = async (url: string) => {
       const res = await fetch(url);
-      if (!res.ok) throw new Error("That audio could not be loaded.");
+      if (!res.ok) throw new Error(getText(exportText).master.loadFailed);
       return this.ctx.decodeAudioData(await res.arrayBuffer());
     };
     this.loading ??= Promise.all([decode(this.urls.original), decode(this.urls.master)]).then(

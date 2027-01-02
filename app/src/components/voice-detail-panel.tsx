@@ -36,6 +36,7 @@ import { useDock } from "@/lib/dock";
 import { useVoiceLabPrefs } from "@/lib/voice-lab-prefs";
 import type { Model, Voice } from "@/lib/api";
 import { voiceReferenceError } from "@/lib/voice-reference";
+import { scrollBehavior } from "@/lib/scroll-behavior";
 
 /** What the panel shows of a voice's reads, and what "Show all" raises it to.
  *  A page of 50 rather than paging: the Library has the rest. */
@@ -246,7 +247,7 @@ function VoiceDetails({
     const el = { model: modelRef, clips: clipsRef, history: historyRef }[intent].current;
     if (el) {
       el.focus({ preventScroll: true });
-      el.scrollIntoView({ block: "start", behavior: "smooth" });
+      el.scrollIntoView({ block: "start", behavior: scrollBehavior() });
     }
     setIntent(null);
   }, [intent, setIntent]);

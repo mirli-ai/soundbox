@@ -24,34 +24,40 @@ import { usePlayerStore } from "@/lib/player-store";
 import { useEffect } from "react";
 import { needsModelsBanner } from "@/lib/onboarding";
 import { useNewStudioPicker } from "@/components/new-studio-dialog";
+import { useText } from "@/i18n/app";
+import { rich } from "@/i18n/format";
+import { shellText } from "@/i18n/en/app/shell";
 
 /** How much of the library the dashboard shows before "See all" takes over.
  *  These are full library rows now rather than tiles, so the shelf has to be
  *  short enough that the projects above it stay on screen with it. */
 const RECENT_LIMIT = 8;
 
+/** `label` and `hint` are keys of `shellText.pages` and `shellText.dashboard`. */
 const QUICK_LINKS = [
   {
     to: "/studio",
     icon: ChartNoAxesGanttIcon,
-    label: "Studio",
-    hint: "Everything you have started",
+    label: "studio",
+    hint: "studioHint",
   },
   {
     to: "/library/music",
     icon: MusicIcon,
-    label: "Music",
-    hint: "Tracks you have made",
+    label: "music",
+    hint: "musicHint",
   },
   {
     to: "/library/sfx",
     icon: AudioLinesIcon,
-    label: "SFX",
-    hint: "Effects you have made",
+    label: "sfx",
+    hint: "sfxHint",
   },
-];
+] as const;
 
 export function DashboardPage() {
+  const text = useText(shellText);
+  const t = text.dashboard;
   // Two pickers, because they differ in one thing: starting something new
   // clears the thread and the composer, and reusing a sound must not — the
   // prefill it just dropped is the whole point of the trip.
@@ -81,15 +87,15 @@ export function DashboardPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-4xl leading-none font-extrabold tracking-[0.01em] uppercase">
-            Welcome back
+            {t.title}
           </h1>
           <p className="text-muted-foreground mt-1 text-sm">
-            Pick up where you left off, or start something new.
+            {t.description}
           </p>
         </div>
         <Button onClick={fresh.open}>
           <PlusIcon />
-          New sound
+          {t.newSound}
         </Button>
       </div>
 
@@ -104,14 +110,14 @@ export function DashboardPage() {
               aria-hidden="true"
             />
             <div>
-              <p className="text-sm font-medium">No models installed yet</p>
+              <p className="text-sm font-medium">{t.noModels}</p>
               <p className="text-muted-foreground text-xs">
-                Mirli cannot make anything until one is on your disk.
+                {t.noModelsHint}
               </p>
             </div>
           </div>
           <Button size="sm" asChild>
-            <Link to="/models">Pick a model</Link>
+            <Link to="/models">{t.pickModel}</Link>
           </Button>
         </div>
       )}
@@ -123,8 +129,8 @@ export function DashboardPage() {
             <Card className="group-hover/tile:bg-accent/50 group-hover/tile:ring-border-strong/50 flex h-full flex-col items-start gap-2 px-3 py-3 sm:flex-row sm:items-center sm:gap-3 sm:px-4 transition-[background-color,box-shadow] duration-(--duration-fast)">
               <Icon className="text-muted-foreground group-hover/tile:text-primary size-5 transition-colors" aria-hidden="true" />
               <div>
-                <p className="text-sm font-medium">{label}</p>
-                <p className="text-muted-foreground hidden text-xs sm:block">{hint}</p>
+                <p className="text-sm font-medium">{text.pages[label]}</p>
+                <p className="text-muted-foreground hidden text-xs sm:block">{t[hint]}</p>
               </div>
             </Card>
           </Link>
@@ -152,9 +158,9 @@ export function DashboardPage() {
           delete in place. */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="label-caps text-muted-foreground">Recent</h2>
+          <h2 className="label-caps text-muted-foreground">{t.recent}</h2>
           <Button variant="ghost" size="sm" asChild>
-            <Link to="/library">See all</Link>
+            <Link to="/library">{t.seeAll}</Link>
           </Button>
         </div>
         {recentLoading ? (
@@ -164,7 +170,7 @@ export function DashboardPage() {
             ))}
           </div>
         ) : recent?.items.length ? (
-          <ul aria-label="Recent sounds" className="@container -mx-2 grid gap-px">
+          <ul aria-label={t.recentLabel} className="@container -mx-2 grid gap-px">
             {recent.items.map((sound, i) => (
               <SoundCard
                 key={sound.id}
@@ -182,15 +188,17 @@ export function DashboardPage() {
           </ul>
         ) : (
           <EmptyState size="sm">
-            Nothing generated yet —{" "}
-            <button
-              type="button"
-              className="text-foreground underline underline-offset-4"
-              onClick={fresh.open}
-            >
-              make something
-            </button>
-            .
+            {rich(t.empty, {
+              make: (c) => (
+                <button
+                  type="button"
+                  className="text-foreground underline underline-offset-4"
+                  onClick={fresh.open}
+                >
+                  {c}
+                </button>
+              ),
+            })}
           </EmptyState>
         )}
       </div>

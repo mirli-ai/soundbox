@@ -56,7 +56,7 @@ export function DownloadButton({
       <p className="text-muted-foreground text-xs">
         {direct
           ? `${release?.tag_name} · ${megabytes(primaryAsset.size)} MB · `
-          : `${t.windowsAndMac} · `}
+          : `${t.allPlatforms} · `}
         <a href={pickerHref} className="hover:text-foreground underline underline-offset-4">
           {direct ? t.otherPlatforms : t.pickPlatform}
         </a>

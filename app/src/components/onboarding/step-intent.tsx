@@ -7,7 +7,9 @@
 import { AudioLinesIcon, MicIcon, MusicIcon } from "@/lib/icons";
 
 import { SelectCard } from "@/components/onboarding/select-card";
-import { INTENTS, INTENT_HINT, INTENT_LABEL, type Intent } from "@/lib/onboarding";
+import { INTENTS, type Intent } from "@/lib/onboarding";
+import { useText } from "@/i18n/app";
+import { onboardingText } from "@/i18n/en/app/onboarding";
 
 const ICON: Record<Intent, typeof AudioLinesIcon> = {
   sfx: AudioLinesIcon,
@@ -22,6 +24,7 @@ export function StepIntent({
   value: Intent[];
   onChange: (next: Intent[]) => void;
 }) {
+  const t = useText(onboardingText).intent;
   const toggle = (intent: Intent) =>
     onChange(
       value.includes(intent) ? value.filter((i) => i !== intent) : [...value, intent],
@@ -30,9 +33,7 @@ export function StepIntent({
   return (
     <div className="space-y-4">
       <p className="text-muted-foreground text-sm leading-relaxed">
-        Mirli runs 46 open-weight models on your own machine, and none of them
-        are on your disk yet. Pick what you are here to make and we will install
-        one model for each — you can add the rest later.
+        {t.intro}
       </p>
       <div className="grid gap-3 sm:grid-cols-3">
         {INTENTS.map((intent) => (
@@ -41,12 +42,12 @@ export function StepIntent({
             selected={value.includes(intent)}
             onClick={() => toggle(intent)}
             icon={ICON[intent]}
-            label={INTENT_LABEL[intent]}
-            hint={INTENT_HINT[intent]}
+            label={t.labels[intent]}
+            hint={t.hints[intent]}
           />
         ))}
       </div>
-      <p className="text-muted-foreground text-xs">Pick as many as you like.</p>
+      <p className="text-muted-foreground text-xs">{t.many}</p>
     </div>
   );
 }

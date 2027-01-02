@@ -13,6 +13,7 @@ to follow [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - The download page says how to get past the Windows warning about the unsigned installer, and no longer says the installer files are named Soundbox.
+- The download button and the Windows or macOS install steps are on the first screen of the download page, which now lists Linux too.
 - **The desktop app asks before it updates.** A small notice says when a new version is out, and **Update** opens its release notes with a **Download and restart** button. Earlier versions installed it at launch without asking. To keep that, turn on **Settings > Updates & telemetry > Install updates automatically**.
 - Reading and writing WAV files is hundreds of times faster, so mastering, exports, mixes, loops and repairs of long sounds finish much sooner. The audio is unchanged.
 - Added flag-controlled Google AdSense placements to sound effect collections, featured effects and the empty stereo splitter.
@@ -24,7 +25,9 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **One pronunciation dictionary for all speech.** Say how a name or word is read under **Settings > Sound & files > Pronunciation**, and Speech, the studio, audiobooks, the API and MCP all use it. Rules you added for **All books** are in it already, and a book's own rules still come first. Turn it off for one request with `use_dictionary: false`.
 - **Numbers are read the way you would say them.** English prices, dates, times, years, phone numbers, fractions and units are written as words before a speech model reads them: in Speech, the studio, audiobooks, the API and MCP. **Settings > Sound & files > Numbers in speech** has Auto, On and Off. Also `read_numbers` in the API and `apply_text_normalization` on the ElevenLabs-compatible routes.
+- **The app in Simplified Chinese.** It follows your system's language, or pick one under **Settings → Interface → Language**. Navigation, first-run setup, Settings, Models, the Library and a sound's own page are translated; the remaining pages still show in English.
 - **Describe a voice.** Write what a voice sounds like, hear three takes and save one as a voice you can use anywhere. Works with VoxCPM2, Qwen3 TTS VoiceDesign and the Irodori VoiceDesign models. Also `POST /api/voices/design` and `mirli.design_voice`.
 - Apps written for ElevenLabs can use Mirli by changing their base URL to `http://127.0.0.1:17494/elevenlabs`. Text to speech (whole or streamed), sound effects, speech to text, voices and models are covered, with the access token as `xi-api-key`. See [ElevenLabs-compatible endpoints](docs/API-ELEVENLABS.md).
 - **Master a song or a studio mix.** **Master…** in a sound's menu, and **Export** in the studio, offer three characters (Warm, Balanced, Bright) at three loudness levels. The master is a new sound that lists its integrated loudness, true peak (never above -1 dBTP) and loudness range, and it plays against the original at matched loudness. Also `POST /api/sounds/<SOUND_ID>/master` and `mirli.master`.
@@ -65,6 +68,7 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- When the prompt assistant can't be reached, takes too long, refuses the request or returns an error, the message says so instead of blaming Hugging Face.
 - Access checks are applied consistently to every route.
 - When Windows Smart App Control blocks the audio.cpp runtime, Mirli says so instead of showing "spawn UNKNOWN" or "The download stopped receiving data". The runtime still needs a signed build to run on those PCs.
 - An engine or model that isn't installed is no longer reported as a download that stopped.
@@ -75,6 +79,7 @@ to follow [Semantic Versioning](https://semver.org/).
 - VoxCPM2 no longer reserves about 10 GB of memory it never uses. On Windows that could run the PC out of memory and fail the read.
 - 32-bit float WAV files above 48 kHz or with more than two channels, as ffmpeg writes them, no longer load as noise.
 - Opening web.mirli.app takes you to the same browser library as the website’s Create link. Breadcrumbs now sit inside the page panel below the navigation.
+- With reduced motion turned on, jumping to a section or following along in a book no longer scrolls smoothly.
 - Small grey text, log errors and warning labels are easier to read in both themes, and models you haven't installed are no longer faded in the model picker.
 
 ## [0.11.1] - 2026-12-28

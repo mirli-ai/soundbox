@@ -8,27 +8,31 @@
  * reasons are in the tooltip.
  */
 
+import { getText } from "@/i18n/app";
+import { soundText } from "@/i18n/en/app/sound";
+import { fmt } from "@/i18n/format";
 import type { SoundQa } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 /** One word for the first failure, in the order the server lists them. */
 export function qualityLabel(qa: SoundQa): string {
+  const t = getText(soundText).quality;
   const first = qa.reasons[0] ?? "";
   // Faults from one line of a dialogue arrive as "line 2: silent".
   const reason = first.replace(/^line \d+: /, "");
-  if (reason === "silent") return "Silent";
-  if (reason === "empty render") return "Empty";
-  if (reason.startsWith("clipped")) return "Clipped";
-  if (reason.startsWith("garbled")) return "Garbled";
-  if (/true peak|over full scale|blown out/.test(reason)) return "Too loud";
-  return "Check failed";
+  if (reason === "silent") return t.silent;
+  if (reason === "empty render") return t.empty;
+  if (reason.startsWith("clipped")) return t.clipped;
+  if (reason.startsWith("garbled")) return t.garbled;
+  if (/true peak|over full scale|blown out/.test(reason)) return t.tooLoud;
+  return t.failed;
 }
 
 /** The sentence behind the badge: what was found, and whether Mirli already tried again. */
 export function qualityTitle(qa: SoundQa): string {
+  const t = getText(soundText).quality;
   const found = qa.reasons.filter(Boolean).join("; ");
-  const retry = qa.retried ? " Mirli already made it twice; generate again with another seed." : " Generate it again.";
-  return `Quality check failed: ${found}.${retry}`;
+  return fmt(qa.retried ? t.failedRetried : t.failedOnce, { found });
 }
 
 export function QualityBadge({

@@ -50,6 +50,25 @@ Some things to know:
   anything in square brackets, tags or links is not changed.
 - **Your spelling wins.** To hear a number another way, write it in words.
 
+## Pronunciation
+
+Tell Mirli how to say a name or a word once, and every read uses it: Speech,
+studio lines, audiobooks, the API and agents.
+
+1. Go to **Settings > Sound & files > Pronunciation**.
+2. In **Add a word or name**, enter the word as it is written.
+3. Enter how to say it, such as "shi-VAWN" for Siobhan. To write phonemes
+   instead, choose **IPA** or **CMU**. Models that read only text get a
+   respelling made from them.
+4. To hear it, click the play button. Then click **Add**.
+
+Rules apply from top to bottom, and the first match wins. A rule's menu has
+**Match case** and **Whole word only**. To bring in or save a dictionary, use
+**Import .pls or .txt** and the export items in the section's menu.
+
+An audiobook can have rules of its own, which come before these. See
+[Make an audiobook](./AUDIOBOOKS.md).
+
 ## Narrate a longer text
 
 For a narration, a scene with several characters or a trailer, use a script in

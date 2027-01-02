@@ -166,6 +166,68 @@ describe("every read goes through it", () => {
     expect((await say("loud")).statusCode).toBe(400);
   });
 
+  describe("the shared dictionary", () => {
+    const rule = (payload: Record<string, unknown>, at = "/api/pronunciations") =>
+      app.inject({ method: "POST", url: at, payload });
+    beforeAll(async () => {
+      expect((await rule({ term: "Siobhan", replacement: "shi-VAWN" })).statusCode).toBe(201);
+      await rule({ term: "3M", replacement: "three em" });
+      await rule({ term: "laughs", replacement: "WRONG" });
+    });
+
+    it("is used by every read, before numbers, and not inside stage directions", async () => {
+      const sound = await speak({ lines: [{ text: "[laughs] Siobhan joined 3M in 1984." }] });
+      const story = app.soundbox.createStory("Test");
+      const line = app.soundbox.createSegment(story.id, { text: "Siobhan." })!;
+      await app.soundbox.generateSegment(line.id, { model: MODEL, load_options: {} });
+      expect(spoken()).toEqual(["[laughs] shi-VAWN joined three em in nineteen eighty-four.", "shi-VAWN."]);
+      expect(sound.prompt).toContain("Siobhan");
+      for await (const _ of app.soundbox.speakStream(
+        { model: MODEL, text: "Siobhan.", format: "pcm", request_options: {}, save: false, tags: [] },
+        new AbortController().signal,
+      ));
+      expect(vi.mocked(app.soundbox.models.get(MODEL).speakStream!).mock.calls[0]![0]).toBe("shi-VAWN.");
+    });
+
+    it("can be left out of one request, and works with numbers off", async () => {
+      await speak({ lines: [{ text: "Siobhan, 5." }], use_dictionary: false });
+      await speak({ lines: [{ text: "Siobhan, 5." }], read_numbers: "off" });
+      expect(spoken()).toEqual(["Siobhan, five.", "shi-VAWN, 5."]);
+    });
+
+    it("gives way to a book's own rule, and is not applied twice", async () => {
+      await rule({ term: "VAWN", replacement: "TWICE", case_sensitive: true });
+      vi.spyOn(app.soundbox, "listModels").mockResolvedValue([
+        { ...app.soundbox.models.get(MODEL).describe(), status: "installed", installed_deps: true },
+      ]);
+      const played = await app.inject({
+        method: "POST",
+        url: "/api/pronunciations/play",
+        payload: { draft: { term: "Siobhan", replacement: "shi-VAWN", kind: "alias" } },
+      });
+      expect(played.statusCode, played.body).toBe(200);
+      await vi.waitFor(() => expect(spoken()).toEqual(["shi-VAWN"]));
+      const post = async (url: string, payload: Record<string, unknown>) => {
+        const res = await app.inject({ method: "POST", url, payload });
+        expect(res.statusCode, res.body).toBe(201);
+        return res.json();
+      };
+      const book = await post("/api/audiobooks", { title: "Book" });
+      const made = await post(`/api/audiobooks/${book.id}/chapters/from-text`, {
+        title: "One",
+        text: "Siobhan met Siobhan and Aoife in the old town that day.",
+      });
+      await rule({ term: "Aoife", replacement: "EE-fa" }, `/api/audiobooks/${book.id}/pronunciations`);
+      const chapter = made.chapter ?? made;
+      const paragraphs = (await app.inject({ url: `/api/audiobooks/${book.id}/chapters/${chapter.id}/paragraphs` })).json();
+      const p = (paragraphs.paragraphs ?? paragraphs).find((x: { text: string }) => x.text.includes("Siobhan"));
+      vi.mocked(app.soundbox.models.get(MODEL).speak).mockClear();
+      const voiced = await app.inject({ method: "POST", url: `/api/audiobooks/${book.id}/paragraphs/${p.id}/generate`, payload: {} });
+      expect(voiced.statusCode, voiced.body).toBeLessThan(300);
+      await vi.waitFor(() => expect(spoken()).toEqual(["shi-VAWN met shi-VAWN and EE-fa in the old town that day."]));
+    });
+  });
+
   it("refuses an unknown mode", async () => {
     const res = await app.inject({ method: "PATCH", url: "/api/settings", payload: { read_numbers: "loud" } });
     expect(res.statusCode).toBe(422);

@@ -2,9 +2,9 @@ import type { Messages } from "../en";
 
 const download: Messages["download"] = {
   seo: {
-    title: "Mirli'yi Windows ve macOS için indirin | Mirli",
+    title: "Mirli'yi Windows, macOS ve Linux için indirin | Mirli",
     description:
-      "Mirli masaüstü uygulamasını Windows 10/11 ya da macOS için indirin. Ücretsiz, açık kaynak, hesap gerekmez. Modeller uygulamanın içinden iner.",
+      "Mirli masaüstü uygulamasını Windows 10/11, macOS ya da Linux için indirin. Ücretsiz, açık kaynak, hesap gerekmez. Modeller uygulamanın içinden iner.",
   },
   hero: {
     latest: "En yeni",
@@ -25,6 +25,8 @@ const download: Messages["download"] = {
     latestRelease: "En son sürüm",
     windows:
       "Yükleyici henüz imzalı olmadığı için Windows uyarı gösterebilir. Önce <b>More info</b>, ardından <b>Run anyway</b> seçeneğini seçin.",
+    mac:
+      ".dmg dosyasını açın ve uygulamayı <b>Uygulamalar</b> klasörüne sürükleyin. Uygulama imzalı ve Apple tarafından onaylı.",
     linux:
       "Linux mu kullanıyorsunuz? <latest>Son sürümde</latest> bir AppImage ve bir .deb var. Eski sürümler <releases>sürümler sayfasında</releases>.",
   },
