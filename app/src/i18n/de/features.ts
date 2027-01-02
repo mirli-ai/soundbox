@@ -182,4 +182,47 @@ export default {
     ],
     links: { splitter: "Kostenloser Mitte-Seiten-Splitter im Browser", mastering: "Song mastern" },
   },
+  gameExport: {
+    link: "Export für Game-Engines",
+    seo: {
+      title: "Sounds für Godot, Unity und Unreal exportieren | Mirli",
+      description:
+        "Hör vier Game-Sounds, sieh, wie Mirli sie für Godot, Unity, Unreal, Web und Mobile exportiert, und lade die Dateien für dein eigenes Projekt herunter.",
+    },
+    title: "Sounds, fertig für deine Engine",
+    lede: "Wähle eine Engine, und Mirli exportiert deine Sounds in einem Format, das sie gut importiert, mit passenden Dateinamen. Lade ein Paket herunter und probier es in deinem Projekt aus.",
+    demo: {
+      preset: "Export-Preset",
+      web: "Web",
+      mobile: "Mobile",
+      mono: "mono",
+      stereo: "Kanäle wie im Original",
+      download: "{preset}-Dateien herunterladen",
+    },
+    note: "Jedes Zip ist genau das, was Mirli exportiert hat, mit einer manifest.json, in der alle Dateien stehen. Die Sounds haben wir mit Stable Audio 3 gemacht.",
+    steps: {
+      title: "So geht's",
+      items: [
+        "Grenze in der Bibliothek die Liste auf die gewünschten Sounds ein und klick auf Export.",
+        "Wähle ein Preset und ändere, was du möchtest.",
+        "Klick auf Export. Die Dateien landen zusammen in einem neuen Ordner.",
+      ],
+    },
+    questions: [
+      {
+        question: "Woher kommen die Einstellungen?",
+        answer:
+          "Meist aus den Handbüchern der Engines. Das von Godot rät bei kurzen Effekten zu WAV und sagt, dass die meisten mono sein können. Das von Unreal empfiehlt 16-Bit-Dateien.",
+      },
+      {
+        question: "Kann ich ein Preset ändern?",
+        answer: "Ja. Ändere die Einstellungen im Exportfenster und speichere sie als eigenes Preset.",
+      },
+      {
+        question: "Und Musik?",
+        answer: "Für Musik gibt es ein zweites Godot-Preset. Es schreibt OGG Vorbis und lässt Stereo-Tracks in Stereo.",
+      },
+    ],
+    links: { loops: "Nahtlosen Loop machen", games: "Mirli für Spieleentwickler" },
+  },
 };

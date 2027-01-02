@@ -182,4 +182,47 @@ export default {
     ],
     links: { splitter: "Darmowy podział na środek i boki w przeglądarce", mastering: "Zrób mastering utworu" },
   },
+  gameExport: {
+    link: "Eksport do silników gier",
+    seo: {
+      title: "Eksport dźwięków do Godot, Unity i Unreal | Mirli",
+      description:
+        "Posłuchaj czterech dźwięków z gry, zobacz, jak Mirli eksportuje je do Godot, Unity, Unreal, na strony i na telefony, i pobierz pliki do własnego projektu.",
+    },
+    title: "Dźwięki gotowe dla twojego silnika",
+    lede: "Wybierz silnik, a Mirli wyeksportuje dźwięki w formacie, który dobrze importuje, z pasującymi nazwami plików. Pobierz paczkę i wypróbuj ją w swoim projekcie.",
+    demo: {
+      preset: "Ustawienie eksportu",
+      web: "Strona WWW",
+      mobile: "Telefon",
+      mono: "mono",
+      stereo: "kanały jak w oryginale",
+      download: "Pobierz pliki: {preset}",
+    },
+    note: "Każdy zip to dokładnie to, co wyeksportowało Mirli, razem z plikiem manifest.json, który wymienia wszystkie pliki. Dźwięki zrobiliśmy w Stable Audio 3.",
+    steps: {
+      title: "Jak to zrobić",
+      items: [
+        "W bibliotece zawęź listę do dźwięków, których potrzebujesz, i kliknij Export.",
+        "Wybierz gotowe ustawienie i zmień, co chcesz.",
+        "Kliknij Export. Pliki trafią razem do jednego nowego folderu.",
+      ],
+    },
+    questions: [
+      {
+        question: "Skąd biorą się te ustawienia?",
+        answer:
+          "Głównie z instrukcji samych silników. Ta od Godot radzi używać WAV do krótkich efektów i mówi, że większość może być mono, a ta od Unreal zaleca pliki 16-bitowe.",
+      },
+      {
+        question: "Czy mogę zmienić gotowe ustawienie?",
+        answer: "Tak. Zmień opcje w oknie eksportu i zapisz je jako własne ustawienie.",
+      },
+      {
+        question: "A muzyka?",
+        answer: "Dla muzyki jest drugie ustawienie Godot. Zapisuje OGG Vorbis i zostawia utwory stereo w stereo.",
+      },
+    ],
+    links: { loops: "Zrób płynną pętlę", games: "Mirli dla twórców gier" },
+  },
 };

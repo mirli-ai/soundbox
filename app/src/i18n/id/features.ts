@@ -182,4 +182,47 @@ export default {
     ],
     links: { splitter: "Pemisah tengah dan samping gratis di browser", mastering: "Master lagu" },
   },
+  gameExport: {
+    link: "Ekspor untuk game engine",
+    seo: {
+      title: "Ekspor suara untuk Godot, Unity, dan Unreal | Mirli",
+      description:
+        "Dengarkan empat suara game, lihat cara Mirli mengekspornya untuk Godot, Unity, Unreal, web, dan seluler, lalu unduh filenya untuk dicoba di proyek Anda.",
+    },
+    title: "Suara siap pakai untuk engine Anda",
+    lede: "Pilih engine dan Mirli mengekspor suara Anda dalam format yang mudah diimpornya, dengan nama file yang sesuai. Unduh satu paket dan coba di proyek Anda.",
+    demo: {
+      preset: "Preset ekspor",
+      web: "Web",
+      mobile: "Seluler",
+      mono: "mono",
+      stereo: "kanal sama seperti aslinya",
+      download: "Unduh file {preset}",
+    },
+    note: "Setiap zip persis seperti yang diekspor Mirli, dengan manifest.json yang mencantumkan semua file. Suaranya kami buat dengan Stable Audio 3.",
+    steps: {
+      title: "Cara melakukannya",
+      items: [
+        "Di pustaka, saring daftar sampai tersisa suara yang Anda mau lalu klik Export.",
+        "Pilih preset dan ubah apa pun yang Anda suka.",
+        "Klik Export. Semua file masuk ke satu folder baru.",
+      ],
+    },
+    questions: [
+      {
+        question: "Dari mana pengaturannya?",
+        answer:
+          "Sebagian besar dari manual engine itu sendiri. Manual Godot menyarankan WAV untuk efek pendek dan menyebut sebagian besar bisa mono, dan manual Unreal menyarankan file 16-bit.",
+      },
+      {
+        question: "Bisakah preset diubah?",
+        answer: "Bisa. Ubah pengaturannya di jendela ekspor lalu simpan sebagai preset Anda sendiri.",
+      },
+      {
+        question: "Bagaimana dengan musik?",
+        answer: "Ada preset Godot kedua untuk musik. Preset ini menulis OGG Vorbis dan mempertahankan trek stereo tetap stereo.",
+      },
+    ],
+    links: { loops: "Buat loop mulus", games: "Mirli untuk pembuat game" },
+  },
 };

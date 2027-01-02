@@ -182,4 +182,47 @@ export default {
     ],
     links: { splitter: "浏览器里的免费中置与两侧分离工具", mastering: "给歌曲做母带" },
   },
+  gameExport: {
+    link: "导出到游戏引擎",
+    seo: {
+      title: "为 Godot、Unity 和 Unreal 导出声音 | Mirli",
+      description:
+        "试听四个游戏音效，看看 Mirli 如何为 Godot、Unity、Unreal、网页和移动端导出，并下载文件在自己的项目里试用。",
+    },
+    title: "为你的引擎准备好的声音",
+    lede: "选择引擎，Mirli 会用适合导入的格式和相应的文件名导出你的声音。下载一个素材包，在项目里试试。",
+    demo: {
+      preset: "导出预设",
+      web: "网页",
+      mobile: "移动端",
+      mono: "单声道",
+      stereo: "声道与原版相同",
+      download: "下载 {preset} 文件",
+    },
+    note: "每个 zip 都是 Mirli 导出的原样内容，并带有列出所有文件的 manifest.json。这些声音是我们用 Stable Audio 3 做的。",
+    steps: {
+      title: "操作方法",
+      items: [
+        "在声音库里把列表筛选到你要的声音，然后点击“导出”。",
+        "选择一个预设，按需修改。",
+        "点击“导出”。文件会一起放进一个新文件夹。",
+      ],
+    },
+    questions: [
+      {
+        question: "这些设置从哪里来？",
+        answer:
+          "主要来自各引擎的官方手册。Godot 建议短音效用 WAV，并说大多数可以用单声道；Unreal 推荐 16 位文件。",
+      },
+      {
+        question: "可以修改预设吗？",
+        answer: "可以。在导出窗口里改好设置，存成你自己的预设。",
+      },
+      {
+        question: "音乐呢？",
+        answer: "Godot 还有一个音乐预设，导出为 OGG Vorbis，立体声曲目保持立体声。",
+      },
+    ],
+    links: { loops: "制作无缝循环", games: "Mirli 游戏开发专页" },
+  },
 };

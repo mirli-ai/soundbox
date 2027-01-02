@@ -182,4 +182,47 @@ export default {
     ],
     links: { splitter: "Tách kênh giữa và hai bên miễn phí trên trình duyệt", mastering: "Master một bài hát" },
   },
+  gameExport: {
+    link: "Xuất cho game engine",
+    seo: {
+      title: "Xuất âm thanh cho Godot, Unity và Unreal | Mirli",
+      description:
+        "Nghe bốn âm thanh game, xem Mirli xuất chúng cho Godot, Unity, Unreal, web và di động ra sao, rồi tải tệp về thử trong dự án của bạn.",
+    },
+    title: "Âm thanh sẵn sàng cho engine của bạn",
+    lede: "Chọn engine và Mirli xuất âm thanh ở định dạng engine đó nhập tốt, với tên tệp phù hợp. Tải một gói về và thử trong dự án của bạn.",
+    demo: {
+      preset: "Thiết lập xuất",
+      web: "Web",
+      mobile: "Di động",
+      mono: "mono",
+      stereo: "số kênh như bản gốc",
+      download: "Tải tệp cho {preset}",
+    },
+    note: "Mỗi tệp zip đúng y như Mirli đã xuất, kèm manifest.json liệt kê mọi tệp. Chúng tôi tạo các âm thanh này bằng Stable Audio 3.",
+    steps: {
+      title: "Cách làm",
+      items: [
+        "Trong thư viện, lọc danh sách còn lại những âm thanh bạn muốn rồi bấm Export.",
+        "Chọn một thiết lập và đổi bất cứ thứ gì bạn muốn.",
+        "Bấm Export. Các tệp nằm chung trong một thư mục mới.",
+      ],
+    },
+    questions: [
+      {
+        question: "Các thông số này lấy từ đâu?",
+        answer:
+          "Phần lớn từ tài liệu của chính các engine. Tài liệu Godot gợi ý dùng WAV cho hiệu ứng ngắn và nói đa số có thể để mono, còn tài liệu Unreal khuyên dùng tệp 16-bit.",
+      },
+      {
+        question: "Tôi có thể đổi thiết lập không?",
+        answer: "Được. Đổi các thông số trong cửa sổ xuất rồi lưu thành thiết lập của riêng bạn.",
+      },
+      {
+        question: "Còn âm nhạc thì sao?",
+        answer: "Có một thiết lập Godot thứ hai dành cho nhạc. Nó ghi OGG Vorbis và giữ nguyên stereo cho bản nhạc stereo.",
+      },
+    ],
+    links: { loops: "Tạo vòng lặp liền mạch", games: "Mirli cho người làm game" },
+  },
 };

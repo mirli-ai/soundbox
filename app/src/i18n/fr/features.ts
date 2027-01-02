@@ -182,4 +182,47 @@ export default {
     ],
     links: { splitter: "Séparateur centre et côtés gratuit dans le navigateur", mastering: "Masteriser un morceau" },
   },
+  gameExport: {
+    link: "Exporter pour un moteur de jeu",
+    seo: {
+      title: "Exporter des sons pour Godot, Unity et Unreal | Mirli",
+      description:
+        "Écoutez quatre sons de jeu, voyez comment Mirli les exporte pour Godot, Unity, Unreal, le web et le mobile, et téléchargez les fichiers pour les essayer dans votre projet.",
+    },
+    title: "Des sons prêts pour votre moteur",
+    lede: "Choisissez un moteur et Mirli exporte vos sons dans un format qu'il importe bien, avec des noms de fichier assortis. Téléchargez un pack et essayez-le dans votre projet.",
+    demo: {
+      preset: "Préréglage d'export",
+      web: "Web",
+      mobile: "Mobile",
+      mono: "mono",
+      stereo: "mêmes canaux que l'original",
+      download: "Télécharger les fichiers {preset}",
+    },
+    note: "Chaque zip est exactement ce que Mirli a exporté, avec un manifest.json qui liste tous les fichiers. Nous avons créé les sons avec Stable Audio 3.",
+    steps: {
+      title: "Comment faire",
+      items: [
+        "Dans la bibliothèque, réduisez la liste aux sons voulus et cliquez sur Export.",
+        "Choisissez un préréglage et changez ce que vous voulez.",
+        "Cliquez sur Export. Les fichiers arrivent ensemble dans un nouveau dossier.",
+      ],
+    },
+    questions: [
+      {
+        question: "D'où viennent les réglages ?",
+        answer:
+          "Surtout des manuels des moteurs eux-mêmes. Celui de Godot conseille le WAV pour les effets courts et dit que la plupart peuvent être en mono, et celui d'Unreal recommande des fichiers 16 bits.",
+      },
+      {
+        question: "Puis-je modifier un préréglage ?",
+        answer: "Oui. Changez les réglages dans la fenêtre d'export et enregistrez-les comme votre propre préréglage.",
+      },
+      {
+        question: "Et la musique ?",
+        answer: "Un second préréglage Godot est prévu pour la musique. Il écrit en OGG Vorbis et garde la stéréo des morceaux stéréo.",
+      },
+    ],
+    links: { loops: "Créer une boucle sans coupure", games: "Mirli pour la création de jeux" },
+  },
 };
