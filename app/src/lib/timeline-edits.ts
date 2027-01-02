@@ -157,6 +157,8 @@ export function timelineEdits({
       muted: row?.muted ?? false,
       soloed: row?.soloed ?? false,
       gain_db: row?.gain_db ?? 0,
+      duck: row?.duck ?? null,
+      speech: row?.speech ?? null,
     };
     const fields = Object.keys(patch) as (keyof MixPatch)[];
     const previous = Object.fromEntries(fields.map((field) => [field, was[field]])) as MixPatch;
@@ -171,7 +173,13 @@ export function timelineEdits({
             ? patch.soloed
               ? "solo track"
               : "unsolo track"
-            : "track volume";
+            : patch.duck !== undefined
+              ? patch.duck
+                ? "lower under speech"
+                : "stop lowering under speech"
+              : patch.speech !== undefined
+                ? "speech track"
+                : "track volume";
     updateTrack.mutateAsync({ trackIndex, patch }).then(
       () => {
         if (fields.every((field) => previous[field] === patch[field])) return;
@@ -183,6 +191,7 @@ export function timelineEdits({
           ...(fields.length === 1 && patch.gain_db !== undefined
             ? { merge: `track-gain-${trackIndex}` }
             : {}),
+          ...(patch.duck && previous.duck ? { merge: `track-duck-${trackIndex}` } : {}),
         });
       },
       () => undefined, // the mutation's own toast says what went wrong
@@ -293,6 +302,8 @@ export function timelineEdits({
       soloed: row?.soloed ?? false,
       gain_db: row?.gain_db ?? 0,
       devices: row?.devices ?? [],
+      duck: row?.duck ?? null,
+      speech: row?.speech ?? null,
     };
     const clips = lines
       .filter((l) => l.track_index === trackIndex)
