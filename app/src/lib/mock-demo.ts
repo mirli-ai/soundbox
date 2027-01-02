@@ -32,6 +32,7 @@ import type {
   VcControls,
   Voice,
 } from "./api";
+import { MCP_TOOLS } from "@/content/mcp/tools";
 import { createDevice } from "./devices";
 import type { SeedSound } from "./mock";
 import { kokoroAttributes } from "./voice-attributes";
@@ -61,6 +62,7 @@ interface CatalogRow {
   vc_controls?: Partial<VcControls>;
   gated?: boolean;
   verified?: boolean;
+  voice_design?: { option: string | null; sample_text?: string };
 }
 
 const raw = catalog as unknown as {
@@ -81,6 +83,7 @@ const DEMO_MODELS: [id: string, status: ModelStatus][] = [
   ["audiocpp-stable-audio-3-small-music", "installed"],
   ["audiocpp-kokoro", "installed"],
   ["audiocpp-vibevoice", "installed"],
+  ["audiocpp-voxcpm2", "installed"],
   ["audiocpp-qwen3-asr-0-6b", "installed"],
   ["audiocpp-htdemucs-6s-sep", "installed"],
   ["audiocpp-minimax-music3", "not_installed"],
@@ -126,6 +129,7 @@ function toModel(id: string, status: ModelStatus): Model {
           return known ? [[v, known]] : [];
         }))
       : {},
+    voice_design: r.voice_design ? { sample_text: r.voice_design.sample_text ?? "" } : null,
     requires_voice_reference: r.requires_voice_reference ?? false,
     vc_controls: r.vc_controls
       ? {
@@ -667,6 +671,8 @@ const lane = (track_index: number, name: string, more: Partial<StoryTrack> = {})
   name,
   muted: false,
   soloed: false,
+  duck: null,
+  speech: null,
   gain_db: 0,
   devices: [],
   ...more,
@@ -682,41 +688,13 @@ export const demoTracks: StoryTrack[] = [
 
 /* ----------------------------------------------------------------- agents */
 
-/** The server's tool table by name and title (`MCP_TOOLS` in
- *  `server/src/mcp/server.ts`), so the Agents page counts the same tools
- *  the real one does. */
-export const demoMcpTools: Omit<McpToolInfo, "calls">[] = (
-  [
-    ["enhance_prompt", "Rewrite a prompt for a sound model"],
-    ["generate", "Generate a sound effect"],
-    ["separate", "Split a sound into stems"],
-    ["repair_sound", "Repair clipping and clicks"],
-    ["list_models", "List sound models"],
-    ["list_sounds", "Search the sound library"],
-    ["get_sound", "Get one sound"],
-    ["delete_sound", "Delete a sound"],
-    ["list_voices", "List saved voices"],
-    ["speak", "Speak a line or a dialogue"],
-    ["create_story", "Start a story"],
-    ["list_stories", "List stories"],
-    ["get_story", "Read a story"],
-    ["add_lines", "Add lines to a story"],
-    ["update_line", "Edit or arrange a line"],
-    ["speak_story", "Voice a story"],
-    ["open_in_studio", "Open a sound in the studio"],
-    ["mix_track", "Mute, solo or set a track's level"],
-    ["add_device", "Add an effect to a track"],
-    ["set_device", "Turn a device's knobs"],
-    ["remove_device", "Take an effect off a track"],
-    ["remove_track", "Remove a track"],
-    ["delete_line", "Delete a line"],
-    ["split_line", "Split a line in two"],
-    ["export_story", "Mix a story down"],
-    ["studio_context", "Read the open studio"],
-    ["studio_apply", "Edit the open studio"],
-    ["search_docs", "Search Mirli's documentation"],
-  ] as const
-).map(([name, title]) => ({ name: `mirli.${name}`, title, description: title }));
+/** The published tool list, which mirrors the server's own, so the Agents page
+ *  counts the same tools the real one does. */
+export const demoMcpTools: Omit<McpToolInfo, "calls">[] = MCP_TOOLS.map(({ name, title, blurb }) => ({
+  name,
+  title,
+  description: blurb,
+}));
 
 /** One call an agent made, `min` minutes ago. */
 export interface DemoMcpCall {

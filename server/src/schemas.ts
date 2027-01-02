@@ -22,6 +22,7 @@ import {
   voiceTagsSchema,
   type VoiceAttributes,
 } from "./voices/attributes.js";
+import { READ_NUMBERS } from "./speech/prepare.js";
 
 export type { ModelParam, ParamGroup, ParamType } from "./models/params.js";
 
@@ -441,6 +442,9 @@ export type FailureTopic =
   | "disk_full"
   | "hf_gated"
   | "hf_unreachable"
+  | "assistant_unreachable"
+  | "assistant_refused"
+  | "assistant_error"
   | "download_stalled"
   | "download_truncated"
   | "model_not_installed"
@@ -494,13 +498,17 @@ export interface Job {
     | "segment"
     | "export"
     | "master"
+    /** Noise, hum and echo taken out of a recording. */
+    | "clean"
     | "selftest"
     | "transcribe"
     | "train_voice"
     | "install_trainer"
     | "sing"
     /** Takes of a voice from a written description. */
-    | "design";
+    | "design"
+    /** One set of changes to many sounds (batch/). */
+    | "batch";
   status: JobStatus;
   phase: JobPhase;
   progress: number;
@@ -517,6 +525,18 @@ export interface Job {
   eta_s?: number | null;
 }
 
+/* -------------------------------------------------------------- clean-up */
+
+/** `POST /api/sounds/:id/clean`: what to take out of a speech recording. */
+export const cleanSettingsSchema = z
+  .object({
+    noise: z.boolean().default(true),
+    hum: z.boolean().default(true),
+    echo: z.boolean().default(false),
+  })
+  .refine((v) => v.noise || v.hum || v.echo, "Turn on at least one of noise, hum and echo.");
+export type CleanSettings = z.infer<typeof cleanSettingsSchema>;
+
 /* ------------------------------------------------------------- mastering */
 
 export const MASTER_CHARACTERS = ["warm", "balanced", "bright"] as const;
@@ -531,7 +551,11 @@ export const masterSettingsSchema = z.object({
 export type MasterSettings = z.infer<typeof masterSettingsSchema>;
 
 /** `POST /api/stories/:id/export`: `mastering` also masters the mix. */
-export const storyExportSchema = z.object({ mastering: masterSettingsSchema.nullish() });
+export const storyExportSchema = z.object({
+  mastering: masterSettingsSchema.nullish(),
+  /** Write the result to a file of this format too, in the exports folder. */
+  file: z.enum(["wav", "mp3", "ogg", "opus"]).nullish(),
+});
 
 /** What a master was made with, and what it measures. */
 export interface SoundMastering extends MasterSettings {
@@ -944,6 +968,10 @@ export const speakRequestSchema = z.object({
   /** `--request-option key=value` pairs from the model family's own parameter
    *  list — how the read is shaped. See models/params.ts. */
   request_options: requestOptionsSchema.default({}),
+  /** Numbers, dates, money and units as words. Omit for the `read_numbers` setting. */
+  read_numbers: z.enum(READ_NUMBERS).nullish(),
+  /** Apply the shared pronunciation dictionary. An audiobook has applied it already, with its own rules first. */
+  use_dictionary: z.boolean().nullish(),
   name: z.string().max(200).nullish(),
   tags: z.array(z.string()).default([]).transform(normalizeTags),
   session_id: z.string().nullish(),
@@ -970,6 +998,10 @@ export const speakStreamRequestSchema = z.object({
   steps: z.number().int().min(1).max(500).nullish(),
   cfg: z.number().min(0).max(30).nullish(),
   request_options: requestOptionsSchema.default({}),
+  /** Numbers, dates, money and units as words. Omit for the `read_numbers` setting. */
+  read_numbers: z.enum(READ_NUMBERS).nullish(),
+  /** Apply the shared pronunciation dictionary. An audiobook has applied it already, with its own rules first. */
+  use_dictionary: z.boolean().nullish(),
   save: z.boolean().default(false),
   name: z.string().max(200).nullish(),
   tags: z.array(z.string()).default([]).transform(normalizeTags),
@@ -1298,7 +1330,7 @@ export const segmentCreateSchema = z.object({
   kind: z.enum(["line", "pause"]).default("line"),
   /** A pause's length, or — with `sound_id` — how much of the sound plays.
    *  Omitted with a sound, the clip plays all of it. */
-  duration_s: z.number().min(0).max(600).nullish(),
+  duration_s: z.number().min(0).max(3600).nullish(),
   /** How this line should be read. Omit to follow the story's default. */
   request_options: requestOptionsSchema.optional(),
   /** Clip state, the same fields a patch takes, so putting a clip back (an
@@ -1332,7 +1364,7 @@ export const segmentPatchSchema = z.object({
   gain_db: z.number().min(-40).max(24).optional(),
   /** For a pause, its length. For a clip, how much of its source audio plays
    *  — shortening a clip is a smaller duration, not a new sound. */
-  duration_s: z.number().min(0).max(600).optional(),
+  duration_s: z.number().min(0).max(3600).optional(),
   /** How far into the source sound the clip starts. */
   trim_start_s: z.number().min(0).optional(),
   /** Seconds of fade at each end. Capped well below any clip's length; the
@@ -1375,6 +1407,10 @@ export const segmentGenerateSchema = z.object({
    * which is what makes re-reading a story reproduce the delivery you set.
    */
   request_options: requestOptionsSchema.optional(),
+  /** Numbers, dates, money and units as words. Omit for the `read_numbers` setting. */
+  read_numbers: z.enum(READ_NUMBERS).nullish(),
+  /** Apply the shared pronunciation dictionary. An audiobook has applied it already, with its own rules first. */
+  use_dictionary: z.boolean().nullish(),
   text: z.string().min(1).max(20000).optional(), // [audiobooks:voice] speak this instead of the line's text (pronunciation applied, or a selection)
 });
 
@@ -1402,7 +1438,22 @@ export interface StoryTrack {
   /** The track's insert chain, in order. Heard in the studio's playback and
    *  rendered into the export (see ./audio/rack.ts). See ./devices.ts. */
   devices: DeviceSpec[];
+  /** Turned down under speech, or null. See ./duck-lanes.ts. */
+  duck: TrackDuck | null;
+  /** Whether tracks with `duck` are turned down under this one. Null: when its
+   *  clips are written lines or recordings. */
+  speech: boolean | null;
 }
+
+export const trackDuckSchema = z.object({
+  /** How far the track drops. */
+  depth_db: z.number().min(1).max(40).default(12),
+  /** Pauses in the speech shorter than this keep it down. */
+  hold_ms: z.number().min(0).max(5000).default(400),
+  /** Speech quieter than this is ignored. */
+  threshold_db: z.number().min(-80).max(0).default(-45),
+});
+export type TrackDuck = z.infer<typeof trackDuckSchema>;
 
 /** One device as a client may send it. Loose on purpose — ids and knobs may
  *  be left out — because `normalizeChain` fills and clamps every chain before
@@ -1422,6 +1473,9 @@ export const trackPatchSchema = z.object({
   gain_db: z.number().min(-40).max(24).optional(),
   /** Replaces the whole chain; [] empties it. */
   devices: z.array(deviceInputSchema).max(MAX_DEVICES_PER_TRACK).optional(),
+  /** Null plays the track at its own level throughout. */
+  duck: trackDuckSchema.nullish(),
+  speech: z.boolean().nullish(),
 });
 
 export type TrackPatch = z.infer<typeof trackPatchSchema>;
@@ -1576,6 +1630,7 @@ export const settingsPatchSchema = z.object({
   output_format: z.enum(["wav", "mp3", "ogg", "opus"]).nullish(),
   normalize_lufs: z.number().nullish(),
   trim_silence: z.boolean().nullish(),
+  read_numbers: z.enum(READ_NUMBERS).nullish(),
   auto_unload_minutes: z.number().int().min(0).max(600).nullish(),
   hf_token: z.string().nullish(),
   // "" goes back to huggingface.co (or HF_ENDPOINT).
@@ -1607,6 +1662,10 @@ export const settingsPatchSchema = z.object({
   auto_update: z.boolean().nullish(),
   setup: z.enum(["full", "simple"]).nullish(),
   setup_include_local: z.boolean().nullish(),
+  wyoming_enabled: z.boolean().nullish(),
+  // Below 1024 needs administrator rights on most systems.
+  wyoming_port: z.number().int().min(1024).max(65_535).nullish(),
+  wyoming_lan: z.boolean().nullish(),
   // ISO timestamp when first-run setup was finished or skipped. "" clears it,
   // the `sounds_dir` convention — see `Config.updateSettings`.
   onboarded_at: z.string().nullish(),

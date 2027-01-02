@@ -26,6 +26,10 @@ import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useEditHistory } from "@/hooks/use-edit-history";
+import { count, getText, useText } from "@/i18n/app";
+import { audiobookEditorText } from "@/i18n/en/app/audiobook-editor";
+import { sharedText } from "@/i18n/en/app/shared";
+import { fmt } from "@/i18n/format";
 import { useAgentScope } from "@/lib/agent-scope";
 import { bookThread } from "@/lib/assistant-store";
 import { useBook, useBookEvents, useNotes, useParagraphs } from "@/lib/audiobook-queries";
@@ -35,6 +39,8 @@ import { usePanelWidth } from "@/hooks/use-panel-width";
 import { flushPending, undoPending, useHiddenStore } from "@/lib/undo";
 
 export function AudiobookPage() {
+  const all = useText(audiobookEditorText);
+  const t = all.page;
   const { id = "" } = useParams();
   const book = useBook(id);
   const [params, setParams] = useSearchParams();
@@ -50,17 +56,19 @@ export function AudiobookPage() {
   const ops = useBookOps(id, history);
 
   const undo = useCallback(() => {
+    const text = getText(audiobookEditorText).page;
     // A chapter deleted a moment ago is still on its toast, and newer than
     // anything on the history: put it back first.
     const pending = undoPending(`book:${id}`);
-    if (pending) return announce(`Undid: ${pending}`);
-    if (!history.canUndo) return announce("Nothing to undo");
-    announce(`Undid ${history.undoLabel ?? "the last edit"}`);
+    if (pending) return announce(fmt(text.undidToast, { message: pending }));
+    if (!history.canUndo) return announce(text.nothingToUndo);
+    announce(fmt(text.undid, { edit: history.undoLabel ?? text.lastEdit }));
     history.undo();
   }, [history, id]);
   const redo = useCallback(() => {
-    if (!history.canRedo) return announce("Nothing to redo");
-    announce("Redone");
+    const text = getText(audiobookEditorText).page;
+    if (!history.canRedo) return announce(text.nothingToRedo);
+    announce(text.redone);
     history.redo();
   }, [history]);
 
@@ -116,10 +124,10 @@ export function AudiobookPage() {
     for (const v of voices.data ?? []) map.set(v.id, v.name);
     for (const p of paragraphs.data ?? []) {
       const words = p.text.trim().split(/\s+/).slice(0, 6).join(" ");
-      map.set(p.id, words ? `“${words}…”` : "an empty paragraph");
+      map.set(p.id, words ? `“${words}…”` : t.emptyParagraph);
     }
     return map;
-  }, [book.data, voices.data, paragraphs.data]);
+  }, [book.data, voices.data, paragraphs.data, t]);
   const live = useRef({ chapterId: null as string | null, selected: [] as string[], names });
   useEffect(() => {
     live.current = {
@@ -198,14 +206,14 @@ export function AudiobookPage() {
       <div className="p-6">
         <EmptyState
           tone="error"
-          title="Book not found"
+          title={t.notFound}
           action={
             <Button variant="outline" asChild>
-              <Link to="/audiobooks">Back to the shelf</Link>
+              <Link to="/audiobooks">{t.backToShelf}</Link>
             </Button>
           }
         >
-          {book.error?.message ?? "It may have been deleted."}
+          {book.error?.message ?? t.maybeDeleted}
         </EmptyState>
       </div>
     );
@@ -230,7 +238,7 @@ export function AudiobookPage() {
         }}
         className="bg-primary text-primary-foreground sr-only z-50 rounded-md px-3 py-1.5 text-sm focus:not-sr-only focus:absolute focus:top-2 focus:left-2"
       >
-        Skip to paragraphs
+        {t.skip}
       </a>
       <div className={`${panel} shrink-0`}>
         <BookHeader
@@ -244,7 +252,7 @@ export function AudiobookPage() {
         <nav
           style={chaptersCol.style}
           className={`${panel} relative overflow-visible md:w-(--panel-w) md:shrink-0`}
-          aria-label="Chapters"
+          aria-label={all.chapters}
           data-tour="ab-chapters"
         >
           {chaptersCol.handle}
@@ -259,7 +267,7 @@ export function AudiobookPage() {
         <section
           data-tour="ab-paragraphs"
           className={`${panel} min-h-[50vh] flex-1 md:min-h-0`}
-          aria-label="Paragraphs"
+          aria-label={t.paragraphs}
         >
           {chapter ? (
             <ChapterPane
@@ -277,11 +285,11 @@ export function AudiobookPage() {
                       size="sm"
                       variant={openNotesOnly ? "secondary" : "ghost"}
                       aria-pressed={openNotesOnly}
-                      title="Show only paragraphs with open review notes"
+                      title={t.openNotesHint}
                       onClick={() => setOpenNotesOnly((v) => !v)}
                     >
                       <MessageSquareTextIcon />
-                      {chapter.open_notes} open note{chapter.open_notes === 1 ? "" : "s"}
+                      {count(t.openNotes, chapter.open_notes)}
                     </Button>
                   )}
                 </>
@@ -290,12 +298,12 @@ export function AudiobookPage() {
                 <>
                   <DropdownMenuItem disabled={!history.canUndo} onSelect={undo}>
                     <Undo2Icon />
-                    {history.undoLabel ? `Undo ${history.undoLabel}` : "Undo"}
+                    {history.undoLabel ? fmt(t.undoEdit, { edit: history.undoLabel }) : getText(sharedText).undo}
                     <DropdownMenuShortcut>Ctrl+Z</DropdownMenuShortcut>
                   </DropdownMenuItem>
                   <DropdownMenuItem disabled={!history.canRedo} onSelect={redo}>
                     <Redo2Icon />
-                    Redo
+                    {t.redo}
                     <DropdownMenuShortcut>Ctrl+Shift+Z</DropdownMenuShortcut>
                   </DropdownMenuItem>
                 </>
@@ -309,18 +317,18 @@ export function AudiobookPage() {
               onFindOpen={setFindOpen}
             />
           ) : (
-            <EmptyState className="m-4">This book has no chapters. Add one on the left.</EmptyState>
+            <EmptyState className="m-4">{t.noChapters}</EmptyState>
           )}
         </section>
         <aside
           data-tour="ab-inspector"
           style={inspectorCol.style}
           className={`${panel} relative overflow-visible md:w-(--panel-w) md:shrink-0`}
-          aria-label={side === "assistant" && assistantOn ? "Assistant" : "Inspector"}
+          aria-label={side === "assistant" && assistantOn ? t.assistant : t.inspector}
         >
           {inspectorCol.handle}
           {assistantOn && (
-            <div role="tablist" aria-label="Side panel" className="flex shrink-0 gap-1 px-3 pt-3">
+            <div role="tablist" aria-label={t.sidePanel} className="flex shrink-0 gap-1 px-3 pt-3">
               {(["inspector", "assistant"] as const).map((tab) => (
                 <button
                   key={tab}
@@ -336,7 +344,7 @@ export function AudiobookPage() {
                   )}
                   onClick={() => setSide(tab)}
                 >
-                  {tab}
+                  {t.tabs[tab]}
                 </button>
               ))}
             </div>

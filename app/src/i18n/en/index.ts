@@ -25,6 +25,7 @@ import developers from "./developers";
 import press from "./press";
 import download from "./download";
 import tracks from "./tracks";
+import features from "./features";
 
 export const en = {
   common,
@@ -38,6 +39,7 @@ export const en = {
   press,
   download,
   tracks,
+  features,
 };
 
 export type Messages = typeof en;

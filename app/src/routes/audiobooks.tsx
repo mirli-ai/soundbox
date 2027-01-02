@@ -44,11 +44,15 @@ import {
   type Status,
 } from "@/lib/audiobook-shelf-filters";
 import { formatDuration, languageName } from "@/lib/format";
+import { count, useText } from "@/i18n/app";
+import { audiobookText } from "@/i18n/en/app/audiobook";
+import { fmt } from "@/i18n/format";
 
 /** Below this many books the filter row would only be noise. */
 const FILTER_THRESHOLD = 4;
 
 export function AudiobooksPage() {
+  const { audiobooks: pageTitle, shelf: t } = useText(audiobookText);
   const navigate = useNavigate();
   // `?project=<id>` scopes the shelf to one project, the way the library
   // does (Projects links there). New and imported books land in it.
@@ -106,16 +110,16 @@ export function AudiobooksPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 data-tour="abs-header" className="font-heading text-2xl font-semibold tracking-tight">
-            {project ? project.name : "Audiobooks"}
+            {project ? project.name : pageTitle}
           </h1>
           {projectId && (
             <span className="bg-muted text-foreground mt-2 inline-flex h-7 items-center gap-1 rounded-full pr-1 pl-2.5 text-xs">
               <FolderIcon className="size-3" />
-              Project: {project?.name ?? "…"}
+              {fmt(t.project, { name: project?.name ?? "…" })}
               <button
                 type="button"
                 onClick={() => setParam("project", null)}
-                aria-label="Show books from every project"
+                aria-label={t.everyProject}
                 className="text-muted-foreground hover:text-foreground hover:bg-background/60 rounded-full p-0.5"
               >
                 <XIcon className="size-3" />
@@ -123,80 +127,78 @@ export function AudiobooksPage() {
             </span>
           )}
           <p className="text-muted-foreground mt-1 text-sm">
-            Turn a manuscript into a narrated book, chapter by chapter, with a voice for every
-            character.
-            {totalVoiced > 0 ? ` ${formatDuration(totalVoiced)} voiced so far.` : ""}
+            {totalVoiced > 0 ? fmt(t.introVoiced, { duration: formatDuration(totalVoiced) }) : t.intro}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button data-tour="abs-classics" variant="outline" onClick={openClassics}>
             <LibraryIcon />
-            Classics
+            {t.classics}
           </Button>
           <Button data-tour="abs-import" variant="outline" onClick={() => setImporting(true)}>
             <FileUpIcon />
-            Import manuscript
+            {t.importManuscript}
           </Button>
           <Button onClick={newBook} disabled={create.isPending}>
             <PlusIcon />
-            New book
+            {t.newBook}
           </Button>
         </div>
       </div>
 
       {all.length >= FILTER_THRESHOLD && (
-        <div data-tour="abs-filters" className="flex flex-wrap items-center gap-2" role="group" aria-label="Filters">
+        <div data-tour="abs-filters" className="flex flex-wrap items-center gap-2" role="group" aria-label={t.filters}>
           <FilterChip<Status>
-            label="Status"
+            label={t.status}
             value={f.status}
             onChange={(v) => set("status", v)}
             width="w-36"
             options={[
-              { value: ANY, label: `All books (${all.length})` },
-              ...facets.statuses.filter((s) => s.count > 0).map((s) => ({ value: s.id, label: `${s.label} (${s.count})` })),
+              { value: ANY, label: fmt(t.allBooks, { count: all.length }) },
+              ...facets.statuses.filter((s) => s.count > 0).map((s) => ({ value: s.id, label: fmt(t.option, { label: t.statuses[s.id], count: s.count }) })),
             ]}
           />
           {facets.types.length > 0 && (
             <FilterChip<BookType | typeof ANY>
-              label="Type"
+              label={t.type}
               value={f.type}
               onChange={(v) => set("type", v)}
               width="w-40"
-              options={[{ value: ANY, label: "All types" }, ...facets.types.map((t) => ({ value: t.id, label: `${t.label} (${t.count})` }))]}
+              options={[{ value: ANY, label: t.allTypes }, ...facets.types.map((type) => ({ value: type.id, label: fmt(t.option, { label: t.types[type.id], count: type.count }) }))]}
             />
           )}
           {facets.genres.length > 0 && (
             <FilterChip
-              label="Genre"
+              label={t.genre}
               value={f.genre}
               onChange={(v) => set("genre", v)}
-              options={[{ value: ANY, label: "All genres" }, ...facets.genres.map(([g, n]) => ({ value: g, label: `${g} (${n})` }))]}
+              options={[{ value: ANY, label: t.allGenres }, ...facets.genres.map(([g, n]) => ({ value: g, label: fmt(t.option, { label: g, count: n }) }))]}
             />
           )}
           <FilterChip
-            label="Length"
+            label={t.length}
             value={f.length}
             onChange={(v) => set("length", v)}
             width="w-36"
-            options={[{ value: ANY, label: "Any length" }, ...LENGTHS.map((l) => ({ value: l.id as string, label: l.label }))]}
+            options={[{ value: ANY, label: t.anyLength }, ...LENGTHS.map((l) => ({ value: l.id as string, label: l.label }))]}
           />
           {facets.languages.length > 1 && (
             <FilterChip
-              label="Language"
+              label={t.language}
               value={f.language}
               onChange={(v) => set("language", v)}
               width="w-36"
-              options={[{ value: ANY, label: "All languages" }, ...facets.languages.map((l) => ({ value: l, label: languageName(l) }))]}
+              options={[{ value: ANY, label: t.allLanguages }, ...facets.languages.map((l) => ({ value: l, label: languageName(l) }))]}
             />
           )}
           {filtering && (
             <Button variant="ghost" size="sm" onClick={() => setF((cur) => ({ ...NO_FILTERS, sort: cur.sort }))}>
-              <XIcon /> Clear
+              <XIcon /> {t.clear}
             </Button>
           )}
           <div className="ml-auto flex flex-wrap items-center gap-2">
             <FilterChip<SortKey>
-              label="Sort by"
+              label={t.sortBy}
               value={f.sort}
               onChange={(v) => set("sort", v)}
               width="w-40"
@@ -207,8 +209,8 @@ export function AudiobooksPage() {
               <Input
                 className="h-7 rounded-full pl-8"
                 value={f.search}
-                aria-label="Search books"
-                placeholder="Search title, author, genre…"
+                aria-label={t.search}
+                placeholder={t.searchPlaceholder}
                 onChange={(e) => set("search", e.target.value)}
               />
             </div>
@@ -218,7 +220,7 @@ export function AudiobooksPage() {
 
       {filtering && items.length > 0 && (
         <p className="text-muted-foreground -mt-2 text-xs">
-          {items.length} of {all.length} books
+          {count(t.shown, all.length, { shown: items.length })}
         </p>
       )}
 
@@ -229,40 +231,40 @@ export function AudiobooksPage() {
           ))}
         </div>
       ) : books.isError ? (
-        <EmptyState tone="error" title="Could not load the shelf">
+        <EmptyState tone="error" title={t.loadFailed}>
           {books.error.message}
         </EmptyState>
       ) : items.length === 0 ? (
         <EmptyState
           icon={BookOpenIcon}
-          title={filtering ? "No matches" : "No books yet"}
+          title={filtering ? t.noMatches : t.empty}
           action={
             filtering ? (
               <Button variant="outline" onClick={() => setF((cur) => ({ ...NO_FILTERS, sort: cur.sort }))}>
                 <XIcon />
-                Clear filters
+                {t.clearFilters}
               </Button>
             ) : (
               <div className="flex flex-wrap justify-center gap-2">
                 <Button variant="outline" onClick={openClassics}>
                   <LibraryIcon />
-                  Start from a classic
+                  {t.startFromClassic}
                 </Button>
                 <Button variant="outline" onClick={() => setImporting(true)}>
                   <FileUpIcon />
-                  Import manuscript
+                  {t.importManuscript}
                 </Button>
                 <Button onClick={newBook}>
                   <PlusIcon />
-                  New book
+                  {t.newBook}
                 </Button>
               </div>
             )
           }
         >
           {filtering
-            ? "No book matches those filters."
-            : "Import an EPUB, DOCX, PDF or text file, start from a public-domain classic, or start a blank book and write it here."}
+            ? t.noMatchesHint
+            : t.emptyHint}
         </EmptyState>
       ) : (
         <div className="grid grid-cols-2 gap-x-5 gap-y-7 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
@@ -275,7 +277,7 @@ export function AudiobooksPage() {
               onDelete={(b) =>
                 remove(
                   { id: b.id, name: b.title },
-                  { description: "With its chapters and voiced audio. In the trash for 30 days." },
+                  { description: t.deletedHint },
                 )
               }
               onDuplicate={(b) => duplicate.mutate({ id: b.id })}

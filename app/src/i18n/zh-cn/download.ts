@@ -2,9 +2,9 @@ import type { Messages } from "../en";
 
 const download: Messages["download"] = {
   seo: {
-    title: "下载 Windows 和 macOS 版 Mirli | Mirli",
+    title: "免费下载 Mirli（Windows、macOS 和 Linux）",
     description:
-      "下载适用于 Windows 10/11 或 macOS 的 Mirli 桌面应用。免费开源，无需账号。模型在应用内下载。",
+      "下载适用于 Windows 10/11、macOS 或 Linux 的 Mirli 桌面应用。免费开源，无需账号。模型在应用内下载。",
   },
   hero: {
     latest: "最新版",
@@ -25,6 +25,8 @@ const download: Messages["download"] = {
     latestRelease: "最新版本",
     windows:
       "安装包尚未签名，Windows 可能会弹出警告。请依次点击<b>更多信息</b>和<b>仍要运行</b>。",
+    mac:
+      "打开 .dmg，把应用拖到<b>应用程序</b>文件夹。应用已签名，并通过 Apple 公证。",
     linux:
       "用 Linux？<latest>最新版本</latest>提供 AppImage 和 .deb。旧版本可在<releases>发布页面</releases>找到。",
   },

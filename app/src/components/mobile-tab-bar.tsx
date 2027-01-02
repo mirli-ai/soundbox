@@ -9,6 +9,8 @@ import {
 } from "@/lib/icons";
 
 import { cn } from "@/lib/utils";
+import { useText } from "@/i18n/app";
+import { shellText, type PageKey } from "@/i18n/en/app/shell";
 
 /**
  * The phone's bottom tab bar: Home, Library, Create, Studio, Voices.
@@ -30,7 +32,8 @@ import { cn } from "@/lib/utils";
 
 type Tab = {
   to: string;
-  label: string;
+  /** Its name, as a key of `shellText.pages`. */
+  label: PageKey;
   icon: LucideIcon;
   /** Which paths light this tab. */
   match: RegExp;
@@ -38,25 +41,26 @@ type Tab = {
 };
 
 export const TABS: Tab[] = [
-  { to: "/dashboard", label: "Home", icon: HomeIcon, match: /^\/(dashboard|chat|console)(\/|$)/ },
-  { to: "/library", label: "Library", icon: LibraryIcon, match: /^\/(library\/?$|sounds\/)/ },
+  { to: "/dashboard", label: "home", icon: HomeIcon, match: /^\/(dashboard|chat|console)(\/|$)/ },
+  { to: "/library", label: "library", icon: LibraryIcon, match: /^\/(library\/?$|library\/(sets|batch)(\/|$)|sounds\/)/ },
   {
     to: "/create",
-    label: "Create",
+    label: "create",
     icon: PlusIcon,
     match: /^\/(create|library\/(music|sfx|speech))(\/|$)/,
     primary: true,
   },
-  { to: "/studio", label: "Studio", icon: ChartNoAxesGanttIcon, match: /^\/studio(\/|$)/ },
-  { to: "/voice/lab", label: "Voices", icon: MicIcon, match: /^\/voice(\/|$)/ },
+  { to: "/studio", label: "studio", icon: ChartNoAxesGanttIcon, match: /^\/studio(\/|$)/ },
+  { to: "/voice/lab", label: "voices", icon: MicIcon, match: /^\/voice(\/|$)/ },
 ];
 
 export function MobileTabBar() {
   const { pathname } = useLocation();
+  const t = useText(shellText);
 
   return (
     <nav
-      aria-label="Main"
+      aria-label={t.header.mainNav}
       className="bg-sidebar border-border fixed inset-x-0 bottom-0 z-40 grid h-(--tabbar-h) grid-cols-5 border-t pb-[env(safe-area-inset-bottom,0px)] medium:hidden"
     >
       {TABS.map((tab) => {
@@ -84,10 +88,10 @@ export function MobileTabBar() {
             ) : (
               <>
                 <Icon className="size-5" strokeWidth={active ? 2.25 : 1.75} />
-                <span className="truncate">{tab.label}</span>
+                <span className="truncate">{t.pages[tab.label]}</span>
               </>
             )}
-            {tab.primary && <span className="sr-only">{tab.label}</span>}
+            {tab.primary && <span className="sr-only">{t.pages[tab.label]}</span>}
           </NavLink>
         );
       })}

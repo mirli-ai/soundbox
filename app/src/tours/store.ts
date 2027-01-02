@@ -53,6 +53,15 @@ function save(s: Saved): void {
   }
 }
 
+/** Nothing was saved in this browser before this page load. */
+export const firstVisit = (() => {
+  try {
+    return localStorage.getItem(KEY) === null;
+  } catch {
+    return false;
+  }
+})();
+
 export const useTourStore = create<TourState>((set, get) => ({
   ...load(),
   pending: null,

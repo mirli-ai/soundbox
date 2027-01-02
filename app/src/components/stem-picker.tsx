@@ -17,6 +17,10 @@
 import { useEffect, useState } from "react";
 import { CheckIcon, Loader2Icon } from "@/lib/icons";
 
+import { useText } from "@/i18n/app";
+import { exportText } from "@/i18n/en/app/export";
+import { sharedText } from "@/i18n/en/app/shared";
+import { fmt } from "@/i18n/format";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -29,16 +33,17 @@ import {
 import { InstrumentBadge } from "@/components/instrument-badge";
 import { LoadingVerb } from "@/components/loading-verb";
 import { COMMON_STEM_NAMES, type StemSelection } from "@/lib/api";
+import { stemName } from "@/lib/stems";
 import { cn } from "@/lib/utils";
 
 export function StemPickerDialog({
   open,
   onOpenChange,
-  title = "Split into stems",
+  title,
   description,
   stems = COMMON_STEM_NAMES,
   allowStereo = false,
-  confirmLabel = "Split",
+  confirmLabel,
   busy = false,
   onConfirm,
   secondaryLabel,
@@ -61,6 +66,8 @@ export function StemPickerDialog({
   secondaryLabel?: string;
   onSecondary?: (selection: StemSelection) => void;
 }) {
+  const t = useText(exportText).stems;
+  const shared = useText(sharedText);
   const [research, setResearch] = useState(false);
   const [rights, setRights] = useState(false);
   const stereo = allowStereo && !research;
@@ -83,22 +90,22 @@ export function StemPickerDialog({
     <Dialog open={open} onOpenChange={(o) => !busy && onOpenChange(o)}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
+          <DialogTitle>{title ?? t.title}</DialogTitle>
           <DialogDescription>{stereo
-            ? "Separate the center and sides locally. Vocals, drums and bass may share the center. Both tracks are saved in your library."
+            ? t.stereoAbout
             : description}</DialogDescription>
         </DialogHeader>
 
         {allowStereo && (
           <div className="flex flex-wrap gap-2">
-            <Button variant={stereo ? "default" : "outline"} aria-pressed={stereo} disabled={busy} onClick={() => setResearch(false)}>Center &amp; sides</Button>
-            <Button variant={research ? "default" : "outline"} aria-pressed={research} disabled={busy} onClick={() => setResearch(true)}>HTDemucs · Research only</Button>
+            <Button variant={stereo ? "default" : "outline"} aria-pressed={stereo} disabled={busy} onClick={() => setResearch(false)}>{t.centerAndSides}</Button>
+            <Button variant={research ? "default" : "outline"} aria-pressed={research} disabled={busy} onClick={() => setResearch(true)}>{t.researchOnly}</Button>
           </div>
         )}
         {stereo ? (
           <label className="flex items-start gap-2 text-sm">
             <input type="checkbox" className="mt-0.5 size-4 shrink-0" checked={rights} disabled={busy} onChange={e => setRights(e.target.checked)} />
-            I have permission to process this recording and use the resulting stems.
+            {t.permission}
           </label>
         ) : <StemChoice
           stems={stems}
@@ -110,7 +117,7 @@ export function StemPickerDialog({
 
         <DialogFooter>
           <Button variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>
-            Cancel
+            {shared.cancel}
           </Button>
           {secondaryLabel && onSecondary && (
             <Button
@@ -126,7 +133,7 @@ export function StemPickerDialog({
             onClick={() => onConfirm(toSelection(picked, rest, stems), stereo)}
           >
             {busy && <Loader2Icon className="animate-spin" />}
-            {busy ? <LoadingVerb /> : confirmLabel}
+            {busy ? <LoadingVerb /> : (confirmLabel ?? t.split)}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -164,6 +171,8 @@ export function OpenInStudioDialog({
   /** Where to send someone who picked stems without a separator model. */
   onGetModel: () => void;
 }) {
+  const t = useText(exportText).stems;
+  const shared = useText(sharedText);
   const stems = COMMON_STEM_NAMES;
   const [mode, setMode] = useState<"whole" | "stems">("whole");
   const [picked, setPicked] = useState<string[]>(stems);
@@ -188,22 +197,22 @@ export function OpenInStudioDialog({
     <Dialog open={open} onOpenChange={(o) => !busy && onOpenChange(o)}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Open in Studio</DialogTitle>
-          <DialogDescription>&ldquo;{soundName}&rdquo; opens on a new timeline.</DialogDescription>
+          <DialogTitle>{t.openInStudio}</DialogTitle>
+          <DialogDescription>{fmt(t.opensOn, { name: soundName })}</DialogDescription>
         </DialogHeader>
 
         <div className="flex gap-2">
           <RestOption
             on={mode === "whole"}
             onClick={() => setMode("whole")}
-            label="Whole"
-            hint="One track, as it is."
+            label={t.whole}
+            hint={t.wholeHint}
           />
           <RestOption
             on={mode === "stems"}
             onClick={() => setMode("stems")}
-            label="Split into stems"
-            hint="A lane per stem you keep."
+            label={t.title}
+            hint={t.splitHint}
           />
         </div>
 
@@ -212,20 +221,20 @@ export function OpenInStudioDialog({
             <StemChoice stems={stems} picked={picked} onPicked={setPicked} rest={rest} onRest={setRest} />
           ) : (
             <div className="text-muted-foreground flex items-center justify-between gap-3 text-sm">
-              <span>Splitting needs a separator model. HTDemucs is a small download.</span>
+              <span>{t.needsModel}</span>
               <Button size="sm" variant="outline" onClick={onGetModel}>
-                Open Models
+                {t.openModels}
               </Button>
             </div>
           ))}
 
         <DialogFooter>
           <Button variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>
-            Cancel
+            {shared.cancel}
           </Button>
           <Button autoFocus disabled={busy || blocked} onClick={confirm}>
             {busy && <Loader2Icon className="animate-spin" />}
-            {busy ? <LoadingVerb /> : mode === "whole" ? "Open" : "Split and open"}
+            {busy ? <LoadingVerb /> : mode === "whole" ? t.open : t.splitAndOpen}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -270,6 +279,7 @@ export function StemChoice({
   onRest: (rest: "discard" | "merge") => void;
   className?: string;
 }) {
+  const t = useText(exportText).stems;
   const all = picked.length === stems.length;
   const toggle = (name: string): void =>
     onPicked(picked.includes(name) ? picked.filter((n) => n !== name) : [...picked, name]);
@@ -291,7 +301,7 @@ export function StemChoice({
               )}
             >
               <InstrumentBadge stemName={name} className="size-6 rounded" iconClassName="size-3.5" />
-              <span className="flex-1 truncate">{name}</span>
+              <span className="flex-1 truncate">{stemName(name)}</span>
               {on && <CheckIcon className="text-primary size-3.5 shrink-0" />}
             </button>
           );
@@ -302,19 +312,19 @@ export function StemChoice({
           picked there is no "rest" to have an opinion about. */}
       {!all && (
         <div className="space-y-1.5">
-          <p className="text-xs font-medium">The stems you didn&rsquo;t pick</p>
+          <p className="text-xs font-medium">{t.notPicked}</p>
           <div className="flex gap-2">
             <RestOption
               on={rest === "discard"}
               onClick={() => onRest("discard")}
-              label="Scrap them"
-              hint="Never written. Only what you picked comes back."
+              label={t.scrap}
+              hint={t.scrapHint}
             />
             <RestOption
               on={rest === "merge"}
               onClick={() => onRest("merge")}
-              label="Keep as one"
-              hint="Summed into a “rest” track — the original minus what you took out."
+              label={t.keepAsOne}
+              hint={t.keepAsOneHint}
             />
           </div>
         </div>

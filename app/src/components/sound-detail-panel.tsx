@@ -8,6 +8,9 @@
 
 import { XIcon } from "@/lib/icons";
 
+import { useText } from "@/i18n/app";
+import { soundText } from "@/i18n/en/app/sound";
+import { fmt } from "@/i18n/format";
 import { DockFrame } from "@/components/dock-frame";
 import { SoundArtifact } from "@/components/sound-artifact";
 import { Button } from "@/components/ui/button";
@@ -19,6 +22,7 @@ import { formatBytes, formatDuration, formatRelative } from "@/lib/format";
 import { useSound, useUpdateSound } from "@/lib/queries";
 
 export function SoundDetailPanel({ id }: { id: string }) {
+  const { actions, panel: t } = useText(soundText);
   const close = useDock((s) => s.close);
   const seed = useDock((s) => s.seed) as Sound | null;
   const query = useSound(id);
@@ -29,11 +33,11 @@ export function SoundDetailPanel({ id }: { id: string }) {
 
   if (!sound) {
     return (
-      <DockFrame label="Sound details" widthId="sound-detail" itemKey={`sound:${id}`}>
+      <DockFrame label={t.title} widthId="sound-detail" itemKey={`sound:${id}`}>
         <div className="border-border flex items-start gap-2 border-b px-4 pt-4 pb-3">
           <div className="grid flex-1 gap-2">
             {query.isError ? (
-              <p className="text-sm">This sound is gone. It may have been deleted.</p>
+              <p className="text-sm">{t.gone}</p>
             ) : (
               <>
                 <Skeleton className="h-6 w-2/3" />
@@ -41,7 +45,7 @@ export function SoundDetailPanel({ id }: { id: string }) {
               </>
             )}
           </div>
-          <Button variant="ghost" size="icon-sm" aria-label="Close details" onClick={close}>
+          <Button variant="ghost" size="icon-sm" aria-label={t.close} onClick={close}>
             <XIcon />
           </Button>
         </div>
@@ -50,23 +54,23 @@ export function SoundDetailPanel({ id }: { id: string }) {
   }
 
   return (
-    <DockFrame label={`Details for ${sound.name}`} widthId="sound-detail" itemKey={`sound:${id}`}>
+    <DockFrame label={fmt(t.titleFor, { name: sound.name })} widthId="sound-detail" itemKey={`sound:${id}`}>
       <div className="border-border flex items-start gap-2 border-b px-4 pt-4 pb-3">
         <div className="grid min-w-0 flex-1 gap-1">
           <InlineEdit
             as="h2"
             value={sound.name}
-            label="Sound name"
+            label={actions.soundName}
             onCommit={(name) => update.mutateAsync({ id: sound.id, patch: { name } })}
             className="font-display min-w-0 truncate text-2xl leading-none font-extrabold tracking-[0.01em] uppercase"
           />
           <p className="readout text-muted-foreground truncate">
-            {sound.seed != null ? `No. ${sound.seed} · ` : ""}
+            {sound.seed != null ? `${fmt(t.number, { seed: sound.seed })} · ` : ""}
             {formatDuration(sound.duration_s)} · {formatBytes(sound.size_bytes)} ·{" "}
             {formatRelative(sound.created_at)}
           </p>
         </div>
-        <Button variant="ghost" size="icon-sm" aria-label="Close details" onClick={close}>
+        <Button variant="ghost" size="icon-sm" aria-label={t.close} onClick={close}>
           <XIcon />
         </Button>
       </div>

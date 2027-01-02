@@ -19,6 +19,10 @@ outside Mirli, read the model licences yourself.
 | `site/public/music/*.mp3` | The `/music` catalogue: twenty full-length songs | `scripts/gen-music-catalog.ts` (three takes per track with `TAKES=3`, kept take chosen by an ASR lyric score and a dropout check, mastered to about -11 LUFS / -1 dBTP, MP3 VBR q5), prompts, lyrics and kept seeds in `app/src/content/music/tracks.ts`. All twenty on **ACE-Step 1.5 XL SFT**. | ACE-Step: MIT. |
 | `site/public/music/artists/*.mp3` | Signature tracks for the fictional "Mirli Records" roster | `scripts/gen-artist-tracks.mjs`: English songs on **MiniMax-Music3** (`audiocpp-minimax-music3`), the rest on **ACE-Step 1.5 XL Turbo** (`audiocpp-ace-step-xl-turbo`), prompts in `app/src/content/music/artists.ts`. | MiniMax-Music3 Community License (commercial use under USD $20M revenue, "MiniMax-Music3" shown in the UI, output labelled as machine-generated); ACE-Step: MIT. |
 | `site/public/blog/audio/*.mp3` | Narration of a blog post | Read by **Chatterbox** through Mirli (per the commit that added it). | Chatterbox's licence is listed as *Unknown / not checked* in Mirli's own model catalog; treat as unverified. |
+| `site/public/features/voice-design/*.mp3` | Voices for `/voices/design` | Made from the descriptions on the page by **VoxCPM2** (`audiocpp-voxcpm2`) through Mirli. Descriptions, lines and seeds in `site/public/features/renders.json`. | VoxCPM2: Apache 2.0. |
+| `site/public/features/loops/*.mp3` | Sounds for `/sfx/loops`, each with Loop on and off | Made by **Stable Audio 3.0 Small SFX** (`audiocpp-stable-audio-3-sfx`) through Mirli. Prompts and seeds in `site/public/features/renders.json`. | Stability AI Community License. |
+| `site/public/features/mastering/*.mp3`, `site/public/features/stems/*.mp3` | One song for `/music/mastering` and `/music/stems`, with its three masters and two stems | Made by **ACE-Step 1.5** through Mirli, split with **Mel-Band RoFormer**, and mastered by Mirli. Details in `site/public/features/renders.json`. | ACE-Step 1.5: MIT ([licence](https://github.com/ace-step/ACE-Step-1.5/blob/main/LICENSE)). |
+| `site/public/features/game-export/*` | Four game sounds for `/games/export`, to play and as five zip packs | Made by **Stable Audio 3.0 Small SFX** (`audiocpp-stable-audio-3-sfx`) and exported by Mirli. Prompts and seeds in `site/public/features/renders.json`. | Stability AI Community License. |
 
 ## Downloaded on request
 
@@ -58,6 +62,18 @@ people, and the band and track names are invented.
 - **ACE-Step**: <https://github.com/ace-step/ACE-Step/blob/main/LICENSE>
   (Apache-2.0 upstream; the GGUF conversion's licence carry-through is
   unverified).
+
+## Video libraries
+
+The studio's video support ships two libraries that are not MIT:
+
+- **Mediabunny** reads and writes video files. MPL-2.0, unmodified.
+  Source: <https://github.com/Vanilagy/mediabunny>.
+- **@mediabunny/aac-encoder** writes AAC sound. MPL-2.0. It contains a
+  WebAssembly build of FFmpeg's AAC encoder, which is under the LGPL 2.1 or
+  later. The package's README says how to rebuild it. FFmpeg's source: <https://github.com/FFmpeg/FFmpeg>.
+
+Both licence texts ship with the app, under `/licenses/`.
 
 ## Removing or replacing assets
 

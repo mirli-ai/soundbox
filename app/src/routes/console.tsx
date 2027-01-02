@@ -25,13 +25,16 @@ import {
   PencilLineIcon,
 } from "@/lib/icons";
 
+import { count, getText, useText } from "@/i18n/app";
+import { consoleText } from "@/i18n/en/app/console";
+import { fmt } from "@/i18n/format";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { FailureCard } from "@/components/failure-card";
 import { SoundCard } from "@/components/sound-card";
 import { Knob } from "@/components/console/knob";
 import { Fader } from "@/components/console/fader";
-import { Led, Meter, Panel, PushButton, Rocker, Seg, SelectorRow } from "@/components/console/hardware";
+import { fitsSegments, Led, Meter, Panel, PushButton, Rocker, Seg, SelectorRow } from "@/components/console/hardware";
 import { PATCH_SLOTS, usePatches } from "@/components/console/patches";
 import "@/components/console/console.css";
 
@@ -61,29 +64,26 @@ function niceMarks(max: number): number[] {
   return out;
 }
 
-const PHASE_LABEL: Record<string, string> = {
-  queued: "QUEUED",
-  installing: "INSTALL",
-  loading: "LOADING",
-  downloading: "FETCH",
-  generating: "RENDER",
-  encoding: "ENCODE",
-  done: "DONE",
-};
+function phaseLabel(phase: string): string | undefined {
+  const phases: Record<string, string> = getText(consoleText).phases;
+  return phases[phase];
+}
 
 function summarise(req: GenerateRequest): string {
+  const t = getText(consoleText).summary;
   const bits = [`${req.duration_s.toFixed(1)}s`];
   if ((req.variations ?? 1) > 1) bits.push(`${req.variations}×`);
-  if (req.seed !== null && req.seed !== undefined) bits.push(`seed ${req.seed}`);
-  if (req.steps) bits.push(`${req.steps} st`);
+  if (req.seed !== null && req.seed !== undefined) bits.push(fmt(t.seed, { seed: req.seed }));
+  if (req.steps) bits.push(fmt(t.steps, { steps: req.steps }));
   if (req.cfg) bits.push(`cfg ${req.cfg}`);
-  if (req.negative_prompt) bits.push(`no “${req.negative_prompt}”`);
+  if (req.negative_prompt) bits.push(fmt(t.without, { prompt: req.negative_prompt }));
   return bits.join(" · ");
 }
 
 /* -------------------------------------------------------------- page */
 
 export function ConsolePage() {
+  const t = useText(consoleText);
   const s = useGenerateSession();
   const { models, model, settings, patch } = s;
 
@@ -111,15 +111,15 @@ export function ConsolePage() {
     // a little settle after a job finishes, then back to zero
     if (s.job?.status === "done") {
       setRest(1);
-      const t = setTimeout(() => setRest(0), 900);
-      return () => clearTimeout(t);
+      const timer = setTimeout(() => setRest(0), 900);
+      return () => clearTimeout(timer);
     }
     setRest(0);
   }, [s.running, s.job?.status]);
   const meterValue = s.running ? (s.job?.progress ?? 0.04) : rest;
 
   const errored = s.job?.status === "error" || s.turns[s.turns.length - 1]?.status === "error";
-  const phase = s.running ? PHASE_LABEL[s.job?.phase ?? "queued"] ?? "BUSY" : errored ? "ERROR" : "READY";
+  const phase = s.running ? phaseLabel(s.job?.phase ?? "queued") ?? t.phases.busy : errored ? t.phases.error : t.phases.ready;
 
   const roll = () => patch({ seed: Math.floor(Math.random() * (MAX_SEED + 1)), seedLocked: true });
 
@@ -148,6 +148,7 @@ export function ConsolePage() {
 
   return (
     <div className="console mx-auto w-full max-w-6xl space-y-3">
+      <h1 className="sr-only">{t.title}</h1>
       {/* ------------------------------------------------------ nameplate */}
       <Panel className="overflow-hidden" bodyClassName="pt-2 pb-3">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
@@ -156,14 +157,14 @@ export function ConsolePage() {
               <span className="font-heading text-lg font-semibold tracking-[0.18em] text-[var(--cx-nameplate)] uppercase">
                 Mirli
               </span>
-              <span className="cx-title mt-1">Console · Mk I · text-to-sfx rack</span>
+              <span className="cx-title mt-1">{t.tagline}</span>
             </div>
             <div className="hidden h-8 w-px bg-[var(--cx-line)] sm:block" />
             <div className="hidden items-center gap-4 sm:flex">
-              <Led on color="green" label="Power" />
-              <Led on={!s.running && !errored} label="Ready" />
-              <Led on={s.running} blink label="Busy" />
-              <Led on={Boolean(errored)} color="red" label="Err" />
+              <Led on color="green" label={t.lamps.power} />
+              <Led on={!s.running && !errored} label={t.lamps.ready} />
+              <Led on={s.running} blink label={t.lamps.busy} />
+              <Led on={Boolean(errored)} color="red" label={t.lamps.error} />
             </div>
           </div>
 
@@ -174,20 +175,20 @@ export function ConsolePage() {
                 {s.running && s.job?.message
                   ? s.job.message.slice(0, 40)
                   : s.sessionId
-                    ? `session ${s.sessionId.slice(0, 8)}`
-                    : "new session"}
+                    ? fmt(t.session, { id: s.sessionId.slice(0, 8) })
+                    : t.newSession}
               </span>
             </div>
-            <Meter value={meterValue} peak={s.running && (s.job?.progress ?? 0) > 0.9} />
+            <Meter value={meterValue} label={fmt(t.meter, { percent: Math.round(Math.min(1, Math.max(0, meterValue)) * 100) })} peak={s.running && (s.job?.progress ?? 0) > 0.9} />
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button asChild variant="ghost" size="icon-sm" className="text-[var(--cx-engrave)]">
-                  <Link to="/chat" aria-label="Switch to the conversation view">
+                  <Link to="/chat" aria-label={t.switchToChat}>
                     <MessageSquareTextIcon />
                   </Link>
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>Conversation view (same session)</TooltipContent>
+              <TooltipContent>{t.chatHint}</TooltipContent>
             </Tooltip>
           </div>
         </div>
@@ -197,21 +198,21 @@ export function ConsolePage() {
       <div className="grid gap-3 lg:grid-cols-[minmax(15rem,17rem)_minmax(0,1fr)_minmax(12rem,13rem)]">
         {/* MODEL bank */}
         <Panel
-          title="Model"
+          title={t.model.title}
           aside={
             model && (
               <span className="cx-label" style={{ color: "var(--cx-engrave-dim)" }}>
-                {formatHz(model.sample_rate)} · {model.channels === 1 ? "mono" : "stereo"}
+                {formatHz(model.sample_rate)} · {model.channels === 1 ? t.model.mono : t.model.stereo}
               </span>
             )
           }
         >
           {s.modelsLoading ? (
-            <p className="cx-label">Scanning…</p>
+            <p className="cx-label">{t.model.scanning}</p>
           ) : !models?.length ? (
-            <p className="cx-label">No models reported</p>
+            <p className="cx-label">{t.model.none}</p>
           ) : (
-            <div className="grid gap-1.5">
+            <div className="grid grid-cols-1 gap-1.5">
               {models.map((e) => {
                 const status = e.status;
                 const lamp = status === "loaded" || status === "installed";
@@ -228,7 +229,12 @@ export function ConsolePage() {
                           : "amber"
                     }
                     onClick={() => patch({ modelId: e.id })}
-                    title={`${e.name} · ${status.replace("_", " ")} · max ${e.max_duration_s}s · ${e.license.name}`}
+                    title={fmt(t.model.tooltip, {
+                      name: e.name,
+                      status: t.model.statuses[status] ?? status,
+                      seconds: e.max_duration_s,
+                      licence: e.license.name,
+                    })}
                     className={cn(!lamp && "opacity-70")}
                   >
                     <span className="flex items-baseline justify-between gap-2">
@@ -249,7 +255,7 @@ export function ConsolePage() {
               </span>
               {notReady && (
                 <Link to="/models" className="cx-label underline underline-offset-2" style={{ color: "var(--cx-lamp)" }}>
-                  install on Models →
+                  {t.model.install}
                 </Link>
               )}
             </div>
@@ -258,11 +264,11 @@ export function ConsolePage() {
 
         {/* PROGRAM */}
         <Panel
-          title="Program"
+          title={t.program.title}
           aside={
             <div className="flex items-center gap-3">
               <span className="cx-label" style={{ color: "var(--cx-engrave-dim)" }}>
-                material · action · space
+                {t.program.hint}
               </span>
               {s.llmEnabled && !s.isTts && (
                 <button
@@ -272,7 +278,7 @@ export function ConsolePage() {
                   disabled={!settings.prompt.trim() || s.enhancing}
                   onClick={() => s.enhance(1)}
                 >
-                  {s.enhancing ? "enhancing…" : "enhance"}
+                  {s.enhancing ? t.program.enhancing : t.program.enhance}
                 </button>
               )}
               {s.canUndoEnhance && (
@@ -282,7 +288,7 @@ export function ConsolePage() {
                   style={{ color: "var(--cx-engrave-dim)" }}
                   onClick={s.undoEnhance}
                 >
-                  undo
+                  {t.program.undo}
                 </button>
               )}
             </div>
@@ -294,8 +300,8 @@ export function ConsolePage() {
               rows={4}
               value={settings.prompt}
               onChange={(e) => patch({ prompt: e.target.value })}
-              placeholder="heavy wooden crate dropping onto a concrete floor, close mic, dry room"
-              aria-label="Prompt"
+              placeholder={t.program.placeholder}
+              aria-label={t.program.prompt}
               maxLength={2000}
             />
             <span className="cursor-bar">{settings.prompt.length}/2000</span>
@@ -308,11 +314,11 @@ export function ConsolePage() {
 
           <div className="mt-3 flex items-start gap-3">
             <Rocker
-              label="Reject"
+              label={t.program.reject}
               checked={Boolean(supports?.negative_prompt) && rejectOn(settings.negativePrompt)}
               disabled={!supports?.negative_prompt}
               onChange={(on) => patch({ negativePrompt: on ? (settings.negativePrompt || " ") : "" })}
-              hint={supports?.negative_prompt ? "Negative prompt — what to steer away from" : "This model has no negative conditioning"}
+              hint={supports?.negative_prompt ? t.program.rejectHint : t.program.rejectUnsupported}
             />
             <div
               className={cn("cx-tape min-w-0 flex-1 transition-opacity", (!supports?.negative_prompt || !rejectOn(settings.negativePrompt)) && "opacity-40")}
@@ -325,8 +331,8 @@ export function ConsolePage() {
                   if (supports?.negative_prompt && !rejectOn(settings.negativePrompt)) patch({ negativePrompt: " " });
                 }}
                 disabled={!supports?.negative_prompt}
-                placeholder={supports?.negative_prompt ? "reverb, music, voices" : "— not wired on this model —"}
-                aria-label="Negative prompt"
+                placeholder={supports?.negative_prompt ? t.program.negativePlaceholder : t.program.notWired}
+                aria-label={t.program.negativePrompt}
                 className="text-[12px]!"
               />
             </div>
@@ -334,16 +340,16 @@ export function ConsolePage() {
         </Panel>
 
         {/* TRANSPORT */}
-        <Panel title="Transport" bodyClassName="flex flex-col items-stretch gap-3">
+        <Panel title={t.transport.title} bodyClassName="flex flex-col items-stretch gap-3">
           <button
             type="button"
             className="cx-transport flex h-24 flex-col items-center justify-center gap-1"
             disabled={!s.canSubmit || Boolean(notReady)}
             onClick={() => s.submit()}
-            aria-label={s.running ? "Queue another generation" : "Generate"}
+            aria-label={s.running ? t.transport.queueAnother : t.transport.generate}
           >
             <span className="font-heading text-xl font-semibold tracking-[0.2em] uppercase">
-              Gen
+              {t.transport.gen}
             </span>
             <span className="cx-label" style={{ color: "inherit", opacity: 0.8 }}>
               {s.running ? `${Math.round((s.job?.progress ?? 0) * 100)}%` : "Ctrl + Enter"}
@@ -360,28 +366,28 @@ export function ConsolePage() {
               data-stop="true"
               className="cx-transport flex h-10 items-center justify-center"
               onClick={() => s.cancelCurrent()}
-              aria-label="Stop the running job"
+              aria-label={t.transport.stopLabel}
             >
               <span className="font-heading text-sm font-semibold tracking-[0.2em] uppercase">
-                Stop
+                {t.transport.stop}
               </span>
             </button>
           )}
           <div className="flex items-center justify-between">
-            <span className="cx-label">Est.</span>
+            <span className="cx-label">{t.transport.estimate}</span>
             <Seg value={s.estimateS != null ? formatDuration(s.estimateS) : "--"} digits={5} size="sm" dim={s.estimateS == null} />
           </div>
           <div className="flex items-center justify-between">
-            <span className="cx-label">Takes</span>
+            <span className="cx-label">{t.transport.takes}</span>
             <Seg value={String(settings.variations)} digits={1} size="sm" />
           </div>
           <div className="flex items-center justify-between">
-            <span className="cx-label">Out</span>
+            <span className="cx-label">{t.transport.out}</span>
             <Seg value={`${settings.duration.toFixed(1)}s`} digits={5} size="sm" />
           </div>
           {s.running && s.job?.status === "queued" && s.job.queue_position != null && (
             <span className="cx-label" style={{ color: "var(--cx-engrave-dim)" }}>
-              #{s.job.queue_position} in queue
+              {fmt(t.transport.queuePosition, { position: s.job.queue_position })}
             </span>
           )}
         </Panel>
@@ -391,18 +397,18 @@ export function ConsolePage() {
       <div className="grid gap-3 xl:grid-cols-4">
         <Panel
           className="xl:col-span-2"
-          title="Parameters"
+          title={t.parameters.title}
           aside={
             model && (
-              <span className="cx-label" style={{ color: "var(--cx-engrave-dim)" }}>
-                {model.name} · double-click a control to reset
+              <span className="cx-label truncate" style={{ color: "var(--cx-engrave-dim)" }}>
+                {fmt(t.parameters.hint, { model: model.name })}
               </span>
             )
           }
           bodyClassName="flex flex-wrap items-end justify-around gap-x-6 gap-y-5"
         >
           <Fader
-            label="Length"
+            label={t.parameters.length}
             value={settings.duration}
             min={0.5}
             max={maxDur}
@@ -416,14 +422,14 @@ export function ConsolePage() {
           />
 
           <SelectorRow
-            label="Takes"
+            label={t.parameters.takes}
             options={[1, 2, 3, 4]}
             value={settings.variations}
             onChange={(v) => patch({ variations: v })}
           />
 
           <Knob
-            label="Steps"
+            label={t.parameters.steps}
             value={settings.steps ?? model?.defaults.steps ?? 1}
             min={1}
             max={stepsMax}
@@ -436,7 +442,7 @@ export function ConsolePage() {
           />
 
           <Knob
-            label="Guidance"
+            label={t.parameters.guidance}
             value={settings.cfg ?? model?.defaults.cfg ?? 0}
             min={0}
             max={cfgMax}
@@ -454,14 +460,16 @@ export function ConsolePage() {
             <div className="flex flex-col items-center gap-1.5">
               <div className="flex items-center gap-2">
                 <div className="cx-seg text-sm" data-dim={!settings.seedLocked ? "true" : undefined} style={{ minWidth: "12ch" }}>
-                  <span className="ghost" aria-hidden="true">
-                    8888888888
-                  </span>
+                  {(settings.seedLocked || fitsSegments(t.parameters.random)) && (
+                    <span className="ghost" aria-hidden="true">
+                      8888888888
+                    </span>
+                  )}
                   <input
-                    aria-label="Seed"
+                    aria-label={t.parameters.seed}
                     inputMode="numeric"
                     value={settings.seedLocked ? (settings.seed ?? "") : ""}
-                    placeholder={settings.seedLocked ? "0" : "RANDOM"}
+                    placeholder={settings.seedLocked ? "0" : t.parameters.random}
                     disabled={!supports?.seed}
                     onChange={(e) => {
                       const digits = e.target.value.replace(/\D/g, "").slice(0, 10);
@@ -482,27 +490,27 @@ export function ConsolePage() {
                   className="cx-push h-9! min-h-0! w-9! shrink-0 justify-center! px-0!"
                   onClick={roll}
                   disabled={!supports?.seed}
-                  aria-label="Roll a new seed"
-                  title="Roll a new seed and lock it"
+                  aria-label={t.parameters.roll}
+                  title={t.parameters.rollHint}
                 >
                   <DicesIcon className="size-4" />
                 </button>
               </div>
-              <span className="cx-label">Seed</span>
+              <span className="cx-label">{t.parameters.seed}</span>
             </div>
             <Rocker
-              label="Lock"
+              label={t.parameters.lock}
               checked={settings.seedLocked}
               disabled={!supports?.seed}
               onChange={(on) => patch({ seedLocked: on, seed: on ? (settings.seed ?? Math.floor(Math.random() * (MAX_SEED + 1))) : settings.seed })}
-              hint="Locked: the same seed every take. Unlocked: a fresh seed per generation."
+              hint={t.parameters.lockHint}
             />
           </div>
         </Panel>
 
         {/* PATCH MEMORY */}
         <Panel
-          title="Patch memory"
+          title={t.patches.title}
           aside={
             <span className="flex items-center gap-1.5">
               <button
@@ -510,10 +518,10 @@ export function ConsolePage() {
                 className={cn("cx-push min-h-0! w-auto! px-2! py-1!", armed === "store" && "text-[var(--cx-lamp)]")}
                 aria-pressed={armed === "store"}
                 onClick={() => setArmed(armed === "store" ? null : "store")}
-                title="Arm, then press a slot to overwrite it with the current panel"
+                title={t.patches.storeHint}
               >
                 <span className="cx-label" style={{ color: "inherit" }}>
-                  Store
+                  {t.patches.store}
                 </span>
               </button>
               <button
@@ -521,10 +529,10 @@ export function ConsolePage() {
                 className={cn("cx-push min-h-0! w-auto! px-2! py-1!", armed === "clear" && "text-[var(--cx-red)]")}
                 aria-pressed={armed === "clear"}
                 onClick={() => setArmed(armed === "clear" ? null : "clear")}
-                title="Arm, then press a slot to empty it"
+                title={t.patches.clearHint}
               >
                 <span className="cx-label" style={{ color: "inherit" }}>
-                  Clr
+                  {t.patches.clear}
                 </span>
               </button>
             </span>
@@ -541,8 +549,8 @@ export function ConsolePage() {
                   onClick={() => recall(i)}
                   title={
                     p
-                      ? `${p.name}\n${p.settings.modelId} · ${p.settings.duration}s${p.settings.steps ? ` · ${p.settings.steps} st` : ""}${p.settings.cfg != null ? ` · cfg ${p.settings.cfg}` : ""}\n${armed === "store" ? "Press to overwrite" : armed === "clear" ? "Press to clear" : "Press to recall"}`
-                      : "Empty — press to store the current panel"
+                      ? `${p.name}\n${p.settings.modelId} · ${p.settings.duration}s${p.settings.steps ? ` · ${fmt(t.summary.steps, { steps: p.settings.steps })}` : ""}${p.settings.cfg != null ? ` · cfg ${p.settings.cfg}` : ""}\n${armed === "store" ? t.patches.pressToOverwrite : armed === "clear" ? t.patches.pressToClear : t.patches.pressToRecall}`
+                      : t.patches.emptyHint
                   }
                 >
                   <span className="flex items-center justify-between">
@@ -552,14 +560,14 @@ export function ConsolePage() {
                     <Led on={Boolean(p)} blink={Boolean(armed)} color={armed === "clear" ? "red" : "amber"} />
                   </span>
                   <span className="cx-label truncate text-left" style={{ color: p ? "var(--cx-engrave)" : "var(--cx-engrave-dim)", letterSpacing: "0.04em", textTransform: "none" }}>
-                    {p ? p.name : "— empty —"}
+                    {p ? p.name : t.patches.empty}
                   </span>
                 </button>
               );
             })}
           </div>
           <p className="cx-label mt-3" style={{ color: "var(--cx-engrave-dim)", whiteSpace: "normal", lineHeight: 1.6 }}>
-            A slot holds every control, prompt included. Empty slot: press to store. Full slot: press to recall; arm Store or Clr first to overwrite or empty it. Stored in this browser only.
+            {t.patches.about}
           </p>
         </Panel>
 
@@ -567,10 +575,10 @@ export function ConsolePage() {
             what's actually rendering sits beside the controls that drive it
             rather than pushed below the fold. */}
         <Panel
-          title="Monitor"
+          title={t.monitor.title}
           aside={
             <span className="cx-label" style={{ color: "var(--cx-engrave-dim)" }}>
-              {s.turns.length ? `${s.turns.length} take${s.turns.length === 1 ? "" : "s"}` : "empty"}
+              {s.turns.length ? count(t.monitor.takes, s.turns.length) : t.monitor.none}
             </span>
           }
           bodyClassName="space-y-3 max-h-[26rem] overflow-y-auto"
@@ -578,7 +586,7 @@ export function ConsolePage() {
           {ordered.length === 0 ? (
             <div className="cx-well flex items-center justify-center px-3 py-8 text-center">
               <span className="cx-label" style={{ color: "var(--cx-engrave-dim)", whiteSpace: "normal" }}>
-                Output appears here. Everything you render is also in the Library.
+                {t.monitor.empty}
               </span>
             </div>
           ) : (
@@ -595,7 +603,7 @@ export function ConsolePage() {
           )}
           {s.streamError && (
             <p className="cx-label" style={{ color: "var(--cx-red)", whiteSpace: "normal" }}>
-              Lost contact with the job stream: {s.streamError}
+              {fmt(t.monitor.lostContact, { error: s.streamError })}
             </p>
           )}
         </Panel>
@@ -626,6 +634,7 @@ function TakeRow({
   onRecall: () => void;
   onCancel: () => void;
 }) {
+  const t = useText(consoleText);
   const progress = live?.progress ?? 0;
   return (
     <article className="cx-well animate-in fade-in-0 overflow-hidden duration-300">
@@ -649,18 +658,18 @@ function TakeRow({
             <Seg value={`${Math.round(progress * 100)}%`} digits={4} size="sm" />
             <button type="button" className="cx-push min-h-0! w-auto! px-2! py-1!" onClick={onCancel}>
               <span className="cx-label" style={{ color: "inherit" }}>
-                Stop
+                {t.transport.stop}
               </span>
             </button>
           </span>
         ) : (
           <Tooltip>
             <TooltipTrigger asChild>
-              <button type="button" className="cx-push min-h-0! w-auto! px-2! py-1!" onClick={onRecall} aria-label="Recall these settings to the panel">
+              <button type="button" className="cx-push min-h-0! w-auto! px-2! py-1!" onClick={onRecall} aria-label={t.monitor.recallLabel}>
                 <PencilLineIcon className="size-3.5" />
               </button>
             </TooltipTrigger>
-            <TooltipContent>Recall to panel</TooltipContent>
+            <TooltipContent>{t.monitor.recall}</TooltipContent>
           </Tooltip>
         )}
       </header>
@@ -674,17 +683,17 @@ function TakeRow({
             />
           </div>
           <p className="cx-label mt-1.5" style={{ color: "var(--cx-engrave-dim)" }}>
-            {live ? PHASE_LABEL[live.phase] ?? live.phase : "STARTING"}
+            {live ? phaseLabel(live.phase) ?? live.phase : t.phases.starting}
             {live?.message ? ` · ${live.message}` : ""}
           </p>
         </div>
       ) : turn.status === "error" ? (
         <div className="px-3 pb-3">
-          <FailureCard compact failure={turn.failure} error={turn.error ?? "The job failed."} />
+          <FailureCard compact failure={turn.failure} error={turn.error ?? t.monitor.failed} />
         </div>
       ) : turn.status === "cancelled" ? (
         <p className="cx-label px-3 pb-3" style={{ color: "var(--cx-engrave-dim)" }}>
-          Cancelled
+          {t.monitor.cancelled}
         </p>
       ) : (
         <div className="bg-background/60 text-foreground border-t border-[var(--cx-line)]">

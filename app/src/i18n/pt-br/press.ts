@@ -274,7 +274,7 @@ const press: Messages["press"] = {
         caption: "A página inicial no tema claro.",
       },
       voiceLab: {
-        alt: "O Voice Lab: vozes salvas em cartões e em uma tabela, clonadas de um clipe ou embutidas em um modelo, com o número de leituras de cada uma",
+        alt: "O Voice Lab: vozes salvas em cartões, clonadas de um clipe ou embutidas em um modelo, acima de uma caixa para comparar várias vozes com a mesma frase",
         caption: "O Voice Lab, onde ficam as vozes iniciais, as embutidas e as clonadas.",
       },
       voiceClone: {
@@ -290,7 +290,7 @@ const press: Messages["press"] = {
         caption: "A página de música aceita um prompt de estilo ou uma letra.",
       },
       sfx: {
-        alt: "A página SFX: o editor de prompt ao lado de dez efeitos sonoros com seus selos de licença, modelos e durações",
+        alt: "A página SFX: o editor de prompt ao lado de onze efeitos sonoros com seus modelos, tags e durações",
         caption: "A página de efeitos sonoros. Cada versão guarda o prompt, o modelo e a seed.",
       },
       audiobookCast: {

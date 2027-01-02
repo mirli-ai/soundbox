@@ -13,26 +13,18 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import type { EditHistory } from "@/hooks/use-edit-history";
+import { count, getText } from "@/i18n/app";
+import { audiobookEditorText } from "@/i18n/en/app/audiobook-editor";
 import { errorMessage } from "@/lib/api";
 import { audiobookApi, type BookDetail, type Paragraph } from "@/lib/audiobook-api";
 import { abk } from "@/lib/audiobook-queries";
 
 import { announce } from "./announce";
 
-/** What each edit sounds like when it lands. */
-const SAID: Record<string, string> = {
-  "edit text": "Text saved",
-  cast: "Character assigned",
-  lock: "Locked",
-  unlock: "Unlocked",
-  split: "Paragraph split in two",
-  merge: "Merged with the next paragraph",
-  "add pause": "Pause added",
-  "add paragraph": "Paragraph added",
-  "delete paragraph": "Paragraph deleted",
-  "reorder paragraphs": "Paragraph moved",
-  "reorder chapters": "Chapter moved",
-};
+/** An edit this file makes: what Undo calls it is in `edits`, and what it
+ *  sounds like when it lands is in `said`. */
+type Edit = keyof typeof audiobookEditorText.en.said;
+type Failure = keyof typeof audiobookEditorText.en.failed;
 
 export interface BookOps {
   setText: (p: Paragraph, text: string) => Promise<void>;
@@ -61,11 +53,11 @@ export function useBookOps(bookId: string, history: EditHistory): BookOps {
 
   /** Run `fn`, refresh, and report a failure. Returns null on failure. */
   const run = useCallback(
-    async <T>(what: string, fn: () => Promise<T>): Promise<T | null> => {
+    async <T>(what: Failure, fn: () => Promise<T>): Promise<T | null> => {
       try {
         return await fn();
       } catch (err) {
-        toast.error(what, { description: errorMessage(err) });
+        toast.error(getText(audiobookEditorText).failed[what], { description: errorMessage(err) });
         return null;
       } finally {
         refresh();
@@ -79,9 +71,10 @@ export function useBookOps(bookId: string, history: EditHistory): BookOps {
 
   /** Push an undo step and tell screen-reader users what happened. */
   const record = useCallback(
-    (step: Parameters<EditHistory["push"]>[0]) => {
-      history.push(step);
-      announce(SAID[step.label] ?? step.label.charAt(0).toUpperCase() + step.label.slice(1));
+    (edit: Edit, step: Omit<Parameters<EditHistory["push"]>[0], "label">, deleted = 1) => {
+      const t = getText(audiobookEditorText);
+      history.push({ ...step, label: deleted > 1 ? count(t.deleteParagraphs, deleted) : t.edits[edit] });
+      announce(deleted > 1 ? count(t.saidDeleteParagraphs, deleted) : t.said[edit]);
     },
     [history],
   );
@@ -90,14 +83,13 @@ export function useBookOps(bookId: string, history: EditHistory): BookOps {
     const setText = async (p: Paragraph, text: string) => {
       const before = p.text;
       if (before === text) return;
-      const ok = await run("Could not save the paragraph", () =>
+      const ok = await run("save", () =>
         api.updateParagraph(bookId, p.id, { text }),
       );
       if (!ok) return;
-      record({
-        label: "edit text",
-        undo: () => void run("Undo failed", () => api.updateParagraph(bookId, r(p.id), { text: before })),
-        redo: () => void run("Redo failed", () => api.updateParagraph(bookId, r(p.id), { text })),
+      record("text", {
+        undo: () => void run("undo", () => api.updateParagraph(bookId, r(p.id), { text: before })),
+        redo: () => void run("redo", () => api.updateParagraph(bookId, r(p.id), { text })),
       });
     };
 
@@ -117,15 +109,14 @@ export function useBookOps(bookId: string, history: EditHistory): BookOps {
       if (paragraphs.length === 0) return;
       const before = paragraphs.map((p) => [p.id, p.character_id] as [string, string | null]);
       const ids = paragraphs.map((p) => p.id);
-      const ok = await run("Could not assign the character", () =>
+      const ok = await run("cast", () =>
         api.castParagraphs(bookId, ids, characterId),
       );
       if (!ok) return;
-      record({
-        label: "cast",
-        undo: () => void run("Undo failed", () => castMany(before)),
+      record("cast", {
+        undo: () => void run("undo", () => castMany(before)),
         redo: () =>
-          void run("Redo failed", () => api.castParagraphs(bookId, ids.map(r), characterId)),
+          void run("redo", () => api.castParagraphs(bookId, ids.map(r), characterId)),
       });
     };
 
@@ -135,32 +126,30 @@ export function useBookOps(bookId: string, history: EditHistory): BookOps {
     const setLocked = async (paragraphs: Paragraph[], locked: boolean) => {
       const ids = paragraphs.filter((p) => p.locked !== locked).map((p) => p.id);
       if (ids.length === 0) return;
-      const ok = await run("Could not change the lock", () => setLockedMany(ids, locked));
+      const ok = await run("lock", () => setLockedMany(ids, locked));
       if (!ok) return;
-      record({
-        label: locked ? "lock" : "unlock",
-        undo: () => void run("Undo failed", () => setLockedMany(ids, !locked)),
-        redo: () => void run("Redo failed", () => setLockedMany(ids, locked)),
+      record(locked ? "lock" : "unlock", {
+        undo: () => void run("undo", () => setLockedMany(ids, !locked)),
+        redo: () => void run("redo", () => setLockedMany(ids, locked)),
       });
     };
 
     const split = async (p: Paragraph, text: string, at: number) => {
       const before = p.text;
-      const result = await run("Could not split the paragraph", async () => {
+      const result = await run("split", async () => {
         if (text !== p.text) await api.updateParagraph(bookId, p.id, { text });
         return api.splitParagraph(bookId, p.id, at);
       });
       if (!result) return null;
       let secondId = result.second.id;
-      record({
-        label: "split",
+      record("split", {
         undo: () =>
-          void run("Undo failed", async () => {
+          void run("undo", async () => {
             await api.mergeWithNext(bookId, r(p.id));
             if (text !== before) await api.updateParagraph(bookId, r(p.id), { text: before });
           }),
         redo: () =>
-          void run("Redo failed", async () => {
+          void run("redo", async () => {
             if (text !== before) await api.updateParagraph(bookId, r(p.id), { text });
             const again = await api.splitParagraph(bookId, r(p.id), at);
             history.remap(secondId, again.second.id);
@@ -174,7 +163,7 @@ export function useBookOps(bookId: string, history: EditHistory): BookOps {
       // What the second paragraph was, so undo can put it back as it was.
       const list = qc.getQueryData<Paragraph[]>(abk.paragraphs(bookId, p.chapter_id)) ?? [];
       const next = list[list.findIndex((x) => x.id === p.id) + 1] ?? null;
-      const result = await run("Could not merge the paragraphs", () => api.mergeWithNext(bookId, p.id));
+      const result = await run("merge", () => api.mergeWithNext(bookId, p.id));
       if (!result) return;
       let removedId = result.removed_id;
       const restore = async () => {
@@ -188,10 +177,9 @@ export function useBookOps(bookId: string, history: EditHistory): BookOps {
           });
         }
       };
-      record({
-        label: "merge",
-        undo: () => void run("Undo failed", restore),
-        redo: () => void run("Redo failed", () => api.mergeWithNext(bookId, r(p.id))),
+      record("merge", {
+        undo: () => void run("undo", restore),
+        redo: () => void run("redo", () => api.mergeWithNext(bookId, r(p.id))),
       });
     };
 
@@ -209,7 +197,7 @@ export function useBookOps(bookId: string, history: EditHistory): BookOps {
     };
 
     const insert = async (chapterId: string, after: Paragraph | null, kind: "line" | "pause") => {
-      const made = await run("Could not add the paragraph", () =>
+      const made = await run("add", () =>
         api.addParagraph(bookId, chapterId, {
           text: "",
           kind,
@@ -219,11 +207,10 @@ export function useBookOps(bookId: string, history: EditHistory): BookOps {
       );
       if (!made) return null;
       let id = made.id;
-      record({
-        label: kind === "pause" ? "add pause" : "add paragraph",
-        undo: () => void run("Undo failed", () => api.deleteParagraph(bookId, r(id))),
+      record(kind === "pause" ? "addPause" : "addParagraph", {
+        undo: () => void run("undo", () => api.deleteParagraph(bookId, r(id))),
         redo: () =>
-          void run("Redo failed", async () => {
+          void run("redo", async () => {
             const again = await recreate(chapterId, { ...made, id });
             id = again.id;
           }),
@@ -234,39 +221,37 @@ export function useBookOps(bookId: string, history: EditHistory): BookOps {
     const remove = async (paragraphs: Paragraph[]) => {
       const doomed = paragraphs.filter((p) => !p.locked).sort((a, b) => a.position - b.position);
       if (doomed.length === 0) return;
-      const ok = await run("Could not delete", () =>
+      const ok = await run("delete", () =>
         Promise.all(doomed.map((p) => api.deleteParagraph(bookId, p.id))),
       );
       if (!ok) return;
       // Ids change on every restore; keep the latest for the next redo.
       let current = doomed.map((p) => ({ ...p }));
-      record({
-        label: doomed.length === 1 ? "delete paragraph" : `delete ${doomed.length} paragraphs`,
+      record("deleteParagraph", {
         undo: () =>
-          void run("Undo failed", async () => {
+          void run("undo", async () => {
             const back: Paragraph[] = [];
             // In reading order, so each lands at its old position.
             for (const p of current) back.push(await recreate(p.chapter_id, p));
             current = current.map((p, i) => ({ ...p, id: back[i]!.id }));
           }),
         redo: () =>
-          void run("Redo failed", () =>
+          void run("redo", () =>
             Promise.all(current.map((p) => api.deleteParagraph(bookId, r(p.id)))),
           ),
-      });
+      }, doomed.length);
     };
 
     const reorderParagraphs = async (chapterId: string, before: string[], after: string[]) => {
-      const ok = await run("Could not reorder the paragraphs", () =>
+      const ok = await run("reorderParagraphs", () =>
         api.reorderParagraphs(bookId, chapterId, after),
       );
       if (!ok) return;
-      record({
-        label: "reorder paragraphs",
+      record("reorderParagraphs", {
         undo: () =>
-          void run("Undo failed", () => api.reorderParagraphs(bookId, chapterId, before.map(r))),
+          void run("undo", () => api.reorderParagraphs(bookId, chapterId, before.map(r))),
         redo: () =>
-          void run("Redo failed", () => api.reorderParagraphs(bookId, chapterId, after.map(r))),
+          void run("redo", () => api.reorderParagraphs(bookId, chapterId, after.map(r))),
       });
     };
 
@@ -277,12 +262,11 @@ export function useBookOps(bookId: string, history: EditHistory): BookOps {
         const byId = new Map(book.chapters.map((c) => [c.id, c]));
         return { ...book, chapters: after.flatMap((id, i) => (byId.has(id) ? [{ ...byId.get(id)!, position: i }] : [])) };
       });
-      const ok = await run("Could not reorder the chapters", () => api.reorderChapters(bookId, after));
+      const ok = await run("reorderChapters", () => api.reorderChapters(bookId, after));
       if (!ok) return;
-      record({
-        label: "reorder chapters",
-        undo: () => void run("Undo failed", () => api.reorderChapters(bookId, before)),
-        redo: () => void run("Redo failed", () => api.reorderChapters(bookId, after)),
+      record("reorderChapters", {
+        undo: () => void run("undo", () => api.reorderChapters(bookId, before)),
+        redo: () => void run("redo", () => api.reorderChapters(bookId, after)),
       });
     };
 

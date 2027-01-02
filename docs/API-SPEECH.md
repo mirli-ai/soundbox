@@ -44,6 +44,8 @@ other transcript, over HTTP and over MCP alike.
 | `steps` | integer | No | 1 to 500 |
 | `cfg` | number | No | 0 to 30 |
 | `request_options` | object | No | How the lines are read. Keys are names from the model's `params` on the [model object](./API-MODELS.md#model-object), up to 60 characters; values are strings up to 2,000 characters. Unknown keys are accepted |
+| `read_numbers` | string | No | `auto`, `on` or `off`: whether English numbers, dates, money and units are written as words before the model reads them. Default: the [`read_numbers` setting](./API-SETTINGS.md#settings-object) |
+| `use_dictionary` | boolean | No | Apply the shared [pronunciation dictionary](./GENERATING-SPEECH.md#pronunciation). Default `true` |
 | `load_options` | object | No | Load-time settings as string values, such as PocketTTS' `language` |
 | `name` | string | No | Name for the sound, up to 200 characters. Default: from the first line |
 | `tags` | string[] | No | Normalised as on [Generate a sound](./API-GENERATE.md#generate-a-sound) |
@@ -109,7 +111,7 @@ the [model object](./API-MODELS.md#model-object). Client examples are in
 | `seed` | integer | No | 0 to 2,147,483,647 |
 | `steps` | integer | No | 1 to 500 |
 | `cfg` | number | No | 0 to 30 |
-| `request_options` | object | No | As on `POST /api/speak` |
+| `request_options`, `read_numbers`, `use_dictionary` | | No | As on `POST /api/speak` |
 | `save` | boolean | No | `true` also saves the audio to the library. Default `false` |
 | `name` | string | No | Name for a saved sound, up to 200 characters |
 | `tags` | string[] | No | Tags for a saved sound |
@@ -152,6 +154,96 @@ audio has started ends the body without an error.
 | `400` | Before any audio: the model is unknown or not `tts`, `voice_id` names no voice, or a Fish Audio clip has no transcript |
 | `409` | `reason: "unsupported"`: the model cannot stream on this audio.cpp build |
 | `409` | `reason: "busy"`: another stream or a running generation holds the GPU. `retry_after_s`, also sent as `Retry-After`, estimates the wait in seconds, or is null |
+
+## Stream text into speech
+
+`GET /api/speak/socket` (WebSocket)
+
+Reads text aloud while it is still being written. Send the words of a chat
+reply as they arrive: Mirli cuts them into sentences, reads each one as soon as
+it is complete, and stops at once when you cancel.
+
+The connection needs the same [access token](./INSTALL-ACCESS.md#access-token)
+as any request, as an `Authorization` header or the session cookie. It is not
+read from the URL. A web page on another site cannot connect.
+
+Messages are JSON text frames. These are the ones you send:
+
+| `type` | Fields | Description |
+|---|---|---|
+| `config` | `model`, and optionally `voice_id`, `seed`, `steps`, `cfg`, `request_options` and `read_numbers`, as on [Stream speech](#stream-speech) | Send it first. Another one applies to the utterances after it |
+| `text` | `id`, `text`, `flush` | More text for the utterance `id`, which you choose. `flush: true` marks its last text. Text with a new `id` also finishes the utterance before it |
+| `cancel` | `id` | Stop the utterance and drop the rest of its text |
+
+These are the ones you receive:
+
+| `type` | Fields | Description |
+|---|---|---|
+| `ready` | `model`, `voice_id`, `format` | The `config` was accepted |
+| `start` | `id`, `sample_rate`, `channels`, `encoding: "pcm_s16le"` | Audio for `id` follows |
+| Binary frame | | Interleaved 16-bit little-endian PCM for the latest `start` |
+| `done` | `id`, `duration_s`, `ttft_ms` | The utterance is finished. `ttft_ms` is the time from its first complete sentence to its first audio, or null when it had no words |
+| `cancelled` | `id` | No more audio for `id` follows |
+| `error` | `code`, `message`, and `id` when one utterance failed | See the table of errors |
+
+This example speaks a reply as it is written, with the
+[`ws`](https://www.npmjs.com/package/ws) package:
+
+```js title="JavaScript"
+import { createWriteStream } from "node:fs";
+import WebSocket from "ws";
+
+const socket = new WebSocket("ws://127.0.0.1:17494/api/speak/socket");
+const audio = createWriteStream("reply.pcm");
+const send = (message) => socket.send(JSON.stringify(message));
+
+socket.on("open", () => {
+  send({ type: "config", model: "audiocpp-voxcpm2" });
+  send({ type: "text", id: "reply-1", text: "Sure, I can help with that. Here" });
+  send({ type: "text", id: "reply-1", text: " is what I found.", flush: true });
+});
+
+socket.on("message", (data, isBinary) => {
+  if (isBinary) return audio.write(data);
+  const message = JSON.parse(data);
+  console.log(message);
+  if (message.type === "done" || message.type === "error") socket.close();
+});
+```
+
+An `error` with an `id` ends that utterance, except for `id_in_use`, and the
+connection stays open:
+
+| `code` | Cause |
+|---|---|
+| `busy` | A generation holds the GPU. `retry_after_s` estimates the wait, or is null. Once an utterance has started, its later sentences wait up to 30 seconds instead |
+| `no_config` | No `config` has been accepted |
+| `id_in_use` | The `id` belongs to an utterance whose text is finished. The text is ignored, and the utterance goes on |
+| Any other | The model failed. `message` says why |
+
+An `error` after a `config` is `model_not_found`, or `unsupported` for a model
+that cannot stream. Send another `config`.
+
+After any other `error` the server closes the connection:
+
+| Close code | Cause |
+|---|---|
+| `1000` | Nothing was sent or read for 5 minutes |
+| `1001` | The server is stopping |
+| `1008` | A message is not valid, over 20,000 characters are waiting to be read, or 32 utterances or 8 `config` messages are waiting |
+| `1009` | A message is over 64 KB |
+| `1011` | The server failed |
+| `1013` | 16 connections are open |
+
+Nothing is saved to the library. Cancelling an utterance while it is being
+read stops the model, so the next sentence waits for it to load again.
+
+| Status | Cause |
+|---|---|
+| `401` | The access token is missing or wrong |
+| `403` | A web page on another site made the request |
+| `426` | The request is not a WebSocket handshake |
+| `429` | Too many wrong access tokens came from this address |
 
 ## Convert a voice
 

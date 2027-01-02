@@ -27,10 +27,14 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
+import { getText } from "@/i18n/app";
+import { midiText } from "@/i18n/en/app/midi";
+
 export type MidiAccessState = "unsupported" | "idle" | "connecting" | "granted" | "denied";
 
 export interface MidiPort {
   id: string;
+  /** "" when the device gives none. */
   name: string;
 }
 
@@ -50,6 +54,7 @@ export interface MidiMessage {
   data2: number;
   /** 0-1 for notes and CCs; -1 to 1 for bend. */
   value: number;
+  /** "" when the device gives none. */
   portName: string;
 }
 
@@ -211,7 +216,7 @@ export function useMidiInput(handlers: MidiInputHandlers): MidiInputHook {
     const channel = (data[0]! & 0x0f) + 1;
     const data1 = data[1]!;
     const data2 = data.length > 2 ? data[2]! : 0;
-    const portName = port?.name ?? "MIDI input";
+    const portName = port?.name ?? "";
 
     const message = decode(status, channel, data1, data2, portName);
 
@@ -248,7 +253,7 @@ export function useMidiInput(handlers: MidiInputHandlers): MidiInputHook {
     if (midi === null) return;
     const ports: MidiPort[] = [];
     midi.inputs.forEach((input) => {
-      ports.push({ id: input.id, name: input.name ?? "MIDI input" });
+      ports.push({ id: input.id, name: input.name ?? "" });
       input.onmidimessage = onMessage;
     });
     setInputs(ports);
@@ -293,10 +298,10 @@ export function useMidiInput(handlers: MidiInputHandlers): MidiInputHook {
       setState("denied");
       setError(
         remembered
-          ? "This site is blocked from using MIDI devices."
+          ? getText(midiText).connection.blocked
           : cause instanceof Error
             ? cause.message
-            : "This browser would not give access to MIDI devices.",
+            : getText(midiText).connection.refused,
       );
     }
   }, [sync]);

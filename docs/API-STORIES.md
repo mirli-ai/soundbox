@@ -3,8 +3,9 @@
 A story is a script that persists and gets arranged: each line has a place in
 the reading order and a place on the timeline. The studio's timelines are
 stories too. Lines and clips are on
-[Story segments endpoints](./API-SEGMENTS.md), and lanes on
-[Story tracks endpoints](./API-TRACKS.md). Agents reach the same work through
+[Story segments endpoints](./API-SEGMENTS.md), lanes on
+[Story tracks endpoints](./API-TRACKS.md), and a story's video and markers on
+[Story video endpoints](./API-STORY-VIDEO.md). Agents reach the same work through
 the [MCP tools](./MCP-STORIES.md#stories).
 
 Each endpoint lists the errors it returns itself. Any endpoint can also return
@@ -24,6 +25,7 @@ The story endpoints return this object:
 | `segment_count` | integer | How many segments it has |
 | `studio` | string or null | A guess at what it holds, made on every read: `voice` when any line has a voice or text, otherwise `music` or `sfx` from its clips' models, or `null` |
 | `builder` | string | Which builder opens it: `script` or `music`. Stories made before the field existed take it from `studio` |
+| `is_chapter` | boolean | Whether it is a chapter of an audiobook. Only when you get one story |
 | `timeline` | object[] | List only. Up to 64 clips, earliest first, each `{ t, s, d }`: lane, start and length in seconds, for drawing a thumbnail. Pauses are left out, and an unspoken line's length is estimated from its word count |
 
 ## List stories
@@ -226,8 +228,8 @@ Opens a server-sent event stream of changes to one story. Each event is a
   stream always starts with one.
 - `{ "type": "changed" }`: the story, its segments or its lanes changed.
 - `{ "type": "request", "id", "op", "payload" }`: a question for an open
-  studio. `op` is `context` (its live state) or `apply` (edits to run through
-  its own handlers). Sent only to the most recently opened stream with
+  studio. `op` is `context` (its live state), `apply` (edits to run through
+  its own handlers) or `frames` (stills from its video). Sent only to the most recently opened stream with
   `?answer=1`.
 
 | Name | Type | Required | Description |
@@ -298,6 +300,7 @@ bypassed devices are skipped. The job fails when no heard clip has audio.
 |---|---|---|---|
 | `<STORY_ID>` | string | Yes | The story's id |
 | `mastering` | object | No | `character` and `loudness`, as in [Master a sound](./API-SOUNDS.md#master-a-sound). Masters the mix as well |
+| `file` | string | No | `wav`, `mp3`, `ogg` or `opus`. Also writes the result to a file in the exports folder. All but `wav` need ffmpeg |
 
 With `mastering`, the job makes two sounds: the master, then the plain mix it
 was made from.
@@ -310,7 +313,9 @@ curl -X POST -H 'X-Soundbox: 1' \
 ```
 
 A successful response is `202 Accepted` with the job's id. The finished job's
-`result` holds `sounds`, the new sounds' ids, and `story_id`:
+`result` holds `sounds`, the new sounds' ids, and `story_id`. With `file`, it also
+holds `file`, in the shape of a [sound export](./EXPORT-PRESETS.md), or
+`file_error` when the file could not be written:
 
 ```json
 {

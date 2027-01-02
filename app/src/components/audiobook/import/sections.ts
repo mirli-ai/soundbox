@@ -23,14 +23,15 @@ export interface WorkingSection {
 let keySeq = 0;
 const nextKey = () => `s${++keySeq}`;
 
-export const KIND_LABEL: Record<ChapterKind, string> = {
-  chapter: "Chapter",
-  front_matter: "Front matter",
-  back_matter: "Back matter",
-  opening_credits: "Opening credits",
-  closing_credits: "Closing credits",
-  retail_sample: "Retail sample",
-};
+/** In the order the picker lists them; their names are `kinds` in `audiobook.ts`. */
+export const KINDS: ChapterKind[] = [
+  "chapter",
+  "front_matter",
+  "back_matter",
+  "opening_credits",
+  "closing_credits",
+  "retail_sample",
+];
 
 export function initialSections(sections: ImportSection[]): WorkingSection[] {
   return sections.map((s, i) => ({

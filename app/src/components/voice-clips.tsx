@@ -18,6 +18,9 @@
 /* oxlint-disable only-export-components */
 
 import { useRef, useState } from "react";
+import { count, getText, useText } from "@/i18n/app";
+import { voicesText } from "@/i18n/en/app/voices";
+import { fmt } from "@/i18n/format";
 import { MicIcon, SquareIcon, Trash2Icon, UploadIcon } from "@/lib/icons";
 import { toast } from "sonner";
 
@@ -46,10 +49,10 @@ export function clipsLength(voice: Voice): number | null {
 
 /** "1 clip", "3 clips · 24s" — the line a clone's card carries. */
 export function clipsSummary(voice: Voice): string | null {
-  const count = voice.samples?.length ?? 0;
-  if (voice.kind !== "clone" || count === 0) return null;
+  const clips = voice.samples?.length ?? 0;
+  if (voice.kind !== "clone" || clips === 0) return null;
   const total = clipsLength(voice);
-  const label = count === 1 ? "1 clip" : `${count} clips`;
+  const label = count(getText(voicesText).clips.count, clips);
   return total === null ? label : `${label} · ${formatDuration(total)}`;
 }
 
@@ -64,14 +67,14 @@ export function TidySwitch({
   checked: boolean;
   onCheckedChange: (v: boolean) => void;
 }) {
+  const t = useText(voicesText).clips;
   return (
     <div className="flex items-start gap-3">
       <Switch id={id} checked={checked} onCheckedChange={onCheckedChange} className="mt-0.5" />
       <div className="space-y-0.5">
-        <Label htmlFor={id}>Tidy the clip</Label>
+        <Label htmlFor={id}>{t.tidy}</Label>
         <p className="text-muted-foreground text-xs">
-          Cuts silence off both ends and pulls a clipping peak back. It never makes a clip
-          louder or changes its tone — that is the voice.
+          {t.tidyHint}
         </p>
       </div>
     </div>
@@ -84,6 +87,8 @@ export function TidySwitch({
  * server joins them, level-matched, into the one reference the model reads.
  */
 export function VoiceClipsSection({ voice }: { voice: Voice }) {
+  const text = useText(voicesText);
+  const t = text.clips;
   const add = useAddVoiceSample();
   const remove = useDeleteVoiceSample();
   const update = useUpdateVoice();
@@ -107,7 +112,7 @@ export function VoiceClipsSection({ voice }: { voice: Voice }) {
         { onSuccess: () => { recorder.reset(); setReferenceText(""); } },
       );
     } catch (exc) {
-      toast.error(exc instanceof Error ? exc.message : "Could not read that audio.");
+      toast.error(exc instanceof Error ? exc.message : text.couldNotReadAudio);
     } finally {
       setPreparing(false);
     }
@@ -127,11 +132,11 @@ export function VoiceClipsSection({ voice }: { voice: Voice }) {
               <Button
                 variant="ghost"
                 size="icon-sm"
-                aria-label={`Remove clip ${i + 1}`}
+                aria-label={fmt(t.remove, { n: i + 1 })}
                 // The last clip cannot go: with none it is not a voice. The
                 // server refuses too; disabling says so before the click.
                 disabled={samples.length <= 1 || remove.isPending}
-                title={samples.length <= 1 ? "A voice needs at least one clip" : undefined}
+                title={samples.length <= 1 ? t.needsOne : undefined}
                 onClick={() => remove.mutate({ voiceId: voice.id, sampleId: sample.id })}
               >
                 <Trash2Icon />
@@ -142,12 +147,12 @@ export function VoiceClipsSection({ voice }: { voice: Voice }) {
               multiline
               allowEmpty
               value={sample.reference_text ?? ""}
-              label={`Transcript of clip ${i + 1}`}
-              placeholder="Add the exact words spoken in this clip"
-              onCommit={(text) =>
+              label={fmt(t.transcriptOf, { n: i + 1 })}
+              placeholder={t.transcriptPlaceholder}
+              onCommit={(words) =>
                 update.mutateAsync({
                   id: voice.id,
-                  patch: { samples: [{ id: sample.id, reference_text: text.trim() || null }] },
+                  patch: { samples: [{ id: sample.id, reference_text: words.trim() || null }] },
                 })
               }
               className="text-muted-foreground pl-6 text-xs"
@@ -158,32 +163,31 @@ export function VoiceClipsSection({ voice }: { voice: Voice }) {
 
       {samples.length > 1 && voice.reference_file && (
         <div className="grid gap-1">
-          <p className="text-muted-foreground text-xs">What the model hears, joined:</p>
+          <p className="text-muted-foreground text-xs">{t.joined}</p>
           <audio controls preload="none" src={voice.reference_file} className="h-8 w-full" />
         </div>
       )}
 
       {full ? (
         <p className="text-muted-foreground text-sm">
-          That is {MAX_CLIPS} clips, the most a voice holds. Remove one to add another.
+          {fmt(t.full, { max: MAX_CLIPS })}
         </p>
       ) : (
         <div className="bg-muted/25 ring-border grid gap-3 rounded-lg p-3 ring-1 ring-inset">
           <p className="text-muted-foreground text-xs">
-            Several clips of the same speaker clone better than one. Three to five short
-            clips is plenty.
+            {t.several}
           </p>
           <div className="grid gap-1.5">
-            <Label htmlFor={`new-clip-transcript-${voice.id}`}>Transcript of the new clip</Label>
+            <Label htmlFor={`new-clip-transcript-${voice.id}`}>{t.newTranscript}</Label>
             <Textarea
               id={`new-clip-transcript-${voice.id}`}
               value={referenceText}
               maxLength={20000}
               onChange={(e) => setReferenceText(e.target.value)}
-              placeholder="The exact words spoken in the clip you are adding"
+              placeholder={t.newTranscriptPlaceholder}
               className="min-h-14 text-sm"
             />
-            <p className="text-muted-foreground text-xs">Required for Fish Audio.</p>
+            <p className="text-muted-foreground text-xs">{t.fishAudio}</p>
           </div>
           <input
             ref={fileInput}
@@ -204,27 +208,27 @@ export function VoiceClipsSection({ voice }: { voice: Voice }) {
               onClick={() => fileInput.current?.click()}
             >
               <UploadIcon />
-              Add a file
+              {t.addFile}
             </Button>
             {recorder.state === "recording" ? (
               <Button variant="destructive" size="sm" onClick={recorder.stop}>
                 <SquareIcon />
-                Stop · {recorder.seconds}s
+                {fmt(t.stop, { seconds: recorder.seconds })}
               </Button>
             ) : (
               <Button variant="outline" size="sm" disabled={busy} onClick={() => void recorder.start()}>
                 <MicIcon />
-                {recorder.state === "recorded" ? "Record again" : "Record"}
+                {recorder.state === "recorded" ? t.recordAgain : t.record}
               </Button>
             )}
-            {busy && <span className="text-muted-foreground text-xs">Adding…</span>}
+            {busy && <span className="text-muted-foreground text-xs">{t.adding}</span>}
           </div>
           {recorder.error && <p className="text-destructive text-xs">{recorder.error}</p>}
           {recorder.url && recorder.blob && (
             <div className="flex items-center gap-2">
               <audio src={recorder.url} controls className="h-8 min-w-0 flex-1" />
               <Button size="sm" disabled={busy} onClick={() => recorder.blob && void addClip(recorder.blob)}>
-                Add this take
+                {t.addTake}
               </Button>
             </div>
           )}

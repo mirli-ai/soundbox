@@ -7,6 +7,9 @@
 import { CheckIcon, Loader2Icon, PlusIcon } from "@/lib/icons";
 import { Link } from "react-router-dom";
 
+import { getText, useText } from "@/i18n/app";
+import { listenText } from "@/i18n/en/app/listen";
+import { fmt } from "@/i18n/format";
 import { Button } from "@/components/ui/button";
 
 import { formatShort, listenedPercent } from "@/lib/listen-api";
@@ -16,16 +19,10 @@ import { cn } from "@/lib/utils";
 import { ListenCover } from "./listen-cover";
 import type { AddState } from "./use-add-classic";
 
-const BADGE: Record<ExploreItem["status"], string | null> = {
-  voiced: null,
-  unvoiced: "Not voiced yet",
-  classic: "Classic",
-};
-
 export function lengthLabel(it: ExploreItem): string {
   if (it.length_s <= 0) return "";
   const t = formatShort(it.length_s);
-  return it.status === "voiced" ? t : `about ${t}`;
+  return it.status === "voiced" ? t : fmt(getText(listenText).about, { length: t });
 }
 
 export function ExploreCard({
@@ -41,8 +38,10 @@ export function ExploreCard({
   addState?: AddState | null;
   className?: string;
 }) {
+  const t = useText(listenText);
+  const statusBadge = { voiced: null, unvoiced: t.notVoiced, classic: t.card.classic }[item.status];
   const percent = item.book ? listenedPercent(item.book) : null;
-  const badge = addState === "added" ? "In library" : BADGE[item.status];
+  const badge = addState === "added" ? t.card.inLibrary : statusBadge;
   const body = (
     <>
       <div className="relative">
@@ -63,7 +62,7 @@ export function ExploreCard({
         )}
       </div>
       <p className="mt-2 line-clamp-2 text-sm leading-snug font-medium">{item.title}</p>
-      <p className="text-muted-foreground truncate text-xs">{item.author ?? "Unknown author"}</p>
+      <p className="text-muted-foreground truncate text-xs">{item.author ?? t.unknownAuthor}</p>
       <p className="text-muted-foreground mt-0.5 text-xs tabular-nums">{lengthLabel(item)}</p>
     </>
   );
@@ -79,7 +78,7 @@ export function ExploreCard({
       <button
         type="button"
         onClick={() => onPickClassic(item)}
-        aria-label={`${item.title}: details`}
+        aria-label={fmt(t.card.details, { title: item.title })}
         className="block w-full min-w-0 text-left"
       >
         {body}
@@ -89,8 +88,8 @@ export function ExploreCard({
           data-tour="ex-add"
           size="icon-sm"
           variant={addState ? "secondary" : "default"}
-          aria-label={addState === "added" ? `${item.title} is in your library` : `Add ${item.title} to your library`}
-          title={addState === "added" ? "In your library" : "Add to library"}
+          aria-label={fmt(addState === "added" ? t.card.isInLibrary : t.card.add, { title: item.title })}
+          title={addState === "added" ? t.card.inYourLibrary : t.card.addToLibrary}
           disabled={addState !== null}
           onClick={() => onAddClassic(item)}
           className={cn(

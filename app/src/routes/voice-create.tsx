@@ -22,6 +22,10 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { getText, useText } from "@/i18n/app";
+import { sharedText } from "@/i18n/en/app/shared";
+import { voicesText } from "@/i18n/en/app/voices";
+import { fmt, rich } from "@/i18n/format";
 import {
   ArrowLeftIcon,
   AudioLinesIcon,
@@ -72,6 +76,13 @@ const MAX_TOTAL_S = 90;
 const MAX_CLIPS = 5;
 
 const SYSTEM_INPUT = "__system__";
+
+/** A link inside a message. */
+const linkTo = (to: string) => (c: string) => (
+  <Link to={to} className="text-foreground underline underline-offset-4">
+    {c}
+  </Link>
+);
 
 function useTtsModels(): Model[] {
   const models = useModels();
@@ -185,18 +196,21 @@ function MethodCard({
 }
 
 export function BackLink() {
+  const t = useText(voicesText);
   return (
     <Link
       to="/voice/new"
       className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-sm"
     >
       <ArrowLeftIcon className="size-4" />
-      Voice creation
+      {t.create.title}
     </Link>
   );
 }
 
 export function VoiceCreatePage() {
+  const text = useText(voicesText);
+  const t = text.create;
   const importer = useImportVoice();
   const importInput = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
@@ -210,18 +224,18 @@ export function VoiceCreatePage() {
           className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-sm"
         >
           <ArrowLeftIcon className="size-4" />
-          Voice Lab
+          {text.voiceLab}
         </Link>
-        <h1 className="font-heading mt-2 text-3xl">Voice creation</h1>
+        <h1 className="font-heading mt-2 text-3xl">{t.title}</h1>
         <p className="text-muted-foreground max-w-2xl text-sm">
-          Every voice here is made on your machine. Pick how this one starts.
+          {t.intro}
         </p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <MethodCard
-          title="Clone"
-          description="Copy a speaker from clips you upload or record — up to five of the same person."
+          title={t.clone}
+          description={t.cloneAbout}
           gauge={
             <RingGauge
               value={MAX_TOTAL_S * 0.35}
@@ -231,52 +245,52 @@ export function VoiceCreatePage() {
               <MicIcon className={iconCls} />
             </RingGauge>
           }
-          marks={`Min ${MIN_CLIP_S} sec · Max ${MAX_TOTAL_S} sec`}
+          marks={fmt(t.range, { min: MIN_CLIP_S, max: MAX_TOTAL_S })}
           action={
             <Button asChild>
-              <Link to="/voice/new/clone">Create</Link>
+              <Link to="/voice/new/clone">{t.create}</Link>
             </Button>
           }
         />
         <MethodCard
-          title="Describe"
-          description="Write what it sounds like, hear three takes and keep one."
+          title={t.describe}
+          description={t.describeAbout}
           gauge={
             <RingGauge value={0} max={1}>
               <WandSparklesIcon className={iconCls} />
             </RingGauge>
           }
-          marks="No audio needed"
+          marks={t.noAudio}
           action={
             <Button asChild>
-              <Link to="/voice/new/describe">Create</Link>
+              <Link to="/voice/new/describe">{t.create}</Link>
             </Button>
           }
         />
         <MethodCard
-          title="Built-in"
-          description="Save a named voice a text-to-speech model already ships. Tied to that model."
+          title={t.builtin}
+          description={t.builtinAbout}
           gauge={
             <RingGauge value={0} max={1}>
               <AudioLinesIcon className={iconCls} />
             </RingGauge>
           }
-          marks="No audio needed"
+          marks={t.noAudio}
           action={
             <Button asChild>
-              <Link to="/voice/new/builtin">Create</Link>
+              <Link to="/voice/new/builtin">{t.create}</Link>
             </Button>
           }
         />
         <MethodCard
-          title="Import"
-          description="Bring in a .soundbox-voice.json exported from Mirli on another machine, or a backup."
+          title={t.import}
+          description={t.importAbout}
           gauge={
             <RingGauge value={0} max={1}>
               <FileJsonIcon className={iconCls} />
             </RingGauge>
           }
-          marks="One voice file"
+          marks={t.oneFile}
           action={
             <>
               <input
@@ -297,7 +311,7 @@ export function VoiceCreatePage() {
                 disabled={importer.isPending}
                 onClick={() => importInput.current?.click()}
               >
-                {importer.isPending ? "Importing…" : "Choose file"}
+                {importer.isPending ? text.importing : t.chooseFile}
               </Button>
             </>
           }
@@ -305,15 +319,10 @@ export function VoiceCreatePage() {
       </div>
 
       <p className="text-muted-foreground text-sm">
-        Have a sound in your Library already?{" "}
-        <Link
-          to="/library/speech"
-          className="text-foreground underline underline-offset-4"
-        >
-          Open it
-        </Link>{" "}
-        and choose <em>Make a voice from this</em> — it lands in Clone as the
-        first clip.
+        {rich(t.fromLibrary, {
+          library: linkTo("/library/speech"),
+          menu: (c) => <em>{c}</em>,
+        })}
       </p>
     </div>
   );
@@ -361,6 +370,8 @@ async function wavSeconds(wav: Blob): Promise<number | null> {
 let clipSeq = 0;
 
 export function VoiceCloneCreatePage() {
+  const text = useText(voicesText);
+  const t = text.clone;
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const fromId = searchParams.get("from");
@@ -448,14 +459,14 @@ export function VoiceCloneCreatePage() {
               },
         ),
       );
-      if (!auto && !out.text.trim()) toast.message("No speech found in that clip.");
+      if (!auto && !out.text.trim()) toast.message(getText(voicesText).clone.noSpeech);
     } catch (exc) {
       patchClip(clip.key, { transcribing: false });
       if (!auto) {
-        const msg = exc instanceof Error ? exc.message : "Transcription failed.";
+        const msg = exc instanceof Error ? exc.message : getText(voicesText).clone.transcribeFailed;
         toast.error(
           exc instanceof ApiError && exc.status === 409
-            ? "No transcription model is installed. Download Qwen3-ASR from the Models page."
+            ? getText(voicesText).clone.noTranscriber
             : msg,
         );
       }
@@ -478,7 +489,7 @@ export function VoiceCloneCreatePage() {
 
   const addBlob = async (blob: Blob, label: string, filename?: string) => {
     if (clipsRef.current.length >= MAX_CLIPS) {
-      toast.error(`A voice holds at most ${MAX_CLIPS} clips.`);
+      toast.error(fmt(t.atMost, { max: MAX_CLIPS }));
       return;
     }
     setAdding(true);
@@ -500,7 +511,7 @@ export function VoiceCloneCreatePage() {
       setName((n) => n || label);
     } catch (exc) {
       toast.error(
-        exc instanceof Error ? exc.message : "Could not read that audio.",
+        exc instanceof Error ? exc.message : text.couldNotReadAudio,
       );
     } finally {
       setAdding(false);
@@ -516,7 +527,7 @@ export function VoiceCloneCreatePage() {
     if (recorder.state === "recorded" && recorder.blob) {
       const blob = recorder.blob;
       recorder.reset();
-      void addBlob(blob, `Recording ${clipsRef.current.length + 1}`);
+      void addBlob(blob, fmt(t.recording, { n: clipsRef.current.length + 1 }));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recorder.state, recorder.blob]);
@@ -531,12 +542,12 @@ export function VoiceCloneCreatePage() {
   const problems: string[] = [];
   for (const [i, c] of clips.entries()) {
     if (c.seconds && c.seconds < MIN_CLIP_S)
-      problems.push(`Clip ${i + 1} is under ${MIN_CLIP_S}s.`);
+      problems.push(fmt(t.tooShort, { n: i + 1, min: MIN_CLIP_S }));
     if (c.seconds > MAX_CLIP_S)
-      problems.push(`Clip ${i + 1} is over ${MAX_CLIP_S}s.`);
+      problems.push(fmt(t.tooLong, { n: i + 1, max: MAX_CLIP_S }));
   }
   if (total > MAX_TOTAL_S)
-    problems.push(`All clips together must stay under ${MAX_TOTAL_S}s.`);
+    problems.push(fmt(t.tooLongTogether, { max: MAX_TOTAL_S }));
 
   const canSave =
     clips.length > 0 &&
@@ -553,7 +564,7 @@ export function VoiceCloneCreatePage() {
     setSaving(true);
     let createdId: string | null = null;
     try {
-      const text = (c: Clip) => c.transcript.trim() || null;
+      const words = (c: Clip) => c.transcript.trim() || null;
       const voice =
         "wav" in first.source
           ? await upload.mutateAsync({
@@ -561,7 +572,7 @@ export function VoiceCloneCreatePage() {
               file: first.source.wav,
               notes: notes.trim() || null,
               modelId,
-              referenceText: text(first),
+              referenceText: words(first),
               tidy,
             })
           : await create.mutateAsync({
@@ -570,7 +581,7 @@ export function VoiceCloneCreatePage() {
               model_id: modelId,
               notes: notes.trim() || null,
               source_sound_id: first.source.soundId,
-              reference_text: text(first),
+              reference_text: words(first),
               tidy,
             });
       createdId = voice.id;
@@ -582,7 +593,7 @@ export function VoiceCloneCreatePage() {
               ? { file: c.source.wav }
               : { sourceSoundId: c.source.soundId },
           tidy,
-          referenceText: text(c),
+          referenceText: words(c),
         });
       }
       navigate("/voice/lab");
@@ -600,10 +611,9 @@ export function VoiceCloneCreatePage() {
     <div className="space-y-5">
       <div>
         <BackLink />
-        <h1 className="font-heading mt-2 text-3xl">Clone a voice</h1>
+        <h1 className="font-heading mt-2 text-3xl">{t.title}</h1>
         <p className="text-muted-foreground max-w-2xl text-sm">
-          Clean, single-speaker speech clones best. Music and room noise end up
-          in the clone.
+          {t.intro}
         </p>
       </div>
 
@@ -646,7 +656,7 @@ export function VoiceCloneCreatePage() {
               <span
                 className="bg-muted block h-0.5 w-full overflow-hidden"
                 role="meter"
-                aria-label="Input level"
+                aria-label={text.make.inputLevel}
               >
                 <span
                   className="bg-signal block h-full transition-[width] duration-75"
@@ -655,7 +665,7 @@ export function VoiceCloneCreatePage() {
               </span>
               <Button variant="outline" onClick={recorder.stop}>
                 <SquareIcon />
-                Stop
+                {text.stop}
               </Button>
             </div>
           ) : (
@@ -663,12 +673,12 @@ export function VoiceCloneCreatePage() {
               <UploadIcon className="text-muted-foreground size-8" />
               <div>
                 <p className="font-medium">
-                  Upload audio files or record audio
+                  {t.drop}
                 </p>
                 <p className="label-caps text-muted-foreground mt-1">
                   {full
-                    ? `${MAX_CLIPS} of ${MAX_CLIPS} clips — remove one to add another`
-                    : `Each clip ${MIN_CLIP_S}–${MAX_CLIP_S} sec · up to ${MAX_CLIPS} clips`}
+                    ? fmt(t.full, { max: MAX_CLIPS })
+                    : fmt(t.limits, { min: MIN_CLIP_S, max: MAX_CLIP_S, clips: MAX_CLIPS })}
                 </p>
               </div>
               <div className="flex flex-wrap justify-center gap-2">
@@ -678,7 +688,7 @@ export function VoiceCloneCreatePage() {
                   onClick={() => fileInput.current?.click()}
                 >
                   <UploadIcon />
-                  Upload files
+                  {t.uploadFiles}
                 </Button>
                 <Button
                   variant="outline"
@@ -686,7 +696,7 @@ export function VoiceCloneCreatePage() {
                   onClick={() => void recorder.start()}
                 >
                   <MicIcon />
-                  Record audio
+                  {t.recordAudio}
                 </Button>
               </div>
             </>
@@ -697,7 +707,7 @@ export function VoiceCloneCreatePage() {
           {recorder.devices.length > 0 && (
             <div className="w-full max-w-xs space-y-1 text-left">
               <Label htmlFor="clone-device" className="label-caps">
-                Input
+                {text.make.input}
               </Label>
               <Select
                 value={recorder.deviceId ?? SYSTEM_INPUT}
@@ -710,10 +720,10 @@ export function VoiceCloneCreatePage() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={SYSTEM_INPUT}>System default</SelectItem>
+                  <SelectItem value={SYSTEM_INPUT}>{text.make.systemDefault}</SelectItem>
                   {recorder.devices.map((d, i) => (
                     <SelectItem key={d.deviceId} value={d.deviceId}>
-                      {d.label || `Microphone ${i + 1}`}
+                      {d.label || fmt(text.make.microphone, { n: i + 1 })}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -737,12 +747,10 @@ export function VoiceCloneCreatePage() {
             </RingGauge>
             <div className="space-y-1">
               <p className="readout text-muted-foreground text-xs">
-                Min {MIN_CLIP_S} sec · Max {MAX_TOTAL_S} sec
+                {fmt(text.create.range, { min: MIN_CLIP_S, max: MAX_TOTAL_S })}
               </p>
               <p className="text-muted-foreground text-sm">
-                A few seconds of clear speech is enough to start. More clips of
-                the same speaker give the model more to go on, up to{" "}
-                {MAX_TOTAL_S} seconds in all.
+                {fmt(t.enough, { max: MAX_TOTAL_S })}
               </p>
             </div>
           </div>
@@ -750,8 +758,8 @@ export function VoiceCloneCreatePage() {
           {clips.length === 0 ? (
             <p className="text-muted-foreground border-border rounded-lg border border-dashed px-3 py-4 text-center text-sm">
               {fromId && fromSound.isLoading
-                ? "Loading the library sound…"
-                : "No clips yet."}
+                ? t.loadingSound
+                : t.noClips}
             </p>
           ) : (
             <ul className="space-y-3">
@@ -774,7 +782,7 @@ export function VoiceCloneCreatePage() {
                       variant="ghost"
                       size="sm"
                       className="h-7 gap-1 px-2 text-xs"
-                      aria-label={`Transcribe clip ${i + 1}`}
+                      aria-label={fmt(t.transcribeClip, { n: i + 1 })}
                       disabled={c.transcribing}
                       onClick={() => void transcribeClip(c, false)}
                     >
@@ -783,13 +791,13 @@ export function VoiceCloneCreatePage() {
                       ) : (
                         <WandSparklesIcon className="size-3.5" />
                       )}
-                      Transcribe
+                      {t.transcribe}
                     </Button>
                     <Button
                       variant="ghost"
                       size="icon"
                       className="size-7"
-                      aria-label={`Remove clip ${i + 1}`}
+                      aria-label={fmt(text.clips.remove, { n: i + 1 })}
                       onClick={() => removeClip(c.key)}
                     >
                       <XIcon />
@@ -805,13 +813,13 @@ export function VoiceCloneCreatePage() {
                     value={c.transcript}
                     maxLength={20000}
                     rows={2}
-                    aria-label={`Transcript for clip ${i + 1}`}
+                    aria-label={fmt(t.transcriptFor, { n: i + 1 })}
                     aria-busy={c.transcribing}
                     disabled={c.transcribing}
                     placeholder={
                       c.transcribing
-                        ? "Transcribing…"
-                        : "Transcript — the exact words spoken (optional; Fish Audio needs it)"
+                        ? t.transcribing
+                        : t.transcriptPlaceholder
                     }
                     onChange={(e) =>
                       setClips((all) =>
@@ -837,32 +845,24 @@ export function VoiceCloneCreatePage() {
 
       <div className="bg-card border-border grid gap-4 rounded-xl border p-5 md:grid-cols-2">
         <div className="space-y-1.5">
-          <Label htmlFor="clone-name">Name</Label>
+          <Label htmlFor="clone-name">{text.name}</Label>
           <Input
             id="clone-name"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Narrator"
+            placeholder={text.namePlaceholder}
           />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="clone-model">Model</Label>
+          <Label htmlFor="clone-model">{text.model}</Label>
           {cloneModels.length === 0 ? (
             <p className="text-muted-foreground text-sm">
-              None of your installed text-to-speech models can read from a
-              reference clip.{" "}
-              <Link
-                to="/models"
-                className="text-foreground underline underline-offset-4"
-              >
-                Browse models
-              </Link>
-              .
+              {rich(text.make.noCloneModels, { models: linkTo("/models") })}
             </p>
           ) : (
             <Select value={modelId} onValueChange={setModelId}>
               <SelectTrigger id="clone-model" className="w-full">
-                <SelectValue placeholder="Pick a model" />
+                <SelectValue placeholder={text.pickModel} />
               </SelectTrigger>
               <SelectContent>
                 {cloneModels.map((m) => (
@@ -875,12 +875,12 @@ export function VoiceCloneCreatePage() {
           )}
         </div>
         <div className="space-y-1.5 md:col-span-2">
-          <Label htmlFor="clone-notes">Notes</Label>
+          <Label htmlFor="clone-notes">{text.notes}</Label>
           <Input
             id="clone-notes"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder="optional — accent, tone, where it came from"
+            placeholder={text.make.notesPlaceholder}
           />
         </div>
         <div className="md:col-span-2">
@@ -891,15 +891,14 @@ export function VoiceCloneCreatePage() {
           />
         </div>
         <p className="text-muted-foreground text-xs md:col-span-2">
-          Clone your own voice, or someone who has said yes. Most of these
-          models&apos; licences do not ask for consent, so getting it is on you.
+          {text.make.consent}
         </p>
         <div className="flex justify-end gap-2 md:col-span-2">
           <Button variant="ghost" asChild>
-            <Link to="/voice/lab">Cancel</Link>
+            <Link to="/voice/lab">{getText(sharedText).cancel}</Link>
           </Button>
           <Button disabled={!canSave} onClick={() => void save()}>
-            {saving ? "Saving…" : adding ? "Converting…" : "Save voice"}
+            {saving ? text.saving : adding ? text.converting : text.saveVoice}
           </Button>
         </div>
       </div>
@@ -910,6 +909,8 @@ export function VoiceCloneCreatePage() {
 /* ---------------------------------------------------------------- builtin */
 
 export function VoiceBuiltinCreatePage() {
+  const text = useText(voicesText);
+  const t = text.builtin;
   const navigate = useNavigate();
   const ttsModels = useTtsModels();
   const create = useCreateVoice();
@@ -927,33 +928,19 @@ export function VoiceBuiltinCreatePage() {
     <div className="space-y-5">
       <div>
         <BackLink />
-        <h1 className="font-heading mt-2 text-3xl">Save a built-in voice</h1>
+        <h1 className="font-heading mt-2 text-3xl">{t.title}</h1>
       </div>
       <div className="bg-card border-border max-w-xl space-y-4 rounded-xl border p-5">
         {builtins.length === 0 ? (
           <p className="text-muted-foreground text-sm">
-            None of your installed text-to-speech models ship named voices.{" "}
-            <Link
-              to="/models"
-              className="text-foreground underline underline-offset-4"
-            >
-              Browse models
-            </Link>
-            , or{" "}
-            <Link
-              to="/voice/new/clone"
-              className="text-foreground underline underline-offset-4"
-            >
-              clone one
-            </Link>{" "}
-            instead.
+            {rich(t.none, { models: linkTo("/models"), clone: linkTo("/voice/new/clone") })}
           </p>
         ) : (
           <>
             <div className="space-y-1.5">
-              <Label>Voice</Label>
+              <Label>{text.voice}</Label>
               <VoiceCombobox
-                aria-label="Voice"
+                aria-label={text.voice}
                 voices={builtins.map((b) => ({ id: b.key, attributes: b.model.voice_attributes?.[b.voiceId] }))}
                 options={builtins.map((b) => ({
                   value: b.key,
@@ -963,13 +950,13 @@ export function VoiceBuiltinCreatePage() {
                 }))}
                 value={key || null}
                 onChange={setKey}
-                placeholder="Pick a voice"
+                placeholder={text.pickVoice}
               />
             </div>
             <p className="text-muted-foreground text-xs">
               {chosen
-                ? `Saved built-ins stay tied to ${chosen.model.name} and can't be used with another model, or as a conversion target.`
-                : "Built-ins stay tied to the model that ships them, and can't be used with another one, or as a conversion target."}
+                ? fmt(text.make.builtinTied, { model: chosen.model.name })
+                : text.make.builtinsTied}
             </p>
             <div className="flex justify-end">
               <Button
@@ -988,7 +975,7 @@ export function VoiceBuiltinCreatePage() {
                   )
                 }
               >
-                {create.isPending ? "Saving…" : "Save voice"}
+                {create.isPending ? text.saving : text.saveVoice}
               </Button>
             </div>
           </>

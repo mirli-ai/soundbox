@@ -2,9 +2,9 @@ import type { Messages } from "../en";
 
 const download: Messages["download"] = {
   seo: {
-    title: "Windows 및 macOS용 Mirli 다운로드 | Mirli",
+    title: "Windows, macOS, Linux용 Mirli 무료 다운로드",
     description:
-      "Windows 10/11 또는 macOS용 Mirli 데스크톱 앱을 다운로드하세요. 무료, 오픈소스, 계정 불필요. 모델은 앱 안에서 다운로드합니다.",
+      "Windows 10/11, macOS, Linux용 Mirli 데스크톱 앱을 다운로드하세요. 무료, 오픈소스, 계정 불필요. 모델은 앱 안에서 다운로드합니다.",
   },
   hero: {
     latest: "최신",
@@ -25,6 +25,8 @@ const download: Messages["download"] = {
     latestRelease: "최신 릴리스",
     windows:
       "설치 프로그램이 아직 서명되지 않아 Windows 경고가 나타날 수 있습니다. <b>추가 정보</b>를 누른 다음 <b>실행</b>을 누르세요.",
+    mac:
+      ".dmg를 열고 앱을 <b>응용 프로그램</b> 폴더로 드래그하세요. Apple의 서명과 공증을 받은 앱입니다.",
     linux:
       "Linux를 쓰시나요? <latest>최신 릴리스</latest>에 AppImage와 .deb가 있습니다. 이전 빌드는 <releases>릴리스 페이지</releases>에 있습니다.",
   },

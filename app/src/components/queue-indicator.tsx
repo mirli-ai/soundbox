@@ -18,6 +18,9 @@
  * furniture.
  */
 
+import { useState } from "react";
+import { Link } from "react-router-dom";
+
 import { Loader2Icon, XIcon } from "@/lib/icons";
 
 import { Button } from "@/components/ui/button";
@@ -25,21 +28,20 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useCancelJob, useJobs } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import type { Job } from "@/lib/api";
+import { count, getText, useText } from "@/i18n/app";
+import { fmt } from "@/i18n/format";
+import { shellText } from "@/i18n/en/app/shell";
 
 /** Kinds that run on the generation worker — the ones that queue behind each
  *  other. A model download is not one: it does not compete for the worker, and
  *  listing it here would put "downloading Chatterbox" in a render queue. */
-const GENERATION_KINDS = new Set(["generate", "speak", "convert", "separate", "design"]);
+export const GENERATION_KINDS = new Set(["generate", "speak", "convert", "separate", "design", "clean", "batch"]);
 
-/** Readable names for a job with nothing quotable in its request. */
-const KIND_LABEL: Record<string, string> = {
-  generate: "Generation",
-  speak: "Spoken read",
-  convert: "Voice conversion",
-  separate: "Stem separation",
-  selftest: "Model self-test",
-  design: "Voice design",
-};
+/** A readable name for a job with nothing quotable in its request. */
+function kindLabel(kind: string): string {
+  const kinds: Record<string, string> = getText(shellText).queue.kinds;
+  return kinds[kind] ?? kind;
+}
 
 function isActive(job: Job): boolean {
   return job.status === "queued" || job.status === "running";
@@ -54,7 +56,7 @@ function isActive(job: Job): boolean {
  * recognise it by), and everything else falls back to whatever name it was
  * given.
  */
-function describe(job: Job): string {
+export function describeJob(job: Job): string {
   const req = job.request as Record<string, unknown>;
   const direct = req.prompt ?? req.name ?? (job.kind === "design" ? req.description : undefined);
   if (typeof direct === "string" && direct.trim()) return direct.trim();
@@ -68,11 +70,12 @@ function describe(job: Job): string {
     );
     if (first) return first.text.trim();
   }
-  return KIND_LABEL[job.kind] ?? job.kind;
+  return kindLabel(job.kind);
 }
 
-function QueueRow({ job }: { job: Job }) {
+function QueueRow({ job, onLeave }: { job: Job; onLeave: () => void }) {
   const cancel = useCancelJob();
+  const t = useText(shellText).queue;
   const running = job.status === "running";
   return (
     <li className="flex items-start gap-2 px-3 py-2">
@@ -86,15 +89,21 @@ function QueueRow({ job }: { job: Job }) {
         )}
       </span>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-xs" title={describe(job)}>
-          {describe(job)}
+        <p className="truncate text-xs" title={describeJob(job)}>
+          {job.kind === "batch" ? (
+            <Link to={`/library/batch?job=${job.id}`} className="hover:underline" onClick={onLeave}>
+              {describeJob(job)}
+            </Link>
+          ) : (
+            describeJob(job)
+          )}
         </p>
         <p className="text-muted-foreground text-[11px]">
           {running
             ? `${Math.round((job.progress ?? 0) * 100)}%${job.message ? ` · ${job.message}` : ""}`
             : job.eta_s != null
-              ? `Waiting · about ${Math.round(job.eta_s)}s once it starts`
-              : "Waiting"}
+              ? fmt(t.waitingEta, { seconds: Math.round(job.eta_s) })
+              : t.waiting}
         </p>
       </div>
       <Button
@@ -105,8 +114,8 @@ function QueueRow({ job }: { job: Job }) {
         // "Remove" for something that has not started, "Stop" for the one that
         // has: cancelling a queued job throws nothing away, and stopping a
         // render at 80% does.
-        aria-label={running ? `Stop ${describe(job)}` : `Remove ${describe(job)} from the queue`}
-        title={running ? "Stop this render" : "Remove from the queue"}
+        aria-label={fmt(running ? t.stop : t.remove, { name: describeJob(job) })}
+        title={running ? t.stopHint : t.removeHint}
         onClick={() => cancel.mutate(job.id)}
       >
         <XIcon className="size-3.5" />
@@ -117,34 +126,36 @@ function QueueRow({ job }: { job: Job }) {
 
 export function QueueIndicator({ className }: { className?: string }) {
   const { data: jobs } = useJobs();
+  const t = useText(shellText).queue;
+  const [open, setOpen] = useState(false);
   const active = (jobs ?? []).filter((j) => isActive(j) && GENERATION_KINDS.has(j.kind));
   if (!active.length) return null;
 
   const waiting = active.filter((j) => j.status === "queued").length;
 
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
           variant="ghost"
           size="sm"
           className={cn("h-7 gap-1.5 px-2 text-xs", className)}
-          aria-label={`${active.length} job${active.length === 1 ? "" : "s"} in the queue`}
+          aria-label={count(t.jobs, active.length)}
         >
           <Loader2Icon className="text-primary size-3.5 animate-spin" aria-hidden="true" />
-          {waiting > 0 ? `${waiting} queued` : "Rendering"}
+          {waiting > 0 ? count(t.queued, waiting) : t.rendering}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 p-0">
         <div className="border-b px-3 py-2">
-          <p className="text-sm font-medium">Queue</p>
+          <p className="text-sm font-medium">{t.title}</p>
           <p className="text-muted-foreground text-xs">
-            One renders at a time — the rest wait their turn.
+            {t.hint}
           </p>
         </div>
         <ul className="divide-border/60 max-h-80 divide-y overflow-y-auto">
           {active.map((job) => (
-            <QueueRow key={job.id} job={job} />
+            <QueueRow key={job.id} job={job} onLeave={() => setOpen(false)} />
           ))}
         </ul>
       </PopoverContent>

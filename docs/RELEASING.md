@@ -62,6 +62,8 @@ fix changes what people see. Add it on the release PR's branch at step 3 of
 - **One GIF at most**, under about 3 MB. Stills as WebP.
 - **Alt text says what's on screen**, the way the docs do; a caption under a
   pair is a label, not a sentence.
+- The README has a line of features that are on `main` but not released yet. Move
+  what this release ships into the list above it, in all 13 languages.
 - Use the same images in the docs pages and the README, and point the release
   at them rather than making release-only copies.
 

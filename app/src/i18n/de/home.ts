@@ -2,10 +2,9 @@ import type { Messages } from "../en";
 
 const home: Messages["home"] = {
   seo: {
-    title:
-      "Mirli: kostenlose lokale Alternative zu ElevenLabs und Suno für KI-Soundeffekte, Musik und Stimmen",
+    title: "Mirli | KI-Musik, Soundeffekte und Sprache, kostenlos",
     description:
-      "Kostenlose Open-Source-Alternative zu ElevenLabs und Suno, die auf deiner eigenen GPU läuft: KI-Soundeffekte, Musik mit Songtext, Text-to-Speech und Stimmklonen. Kein Konto, keine Credits, funktioniert offline, mit MCP-Server für Claude Code und Cursor.",
+      "Erstelle KI-Musik, Soundeffekte und Sprache im Browser oder in der App. Die kostenlose Open-Source-Alternative zu ElevenLabs und Suno, ohne Konto.",
   },
   hero: {
     title: "KI-Musik, Soundeffekte und Stimmen erstellen",

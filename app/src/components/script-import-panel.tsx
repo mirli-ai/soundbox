@@ -17,6 +17,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { count, useText } from "@/i18n/app";
+import { sharedText } from "@/i18n/en/app/shared";
+import { studioText } from "@/i18n/en/app/studio";
 import type { SegmentCreate, Voice } from "@/lib/api";
 import {
   autoCast,
@@ -28,12 +31,7 @@ import {
 
 type Mode = "cast" | SplitMode;
 
-const MODE_LABEL: Record<Mode, string> = {
-  cast: "Auto-cast speakers",
-  sentence: "Split by sentence",
-  paragraph: "Split by paragraph",
-  chapter: "Split by chapter",
-};
+const MODES: Mode[] = ["cast", "sentence", "paragraph", "chapter"];
 
 export function ScriptImportPanel({
   voices,
@@ -47,6 +45,8 @@ export function ScriptImportPanel({
   onClose: () => void;
   initialText?: string;
 }) {
+  const t = useText(studioText).paste;
+  const shared = useText(sharedText);
   const [text, setText] = useState(initialText);
   const [mode, setMode] = useState<Mode>("cast");
   const [maxChars, setMaxChars] = useState(String(DEFAULT_MAX_CHARS));
@@ -67,23 +67,23 @@ export function ScriptImportPanel({
       };
     }
     return {
-      lines: splitIntoLines(text, mode, limit).map<SegmentCreate>((t) => ({ text: t })),
+      lines: splitIntoLines(text, mode, limit).map<SegmentCreate>((line) => ({ text: line })),
       characters: [] as string[],
       cast: new Map<string, string | null>(),
     };
   }, [text, mode, limit, voices]);
 
   const n = plan.lines.length;
-  const voiceName = (id: string | null) => voices.find((v) => v.id === id)?.name ?? "story default";
+  const voiceName = (id: string | null) => voices.find((v) => v.id === id)?.name ?? t.storyDefault;
 
   return (
     <div className="bg-muted/30 ring-border/60 mb-2 space-y-2.5 rounded-lg p-3 ring-1 ring-inset">
       <div className="flex items-center justify-between gap-2">
         <p className="flex items-center gap-1.5 text-sm font-medium">
           <ClipboardPasteIcon className="size-4" aria-hidden="true" />
-          Paste a script
+          {t.title}
         </p>
-        <Button variant="ghost" size="icon-sm" aria-label="Close" onClick={onClose} className="size-6">
+        <Button variant="ghost" size="icon-sm" aria-label={shared.close} onClick={onClose} className="size-6">
           <XIcon />
         </Button>
       </div>
@@ -92,21 +92,21 @@ export function ScriptImportPanel({
         onChange={(e) => setText(e.target.value)}
         rows={6}
         autoFocus
-        placeholder={"MARA: You said the door would be open.\nTHEO: I said it might be.\n\nOr a passage of prose: it is split into lines, and quoted dialogue with “said Mara” is cast to Mara."}
+        placeholder={t.placeholder}
         className="text-sm"
-        aria-label="Script or passage to turn into lines"
+        aria-label={t.field}
       />
       <div className="flex flex-wrap items-end gap-2">
         <div className="space-y-1">
-          <Label className="text-xs">Into</Label>
+          <Label className="text-xs">{t.into}</Label>
           <Select value={mode} onValueChange={(v) => setMode(v as Mode)}>
             <SelectTrigger className="h-8 w-48 text-xs">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {(Object.keys(MODE_LABEL) as Mode[]).map((m) => (
+              {MODES.map((m) => (
                 <SelectItem key={m} value={m}>
-                  {MODE_LABEL[m]}
+                  {t.modes[m]}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -114,7 +114,7 @@ export function ScriptImportPanel({
         </div>
         <div className="space-y-1">
           <Label htmlFor="script-max-chars" className="text-xs">
-            Longest line
+            {t.longestLine}
           </Label>
           <div className="flex items-center gap-1.5">
             <Input
@@ -124,7 +124,7 @@ export function ScriptImportPanel({
               onChange={(e) => setMaxChars(e.target.value.replace(/\D/g, ""))}
               className="h-8 w-20 font-mono text-xs"
             />
-            <span className="text-muted-foreground text-xs">characters</span>
+            <span className="text-muted-foreground text-xs">{t.characters}</span>
           </div>
         </div>
       </div>
@@ -132,12 +132,10 @@ export function ScriptImportPanel({
       {text.trim() && (
         <div className="text-muted-foreground text-xs leading-relaxed">
           {n === 0 ? (
-            "Nothing to add yet."
+            t.nothing
           ) : (
             <>
-              <span className="text-foreground">
-                {n} line{n === 1 ? "" : "s"}
-              </span>
+              <span className="text-foreground">{count(t.lines, n)}</span>
               {mode === "cast" && plan.characters.length > 0 && (
                 <>
                   {" · "}
@@ -151,13 +149,17 @@ export function ScriptImportPanel({
                   ))}
                   {plan.lines.some((l) => !l.speaker) && (
                     <>
-                      {", "}narration → story default
+                      {", "}
+                      {t.narration}
                     </>
                   )}
                 </>
               )}
               {mode === "cast" && plan.characters.length === 0 && (
-                <> · no speakers found, so every line reads in the story's default voice</>
+                <>
+                  {" · "}
+                  {t.noSpeakers}
+                </>
               )}
             </>
           )}
@@ -166,7 +168,7 @@ export function ScriptImportPanel({
 
       <div className="flex items-center justify-between gap-2">
         <p className="text-muted-foreground text-xs">
-          Lines already in the script stay as they are.
+          {t.linesStay}
         </p>
         <Button
           size="sm"
@@ -177,7 +179,7 @@ export function ScriptImportPanel({
           }}
         >
           <SparklesIcon className="size-3.5" aria-hidden="true" />
-          Add {n > 0 ? `${n} line${n === 1 ? "" : "s"}` : "lines"}
+          {n > 0 ? count(t.add, n) : t.addNone}
         </Button>
       </div>
     </div>

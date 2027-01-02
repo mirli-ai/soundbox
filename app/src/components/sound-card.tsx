@@ -17,20 +17,29 @@ import {
   ImageIcon,
   MicIcon,
   MoreHorizontalIcon,
+  DicesIcon,
+  LayersIcon,
   PencilIcon,
   PlayIcon,
   ScrollTextIcon,
   SendIcon,
   RotateCcwIcon,
+  ScanSearchIcon,
   ScissorsIcon,
   SlidersHorizontalIcon,
   StarIcon,
   Trash2Icon,
   UserRoundIcon,
+  WandSparklesIcon,
 } from "@/lib/icons";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 
+import { count, useText } from "@/i18n/app";
+import { libraryText } from "@/i18n/en/app/library";
+import { sharedText } from "@/i18n/en/app/shared";
+import { soundText } from "@/i18n/en/app/sound";
+import { fmt } from "@/i18n/format";
 import { QualityRepair } from "@/components/quality-repair";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -47,8 +56,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { CleanDialog } from "@/components/clean-dialog";
 import { MasterDialog } from "@/components/master-dialog";
+import { AddToSetDialog } from "@/components/add-to-set-dialog";
 import { SoundExportDialog } from "@/components/sound-export-dialog";
+import { VariantsDialog } from "@/components/variants-dialog";
 import { OpenInStudioDialog, StemPickerDialog } from "@/components/stem-picker";
 import { stockPortrait } from "@/lib/stock-voices";
 import { useVoice } from "@/components/voice-avatar";
@@ -72,8 +84,9 @@ import {
   useImageStatus,
   useSoundArtwork,
 } from "@/lib/queries";
-import { api } from "@/lib/api";
+import { api, canCleanSound } from "@/lib/api";
 import { usePlayerStore } from "@/lib/player-store";
+import { MAX_VARIANT_SOURCE_S } from "@/lib/variation-sets";
 import { useDock } from "@/lib/dock";
 import { instrumentIcon } from "@/lib/instrument-icons";
 import { recipeLine } from "@/lib/recipe";
@@ -104,6 +117,11 @@ interface SoundCardProps {
    *  composer to put the edit into (the Music studio) passes this; the menu
    *  only shows each entry when some generation model can run it. */
   onEdit?: (kind: EditKind, sound: Sound) => void;
+  /** A track row in a list being selected from: the tile is a checkbox, and a
+   *  click anywhere on the row ticks it. */
+  selection?: { selected: boolean; onToggle: () => void };
+  /** At the end of a track row, before the ··· menu. */
+  extraAction?: ReactNode;
   className?: string;
   style?: CSSProperties;
 }
@@ -113,11 +131,12 @@ interface SoundCardProps {
 const FRESH_MS = 20_000;
 
 function BrowserArtworkAction({ sound }: { sound: Sound }) {
+  const t = useText(soundText).actions;
   const artwork = useSoundArtwork();
   const status = useImageStatus();
   if (!status.data?.ready) return null;
   return <DropdownMenuItem disabled={artwork.isPending} onClick={() => artwork.mutate(sound.id)}>
-    <ImageIcon />{sound.artwork ? "Redraw cover" : "Draw cover"}
+    <ImageIcon />{sound.artwork ? t.redrawCover : t.drawCover}
   </DropdownMenuItem>;
 }
 
@@ -128,9 +147,14 @@ export function SoundCard({
   dense,
   track,
   onEdit,
+  selection,
+  extraAction,
   className,
   style,
 }: SoundCardProps) {
+  const t = useText(soundText).actions;
+  const card = useText(libraryText).card;
+  const shared = useText(sharedText);
   /** The name is being edited in place (Rename in the ··· menu, or F2). */
   const [renaming, setRenaming] = useState(false);
   /** Set by the Rename item: once the menu has closed (and let go of
@@ -161,14 +185,14 @@ export function SoundCard({
         void qc.invalidateQueries({ queryKey: ["stories"] });
         void qc.invalidateQueries({ queryKey: ["story", storyId] });
         const story = stories?.find((st) => st.id === storyId);
-        toast.success(`Added to “${title}”`, {
+        toast.success(fmt(card.addedTo, { title }), {
           action: story
-            ? { label: "Open", onClick: () => navigate(`/studio/${story.builder}/${storyId}`) }
+            ? { label: t.open, onClick: () => navigate(`/studio/${story.builder}/${storyId}`) }
             : undefined,
         });
       })
       .catch((exc: unknown) => {
-        toast.error(exc instanceof Error ? exc.message : `Could not add it to “${title}”`);
+        toast.error(exc instanceof Error ? exc.message : fmt(card.addFailed, { title }));
       });
   };
   const playSound = usePlayerStore((s) => s.play);
@@ -183,8 +207,10 @@ export function SoundCard({
    *  onto lanes). */
   const [stemPicker, setStemPicker] = useState(false);
   const [studioDialog, setStudioDialog] = useState(false);
+  const [cleanDialog, setCleanDialog] = useState(false);
   const [masterDialog, setMasterDialog] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [setDialog, setSetDialog] = useState<"variants" | "add" | null>(null);
   const qc = useQueryClient();
   // First available stem-separation model, if any — sep models aren't
   // model-per-sound configurable from here, so "split into stems" always
@@ -217,7 +243,7 @@ export function SoundCard({
     <InlineEdit
       value={sound.name}
       onCommit={(name) => update.mutateAsync({ id: sound.id, patch: { name } })}
-      label="Sound name"
+      label={t.soundName}
       as="div"
       className={className}
       activate="manual"
@@ -253,7 +279,7 @@ export function SoundCard({
           onClick={playInBar}
           onKeyDown={onNameKey}
           className="focus-visible:ring-ring/50 max-w-full rounded text-left outline-none focus-visible:ring-3"
-          aria-label={`Play ${name}`}
+          aria-label={fmt(card.play, { name })}
           aria-keyshortcuts="F2"
         >
           <span className="hover:text-primary truncate text-sm font-medium underline-offset-4 hover:underline">
@@ -273,9 +299,9 @@ export function SoundCard({
       setStemPicker(true);
       return;
     }
-    toast("Splitting into stems needs a separator model", {
-      description: "Install HTDemucs from Models (a small download), then split any sound here.",
-      action: { label: "Open Models", onClick: () => navigate("/models") },
+    toast(card.separatorNeeded, {
+      description: card.separatorHint,
+      action: { label: card.openModels, onClick: () => navigate("/models") },
     });
   };
 
@@ -300,7 +326,7 @@ export function SoundCard({
             } else if (job.status === "error" || job.status === "cancelled") {
               stop();
               setOpening(false);
-              toast.error(job.error || "Could not open this in the studio");
+              toast.error(job.error || t.studioFailed);
             }
           });
         },
@@ -331,7 +357,13 @@ export function SoundCard({
     />
   );
 
-  const exportDialogEl = exporting && <SoundExportDialog sounds={[sound]} onClose={() => setExporting(false)} />;
+  const exportDialogEl = (
+    <>
+      {exporting && <SoundExportDialog sounds={[sound]} onClose={() => setExporting(false)} />}
+      {setDialog === "variants" && <VariantsDialog sound={sound} onClose={() => setSetDialog(null)} />}
+      {setDialog === "add" && <AddToSetDialog sounds={[sound]} onClose={() => setSetDialog(null)} />}
+    </>
+  );
 
   /** The library split: each stem kept becomes its own sound. */
   const stemDialog = sepModel && (
@@ -339,7 +371,7 @@ export function SoundCard({
       open={stemPicker}
       onOpenChange={setStemPicker}
       busy={separating}
-      description={can.browser_only ? sepModel.description : `Each stem you keep becomes its own sound in the library, under “${sound.name}”.`}
+      description={can.browser_only ? sepModel.description : fmt(card.splitAbout, { name: sound.name })}
       allowStereo={can.browser_only && sound.channels === 2}
       onConfirm={(stems, stereo) => {
         setSeparating(true);
@@ -354,11 +386,11 @@ export function SoundCard({
                   setStemPicker(false);
                   void qc.invalidateQueries({ queryKey: ["sounds"] });
                   const n = (job.result?.sounds as string[] | undefined)?.length ?? 0;
-                  toast.success(n ? `Split into ${n} stem${n === 1 ? "" : "s"}` : "Stems ready");
+                  toast.success(n ? count(t.splitDone, n) : t.stemsReady);
                 } else if (job.status === "error" || job.status === "cancelled") {
                   stop();
                   setSeparating(false);
-                  toast.error(job.error || "Stem separation failed");
+                  toast.error(job.error || t.splitFailed);
                 }
               });
             },
@@ -372,7 +404,7 @@ export function SoundCard({
   const stats = (
     <span className="readout flex items-center gap-2">
       {sound.seed !== null && sound.seed !== undefined && (
-        <span title="Seed">seed {sound.seed}</span>
+        <span title={card.seed}>{fmt(card.seedValue, { seed: sound.seed })}</span>
       )}
       <span>{formatBytes(sound.size_bytes)}</span>
       <span>{formatRelative(sound.created_at)}</span>
@@ -387,10 +419,10 @@ export function SoundCard({
         <TooltipTrigger asChild>
           <Badge variant="outline" className="gap-1 font-normal">
             <BotIcon className="size-3" aria-hidden="true" />
-            {sound.client ?? "agent"}
+            {sound.client ?? t.agent}
           </Badge>
         </TooltipTrigger>
-        <TooltipContent>Generated by an agent over MCP</TooltipContent>
+        <TooltipContent>{card.byAgent}</TooltipContent>
       </Tooltip>
     ) : null;
 
@@ -405,18 +437,18 @@ export function SoundCard({
                 size="icon-sm"
                 aria-label={
                   currentProject
-                    ? `In project ${currentProject.name}. Move sound.`
-                    : "Add to a project"
+                    ? fmt(card.inProjectMove, { project: currentProject.name })
+                    : t.addToProject
                 }
                 aria-pressed={Boolean(currentProject)}
-                title={currentProject ? `In ${currentProject.name}` : "Add to a project"}
+                title={currentProject ? fmt(card.inProject, { project: currentProject.name }) : t.addToProject}
               >
                 <FolderIcon className={cn(currentProject && "text-foreground")} />
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-56 p-1.5">
               <p className="text-foreground mb-2 px-1.5 text-xs font-semibold tracking-tight">
-                Project
+                {card.project}
               </p>
               <ul className="max-h-64 space-y-0.5 overflow-y-auto">
                 <li>
@@ -432,7 +464,7 @@ export function SoundCard({
                       !currentProject && "bg-muted font-medium",
                     )}
                   >
-                    No project
+                    {t.noProject}
                   </button>
                 </li>
                 {(projects ?? []).map((p) => (
@@ -456,7 +488,7 @@ export function SoundCard({
               </ul>
               {!isOverride && currentProject && (
                 <p className="text-muted-foreground mt-1.5 px-1.5 text-xs leading-relaxed">
-                  Inherited from its session. Moving it here sets a direct override.
+                  {card.inherited}
                 </p>
               )}
               <NewProjectRow
@@ -473,7 +505,7 @@ export function SoundCard({
               fighting the waveform for width. */}
           <DropdownMenu open={moreOpen} onOpenChange={setMoreOpen}>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon-sm" aria-label={`More actions for ${sound.name}`}>
+              <Button variant="ghost" size="icon-sm" aria-label={fmt(card.moreActions, { name: sound.name })}>
                 <MoreHorizontalIcon />
               </Button>
             </DropdownMenuTrigger>
@@ -491,61 +523,81 @@ export function SoundCard({
                   to the Studio, extend it. Housekeeping follows. */}
               {(!can.browser_only || splittable) && <DropdownMenuItem disabled={separating} onClick={splitStems}>
                 <ScissorsIcon />
-                Split into stems…
+                {t.splitIntoStemsChoose}
               </DropdownMenuItem>}
               {!can.browser_only && <><DropdownMenuItem disabled={opening} onClick={startStudio}>
                 <SlidersHorizontalIcon />
-                {sound.parent_id == null ? "Open in Studio…" : "Open in Studio"}
+                {sound.parent_id == null ? card.openInStudioChoose : t.openInStudio}
               </DropdownMenuItem></>}
               {!can.browser_only && (
                 <DropdownMenuItem onClick={() => setMasterDialog(true)}>
                   <AudioWaveformIcon />
-                  Master…
+                  {t.master}
+                </DropdownMenuItem>
+              )}
+              {!can.browser_only && sound.duration_s <= MAX_VARIANT_SOURCE_S && (
+                <DropdownMenuItem onSelect={() => setSetDialog("variants")}>
+                  <DicesIcon />
+                  {card.makeVariants}
                 </DropdownMenuItem>
               )}
               {canExtend && (
                 <DropdownMenuItem onClick={() => onEdit!("extend", sound)}>
                   <ExpandIcon />
-                  Extend this track
+                  {card.extendTrack}
                 </DropdownMenuItem>
               )}
               {canCover && (
                 <DropdownMenuItem onClick={() => onEdit!("cover", sound)}>
                   <RepeatIcon />
-                  Cover in a new style
+                  {card.coverTrack}
+                </DropdownMenuItem>
+              )}
+              {!can.browser_only && canCleanSound(models?.find((m) => m.id === sound.model)) && (
+                <DropdownMenuItem onClick={() => setCleanDialog(true)}>
+                  <WandSparklesIcon />
+                  {t.clean}
                 </DropdownMenuItem>
               )}
               {!can.browser_only && <><DropdownMenuItem onClick={() => navigate(`/voice/new/clone?from=${sound.id}`)}>
                 <MicIcon />
-                Make a voice from this
+                {t.makeVoice}
               </DropdownMenuItem></>}
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={() => openDetails(sound)}>
                 <Maximize2Icon />
-                Details
+                {t.details}
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
                 <Link to={`/sounds/${sound.id}`}>
                   <ExpandIcon />
-                  Open full page
+                  {card.fullPage}
                 </Link>
               </DropdownMenuItem>
+              {!can.browser_only && (
+                <DropdownMenuItem asChild>
+                  <Link to={`/sounds/${sound.id}/similar`}>
+                    <ScanSearchIcon />
+                    {t.findSimilar}
+                  </Link>
+                </DropdownMenuItem>
+              )}
               {can.browser_only && <BrowserArtworkAction sound={sound} />}
               {webEvents.share && sound.prompt.trim() && sound.model !== "browser-htdemucs" && (
                 <DropdownMenuItem onSelect={() => webEvents.share?.(sound)}>
-                  <SendIcon /> Share prompt with Mirli…
+                  <SendIcon /> {card.sharePrompt}
                 </DropdownMenuItem>
               )}
               <DropdownMenuItem onClick={() => (renameAfterMenu.current = true)}>
                 <PencilIcon />
-                Rename
+                {shared.rename}
                 <span className="text-muted-foreground ml-auto text-xs">F2</span>
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() => update.mutate({ id: sound.id, patch: { favorite: !sound.favorite } })}
               >
                 <StarIcon className={cn(sound.favorite && "fill-foreground text-foreground")} />
-                {sound.favorite ? "Remove from favourites" : "Add to favourites"}
+                {sound.favorite ? t.removeFavourite : t.addFavourite}
               </DropdownMenuItem>
               <DropdownMenuItem
                 disabled={downloading}
@@ -558,37 +610,43 @@ export function SoundCard({
                       settings?.output_format,
                     );
                     if (settings?.output_format === "mp3" && delivered === "wav") {
-                      toast.info("Downloaded as WAV — mp3 needs ffmpeg on the server", {
-                        description: "Install ffmpeg and it'll transcode automatically next time.",
+                      toast.info(t.downloadedAsWav, {
+                        description: t.downloadedAsWavHint,
                       });
                     }
                   } catch (e) {
-                    toast.error("Download failed", { description: e instanceof Error ? e.message : undefined });
+                    toast.error(t.downloadFailed, { description: e instanceof Error ? e.message : undefined });
                   } finally {
                     setDownloading(false);
                   }
                 }}
               >
                 <DownloadIcon />
-                Download
+                {t.download}
               </DropdownMenuItem>
               {!can.browser_only && (
                 <DropdownMenuItem onSelect={() => setExporting(true)}>
                   <FileAudioIcon />
-                  Export…
+                  {card.export}
+                </DropdownMenuItem>
+              )}
+              {!can.browser_only && (
+                <DropdownMenuItem onSelect={() => setSetDialog("add")}>
+                  <LayersIcon />
+                  {card.addToSet}
                 </DropdownMenuItem>
               )}
               {can.reveal && (
                 <DropdownMenuItem onClick={() => reveal.mutate(sound.id)}>
                   <FolderOpenIcon />
-                  Open in Finder
+                  {card.openInFinder}
                 </DropdownMenuItem>
               )}
               {(stories ?? []).length > 0 && (
                 <DropdownMenuSub>
                   <DropdownMenuSubTrigger>
                     <SendIcon />
-                    Add to a story
+                    {card.addToStory}
                   </DropdownMenuSubTrigger>
                   <DropdownMenuSubContent className="w-56">
                     {(stories ?? []).slice(0, 6).map((story) => (
@@ -606,10 +664,11 @@ export function SoundCard({
               <DropdownMenuSeparator />
               <DropdownMenuItem variant="destructive" onClick={() => remove(sound)}>
                 <Trash2Icon />
-                Delete
+                {shared.delete}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          {cleanDialog && <CleanDialog sound={sound} onClose={() => setCleanDialog(false)} />}
           {masterDialog && <MasterDialog sound={sound} open onOpenChange={setMasterDialog} />}
     </>
   );
@@ -632,7 +691,7 @@ export function SoundCard({
           size="sm"
           disabled={disabled}
           onClick={onClick}
-          aria-label={`${label}: ${sound.name}`}
+          aria-label={fmt(card.actionOn, { action: label, name: sound.name })}
           className="text-muted-foreground hover:text-foreground h-9 gap-1.5 px-2.5 text-sm @4xl:px-3"
         >
           {icon}
@@ -642,11 +701,11 @@ export function SoundCard({
       <TooltipContent className="@4xl:hidden">{label}</TooltipContent>
     </Tooltip>
   );
-  const splitAction = can.browser_only && splittable && quickAction("split", "Split stems", <ScissorsIcon />, splitStems, separating);
+  const splitAction = can.browser_only && splittable && quickAction("split", card.splitStems, <ScissorsIcon />, splitStems, separating);
   const quickActions = (
     <>
-      {!can.browser_only && quickAction("studio", "Open in Studio", <SlidersHorizontalIcon />, startStudio, opening)}
-      {canExtend && quickAction("extend", "Extend", <ExpandIcon />, () => onEdit!("extend", sound))}
+      {!can.browser_only && quickAction("studio", t.openInStudio, <SlidersHorizontalIcon />, startStudio, opening)}
+      {canExtend && quickAction("extend", card.extend, <ExpandIcon />, () => onEdit!("extend", sound))}
     </>
   );
 
@@ -675,7 +734,7 @@ export function SoundCard({
           <button
             type="button"
             onClick={playInBar}
-            aria-label={`Play ${sound.name}`}
+            aria-label={fmt(card.play, { name: sound.name })}
             className="focus-visible:ring-ring/50 order-1 flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted text-foreground/55 ring-1 ring-inset ring-border outline-none focus-visible:ring-3"
           >
             <SoundTileArt sound={sound} />
@@ -719,13 +778,13 @@ export function SoundCard({
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  aria-label="Reuse this prompt in Generate"
+                  aria-label={card.reuseInGenerate}
                   onClick={() => onReuse(sound)}
                 >
                   <RotateCcwIcon />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>Reuse prompt</TooltipContent>
+              <TooltipContent>{t.reusePrompt}</TooltipContent>
             </Tooltip>
           )}
 
@@ -740,7 +799,7 @@ export function SoundCard({
   if (track) {
     const license = models?.find((m) => m.id === sound.model)?.license;
     const log = [
-      sound.source === "mcp" ? `by ${sound.client ?? "agent"}` : null,
+      sound.source === "mcp" ? fmt(card.byClient, { client: sound.client ?? t.agent }) : null,
       formatRelative(sound.created_at),
       formatBytes(sound.size_bytes),
       ...sound.tags,
@@ -758,7 +817,8 @@ export function SoundCard({
         }}
         onClick={(e) => {
           // Buttons and menus inside the row do their own thing.
-          if ((e.target as Element).closest("button, a, input, [role=menu], [role=dialog]")) return;
+          if ((e.target as Element).closest("button, a, input, label, [role=menu], [role=dialog]")) return;
+          if (selection) return selection.onToggle();
           // A click on the row plays it in the bottom player; the title and
           // the ··· menus open details.
           playInBar();
@@ -778,10 +838,20 @@ export function SoundCard({
         )}
         style={style}
       >
-        <button
+        {selection ? (
+          <label className="flex size-13 cursor-pointer items-center justify-center">
+            <input
+              type="checkbox"
+              className="accent-primary size-4"
+              aria-label={fmt(card.select, { name: sound.name })}
+              checked={selection.selected}
+              onChange={selection.onToggle}
+            />
+          </label>
+        ) : <button
           type="button"
           onClick={playInBar}
-          aria-label={`Play ${sound.name}`}
+          aria-label={fmt(card.play, { name: sound.name })}
           className="group/tile focus-visible:ring-ring/50 bg-muted text-foreground/55 ring-border relative flex size-13 items-center justify-center overflow-hidden rounded-md ring-1 ring-inset outline-none focus-visible:ring-3"
         >
           <SoundTileArt sound={sound} />
@@ -793,7 +863,7 @@ export function SoundCard({
           >
             <PlayIcon className="size-5 fill-current" />
           </span>
-        </button>
+        </button>}
         <div className="min-w-0">
           {editableName(
             (name) => (
@@ -801,9 +871,9 @@ export function SoundCard({
                 type="button"
                 onClick={() => openDetails(sound)}
                 onKeyDown={onNameKey}
-                aria-label={`Details for ${name}`}
+                aria-label={fmt(card.detailsFor, { name })}
                 aria-keyshortcuts="F2"
-                title="Details"
+                title={t.details}
                 className="focus-visible:ring-ring/50 block max-w-full truncate rounded text-left text-base font-medium outline-none hover:underline focus-visible:ring-3"
               >
                 {name}
@@ -831,6 +901,7 @@ export function SoundCard({
               actions head the ··· menu. */}
           {splitAction}
           <span className="hidden @xl:contents">{quickActions}</span>
+          {extraAction}
           {actions}
         </div>
         {stemDialog}

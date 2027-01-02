@@ -54,6 +54,13 @@ const MAX_QUEUED_GENERATIONS = 10;
 /** Job kinds that run on the generation worker and count toward the cap. */
 const GENERATION_KINDS = new Set(["generate", "speak", "convert", "separate", "transcribe", "sing", "design"]);
 
+/** Of the batches, only a split runs a model. */
+const usesModel = (kind: string, request: Record<string, unknown>): boolean =>
+  GENERATION_KINDS.has(kind) || (kind === "batch" && Boolean(request.split));
+
+/** A batch's time is kept for each of its files. */
+const sizeOf = (job: Job): number => (job.kind === "batch" ? Math.max(1, Number(job.request.count) || 1) : 1);
+
 export type JobRunner = (
   handle: JobHandle,
 ) => Promise<Record<string, unknown> | null | undefined> | Record<string, unknown> | null | undefined;
@@ -106,6 +113,15 @@ export class JobHandle {
   private readonly manager: JobManager;
   private readonly aborter = new AbortController();
   private lastLoggedProgress = -1.0;
+  /** Called when the job is cancelled before it starts, so its runner never
+   *  cleans up. */
+  onSkipped: (() => void) | null = null;
+
+  /** At most one progress event in this time, for a job with a big result. The
+   *  last one is never lost. */
+  publishGapMs = 0;
+  private publishedAt = -Infinity;
+  private publishing: NodeJS.Timeout | null = null;
 
   constructor(job: Job, manager: JobManager) {
     this.job = job;
@@ -122,6 +138,12 @@ export class JobHandle {
 
   cancel(): void {
     this.aborter.abort();
+  }
+
+  /** This job as seen by one of `of` equal parts of it: what the part calls
+   *  done is that much of the whole. */
+  part(index: number, of: number): JobHandle {
+    return new JobPart(this, this.manager, index, of);
   }
 
   get cancelled(): boolean {
@@ -151,13 +173,52 @@ export class JobHandle {
           `phase=${this.job.phase} ${this.job.message}`,
       );
     }
-    this.manager.publish(this.job);
+    this.publish();
+  }
+
+  private publish(): void {
+    if (this.publishing) return;
+    const send = (): void => {
+      this.publishing = null;
+      this.publishedAt = performance.now();
+      if (this.job.status === "running") this.manager.publish(this.job);
+    };
+    const wait = this.publishedAt + this.publishGapMs - performance.now();
+    if (wait <= 0) send();
+    else this.publishing = setTimeout(send, wait).unref();
   }
 
   phase(phase: JobPhase | string, message = ""): void {
     this.job.phase = phase as JobPhase;
     if (message) this.job.message = message;
     this.manager.publish(this.job);
+  }
+}
+
+class JobPart extends JobHandle {
+  constructor(
+    private readonly whole: JobHandle,
+    manager: JobManager,
+    private readonly index: number,
+    private readonly of: number,
+  ) {
+    super(whole.job, manager);
+  }
+
+  override cancel(): void {
+    this.whole.cancel();
+  }
+
+  override get cancelled(): boolean {
+    return this.whole.cancelled;
+  }
+
+  override get signal(): AbortSignal {
+    return this.whole.signal;
+  }
+
+  override progress(fraction: number, message = "", phase?: JobPhase | string): void {
+    this.whole.progress((this.index + Math.max(0, Math.min(1, Number(fraction)))) / this.of, message, phase);
   }
 }
 
@@ -196,19 +257,28 @@ export class JobManager {
     this.wake?.();
   }
 
+  /** Cancel every job of this kind, and give the running one time to put its
+   *  files in order. */
+  async cancelAll(kind: Job["kind"], waitMs: number): Promise<void> {
+    const jobs = [...this.jobs.values()].map((h) => h.job).filter((j) => j.kind === kind);
+    for (const job of jobs) this.cancel(job.id);
+    const until = Date.now() + waitMs;
+    while (jobs.some((j) => j.status === "running") && Date.now() < until) await new Promise((r) => setTimeout(r, 20));
+  }
+
   // ----------------------------------------------------------- submission
 
   /** Generations currently waiting to start. */
   get queuedGenerations(): number {
     let n = 0;
     for (const handle of this.jobs.values()) {
-      if (handle.job.status === "queued" && GENERATION_KINDS.has(handle.job.kind)) n += 1;
+      if (handle.job.status === "queued" && usesModel(handle.job.kind, handle.job.request)) n += 1;
     }
     return n;
   }
 
-  submit(kind: Job["kind"], request: Record<string, unknown>, runner: JobRunner): Job {
-    if (GENERATION_KINDS.has(kind) && this.queuedGenerations >= MAX_QUEUED_GENERATIONS) {
+  submit(kind: Job["kind"], request: Record<string, unknown>, runner: JobRunner, onSkipped?: () => void): Job {
+    if (usesModel(kind, request) && this.queuedGenerations >= MAX_QUEUED_GENERATIONS) {
       throw new QueueFull(
         `${MAX_QUEUED_GENERATIONS} generations are already waiting. ` +
           `Let some finish, or cancel one, before adding more.`,
@@ -237,6 +307,7 @@ export class JobManager {
     for (const stale of this.order.splice(this.historyLimit)) {
       this.jobs.delete(stale);
     }
+    handle.onSkipped = onSkipped ?? null;
     this.pending.push([handle, runner]);
     this.start();
     this.wake?.();
@@ -259,9 +330,9 @@ export class JobManager {
     if (this.exclusive) throw new GpuBusy("Another stream is using the GPU.", 1);
     const running = [...this.jobs.values()]
       .map((h) => h.job)
-      .find((j) => j.status === "running" && GENERATION_KINDS.has(j.kind));
+      .find((j) => j.status === "running" && usesModel(j.kind, j.request));
     if (running) {
-      const avg = this.avgDuration(running.kind, running.request.model as string | undefined);
+      const avg = this.expected(running);
       const left = avg === null ? null : Math.max(1, Math.ceil(avg * (1 - (running.progress || 0))));
       throw new GpuBusy(`A ${running.kind} job is using the GPU.`, left);
     }
@@ -299,7 +370,10 @@ export class JobManager {
     const out: Job[] = [];
     for (const id of this.order.slice(0, limit)) {
       const handle = this.jobs.get(id);
-      if (handle) out.push(this.enrich(handle.job));
+      if (!handle) continue;
+      // A batch's has a row for each of up to 500 files: ask for that job.
+      const { job } = handle;
+      out.push(this.enrich(job.kind === "batch" ? { ...job, result: null } : job));
     }
     return out;
   }
@@ -354,12 +428,12 @@ export class JobManager {
     const pos = this.queuePosition(jobId);
     if (pos === null) return null;
     const job = handle.job;
-    const avg = this.avgDuration(job.kind, job.request.model as string | undefined);
+    const avg = this.expected(job);
     let remainingCurrent = 0;
     let haveRunningEstimate = false;
     const running = [...this.jobs.values()].map((h) => h.job).find((j) => j.status === "running");
     if (running) {
-      const runningAvg = this.avgDuration(running.kind, running.request.model as string | undefined);
+      const runningAvg = this.expected(running);
       if (runningAvg !== null) {
         remainingCurrent = Math.max(0, runningAvg * (1 - (running.progress || 0)));
         haveRunningEstimate = true;
@@ -389,9 +463,14 @@ export class JobManager {
     if (dur === null || dur <= 0) return;
     const key = this.durationKey(job.kind, job.request.model as string | undefined);
     const history = this.durations.get(key) ?? [];
-    history.push(dur);
+    history.push(dur / sizeOf(job));
     if (history.length > DURATION_HISTORY) history.splice(0, history.length - DURATION_HISTORY);
     this.durations.set(key, history);
+  }
+
+  private expected(job: Job): number | null {
+    const avg = this.avgDuration(job.kind, job.request.model as string | undefined);
+    return avg === null ? null : avg * sizeOf(job);
   }
 
   /** Rough average wall time for recent successful jobs of this kind+model,
@@ -411,18 +490,36 @@ export class JobManager {
     log.info(`job ${jobId} cancel requested (status=${handle.job.status})`);
     handle.cancel();
     if (handle.job.status === "queued") {
-      // Never started — mark it now; the worker will skip it.
+      // Never started. Dropped from the queue too, because its runner can
+      // hold audio. One the worker has already taken is skipped there.
+      const at = this.pending.findIndex(([h]) => h === handle);
+      if (at >= 0) this.pending.splice(at, 1);
       handle.job.status = "cancelled";
       handle.job.finished_at = now();
       handle.job.message = "Cancelled before it started";
       log.info(`job ${jobId} cancelled before it started`);
       this.publish(handle.job);
+      // Tidying up, which must not undo the cancel. At shutdown the database
+      // it reaches for can already be closed.
+      try {
+        handle.onSkipped?.();
+      } catch (exc) {
+        log.warning(`job ${jobId}: could not tidy up after the cancel: ${String(exc)}`);
+      }
     }
     return this.enrich(handle.job);
   }
 
   get queueLength(): number {
     return this.pending.length;
+  }
+
+  /** Whether a job other than `except` is to put sounds in this session. */
+  needsSession(sessionId: string, except?: string): boolean {
+    for (const { id, job } of this.jobs.values()) {
+      if (id !== except && (job.status === "queued" || job.status === "running") && job.request.session_id === sessionId) return true;
+    }
+    return false;
   }
 
   /** Anything queued or running. The idle exit (idle.ts) waits while true. */
@@ -479,7 +576,7 @@ export class JobManager {
       const job = handle.job;
       // A stream owns the GPU: hold this job (still "queued") until it's done.
       // Only generation waits — a download doesn't touch the GPU.
-      while (this.exclusive && GENERATION_KINDS.has(job.kind) && !handle.cancelled) {
+      while (this.exclusive && usesModel(job.kind, job.request) && !handle.cancelled) {
         await this.exclusive.released;
       }
       if (handle.cancelled) {

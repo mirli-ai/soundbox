@@ -7,6 +7,9 @@
  * outside a user gesture suspended, and then nothing is captured.
  */
 
+import { count, getText } from "@/i18n/app";
+import { callsText } from "@/i18n/en/app/calls";
+import { fmt } from "@/i18n/format";
 import { type CallCharacter, type CallGrant, type CallsClient, wsProtocols } from "./live-client";
 // Served as files, never inlined as data: URLs (a script-src 'self' CSP, as in the desktop app, refuses those).
 import captureWorklet from "./worklets/capture-worklet.js?url&no-inline";
@@ -161,7 +164,7 @@ export class CallSession {
         await this.client.endCall(this.callId);
       } catch (e2) {
         if ((e2 as { status?: number }).status !== 404) {
-          this.on.note?.(`The call ended here, but Mirli couldn't be told (${(e2 as Error).message}). The line frees itself in about ${Math.round(this.grant.heartbeat_s * 3)} seconds.`, true);
+          this.on.note?.(count(getText(callsText).problems.notTold, Math.round(this.grant.heartbeat_s * 3), { error: (e2 as Error).message }), true);
         }
       }
     }
@@ -177,11 +180,11 @@ export class CallSession {
       if (typeof e.data !== "string") return this.#onPcm(e.data as ArrayBuffer);
       this.#onJson(JSON.parse(e.data)).catch((err) => this.#fail(err));
     };
-    ws.onerror = () => { if (!this.startedAt && !this.#ending) this.#fail(new Error("Couldn't reach the live voice worker.")); };
+    ws.onerror = () => { if (!this.startedAt && !this.#ending) this.#fail(new Error(getText(callsText).problems.workerUnreachable)); };
     ws.onclose = (e) => {
       if (this.#ending) return;
       // The worker turned the call away and said why (a refused handshake can't).
-      if (e.code === CLOSE.unauthorized || e.code === CLOSE.forbidden) return this.#fail(new Error(e.reason || "The live voice worker refused the call."));
+      if (e.code === CLOSE.unauthorized || e.code === CLOSE.forbidden) return this.#fail(new Error(e.reason || getText(callsText).problems.workerRefused));
       if (e.code === CLOSE.replaced) return void this.hangUp("replaced");
       if (e.code === CLOSE.ended) return void this.hangUp("ended");
       if (this.startedAt) void this.hangUp("dropped");
@@ -191,7 +194,7 @@ export class CallSession {
   async #onJson(m: Record<string, unknown> & { type: string }) {
     switch (m.type) {
       case "hello": return this.#onHello(m as unknown as { tts: { sample_rate: number }; vram?: { total?: number }; vad?: { endpointMs?: number } });
-      case "voice": if (this.startedAt) this.on.note?.(`Voice: ${m.name}. The first reply in a new voice can take a few seconds.`); return;
+      case "voice": if (this.startedAt) this.on.note?.(fmt(getText(callsText).problems.newVoice, { name: String(m.name) })); return;
       case "state": {
         const s = m.state as CallState;
         if (s === "speaking") this.#firstChunkAt = performance.now();
@@ -238,7 +241,8 @@ export class CallSession {
     } catch (err) {
       const refused = (err as { name?: string })?.name === "NotAllowedError";
       this.noMic = true;
-      this.on.note?.(refused ? "Microphone access was refused, so this is a typed call. Allow the mic and call again to talk." : "No microphone found, so this is a typed call.", true);
+      const t = getText(callsText).problems;
+      this.on.note?.(refused ? t.micRefusedTyped : t.noMic, true);
       const silence = ctx.createConstantSource();
       silence.offset.value = 0;
       silence.start();
@@ -288,7 +292,7 @@ export class CallSession {
 
   #fail(err: unknown) {
     const e = err as { name?: string; message?: string };
-    const msg = e?.name === "NotAllowedError" ? "Microphone access was refused. Allow it for this page and try again." : String(e?.message ?? err);
+    const msg = e?.name === "NotAllowedError" ? getText(callsText).problems.micRefused : String(e?.message ?? err);
     this.on.note?.(msg, true);
     this.on.state?.("error");
     void this.hangUp("error");

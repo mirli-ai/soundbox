@@ -24,6 +24,9 @@
  * has the same `{ sounds: [id] }` shape.
  */
 
+import { count, getText } from "@/i18n/app";
+import { createText } from "@/i18n/en/app/create";
+import { requestsText } from "@/i18n/en/app/requests";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -129,7 +132,8 @@ export function buildRequest(
       : {}),
     // Only for a plain render: an edit already has a source, and splitting
     // the result of one is a second gesture rather than part of this request.
-    ...(settings.stems && !settings.edit ? { separate: settings.stems } : {}),
+    // And only for music: no other form has the switch.
+    ...(settings.stems && !settings.edit && model?.category === "music" ? { separate: settings.stems } : {}),
     // Null on the first turn: the server creates a session titled from the
     // prompt and echoes its id on the job, which the hook picks up.
     session_id: sessionId,
@@ -327,7 +331,7 @@ export function useGenerateSession({ hotkey = true }: GenerateSessionOptions = {
     [model, variations],
   );
   const estimateNote = model?.avg_duration_s
-    ? `Measured from this model's recent runs${variations > 1 ? `, times ${variations} variations` : ""}.`
+    ? count(getText(createText).estimateMeasured, variations)
     : null;
 
   const generate = useGenerate();
@@ -407,7 +411,7 @@ export function useGenerateSession({ hotkey = true }: GenerateSessionOptions = {
   );
   const blocker = composerError ?? (referenceError ? {
     sentence: referenceError,
-    link: { to: "/voice/lab", label: "Edit transcript in Voice Lab" },
+    link: { to: "/voice/lab", label: getText(requestsText).editTranscript },
   } : null);
 
   /* Pick a sensible default model once the list arrives. */

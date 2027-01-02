@@ -8,23 +8,29 @@
  *  a music generation never shows up while browsing SFX. */
 
 import { LibrarySource } from "@/components/library-source";
+import { count, useText } from "@/i18n/app";
+import { libraryText } from "@/i18n/en/app/library";
+import { sharedText } from "@/i18n/en/app/shared";
+import { fmt, rich } from "@/i18n/format";
 import { useContext, useEffect, useMemo, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
-import { BotIcon, DownloadIcon, SearchIcon, StarIcon } from "@/lib/icons";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { BotIcon, CheckIcon, DownloadIcon, LayersIcon, SearchIcon, StarIcon } from "@/lib/icons";
 
 import { BrowserModelUnavailable } from "@/components/create-panel";
 import { useCan } from "@/lib/queries";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
-import { FilterChip, FilterMenu, SortMenu, TogglePill } from "@/components/filter-pills";
+import { FilterButton, FilterChip, FilterMenu, SortMenu, TogglePill } from "@/components/filter-pills";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
 
 import { GenerateComposer } from "@/components/generate-composer";
 import { FailureCard } from "@/components/failure-card";
 import { PendingSoundRow } from "@/components/pending-sound-row";
 import { PLAYER_DOCK_HEIGHT_PX } from "@/components/player-dock";
+import { AddToSetDialog } from "@/components/add-to-set-dialog";
 import { SoundCard } from "@/components/sound-card";
 import { SoundExportDialog } from "@/components/sound-export-dialog";
 import {
@@ -33,49 +39,39 @@ import {
   type KindFilter,
 } from "@/components/library-shelves";
 import { useGenerateSession } from "@/hooks/use-generate-session";
+import type { BatchState } from "@/routes/batch";
 import { prefillFromSound, usePrefillStore } from "@/lib/generate-store";
 import { usePlayerStore } from "@/lib/player-store";
+import { useHiddenStore } from "@/lib/undo";
 import { useSizeClass } from "@/hooks/use-size-class";
 import { useModels, useProjects, useSounds, useTags } from "@/lib/queries";
 import { clampDuration, preferredModel } from "@/lib/session-store";
-import type { Model, SoundQuery, SoundSort } from "@/lib/api";
+import type { Model, Sound, SoundQuery, SoundSort } from "@/lib/api";
 
 const ALL = "__all__";
 
-const SORTS: { value: SoundSort; label: string }[] = [
-  { value: "newest", label: "Newest first" },
-  { value: "oldest", label: "Oldest first" },
-  { value: "longest", label: "Longest first" },
-  { value: "shortest", label: "Shortest first" },
-  { value: "name", label: "Name A–Z" },
-];
+const SORTS: SoundSort[] = ["newest", "oldest", "longest", "shortest", "name"];
 
 /** Matches `Model.category` — "voice" covers both the "tts" and "vc" models
  *  behind the Voice studio, which is why the nav label for it reads "Text to
  *  Speech" rather than "Voice". */
 export type LibraryCategory = "sfx" | "music" | "voice";
 
-const CATEGORY_LABEL: Record<LibraryCategory, string> = {
-  sfx: "SFX",
-  music: "Music",
-  voice: "Text to Speech",
-};
-
-const CATEGORY_EMPTY_HINT: Record<LibraryCategory, string> = {
-  sfx: "Generated sound effects are saved automatically — start one in the Music Builder.",
-  music: "Generated tracks are saved automatically — start one in the Music Builder.",
-  voice: "Spoken reads are saved automatically — write one in the Script Builder.",
-};
-
 export function LibraryPage({ category }: { category?: LibraryCategory }) {
-  const browser = useCan().browser_only;
+  const t = useText(libraryText).page;
+  const sets = useText(libraryText).sets;
+  const shared = useText(sharedText);
+  const can = useCan();
+  const browser = can.browser_only;
   const Source = useContext(LibrarySource);
   const navigate = useNavigate();
   const setPrefill = usePrefillStore((s) => s.setPrefill);
   // The "now playing" dock pins to the same viewport-bottom spot the
   // category composer does — see the matching hook in routes/generate.tsx.
   const nowPlaying = usePlayerStore((s) => s.sound !== null);
-  const isDesktop = useSizeClass() === "expanded";
+  const sizeClass = useSizeClass();
+  const isDesktop = sizeClass === "expanded";
+  const compact = sizeClass === "compact";
   const [searchParams, setSearchParams] = useSearchParams();
   const projectId = searchParams.get("project");
   // The combined Library filters by kind in place; a kind page is one kind.
@@ -91,10 +87,28 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
   const [modelId, setModelId] = useState<string>(ALL);
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [agentsOnly, setAgentsOnly] = useState(false);
-  const [exporting, setExporting] = useState(false);
+  const [exporting, setExporting] = useState<Sound[] | null>(null);
+  /** The ticked sounds while selecting, or null. Kept whole rather than as ids,
+   *  so a sound stays ticked when a search or filter takes it off the list. */
+  const [selected, setSelected] = useState<Map<string, Sound> | null>(null);
+  const [addingToSet, setAddingToSet] = useState(false);
+  // A sound deleted while it is ticked leaves the selection for good.
+  const deleting = useHiddenStore((s) => s.ids);
+  useEffect(() => {
+    setSelected((was) => {
+      const gone = was && [...was.keys()].filter((id) => deleting[`sound:${id}`]);
+      return gone?.length ? new Map([...was!].filter(([id]) => !gone.includes(id))) : was;
+    });
+  }, [deleting]);
+  const toggle = (sound: Sound) =>
+    setSelected((was) => {
+      const next = new Map(was);
+      if (!next.delete(sound.id)) next.set(sound.id, sound);
+      return next;
+    });
   // In the URL so it survives opening a sound and coming back.
   const sortParam = searchParams.get("sort");
-  const sort: SoundSort = SORTS.some((o) => o.value === sortParam) ? (sortParam as SoundSort) : "newest";
+  const sort: SoundSort = SORTS.some((value) => value === sortParam) ? (sortParam as SoundSort) : "newest";
   const setSort = (next: SoundSort) => {
     const params = new URLSearchParams(searchParams);
     if (next === "newest") params.delete("sort");
@@ -269,6 +283,8 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
   const filtered =
     q || tag !== ALL || modelId !== ALL || favoritesOnly || agentsOnly || Boolean(projectId);
 
+  const filterCount = [tag !== ALL, modelId !== ALL, favoritesOnly, agentsOnly, project].filter(Boolean).length;
+
   const clear = () => {
     setQ("");
     setTag(ALL);
@@ -282,87 +298,146 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
     }
   };
 
-  const title = project ? project.name : category ? CATEGORY_LABEL[category] : "Library";
+  const title = project ? project.name : category ? t.titles[category] : t.title;
+
+  const filters = (
+    <>
+      <FilterMenu
+        label={t.tag}
+        value={tag === ALL ? null : tag}
+        anyLabel={t.anyTag}
+        options={(tags ?? []).map((t) => ({ value: t.tag, label: t.tag, hint: String(t.count) }))}
+        onChange={(v) => setTag(v ?? ALL)}
+      />
+      <FilterMenu
+        label={t.model}
+        value={modelId === ALL ? null : modelId}
+        valueLabel={categoryModels.find((m: Model) => m.id === modelId)?.name}
+        anyLabel={t.anyModel}
+        options={categoryModels.map((m: Model) => ({ value: m.id, label: m.name }))}
+        onChange={(v) => setModelId(v ?? ALL)}
+      />
+      <TogglePill
+        pressed={favoritesOnly}
+        onToggle={() => setFavoritesOnly((f) => !f)}
+        icon={<StarIcon className={favoritesOnly ? "fill-current" : ""} />}
+        label={t.favourites}
+      />
+      {!browser && <TogglePill
+        pressed={agentsOnly}
+        onToggle={() => setAgentsOnly((a) => !a)}
+        icon={<BotIcon />}
+        label={t.byAgents}
+      />}
+      {project && (
+        <FilterChip
+          label={fmt(t.projectFilter, { name: project.name })}
+          onClear={() => {
+            const params = new URLSearchParams(searchParams);
+            params.delete("project");
+            setSearchParams(params, { replace: true });
+          }}
+        />
+      )}
+      {filtered && (
+        <Button variant="ghost" size="sm" onClick={clear} aria-label={t.clearFilters} className="h-9">
+          {t.clear}
+        </Button>
+      )}
+    </>
+  );
 
   const created = (
     <>
       {Source && !projectId && data && (
-        <p className="text-muted-foreground text-sm">{total} sound{total === 1 ? "" : "s"} saved in this browser.</p>
+        <p className="text-muted-foreground text-sm">{count(t.savedInBrowser, total)}</p>
       )}
       {/* ------------------------------------------------------------ filters */}
       {/* One row: search, then each filter as a small pill. A dropdown pill
           names its choice once one is made ("Tag · door"); a toggle pill is
-          filled when on. No panel to open first. */}
+          filled when on. A phone has room for one button, which opens them. */}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-56 flex-1">
+        <div className="relative min-w-40 flex-1 medium:min-w-56">
           <SearchIcon
             className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
             aria-hidden="true"
           />
           <Label htmlFor="library-search" className="sr-only">
-            Search
+            {shared.search}
           </Label>
           <Input
             id="library-search"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Search names, prompts and tags"
+            placeholder={t.searchPlaceholder}
             className="h-10 pl-9 text-base md:text-base"
           />
         </div>
-        <FilterMenu
-          label="Tag"
-          value={tag === ALL ? null : tag}
-          anyLabel="Any tag"
-          options={(tags ?? []).map((t) => ({ value: t.tag, label: t.tag, hint: String(t.count) }))}
-          onChange={(v) => setTag(v ?? ALL)}
-        />
-        <FilterMenu
-          label="Model"
-          value={modelId === ALL ? null : modelId}
-          valueLabel={categoryModels.find((m: Model) => m.id === modelId)?.name}
-          anyLabel="Any model"
-          options={categoryModels.map((m: Model) => ({ value: m.id, label: m.name }))}
-          onChange={(v) => setModelId(v ?? ALL)}
-        />
-        <TogglePill
-          pressed={favoritesOnly}
-          onToggle={() => setFavoritesOnly((f) => !f)}
-          icon={<StarIcon className={favoritesOnly ? "fill-current" : ""} />}
-          label="Favourites"
-        />
-        {!browser && <TogglePill
-          pressed={agentsOnly}
-          onToggle={() => setAgentsOnly((a) => !a)}
-          icon={<BotIcon />}
-          label="By agents"
-        />}
-        {project && (
-          <FilterChip
-            label={`Project: ${project.name}`}
-            onClear={() => {
-              const params = new URLSearchParams(searchParams);
-              params.delete("project");
-              setSearchParams(params, { replace: true });
-            }}
-          />
-        )}
-        {filtered && (
-          <Button variant="ghost" size="sm" onClick={clear} aria-label="Clear all filters" className="h-9">
-            Clear
-          </Button>
+        {compact ? (
+          <Popover>
+            <PopoverTrigger asChild>
+              <FilterButton label={t.filters} count={filterCount} />
+            </PopoverTrigger>
+            <PopoverContent side="bottom" align="end" className="flex w-64 flex-col items-start gap-2">
+              {filters}
+            </PopoverContent>
+          </Popover>
+        ) : (
+          filters
         )}
         <div className="ml-auto flex items-center gap-2">
           {!browser && items.length > 0 && (
-            <Button variant="outline" size="sm" className="h-9" onClick={() => setExporting(true)}>
-              <DownloadIcon />
-              Export
+            <>
+              <Button variant="outline" size="sm" className="h-9" aria-pressed={selected !== null} onClick={() => setSelected(selected ? null : new Map())}>
+                <CheckIcon />
+                {t.select}
+              </Button>
+              <Button variant="outline" size="sm" className="h-9" onClick={() => setExporting(items)}>
+                <DownloadIcon />
+                {t.export}
+              </Button>
+            </>
+          )}
+          {!browser && !selected && can.filesystem && (
+            <Button variant="outline" size="sm" className="h-9" asChild>
+              <Link to="/library/batch">{t.batch}</Link>
             </Button>
           )}
-          {exporting && <SoundExportDialog sounds={items} onClose={() => setExporting(false)} />}
-          <SortMenu value={sort} options={SORTS} onChange={setSort} />
+          {exporting && <SoundExportDialog sounds={exporting} onClose={() => setExporting(null)} />}
+          {addingToSet && selected && (
+            <AddToSetDialog sounds={[...selected.values()]} onClose={() => setAddingToSet(false)} onDone={() => setSelected(null)} />
+          )}
+          <SortMenu compact={compact} value={sort} options={SORTS.map((value) => ({ value, label: t.sort[value] }))} onChange={setSort} />
         </div>
       </div>
+
+      {selected && (
+        <div className="bg-card border-border sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2">
+          <span role="status" className="mr-auto text-sm">{count(t.selected, selected.size)}</span>
+          <Button variant="ghost" size="sm" onClick={() => setSelected(new Map([...selected, ...items.map((s) => [s.id, s] as const)]))}>
+            {t.selectAll}
+          </Button>
+          <Button variant="outline" size="sm" disabled={!selected.size} onClick={() => setAddingToSet(true)}>
+            <LayersIcon />
+            {sets.addToSet}
+          </Button>
+          <Button variant="outline" size="sm" disabled={!selected.size} onClick={() => setExporting([...selected.values()])}>
+            <DownloadIcon />
+            {t.export}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!selected.size}
+            onClick={() => navigate("/library/batch", { state: { sound_ids: [...selected.keys()] } satisfies BatchState })}
+          >
+            {t.batch}
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => setSelected(null)}>
+            {t.doneSelecting}
+          </Button>
+        </div>
+      )}
 
       {/* -------------------------------------------------------------- list */}
       {isLoading || !modelsReady ? (
@@ -372,42 +447,44 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
           ))}
         </div>
       ) : isError ? (
-        <EmptyState tone="error" title="Could not load the library">
-          {error instanceof Error ? error.message : "Unknown error"}
+        <EmptyState tone="error" title={t.loadFailed}>
+          {error instanceof Error ? error.message : shared.unknownError}
         </EmptyState>
       ) : !items.length && !pending.length && !failed.length ? (
         <EmptyState>
           {filtered ? (
             <p className="text-sm">
-              No sounds match these filters.{" "}
-              <button
-                type="button"
-                onClick={clear}
-                className="text-foreground underline underline-offset-4"
-              >
-                Clear them
-              </button>
-              .
+              {rich(t.noMatches, {
+                clear: (c) => (
+                  <button
+                    type="button"
+                    onClick={clear}
+                    className="text-foreground underline underline-offset-4"
+                  >
+                    {c}
+                  </button>
+                ),
+              })}
             </p>
           ) : (
             <>
-              <p className="text-foreground text-sm font-medium">Nothing here yet</p>
+              <p className="text-foreground text-sm font-medium">{t.empty}</p>
               <p className="max-w-xs text-sm">
-                {browser ? "Create a sound to save it here." : category
-                  ? CATEGORY_EMPTY_HINT[category]
-                  : "Generated sounds are saved automatically — head to Generate and describe something."}
+                {browser ? t.emptyBrowser : category
+                  ? t.emptyKind[category]
+                  : t.emptyAll}
               </p>
             </>
           )}
         </EmptyState>
       ) : (
-        <div className="grid gap-2">
+        <div className="grid grid-cols-1 gap-2">
           {failed.map((turn) => (
             <FailureCard
               key={turn.id}
               failure={turn.failure}
               error={turn.error}
-              context={`${turn.request.prompt.trim() || "New sound"} · ${modelNames.get(turn.request.model) ?? turn.request.model}`}
+              context={`${turn.request.prompt.trim() || t.newSound} · ${modelNames.get(turn.request.model) ?? turn.request.model}`}
               onRetry={turn.request.edit ? undefined : () => retryTurn(turn)}
               onDismiss={() => dismissTurn(turn.id)}
             />
@@ -415,14 +492,14 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
           {pending.map((turn) => (
             <PendingSoundRow
               key={turn.id}
-              label={turn.request.prompt.trim() || "New sound"}
+              label={turn.request.prompt.trim() || t.newSound}
               sublabel={modelNames.get(turn.request.model) ?? turn.request.model}
               job={turn.jobId ? (jobs[turn.jobId] ?? null) : null}
               onCancel={() => cancelTurn(turn)}
             />
           ))}
           {items.length > 0 && (
-            <ul data-tour="lib-sounds" aria-label="Sounds" className="@container -mx-2 grid gap-px">
+            <ul data-tour="lib-sounds" aria-label={t.list} className="@container -mx-2 grid gap-px">
           {items.map((sound, i) => (
             <SoundCard
               key={sound.id}
@@ -446,6 +523,7 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
                       }
               }
               sound={sound}
+              selection={selected ? { selected: selected.has(sound.id), onToggle: () => toggle(sound) } : undefined}
               modelName={modelNames.get(sound.model)}
               className="animate-in fade-in-0 slide-in-from-bottom-1 duration-300 fill-mode-both"
               style={{ animationDelay: `${Math.min(i, 8) * 30}ms` }}
@@ -488,16 +566,9 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="max-w-2xl" data-tour="lib-header">
             <h1 className="font-heading text-3xl font-semibold tracking-tight">{title}</h1>
-            {!Source && <p className="text-muted-foreground mt-1 text-base leading-relaxed">
-              {data && (
-                <span className="text-foreground font-medium">
-                  {total} sound{total === 1 ? "" : "s"}.{" "}
-                </span>
-              )}
-              Click a row to play it. From any row you can split it into stems
-              (vocals, drums, bass and the rest), open it in the Studio, or — for
-              music — extend it. The ··· menu, or a right-click, has the rest.
-            </p>}
+            {!Source && data && (
+              <p className="text-muted-foreground mt-1 text-base">{count(t.total, total)}</p>
+            )}
           </div>
         </div>
       )}

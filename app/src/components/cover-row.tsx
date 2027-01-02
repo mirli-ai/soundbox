@@ -7,7 +7,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/lib/icons";
+import { scrollBehavior } from "@/lib/scroll-behavior";
 
+import { useText } from "@/i18n/app";
+import { libraryText } from "@/i18n/en/app/library";
+import { fmt } from "@/i18n/format";
 import { Button } from "@/components/ui/button";
 
 export function CoverRow({
@@ -21,6 +25,7 @@ export function CoverRow({
   action?: React.ReactNode;
   children: React.ReactNode;
 }) {
+  const t = useText(libraryText).coverRow;
   const ref = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState({ start: true, end: true });
 
@@ -41,7 +46,7 @@ export function CoverRow({
 
   const page = (dir: 1 | -1) => {
     const el = ref.current;
-    if (el) el.scrollBy({ left: dir * el.clientWidth * 0.9, behavior: "smooth" });
+    if (el) el.scrollBy({ left: dir * el.clientWidth * 0.9, behavior: scrollBehavior() });
   };
   const fits = edges.start && edges.end;
 
@@ -56,10 +61,10 @@ export function CoverRow({
           {action}
           {!fits && (
             <>
-              <Button variant="outline" size="icon-xs" className="rounded-full" aria-label={`Scroll ${title} back`} disabled={edges.start} onClick={() => page(-1)}>
+              <Button variant="outline" size="icon-xs" className="rounded-full" aria-label={fmt(t.back, { title })} disabled={edges.start} onClick={() => page(-1)}>
                 <ChevronLeftIcon />
               </Button>
-              <Button variant="outline" size="icon-xs" className="rounded-full" aria-label={`Scroll ${title} on`} disabled={edges.end} onClick={() => page(1)}>
+              <Button variant="outline" size="icon-xs" className="rounded-full" aria-label={fmt(t.on, { title })} disabled={edges.end} onClick={() => page(1)}>
                 <ChevronRightIcon />
               </Button>
             </>

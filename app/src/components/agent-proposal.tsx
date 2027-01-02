@@ -15,53 +15,25 @@ import { ProposalCard, type ProposalItem, type ProposalRisk, type ProposalStatus
 import { api, errorMessage, type AgentCall } from "@/lib/api";
 import { useAgentScope } from "@/lib/agent-scope";
 import { useAssistantStore, type AgentProposal, type AgentStepStatus } from "@/lib/assistant-store";
-
-/** What a tool does, in the words of someone using the app. */
-const TOOL_WORDS: Record<string, string> = {
-  "mirli.set_character_voice": "Set a character's voice",
-  "mirli.add_pronunciation": "Add a pronunciation",
-  "mirli.render_audiobook": "Voice the text",
-  "mirli.master_and_export_audiobook": "Master and export the book",
-  "mirli.add_bed": "Add a bed",
-  "mirli.edit_paragraph": "Change a paragraph",
-  "mirli.cast_paragraphs": "Change who reads paragraphs",
-  "mirli.lock_paragraphs": "Lock paragraphs",
-  "mirli.split_paragraph": "Split a paragraph",
-  "mirli.merge_paragraphs": "Merge two paragraphs",
-  "mirli.find_replace": "Find and replace",
-  "mirli.add_chapter": "Add a chapter",
-  "mirli.edit_chapter": "Change a chapter",
-  "mirli.move_chapter": "Move a chapter",
-  "mirli.delete_chapter": "Delete a chapter",
-  "mirli.update_line": "Change a line",
-  "mirli.delete_line": "Delete a paragraph",
-  "mirli.split_line": "Split a paragraph",
-  "mirli.add_lines": "Add lines",
-  "mirli.mix_track": "Change a lane's mix",
-  "mirli.remove_track": "Remove a lane",
-  "mirli.add_device": "Add an effect",
-  "mirli.set_device": "Change an effect",
-  "mirli.remove_device": "Remove an effect",
-  "mirli.generate": "Make a sound",
-  "mirli.speak": "Speak lines",
-  "mirli.speak_story": "Voice a story",
-  "mirli.create_audiobook": "Create an audiobook",
-  "mirli.import_manuscript": "Import a manuscript",
-  "mirli.get_audiobook": "Read the book",
-  "mirli.list_voices": "List your voices",
-  "mirli.design_voice": "Design a voice",
-  "mirli.list_audiobooks": "List your audiobooks",
-  "mirli.delete_sound": "Delete a sound",
-};
-
-const RISK_BADGE: Record<string, string | undefined> = {
-  costly: "makes audio",
-  destructive: "deletes",
-};
+import { count, getText, useText } from "@/i18n/app";
+import { assistantText } from "@/i18n/en/app/assistant";
+import { fmt } from "@/i18n/format";
 
 /** Arguments that are the open book or its chapter's story: saying them
  *  again on every row is noise. */
 const CONTEXT_ARGS = new Set(["book_id", "story_id"]);
+
+/** What a tool does, in the words of someone using the app. */
+function toolLabel(tool: string): string {
+  const words: Record<string, string> = getText(assistantText).agent.tools;
+  return words[tool.replace(/^mirli\./, "")] ?? humanize(tool);
+}
+
+function argLabel(key: string): string {
+  const words: Record<string, string> = getText(assistantText).agent.args;
+  const name = key.replace(/_id(s?)$/, "$1");
+  return words[name] ?? name.replace(/_/g, " ");
+}
 
 function humanize(tool: string): string {
   const words = tool.replace(/^(mirli|soundbox)\./, "").replace(/_/g, " ");
@@ -69,6 +41,8 @@ function humanize(tool: string): string {
 }
 
 function short(value: unknown, nameOf: (id: string) => string | undefined): string {
+  const text = getText(assistantText);
+  const t = text.agent;
   if (typeof value === "string") {
     const named = nameOf(value);
     if (named) return named;
@@ -76,18 +50,20 @@ function short(value: unknown, nameOf: (id: string) => string | undefined): stri
   }
   if (Array.isArray(value)) {
     const parts = value.slice(0, 3).map((v) => short(v, nameOf));
-    return value.length > 3 ? `${parts.join(", ")} and ${value.length - 3} more` : parts.join(", ");
+    const list = parts.join(text.listSeparator);
+    return value.length > 3 ? fmt(t.andMore, { list, number: value.length - 3 }) : list;
   }
-  if (value === null) return "none";
+  if (value === null) return t.none;
+  if (typeof value === "boolean") return value ? t.yes : t.no;
   if (typeof value === "object") return JSON.stringify(value);
   return String(value);
 }
 
 export function describeCall(call: AgentCall, nameOf: (id: string) => string | undefined = () => undefined) {
-  const label = TOOL_WORDS[call.tool] ?? humanize(call.tool);
+  const label = toolLabel(call.tool);
   const detail = Object.entries(call.arguments)
     .filter(([key]) => !CONTEXT_ARGS.has(key))
-    .map(([key, value]) => `${key.replace(/_id(s?)$/, "$1").replace(/_/g, " ")}: ${short(value, nameOf)}`)
+    .map(([key, value]) => fmt(getText(assistantText).agent.argument, { name: argLabel(key), value: short(value, nameOf) }))
     .join(" · ");
   return { label, detail };
 }
@@ -124,6 +100,8 @@ export function AgentProposalCard({
   /** Put the instruction back in the composer. */
   onTweak: (instruction: string) => void;
 }) {
+  const text = useText(assistantText);
+  const t = text.agent;
   const update = useAssistantStore((s) => s.updateProposal);
   const scope = useAgentScope((s) => s.scope);
   const nameOf = scope?.nameOf ?? (() => undefined);
@@ -172,7 +150,7 @@ export function AgentProposalCard({
           for (const call of step.undo!) await api.agentRun(call);
           setStep(step.id, { status: "undone", note: null });
         } catch (err) {
-          setStep(step.id, { note: `Couldn't undo: ${errorMessage(err)}` });
+          setStep(step.id, { note: fmt(getText(assistantText).agent.undoFailed, { error: errorMessage(err) }) });
           break;
         }
       }
@@ -208,14 +186,14 @@ export function AgentProposalCard({
       detail: s.note ? (detail ? `${detail} · ${s.note}` : s.note) : detail,
       status: s.status as ProposalStatus,
       tone: s.risk === "destructive" ? "destructive" : s.risk === "read" ? "muted" : "default",
-      badge: RISK_BADGE[s.risk],
+      badge: s.risk === "costly" ? t.makesAudio : s.risk === "destructive" ? t.deletes : undefined,
     };
   });
   if (proposal.dropped.length) {
     items.push({
       id: "dropped",
-      label: `Left out ${proposal.dropped.length} step${proposal.dropped.length === 1 ? "" : "s"} it couldn't check`,
-      detail: proposal.dropped.map((d) => `${humanize(d.tool)}: ${d.reason}`).join(" · "),
+      label: count(t.leftOut, proposal.dropped.length),
+      detail: proposal.dropped.map((d) => fmt(t.argument, { name: humanize(d.tool), value: d.reason })).join(" · "),
       tone: "muted",
       status: "rejected" as AgentStepStatus,
     });
@@ -226,10 +204,10 @@ export function AgentProposalCard({
       status={status}
       risk={risk}
       items={items}
-      receipt="Done. Your book is updated"
-      acceptLabel={pending.length > 1 ? `Accept all ${pending.length}` : "Accept"}
+      receipt={t.receipt}
+      acceptLabel={pending.length > 1 ? fmt(text.proposal.acceptAllCount, { number: pending.length }) : text.proposal.accept}
       onAccept={scope ? () => void run(pending.map((s) => s.id)) : null}
-      waitingNote="Open the book again to run these."
+      waitingNote={t.closed}
       onReject={() => pending.forEach((s) => setStep(s.id, { status: "rejected" }))}
       onTweak={() => onTweak(proposal.instruction)}
       onAcceptItem={(id) => void run([id])}
@@ -237,7 +215,7 @@ export function AgentProposalCard({
       onUndo={undoable.length ? () => void undo() : null}
       undoNote={
         stuck.length
-          ? `${stuck.map((s) => describeCall(s.call).label).join(", ")} can't be undone from here.`
+          ? fmt(t.cannotUndo, { steps: stuck.map((s) => toolLabel(s.call.tool)).join(text.listSeparator) })
           : undefined
       }
     />

@@ -13,6 +13,8 @@
 2. To collapse a panel to its header, click the chevron at the start of its header. Click it again to expand the
    panel.
 
+In a narrow window or on a phone, the studio shows one panel at a time. Click a tab to switch.
+
 ## Place panels anywhere on a canvas
 
 1. In the **Panels** menu, under **Layout**, select **Canvas**. Every open panel becomes a card.

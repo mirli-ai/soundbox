@@ -39,7 +39,6 @@ import { assetUrl } from "@/lib/asset-url";
 import { REPO_URL } from "@/lib/marketing-links";
 import {
   getLander,
-  LANDERS,
   landerTrail,
   type Lander,
   type LanderTable,
@@ -524,5 +523,3 @@ export function landerComponent(path: string): () => React.JSX.Element {
   }
   return c;
 }
-
-export const LANDER_PATHS = LANDERS.map((l) => l.path);

@@ -6,6 +6,9 @@
 
 import { Maximize2Icon, XIcon } from "@/lib/icons";
 
+import { count, useText } from "@/i18n/app";
+import { listenText } from "@/i18n/en/app/listen";
+import { fmt } from "@/i18n/format";
 import { Button } from "@/components/ui/button";
 import { useListenPlayer } from "@/lib/listen-player-store";
 
@@ -14,6 +17,7 @@ import { ListenCover } from "./listen-cover";
 import { PlayPauseButton, SleepTimer } from "./player-controls";
 
 function MiniPlayer() {
+  const t = useText(listenText).player;
   const manifest = useListenPlayer((s) => s.manifest);
   const expanded = useListenPlayer((s) => s.expanded);
   const chapterIndex = useListenPlayer((s) => s.chapterIndex);
@@ -31,7 +35,7 @@ function MiniPlayer() {
     <div
       role="region"
       data-tour="ln-mini"
-      aria-label="Audiobook player"
+      aria-label={t.label}
       className="bg-card text-card-foreground border-border fixed right-4 bottom-[calc(var(--dock-h,0px)+1rem)] z-40 w-[min(30rem,calc(100vw-2rem))] overflow-hidden rounded-xl border shadow-lg"
     >
       <div className="flex items-center gap-3 p-2.5">
@@ -39,31 +43,30 @@ function MiniPlayer() {
           type="button"
           onClick={() => setExpanded(true)}
           className="flex min-w-0 flex-1 items-center gap-3 text-left"
-          aria-label="Open the full player"
+          aria-label={t.openFull}
         >
           <ListenCover book={manifest.book} size="xs" className="w-11" />
           <span className="min-w-0">
             <span className="block truncate text-sm font-medium">{manifest.book.title}</span>
             <span className="text-muted-foreground block truncate text-xs">
-              {previewEnd !== null ? "Preview · " : ""}
-              {chapter?.title}
+              {previewEnd !== null ? fmt(t.preview, { chapter: chapter?.title ?? "" }) : chapter?.title}
             </span>
           </span>
         </button>
-        <Button variant="ghost" size="icon-sm" aria-label="Back 15 seconds" onClick={() => skip(-15)} className="text-xs tabular-nums">
+        <Button variant="ghost" size="icon-sm" aria-label={count(t.back, 15)} onClick={() => skip(-15)} className="text-xs tabular-nums">
           -15
         </Button>
         <PlayPauseButton size="sm" />
-        <Button variant="ghost" size="icon-sm" aria-label="Forward 30 seconds" onClick={() => skip(30)} className="text-xs tabular-nums">
+        <Button variant="ghost" size="icon-sm" aria-label={count(t.forward, 30)} onClick={() => skip(30)} className="text-xs tabular-nums">
           +30
         </Button>
         <div className="hidden sm:block">
           <SleepTimer />
         </div>
-        <Button variant="ghost" size="icon-sm" aria-label="Open the full player" onClick={() => setExpanded(true)}>
+        <Button variant="ghost" size="icon-sm" aria-label={t.openFull} onClick={() => setExpanded(true)}>
           <Maximize2Icon />
         </Button>
-        <Button variant="ghost" size="icon-sm" aria-label="Stop and close" onClick={close}>
+        <Button variant="ghost" size="icon-sm" aria-label={t.stop} onClick={close}>
           <XIcon />
         </Button>
       </div>

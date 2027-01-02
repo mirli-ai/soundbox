@@ -18,6 +18,9 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ExternalLinkIcon } from "@/lib/icons";
 
+import { useText } from "@/i18n/app";
+import { soundText } from "@/i18n/en/app/sound";
+import { fmt } from "@/i18n/format";
 import { MasterCompare } from "@/components/master-compare";
 import { SoundEditor } from "@/components/sound-editor";
 import { StemMixer } from "@/components/stem-mixer";
@@ -25,7 +28,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatBytes, formatDuration, formatHz, formatRelative } from "@/lib/format";
 import { useCan, useModels, useSounds } from "@/lib/queries";
-import { currentStems, separatorIds, type StemLevels } from "@/lib/stems";
+import { currentStems, isStemOf, separatorIds, type StemLevels } from "@/lib/stems";
 import { formatLoop } from "@/lib/loops";
 import type { Sound } from "@/lib/api";
 
@@ -46,7 +49,7 @@ function Stems({ sound }: { sound: Sound }) {
   const [levels, setLevels] = useState<StemLevels>({});
   const stems = useMemo(() => {
     const separators = separatorIds(models);
-    return currentStems((children?.items ?? []).filter((s) => separators.has(s.model) && !s.mastering));
+    return currentStems((children?.items ?? []).filter((s) => isStemOf(s, sound.model, separators)));
   }, [children, models]);
   if (stems.length === 0) return null;
   return (
@@ -63,13 +66,13 @@ function Stems({ sound }: { sound: Sound }) {
 }
 
 export function SoundArtifact({ sound }: { sound: Sound | null }) {
+  const { actions, facts, panel: t } = useText(soundText);
   const { data: models } = useModels();
 
   if (sound === null) {
     return (
       <div className="text-muted-foreground flex flex-1 items-center justify-center p-6 text-center text-sm">
-        Select a clip on the timeline to see the sample behind it — its waveform, its stems,
-        and the prompt that made it.
+        {t.nothingSelected}
       </div>
     );
   }
@@ -88,7 +91,7 @@ export function SoundArtifact({ sound }: { sound: Sound | null }) {
       <Stems key={`stems-${sound.id}`} sound={sound} />
 
       <div className="mt-4 flex items-center gap-2">
-        <h3 className="text-sm font-medium">Generation details</h3>
+        <h3 className="text-sm font-medium">{t.generationDetails}</h3>
         {modelName && (
           <Badge variant="secondary" className="text-[11px] font-normal">
             {modelName}
@@ -96,29 +99,29 @@ export function SoundArtifact({ sound }: { sound: Sound | null }) {
         )}
         <Button variant="ghost" size="sm" className="ml-auto h-7 gap-1 text-xs" asChild>
           <Link to={`/sounds/${sound.id}`}>
-            Full page
+            {t.fullPage}
             <ExternalLinkIcon className="size-3" />
           </Link>
         </Button>
       </div>
 
       <dl className="mt-1 grid gap-x-6 sm:grid-cols-2">
-        <Fact label="Prompt" value={sound.prompt} />
-        <Fact label="Negative" value={sound.negative_prompt} />
-        <Fact label="Seed" value={sound.seed} />
-        <Fact label="Steps" value={sound.steps} />
-        <Fact label="CFG" value={sound.cfg} />
-        <Fact label="Duration" value={formatDuration(sound.duration_s)} />
-        <Fact label="Loop" value={formatLoop(sound.loop_points)} />
+        <Fact label={facts.prompt} value={sound.prompt} />
+        <Fact label={facts.negative} value={sound.negative_prompt} />
+        <Fact label={facts.seed} value={sound.seed} />
+        <Fact label={facts.steps} value={sound.steps} />
+        <Fact label={facts.cfg} value={sound.cfg} />
+        <Fact label={facts.duration} value={formatDuration(sound.duration_s)} />
+        <Fact label={facts.loop} value={formatLoop(sound.loop_points)} />
         <Fact
-          label="Sample rate"
-          value={`${formatHz(sound.sample_rate)} ${sound.channels === 2 ? "stereo" : "mono"}`}
+          label={facts.sampleRate}
+          value={fmt(sound.channels === 2 ? facts.stereo : facts.mono, { rate: formatHz(sound.sample_rate) })}
         />
-        <Fact label="File" value={formatBytes(sound.size_bytes)} />
-        <Fact label="Created" value={formatRelative(sound.created_at)} />
+        <Fact label={facts.file} value={formatBytes(sound.size_bytes)} />
+        <Fact label={facts.created} value={formatRelative(sound.created_at)} />
         <Fact
-          label="Source"
-          value={sound.source === "mcp" ? (sound.client ?? "agent") : sound.source}
+          label={facts.source}
+          value={sound.source === "mcp" ? (sound.client ?? actions.agent) : (facts.sources[sound.source] ?? sound.source)}
         />
       </dl>
     </div>

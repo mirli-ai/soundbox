@@ -2,10 +2,9 @@ import type { Messages } from "../en";
 
 const home: Messages["home"] = {
   seo: {
-    title:
-      "Mirli: alternatif ElevenLabs dan Suno yang gratis dan lokal untuk efek suara, musik, dan suara AI",
+    title: "Mirli | Musik, Efek Suara, dan Text-to-Speech AI Gratis",
     description:
-      "Alternatif ElevenLabs dan Suno yang gratis dan open source, berjalan di GPU Anda sendiri: efek suara AI, musik dengan lirik, text-to-speech, dan kloning suara. Tanpa akun, tanpa kredit, bisa offline, dengan server MCP untuk Claude Code dan Cursor.",
+      "Buat musik, efek suara, dan ucapan AI di browser atau aplikasi. Alternatif gratis dan open source untuk ElevenLabs dan Suno, tanpa akun.",
   },
   hero: {
     title: "Buat musik, efek suara, dan suara AI",

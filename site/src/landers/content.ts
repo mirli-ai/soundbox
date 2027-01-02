@@ -29,6 +29,7 @@ import { LIBRARY, LICENCE_PATH } from "@/content/sfx/library";
 import { creatorHref } from "@/lib/marketing-links";
 
 import { GAME_LANDERS, LIBRARY_TERMS, STABILITY_TERMS } from "./games";
+import type { LanderPath } from "./paths";
 
 export interface Trick {
   title: string;
@@ -71,8 +72,8 @@ export interface LanderTable {
 
 export interface Lander {
   slug: string;
-  /** Under `/alternatives/`, `/make/` or `/games`, no leading slash. */
-  path: string;
+  /** Under `/alternatives/`, `/make/` or `/games`, no leading slash. Add it to `paths.ts` too. */
+  path: LanderPath;
   /** `<title>`, under about 60 characters. */
   seoTitle: string;
   seoDescription: string;
@@ -328,7 +329,7 @@ export const LANDERS: Lander[] = [
     hero: "song-own-machine",
     shot: {
       src: "/product/app-music.webp",
-      alt: 'The Music page: a request form with model, licence, lyrics switch, styles and tempo beside seven generated tracks, each with its licence, model and length.',
+      alt: 'The Music page: a request form with model, licence, lyrics switch, styles and tempo beside a list of seven tracks, each with its model and length.',
     },
     tricksTitle: "How the music side works",
     tricks: [
@@ -433,7 +434,7 @@ export const LANDERS: Lander[] = [
     ],
     shot: {
       src: "/product/app-sfx.webp",
-      alt: 'The SFX page: a prompt box with duration, variations, seed, steps and CFG beside a list of ten generated sounds, each with its licence badge, model and duration.',
+      alt: 'The SFX page: a prompt box with duration, variations, seed, steps and CFG beside a list of eleven sounds, each with its model, tags and length.',
     },
     tricksTitle: "What a good prompt names",
     tricks: [
@@ -580,7 +581,7 @@ export const LANDERS: Lander[] = [
     hero: "voice-intro",
     shot: {
       src: "/product/app-voice-lab.webp",
-      alt: 'The Voice Lab: five saved voices as cards and in a table, three cloned from clips and two built into a model, each with its number of reads and a Try it button.',
+      alt: 'The Voice Lab: five saved voices as cards, two built into a model and three cloned, above a box that reads one line in several voices to compare them.',
     },
     tricksTitle: "From one read to a whole script",
     tricks: [

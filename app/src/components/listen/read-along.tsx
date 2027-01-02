@@ -10,11 +10,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BookmarkIcon, LocateFixedIcon } from "@/lib/icons";
 
+import { useText } from "@/i18n/app";
+import { listenText } from "@/i18n/en/app/listen";
 import { Button } from "@/components/ui/button";
 import { paragraphAt, useAudioClock, useListenPlayer } from "@/lib/listen-player-store";
 import { wordAt, wordTimings } from "@/lib/listen-readalong";
 import type { ListenParagraph } from "@/lib/listen-types";
 import { cn } from "@/lib/utils";
+import { scrollBehavior } from "@/lib/scroll-behavior";
 
 const FOLLOW_PAUSE_MS = 4000;
 
@@ -46,6 +49,7 @@ function ActiveParagraph({ paragraph }: { paragraph: ListenParagraph }) {
 }
 
 export function ReadAlong({ className }: { className?: string }) {
+  const t = useText(listenText).player;
   const manifest = useListenPlayer((s) => s.manifest);
   const chapterIndex = useListenPlayer((s) => s.chapterIndex);
   const position = useListenPlayer((s) => s.position);
@@ -67,7 +71,7 @@ export function ReadAlong({ className }: { className?: string }) {
     const el = refs.current[active];
     if (!el) return;
     programmatic.current = true;
-    el.scrollIntoView({ block: "center", behavior: "smooth" });
+    el.scrollIntoView({ block: "center", behavior: scrollBehavior() });
     window.setTimeout(() => (programmatic.current = false), 600);
   };
 
@@ -117,12 +121,12 @@ export function ReadAlong({ className }: { className?: string }) {
                 className={cn(
                   "relative rounded-lg px-3 py-2 text-lg leading-relaxed transition-colors",
                   p.is_heading && "font-heading text-2xl font-semibold",
-                  voiced ? "cursor-pointer hover:bg-accent/60" : "text-muted-foreground/60",
+                  voiced ? "cursor-pointer hover:bg-accent/60" : "text-muted-foreground",
                   i === active ? "bg-accent text-muted-foreground" : i < active ? "text-muted-foreground" : "",
                 )}
               >
                 {marked.has(p.segment_id) && (
-                  <BookmarkIcon className="text-primary absolute top-3 -left-4 size-3.5 fill-current" aria-label="Bookmarked" />
+                  <BookmarkIcon className="text-primary absolute top-3 -left-4 size-3.5 fill-current" aria-label={t.bookmarked} />
                 )}
                 {i === active ? <ActiveParagraph paragraph={p} /> : p.text}
               </p>
@@ -140,7 +144,7 @@ export function ReadAlong({ className }: { className?: string }) {
             follow();
           }}
         >
-          <LocateFixedIcon /> Back to narrator
+          <LocateFixedIcon /> {t.backToNarrator}
         </Button>
       )}
     </div>

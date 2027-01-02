@@ -119,6 +119,7 @@ export function send(
   path: string,
   contentType: string,
   downloadName: string,
+  contentDisposition = `attachment; filename="${downloadName}"`,
 ) {
   const size = statSync(path).size;
   // Range support is what lets a player seek: without `Accept-Ranges` and a
@@ -127,7 +128,7 @@ export function send(
   reply
     .header("Content-Type", contentType)
     .header("Accept-Ranges", "bytes")
-    .header("Content-Disposition", `attachment; filename="${downloadName}"`);
+    .header("Content-Disposition", contentDisposition);
   const range = parseRange(reply.request.headers.range, size);
   if (range === "unsatisfiable") {
     return reply.code(416).header("Content-Range", `bytes */${size}`).send();

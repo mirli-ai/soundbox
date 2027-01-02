@@ -65,7 +65,7 @@ export const mockSoundExportApi: SoundExportApi = {
     await wait(80);
     presets = presets.filter((p) => p.id !== id);
   },
-  async run(soundIds, choice) {
+  async run(soundIds, choice, set) {
     await wait(400);
     const settings = "settings" in choice ? choice.settings : presets.find((p) => p.id === choice.preset_id)!;
     const refused = problem(settings.format);
@@ -78,6 +78,7 @@ export const mockSoundExportApi: SoundExportApi = {
       folder,
       manifest_path: `${folder}\\manifest.json`,
       manifest: {
+        helpers: set?.engine ? [{ godot: "take_set.tres", unity: "TakeSet.cs", unreal: "take_set.py" }[set.engine]] : [],
         sounds: sounds.map((s) => ({
           file: `${s.name}.${settings.format}`,
           id: s.id,

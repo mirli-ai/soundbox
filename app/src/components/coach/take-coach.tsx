@@ -20,6 +20,9 @@ import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+import { getText, useText } from "@/i18n/app";
+import { singingText } from "@/i18n/en/app/singing";
+import { fmt, rich } from "@/i18n/format";
 import { LevelMeter } from "@/components/coach/coach-visuals";
 import { BoothLayout, type BoothPanel } from "@/components/coach/booth-layout";
 import { PitchRoll } from "@/components/coach/pitch-roll";
@@ -36,7 +39,7 @@ import { RichPicker } from "@/components/rich-picker";
 import { SoundOption } from "@/components/sound-option";
 import { parseScript } from "@/lib/music-track";
 import { alongGuide, lineAtTime, type AlongGuide } from "@/lib/along-guide";
-import { detectKey, keyName, type Mode as KeyMode, type SongKey } from "@/lib/key-detect";
+import { detectKey, keyLabel, keyName, type Mode as KeyMode, type SongKey } from "@/lib/key-detect";
 import {
   ChartNoAxesGanttIcon,
   CheckIcon,
@@ -67,6 +70,7 @@ import {
   type CoachStep,
   type TakeFlag,
 } from "@/lib/vocal-coach";
+import { scrollBehavior } from "@/lib/scroll-behavior";
 
 type Mode = "idle" | "running" | "review" | "saving";
 
@@ -88,6 +92,8 @@ export function TakeCoach({
   /** More panels for the booth, such as the voice's takes. */
   extraPanels?: BoothPanel[];
 }) {
+  const text = useText(singingText);
+  const t = text.coach;
   const qc = useQueryClient();
   const engine = useMemo(() => new CoachEngine(), []);
   useEffect(() => () => engine.close(), [engine]);
@@ -114,7 +120,9 @@ export function TakeCoach({
     prune(voice.id, new Set(sampleKey ? sampleKey.split(",") : []));
   }, [prune, voice.id, sampleKey]);
 
-  const steps = useMemo(() => buildSteps(coach.low, coach.high), [coach.low, coach.high]);
+  // `text`: the steps are written in the language of the moment.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const steps = useMemo(() => buildSteps(coach.low, coach.high), [coach.low, coach.high, text]);
   const firstOpen = steps.findIndex((s) => !coach.kept[s.id] && !coach.skipped.includes(s.id));
   const [idx, setIdx] = useState(Math.max(0, firstOpen));
   const step = steps[Math.min(idx, steps.length - 1)]!;
@@ -155,9 +163,7 @@ export function TakeCoach({
     };
   }, [backingFile]);
   const picked = backingFile ? keyOverride[backingFile] : undefined;
-  const songKey: (Pick<SongKey, "tonic" | "mode"> & { name: string }) | null = picked
-    ? { ...picked, name: keyName(picked.tonic, picked.mode) }
-    : detected;
+  const songKey: Pick<SongKey, "tonic" | "mode"> | null = picked ?? detected;
 
   // The sing-along track's melody and lyric timing (lib/along-guide.ts).
   const [guide, setGuide] = useState<AlongGuide | null>(null);
@@ -172,7 +178,7 @@ export function TakeCoach({
       return;
     }
     let live = true;
-    setGuideStatus("Getting the track ready…");
+    setGuideStatus(getText(singingText).along.gettingReady);
     alongGuide(backing, sungLines, coach.low, coach.high, (msg) => live && setGuideStatus(msg))
       .then((g) => {
         if (!live) return;
@@ -180,7 +186,7 @@ export function TakeCoach({
         setGuide(g);
         setGuideStatus(null);
       })
-      .catch((err: unknown) => live && setGuideStatus(`No melody line: ${errorMessage(err)}`));
+      .catch((err: unknown) => live && setGuideStatus(fmt(getText(singingText).along.noMelody, { error: errorMessage(err) })));
     return () => {
       live = false;
     };
@@ -208,7 +214,7 @@ export function TakeCoach({
   }, [engine, guide]);
   const lineEls = useRef(new Map<number, HTMLElement>());
   useEffect(() => {
-    lineEls.current.get(line)?.scrollIntoView({ block: "center", behavior: "smooth" });
+    lineEls.current.get(line)?.scrollIntoView({ block: "center", behavior: scrollBehavior() });
   }, [line]);
 
   // Counts every take the voice has, not only the ones sung in this booth.
@@ -224,7 +230,7 @@ export function TakeCoach({
       setDevices(all.filter((d) => d.kind === "audioinput"));
       setStatus(null);
     } catch (err) {
-      setStatus(`Couldn't open the mic: ${errorMessage(err)}`);
+      setStatus(fmt(t.micFailed, { error: errorMessage(err) }));
     }
   };
 
@@ -251,7 +257,7 @@ export function TakeCoach({
       return;
     }
     if (step.along && !backing) {
-      setStatus("Pick a track to sing along with first.");
+      setStatus(t.pickTrackFirst);
       return;
     }
     engine.stopListening();
@@ -285,7 +291,7 @@ export function TakeCoach({
       advance();
     } catch (err) {
       setMode("review");
-      toast.error("Couldn't keep the take", { description: errorMessage(err) });
+      toast.error(t.keepFailed, { description: errorMessage(err) });
     }
   };
 
@@ -304,14 +310,14 @@ export function TakeCoach({
     if (!micOn || finding.current || mode === "running") return;
     finding.current = true;
     const m = await engine.find((n) =>
-      setStatus(`Hold your ${which === "low" ? "lowest" : "highest"} comfortable note… ${n}`),
+      setStatus(fmt(which === "low" ? t.holdLowest : t.holdHighest, { n })),
     );
     finding.current = false;
     if (m === null) {
-      setStatus("Couldn't hear a steady note. Try again a little louder.");
+      setStatus(t.noSteadyNote);
       return;
     }
-    setStatus(`Got ${noteName(m)}.`);
+    setStatus(fmt(t.gotNote, { note: noteName(m) }));
     if (which === "low") setRange(voice.id, m, Math.max(coach.high, m + MIN_RANGE));
     else setRange(voice.id, Math.min(coach.low, m - MIN_RANGE), m);
   };
@@ -369,22 +375,22 @@ export function TakeCoach({
     />
   );
   const hint =
-    (disabled ? "Paused while the voice trains." : status) ??
+    (disabled ? t.hints.training : status) ??
     (mode === "running"
       ? step.path
-        ? "Follow the line. Space to stop."
-        : "Recording. Space to stop."
+        ? t.hints.followLine
+        : t.hints.recording
       : mode === "saving"
-        ? "Keeping…"
+        ? t.keeping
         : mode === "review"
           ? usable
-            ? "Enter keeps it, R redoes it, or listen back."
-            : "Redo this one: a clipped or empty take would teach the model the wrong thing."
+            ? t.hints.review
+            : t.hints.unusable
           : kept
-            ? "Kept. Record again to replace it."
+            ? t.hints.kept
             : step.path || backingFile
-              ? "Listen first (L), then record (Space)."
-              : "Space to record.");
+              ? t.hints.listenFirst
+              : t.hints.record);
 
   const meters = (
     <div className="flex items-center gap-5">
@@ -401,18 +407,18 @@ export function TakeCoach({
           <button
             type="button"
             className="readout text-muted-foreground hover:text-foreground flex items-center gap-1.5"
-            aria-label="Your range"
+            aria-label={t.yourRange}
           >
             <PianoIcon className="size-3.5" />
             {noteName(coach.low)}–{noteName(coach.high)}
           </button>
         </PopoverTrigger>
         <PopoverContent align="end" className="w-72 space-y-3 p-3">
-          <p className="text-sm font-medium">Your comfortable range</p>
+          <p className="text-sm font-medium">{t.comfortableRange}</p>
           <div className="grid grid-cols-2 gap-2">
             {(["low", "high"] as const).map((which) => (
               <div key={which} className="space-y-1">
-                <Label className="text-xs">{which === "low" ? "Lowest" : "Highest"}</Label>
+                <Label className="text-xs">{which === "low" ? t.lowest : t.highest}</Label>
                 <Select
                   value={String(coach[which])}
                   onValueChange={(v) => {
@@ -421,7 +427,7 @@ export function TakeCoach({
                     else setRange(voice.id, Math.min(coach.low, m - MIN_RANGE), m);
                   }}
                 >
-                  <SelectTrigger size="sm" className="w-full" aria-label={which === "low" ? "Lowest note" : "Highest note"}>
+                  <SelectTrigger size="sm" className="w-full" aria-label={which === "low" ? t.lowestNote : t.highestNote}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -439,13 +445,13 @@ export function TakeCoach({
                   disabled={!micOn || mode === "running"}
                   onClick={() => void find(which)}
                 >
-                  Sing to find it
+                  {t.singToFind}
                 </Button>
               </div>
             ))}
           </div>
           <p className="text-muted-foreground text-xs">
-            Hold your lowest or highest comfortable note for 3 seconds. Every exercise is built from this range.
+            {t.rangeHint}
           </p>
         </PopoverContent>
       </Popover>
@@ -465,7 +471,7 @@ export function TakeCoach({
       {/* The key, written on the roll where you look while singing. */}
       {songKey && (
         <span className="booth-panel pointer-events-none absolute top-3 left-14 rounded-full px-3 py-1 text-sm font-medium">
-          {songKey.name}
+          {keyLabel(songKey.tonic, songKey.mode)}
         </span>
       )}
       {!micOn && !disabled && (
@@ -474,10 +480,10 @@ export function TakeCoach({
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 [&>*]:pointer-events-auto">
           <Button size="lg" onClick={() => void turnOnMic()}>
             <MicIcon />
-            Turn on the mic
+            {t.turnOnMic}
           </Button>
           <p className="text-muted-foreground max-w-xs text-center text-xs">
-            Headphones help: the guide plays in your ears and never lands in the take.
+            {t.headphonesHelp}
           </p>
         </div>
       )}
@@ -487,55 +493,58 @@ export function TakeCoach({
   const exercise = (
     <div className="flex h-full min-h-0 flex-col gap-3 overflow-y-auto p-4">
       <p className="label-caps text-muted-foreground">
-        {step.sectionName} · {idx + 1} of {steps.length}
-        {kept && <span className="text-ok"> · kept {clock(kept.seconds)}</span>}
+        {rich(
+          kept ? t.positionKept : t.position,
+          { kept: (c) => <span className="text-ok">{c}</span> },
+          { section: step.sectionName, index: idx + 1, total: steps.length, time: kept ? clock(kept.seconds) : "" },
+        )}
       </p>
       <h2 className="font-heading text-2xl leading-tight font-semibold tracking-tight">{step.title}</h2>
       <p className="text-muted-foreground">{step.how}</p>
       {step.along && (
         <div className="space-y-1.5">
           <RichPicker
-            ariaLabel="Track to sing along with"
+            ariaLabel={t.trackLabel}
             groups={[{ items: singable }]}
             value={backingId || null}
             onChange={(id) => setBackingId(id)}
             keyOf={(s) => s.id}
             textOf={(s) => `${s.name} ${s.model}`}
             renderItem={(s) => <SoundOption sound={s} />}
-            placeholder={<span className="text-muted-foreground text-sm">{tracks.isLoading ? "Loading…" : "Pick a track"}</span>}
-            searchPlaceholder="Search your library"
+            placeholder={<span className="text-muted-foreground text-sm">{tracks.isLoading ? t.loading : t.pickTrack}</span>}
+            searchPlaceholder={text.searchLibrary}
           />
-          {!phones && <p className="text-warn text-xs">Without headphones the track bleeds into the take.</p>}
-          {keyState === "listening" && <p className="readout text-muted-foreground">Finding the key…</p>}
+          {!phones && <p className="text-warn text-xs">{t.bleed}</p>}
+          {keyState === "listening" && <p className="readout text-muted-foreground">{t.findingKey}</p>}
           {backingFile && keyState !== "listening" && (
             <div className="space-y-1 pt-1">
               <div className="flex items-center gap-2">
-                <span className="label-caps text-muted-foreground">Key</span>
+                <span className="label-caps text-muted-foreground">{t.key}</span>
                 <RichPicker
-                  ariaLabel="The track's key"
+                  ariaLabel={t.trackKey}
                   className="w-44 py-1"
                   contentClassName="min-w-56"
                   groups={(["major", "minor"] as const).map((mode) => ({
-                    label: mode === "major" ? "Major" : "Minor",
+                    label: text.keys.modes[mode],
                     items: Array.from({ length: 12 }, (_, t) => ({ tonic: t, mode })),
                   }))}
                   value={songKey ? `${songKey.tonic}:${songKey.mode}` : null}
                   onChange={(_, k) => setKeyOverride((o) => ({ ...o, [backingFile]: k }))}
                   keyOf={(k) => `${k.tonic}:${k.mode}`}
-                  textOf={(k) => keyName(k.tonic, k.mode)}
+                  textOf={(k) => `${keyLabel(k.tonic, k.mode)} ${keyName(k.tonic, k.mode)}`}
                   renderItem={(k) => (
                     <span className="flex w-full items-center justify-between gap-2 text-sm">
-                      {keyName(k.tonic, k.mode)}
+                      {keyLabel(k.tonic, k.mode)}
                       {detected && detected.tonic === k.tonic && detected.mode === k.mode && (
-                        <span className="readout text-muted-foreground">heard</span>
+                        <span className="readout text-muted-foreground">{t.heard}</span>
                       )}
                     </span>
                   )}
-                  placeholder={<span className="text-muted-foreground text-sm">Key</span>}
-                  searchPlaceholder="Search keys"
+                  placeholder={<span className="text-muted-foreground text-sm">{t.key}</span>}
+                  searchPlaceholder={t.searchKeys}
                 />
                 {!picked && detected && detected.margin < 0.05 && (
-                  <span className="readout text-muted-foreground">a close call</span>
+                  <span className="readout text-muted-foreground">{t.closeCall}</span>
                 )}
               </div>
             </div>
@@ -570,7 +579,7 @@ export function TakeCoach({
           disabled={mode === "running" || mode === "saving"}
           className="text-muted-foreground hover:text-foreground shrink-0 text-xs disabled:opacity-40"
         >
-          Skip this one
+          {t.skip}
         </button>
       </div>
     </div>
@@ -595,7 +604,7 @@ export function TakeCoach({
                 }}
                 className={cn(
                   "text-lg leading-snug transition-colors duration-200",
-                  !guide ? "text-foreground" : l.sungIndex === line ? "text-foreground font-semibold" : "text-muted-foreground/70",
+                  !guide ? "text-foreground" : l.sungIndex === line ? "text-foreground font-semibold" : "text-muted-foreground",
                 )}
               >
                 {l.text}
@@ -604,14 +613,14 @@ export function TakeCoach({
           )}
           {guide && (
             <p className="text-muted-foreground pt-4 text-xs">
-              Lines follow the track, timed to where its vocal sings. Close, not exact.
+              {t.linesFollow}
             </p>
           )}
         </div>
       ) : lyrics ? (
         <p className="text-lg leading-relaxed whitespace-pre-line">{lyrics}</p>
       ) : (
-        <p className="text-muted-foreground text-sm">This exercise has no words: sing the vowel it names.</p>
+        <p className="text-muted-foreground text-sm">{t.noWords}</p>
       )}
     </div>
   );
@@ -619,17 +628,20 @@ export function TakeCoach({
   const session = (
     <div className="flex h-full min-h-0 flex-col justify-center gap-3 px-4 py-3">
       <SessionLine steps={steps} current={idx} kept={coach.kept} skipped={coach.skipped} onSelect={select} />
-      <p className="readout text-muted-foreground" title={thin.length ? `Thin: ${thin.join(", ")}` : undefined}>
-        <span className="text-foreground tabular-nums">{clock(voiced)}</span> of {clock(VOICED_GOAL_S)} sung
-        {voiced > 0 && thin.length > 0 && <> · thin: {thin.join(", ")}</>}
+      <p className="readout text-muted-foreground" title={thin.length ? fmt(t.thin, { bands: thin.join(", ") }) : undefined}>
+        {rich(
+          voiced > 0 && thin.length > 0 ? t.sungThin : t.sung,
+          { time: (c) => <span className="text-foreground tabular-nums">{c}</span> },
+          { time: clock(voiced), goal: clock(VOICED_GOAL_S), bands: thin.join(", ") },
+        )}
       </p>
     </div>
   );
 
   const panels: BoothPanel[] = [
-    { id: "exercise", label: "Exercise", icon: ListMusicIcon, title: <PanelTitle>Exercise</PanelTitle>, body: exercise, dock: "right", defaultWeight: 3 },
-    { id: "lyrics", label: "Lyrics", icon: ScrollTextIcon, title: <PanelTitle>Lyrics</PanelTitle>, body: words, dock: "right", defaultWeight: 2 },
-    { id: "session", label: "Session", icon: ChartNoAxesGanttIcon, title: <PanelTitle>Session</PanelTitle>, body: session, dock: "bottom" },
+    { id: "exercise", label: t.exercise, icon: ListMusicIcon, title: <PanelTitle>{t.exercise}</PanelTitle>, body: exercise, dock: "right", defaultWeight: 3 },
+    { id: "lyrics", label: t.lyrics, icon: ScrollTextIcon, title: <PanelTitle>{t.lyrics}</PanelTitle>, body: words, dock: "right", defaultWeight: 2 },
+    { id: "session", label: t.session, icon: ChartNoAxesGanttIcon, title: <PanelTitle>{t.session}</PanelTitle>, body: session, dock: "bottom" },
     ...extraPanels,
   ];
 
@@ -677,14 +689,15 @@ function Transport(p: {
   atStart: boolean;
   atEnd: boolean;
 }) {
+  const t = useText(singingText).coach;
   const round = "flex size-10 items-center justify-center rounded-full transition-colors disabled:opacity-35";
   if (p.mode === "running") {
     return (
       <button
         type="button"
         onClick={p.onStop}
-        aria-label="Stop"
-        title="Stop (Space)"
+        aria-label={t.stop}
+        title={t.stopSpace}
         className="border-foreground/25 flex size-12 items-center justify-center rounded-full border-2 active:scale-95"
       >
         <span className="size-4 rounded-[3px] bg-[#e5372a]" />
@@ -695,17 +708,17 @@ function Transport(p: {
     const saving = p.mode === "saving";
     return (
       <div className="flex items-center gap-2">
-        <Button variant="ghost" onClick={p.onRedo} disabled={saving} title="Redo (R)">
+        <Button variant="ghost" onClick={p.onRedo} disabled={saving} title={t.redoR}>
           <RotateCcwIcon />
-          Redo
+          {t.redo}
         </Button>
-        <Button variant="ghost" onClick={p.onListen} disabled={saving} title="Listen back">
+        <Button variant="ghost" onClick={p.onListen} disabled={saving} title={t.listenBack}>
           <PlayIcon />
-          Listen
+          {t.listen}
         </Button>
-        <Button onClick={p.onKeep} disabled={saving || !p.usable} title="Keep (Enter)">
+        <Button onClick={p.onKeep} disabled={saving || !p.usable} title={t.keepEnter}>
           <CheckIcon />
-          {saving ? "Keeping…" : "Keep"}
+          {saving ? t.keeping : t.keep}
         </Button>
       </div>
     );
@@ -715,8 +728,8 @@ function Transport(p: {
       <button
         type="button"
         className={cn(round, "bg-foreground/8 hover:bg-foreground/14")}
-        aria-label={p.auditioning ? "Stop listening" : "Listen first"}
-        title={p.auditioning ? "Stop (L)" : "Listen first (L)"}
+        aria-label={p.auditioning ? t.stopListening : t.listenFirst}
+        title={p.auditioning ? t.stopL : t.listenFirstL}
         onClick={p.onAudition}
         disabled={!p.canAudition}
       >
@@ -726,8 +739,8 @@ function Transport(p: {
         type="button"
         onClick={p.onStart}
         disabled={p.disabled}
-        aria-label={p.kept ? "Record again" : "Record"}
-        title="Record (Space)"
+        aria-label={p.kept ? t.recordAgain : t.record}
+        title={t.recordSpace}
         className="border-foreground/25 flex size-12 items-center justify-center rounded-full border-2 transition-transform active:scale-95 disabled:opacity-35"
       >
         <span className="size-8 rounded-full bg-[#e5372a]" />
@@ -738,16 +751,17 @@ function Transport(p: {
 
 /** Which exercise: back, where you are, next. Beside the transport, not in it. */
 function ExerciseNav(p: { index: number; total: number; locked: boolean; onPrev: () => void; onNext: () => void }) {
+  const t = useText(singingText).coach;
   const btn = "text-muted-foreground hover:text-foreground flex size-8 items-center justify-center rounded-full disabled:opacity-35";
   return (
     <div className="flex items-center gap-1">
-      <button type="button" className={btn} aria-label="Previous exercise" onClick={p.onPrev} disabled={p.index === 0 || p.locked}>
+      <button type="button" className={btn} aria-label={t.previous} onClick={p.onPrev} disabled={p.index === 0 || p.locked}>
         <ChevronLeftIcon className="size-4" />
       </button>
       <span className="readout text-muted-foreground tabular-nums">
-        {p.index + 1} of {p.total}
+        {fmt(t.nOfTotal, { index: p.index + 1, total: p.total })}
       </span>
-      <button type="button" className={btn} aria-label="Next exercise" onClick={p.onNext} disabled={p.index >= p.total - 1 || p.locked}>
+      <button type="button" className={btn} aria-label={t.next} onClick={p.onNext} disabled={p.index >= p.total - 1 || p.locked}>
         <ChevronRightIcon className="size-4" />
       </button>
     </div>
@@ -770,10 +784,11 @@ function MicControl({
   onPhones: (on: boolean) => void;
   onDevice: (id: string) => void;
 }) {
+  const t = useText(singingText).coach;
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <button type="button" className="text-muted-foreground hover:text-foreground flex w-56 items-center gap-2" aria-label="Microphone settings">
+        <button type="button" className="text-muted-foreground hover:text-foreground flex w-56 items-center gap-2" aria-label={t.micSettings}>
           {phones ? <HeadphonesIcon className="size-3.5 shrink-0" /> : <MicIcon className="size-3.5 shrink-0" />}
           <LevelMeter engine={engine} className="flex-1" />
         </button>
@@ -781,13 +796,13 @@ function MicControl({
       <PopoverContent align="start" className="w-80 space-y-3 p-3">
         {micOn && devices.length > 1 && (
           <Select value={engine.deviceId ?? undefined} onValueChange={onDevice}>
-            <SelectTrigger className="w-full" size="sm" aria-label="Microphone">
+            <SelectTrigger className="w-full" size="sm" aria-label={t.microphone}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               {devices.map((d, i) => (
                 <SelectItem key={d.deviceId} value={d.deviceId}>
-                  {d.label || `Microphone ${i + 1}`}
+                  {d.label || fmt(t.microphoneN, { n: i + 1 })}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -795,18 +810,15 @@ function MicControl({
         )}
         <div className="flex items-start justify-between gap-3">
           <div>
-            <Label htmlFor="coach-phones">Headphones on</Label>
+            <Label htmlFor="coach-phones">{t.headphonesOn}</Label>
             <p className="text-muted-foreground mt-0.5 text-xs">
-              {phones
-                ? "The guide plays quietly while you sing along."
-                : "The guide plays first, then you sing it back, so it never lands in the take."}
+              {phones ? t.phonesOn : t.phonesOff}
             </p>
           </div>
           <Switch id="coach-phones" checked={phones} onCheckedChange={onPhones} />
         </div>
         <p className="text-muted-foreground text-xs">
-          A dry room, 15–20 cm from the mic. Peaks around −12 dB, never in the red. Echo cancelling, noise
-          suppression and auto gain are off: the model would learn them as your voice.
+          {t.micHint}
         </p>
       </PopoverContent>
     </Popover>
@@ -828,6 +840,7 @@ function SessionLine({
   skipped: string[];
   onSelect: (i: number) => void;
 }) {
+  const t = useText(singingText).coach;
   const groups: { name: string; items: { s: CoachStep; i: number }[] }[] = [];
   steps.forEach((s, i) => {
     const last = groups[groups.length - 1];
@@ -835,7 +848,7 @@ function SessionLine({
     else groups.push({ name: s.sectionName, items: [{ s, i }] });
   });
   return (
-    <nav aria-label="Session" className="flex min-w-0 flex-1 gap-3 overflow-x-auto">
+    <nav aria-label={t.session} className="flex min-w-0 flex-1 gap-3 overflow-x-auto">
       {groups.map((g) => {
         const done = g.items.filter(({ s }) => kept[s.id]).length;
         return (

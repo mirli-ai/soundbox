@@ -12,6 +12,8 @@ import { AlertTriangleIcon, CheckCircle2Icon, CheckIcon, CopyIcon, EyeOffIcon, F
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { PronunciationPanel } from "@/components/audiobook/pronounce";
+import { Combobox } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -38,6 +40,21 @@ import {
 } from "@/components/settings-layout";
 import { OutputDeviceCard } from "@/components/output-device-card";
 import { UpdateSettingsCard } from "@/components/update-settings";
+import {
+  APP_LOCALES,
+  appIntl,
+  count,
+  setLanguage,
+  systemLocale,
+  useIsPartlyTranslated,
+  useLanguageChoice,
+  useText,
+  type LanguageChoice,
+} from "@/i18n/app";
+import { settingsText } from "@/i18n/en/app/settings";
+import { sharedText } from "@/i18n/en/app/shared";
+import { fmt, rich } from "@/i18n/format";
+import { localeInfo } from "@/i18n/locales";
 import { useOutputStore } from "@/lib/audio-output";
 import { useUiPrefs } from "@/lib/ui-prefs";
 import {
@@ -47,16 +64,18 @@ import {
   useMcpStatus,
   useSettings,
   useUpdateStatus,
+  useWyomingStatus,
   qk,
 } from "@/lib/queries";
 import { reversible, undoable } from "@/lib/undo";
-import type { Settings } from "@/lib/api";
+import { errorMessage, type AudioCppRuntimeStatus, type Settings } from "@/lib/api";
 
 /** The server's defaults (server/src/config.ts `DEFAULT_SETTINGS`). */
 const DEFAULTS = {
   output_format: "wav",
   normalize_lufs: -16,
   trim_silence: true,
+  read_numbers: "auto",
   auto_unload_minutes: 10,
   device: "auto",
   audiocpp_mode: "managed",
@@ -64,9 +83,14 @@ const DEFAULTS = {
   otel_endpoint: "",
   update_check: true,
   auto_update: false,
+  wyoming_enabled: false,
+  wyoming_port: 10200,
+  wyoming_lan: false,
 } as const;
 
 export function SettingsPage() {
+  const t = useText(settingsText);
+  const shared = useText(sharedText);
   const { data: settings, isLoading, isError, error } = useSettings();
 
   if (isLoading) {
@@ -83,9 +107,9 @@ export function SettingsPage() {
   if (isError || !settings) {
     return (
       <div className="border-border rounded-xl border border-dashed px-6 py-10 text-center">
-        <p className="text-sm font-medium">Could not load settings</p>
+        <p className="text-sm font-medium">{t.page.loadFailed}</p>
         <p className="text-muted-foreground mt-1 text-sm">
-          {error instanceof Error ? error.message : "Unknown error"}
+          {error instanceof Error ? error.message : shared.unknownError}
         </p>
       </div>
     );
@@ -98,6 +122,7 @@ export function SettingsPage() {
         <PerformanceGroup settings={settings} />
         <ModelsGroup settings={settings} />
         <HelpersGroup settings={settings} />
+        <HomeGroup settings={settings} />
         <SetupGroup settings={settings} />
         <StorageGroup settings={settings} />
         <InterfaceGroup />
@@ -107,6 +132,9 @@ export function SettingsPage() {
     </SettingsLayout>
   );
 }
+
+const bright = (c: string) => <span className="text-foreground">{c}</span>;
+const mono = (c: string) => <span className="font-mono">{c}</span>;
 
 /** A text field that saves on blur or Enter, and follows the server value. */
 function useDraft(server: string) {
@@ -118,6 +146,7 @@ function useDraft(server: string) {
 // --------------------------------------------------------------- sound
 
 function SoundGroup({ settings }: { settings: Settings }) {
+  const t = useText(settingsText);
   const { save } = useSettingSave();
   const sinkId = useOutputStore((s) => s.sinkId);
   const setSinkId = useOutputStore((s) => s.setSinkId);
@@ -177,7 +206,7 @@ function SoundGroup({ settings }: { settings: Settings }) {
               <div className="flex items-center gap-1.5">
                 <Input
                   id="lufs"
-                  aria-label="Target loudness in LUFS"
+                  aria-label={t.sound.targetLoudness}
                   value={lufs}
                   inputMode="decimal"
                   className="w-20 font-mono"
@@ -216,6 +245,34 @@ function SoundGroup({ settings }: { settings: Settings }) {
           />
         }
       />
+
+      <SettingRow
+        id="read-numbers"
+        htmlFor="read-numbers"
+        modified={settings.read_numbers !== DEFAULTS.read_numbers}
+        onReset={() => save("read-numbers", { read_numbers: DEFAULTS.read_numbers })}
+        control={
+          <Select
+            value={settings.read_numbers}
+            onValueChange={(v) => save("read-numbers", { read_numbers: v as Settings["read_numbers"] })}
+          >
+            <SelectTrigger id="read-numbers" className="w-32">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="auto">{t.sound.numbersAuto}</SelectItem>
+              <SelectItem value="on">{t.sound.numbersOn}</SelectItem>
+              <SelectItem value="off">{t.sound.numbersOff}</SelectItem>
+            </SelectContent>
+          </Select>
+        }
+      />
+
+      <SettingRow id="pronunciation" stack>
+        <Embedded>
+          <PronunciationPanel bookId={null} />
+        </Embedded>
+      </SettingRow>
     </SettingsGroup>
   );
 }
@@ -223,6 +280,7 @@ function SoundGroup({ settings }: { settings: Settings }) {
 // --------------------------------------------------------- performance
 
 function PerformanceGroup({ settings }: { settings: Settings }) {
+  const t = useText(settingsText);
   const { save } = useSettingSave();
   const { data: health } = useHealth();
   const [autoUnload, setAutoUnload] = useDraft(String(settings.auto_unload_minutes));
@@ -243,7 +301,7 @@ function PerformanceGroup({ settings }: { settings: Settings }) {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="auto">Auto</SelectItem>
+              <SelectItem value="auto">{t.performance.auto}</SelectItem>
               <SelectItem value="cuda">GPU (CUDA)</SelectItem>
               <SelectItem value="mps">GPU (MPS)</SelectItem>
               <SelectItem value="cpu">CPU</SelectItem>
@@ -252,14 +310,17 @@ function PerformanceGroup({ settings }: { settings: Settings }) {
         }
       >
         <p className="readout text-muted-foreground">
-          {health?.gpu_name ? `GPU detected: ${health.gpu_name}` : "No GPU detected — falling back to CPU."}
+          {health?.gpu_name ? fmt(t.performance.gpuFound, { name: health.gpu_name }) : t.performance.noGpu}
           {health && (
             <>
               {" "}
-              Running on <span className="text-foreground">{health.device}</span>
-              {(settings.device === "cuda" || settings.device === "mps") && health.device === "cpu"
-                ? ` — ${settings.device.toUpperCase()} was requested but isn't available, so this fell back to CPU.`
-                : "."}
+              {rich(
+                (settings.device === "cuda" || settings.device === "mps") && health.device === "cpu"
+                  ? t.performance.runningOnFallback
+                  : t.performance.runningOn,
+                { device: bright },
+                { device: health.device, requested: settings.device.toUpperCase() },
+              )}
             </>
           )}
         </p>
@@ -285,7 +346,7 @@ function PerformanceGroup({ settings }: { settings: Settings }) {
                   save("auto-unload", { auto_unload_minutes: n });
               }}
             />
-            <span className="readout text-muted-foreground">min</span>
+            <span className="readout text-muted-foreground">{t.performance.minutes}</span>
           </div>
         }
       />
@@ -295,7 +356,17 @@ function PerformanceGroup({ settings }: { settings: Settings }) {
 
 // -------------------------------------------------------------- models
 
+/** The sentence for the audio.cpp in use: whose it is, and what is known of it. */
+function engineText(t: typeof settingsText.en, engine: AudioCppRuntimeStatus["engine"]): string {
+  const { using } = t.models;
+  if (engine.source === "managed") return engine.backend ? using.managed.backend : using.managed.plain;
+  const own = engine.source === "env" ? using.env : using.path;
+  if (engine.runtime_version) return engine.backend ? own.versionBackend : own.version;
+  return engine.backend ? own.backend : own.plain;
+}
+
 function ModelsGroup({ settings }: { settings: Settings }) {
+  const t = useText(settingsText);
   const { save, pending } = useSettingSave();
   const { data: runtime } = useAudioCppRuntime();
   const [modelsDir, setModelsDir] = useDraft(settings.audiocpp_models_dir);
@@ -320,8 +391,8 @@ function ModelsGroup({ settings }: { settings: Settings }) {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="managed">Local</SelectItem>
-              <SelectItem value="external">External</SelectItem>
+              <SelectItem value="managed">{t.modes.local}</SelectItem>
+              <SelectItem value="external">{t.modes.external}</SelectItem>
             </SelectContent>
           </Select>
         }
@@ -331,30 +402,18 @@ function ModelsGroup({ settings }: { settings: Settings }) {
         {runtime && (
           <div className="readout text-muted-foreground space-y-0.5">
             <p>
-              {runtime.engine.installed ? (
-                <>
-                  Using{" "}
-                  <span className="text-foreground">
-                    {runtime.engine.source === "managed"
-                      ? `the managed runtime ${runtime.engine.runtime_version ?? runtime.engine.version ?? ""}`
-                      : runtime.engine.source === "env"
-                        ? "your own binary (MIRLI_AUDIOCPP_BIN)"
-                        : "an audiocpp_cli found on your PATH"}
-                    {runtime.engine.source !== "managed" && runtime.engine.runtime_version
-                      ? `, version ${runtime.engine.runtime_version}`
-                      : ""}
-                  </span>
-                  {runtime.engine.backend ? ` on the ${runtime.engine.backend} backend.` : "."}
-                </>
-              ) : runtime.env_override ? (
-                <>
-                  No audio.cpp runtime found: MIRLI_AUDIOCPP_BIN is set to{" "}
-                  <span className="text-foreground break-all">{runtime.env_override}</span>, but there
-                  is no file there. Fix the path, or unset it to have Mirli install its own copy.
-                </>
-              ) : (
-                <>No audio.cpp runtime found. A model&rsquo;s first download installs it, or install it now.</>
-              )}
+              {runtime.engine.installed
+                ? rich(engineText(t, runtime.engine), { b: bright }, {
+                    version: runtime.engine.runtime_version ?? runtime.engine.version ?? "",
+                    backend: runtime.engine.backend ?? "",
+                  })
+                : runtime.env_override
+                  ? rich(
+                      t.models.overrideMissing,
+                      { path: (c) => <span className="text-foreground break-all">{c}</span> },
+                      { path: runtime.env_override },
+                    )
+                  : t.models.noRuntime}
             </p>
             {runtime.engine.path && <p className="break-all">{runtime.engine.path}</p>}
           </div>
@@ -368,7 +427,7 @@ function ModelsGroup({ settings }: { settings: Settings }) {
             <div className="space-y-1 pt-2">
               {runtime.latest_version && (
                 <p className="readout text-muted-foreground">
-                  {runtime.latest_version.replace(/^v/, "")} available
+                  {fmt(t.models.versionAvailable, { version: runtime.latest_version.replace(/^v/, "") })}
                 </p>
               )}
               <AudioCppRuntimeInstall update />
@@ -398,9 +457,7 @@ function ModelsGroup({ settings }: { settings: Settings }) {
               }}
             />
             <p className="text-muted-foreground text-xs">
-              {external
-                ? "Point this at your audio.cpp models folder and both apps see the same downloads. Empty goes back to the default."
-                : "Managed by Mirli. Switch the audio engine to External to share a folder with an audio.cpp you already run."}
+              {external ? t.models.folderExternal : t.models.folderManaged}
             </p>
           </div>
         }
@@ -421,7 +478,7 @@ function ModelsGroup({ settings }: { settings: Settings }) {
             <p className="readout text-muted-foreground flex items-center gap-1.5">
               <EyeOffIcon className="size-3.5" aria-hidden="true" />
               <span className={settings.hf_token_set ? "text-foreground" : undefined}>
-                {settings.hf_token_set ? "A token is saved." : "No token saved."}
+                {settings.hf_token_set ? t.models.tokenSaved : t.models.noToken}
               </span>
             </p>
             <div className="flex gap-2">
@@ -430,14 +487,14 @@ function ModelsGroup({ settings }: { settings: Settings }) {
                 type="password"
                 value={token}
                 autoComplete="off"
-                placeholder={settings.hf_token_set ? "Replace saved token" : "hf_…"}
+                placeholder={settings.hf_token_set ? t.models.replaceToken : "hf_…"}
                 onChange={(e) => setToken(e.target.value)}
               />
               <Button
                 disabled={!token.trim() || pending}
                 onClick={() => save("hf-token", { hf_token: token.trim() }, { onSuccess: () => setToken("") })}
               >
-                Save token
+                {t.models.saveToken}
               </Button>
             </div>
           </div>
@@ -476,7 +533,9 @@ function cn_path(readOnly: boolean): string {
 // ------------------------------------------------------------- helpers
 
 function HelpersGroup({ settings }: { settings: Settings }) {
+  const t = useText(settingsText);
   const { save, pending } = useSettingSave();
+  const shared = useText(sharedText);
   const { data: llmStatus } = useLlmStatus();
   const [baseUrl, setBaseUrl] = useDraft(settings.llm_external_base_url);
   const [model, setModel] = useDraft(settings.llm_external_model);
@@ -498,16 +557,15 @@ function HelpersGroup({ settings }: { settings: Settings }) {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="off">Off</SelectItem>
-              <SelectItem value="managed">Local</SelectItem>
-              <SelectItem value="external">External</SelectItem>
+              <SelectItem value="off">{t.modes.off}</SelectItem>
+              <SelectItem value="managed">{t.modes.local}</SelectItem>
+              <SelectItem value="external">{t.modes.external}</SelectItem>
             </SelectContent>
           </Select>
         }
       >
         <p className="text-muted-foreground text-xs">
-          Local runs a small model Mirli manages; External points at your own OpenAI-compatible
-          server (Ollama, LM Studio, …).
+          {t.assistant.modesHint}
         </p>
 
         {(llmStatus?.detected ?? [])
@@ -518,9 +576,11 @@ function HelpersGroup({ settings }: { settings: Settings }) {
               className="border-border flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed px-3 py-2"
             >
               <p className="text-xs">
-                <span className="font-medium">{d.label}</span> is already running at{" "}
-                <span className="font-mono">{d.base_url}</span>
-                {d.models.length > 0 && ` with ${d.models.length} model(s) loaded`}.
+                {rich(
+                  d.models.length > 0 ? count(t.assistant.detectedModels, d.models.length) : t.form.detected,
+                  { name: (c) => <span className="font-medium">{c}</span>, url: mono },
+                  { name: d.label, url: d.base_url },
+                )}
               </p>
               <Button
                 size="sm"
@@ -537,31 +597,29 @@ function HelpersGroup({ settings }: { settings: Settings }) {
                   });
                 }}
               >
-                Use it
+                {t.form.useIt}
               </Button>
             </div>
           ))}
 
         {settings.llm_mode === "managed" && (
           <p className="readout text-muted-foreground">
-            {llmStatus?.engine.installed && llmStatus.model?.installed ? (
-              `Using ${llmStatus.model.name}.`
-            ) : (
-              <>
-                Install the engine and a model from the{" "}
-                <Link to="/models" className="underline underline-offset-2">
-                  Models page
-                </Link>
-                .
-              </>
-            )}
+            {llmStatus?.engine.installed && llmStatus.model?.installed
+              ? fmt(t.assistant.using, { model: llmStatus.model.name })
+              : rich(t.assistant.install, {
+                  link: (c) => (
+                    <Link to="/models" className="underline underline-offset-2">
+                      {c}
+                    </Link>
+                  ),
+                })}
           </p>
         )}
 
         {settings.llm_mode === "external" && (
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="llm-base-url">Base URL</Label>
+              <Label htmlFor="llm-base-url">{t.form.baseUrl}</Label>
               <Input
                 id="llm-base-url"
                 value={baseUrl}
@@ -576,7 +634,7 @@ function HelpersGroup({ settings }: { settings: Settings }) {
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="llm-model-name">Model name</Label>
+              <Label htmlFor="llm-model-name">{t.assistant.modelName}</Label>
               <Input
                 id="llm-model-name"
                 value={model}
@@ -592,10 +650,9 @@ function HelpersGroup({ settings }: { settings: Settings }) {
             </div>
             <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="llm-api-key">
-                API key (optional) ·{" "}
-                <span className="text-muted-foreground font-normal">
-                  {settings.llm_external_api_key_set ? "a key is saved" : "no key saved"}
-                </span>
+                {rich(settings.llm_external_api_key_set ? t.assistant.apiKeySaved : t.assistant.apiKeyNone, {
+                  note: (c) => <span className="text-muted-foreground font-normal">{c}</span>,
+                })}
               </Label>
               <div className="flex gap-2">
                 <Input
@@ -604,7 +661,7 @@ function HelpersGroup({ settings }: { settings: Settings }) {
                   value={apiKey}
                   autoComplete="off"
                   placeholder={
-                    settings.llm_external_api_key_set ? "Replace saved key" : "Most local servers don't need one"
+                    settings.llm_external_api_key_set ? t.form.replaceKey : t.form.keyNotNeeded
                   }
                   onChange={(e) => setApiKey(e.target.value)}
                 />
@@ -615,7 +672,7 @@ function HelpersGroup({ settings }: { settings: Settings }) {
                     save("llm-mode", { llm_external_api_key: apiKey.trim() }, { onSuccess: () => setApiKey("") })
                   }
                 >
-                  Save
+                  {shared.save}
                 </Button>
               </div>
             </div>
@@ -635,6 +692,7 @@ function HelpersGroup({ settings }: { settings: Settings }) {
 // ------------------------------------------------------------- storage
 
 function StorageGroup({ settings }: { settings: Settings }) {
+  const t = useText(settingsText);
   const { save } = useSettingSave();
   const [copied, setCopied] = useState(false);
   const [soundsDir, setSoundsDir] = useDraft(settings.sounds_dir);
@@ -661,7 +719,7 @@ function StorageGroup({ settings }: { settings: Settings }) {
             <Button
               variant="outline"
               size="icon"
-              aria-label="Copy data directory path"
+              aria-label={t.storage.copyDataDir}
               onClick={() => {
                 void navigator.clipboard
                   .writeText(settings.data_dir)
@@ -669,7 +727,7 @@ function StorageGroup({ settings }: { settings: Settings }) {
                     setCopied(true);
                     setTimeout(() => setCopied(false), 1500);
                   })
-                  .catch(() => toast.error("Could not copy to the clipboard"));
+                  .catch(() => toast.error(t.storage.copyFailed));
               }}
             >
               {copied ? <CheckIcon /> : <CopyIcon />}
@@ -678,8 +736,7 @@ function StorageGroup({ settings }: { settings: Settings }) {
         }
       >
         <p className="text-muted-foreground text-xs">
-          Switch profiles from the chip in the header to point the app at a different library.
-          Downloaded models and runtimes live in the install root and are shared by every profile.
+          {t.storage.profilesHint}
         </p>
       </SettingRow>
 
@@ -702,14 +759,14 @@ function StorageGroup({ settings }: { settings: Settings }) {
             />
             <Button variant="outline" onClick={() => setPicking(true)}>
               <FolderOpenIcon />
-              Browse
+              {t.storage.browse}
             </Button>
             <FolderPickerDialog
               open={picking}
               onOpenChange={setPicking}
               initialPath={settings.sounds_dir}
-              title="Sounds folder"
-              description="Folders on the machine running Mirli — that is where the audio is written. Anything you pick is created if it does not exist yet."
+              title={t.settings["sounds-dir"].label}
+              description={t.storage.soundsPickerHint}
               onSelect={(path) => {
                 setSoundsDir(path);
                 saveSounds(path);
@@ -730,7 +787,7 @@ function StorageGroup({ settings }: { settings: Settings }) {
               to="/settings?s=models-dir"
               className="text-muted-foreground text-xs underline underline-offset-2"
             >
-              Change it under Models folder
+              {t.storage.changeWeights}
             </Link>
           </div>
         }
@@ -741,7 +798,27 @@ function StorageGroup({ settings }: { settings: Settings }) {
 
 // ----------------------------------------------------------- interface
 
+/** Each language by its own name, found by its English name too. */
+function languageOptions(system: string) {
+  const english = new Intl.DisplayNames(["en"], { type: "language" });
+  return [
+    {
+      value: "system",
+      label: fmt(system, { language: localeInfo(systemLocale()).name }),
+      keywords: "system",
+    },
+    ...APP_LOCALES.map((l) => ({
+      value: l.code,
+      label: l.name,
+      keywords: `${english.of(l.tag) ?? ""} ${l.tag}`,
+    })),
+  ];
+}
+
 function InterfaceGroup() {
+  const t = useText(settingsText);
+  const language = useLanguageChoice();
+  const partial = useIsPartlyTranslated();
   const keep = useUiPrefs((s) => s.sidebarKeepExpanded);
   const background = useUiPrefs((s) => s.background);
   const backgroundReactive = useUiPrefs((s) => s.backgroundReactive);
@@ -759,8 +836,29 @@ function InterfaceGroup() {
     set({ backgroundReactive: on });
     markSaved("background-reactive");
   };
+  const changeLanguage = (next: LanguageChoice) =>
+    void setLanguage(next)
+      .then(() => markSaved("language"))
+      .catch((err) => toast.error(t.interface.languageFailed, { description: errorMessage(err) }));
   return (
     <SettingsGroup id="interface">
+      <SettingRow
+        id="language"
+        modified={language !== "system"}
+        onReset={() => changeLanguage("system")}
+        control={
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            {partial && <span className="text-muted-foreground text-xs">{t.interface.languagePartial}</span>}
+            <Combobox
+              value={language}
+              onChange={(v) => changeLanguage(v as LanguageChoice)}
+              options={languageOptions(t.interface.languageSystem)}
+              aria-label={t.settings.language.label}
+              className="w-48 sm:w-56"
+            />
+          </div>
+        }
+      />
       <SettingRow
         id="sidebar-keep"
         htmlFor="sidebar-keep"
@@ -779,11 +877,11 @@ function InterfaceGroup() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="smoke">Smoke</SelectItem>
-              <SelectItem value="liquid">Liquid</SelectItem>
-              <SelectItem value="gradient">Gradient</SelectItem>
-              <SelectItem value="pixel">Pixel</SelectItem>
-              <SelectItem value="none">None</SelectItem>
+              <SelectItem value="smoke">{t.interface.backgrounds.smoke}</SelectItem>
+              <SelectItem value="liquid">{t.interface.backgrounds.liquid}</SelectItem>
+              <SelectItem value="gradient">{t.interface.backgrounds.gradient}</SelectItem>
+              <SelectItem value="pixel">{t.interface.backgrounds.pixel}</SelectItem>
+              <SelectItem value="none">{t.interface.backgrounds.none}</SelectItem>
             </SelectContent>
           </Select>
         }
@@ -799,6 +897,76 @@ function InterfaceGroup() {
             checked={backgroundReactive}
             disabled={background === "none"}
             onCheckedChange={changeBackgroundReactive}
+          />
+        }
+      />
+    </SettingsGroup>
+  );
+}
+
+// ------------------------------------------------------ home assistant
+
+function HomeGroup({ settings }: { settings: Settings }) {
+  const t = useText(settingsText);
+  const { save } = useSettingSave();
+  const on = settings.wyoming_enabled ?? DEFAULTS.wyoming_enabled;
+  const lan = settings.wyoming_lan ?? DEFAULTS.wyoming_lan;
+  const savedPort = settings.wyoming_port ?? DEFAULTS.wyoming_port;
+  const [port, setPort] = useDraft(String(savedPort));
+  const { data: status } = useWyomingStatus(settings);
+
+  const savePort = () => {
+    const wanted = Number(port);
+    if (!Number.isInteger(wanted) || wanted < 1024 || wanted > 65535) setPort(String(savedPort));
+    else if (wanted !== savedPort) save("wyoming-port", { wyoming_port: wanted });
+  };
+
+  return (
+    <SettingsGroup id="home">
+      <SettingRow
+        id="wyoming"
+        htmlFor="wyoming"
+        modified={on}
+        onReset={() => save("wyoming", { wyoming_enabled: false })}
+        control={
+          <Switch id="wyoming" checked={on} onCheckedChange={(v) => save("wyoming", { wyoming_enabled: v })} />
+        }
+      >
+        {on && status?.error && <p className="text-danger text-xs">{status.error}</p>}
+        {on && status?.listening && (
+          <dl className="text-muted-foreground flex gap-2 text-xs">
+            <dt>{t.home.address}</dt>
+            {status.addresses.map((address) => (
+              <dd key={address} className="font-mono select-all">
+                {address}
+              </dd>
+            ))}
+          </dl>
+        )}
+      </SettingRow>
+      <SettingRow
+        id="wyoming-lan"
+        htmlFor="wyoming-lan"
+        modified={lan}
+        onReset={() => save("wyoming-lan", { wyoming_lan: false })}
+        control={
+          <Switch id="wyoming-lan" checked={lan} onCheckedChange={(v) => save("wyoming-lan", { wyoming_lan: v })} />
+        }
+      />
+      <SettingRow
+        id="wyoming-port"
+        htmlFor="wyoming-port"
+        modified={savedPort !== DEFAULTS.wyoming_port}
+        onReset={() => save("wyoming-port", { wyoming_port: DEFAULTS.wyoming_port })}
+        control={
+          <Input
+            id="wyoming-port"
+            inputMode="numeric"
+            value={port}
+            className="w-24 font-mono"
+            onChange={(e) => setPort(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+            onBlur={savePort}
           />
         }
       />
@@ -839,6 +1007,7 @@ function SetupGroup({ settings }: { settings: Settings }) {
 }
 
 function PrivacyGroup({ settings }: { settings: Settings }) {
+  const t = useText(settingsText);
   const { save } = useSettingSave();
   const { data: mcpStatus } = useMcpStatus();
   const { data: updateStatus } = useUpdateStatus();
@@ -873,7 +1042,7 @@ function PrivacyGroup({ settings }: { settings: Settings }) {
         control={
           <div className="space-y-1.5">
             <Label htmlFor="otel-endpoint" className="text-muted-foreground text-xs font-normal">
-              OTLP/HTTP collector endpoint
+              {t.telemetry.endpoint}
             </Label>
             <Input
               id="otel-endpoint"
@@ -887,13 +1056,14 @@ function PrivacyGroup({ settings }: { settings: Settings }) {
               }}
             />
             <p className="text-muted-foreground text-xs">
-              Traces go to <span className="font-mono">/v1/traces</span>, metrics to{" "}
-              <span className="font-mono">/v1/metrics</span> (Jaeger, Tempo, Honeycomb and the OTel
-              Collector all speak this). The call log itself is on the{" "}
-              <Link to="/agents" className="underline underline-offset-2">
-                Agents
-              </Link>{" "}
-              page.
+              {rich(t.telemetry.about, {
+                code: mono,
+                link: (c) => (
+                  <Link to="/agents" className="underline underline-offset-2">
+                    {c}
+                  </Link>
+                ),
+              })}
             </p>
           </div>
         }
@@ -908,14 +1078,17 @@ function PrivacyGroup({ settings }: { settings: Settings }) {
             <div className="text-muted-foreground space-y-0.5">
               {mcpStatus.otel.enabled ? (
                 <p>
-                  Exporting to <span className="font-mono">{mcpStatus.otel.endpoint}</span>
-                  {mcpStatus.otel.source === "env" && " (from OTEL_EXPORTER_OTLP_ENDPOINT)"}
+                  {rich(
+                    mcpStatus.otel.source === "env" ? t.telemetry.exportingEnv : t.telemetry.exporting,
+                    { code: mono },
+                    { endpoint: mcpStatus.otel.endpoint ?? "" },
+                  )}
                 </p>
               ) : (
-                <p>Not exporting — set an endpoint to turn this on.</p>
+                <p>{t.telemetry.off}</p>
               )}
               {mcpStatus.otel.source === "env" && (
-                <p>OTEL_EXPORTER_OTLP_ENDPOINT is set in the server&apos;s environment, which takes priority over this field.</p>
+                <p>{t.telemetry.envWins}</p>
               )}
               {mcpStatus.otel.error && <p className="text-danger">{mcpStatus.otel.error}</p>}
             </div>
@@ -929,11 +1102,12 @@ function PrivacyGroup({ settings }: { settings: Settings }) {
 // -------------------------------------------------------------- danger
 
 function DangerGroup({ settings }: { settings: Settings }) {
+  const t = useText(settingsText);
   const { save, pending } = useSettingSave();
   const qc = useQueryClient();
   const saveNow = (id: string, patch: Parameters<typeof save>[1]) =>
     new Promise<void>((resolve, reject) =>
-      save(id, patch, { onSuccess: resolve, onError: () => reject(new Error("Could not save settings")) }),
+      save(id, patch, { onSuccess: resolve, onError: () => reject(new Error(t.page.saveFailed)) }),
     );
   const setTokenShown = (set: boolean) =>
     qc.setQueryData<Settings>(qk.settings, (s) => (s ? { ...s, hf_token_set: set } : s));
@@ -943,20 +1117,20 @@ function DangerGroup({ settings }: { settings: Settings }) {
   // which Undo puts back.
   const clearToken = () =>
     undoable({
-      message: "Cleared the Hugging Face token",
-      description: "Downloads from gated repositories fail until you save one again.",
+      message: t.danger.tokenCleared,
+      description: t.danger.tokenClearedDetail,
       apply: () => setTokenShown(false),
       revert: () => setTokenShown(true),
       commit: () => saveNow("clear-hf-token", { hf_token: "" }),
-      failure: "Could not clear the token",
+      failure: t.danger.tokenClearFailed,
     });
   const rerunSetup = () => {
     const was = settings.onboarded_at;
     if (!was) return;
     void reversible({
       run: () => saveNow("rerun-setup", { onboarded_at: "" }),
-      message: "Setup will run again",
-      description: "It opens by itself only when no models are installed.",
+      message: t.danger.setupWillRun,
+      description: t.danger.setupWillRunDetail,
       undo: () => saveNow("rerun-setup", { onboarded_at: was }),
     }).catch(() => {});
   };
@@ -967,7 +1141,7 @@ function DangerGroup({ settings }: { settings: Settings }) {
         id="clear-hf-token"
         control={
           <Button variant="outline" size="sm" disabled={!settings.hf_token_set || pending} onClick={clearToken}>
-            Clear token
+            {t.danger.clearToken}
           </Button>
         }
       />
@@ -975,14 +1149,14 @@ function DangerGroup({ settings }: { settings: Settings }) {
         id="rerun-setup"
         control={
           <Button variant="outline" size="sm" disabled={pending || !settings.onboarded_at} onClick={rerunSetup}>
-            Run setup again
+            {t.danger.runSetup}
           </Button>
         }
       >
         <p className="readout text-muted-foreground">
           {settings.onboarded_at
-            ? `Completed ${new Date(settings.onboarded_at).toLocaleDateString()}.`
-            : "Not completed yet."}
+            ? fmt(t.danger.completed, { date: new Date(settings.onboarded_at).toLocaleDateString(appIntl()) })
+            : t.danger.notCompleted}
         </p>
       </SettingRow>
     </SettingsGroup>

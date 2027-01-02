@@ -657,7 +657,8 @@ suggests a voice for one character, and `.../characters/suggest-voices` with
 
 Adds a rule for how a word is read. Rules apply top to bottom and the first
 match wins. Paragraphs the rule changes become `stale`. The same routes under
-`/api/pronunciations` hold the global rules every book uses.
+`/api/pronunciations` hold the shared rules, which all speech except calls uses. A book's own
+rules come before them.
 
 | Name | Type | Required | Description |
 |---|---|---|---|
@@ -688,6 +689,8 @@ rule, `POST .../pronunciations/reorder` with `ids` reorders them,
 `POST .../pronunciations/suggest` proposes terms from the text, and
 `POST .../pronunciations/import` takes a `.pls` or `.txt` file as the body.
 `GET .../pronunciations/export.pls` and `export.txt` download them.
+`POST .../pronunciations/play` with `rule_id`, or a `draft` rule, reads the term
+and returns the job: in its sentence for a book, on its own for a shared rule.
 
 ## Voice one paragraph
 

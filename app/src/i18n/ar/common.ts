@@ -45,7 +45,7 @@ const common: Messages["common"] = {
   downloadCta: {
     downloadFor: "نزّل لنظام {os}",
     download: "تنزيل",
-    windowsAndMac: "Windows و macOS",
+    allPlatforms: "Windows, macOS, Linux",
     otherPlatforms: "أنظمة أخرى",
     pickPlatform: "اختر نظامك",
     yourSystem: "نظامك",

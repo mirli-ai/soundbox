@@ -1,5 +1,9 @@
 /** react-query wiring: keys, reads, and mutations with toast-on-error. */
 
+import { count, getText } from "@/i18n/app";
+import { requestsText } from "@/i18n/en/app/requests";
+import { soundText } from "@/i18n/en/app/sound";
+import { fmt } from "@/i18n/format";
 import {
   useMutation,
   useQuery,
@@ -14,6 +18,7 @@ import { forgetStoryDevices } from "@/hooks/use-track-devices";
 import { followPlacement } from "@/lib/reading-order";
 import { followMasterJob } from "@/lib/master-jobs";
 import { useDock } from "@/lib/dock";
+import { useExportStore } from "@/lib/export-store";
 import { reversible, undoable, useHiddenFilter, useHiddenStore, type HiddenKind } from "@/lib/undo";
 import {
   api,
@@ -42,8 +47,10 @@ import {
   type GenerateRequest,
   type HealthStatus,
   type UpdateStatus,
+  type WyomingStatus,
   type Job,
   type JobRef,
+  type CleanSettings,
   type MasterSettings,
   type ImageStatus,
   type InstrumentInfo,
@@ -87,6 +94,7 @@ import {
 export const qk = {
   health: ["health"] as const,
   update: ["update"] as const,
+  wyoming: (...settings: unknown[]) => ["wyoming", ...settings] as const,
   jobs: ["jobs"] as const,
   models: ["models"] as const,
   audiocppCatalog: ["audiocpp-catalog"] as const,
@@ -102,6 +110,7 @@ export const qk = {
   story: (id: string) => ["story", id] as const,
   segments: (storyId: string) => ["story", storyId, "segments"] as const,
   tracks: (storyId: string) => ["story", storyId, "tracks"] as const,
+  picture: (storyId: string) => ["story", storyId, "picture"] as const,
   voices: ["voices"] as const,
   trainedVoices: ["voices", "trained"] as const,
   trainer: ["trainer"] as const,
@@ -115,6 +124,7 @@ export const qk = {
   historyEntries: (id: string) => ["conversation", id, "entries"] as const,
   imageStatus: ["image-status"] as const,
   instruments: ["instruments"] as const,
+  cleanInfo: ["clean"] as const,
   endpoints: ["endpoints"] as const,
   mcpStatus: ["mcp-status"] as const,
   mcpCalls: (query: McpCallQuery) => ["mcp-calls", query] as const,
@@ -154,6 +164,16 @@ export function useHealth(): UseQueryResult<HealthStatus> {
  * does the asking on its own schedule, so this polls only its answer, and
  * rarely.
  */
+/** Asked again whenever a setting that moves the server changes. */
+export function useWyomingStatus(s: Settings): UseQueryResult<WyomingStatus> {
+  return useQuery({
+    queryKey: qk.wyoming(s.wyoming_enabled, s.wyoming_port, s.wyoming_lan),
+    queryFn: () => api.getWyomingStatus(),
+    enabled: Boolean(s.wyoming_enabled),
+    retry: false,
+  });
+}
+
 export function useUpdateStatus(): UseQueryResult<UpdateStatus> {
   return useQuery({
     queryKey: qk.update,
@@ -170,7 +190,7 @@ export function useCheckForUpdate() {
   const qc = useQueryClient();
   return useMutation<UpdateStatus, Error, void>({
     mutationFn: () => api.checkForUpdate(),
-    onError: fail("Could not check for updates"),
+    onError: fail(getText(requestsText).checkForUpdatesFailed),
     onSuccess: (next) => qc.setQueryData(qk.update, next),
   });
 }
@@ -214,7 +234,7 @@ export function useAudioCppEngineInstall() {
   const qc = useQueryClient();
   return useMutation<JobRef, Error, void>({
     mutationFn: () => api.installAudioCppEngine(),
-    onError: fail("Could not start the install"),
+    onError: fail(getText(requestsText).startInstallFailed),
     onSuccess: () => void qc.invalidateQueries({ queryKey: qk.audiocppRuntime }),
   });
 }
@@ -237,12 +257,12 @@ export function useSetAudioCppEnabled() {
       else current.delete(entry.id);
       return api.updateSettings({ enabled_audiocpp_models: [...current] });
     },
-    onError: fail("Could not update the model"),
+    onError: fail(getText(requestsText).updateModelFailed),
     onSuccess: (next, { entry, enabled }) => {
       qc.setQueryData(qk.settings, next);
       void qc.invalidateQueries({ queryKey: qk.audiocppCatalog });
       void qc.invalidateQueries({ queryKey: qk.models });
-      toast.success(enabled ? `${entry.name} enabled` : `${entry.name} disabled`);
+      toast.success(fmt(enabled ? getText(requestsText).modelEnabled : getText(requestsText).modelDisabled, { name: entry.name }));
     },
   });
 }
@@ -374,7 +394,7 @@ export function useLlmEngineInstall() {
   const qc = useQueryClient();
   return useMutation<JobRef, Error, void>({
     mutationFn: () => api.installLlmEngine(),
-    onError: fail("Could not start the install"),
+    onError: fail(getText(requestsText).startInstallFailed),
     onSuccess: () => void qc.invalidateQueries({ queryKey: qk.llmStatus }),
   });
 }
@@ -383,7 +403,7 @@ export function useLlmModelDownload() {
   const qc = useQueryClient();
   return useMutation<JobRef, Error, string>({
     mutationFn: (id) => api.downloadLlmModel(id),
-    onError: fail("Download failed to start"),
+    onError: fail(getText(requestsText).downloadFailedToStart),
     onSuccess: () => void qc.invalidateQueries({ queryKey: qk.llmStatus }),
   });
 }
@@ -392,7 +412,7 @@ export function useLlmModelDelete() {
   const qc = useQueryClient();
   return useMutation<void, Error, string>({
     mutationFn: (id) => api.deleteLlmModel(id),
-    onError: fail("Could not delete the weights"),
+    onError: fail(getText(requestsText).deleteWeightsFailed),
     onSuccess: () => void qc.invalidateQueries({ queryKey: qk.llmStatus }),
   });
 }
@@ -408,7 +428,7 @@ export function useInstruments(): UseQueryResult<InstrumentInfo[]> {
 export function useInstrumentDownload() {
   return useMutation<JobRef, Error, string>({
     mutationFn: (id) => api.downloadInstrument(id),
-    onError: fail("Download failed to start"),
+    onError: fail(getText(requestsText).downloadFailedToStart),
   });
 }
 
@@ -416,7 +436,7 @@ export function useInstrumentDelete() {
   const qc = useQueryClient();
   return useMutation<void, Error, string>({
     mutationFn: (id) => api.deleteInstrument(id),
-    onError: fail("Could not delete the samples"),
+    onError: fail(getText(requestsText).deleteSamplesFailed),
     onSuccess: () => void qc.invalidateQueries({ queryKey: qk.instruments }),
   });
 }
@@ -444,9 +464,9 @@ export function useSaveEndpoint() {
   const qc = useQueryClient();
   return useMutation<AudioEndpoint, Error, { id: string; input: AudioEndpointInput }>({
     mutationFn: ({ id, input }) => api.saveEndpoint(id, input),
-    onError: fail("Could not save the endpoint"),
+    onError: fail(getText(requestsText).saveEndpointFailed),
     onSuccess: (saved) => {
-      toast.success(`Saved ${saved.name}`);
+      toast.success(fmt(getText(requestsText).saved, { name: saved.name }));
       void qc.invalidateQueries({ queryKey: qk.endpoints });
       void qc.invalidateQueries({ queryKey: qk.models });
     },
@@ -454,7 +474,7 @@ export function useSaveEndpoint() {
 }
 
 export function useDeleteEndpoint() {
-  return useDeleteWithUndo("endpoint", (id) => api.deleteEndpoint(id), [qk.endpoints, qk.models], "Could not delete the endpoint");
+  return useDeleteWithUndo("endpoint", (id) => api.deleteEndpoint(id), [qk.endpoints, qk.models], getText(requestsText).deleteEndpointFailed);
 }
 
 /** No toast on error: the form shows the failure inline, next to the button
@@ -473,7 +493,7 @@ export function useImageEngineInstall() {
   const qc = useQueryClient();
   return useMutation<JobRef, Error, void>({
     mutationFn: () => api.installImageEngine(),
-    onError: fail("Could not start the install"),
+    onError: fail(getText(requestsText).startInstallFailed),
     onSuccess: () => void qc.invalidateQueries({ queryKey: qk.imageStatus }),
   });
 }
@@ -482,7 +502,7 @@ export function useImageModelDownload() {
   const qc = useQueryClient();
   return useMutation<JobRef, Error, string>({
     mutationFn: (id) => api.downloadImageModel(id),
-    onError: fail("Download failed to start"),
+    onError: fail(getText(requestsText).downloadFailedToStart),
     onSuccess: () => void qc.invalidateQueries({ queryKey: qk.imageStatus }),
   });
 }
@@ -491,7 +511,7 @@ export function useImageModelDelete() {
   const qc = useQueryClient();
   return useMutation<void, Error, string>({
     mutationFn: (id) => api.deleteImageModel(id),
-    onError: fail("Could not delete the weights"),
+    onError: fail(getText(requestsText).deleteWeightsFailed),
     onSuccess: () => void qc.invalidateQueries({ queryKey: qk.imageStatus }),
   });
 }
@@ -507,7 +527,7 @@ export function useSoundArtwork() {
   const qc = useQueryClient();
   return useMutation<Sound, Error, string>({
     mutationFn: (id) => api.generateSoundArtwork(id),
-    onError: fail("Could not draw the cover"),
+    onError: fail(getText(requestsText).drawCoverFailed),
     onSuccess: (sound) => {
       qc.setQueryData(qk.sound(sound.id), sound);
       void qc.invalidateQueries({ queryKey: ["sounds"] });
@@ -519,7 +539,7 @@ export function useVoiceArtwork() {
   const qc = useQueryClient();
   return useMutation<Voice, Error, string>({
     mutationFn: (id) => api.generateVoiceArtwork(id),
-    onError: fail("Could not draw the avatar"),
+    onError: fail(getText(requestsText).drawAvatarFailed),
     onSuccess: () => void qc.invalidateQueries({ queryKey: qk.voices }),
   });
 }
@@ -621,9 +641,9 @@ export function useInstallSkills() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (req: SkillInstallRequest) => api.installSkills(req),
-    onError: fail("Could not install skills"),
+    onError: fail(getText(requestsText).installSkillsFailed),
     onSuccess: (result) => {
-      toast.success(`Installed ${result.installed.length} skill(s)`, {
+      toast.success(count(getText(requestsText).skillsInstalled, result.installed.length), {
         description: result.dest,
       });
       void qc.invalidateQueries({ queryKey: qk.mcpStatus });
@@ -645,7 +665,7 @@ export function useGenerate() {
     // Stamped here, once, rather than at every call site — the app is the
     // one caller that always knows what it is.
     mutationFn: (req) => api.generate({ origin: { source: "app" }, ...req }),
-    onError: fail("Generation failed to start"),
+    onError: fail(getText(requestsText).generationFailedToStart),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: qk.health });
       // Wakes the queue indicator. `useJobs` only polls while it can see
@@ -683,7 +703,7 @@ export function useCancelJob() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => api.cancelJob(id),
-    onError: fail("Could not cancel the job"),
+    onError: fail(getText(requestsText).cancelJobFailed),
     // The queue list is polled, so without this a removed item sits there for
     // up to two seconds looking like the click missed.
     onSuccess: () => void qc.invalidateQueries({ queryKey: qk.jobs }),
@@ -699,27 +719,27 @@ export function useModelAction() {
 
   const download = useMutation({
     mutationFn: (id: string) => api.downloadModel(id),
-    onError: fail("Download failed to start"),
+    onError: fail(getText(requestsText).downloadFailedToStart),
     onSuccess: invalidate,
   });
   const load = useMutation({
     mutationFn: (id: string) => api.loadModel(id),
-    onError: fail("Could not load the model"),
+    onError: fail(getText(requestsText).loadModelFailed),
     onSuccess: (model) => {
-      toast.success(`${model.name} loaded`);
+      toast.success(fmt(getText(requestsText).modelLoaded, { name: model.name }));
       invalidate();
     },
   });
   const unload = useMutation({
     mutationFn: (id: string) => api.unloadModel(id),
-    onError: fail("Could not unload the model"),
+    onError: fail(getText(requestsText).unloadModelFailed),
     onSuccess: invalidate,
   });
   const remove = useMutation({
     mutationFn: (id: string) => api.deleteModelWeights(id),
-    onError: fail("Could not delete the weights"),
+    onError: fail(getText(requestsText).deleteWeightsFailed),
     onSuccess: () => {
-      toast.success("Weights deleted");
+      toast.success(getText(requestsText).weightsDeleted);
       invalidate();
     },
   });
@@ -736,7 +756,7 @@ export function useUpdateSound() {
   const qc = useQueryClient();
   return useMutation<Sound, Error, { id: string; patch: SoundPatch }>({
     mutationFn: ({ id, patch }) => api.updateSound(id, patch),
-    onError: fail("Could not save the sound"),
+    onError: fail(getText(requestsText).saveSoundFailed),
     onSuccess: (sound, { patch }) => {
       // The docked panel reads this sound's own query: show the change now.
       qc.setQueryData(qk.sound(sound.id), sound);
@@ -755,11 +775,43 @@ export function useEditSound() {
   const qc = useQueryClient();
   return useMutation<Sound, Error, { id: string; req: SoundEditRequest }>({
     mutationFn: ({ id, req }) => api.editSound(id, req),
-    onError: fail("Could not apply the edit"),
+    onError: fail(getText(requestsText).applyEditFailed),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["sounds"] });
     },
   });
+}
+
+/** Clean up a recording. The result is offered in a toast, wherever the app is by then. */
+export function useCleanSound() {
+  const qc = useQueryClient();
+  return useMutation<JobRef, Error, { id: string; settings: CleanSettings }>({
+    mutationFn: ({ id, settings }) => api.cleanSound(id, settings),
+    onSuccess: ({ job_id }) => {
+      const t = getText(soundText);
+      const failed = (message?: string | null) => void toast.error(t.clean.failed, { description: message || undefined });
+      api.subscribeJob(
+        job_id,
+        (job) => {
+          if (job.status === "error") return failed(job.error);
+          const id = job.status === "done" ? job.result?.sounds?.[0] : undefined;
+          if (!id) return;
+          void qc.invalidateQueries({ queryKey: ["sounds"] });
+          void qc.invalidateQueries({ queryKey: qk.cleanInfo });
+          toast.success(t.clean.done, {
+            action: { label: t.actions.open, onClick: () => useDock.getState().open({ kind: "sound", id }) },
+          });
+        },
+        (error) => failed(errorMessage(error)),
+      );
+    },
+    onError: fail(getText(soundText).clean.failed),
+  });
+}
+
+/** Whether removing noise will download its model first. */
+export function useCleanInfo() {
+  return useQuery({ queryKey: qk.cleanInfo, queryFn: () => api.cleanInfo() });
 }
 
 /** Master a sound. The job is followed in `lib/master-jobs`. */
@@ -769,7 +821,7 @@ export function useMasterSound() {
     mutationFn: ({ id, settings }) => api.masterSound(id, settings),
     // Here, not on `mutate`: this still runs after the dialog has closed.
     onSuccess: ({ job_id }, { id, settings }) => followMasterJob(id, job_id, settings, qc),
-    onError: fail("Could not start mastering"),
+    onError: fail(getText(requestsText).startMasteringFailed),
   });
 }
 
@@ -790,9 +842,9 @@ export function useCreateVoice() {
   const qc = useQueryClient();
   return useMutation<Voice, Error, VoiceCreate>({
     mutationFn: (req) => api.createVoice(req),
-    onError: fail("Could not save the voice"),
+    onError: fail(getText(requestsText).saveVoiceFailed),
     onSuccess: (voice) => {
-      toast.success(`Saved “${voice.name}”`);
+      toast.success(fmt(getText(requestsText).savedQuoted, { name: voice.name }));
       void qc.invalidateQueries({ queryKey: qk.voices });
     },
   });
@@ -802,7 +854,7 @@ export function useDesignVoice() {
   const qc = useQueryClient();
   return useMutation<JobRef, Error, VoiceDesignRequest>({
     mutationFn: (req) => api.designVoice(req),
-    onError: fail("Could not start the takes"),
+    onError: fail(getText(requestsText).startTakesFailed),
     onSuccess: () => void qc.invalidateQueries({ queryKey: qk.jobs }),
   });
 }
@@ -811,9 +863,9 @@ export function useSaveDesignedVoice() {
   const qc = useQueryClient();
   return useMutation<Voice, Error, { takeId: string; name: string; modelId?: string | null }>({
     mutationFn: ({ takeId, name, modelId }) => api.saveDesignTake(takeId, name, modelId),
-    onError: fail("Could not save the voice"),
+    onError: fail(getText(requestsText).saveVoiceFailed),
     onSuccess: (voice) => {
-      toast.success(`Saved “${voice.name}”`);
+      toast.success(fmt(getText(requestsText).savedQuoted, { name: voice.name }));
       void qc.invalidateQueries({ queryKey: qk.voices });
     },
   });
@@ -835,9 +887,9 @@ export function useUploadVoice() {
   >({
     mutationFn: ({ name, file, notes, modelId, tidy, referenceText }) =>
       api.uploadVoice(name, file, notes, modelId, tidy, referenceText),
-    onError: fail("Could not upload the reference clip"),
+    onError: fail(getText(requestsText).uploadReferenceClipFailed),
     onSuccess: (voice) => {
-      toast.success(`Saved “${voice.name}”`);
+      toast.success(fmt(getText(requestsText).savedQuoted, { name: voice.name }));
       void qc.invalidateQueries({ queryKey: qk.voices });
     },
   });
@@ -856,7 +908,7 @@ export function useUpdateVoice() {
       qc.setQueryData<Voice[]>(qk.voices, (list) => list?.map((v) => (v.id === id ? { ...v, tags } : v)));
     },
     onError: (error) => {
-      fail("Could not update the voice")(error);
+      fail(getText(requestsText).updateVoiceFailed)(error);
       void qc.invalidateQueries({ queryKey: qk.voices });
     },
     onSuccess: () => {
@@ -866,7 +918,7 @@ export function useUpdateVoice() {
 }
 
 export function useDeleteVoice() {
-  return useDeleteWithUndo("voice", (id) => api.deleteVoice(id), [qk.voices], "Could not delete the voice", (id) => {
+  return useDeleteWithUndo("voice", (id) => api.deleteVoice(id), [qk.voices], getText(requestsText).deleteVoiceFailed, (id) => {
     if (useDock.getState().isOpen("voice", id)) useDock.getState().close();
   });
 }
@@ -885,7 +937,7 @@ export function useAddVoiceSample() {
   >({
     mutationFn: ({ voiceId, source, tidy, referenceText }) =>
       api.addVoiceSample(voiceId, source, tidy, referenceText),
-    onError: fail("Could not add the clip"),
+    onError: fail(getText(requestsText).addClipFailed),
     onSuccess: () => void qc.invalidateQueries({ queryKey: qk.voices }),
   });
 }
@@ -894,7 +946,7 @@ export function useDeleteVoiceSample() {
   const qc = useQueryClient();
   return useMutation<Voice, Error, { voiceId: string; sampleId: string }>({
     mutationFn: ({ voiceId, sampleId }) => api.deleteVoiceSample(voiceId, sampleId),
-    onError: fail("Could not remove the clip"),
+    onError: fail(getText(requestsText).removeClipFailed),
     onSuccess: () => void qc.invalidateQueries({ queryKey: qk.voices }),
   });
 }
@@ -919,7 +971,7 @@ export function useExportVoice() {
         URL.revokeObjectURL(url);
       }
     },
-    onError: fail("Could not export the voice"),
+    onError: fail(getText(requestsText).exportVoiceFailed),
   });
 }
 
@@ -931,13 +983,13 @@ export function useImportVoice() {
       try {
         parsed = JSON.parse(await file.text());
       } catch {
-        throw new Error("That file isn't a Mirli voice file.");
+        throw new Error(getText(requestsText).notAVoiceFile);
       }
       return api.importVoice(parsed);
     },
-    onError: fail("Could not import the voice"),
+    onError: fail(getText(requestsText).importVoiceFailed),
     onSuccess: (voice) => {
-      toast.success(`Imported “${voice.name}”`);
+      toast.success(fmt(getText(requestsText).imported, { name: voice.name }));
       void qc.invalidateQueries({ queryKey: qk.voices });
     },
   });
@@ -947,7 +999,7 @@ export function useSpeak() {
   const qc = useQueryClient();
   return useMutation<JobRef, Error, SpeakRequest>({
     mutationFn: (req) => api.speak({ origin: { source: "app" }, ...req }),
-    onError: fail("Could not start the read"),
+    onError: fail(getText(requestsText).startReadFailed),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: qk.health });
       void qc.invalidateQueries({ queryKey: qk.jobs });
@@ -960,7 +1012,7 @@ export function useConvertVoice() {
   const qc = useQueryClient();
   return useMutation<JobRef, Error, ConvertRequest>({
     mutationFn: (req) => api.convert({ origin: { source: "app" }, ...req }),
-    onError: fail("Could not start the conversion"),
+    onError: fail(getText(requestsText).startConversionFailed),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: qk.health });
       void qc.invalidateQueries({ queryKey: qk.jobs });
@@ -990,7 +1042,7 @@ export function useCreateTrainedVoice() {
   const qc = useQueryClient();
   return useMutation<Voice, Error, { name: string; notes?: string | null; consent: true }>({
     mutationFn: (req) => api.createTrainedVoice(req),
-    onError: fail("Could not start the voice"),
+    onError: fail(getText(requestsText).startVoiceFailed),
     onSuccess: () => void qc.invalidateQueries({ queryKey: qk.trainedVoices }),
   });
 }
@@ -999,7 +1051,7 @@ export function useTrainVoice() {
   const qc = useQueryClient();
   return useMutation<JobRef, Error, { voiceId: string; epochs?: number }>({
     mutationFn: ({ voiceId, epochs }) => api.trainVoice(voiceId, { epochs }),
-    onError: fail("Could not start training"),
+    onError: fail(getText(requestsText).startTrainingFailed),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: qk.trainedVoices });
       void qc.invalidateQueries({ queryKey: qk.jobs });
@@ -1011,7 +1063,7 @@ export function useInstallTrainer() {
   const qc = useQueryClient();
   return useMutation<JobRef, Error, void>({
     mutationFn: () => api.installTrainer(),
-    onError: fail("Could not start the install"),
+    onError: fail(getText(requestsText).startInstallFailed),
     onSuccess: () => void qc.invalidateQueries({ queryKey: qk.trainer }),
   });
 }
@@ -1025,7 +1077,7 @@ export function useSeparateSound() {
   >({
     mutationFn: ({ modelId, sourceSoundId, stems }) =>
       api.separateSound(modelId, sourceSoundId, stems ?? null),
-    onError: fail("Could not start stem separation"),
+    onError: fail(getText(requestsText).startStemSeparationFailed),
     onSuccess: () => void qc.invalidateQueries({ queryKey: qk.jobs }),
   });
 }
@@ -1034,7 +1086,7 @@ export function useSaveStemMix() {
   const qc = useQueryClient();
   return useMutation<Sound, Error, { soundId: string; stems: StemLevel[] }>({
     mutationFn: ({ soundId, stems }) => api.saveStemMix(soundId, stems),
-    onError: fail("Could not save the mix"),
+    onError: fail(getText(requestsText).saveMixFailed),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["sounds"] }),
   });
 }
@@ -1042,7 +1094,7 @@ export function useSaveStemMix() {
 export function useDownloadStems() {
   return useMutation<Blob, Error, { soundId: string; stemIds: string[] }>({
     mutationFn: ({ soundId, stemIds }) => api.downloadStems(soundId, stemIds),
-    onError: fail("Could not download the stems"),
+    onError: fail(getText(requestsText).downloadStemsFailed),
   });
 }
 
@@ -1050,7 +1102,7 @@ export function useRepaintSound() {
   const qc = useQueryClient();
   return useMutation<JobRef, Error, RepaintRequest>({
     mutationFn: (req) => api.repaintSound({ origin: { source: "app" }, ...req }),
-    onError: fail("Could not start the repaint"),
+    onError: fail(getText(requestsText).startRepaintFailed),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: qk.health });
     },
@@ -1060,7 +1112,7 @@ export function useRepaintSound() {
 export function useRevealSound() {
   return useMutation({
     mutationFn: (id: string) => api.revealSound(id),
-    onError: fail("Could not open the file manager"),
+    onError: fail(getText(requestsText).openFileManagerFailed),
   });
 }
 
@@ -1077,7 +1129,7 @@ export function useSetSessionProject() {
   const qc = useQueryClient();
   return useMutation<Session, Error, { id: string; projectId: string | null }>({
     mutationFn: ({ id, projectId }) => api.setSessionProject(id, projectId),
-    onError: fail("Could not update the session's project"),
+    onError: fail(getText(requestsText).updateSessionsProjectFailed),
     onSuccess: (session) => {
       void qc.invalidateQueries({ queryKey: qk.sessions });
       void qc.invalidateQueries({ queryKey: qk.session(session.id) });
@@ -1091,7 +1143,7 @@ export function useSetSessionProject() {
 /** A session and its sounds go to the trash, with Undo. */
 export function useDeleteSession() {
   // Its sounds went with it, so every sound-shaped view is stale too.
-  return useTrashDelete("session", (id) => api.deleteSession(id), [qk.sessions, ["sounds"], qk.tags, qk.projects], "Could not delete the session");
+  return useTrashDelete("session", (id) => api.deleteSession(id), [qk.sessions, ["sounds"], qk.tags, qk.projects], getText(requestsText).deleteSessionFailed);
 }
 
 /* ------------------------------------------------------------------- trash */
@@ -1131,15 +1183,15 @@ export function useTrashDelete(
         }
         opts?.onDone?.();
       },
-      message: `Deleted “${item.name}”`,
-      description: opts?.description ?? "It's in the trash for 30 days.",
+      message: fmt(getText(requestsText).deleted, { name: item.name }),
+      description: opts?.description ?? getText(requestsText).inTrash,
       undo: async () => {
         await api.restoreFromTrash(kind, item.id);
         await refresh();
         opts?.onUndo?.();
       },
-      undone: `Restored “${item.name}”`,
-      failure: "Couldn't restore it",
+      undone: fmt(getText(requestsText).restored, { name: item.name }),
+      failure: getText(requestsText).couldNotRestore,
     }).catch((err: unknown) => toast.error(failure, { description: errorMessage(err) }));
   };
 }
@@ -1163,10 +1215,10 @@ export function useRestoreFromTrash() {
   return useMutation<void, Error, { kind: TrashKind; id: string; name: string }>({
     mutationFn: ({ kind, id }) => api.restoreFromTrash(kind, id),
     onSuccess: (_v, { name }) => {
-      toast.success(`Restored “${name}”`);
+      toast.success(fmt(getText(requestsText).restored, { name }));
       refresh();
     },
-    onError: fail("Could not restore it"),
+    onError: fail(getText(requestsText).restoreItFailed),
   });
 }
 
@@ -1175,7 +1227,7 @@ export function usePurgeTrashItem() {
   return useMutation<void, Error, { kind: TrashKind; id: string }>({
     mutationFn: ({ kind, id }) => api.purgeTrashItem(kind, id),
     onSuccess: refresh,
-    onError: fail("Could not delete it"),
+    onError: fail(getText(requestsText).deleteItFailed),
   });
 }
 
@@ -1184,10 +1236,10 @@ export function useEmptyTrash() {
   return useMutation<{ deleted: number }, Error, void>({
     mutationFn: () => api.emptyTrash(),
     onSuccess: ({ deleted }) => {
-      toast.success(deleted === 1 ? "Deleted 1 item for good" : `Deleted ${deleted} items for good`);
+      toast.success(count(getText(requestsText).deletedForGood, deleted));
       refresh();
     },
-    onError: fail("Could not empty the trash"),
+    onError: fail(getText(requestsText).emptyTrashFailed),
   });
 }
 
@@ -1214,7 +1266,7 @@ export function useCreateStory() {
   >({
     mutationFn: (args) =>
       api.createStory(args?.title ?? null, args?.projectId ?? null, args?.builder ?? "script"),
-    onError: fail("Could not create the story"),
+    onError: fail(getText(requestsText).createStoryFailed),
     onSuccess: () => void qc.invalidateQueries({ queryKey: qk.stories }),
   });
 }
@@ -1223,7 +1275,7 @@ export function useRenameStory() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, title }: { id: string; title: string }) => api.renameStory(id, title),
-    onError: fail("Could not rename the story"),
+    onError: fail(getText(requestsText).renameStoryFailed),
     onSuccess: (story) => {
       void qc.invalidateQueries({ queryKey: qk.stories });
       void qc.invalidateQueries({ queryKey: qk.story(story.id) });
@@ -1263,7 +1315,7 @@ export function useSetStoryOptions() {
           prev ? { ...prev, request_options: before } : prev,
         );
       }
-      fail("Could not save the delivery")(err);
+      fail(getText(requestsText).saveDeliveryFailed)(err);
     },
     onSettled: (_story, _err, { id }) => {
       void qc.invalidateQueries({ queryKey: qk.story(id), exact: true });
@@ -1275,9 +1327,9 @@ export function useDeleteStory() {
   const qc = useQueryClient();
   return useMutation<void, Error, { id: string; deleteSounds?: boolean }>({
     mutationFn: ({ id, deleteSounds }) => api.deleteStory(id, deleteSounds),
-    onError: fail("Could not delete the story"),
+    onError: fail(getText(requestsText).deleteStoryFailed),
     onSuccess: (_data, { id, deleteSounds }) => {
-      toast.success("Story deleted");
+      toast.success(getText(requestsText).storyDeleted);
       forgetStoryDevices(id);
       void qc.invalidateQueries({ queryKey: qk.stories });
       // Only the library-shaped views need refreshing when the audio went too.
@@ -1304,7 +1356,7 @@ export function useCreateSegment(storyId: string) {
   return useMutation<StorySegment, Error, SegmentCreate | void>({
     mutationKey: qk.storyEdits(storyId),
     mutationFn: (req) => api.createSegment(storyId, req ?? {}),
-    onError: fail("Could not add the line"),
+    onError: fail(getText(requestsText).addLineFailed),
     onSettled: () => settleStory(qc, storyId, [qk.stories]),
   });
 }
@@ -1357,7 +1409,7 @@ export function useUpdateSegment(storyId: string) {
           old?.map((s) => (s.id === id ? { ...s, ...before } : s)),
         );
       }
-      fail("Could not update the line")(err);
+      fail(getText(requestsText).updateLineFailed)(err);
     },
     onSettled: () => settleStory(qc, storyId),
   });
@@ -1368,7 +1420,7 @@ export function useDeleteSegment(storyId: string) {
   return useMutation<void, Error, string>({
     mutationKey: qk.storyEdits(storyId),
     mutationFn: (segmentId) => api.deleteSegment(storyId, segmentId),
-    onError: fail("Could not delete the line"),
+    onError: fail(getText(requestsText).deleteLineFailed),
     onSettled: () => settleStory(qc, storyId, [qk.stories]),
   });
 }
@@ -1376,9 +1428,11 @@ export function useDeleteSegment(storyId: string) {
 /** Speak one line. Returns a job — the caller watches it with `useJobStream`
  *  and refreshes the segment list when it lands, same as the composer does. */
 export function useGenerateSegment(storyId: string) {
+  const qc = useQueryClient();
   return useMutation<JobRef, Error, { id: string; req: SegmentGenerate }>({
     mutationFn: ({ id, req }) => api.generateSegment(storyId, id, req),
-    onError: fail("Could not start the read"),
+    onError: fail(getText(requestsText).startReadFailed),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: qk.jobs }),
   });
 }
 
@@ -1387,7 +1441,7 @@ export function useSplitSegment(storyId: string) {
   return useMutation<StorySegment[], Error, { id: string; atS: number }>({
     mutationKey: qk.storyEdits(storyId),
     mutationFn: ({ id, atS }) => api.splitSegment(storyId, id, atS),
-    onError: fail("Could not split the clip"),
+    onError: fail(getText(requestsText).splitClipFailed),
     // A split adds a line, so the story's own count moved too.
     onSettled: () => settleStory(qc, storyId, [qk.stories, ["sounds"]]),
   });
@@ -1404,7 +1458,7 @@ export function useStoryFromSound() {
   >({
     mutationFn: ({ soundId, separate, stems, levels }) =>
       api.storyFromSound(soundId, separate, stems ?? null, levels ?? null),
-    onError: fail("Could not open this in the studio"),
+    onError: fail(getText(requestsText).openThisInTheStudioFailed),
     onSuccess: () => void qc.invalidateQueries({ queryKey: qk.stories }),
   });
 }
@@ -1443,7 +1497,7 @@ export function useUpdateTrack(storyId: string) {
           ...rows,
           {
             story_id: storyId, track_index: trackIndex,
-            name: null, muted: false, soloed: false, gain_db: 0, devices: [],
+            name: null, muted: false, soloed: false, gain_db: 0, devices: [], duck: null, speech: null,
             ...patch,
           },
         ];
@@ -1452,7 +1506,7 @@ export function useUpdateTrack(storyId: string) {
     },
     onError: (err, _vars, context) => {
       if (context?.prev) qc.setQueryData(key, context.prev);
-      fail("Could not update the track")(err);
+      fail(getText(requestsText).updateTrackFailed)(err);
     },
     onSettled: () => settleStory(qc, storyId),
   });
@@ -1464,7 +1518,7 @@ export function useDeleteTrack(storyId: string) {
   return useMutation<{ removed_clips: number }, Error, number>({
     mutationKey: qk.storyEdits(storyId),
     mutationFn: (trackIndex) => api.deleteTrack(storyId, trackIndex),
-    onError: fail("Could not remove the track"),
+    onError: fail(getText(requestsText).removeTrackFailed),
     // The caller says what went, with Undo (`timelineEdits.removeTrack`).
     onSettled: () => settleStory(qc, storyId, [qk.stories]),
   });
@@ -1476,21 +1530,23 @@ export function useInsertTrack(storyId: string) {
   return useMutation<StoryTrack, Error, { trackIndex: number; patch: TrackPatch }>({
     mutationKey: qk.storyEdits(storyId),
     mutationFn: ({ trackIndex, patch }) => api.insertTrack(storyId, trackIndex, patch),
-    onError: fail("Could not put the track back"),
+    onError: fail(getText(requestsText).putTrackBackFailed),
     onSettled: () => settleStory(qc, storyId, [qk.stories]),
   });
 }
 
 export function useExportStory(storyId: string) {
-  return useMutation<JobRef, Error, MasterSettings | null>({
-    mutationFn: (mastering) => api.exportStory(storyId, mastering),
-    onError: fail("Could not start the export"),
+  return useMutation<JobRef, Error, { mastering: MasterSettings | null; file?: string }>({
+    mutationFn: ({ mastering, file }) => api.exportStory(storyId, mastering, file),
+    // Here rather than at the call, which is forgotten when the studio closes.
+    onSuccess: (ref) => useExportStore.getState().track(storyId, ref.job_id),
+    onError: fail(getText(requestsText).startExportFailed),
   });
 }
 
 /** To the trash, with Undo (see `useTrashDelete`). */
 export function useDeleteSound() {
-  return useTrashDelete("sound", (id) => api.deleteSound(id), [["sounds"], qk.tags, qk.sessions], "Could not delete the sound", (id) => {
+  return useTrashDelete("sound", (id) => api.deleteSound(id), [["sounds"], qk.tags, qk.sessions], getText(requestsText).deleteSoundFailed, (id) => {
     if (useDock.getState().isOpen("sound", id)) useDock.getState().close();
   });
 }
@@ -1499,7 +1555,7 @@ export function useDeleteSound() {
  * Delete with Undo instead of "Are you sure?": the item leaves every list at
  * once, and the request goes when the toast closes (see lib/undo.ts).
  */
-function useDeleteWithUndo(
+export function useDeleteWithUndo(
   kind: HiddenKind,
   del: (id: string) => Promise<unknown>,
   keys: QueryKey[],
@@ -1514,7 +1570,7 @@ function useDeleteWithUndo(
   ) => {
     const { hide, show } = useHiddenStore.getState();
     undoable({
-      message: `Deleted “${item.name}”`,
+      message: fmt(getText(requestsText).deleted, { name: item.name }),
       description: opts?.description,
       apply: () => {
         hide(kind, item.id);
@@ -1543,7 +1599,7 @@ export function useCreateProject() {
   const qc = useQueryClient();
   return useMutation<Project, Error, string>({
     mutationFn: (name) => api.createProject(name),
-    onError: fail("Could not create the project"),
+    onError: fail(getText(requestsText).createProjectFailed),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: qk.projects });
     },
@@ -1553,7 +1609,7 @@ export function useCreateProject() {
 export function useDeleteProject() {
   // Its sounds are only unfiled, not gone, but any view scoped to this
   // project (or showing project membership) is stale either way.
-  return useDeleteWithUndo("project", (id) => api.deleteProject(id), [qk.projects, ["sounds"]], "Could not delete the project");
+  return useDeleteWithUndo("project", (id) => api.deleteProject(id), [qk.projects, ["sounds"]], getText(requestsText).deleteProjectFailed);
 }
 
 /* --------------------------------------------------------------- profiles */
@@ -1566,11 +1622,11 @@ export function useCreateProfile() {
   const qc = useQueryClient();
   return useMutation<Profile, Error, string>({
     mutationFn: (name) => api.createProfile(name),
-    onError: fail("Could not create the profile"),
+    onError: fail(getText(requestsText).createProfileFailed),
     onSuccess: (profile) => {
       void qc.invalidateQueries({ queryKey: qk.profiles });
       // Deliberately not a switch — see `createProfile` in the API client.
-      toast.success(`Created ${profile.name}`);
+      toast.success(fmt(getText(requestsText).created, { name: profile.name }));
     },
   });
 }
@@ -1579,7 +1635,7 @@ export function useRenameProfile() {
   const qc = useQueryClient();
   return useMutation<Profile, Error, { id: string; name: string }>({
     mutationFn: ({ id, name }) => api.renameProfile(id, name),
-    onError: fail("Could not rename the profile"),
+    onError: fail(getText(requestsText).renameProfileFailed),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: qk.profiles });
     },
@@ -1590,10 +1646,10 @@ export function useDeleteProfile() {
   const qc = useQueryClient();
   return useMutation<void, Error, { id: string; deleteData: boolean }>({
     mutationFn: ({ id, deleteData }) => api.deleteProfile(id, deleteData),
-    onError: fail("Could not delete the profile"),
+    onError: fail(getText(requestsText).deleteProfileFailed),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: qk.profiles });
-      toast.success("Profile deleted");
+      toast.success(getText(requestsText).profileDeleted);
     },
   });
 }
@@ -1611,7 +1667,7 @@ export function useDeleteProfile() {
 export function useActivateProfile() {
   return useMutation<ProfileList, Error, string>({
     mutationFn: (id) => api.activateProfile(id),
-    onError: fail("Could not switch profile"),
+    onError: fail(getText(requestsText).switchProfileFailed),
     onSuccess: () => {
       // Land on the dashboard rather than reloading into, say, a story that
       // only existed in the profile we just left.
@@ -1634,12 +1690,12 @@ export function useUpdateSettings() {
   const qc = useQueryClient();
   return useMutation<Settings, Error, SettingsPatch>({
     mutationFn: (patch) => api.updateSettings(patch),
-    onError: fail("Could not save settings"),
+    onError: fail(getText(requestsText).saveSettingsFailed),
     onSuccess: (next, patch) => {
       qc.setQueryData(qk.settings, next);
       // Turning the check on or off changes what the update row may show.
       afterSettingsSaved(qc, patch);
-      toast.success("Settings saved");
+      toast.success(getText(requestsText).settingsSaved);
     },
   });
 }

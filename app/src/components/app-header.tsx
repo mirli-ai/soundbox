@@ -16,55 +16,88 @@ import { QueueIndicator } from "@/components/queue-indicator";
 import { SidebarButton } from "@/components/sidebar-peek";
 import { YouButton } from "@/components/you-sheet";
 import { useSound, useTrainedVoices } from "@/lib/queries";
+import { useVariationSet } from "@/lib/variation-sets";
 import { BookCrumb } from "@/components/audiobook/shelf/book-crumb"; // [audiobooks:core]
 import { cn } from "@/lib/utils";
+import { useText } from "@/i18n/app";
+import { libraryText } from "@/i18n/en/app/library";
+import { sharedText } from "@/i18n/en/app/shared";
+import { shellText, type PageKey } from "@/i18n/en/app/shell";
 
-const TITLES: Record<string, string> = {
-  "/dashboard": "Home",
-  "/agents": "Agents",
-  "/console": "Console",
-  "/chat": "Generate",
-  "/library": "Library",
-  "/library/sfx": "SFX",
-  "/library/music": "Music",
-  "/library/speech": "Text to Speech",
-  "/studio": "Studio",
-  "/tools": "Tools",
-  "/calls": "Calls",
-  "/calls/new": "New Character",
-  "/voice/lab": "Voice Lab",
-  "/voice/convert": "Convert Vocals",
-  "/voice/singing": "Singing Voices",
-  "/voice/new": "Voice Creation",
-  "/voice/new/clone": "Clone a Voice",
-  "/voice/new/describe": "Describe a Voice",
-  "/voice/new/builtin": "Built-in Voice",
-  "/projects": "Projects",
-  "/projects/mirli": "Mirli catalogue",
-  "/stem-splitter": "Stem splitter",
-  "/audiobooks": "Audiobooks", // [audiobooks:core]
-  "/listen": "Listen", // [audiobooks:listen]
-  "/listen/explore": "Explore", // [audiobooks:listen]
-  "/models": "Models",
-  "/activity": "Activity",
-  "/trash": "Trash",
-  "/settings": "Settings",
+export const TITLES: Record<string, PageKey> = {
+  "/dashboard": "home",
+  "/agents": "agents",
+  "/console": "console",
+  "/chat": "generate",
+  "/library": "library",
+  "/library/sfx": "sfx",
+  "/library/music": "music",
+  "/library/speech": "textToSpeech",
+  "/library/sets": "variationSets",
+  "/library/batch": "batch",
+  "/studio": "studio",
+  "/tools": "tools",
+  "/calls": "calls",
+  "/calls/new": "newCharacter",
+  "/voice/lab": "voiceLab",
+  "/voice/convert": "convertVocals",
+  "/voice/singing": "singingVoices",
+  "/voice/new": "voiceCreation",
+  "/voice/new/clone": "cloneVoice",
+  "/voice/new/describe": "describeVoice",
+  "/voice/new/builtin": "builtInVoice",
+  "/projects": "projects",
+  "/projects/mirli": "catalogue",
+  "/stem-splitter": "stemSplitter",
+  "/audiobooks": "audiobooks", // [audiobooks:core]
+  "/listen": "listen", // [audiobooks:listen]
+  "/listen/explore": "explore", // [audiobooks:listen]
+  "/models": "models",
+  "/activity": "activity",
+  "/trash": "trash",
+  "/settings": "settings",
 };
 
 /** `/sounds/:id` isn't a top-level page — it drills into the Library — so
  *  its crumb extends "Mirli / Library" instead of replacing it. */
-function SoundCrumb({ id }: { id: string }) {
+function SoundCrumb({ id, similar }: { id: string; similar: boolean }) {
+  const t = useText(shellText);
+  const { similar: similarText } = useText(libraryText);
   const { data: sound } = useSound(id);
   return (
     <>
       <span aria-hidden="true">/</span>
       <Link to="/library" className="hover:text-foreground">
-        Library
+        {t.pages.library}
       </Link>
       <span aria-hidden="true">/</span>
-      <span className="text-foreground max-w-64 truncate font-medium">
-        {sound?.name ?? "…"}
-      </span>
+      {similar ? (
+        <>
+          <Link to={`/sounds/${id}`} className="hover:text-foreground max-w-64 truncate">
+            {sound?.name ?? "…"}
+          </Link>
+          <span aria-hidden="true">/</span>
+          <span className="text-foreground truncate font-medium">{similarText.title}</span>
+        </>
+      ) : (
+        <span className="text-foreground max-w-64 truncate font-medium">{sound?.name ?? "…"}</span>
+      )}
+    </>
+  );
+}
+
+/** An opened set: Library / Sets / its name. */
+function VariationSetCrumb({ id }: { id: string }) {
+  const t = useText(shellText);
+  const { data: set } = useVariationSet(id);
+  return (
+    <>
+      <span aria-hidden="true">/</span>
+      <Link to="/library/sets" className="hover:text-foreground">
+        {t.pages.variationSets}
+      </Link>
+      <span aria-hidden="true">/</span>
+      <span className="text-foreground max-w-64 truncate font-medium">{set?.name ?? "…"}</span>
     </>
   );
 }
@@ -72,6 +105,7 @@ function SoundCrumb({ id }: { id: string }) {
 /** Where you are: "Mirli / Library / Rain on tin". Shared by the page
  *  header (web) and the window title bar (desktop). */
 export function Breadcrumb({ className, home }: { className?: string; home?: string }) {
+  const t = useText(shellText);
   const { pathname, state } = useLocation();
   // A tool opened from the Tools grid keeps the way back in its crumb, as
   // Comfy's open app keeps "All apps" (routes/tools.tsx sets the state).
@@ -80,7 +114,7 @@ export function Breadcrumb({ className, home }: { className?: string; home?: str
   const fromTools = inCalls || (state as { fromTools?: boolean } | null)?.fromTools === true;
   // The header sits beside <Routes>, not inside the matched Route, so
   // useParams() can't see :id here — read it off the pathname directly.
-  const soundId = pathname.startsWith("/sounds/") ? pathname.slice("/sounds/".length) : null;
+  const [, soundId = null, similar] = /^\/sounds\/([^/]+)(\/similar)?/.exec(pathname) ?? [];
   // A story drills into the Studio the way a sound drills into the Library,
   // and it names itself: the builder puts its own title in the slot beside
   // it, so the crumb stops at the shelf and doubles as the way back. Which
@@ -90,23 +124,31 @@ export function Breadcrumb({ className, home }: { className?: string; home?: str
   const bookId = /^\/audiobooks\/([^/]+)$/.exec(pathname)?.[1] ?? null; // [audiobooks:core]
   // A singing voice drills into Singing Voices the same way: the shelf, then
   // the voice's name.
+  const setId = /^\/library\/sets\/([^/]+)$/.exec(pathname)?.[1] ?? null;
   const singingId = /^\/voice\/singing\/([^/]+)/.exec(pathname)?.[1] ?? null;
 
   return (
     <nav
-      aria-label="Breadcrumb"
-      className={cn("text-muted-foreground flex min-w-0 items-center gap-1.5 text-sm", className)}
+      aria-label={t.header.breadcrumb}
+      className={cn(
+        "text-muted-foreground flex min-w-0 items-center gap-1.5 text-sm [&>a]:whitespace-nowrap",
+        // On a phone the builder's own title and tools need the whole bar.
+        builder !== null && "max-medium:hidden",
+        className,
+      )}
     >
-      {home ? <a href={home} className="hover:text-foreground hover:underline" aria-label="Mirli website">Mirli</a> : <span>Mirli</span>}
+      {home ? <a href={home} className="hover:text-foreground hover:underline" aria-label={t.header.website}>Mirli</a> : <span>Mirli</span>}
       {soundId ? (
-        <SoundCrumb id={soundId} />
+        <SoundCrumb id={soundId} similar={Boolean(similar)} />
+      ) : setId ? (
+        <VariationSetCrumb id={setId} />
       ) : bookId ? ( // [audiobooks:core]
         <BookCrumb id={bookId} />
       ) : singingId !== null ? (
         <>
           <span aria-hidden="true">/</span>
           <Link to="/voice/singing" className="hover:text-foreground">
-            Singing Voices
+            {t.pages.singingVoices}
           </Link>
           <span aria-hidden="true">/</span>
           <SingingVoiceCrumb id={singingId} />
@@ -115,7 +157,7 @@ export function Breadcrumb({ className, home }: { className?: string; home?: str
         <>
           <span aria-hidden="true">/</span>
           <Link to={`/studio?builder=${builder}`} className="hover:text-foreground">
-            {builder === "script" ? "Script Builder" : "Music Builder"}
+            {builder === "script" ? t.pages.scriptBuilder : t.pages.musicBuilder}
           </Link>
           <span aria-hidden="true">/</span>
         </>
@@ -125,13 +167,13 @@ export function Breadcrumb({ className, home }: { className?: string; home?: str
           {fromTools && pathname !== "/tools" && (
             <>
               <Link to="/tools" className="hover:text-foreground">
-                Tools
+                {t.pages.tools}
               </Link>
               <span aria-hidden="true">/</span>
             </>
           )}
           <span className="text-foreground font-medium">
-            {TITLES[pathname] ?? (inCalls ? "Calls" : "Mirli")}
+            {TITLES[pathname] ? t.pages[TITLES[pathname]] : inCalls ? t.pages.calls : "Mirli"}
           </span>
         </>
       )}
@@ -196,6 +238,8 @@ export function AppHeader({ actions, showBreadcrumb = true }: { actions?: React.
  * history index otherwise. Re-read on every location change.
  */
 export function HistoryButtons() {
+  const t = useText(shellText);
+  const shared = useText(sharedText);
   const navigate = useNavigate();
   useLocation();
   const nav = (window as unknown as { navigation?: { canGoBack: boolean; canGoForward: boolean } })
@@ -205,10 +249,10 @@ export function HistoryButtons() {
   const canForward = nav ? nav.canGoForward : true;
   return (
     <div className="flex items-center">
-      <Button variant="ghost" size="icon-sm" aria-label="Back" disabled={!canBack} onClick={() => navigate(-1)}>
+      <Button variant="ghost" size="icon-sm" aria-label={shared.back} disabled={!canBack} onClick={() => navigate(-1)}>
         <ChevronLeftIcon />
       </Button>
-      <Button variant="ghost" size="icon-sm" aria-label="Forward" disabled={!canForward} onClick={() => navigate(1)}>
+      <Button variant="ghost" size="icon-sm" aria-label={t.header.forward} disabled={!canForward} onClick={() => navigate(1)}>
         <ChevronRightIcon />
       </Button>
     </div>

@@ -489,6 +489,7 @@
         "voice_reference": true
       },
       "max_cfg": 3.0,
+      "requires_voice_reference": true,
       "gated": false,
       "verified": false,
       "task": "tts"

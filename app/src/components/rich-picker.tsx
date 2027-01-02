@@ -8,7 +8,9 @@
  * needs over a list is a filter and arrow keys.
  */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useText } from "@/i18n/app";
+import { sharedText } from "@/i18n/en/app/shared";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 import { Input } from "@/components/ui/input";
@@ -31,13 +33,16 @@ export function RichPicker<T>({
   renderItem,
   renderValue,
   placeholder,
-  searchPlaceholder = "Search",
-  empty = "Nothing matches",
+  searchPlaceholder,
+  empty,
   ariaLabel,
   className,
   contentClassName,
   toolbar,
   shows,
+  trigger,
+  onSearch,
+  footer,
 }: {
   groups: PickerGroup<T>[];
   value: string | null;
@@ -59,25 +64,35 @@ export function RichPicker<T>({
   /** Whether those filters let an item through. The chosen one still shows
    *  on the trigger. */
   shows?: (item: T) => boolean;
+  /** A button to open from, in place of the field. */
+  trigger?: ReactNode;
+  /** Searching is the caller's: `groups` is already what was asked for. For
+   *  lists too long to hold here. */
+  onSearch?: (query: string) => void;
+  /** Under the list, for what isn't in it. Gets a way to close the picker. */
+  footer?: (close: () => void) => ReactNode;
 }) {
+  const t = useText(sharedText);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const list = useRef<HTMLDivElement>(null);
+  const listId = useId();
 
   const all = groups.flatMap((g) => g.items);
   const current = all.find((i) => keyOf(i) === value) ?? null;
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return groups
-      .map((g) => ({ ...g, items: g.items.filter((i) => (!q || textOf(i).toLowerCase().includes(q)) && (shows?.(i) ?? true)) }))
+      .map((g) => ({ ...g, items: g.items.filter((i) => (!q || onSearch || textOf(i).toLowerCase().includes(q)) && (shows?.(i) ?? true)) }))
       .filter((g) => g.items.length > 0);
-  }, [groups, query, textOf, shows]);
+  }, [groups, query, textOf, shows, onSearch]);
   const flat = filtered.flatMap((g) => g.items);
 
-  useEffect(() => {
-    if (open) setQuery("");
-  }, [open]);
+  const search = (text: string): void => {
+    setQuery(text);
+    onSearch?.(text);
+  };
   // `active` indexes `flat`, so it starts over whenever that list changes:
   // on open, on typing and on a filter.
   const flatKeys = flat.map(keyOf);
@@ -96,9 +111,15 @@ export function RichPicker<T>({
   // Where each group's rows start in the flat, keyboard-walked list.
   const starts = filtered.map((_, gi) => filtered.slice(0, gi).reduce((sum, g) => sum + g.items.length, 0));
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        if (next) search("");
+        setOpen(next);
+      }}
+    >
       <PopoverTrigger asChild>
-        <button
+        {trigger ?? <button
           type="button"
           aria-label={ariaLabel}
           aria-haspopup="listbox"
@@ -109,7 +130,7 @@ export function RichPicker<T>({
         >
           <span className="min-w-0 flex-1">{current ? (renderValue ?? ((i: T) => renderItem(i, false)))(current) : placeholder}</span>
           <ChevronDownIcon className="text-muted-foreground size-4 shrink-0" />
-        </button>
+        </button>}
       </PopoverTrigger>
       <PopoverContent
         align="start"
@@ -121,9 +142,13 @@ export function RichPicker<T>({
           <Input
             autoFocus
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={searchPlaceholder}
-            aria-label={searchPlaceholder}
+            onChange={(e) => search(e.target.value)}
+            role="combobox"
+            aria-expanded
+            aria-controls={listId}
+            aria-activedescendant={flat.length > 0 ? `${listId}-${active}` : undefined}
+            placeholder={searchPlaceholder ?? t.search}
+            aria-label={searchPlaceholder ?? t.search}
             className="h-10 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0"
             onKeyDown={(e) => {
               if (e.key === "ArrowDown") {
@@ -141,8 +166,8 @@ export function RichPicker<T>({
           />
         </div>
         {toolbar}
-        <div ref={list} role="listbox" aria-label={ariaLabel} className="max-h-80 overflow-y-auto p-1">
-          {flat.length === 0 && <p className="text-muted-foreground px-3 py-6 text-center text-sm">{empty}</p>}
+        <div ref={list} id={listId} role="listbox" aria-label={ariaLabel} className="max-h-80 overflow-y-auto p-1">
+          {flat.length === 0 && <p className="text-muted-foreground px-3 py-6 text-center text-sm">{empty ?? t.nothingMatches}</p>}
           {filtered.map((g, gi) => (
             <div key={g.label ?? gi}>
               {g.label && <p className="label-caps text-muted-foreground px-2 pt-2 pb-1">{g.label}</p>}
@@ -154,11 +179,14 @@ export function RichPicker<T>({
                     key={keyOf(item)}
                     type="button"
                     role="option"
+                    id={`${listId}-${i}`}
+                    // The arrows walk the list, so Tab goes past it.
+                    tabIndex={-1}
                     aria-selected={selected}
                     data-index={i}
                     onMouseEnter={() => setActive(i)}
                     onClick={() => choose(item)}
-                    className={cn("flex w-full items-center rounded-md px-2 py-1.5 text-left", i === active && "bg-muted")}
+                    className={cn("flex w-full items-center rounded-md px-2 py-1.5 text-left", i === active && "bg-accent")}
                   >
                     {renderItem(item, selected)}
                   </button>
@@ -167,6 +195,7 @@ export function RichPicker<T>({
             </div>
           ))}
         </div>
+        {footer?.(() => setOpen(false))}
       </PopoverContent>
     </Popover>
   );

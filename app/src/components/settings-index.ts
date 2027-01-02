@@ -2,77 +2,42 @@
  * Every setting on the Settings page, grouped by what a person is trying to
  * do rather than by which service stores it.
  *
- * This list is the search index and the section nav. A row on the page looks
- * its label and description up here by id, so the words you search for are
- * the words you see, and `#/settings?s=<id>` deep-links to it.
+ * This list is the search index and the section nav. Labels and descriptions
+ * are in `i18n/en/app/settings.ts`, by id, for both the rows and the search,
+ * so the words you search for are the words you see, and
+ * `#/settings?s=<id>` deep-links to one.
  */
 
+import { settingsText } from "@/i18n/en/app/settings";
 import type { Capabilities, CapabilityKey } from "@/lib/api";
 
+/** The words for each id live there; this file holds no text to translate. */
+export type SettingsText = typeof settingsText.en;
+
 export interface SettingsGroupMeta {
-  id: string;
-  title: string;
-  description: string;
+  id: keyof SettingsText["groups"];
   /** Dangerous or one-way actions: rendered last, with confirmation. */
   danger?: boolean;
 }
 
 export interface SettingMeta {
-  id: string;
-  group: string;
-  label: string;
-  description: string;
+  id: keyof SettingsText["settings"];
+  group: SettingsGroupMeta["id"];
   /** Extra words people search with that are not in the label. */
   keywords?: string[];
 }
 
 export const SETTINGS_GROUPS: SettingsGroupMeta[] = [
-  {
-    id: "sound",
-    title: "Sound & files",
-    description: "How you hear audio here, and what every generated file is like.",
-  },
-  {
-    id: "performance",
-    title: "Performance",
-    description: "Where generation runs and how long it holds onto memory.",
-  },
-  {
-    id: "models",
-    title: "Models & engines",
-    description: "Where models come from: audio.cpp, your own servers, Hugging Face.",
-  },
-  {
-    id: "helpers",
-    title: "Prompt assistant & artwork",
-    description: "Optional helper models. Both are off by default.",
-  },
-  {
-    id: "setup",
-    title: "Setup",
-    description: "Where sounds are made: with models on this computer, or only with models that run elsewhere.",
-  },
-  {
-    id: "storage",
-    title: "Storage",
-    description: "Where sounds, weights and the index live on disk.",
-  },
-  {
-    id: "interface",
-    title: "Interface",
-    description: "Kept in this browser, not on the server.",
-  },
-  {
-    id: "privacy",
-    title: "Updates & telemetry",
-    description: "Everything that can leave this machine, and how to stop it.",
-  },
-  {
-    id: "danger",
-    title: "Reset",
-    description: "One-way actions. Each asks before it does anything.",
-    danger: true,
-  },
+  { id: "sound" },
+  { id: "performance" },
+  { id: "models" },
+  { id: "helpers" },
+  { id: "home" },
+  { id: "setup" },
+  { id: "storage" },
+  { id: "interface" },
+  { id: "privacy" },
+  { id: "danger", danger: true },
 ];
 
 export const SETTINGS: SettingMeta[] = [
@@ -80,195 +45,170 @@ export const SETTINGS: SettingMeta[] = [
   {
     id: "setup-simple",
     group: "setup",
-    label: "Simple setup",
-    description:
-      "Only models that run elsewhere: a server you run or a hosted API. Nothing to download, and the settings for running models here are hidden.",
     keywords: ["simple", "full", "local", "gpu", "remote", "download", "mode", "setup"],
   },
   {
     id: "setup-include-local",
     group: "setup",
-    label: "Also use models on this computer",
-    description: "In the simple setup, offer the models already installed here too.",
     keywords: ["local", "installed", "simple", "mix"],
   },
   // Sound & files
   {
     id: "output-device",
     group: "sound",
-    label: "Playback device",
-    description: "Where Mirli plays audio. Previews only; generated files are unchanged.",
     keywords: ["speaker", "headphones", "headset", "output", "test tone", "sink"],
   },
   {
     id: "output-format",
     group: "sound",
-    label: "File format",
-    description: "WAV keeps full quality. MP3, OGG and Opus need ffmpeg.",
     keywords: ["wav", "mp3", "ogg", "vorbis", "opus", "export", "codec"],
   },
   {
     id: "normalize",
     group: "sound",
-    label: "Normalise loudness",
-    description: "Bring every sound to a consistent integrated loudness, in LUFS.",
     keywords: ["lufs", "volume", "level", "loudness", "normalize"],
   },
   {
     id: "trim-silence",
     group: "sound",
-    label: "Trim silence",
-    description: "Strip leading and trailing silence from generated audio.",
     keywords: ["silence", "cut", "gap"],
+  },
+  {
+    id: "read-numbers",
+    group: "sound",
+    keywords: ["numbers", "dates", "currency", "units", "speech", "normalize", "pronunciation"],
+  },
+  {
+    id: "pronunciation",
+    group: "sound",
+    keywords: ["dictionary", "lexicon", "names", "respelling", "ipa", "cmu", "arpabet", "pls", "speech"],
   },
   // Performance
   {
     id: "device",
     group: "performance",
-    label: "Compute device",
-    description: "Where generation runs. Auto picks the fastest available.",
     keywords: ["gpu", "cuda", "mps", "cpu", "hardware"],
   },
   {
     id: "auto-unload",
     group: "performance",
-    label: "Auto-unload model",
-    description: "Free VRAM after this many idle minutes. 0 keeps the model resident.",
     keywords: ["vram", "memory", "idle", "timeout", "unload"],
   },
   // Models & engines
   {
     id: "audiocpp-mode",
     group: "models",
-    label: "Audio engine",
-    description: "Local uses the runtime Mirli manages; External uses your own audio.cpp.",
     keywords: ["audio.cpp", "audiocpp", "runtime", "binary", "external", "managed"],
   },
   {
     id: "models-dir",
     group: "models",
-    label: "Models folder",
-    description: "Where model weights live. Editable in External mode, to share one set of weights.",
     keywords: ["weights", "path", "directory", "audio.cpp"],
   },
   {
     id: "endpoints",
     group: "models",
-    label: "Custom endpoints",
-    description:
-      "Send generation to a server you run, or to a provider with your own key. Each shows up in the model pickers.",
     keywords: ["localai", "elevenlabs", "fal", "api", "server", "gateway", "remote"],
   },
   {
     id: "hf-token",
     group: "models",
-    label: "Hugging Face token",
-    description: "Needed for gated repositories. Write-only: never shown again once saved.",
     keywords: ["huggingface", "hf", "access token", "credentials", "account", "gated"],
   },
   {
     id: "hf-endpoint",
     group: "models",
-    label: "Download mirror",
-    description: "For networks that block huggingface.co. Empty uses Hugging Face.",
     keywords: ["huggingface", "hf", "mirror", "endpoint", "china", "proxy", "blocked", "HF_ENDPOINT"],
   },
   // Prompt assistant & artwork
   {
     id: "llm-mode",
     group: "helpers",
-    label: "Prompt assistant",
-    description: "A small model that rewrites terse prompts into descriptive ones.",
     keywords: ["llm", "ollama", "lm studio", "enhance", "rewrite", "openai"],
   },
   {
     id: "artwork",
     group: "helpers",
-    label: "Artwork",
-    description: "Cover art for music and avatars for voices, drawn by a small local image model.",
     keywords: ["image", "cover", "avatar", "stable diffusion", "automatic1111", "comfyui", "sd"],
   },
   // Storage
   {
     id: "data-dir",
     group: "storage",
-    label: "Data directory",
-    description: "The open profile's folder. Set the install root with MIRLI_DATA_DIR.",
     keywords: ["profile", "path", "library", "MIRLI_DATA_DIR"],
   },
   {
     id: "sounds-dir",
     group: "storage",
-    label: "Sounds folder",
-    description:
-      "Where generated audio is written. Existing sounds move across, so not while something is generating.",
     keywords: ["path", "directory", "disk", "output folder"],
   },
   {
     id: "weights-dir",
     group: "storage",
-    label: "Model weights",
-    description: "Shared by every profile, and the largest thing here. Changed under Models folder.",
     keywords: ["path", "disk", "size"],
   },
   // Interface
   {
+    id: "language",
+    group: "interface",
+    keywords: ["language", "locale", "translation", "语言", "中文", "chinese"],
+  },
+  {
     id: "sidebar-keep",
     group: "interface",
-    label: "Keep the sidebar open in the studio",
-    description:
-      "Off: on studio, Music and Voice Lab pages the navigation folds to an icon rail so the timeline gets the width.",
     keywords: ["navigation", "rail", "collapse", "layout"],
   },
   {
     id: "background",
     group: "interface",
-    label: "Background",
-    description:
-      "What moves behind the panels. Smoke drifts in from a corner and your pointer blows it away; Liquid is warm colour you can stir; Gradient is a quiet wash of the accent from the corners; Pixel is a grid of soft lights that shows the spectrum of what is playing. None keeps the plain ground.",
     keywords: ["ambient", "animation", "smoke", "liquid", "gradient", "pixel", "none", "visualizer", "motion", "wallpaper"],
   },
   {
     id: "background-reactive",
     group: "interface",
-    label: "Reactive background",
-    description: "The pointer pushes the background and whatever is playing moves it. Off, it just drifts on its own.",
     keywords: ["ambient", "visualizer", "audio", "reactive", "music", "mouse", "pointer", "cursor"],
+  },
+  // Home Assistant
+  {
+    id: "wyoming",
+    group: "home",
+    keywords: ["home assistant", "wyoming", "voice assistant", "assist", "tts", "stt", "smart home", "hass"],
+  },
+  {
+    id: "wyoming-lan",
+    group: "home",
+    keywords: ["home assistant", "wyoming", "network", "lan", "remote", "security", "password"],
+  },
+  {
+    id: "wyoming-port",
+    group: "home",
+    keywords: ["home assistant", "wyoming", "10200", "address"],
   },
   // Updates & telemetry
   {
     id: "update-check",
     group: "privacy",
-    label: "Check for updates",
-    description: "Ask once a day whether a newer version is out.",
     keywords: ["version", "upgrade", "privacy", "network", "install", "automatic"],
   },
   {
     id: "otel-endpoint",
     group: "privacy",
-    label: "MCP telemetry",
-    description: "Export agent tool calls as OpenTelemetry traces and metrics to your own collector.",
     keywords: ["otel", "otlp", "opentelemetry", "traces", "metrics", "jaeger", "honeycomb", "agents"],
   },
   // Reset
   {
     id: "clear-hf-token",
     group: "danger",
-    label: "Clear Hugging Face token",
-    description: "Removes the saved token. Gated downloads stop working until you add one again.",
     keywords: ["delete", "remove", "credentials"],
   },
   {
     id: "rerun-setup",
     group: "danger",
-    label: "Run first-run setup again",
-    description:
-      "Walks through the model picks again. It only opens on its own when no models are installed.",
     keywords: ["onboarding", "wizard", "welcome", "reset"],
   },
 ];
 
-const BY_ID = new Map(SETTINGS.map((s) => [s.id, s]));
+const BY_ID = new Map<string, SettingMeta>(SETTINGS.map((s) => [s.id, s]));
 
 /**
  * The capability a setting needs (see `Capabilities`). A server that turns it
@@ -291,6 +231,9 @@ const NEEDS: Record<string, CapabilityKey> = {
   "update-check": "updates",
   // The server sends traces to a URL you give it: the same trust as an endpoint.
   "otel-endpoint": "custom_endpoints",
+  wyoming: "wyoming",
+  "wyoming-lan": "wyoming",
+  "wyoming-port": "wyoming",
   "clear-hf-token": "downloads",
   "rerun-setup": "setup_wizard",
 };
@@ -315,12 +258,14 @@ export function settingMeta(id: string): SettingMeta {
   return meta;
 }
 
-export function matchesQuery(meta: SettingMeta, query: string): boolean {
+/** Matches the words on the page (`text`), the English ones and the keywords. */
+export function matchesQuery(meta: SettingMeta, query: string, text: SettingsText): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
-  const group = SETTINGS_GROUPS.find((g) => g.id === meta.group)?.title ?? "";
-  const hay = [meta.label, meta.description, group, ...(meta.keywords ?? [])]
-    .join(" ")
-    .toLowerCase();
+  const words = [text, settingsText.en].flatMap((t) => {
+    const { label, description } = t.settings[meta.id];
+    return [label, description, t.groups[meta.group].title];
+  });
+  const hay = [...words, ...(meta.keywords ?? [])].join(" ").toLowerCase();
   return q.split(/\s+/).every((word) => hay.includes(word));
 }

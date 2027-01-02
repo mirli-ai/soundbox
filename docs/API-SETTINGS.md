@@ -17,6 +17,7 @@ The settings endpoints return this object, one per profile:
 | `output_format` | string | `wav`, `mp3`, `ogg` or `opus`. Default `wav` |
 | `normalize_lufs` | number or null | Loudness target in LUFS, or `null` for none. Default −16 |
 | `trim_silence` | boolean | Trim silence from new sounds. Default `true` |
+| `read_numbers` | string | `auto` (the default), `on` or `off`. See [Numbers, dates and units](./GENERATING-SPEECH.md#numbers-dates-and-units) |
 | `auto_unload_minutes` | integer | Idle minutes before the loaded model and engines stop, 0 to 600 (0: never). Default 10 |
 | `device` | string | `auto`, `cuda`, `mps` or `cpu`. Default `auto` |
 | `hf_token_set` | boolean | A Hugging Face token is stored, or `HF_TOKEN` is set |
@@ -36,6 +37,9 @@ The settings endpoints return this object, one per profile:
 | `auto_update` | boolean | Let the desktop app install a newer version by itself at launch. Needs `update_check`. Default `false` |
 | `setup` | string | `full` or `simple` (only models that run elsewhere). Default `full` |
 | `setup_include_local` | boolean | On the simple setup, also offer models installed here |
+| `wyoming_enabled` | boolean | The [Wyoming server](./HOME-ASSISTANT.md) for Home Assistant. Default `false` |
+| `wyoming_port` | integer | Its port, 1024 to 65535, and not the one Mirli uses. Default 10200 |
+| `wyoming_lan` | boolean | Answer other devices on the network, without a password. Default `false`: this computer only |
 | `onboarded_at` | string or null | ISO 8601 time first-run setup was finished or skipped |
 
 ## Get settings
@@ -82,7 +86,7 @@ ignored; the rest are saved.
 
 | Name | Type | Required | Description |
 |---|---|---|---|
-| `output_format`, `trim_silence`, `auto_unload_minutes`, `device`, `audiocpp_mode`, `llm_mode`, `llm_model`, `llm_external_base_url`, `llm_external_model`, `image_mode`, `image_model`, `image_external_kind`, `image_external_base_url`, `image_external_model`, `image_auto_artwork`, `otel_endpoint`, `update_check`, `auto_update`, `setup`, `setup_include_local` | As listed | No | See the [settings object](#settings-object) |
+| `output_format`, `trim_silence`, `read_numbers`, `auto_unload_minutes`, `device`, `audiocpp_mode`, `llm_mode`, `llm_model`, `llm_external_base_url`, `llm_external_model`, `image_mode`, `image_model`, `image_external_kind`, `image_external_base_url`, `image_external_model`, `image_auto_artwork`, `otel_endpoint`, `update_check`, `auto_update`, `setup`, `setup_include_local`, `wyoming_enabled`, `wyoming_port`, `wyoming_lan` | As listed | No | See the [settings object](#settings-object) |
 | `normalize_lufs` | number or null | No | `null` switches normalisation off |
 | `hf_token`, `llm_external_api_key`, `image_external_api_key` | string | No | Write-only: the response has `hf_token_set`, `llm_external_api_key_set` and `image_external_api_key_set` instead. `""` clears one |
 | `hf_endpoint` | string | No | An `http` or `https` origin with no path. `""` clears it |

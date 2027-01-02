@@ -5,8 +5,11 @@
  * a filter looks the same on every page that has one.
  */
 
-import type { ReactNode } from "react";
-import { ArrowUpDownIcon, ChevronDownIcon, XIcon } from "@/lib/icons";
+import { getText } from "@/i18n/app";
+import { sharedText } from "@/i18n/en/app/shared";
+import { fmt } from "@/i18n/format";
+import type { ComponentProps, ReactNode } from "react";
+import { ArrowUpDownIcon, ChevronDownIcon, SlidersHorizontalIcon, XIcon } from "@/lib/icons";
 
 import {
   DropdownMenu,
@@ -48,7 +51,9 @@ export function FilterMenu({
         <button
           type="button"
           className={cn(PILL, compact && PILL_COMPACT, value ? PILL_ON : PILL_OFF)}
-          aria-label={value ? `${label}: ${valueLabel ?? value}. Change.` : `Filter by ${label.toLowerCase()}`}
+          aria-label={value
+              ? fmt(getText(sharedText).changeFilter, { label, value: valueLabel ?? value })
+              : fmt(getText(sharedText).filterBy, { label: label.toLowerCase() })}
         >
           {label}
           {value && <span className="max-w-32 truncate font-normal opacity-80">· {valueLabel ?? value}</span>}
@@ -76,18 +81,21 @@ export function SortMenu<T extends string>({
   value,
   options,
   onChange,
+  compact,
 }: {
   value: T;
   options: { value: T; label: string }[];
   onChange: (v: T) => void;
+  /** Only the icon, for a row with no room. The button keeps its full name. */
+  compact?: boolean;
 }) {
   const current = options.find((o) => o.value === value)?.label ?? value;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button type="button" className={cn(PILL, PILL_OFF)} aria-label={`Sort: ${current}. Change.`}>
+        <button type="button" className={cn(PILL, PILL_OFF)} aria-label={fmt(getText(sharedText).changeSort, { current })}>
           <ArrowUpDownIcon aria-hidden="true" />
-          <span className="text-foreground">{current}</span>
+          {!compact && <span className="text-foreground">{current}</span>}
           <ChevronDownIcon aria-hidden="true" />
         </button>
       </DropdownMenuTrigger>
@@ -101,6 +109,18 @@ export function SortMenu<T extends string>({
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/** One button for a whole row of filters, where a phone has no room for them.
+ *  It is filled, with their number, while any is on. */
+export function FilterButton({ label, count, ...props }: { label: string; count: number } & ComponentProps<"button">) {
+  return (
+    <button type="button" className={cn(PILL, count > 0 ? PILL_ON : PILL_OFF)} {...props}>
+      <SlidersHorizontalIcon aria-hidden="true" />
+      {label}
+      {count > 0 && <span className="readout">{count}</span>}
+    </button>
   );
 }
 
@@ -161,7 +181,7 @@ export function FilterChip({ label, onClear }: { label: string; onClear: () => v
       <button
         type="button"
         onClick={onClear}
-        aria-label={`Clear ${label}`}
+        aria-label={fmt(getText(sharedText).clearNamed, { label })}
         className="text-muted-foreground hover:text-foreground hover:bg-background/60 rounded-full p-0.5"
       >
         <XIcon className="size-3" />
