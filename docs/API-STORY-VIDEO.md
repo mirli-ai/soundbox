@@ -168,6 +168,7 @@ lanes are left out, as in [Export a story](./API-STORIES.md#export-a-story).
 | `mastering` | object or null | No | `character` and `loudness`, as in [Master a sound](./API-SOUNDS.md#master-a-sound) |
 | `region` | object or null | No | `from_s` and `to_s`. The job then makes a WAV of that stretch of the mix and no video. The studio puts the picture to it |
 | `without_original` | boolean | No | Export although the video's `audio` is `pending`, so without its own sound. Default `false` |
+| `keep` | boolean | No | Write the video to `exports/videos` in the data folder, where it stays. Ignored with `region`. Default `false` |
 
 A successful response is `202 Accepted` with a `job_id`. The finished job's
 `result.export` is the file, or `null` for a region with nothing to hear:
@@ -175,7 +176,7 @@ A successful response is `202 Accepted` with a `job_id`. The finished job's
 | Field | Type | Description |
 |---|---|---|
 | `kind` | string | `video`, or `mix` for a region |
-| `url` | string | Where to download it. The file is kept for a day |
+| `url` | string | Where to download it. Without `keep`, the file is deleted after a day |
 | `file_name` | string | A suggested file name |
 | `size_bytes`, `duration_s` | number | Its size and length |
 | `path` | string | Where it is on the server's disk |

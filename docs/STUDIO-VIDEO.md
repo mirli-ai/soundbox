@@ -64,7 +64,8 @@ against the picture and trim it if needed.
 1. In the studio header, click **Export**.
 2. Under **Format**, select **Video**.
 3. Optional: under **Master**, select a character and a loudness level.
-4. Click **Export**. The file downloads when it is ready.
+4. Click **Export**. When the file is ready, the studio shows its name and folder. Click **Show file** to open the
+   folder. If Mirli runs on another computer, your browser downloads the file instead.
 
 The picture is copied without re-encoding, so it looks the same as the original and the export is quick. The new file
 has the length of the video: sound past its end is left out. WebM videos are saved as MP4.

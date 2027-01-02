@@ -9,7 +9,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
 import { mkdtemp, readFile, readdir, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -337,6 +337,15 @@ describe("export", () => {
     expect(res.statusCode).toBe(200);
     expect(res.headers["content-disposition"]).toContain('filename="Scene one two.mp4"');
     expect(res.rawPayload).toEqual(await readFile(made.path));
+  });
+
+  it("keeps one in the exports folder when asked, and still serves it", async () => {
+    const id = newStory("Harbour");
+    await upload(id);
+    const made = (await run(id, { keep: true, without_original: true }))!;
+    expect(dirname(made.path)).toBe(join(svc.config.paths.root, "exports", "videos"));
+    expect(basename(made.path)).toMatch(/^Harbour [0-9a-f]{8}\.mp4$/);
+    expect((await app.inject(made.url)).rawPayload).toEqual(await readFile(made.path));
   });
 
   it("pads a short soundtrack to the picture's length", async () => {

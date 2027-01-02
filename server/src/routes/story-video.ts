@@ -15,6 +15,7 @@ import { AudioAlreadyInError, MAX_MARKERS, VideoTooLargeError, fileStem, storyVi
 import { disposition } from "./audiobook-export.js";
 import { send } from "./files.js";
 import { HttpError, strQuery } from "./helpers.js";
+import { revealInFileManager } from "./sounds.js";
 
 type StoryParams = { Params: { story_id: string } };
 type VideoParams = { Params: { story_id: string; video_id: string } };
@@ -42,6 +43,8 @@ const videoExportSchema = z.object({
   region: z.object({ from_s: z.number().min(0), to_s: z.number().min(0) }).nullish(),
   /** Export although the video's own sound is not on the timeline yet. */
   without_original: z.boolean().optional(),
+  /** Write a whole video to the exports folder, for good. */
+  keep: z.boolean().optional(),
 });
 
 export function registerStoryVideo(app: FastifyInstance, svc: MirliService): void {
@@ -166,11 +169,13 @@ export function registerStoryVideo(app: FastifyInstance, svc: MirliService): voi
 
   app.post<StoryParams>("/api/stories/:story_id/video/export", async (request, reply) => {
     requireStory(request.params.story_id);
-    const { mastering, region, without_original } = videoExportSchema.parse(request.body ?? {});
+    const { mastering, region, without_original, keep } = videoExportSchema.parse(request.body ?? {});
     const job = videos.submitExport(request.params.story_id, {
       mastering: mastering ?? null,
       region: region ?? null,
       withoutOriginal: without_original,
+      // A region's sound is only half of its file: nothing to keep.
+      keep: keep && !region,
     });
     return reply.code(202).send({ job_id: job.id });
   });
@@ -184,6 +189,16 @@ export function registerStoryVideo(app: FastifyInstance, svc: MirliService): voi
       const ext = file.slice(file.lastIndexOf("."));
       const mime = ext === ".wav" ? "audio/wav" : ext === ".mov" ? "video/quicktime" : "video/mp4";
       return send(reply, path, mime, file, disposition(fileStem(svc.getStory(story_id)?.title ?? "") + ext));
+    },
+  );
+
+  app.post<{ Params: { story_id: string; file: string } }>(
+    "/api/stories/:story_id/video/exports/:file/reveal",
+    async (request, reply) => {
+      const path = await videos.exportFile(request.params.file);
+      if (path === null) throw new HttpError(404, "That export is gone. Export again.");
+      revealInFileManager(path);
+      return reply.code(204).send();
     },
   );
 }

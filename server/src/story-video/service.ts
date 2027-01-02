@@ -115,6 +115,11 @@ export class StoryVideoService {
   }
 
   /** Exports waiting to be downloaded. Swept after a day. */
+  /** Where an export goes to stay. */
+  private get keptDir(): string {
+    return join(this.svc.config.paths.root, "exports", "videos");
+  }
+
   private get exportsDir(): string {
     return join(this.svc.config.paths.cache, "video-exports");
   }
@@ -529,7 +534,7 @@ export class StoryVideoService {
     handle.progress(0.05, "Mixing", "encoding");
     const soundtrack = await this.soundtrack(storyId, mastering, handle);
     const id = randomUUID();
-    const dir = keep ? join(this.svc.config.paths.root, "exports", "videos") : this.exportsDir;
+    const dir = keep ? this.keptDir : this.exportsDir;
     mkdirSync(dir, { recursive: true });
 
     if (region) {
@@ -579,11 +584,15 @@ export class StoryVideoService {
     };
   }
 
-  /** An export waiting to be downloaded. Null for a name that isn't one. */
+  /** An export on this disk, waiting to be downloaded or kept. Null for a name that isn't one. */
   async exportFile(file: string): Promise<string | null> {
     if (!/^[0-9a-f-]{36}\.(mp4|mov|wav)$/.test(file)) return null;
     const path = join(this.exportsDir, file);
-    return (await stat(path).catch(() => null))?.isFile() ? path : null;
+    if ((await stat(path).catch(() => null))?.isFile()) return path;
+    // One that is kept is named after the story and the start of its id.
+    const ending = ` ${file.slice(0, 8)}${extname(file)}`;
+    const kept = (await readdir(this.keptDir).catch(() => [] as string[])).find((name) => name.endsWith(ending));
+    return kept === undefined ? null : join(this.keptDir, kept);
   }
 
   /* --------------------------------------------------------------- cleanup */
