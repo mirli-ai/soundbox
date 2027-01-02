@@ -87,7 +87,7 @@ export function registerSoundExport(app: FastifyInstance, svc: MirliService): vo
     if (body.set_id !== undefined && !set) throw new HttpError(404, "Set not found");
     const soundIds = body.sound_ids ?? set!.sound_ids;
     if (soundIds.length === 0) throw new HttpError(400, "This set has no sounds.");
-    const missing = soundIds.filter((id) => svc.getSound(id) === null);
+    const missing = soundIds.filter((id) => svc.db.getVisibleSound(id) === null);
     if (missing.length) throw new HttpError(404, `Sound not found: ${missing.join(", ")}`);
     const preset = body.settings ?? orNotFound(() => presetStore(svc).get(body.preset_id!));
     return reply.code(201).send(

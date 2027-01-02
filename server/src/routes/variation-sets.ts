@@ -36,7 +36,7 @@ const setOut = (svc: MirliService, set: VariationSet) => {
 };
 
 function mustExist(svc: MirliService, ids: string[]): void {
-  const missing = ids.filter((id) => svc.getSound(id) === null);
+  const missing = ids.filter((id) => svc.db.getVisibleSound(id) === null);
   if (missing.length) throw new HttpError(404, `Sound not found: ${missing.join(", ")}`);
 }
 

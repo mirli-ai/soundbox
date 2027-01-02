@@ -71,7 +71,9 @@ const httpApi: VariationSetApi = {
 
 const api: VariationSetApi = IS_MOCK ? mockVariationSetApi : httpApi;
 
-const SETS = ["variation-sets"] as const;
+/** Under "sounds", so that whatever refreshes the library refreshes these: a
+ *  set shows its sounds. */
+const SETS = ["sounds", "variation-sets"] as const;
 const one = (id: string) => [...SETS, id] as const;
 
 const say = (title: string) => (e: unknown) => void toast.error(title, { description: errorMessage(e) });
@@ -82,7 +84,12 @@ export function useVariationSets() {
 }
 
 export function useVariationSet(id: string) {
-  return useQuery({ queryKey: one(id), queryFn: () => api.get(id) });
+  const hidden = useHiddenFilter("sound");
+  return useQuery({
+    queryKey: one(id),
+    queryFn: () => api.get(id),
+    select: hidden && ((s: VariationSet) => ({ ...s, sounds: hidden(s.sounds) })),
+  });
 }
 
 /** Put sounds in a set: an existing one, or a new one by name. */
@@ -126,7 +133,6 @@ export function useMakeVariants() {
   return useMutation({
     mutationFn: ({ soundId, req }: { soundId: string; req: VariantRequest }) => api.makeVariants(soundId, req),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: SETS });
       void qc.invalidateQueries({ queryKey: ["sounds"] });
       void qc.invalidateQueries({ queryKey: ["tags"] });
     },

@@ -19,7 +19,7 @@ export type Engine = (typeof ENGINES)[number];
 /** A Random node in a Sound Cue takes this many. */
 const UNREAL_MAX_SOUNDS = 32;
 
-export type SetPlayback = Pick<VariationSet, "name" | "mode" | "pitch_semitones" | "volume_db">;
+export type SetPlayback = Pick<VariationSet, "id" | "name" | "mode" | "pitch_semitones" | "volume_db">;
 
 /** The engine a built-in preset is for, or null. */
 export function engineOfPreset(presetId: string | undefined): Engine | null {
@@ -47,11 +47,15 @@ export function engineNotes(engine: Engine, set: SetPlayback): string[] {
   ];
 }
 
-/** `name` as an identifier, which C# classes and Unreal assets need. */
-function identifier(name: string): string {
+/** The set's name as an identifier, which C# classes and Unreal assets need.
+ *  One with letters an identifier can't carry gets part of its id, or every set
+ *  named in Chinese would be the same class. */
+function identifier({ id, name }: SetPlayback): string {
   const words = name.normalize("NFKD").replace(/['’\u0300-\u036f]/g, "").match(/[A-Za-z0-9]+/g) ?? [];
   const joined = words.map((w) => w[0]!.toUpperCase() + w.slice(1)).join("").slice(0, 60);
-  return /^[A-Za-z]/.test(joined) ? joined : `Sound${joined}`;
+  const stem = /^[A-Za-z]/.test(joined) ? joined : `Sound${joined}`;
+  const lost = /[^\x00-\x7f]/.test(name.normalize("NFKD").replace(/[’\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N}]/gu, ""));
+  return lost ? `${stem}_${id.replace(/[^A-Za-z0-9]/g, "").slice(0, 6)}` : stem;
 }
 
 const number = (v: number): string => String(Math.round(v * 10000) / 10000);
@@ -193,7 +197,7 @@ ${
 /** The file to put beside the sounds. `stem` is the set's name as the preset
  *  writes file names. */
 export function engineFile(engine: Engine, set: SetPlayback, files: string[], stem: string): { name: string; text: string } {
-  const id = identifier(set.name);
+  const id = identifier(set);
   if (engine === "godot") return { name: `${stem}.tres`, text: godot(set, files) };
   // Named after the set, so that two exported sets don't define one class twice.
   if (engine === "unity") return { name: `${id}Player.cs`, text: unity(set, `${id}Player`) };

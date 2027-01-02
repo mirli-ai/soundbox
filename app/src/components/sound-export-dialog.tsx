@@ -197,7 +197,8 @@ export function SoundExportDialog({
 
   const choose = (id: string): void => {
     setPresetId(id);
-    setEngine(engineOf(id));
+    // Your own preset says nothing about an engine, so the choice stands.
+    if (all.some((p) => p.id === id && p.built_in)) setEngine(engineOf(id));
     setEdits(null);
     setPeakText(null);
     setNewName(null);

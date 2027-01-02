@@ -40,6 +40,7 @@ import {
 import { useGenerateSession } from "@/hooks/use-generate-session";
 import { prefillFromSound, usePrefillStore } from "@/lib/generate-store";
 import { usePlayerStore } from "@/lib/player-store";
+import { useHiddenStore } from "@/lib/undo";
 import { useSizeClass } from "@/hooks/use-size-class";
 import { useModels, useProjects, useSounds, useTags } from "@/lib/queries";
 import { clampDuration, preferredModel } from "@/lib/session-store";
@@ -86,6 +87,14 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
    *  so a sound stays ticked when a search or filter takes it off the list. */
   const [selected, setSelected] = useState<Map<string, Sound> | null>(null);
   const [addingToSet, setAddingToSet] = useState(false);
+  // A sound deleted while it is ticked leaves the selection for good.
+  const deleting = useHiddenStore((s) => s.ids);
+  useEffect(() => {
+    setSelected((was) => {
+      const gone = was && [...was.keys()].filter((id) => deleting[`sound:${id}`]);
+      return gone?.length ? new Map([...was!].filter(([id]) => !gone.includes(id))) : was;
+    });
+  }, [deleting]);
   const toggle = (sound: Sound) =>
     setSelected((was) => {
       const next = new Map(was);

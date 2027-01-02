@@ -1838,7 +1838,7 @@ export function buildMcp(
       await track(extra, "mirli.save_variation_set", { set_id, ...patch }, async (rec) => {
         const svc = getService();
         const sets = svc.db.variationSets;
-        for (const id of patch.sound_ids ?? []) if (!svc.getSound(id)) throw new Error(`No sound with id ${id}`);
+        for (const id of patch.sound_ids ?? []) if (!svc.db.getVisibleSound(id)) throw new Error(`No sound with id ${id}`);
         const { name, sound_ids, ...playback } = patch;
         if (set_id === undefined && name === undefined) throw new Error("A new set needs a name.");
         const set = set_id === undefined ? sets.create(name!, sound_ids ?? [], playback) : sets.update(set_id, patch);

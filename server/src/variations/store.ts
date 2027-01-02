@@ -119,7 +119,7 @@ CREATE INDEX IF NOT EXISTS idx_variation_set_sounds_sound ON variation_set_sound
     if (!this.get(id)) return null;
     this.checkRoom(id, soundIds);
     this.conn.transaction(() => {
-      this.place(id, [...this.allMembers(id), ...soundIds]);
+      this.place(id, soundIds);
       this.conn.prepare("UPDATE variation_sets SET updated_at=? WHERE id=?").run(this.now(), id);
     })();
     return this.get(id);
@@ -144,12 +144,16 @@ CREATE INDEX IF NOT EXISTS idx_variation_set_sounds_sound ON variation_set_sound
     return rows.map((r) => r.sound_id);
   }
 
+  /** After whatever is there: a purged member leaves a gap in the positions. */
   private place(id: string, soundIds: string[]): void {
+    const { next } = this.conn
+      .prepare("SELECT COALESCE(MAX(position) + 1, 0) AS next FROM variation_set_sounds WHERE set_id=?")
+      .get(id) as { next: number };
     const put = this.conn.prepare(
       `INSERT INTO variation_set_sounds (set_id, sound_id, position) VALUES (?,?,?)
        ON CONFLICT (set_id, sound_id) DO NOTHING`,
     );
-    soundIds.forEach((soundId, i) => put.run(id, soundId, i));
+    soundIds.forEach((soundId, i) => put.run(id, soundId, next + i));
   }
 
   private withSounds(row: Row): VariationSet {

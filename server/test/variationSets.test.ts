@@ -129,6 +129,10 @@ describe("over HTTP", () => {
     expect((await call("GET", url)).body.sounds.map((s: { id: string }) => s.id)).toEqual([ids[2], ids[1], ids[0]]);
     await call("DELETE", `/api/sounds/${ids[2]}?permanent=true`);
     expect((await call("GET", url)).body.sounds.map((s: { id: string }) => s.id)).toEqual([ids[1], ids[0]]);
+    // The gap it leaves must not put the next one in the middle.
+    const extra = app.soundbox.importSound([sine(200, 0.2, 0.4)], RATE, { name: "Extra", source: "import", projectId: null }).id;
+    const added = await call("POST", `${url}/sounds`, { sound_ids: [extra] });
+    expect(added.body.sounds.map((s: { id: string }) => s.id)).toEqual([ids[1], ids[0], extra]);
   });
 
   it("makes variants into a new set with the source first, or into one you name", async () => {
@@ -147,6 +151,23 @@ describe("over HTTP", () => {
     const again = await call("POST", `/api/sounds/${ids[1]}/variants`, { count: 1, set_id: body.set.id });
     expect(again.body.set.id).toBe(body.set.id);
     expect(again.body.set.sounds).toHaveLength(6);
+  });
+
+  it("treats a sound in the trash as gone", async () => {
+    const { body } = await call("POST", "/api/variation-sets", { name: "Steps", sound_ids: [ids[1]] });
+    await call("DELETE", `/api/sounds/${ids[0]}`);
+    expect((await call("POST", `/api/sounds/${ids[0]}/variants`, {})).status).toBe(404);
+    expect((await call("POST", `/api/variation-sets/${body.id}/sounds`, { sound_ids: [ids[0]] })).status).toBe(404);
+    expect((await call("POST", "/api/sound-exports", { sound_ids: [ids[0]], preset_id: "godot" })).status).toBe(404);
+  });
+
+  it("gives sets named in Chinese classes of their own", async () => {
+    const names = await Promise.all(
+      ["脚步声", "爆炸"].map(async (name) => (await exportSet("unity", "unity", { name })).body.manifest.helpers[0]),
+    );
+    expect(names[0]).toMatch(/^Sound_[0-9a-f]{6}Player\.cs$/);
+    expect(names[0]).not.toBe(names[1]);
+    expect((await exportSet("unity", "unity", { name: "Café’s door" })).body.manifest.helpers[0]).toBe("CafesDoorPlayer.cs");
   });
 
   it("says what is missing", async () => {

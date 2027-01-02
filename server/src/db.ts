@@ -2030,6 +2030,12 @@ export class Database {
     return rowToSound(row, this.tagsFor([soundId]).get(soundId) ?? []);
   }
 
+  /** `getSound`, but null for one in the trash or trashed with its session or book. */
+  getVisibleSound(soundId: string): Sound | null {
+    const row = this.prep(`SELECT 1 FROM sounds s WHERE s.id=? AND ${this.visibleSound("s")}`).get(soundId);
+    return row === undefined ? null : this.getSound(soundId);
+  }
+
   getFilename(soundId: string): string | null {
     const row = this.prep("SELECT filename FROM sounds WHERE id=?").get(soundId) as
       | { filename: string }

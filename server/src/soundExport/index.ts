@@ -42,7 +42,6 @@ export interface Manifest {
   preset: PresetSettings & { name: string | null };
   /** The variation set this is, when it was exported as one. */
   set?: SetPlayback & {
-    id: string;
     engine: Engine | null;
     /** What the engine's file leaves to set up by hand. */
     notes: string[];
@@ -54,7 +53,7 @@ export interface Manifest {
 
 /** Export as a variation set, for an engine or for none. */
 export interface ExportedSet {
-  set: SetPlayback & { id: string };
+  set: SetPlayback;
   engine: Engine | null;
 }
 
@@ -181,7 +180,7 @@ export async function exportSounds(
   const problem = await formatProblem(preset.format);
   if (problem) throw new ModelError(problem);
   const sources = [...new Set(soundIds)].map((id) => {
-    const sound = svc.getSound(id);
+    const sound = svc.db.getVisibleSound(id);
     const path = sound && svc.absolutePath(id);
     if (!sound || !path) throw new ModelError(`No sound with id ${id}`);
     return { sound, path };

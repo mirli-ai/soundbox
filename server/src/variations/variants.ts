@@ -115,7 +115,7 @@ export async function makeVariants(
   req: VariantRequest,
   setId?: string,
 ): Promise<MadeVariants | null> {
-  const source = svc.getSound(soundId);
+  const source = svc.db.getVisibleSound(soundId);
   const path = source && svc.absolutePath(soundId);
   if (!source || !path) return null;
   if (source.duration_s > MAX_VARIANT_SOURCE_S) {

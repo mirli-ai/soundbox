@@ -16,6 +16,8 @@ import type { Sound } from "@/lib/api";
 import { useAddToSet, useVariationSets } from "@/lib/variation-sets";
 
 const NEW = "new";
+/** As the server has it. */
+const MAX_NAME = 120;
 
 export function AddToSetDialog({ sounds, onClose, onDone }: { sounds: Sound[]; onClose: () => void; onDone?: () => void }) {
   const t = useText(libraryText).sets;
@@ -24,7 +26,7 @@ export function AddToSetDialog({ sounds, onClose, onDone }: { sounds: Sound[]; o
   const { data: sets } = useVariationSets();
   const add = useAddToSet();
   const [target, setTarget] = useState(NEW);
-  const [name, setName] = useState(() => sounds[0]?.name ?? "");
+  const [name, setName] = useState(() => (sounds[0]?.name ?? "").slice(0, MAX_NAME));
 
   const save = () =>
     add.mutate(
@@ -74,7 +76,7 @@ export function AddToSetDialog({ sounds, onClose, onDone }: { sounds: Sound[]; o
             />
           )}
           {target === NEW && (
-            <Input autoFocus aria-label={t.setName} placeholder={t.setName} maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
+            <Input autoFocus aria-label={t.setName} placeholder={t.setName} maxLength={MAX_NAME} value={name} onChange={(e) => setName(e.target.value)} />
           )}
           <DialogFooter>
             <Button type="submit" disabled={add.isPending || (target === NEW && !name.trim())}>
