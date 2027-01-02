@@ -96,6 +96,7 @@ to follow [Semantic Versioning](https://semver.org/).
 - Cancelling a read before it starts no longer leaves an empty session in the library.
 - Speech to text from ElevenLabs' Python SDK no longer fails with `entity_detection is not supported`.
 - When the prompt assistant can't be reached, takes too long, refuses the request or returns an error, the message says so instead of blaming Hugging Face.
+- In Mirli Web, the analytics notice is at the top of the page and no longer covers the **Load model** button.
 - Access checks are applied consistently to every route.
 - The studio works on a phone: one panel at a time at full width, with a tab for each, and **Export** no longer sits under the profile button.
 - **Generate & insert** no longer runs out of the studio's **Prompt** panel in a small window.
