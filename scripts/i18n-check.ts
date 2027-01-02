@@ -88,10 +88,17 @@ for (const locale of locales) {
       }
       // English writes "One of the {total}" and "{count} of the {total}", so a
       // form may use any placeholder some English form uses, and no other.
-      const allowed = new Set(Object.values(src).flatMap((text) => placeholders(text).split(",").filter(Boolean)));
+      const names = (text: string) => placeholders(text).split(",").filter(Boolean);
+      const allowed = new Set(Object.values(src).flatMap(names));
+      // A form that stands for one number ("One sound") may leave out {count}.
+      const needed = (form: string) =>
+        names(src.other).filter((p) => p !== "count" || !["zero", "one", "two"].includes(form));
       for (const [form, text] of Object.entries(tr as Record<string, string>)) {
-        const extra = placeholders(text).split(",").filter((p) => p && !allowed.has(p));
+        const used = names(text);
+        const extra = used.filter((p) => !allowed.has(p));
         if (extra.length) err(`${path}.${form}`, `placeholders {${extra.join(",")}} are not in the English`);
+        const dropped = needed(form).filter((p) => !used.includes(p));
+        if (dropped.length) err(`${path}.${form}`, `placeholders {${dropped.join(",")}} are missing`);
       }
       return;
     }

@@ -1,4 +1,4 @@
-import { appIntl, getText, hasAppLanguage } from "@/i18n/app";
+import { appIntl, getText, wordsIntl } from "@/i18n/app";
 import { sharedText } from "@/i18n/en/app/shared";
 import { fmt } from "@/i18n/format";
 import { webEvents } from "@/lib/web-events";
@@ -31,7 +31,7 @@ export function formatMb(mb: number | null | undefined): string {
 /** "5m ago", in the app's language. English keeps its short form everywhere:
  *  British `Intl` would write "5 min ago". */
 function ago(n: number, unit: "minute" | "hour" | "day"): string {
-  const locale = appIntl();
+  const locale = wordsIntl();
   return new Intl.RelativeTimeFormat(locale.startsWith("en") ? "en-US" : locale, {
     style: "narrow",
     numeric: "always",
@@ -133,7 +133,7 @@ export function saveBlob(blob: Blob, fileName: string): void {
 /** "en" → "English", in the app's language, or the reader's own on the website. */
 export function languageName(code: string): string {
   try {
-    return new Intl.DisplayNames(hasAppLanguage() ? appIntl() : undefined, { type: "language" }).of(code) ?? code;
+    return new Intl.DisplayNames(appIntl(), { type: "language" }).of(code) ?? code;
   } catch {
     return code;
   }

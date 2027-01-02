@@ -45,6 +45,20 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
+/** "Hans" for zh-CN and zh-Hans-TW, "Hant" for zh-TW. */
+function script(tag: string): string | undefined {
+  try {
+    return new Intl.Locale(tag).maximize().script;
+  } catch {
+    return undefined;
+  }
+}
+
+/** One language written one way: zh-SG is zh-CN's, zh-TW is not. */
+function sameLanguage(a: string, b: string): boolean {
+  return a.toLowerCase().split("-")[0] === b.toLowerCase().split("-")[0] && script(a) === script(b);
+}
+
 /**
  * The first of the system's languages the app speaks. Traditional Chinese is
  * passed over rather than answered in Simplified: a reader who lists English
@@ -55,11 +69,8 @@ export function matchLanguage(
   available: readonly { code: Locale; tag: string }[] = APP_LOCALES,
 ): Locale {
   for (const tag of wanted) {
-    const lower = tag.toLowerCase();
-    if (/^zh\b.*\b(hant|tw|hk|mo)\b/.test(lower)) continue;
-    const base = lower.split("-")[0];
-    const exact = available.find((l) => l.tag.toLowerCase() === lower);
-    const match = exact ?? available.find((l) => l.tag.toLowerCase().split("-")[0] === base);
+    const exact = available.find((l) => l.tag.toLowerCase() === tag.toLowerCase());
+    const match = exact ?? available.find((l) => sameLanguage(l.tag, tag));
     if (match) return match.code;
   }
   return DEFAULT_LOCALE;
@@ -73,17 +84,19 @@ export function systemLocale(): Locale {
   return matchLanguage(systemLanguages());
 }
 
-async function apply(next: LanguageChoice): Promise<void> {
+/** False when a later pick overtook this one while its file loaded. */
+async function apply(next: LanguageChoice): Promise<boolean> {
   const mine = ++request;
   const target = next === "system" ? systemLocale() : next;
   const loaded = target === DEFAULT_LOCALE ? {} : ((await LOADERS[target]?.())?.app ?? {});
-  if (mine !== request) return;
+  if (mine !== request) return false;
   choice = next;
   locale = target;
   translation = loaded;
   cache = new WeakMap();
   document.documentElement.lang = localeInfo(target).tag;
   for (const listener of listeners) listener();
+  return true;
 }
 
 let started = false;
@@ -114,7 +127,7 @@ export async function startLanguage(): Promise<void> {
 
 /** Pick a language. Rejects, and changes nothing, if its file will not load. */
 export async function setLanguage(next: LanguageChoice): Promise<void> {
-  await apply(next);
+  if (!(await apply(next))) return;
   try {
     if (next === "system") localStorage.removeItem(KEY);
     else localStorage.setItem(KEY, next);
@@ -146,16 +159,22 @@ export function useText<T>(text: Area<T>): T {
 /**
  * The locale for `Intl` and `toLocaleString`. The system's own regional
  * variant when it speaks the app's language, so US and British readers each
- * keep their date order.
+ * keep their date order. Undefined on the website, where `Intl` then uses the
+ * reader's own.
  */
-export function appIntl(): string {
-  const base = localeInfo(locale).tag.split("-")[0];
-  const own = systemLanguages().find((tag) => tag.toLowerCase().split("-")[0] === base);
+export function appIntl(): string | undefined {
+  if (!started) return undefined;
+  const own = systemLanguages().find((tag) => sameLanguage(tag, localeInfo(locale).tag));
   // Arabic fixes its digits (see locales.ts), so it keeps the site's tag.
   return own && !("intl" in localeInfo(locale)) ? own : intlLocale(locale);
 }
 
+/** The locale of the words themselves, for picking a plural or a unit. */
+export function wordsIntl(): string {
+  return appIntl() ?? intlLocale(DEFAULT_LOCALE);
+}
+
 /** `plural` in the app's language: `count(t.sounds, 12)`. */
 export function count(forms: Plural, n: number, values?: Record<string, string | number>): string {
-  return plural(forms, n, appIntl(), values);
+  return plural(forms, n, wordsIntl(), { count: n.toLocaleString(appIntl()), ...values });
 }

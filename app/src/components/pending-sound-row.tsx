@@ -16,7 +16,7 @@
 
 import { LoaderCircleIcon } from "@/lib/icons";
 
-import { appIntl, getText, useText } from "@/i18n/app";
+import { getText, useText, wordsIntl } from "@/i18n/app";
 import { libraryText } from "@/i18n/en/app/library";
 import { sharedText } from "@/i18n/en/app/shared";
 import { fmt, type Plural } from "@/i18n/format";
@@ -51,7 +51,7 @@ export const PHASE_LABEL: Record<string, string> = {
 
 export function ordinal(n: number): string {
   const forms = getText(libraryText).pending.ordinal;
-  const form = new Intl.PluralRules(appIntl(), { type: "ordinal" }).select(n) as keyof Plural;
+  const form = new Intl.PluralRules(wordsIntl(), { type: "ordinal" }).select(n) as keyof Plural;
   return fmt(forms[form] ?? forms.other, { count: n });
 }
 
