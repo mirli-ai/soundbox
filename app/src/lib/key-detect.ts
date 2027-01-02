@@ -11,6 +11,9 @@
  * a confidence and the runner-up.
  */
 
+import { getText } from "@/i18n/app";
+import { singingText } from "@/i18n/en/app/singing";
+import { fmt } from "@/i18n/format";
 import { KEY_NAMES as NOTE_NAMES } from "@/lib/pitch";
 
 export type Mode = "major" | "minor";
@@ -39,8 +42,14 @@ export function inScale(midi: number, key: Pick<SongKey, "tonic" | "mode">): boo
   return SCALE_STEPS[key.mode].includes((((midi - key.tonic) % 12) + 12) % 12);
 }
 
+/** In English, as the music models take it. */
 export function keyName(tonic: number, mode: Mode): string {
   return `${NOTE_NAMES[tonic]} ${mode}`;
+}
+
+/** `keyName` to show, in the app's language. */
+export function keyLabel(tonic: number, mode: Mode): string {
+  return fmt(getText(singingText).keys.named[mode], { note: NOTE_NAMES[tonic]! });
 }
 
 const cache = new Map<string, Promise<SongKey | null>>();
