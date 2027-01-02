@@ -73,6 +73,8 @@ export function useVideoExport(storyId: string, title: string, video: StoryVideo
       .exportVideo(storyId, {
         mastering,
         region: region ? { from_s: region.start, to_s: region.end } : null,
+        // The dialog said so.
+        without_original: video.audio === "pending",
       })
       .then(
         ({ job_id }) => setJobId(job_id),

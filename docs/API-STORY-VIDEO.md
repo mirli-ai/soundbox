@@ -165,6 +165,7 @@ lanes are left out, as in [Export a story](./API-STORIES.md#export-a-story).
 | `<STORY_ID>` | string | Yes | The story's id |
 | `mastering` | object or null | No | `character` and `loudness`, as in [Master a sound](./API-SOUNDS.md#master-a-sound) |
 | `region` | object or null | No | `from_s` and `to_s`. The job then makes a WAV of that stretch of the mix and no video. The studio puts the picture to it |
+| `without_original` | boolean | No | Export although the video's `audio` is `pending`, so without its own sound. Default `false` |
 
 A successful response is `202 Accepted` with a `job_id`. The finished job's
 `result.export` is the file, or `null` for a region with nothing to hear:
@@ -179,5 +180,5 @@ A successful response is `202 Accepted` with a `job_id`. The finished job's
 
 | Status | Cause |
 |---|---|
-| `400` | The story has no video, or `region` holds none of it |
+| `400` | The story has no video, its `audio` is `pending`, or `region` holds none of it |
 | `404` | No story has this id |

@@ -38,6 +38,8 @@ const markerPatchSchema = z
 const videoExportSchema = z.object({
   mastering: masterSettingsSchema.nullish(),
   region: z.object({ from_s: z.number().min(0), to_s: z.number().min(0) }).nullish(),
+  /** Export although the video's own sound is not on the timeline yet. */
+  without_original: z.boolean().optional(),
 });
 
 export function registerStoryVideo(app: FastifyInstance, svc: MirliService): void {
@@ -150,8 +152,12 @@ export function registerStoryVideo(app: FastifyInstance, svc: MirliService): voi
 
   app.post<StoryParams>("/api/stories/:story_id/video/export", async (request, reply) => {
     requireStory(request.params.story_id);
-    const { mastering, region } = videoExportSchema.parse(request.body ?? {});
-    const job = videos.submitExport(request.params.story_id, { mastering: mastering ?? null, region: region ?? null });
+    const { mastering, region, without_original } = videoExportSchema.parse(request.body ?? {});
+    const job = videos.submitExport(request.params.story_id, {
+      mastering: mastering ?? null,
+      region: region ?? null,
+      withoutOriginal: without_original,
+    });
     return reply.code(202).send({ job_id: job.id });
   });
 

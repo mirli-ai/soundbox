@@ -97,7 +97,8 @@ export function storyVideos(svc: MirliService): StoryVideoService {
 export function fileStem(name: string): string {
   // eslint-disable-next-line no-control-regex
   const clean = name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").replace(/^[. ]+|[. ]+$/g, "");
-  return clean.slice(0, 80).trim() || "Video";
+  // By character: half an emoji can't go in a header.
+  return [...clean].slice(0, 80).join("").trim() || "Video";
 }
 
 export class StoryVideoService {
@@ -207,7 +208,7 @@ export class StoryVideoService {
         this.store.attach({
           id,
           story_id: storyId,
-          name: name.trim().slice(0, 200) || "Video",
+          name: [...name.trim()].slice(0, 200).join("") || "Video",
           filename,
           mime: probe.mime,
           size_bytes: size,
@@ -308,9 +309,9 @@ export class StoryVideoService {
     try {
       const wav = join(tmp, "sound.wav");
       const { code, out } = await capture(
-        // first_pts=0: a track that starts late gets silence up front, so the
-        // clip at 0:00 lines up with the picture.
-        ["-v", "error", "-nostdin", "-y", "-i", join(this.dir, row.filename), "-map", "0:a:0", "-vn",
+        // copyts and first_pts=0: the file's own clock, which the picture is
+        // shown by. A track that starts late gets silence up front.
+        ["-v", "error", "-nostdin", "-y", "-copyts", "-i", join(this.dir, row.filename), "-map", "0:a:0", "-vn",
           "-af", "aresample=48000:async=1:first_pts=0", "-ac", "2", "-c:a", "pcm_s16le", wav],
         5 * 60_000,
       );
@@ -448,10 +449,12 @@ export class StoryVideoService {
    * Export the story's video with the timeline as its sound. With `region`,
    * only that stretch of the soundtrack (see `VideoExport`). `keep` writes to
    * the exports folder for good instead of somewhere a download comes from.
+   * Refused while the video's own sound is still inside it, which would leave
+   * it out of the export, unless `withoutOriginal`.
    */
   submitExport(
     storyId: string,
-    options: { mastering?: MasterSettings | null; region?: { from_s: number; to_s: number } | null; keep?: boolean } = {},
+    options: { mastering?: MasterSettings | null; region?: { from_s: number; to_s: number } | null; keep?: boolean; withoutOriginal?: boolean } = {},
   ): Job {
     this.requireStory(storyId);
     const row = this.store.current(storyId);
@@ -459,6 +462,9 @@ export class StoryVideoService {
     const { mastering = null, region = null, keep = false } = options;
     if (region && !(region.from_s < region.to_s && region.from_s < row.duration_s)) {
       throw new ModelError("That region has no picture in it.");
+    }
+    if (row.has_audio && row.audio_sound_id === null && !options.withoutOriginal) {
+      throw new ModelError("The video's own sound isn't on the timeline yet. Open the story in the studio to add it.");
     }
     exportExt(row.codec); // refuses a picture that can't be exported before any work
     const title = fileStem(this.svc.getStory(storyId)!.title);
@@ -552,8 +558,16 @@ export class StoryVideoService {
     for (const name of filenames) await rm(join(this.dir, basename(name)), { force: true }).catch(() => {});
   }
 
-  /** At startup: videos taken off over a day ago, files no video uses, and
-   *  old downloads. */
+  /** Sweep now and every few hours. Returns how to stop. */
+  startSweeping(): () => void {
+    const run = () => void this.sweep().catch((exc) => log.info(`video sweep: ${String(exc)}`));
+    run();
+    const timer = setInterval(run, 6 * 60 * 60 * 1000);
+    timer.unref();
+    return () => clearInterval(timer);
+  }
+
+  /** Videos taken off over a day ago, files no video uses, and old downloads. */
   async sweep(now = Date.now()): Promise<void> {
     const before = now - DAY_MS;
     this.store.purge(new Date(before).toISOString());
@@ -585,7 +599,8 @@ async function grabFrame(path: string, atS: number, width: number): Promise<Buff
   return new Promise((resolve) => {
     const proc = spawn(
       "ffmpeg",
-      ["-v", "error", "-nostdin", "-ss", String(atS), "-i", path, "-frames:v", "1",
+      // seek_timestamp: by the file's own clock, which need not start at 0.
+      ["-v", "error", "-nostdin", "-seek_timestamp", "1", "-ss", String(atS), "-i", path, "-frames:v", "1",
         "-vf", `scale='min(${width},iw)':-2`, "-c:v", "mjpeg", "-q:v", "4", "-f", "image2pipe", "pipe:1"],
       { windowsHide: true, stdio: ["ignore", "pipe", "ignore"] },
     );

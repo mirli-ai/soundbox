@@ -73,10 +73,12 @@ export function Filmstrip({
     };
   }, []);
 
-  const missing = tiles.filter((t) => !stills.current.has(t.at_s)).map((t) => t.at_s);
-  const wanted = missing.join(",");
+  // Everything on screen, not just what is missing: that list shrinks with
+  // each still, and the reader would start over every time.
+  const shown = tiles.map((t) => t.at_s).join(",");
   useEffect(() => {
-    if (!wanted) return;
+    const times = shown ? shown.split(",").map(Number).filter((at) => !stills.current.has(at)) : [];
+    if (times.length === 0) return;
     const stop = new AbortController();
     // A moment's rest first: a fling or a zoom passes dozens of spans that
     // nobody looks at.
@@ -84,7 +86,6 @@ export function Filmstrip({
       void (async () => {
         try {
           const { videoStills } = await import("@/lib/video-file");
-          const times = wanted.split(",").map(Number);
           // Twice the height, for screens with two pixels to the pixel.
           for await (const still of videoStills(video.url, times, { height: FILMSTRIP_HEIGHT * 2 }, stop.signal)) {
             if (stop.signal.aborted) return;
@@ -100,7 +101,7 @@ export function Filmstrip({
       stop.abort();
       window.clearTimeout(timer);
     };
-  }, [wanted, video.url]);
+  }, [shown, video.url]);
 
   return (
     <div className="border-border/60 flex border-b" style={{ height: FILMSTRIP_HEIGHT }}>

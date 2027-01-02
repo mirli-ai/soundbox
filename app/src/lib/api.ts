@@ -2346,6 +2346,8 @@ export interface VideoExportRequest {
   mastering?: MasterSettings | null;
   /** Mixes the sound of this part only; the studio cuts the picture. */
   region?: { from_s: number; to_s: number } | null;
+  /** Export although the video's own sound is not on the timeline yet. */
+  without_original?: boolean;
 }
 
 /** A video export job's `result.export`. Null for a region nobody hears. */

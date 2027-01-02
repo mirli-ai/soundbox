@@ -5,6 +5,7 @@
  * AAC with a beep at each second) and `silent.webm` (1 s, VP9, no sound).
  */
 
+import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdtemp, readFile, readdir, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -22,7 +23,7 @@ import * as dsp from "../src/audio/dsp.js";
 import { Config } from "../src/config.js";
 import { buildMcp } from "../src/mcp/server.js";
 import type { MirliService } from "../src/service.js";
-import { storyVideos } from "../src/story-video/service.js";
+import { VideoTooLargeError, fileStem, storyVideos } from "../src/story-video/service.js";
 
 const fixture = (name: string) => fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url));
 const CLIP = fixture("clip.mp4");
@@ -137,7 +138,7 @@ describe("attaching a video", () => {
   it("refuses an upload that is too large before reading it", async () => {
     await expect(
       storyVideos(svc).attachStream(newStory(), "Big", null as never, 3 * 1024 ** 3),
-    ).rejects.toThrow();
+    ).rejects.toThrow(VideoTooLargeError);
   });
 
   it("answers 404 for a story that isn't there", async () => {
@@ -308,7 +309,8 @@ describe("export", () => {
 
   it("goes out silent when nothing is heard", async () => {
     const id = newStory();
-    await upload(id);
+    await addSound(id, (await upload(id)).json().video.id);
+    svc.updateTrack(id, 0, { muted: true });
     const back = await readBack((await run(id))!.path);
     expect(back.audio).toBeNull();
     expect(back.packets).toHaveLength(50);
@@ -332,10 +334,54 @@ describe("export", () => {
     expect((await post({ region: { from_s: 2, to_s: 3 } })).statusCode).toBe(400);
   });
 
+  it("doesn't leave out the video's own sound without being told to", async () => {
+    const id = newStory();
+    const { video } = (await upload(id)).json();
+    const post = (payload: object) => app.inject({ method: "POST", url: `/api/stories/${id}/video/export`, payload });
+    const res = await post({});
+    expect(res.statusCode).toBe(400);
+    expect(res.json().detail).toContain("own sound");
+    expect((await post({ region: { from_s: 0, to_s: 1 } })).statusCode).toBe(400);
+    expect((await readBack((await run(id, { without_original: true }))!.path)).audio).toBeNull();
+    await addSound(id, video.id);
+    expect((await readBack((await run(id))!.path)).audio).not.toBeNull();
+  });
+
+  it("names a file without breaking a character in two", () => {
+    const stem = fileStem("a".repeat(79) + "🎬🎬");
+    expect(stem).toBe("a".repeat(79) + "🎬");
+    expect(() => encodeURIComponent(stem)).not.toThrow();
+  });
+
   it("only serves names it made", async () => {
     for (const name of ["..%2F..%2Fsoundbox.db", "soundbox.db", "x.mp4"]) {
       expect((await app.inject(`/api/stories/x/video/exports/${name}`)).statusCode).toBe(404);
     }
+  });
+});
+
+const ffmpeg = spawnSync("ffmpeg", ["-version"]).status === 0;
+describe.skipIf(!ffmpeg)("a video whose clock doesn't start at 0", () => {
+  const make = (name: string, ...args: string[]) => {
+    const path = join(dataDir, name);
+    expect(spawnSync("ffmpeg", ["-v", "error", "-y", ...args, path]).status).toBe(0);
+    return path;
+  };
+
+  it("keeps its sound and frames where the picture has them", async () => {
+    // White from 1 s, with a tone from the same moment, all 0.5 s later.
+    const path = make(
+      "late.mkv",
+      "-f", "lavfi", "-i", "color=black:s=160x90:r=10:d=2,drawbox=c=white:t=fill:enable='gte(t,1)'",
+      "-f", "lavfi", "-i", "sine=f=440:r=48000:d=2,volume=0:enable='lt(t,1)'",
+      "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "pcm_s16le", "-output_ts_offset", "0.5",
+    );
+    const id = newStory();
+    const { video } = await storyVideos(svc).attachPath(id, path);
+    const { audio, sampleRate } = dsp.readWav(join(svc.config.paths.sounds, `${video!.audio_sound_id}.wav`));
+    expect(audio[0]!.findIndex((v) => Math.abs(v) > 0.02) / sampleRate).toBeCloseTo(1.5, 1);
+    const [before, after] = await storyVideos(svc).frames(id, [1.35, 1.65]);
+    expect(after!.jpeg.equals(before!.jpeg)).toBe(false);
   });
 });
 

@@ -7,7 +7,7 @@ If the story has a video, the same dialog can also save
 
 ## Before you begin
 
-- Read or place at least one clip with audio. **Export** stays unavailable until the story has one.
+- Read or place at least one clip with audio, or add a video. **Export** stays unavailable until the story has one.
 
 ## Export a story
 

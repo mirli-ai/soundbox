@@ -2339,14 +2339,19 @@ export function buildMcp(
       inputSchema: {
         story_id: z.string(),
         mastering: z.object(MASTER_INPUT).optional().describe("Also master the sound."),
+        without_original: z.boolean().optional().describe("Export although the video's own sound is not on the timeline yet."),
       },
     },
-    async ({ story_id, mastering }, extra) =>
-      await track(extra, "mirli.export_video", { story_id, mastering }, async () => {
+    async ({ story_id, mastering, without_original }, extra) =>
+      await track(extra, "mirli.export_video", { story_id, mastering, without_original }, async () => {
         const svc = getService();
         return claiming(svc, story_id, "exporting the video", async () => {
           const progress = new ProgressReporter(extra);
-          const { id } = storyVideos(svc).submitExport(story_id, { mastering: mastering ?? null, keep: true });
+          const { id } = storyVideos(svc).submitExport(story_id, {
+            mastering: mastering ?? null,
+            keep: true,
+            withoutOriginal: without_original,
+          });
           const job = await awaitJob(svc, id, (j) => progress.job(j));
           if (job.status !== "done") throw new Error(job.error ?? "The export " + job.status);
           const made = job.result?.export as { path: string; size_bytes: number; duration_s: number };

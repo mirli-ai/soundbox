@@ -64,7 +64,7 @@ the video and its sound back.
 | --- | --- |
 | The video is refused | Save it as an MP4 with H.264 video, no longer than 15 minutes |
 | The picture stays black, but the file was accepted | The browser can't show that format. The export still works. Save the video as H.264 to see it |
-| *This browser can't read the video's sound* | Open the story in another browser. The sound is added there |
+| *This browser can't read the video's sound* | Open the story in another browser. The sound is added there. Until then the export dialog says *Without the original sound* |
 | **Marked region** fails | Export the whole video, or try another browser |
 
 ## What's next

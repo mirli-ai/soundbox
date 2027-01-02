@@ -401,6 +401,7 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
   }, 30_000);
   idle.unref();
   let stopTrashPurge: (() => void) | null = null;
+  let stopVideoSweep: (() => void) | null = null;
 
   app.addHook("onReady", async () => {
     // Before anything asks whether a model is downloaded: weights installed
@@ -414,7 +415,7 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
     // Delete what has been in the trash past its time, now and every few
     // hours (see trash.ts).
     stopTrashPurge = startTrashPurge(svc);
-    void storyVideos(svc).sweep().catch((exc) => console.warn(`video sweep: ${String(exc)}`));
+    stopVideoSweep = storyVideos(svc).startSweeping();
     console.info(
       `Mirli ${VERSION} ready — profile ${config.profile}, data dir ${config.paths.root}`,
     );
@@ -422,6 +423,7 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
   app.addHook("onClose", async () => {
     clearInterval(idle);
     stopTrashPurge?.();
+    stopVideoSweep?.();
     // MCP sessions first: their transports hold open streams, and a tool call
     // still in flight should end before the service it calls is torn down.
     await mcpEndpoint.close();

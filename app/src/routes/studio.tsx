@@ -2615,6 +2615,7 @@ export function StudioEditor({
             audio={generated > 0}
             // Past the end of the video there is no picture to export.
             region={region && picture.video && region.start < picture.video.duration_s - 0.1 ? region : null}
+            originalSound={picture.video?.audio !== "pending" ? null : picture.unpacking ? "reading" : "missing"}
             onExport={runExport}
           />
           {lines.some((s) => s.sound_id && s.text.trim()) && (

@@ -229,6 +229,8 @@ fn popout_handler(
         let built = WebviewWindowBuilder::new(&app, label, WebviewUrl::External(url))
             .window_features(features)
             .title("Mirli")
+            // As in the main window: the Video panel takes files too.
+            .disable_drag_drop_handler()
             // The page names itself after the panel ("Timeline · My story"),
             // and the taskbar is where you find which window is which.
             .on_document_title_changed(|window, title| {

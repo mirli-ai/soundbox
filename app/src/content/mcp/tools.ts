@@ -508,6 +508,7 @@ export const MCP_TOOLS: McpToolDoc[] = [
     args: [
       { name: "story_id", type: "string", required: true },
       { name: "mastering", type: "object", note: "`character` and `loudness`, as in master." },
+      { name: "without_original", type: "boolean", note: "Export although the video's own sound is not on the timeline yet." },
     ],
   },
 

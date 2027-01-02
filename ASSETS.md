@@ -67,8 +67,9 @@ The studio's video support ships two libraries that are not MIT:
   Source: <https://github.com/Vanilagy/mediabunny>.
 - **@mediabunny/aac-encoder** writes AAC sound. MPL-2.0. It contains a
   WebAssembly build of FFmpeg's AAC encoder, which is under the LGPL 2.1 or
-  later. The licence text is in the package's `licenses/ffmpeg` folder, and its
-  README says how to rebuild it. FFmpeg's source: <https://github.com/FFmpeg/FFmpeg>.
+  later. The package's README says how to rebuild it. FFmpeg's source: <https://github.com/FFmpeg/FFmpeg>.
+
+Both licence texts ship with the app, under `/licenses/`.
 
 ## Removing or replacing assets
 

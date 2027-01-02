@@ -346,7 +346,8 @@ keeps its length.
 |---|---|---|---|
 | `story_id` | string | Yes | The story |
 | `mastering` | object | No | `character` and `loudness`, as in [`mirli.master`](./MCP-SOUNDS.md#soundboxmaster) |
+| `without_original` | boolean | No | Export although the video's own sound is not on the timeline yet. Default `false` |
 
 **Result:** the file's `path`, `duration_s`, `size_bytes` and `open_in_studio`.
 
-**Errors:** the story has no video; the export failed.
+**Errors:** the story has no video; its own sound is not on the timeline yet; the export failed.
