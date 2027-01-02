@@ -23,6 +23,7 @@ const shell: TranslationOf<typeof shellText> = {
     activity: "活动",
     trash: "回收站",
     stemSplitter: "分轨拆分",
+    variationSets: "变体组",
     console: "控制台",
     generate: "生成",
     calls: "通话",

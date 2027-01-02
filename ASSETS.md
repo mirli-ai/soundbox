@@ -21,6 +21,8 @@ outside Mirli, read the model licences yourself.
 | `site/public/blog/audio/*.mp3` | Narration of a blog post | Read by **Chatterbox** through Mirli (per the commit that added it). | Chatterbox's licence is listed as *Unknown / not checked* in Mirli's own model catalog; treat as unverified. |
 | `site/public/features/voice-design/*.mp3` | Voices for `/voices/design` | Made from the descriptions on the page by **VoxCPM2** (`audiocpp-voxcpm2`) through Mirli. Descriptions, lines and seeds in `site/public/features/renders.json`. | VoxCPM2: Apache 2.0. |
 | `site/public/features/loops/*.mp3` | Sounds for `/sfx/loops`, each with Loop on and off | Made by **Stable Audio 3.0 Small SFX** (`audiocpp-stable-audio-3-sfx`) through Mirli. Prompts and seeds in `site/public/features/renders.json`. | Stability AI Community License. |
+| `site/public/features/mastering/*.mp3`, `site/public/features/stems/*.mp3` | One song for `/music/mastering` and `/music/stems`, with its three masters and two stems | Made by **ACE-Step 1.5** through Mirli, split with **Mel-Band RoFormer**, and mastered by Mirli. Details in `site/public/features/renders.json`. | ACE-Step 1.5: MIT ([licence](https://github.com/ace-step/ACE-Step-1.5/blob/main/LICENSE)). |
+| `site/public/features/game-export/*` | Four game sounds for `/games/export`, to play and as five zip packs | Made by **Stable Audio 3.0 Small SFX** (`audiocpp-stable-audio-3-sfx`) and exported by Mirli. Prompts and seeds in `site/public/features/renders.json`. | Stability AI Community License. |
 
 ## Downloaded on request
 

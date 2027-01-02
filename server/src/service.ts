@@ -1522,21 +1522,44 @@ export class MirliService {
   /**
    * Mix a story down to the library. With `mastering`, the mix is mastered
    * too and both are kept: the master first, with the mix as its `parent_id`
-   * so the two can be compared.
+   * so the two can be compared. With `file`, the first of them is written out
+   * in that format as well.
    */
-  submitStoryExport(storyId: string, mastering: MasterSettings | null = null): Job {
+  submitStoryExport(
+    storyId: string,
+    mastering: MasterSettings | null = null,
+    file: "wav" | "mp3" | "ogg" | "opus" | null = null,
+  ): Job {
     if (this.db.getStory(storyId) === null) {
       throw new ModelError("Story not found.");
     }
-    const request = { story_id: storyId, ...(mastering ? { mastering } : {}) };
+    const request = { story_id: storyId, ...(mastering ? { mastering } : {}), ...(file ? { file } : {}) };
     return this.jobs.submit("export", request, async (handle) => {
+      /** The sound is in the library by now, so a file that can't be written
+       *  is reported beside it rather than failing the job. */
+      const written = async (sound: Sound | null) => {
+        if (file === null || sound === null) return {};
+        handle.progress(0.95, "Writing the file", "encoding");
+        const { exportSounds } = await import("./soundExport/index.js");
+        try {
+          return {
+            file: await exportSounds(this, [sound.id], {
+              format: file, sample_rate: 48_000, bit_depth: 24, channels: "source",
+              // As mixed: 0 only stops the resampling from clipping it.
+              peak_db: 0, naming: "{name}", name_case: "keep", name: "story",
+            }),
+          };
+        } catch (exc) {
+          return { file_error: exc instanceof Error ? exc.message : String(exc) };
+        }
+      };
       const sound = this.exportStory(storyId, handle);
       if (sound === null || mastering === null) {
-        return { sounds: sound ? [sound.id] : [], story_id: storyId };
+        return { sounds: sound ? [sound.id] : [], story_id: storyId, ...(await written(sound)) };
       }
       try {
         const master = await this.masterSound(sound, mastering, handle);
-        return { sounds: [master.id, sound.id], story_id: storyId };
+        return { sounds: [master.id, sound.id], story_id: storyId, ...(await written(master)) };
       } catch (exc) {
         // A mastered export is both sounds or neither: a failed or cancelled
         // one must not leave a mix behind that nothing reports.
@@ -2362,7 +2385,22 @@ export class MirliService {
       throw new ModelError(exc instanceof Error ? exc.message : String(exc));
     }
 
-    a = dsp.clip(a);
+    return this.saveDerived(source, a, sampleRate, {
+      name: `${source.name} (${EDIT_LABELS[req.op]})`,
+      // A repair is the same take in better shape, so it stays where the take
+      // is filed and keeps its voice.
+      ...(report ? { project_id: source.project_id, voice_id: source.voice_id, qa: report } : {}),
+    });
+  }
+
+  /** Save audio made from a library sound as a new sound beside it. */
+  saveDerived(
+    source: Sound,
+    audio: dsp.Audio,
+    sampleRate: number,
+    fields: Pick<Sound, "name"> & Partial<Pick<Sound, "project_id" | "voice_id" | "qa">>,
+  ): Sound {
+    const a = dsp.clip(audio);
     const newId = randomUUID();
     const path = join(this.config.paths.sounds, `${newId}.wav`);
     const size = dsp.writeWav(path, a, sampleRate);
@@ -2385,17 +2423,20 @@ export class MirliService {
       peaks,
       favorite: false,
       tags: source.tags,
-      name: `${source.name} (${EDIT_LABELS[req.op]})`,
       size_bytes: size,
       session_id: source.session_id,
       source: source.source,
       client: source.client,
       parent_id: source.id,
-      // A repair is the same take in better shape, so it stays where the take
-      // is filed and keeps its voice.
-      ...(report ? { project_id: source.project_id, voice_id: source.voice_id, qa: report } : {}),
+      ...fields,
     };
-    this.db.insertSound(sound, `${newId}.wav`);
+    try {
+      this.db.insertSound(sound, `${newId}.wav`);
+    } catch (exc) {
+      // The source was deleted for good meanwhile. Nothing may point at the file.
+      rmSync(path, { force: true });
+      throw exc;
+    }
     return sound;
   }
 

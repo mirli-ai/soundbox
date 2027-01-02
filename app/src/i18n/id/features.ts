@@ -94,4 +94,144 @@ export default {
     ],
     links: { sfx: "Jelajahi efek suara", library: "Pustaka suara gratis" },
   },
+  mastering: {
+    link: "Master lagu",
+    seo: {
+      title: "Mastering gratis di komputer Anda sendiri | Mirli",
+      description:
+        "Dengarkan satu lagu dengan tiga master, hangat, seimbang, dan cerah, semuanya sama keras. Lalu master mix Anda di komputer sendiri, tanpa mengunggah apa pun.",
+    },
+    title: "Master sebuah lagu",
+    lede: "Pilih karakter suara dan seberapa keras hasilnya. Mirli membuat salinan yang sudah di-master dan membiarkan mix Anda apa adanya.",
+    demo: {
+      song: "Lagu lampu teras",
+      version: "Versi",
+    },
+    versions: {
+      original: { name: "Mix Anda", does: "Lagu seperti saat dihasilkan." },
+      warm: { name: "Warm", does: "Nada rendah lebih penuh, nada tinggi lebih lembut, kompresi lebih tegas." },
+      balanced: { name: "Balanced", does: "Kompresi ringan dan sedikit lebih lebar. Dekat dengan mix." },
+      bright: { name: "Bright", does: "Lebih banyak nada tinggi, stereo lebih lebar, nada rendah sedikit lebih ramping." },
+    },
+    note: "Di sini keempatnya diputar sama keras, jadi yang Anda bandingkan adalah suaranya, bukan volumenya. Lagunya kami buat di Mirli dengan ACE-Step 1.5.",
+    steps: {
+      title: "Cara melakukannya",
+      items: [
+        "Buka menu sebuah suara dan pilih Master.",
+        "Pilih Warm, Balanced, atau Bright, lalu tingkat kerasnya: rendah, sedang, atau tinggi.",
+        "Beralih antara asli dan master saat diputar. Studio punya pilihan yang sama di bawah Export.",
+      ],
+    },
+    questions: [
+      {
+        question: "Seberapa keras sebaiknya?",
+        answer:
+          "Sedang menargetkan -14 LUFS, rendah -16, dan tinggi -11. Apa pun pilihannya, true peak tetap di -1 dBTP atau lebih rendah.",
+      },
+      {
+        question: "Apakah ini AI?",
+        answer: "Bukan. Ini equalizer, kompresor, pengatur lebar stereo, dan limiter yang sudah diatur. Semuanya berjalan di komputer Anda dan tidak ada yang diunggah.",
+      },
+      {
+        question: "Apakah ini memperbaiki mix yang buruk?",
+        answer: "Tidak. Kalau vokalnya terlalu pelan, ubah dulu mix-nya. Untuk lagu yang sudah jadi, Anda bisa memisahkannya menjadi stem dan menyeimbangkannya lagi.",
+      },
+    ],
+    links: { stems: "Mix stem sebuah lagu", music: "Dengarkan musik buatan Mirli" },
+  },
+  stems: {
+    link: "Mix stem sebuah lagu",
+    seo: {
+      title: "Mixer stem: keraskan atau pelankan vokal | Mirli",
+      description:
+        "Pisahkan lagu menjadi stem, lalu atur volume masing-masing, bisukan, atau putar sendiri. Coba mixer-nya di halaman ini. Gratis, di komputer Anda.",
+    },
+    title: "Mix stem sebuah lagu",
+    lede: "Pisahkan lagu, lalu pelankan vokalnya, bisukan, atau dengarkan vokalnya saja. Simpan mix-nya kalau sudah pas.",
+    demo: {
+      song: "Lagu lampu teras",
+      vocals: "Vokal",
+      instrumental: "Instrumental",
+      volume: "Volume: {stem}",
+      mute: "Bisu",
+      solo: "Solo",
+    },
+    note: "Lagu ini kami buat di Mirli dengan ACE-Step 1.5 dan kami pisahkan dengan Mel-Band RoFormer.",
+    steps: {
+      title: "Cara melakukannya",
+      items: [
+        "Buka sebuah trek dan klik Split into stems.",
+        "Di bawah Stems, tekan putar lalu atur volume, bisu, dan solo untuk masing-masing.",
+        "Klik Save this mix untuk suara baru, atau Download stems untuk zip berisi semua bagian.",
+      ],
+    },
+    questions: [
+      {
+        question: "Apa yang bisa dilakukan di versi sekarang?",
+        answer: "Versi ini memisahkan lagu dan memutar semua stem bersamaan, dan masing-masing bisa dibisukan. Yang baru adalah volume, solo, menyimpan mix, dan unduhan zip.",
+      },
+      {
+        question: "Berapa stem yang saya dapat?",
+        answer:
+          "Tergantung modelnya. Mel-Band RoFormer memisahkan vokal dari yang lainnya. HTDemucs memberi vokal, drum, bass, dan lainnya, tetapi bobotnya khusus untuk riset.",
+      },
+      {
+        question: "Bolehkah memakai lagu apa saja?",
+        answer: "Pakai lagu Anda sendiri, atau lagu yang Anda punya izin untuk mengolahnya. Memisahkan lagu tidak memberi Anda hak apa pun atasnya.",
+      },
+    ],
+    links: { splitter: "Pemisah tengah dan samping gratis di browser", mastering: "Master lagu" },
+  },
+  gameExport: {
+    link: "Ekspor untuk game engine",
+    seo: {
+      title: "Ekspor suara untuk Godot, Unity, dan Unreal | Mirli",
+      description:
+        "Dengarkan empat suara game, lihat cara Mirli mengekspornya untuk Godot, Unity, Unreal, web, dan seluler, lalu unduh filenya untuk dicoba di proyek Anda.",
+    },
+    title: "Suara siap pakai untuk engine Anda",
+    lede: "Pilih engine dan Mirli mengekspor suara Anda dalam format yang mudah diimpornya, dengan nama file yang sesuai. Unduh satu paket dan coba di proyek Anda.",
+    demo: {
+      preset: "Preset ekspor",
+      web: "Web",
+      mobile: "Seluler",
+      mono: "mono",
+      stereo: "kanal sama seperti aslinya",
+      ffmpeg: "perlu ffmpeg",
+      download: "Unduh file {preset}",
+    },
+    note: "Setiap zip persis seperti yang diekspor Mirli, dengan manifest.json yang mencantumkan semua file. Suaranya kami buat dengan Stable Audio 3.",
+    steps: {
+      title: "Cara melakukannya",
+      items: [
+        "Di pustaka, saring daftar sampai tersisa suara yang Anda mau lalu klik Export.",
+        "Pilih preset dan ubah apa pun yang Anda suka.",
+        "Klik Export. Semua file masuk ke satu folder baru.",
+      ],
+    },
+    questions: [
+      {
+        question: "Dari mana pengaturannya?",
+        answer:
+          "Sebagian besar dari manual engine itu sendiri. Manual Godot menyarankan WAV untuk efek pendek dan menyebut sebagian besar bisa mono, dan manual Unreal menyarankan file 16-bit.",
+      },
+      {
+        question: "Bisakah preset diubah?",
+        answer: "Bisa. Ubah pengaturannya di jendela ekspor lalu simpan sebagai preset Anda sendiri.",
+      },
+      {
+        question: "Bagaimana dengan musik?",
+        answer: "Ada preset Godot kedua untuk musik. Preset ini menulis OGG Vorbis dan mempertahankan trek stereo tetap stereo.",
+      },
+      {
+        question: "Apakah saya perlu memasang hal lain?",
+        answer: "Hanya untuk file MP3 dan OGG, yaitu preset Web, Seluler, dan musik Godot. Mirli menulisnya dengan ffmpeg, yang tidak disertakan. WAV langsung bisa dipakai.",
+      },
+      {
+        question: "Apakah loop saya tetap berulang?",
+        answer: "File yang diekspor tidak menyimpan titik loop. Untuk loop, unduh WAV suara itu dari pustaka.",
+      },
+    ],
+    links: { loops: "Buat loop mulus", games: "Mirli untuk pembuat game" },
+  },
 };

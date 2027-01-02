@@ -2153,7 +2153,8 @@ export interface MirliApi {
   insertTrack(storyId: string, trackIndex: number, patch: TrackPatch): Promise<StoryTrack>;
   deleteTrack(storyId: string, trackIndex: number): Promise<{ removed_clips: number }>;
   /** Mix the whole timeline down to one sound. Async: returns a job. */
-  exportStory(storyId: string, mastering?: MasterSettings | null): Promise<JobRef>;
+  /** `file` writes it out in that format too: the job's `result.file`. */
+  exportStory(storyId: string, mastering?: MasterSettings | null, file?: string): Promise<JobRef>;
   getStoryPicture(storyId: string): Promise<StoryPicture>;
   /** Put a video behind a story, replacing the one there. */
   attachVideo(storyId: string, file: File, onProgress?: (fraction: number) => void): Promise<StoryPicture>;
@@ -2898,10 +2899,10 @@ export const httpApi: MirliApi = {
   exportVideo: (storyId, req) =>
     request<JobRef>(storyPath(storyId, "video/export"), { method: "POST", body: JSON.stringify(req) }),
 
-  exportStory: (storyId, mastering = null) =>
+  exportStory: (storyId, mastering = null, file) =>
     request<JobRef>(`/api/stories/${encodeURIComponent(storyId)}/export`, {
       method: "POST",
-      body: JSON.stringify({ mastering }),
+      body: JSON.stringify({ mastering, file }),
     }),
 
   storyCaptions: async (storyId, options) =>

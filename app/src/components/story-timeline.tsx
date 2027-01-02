@@ -73,6 +73,7 @@ import { bufferKey, clipPeaks, loopPosition, loopSafeDecoder } from "@/lib/loops
 import { cn } from "@/lib/utils";
 import { createLaneChain } from "@/lib/device-chain";
 import { currentSoundDrag, getSoundDrag, isSoundDrag } from "@/lib/dnd";
+import { ClipPicker } from "@/components/clip-picker";
 import { laneColor, laneIsFree, lanesFor, nextFreeTrack } from "@/lib/lanes";
 import { computeFades, fadeCurve } from "@/lib/fades";
 import { chainShapeChanged } from "@/lib/devices";
@@ -426,6 +427,8 @@ export interface StoryTimelineProps {
    * remembers your model, your history and your filters.
    */
   onOpenPanel: (panel: "insert" | "library") => void;
+  /** There is a Prompt panel to open. */
+  canPrompt?: boolean;
   /** Fade a clip in or out, by dragging the handle in its top corner. */
   onFade: (id: string, patch: { fade_in_s?: number; fade_out_s?: number }) => void;
   /** Trim or lengthen a clip by dragging an edge. `trim_start_s` moves the
@@ -568,6 +571,7 @@ export function StoryTimeline({
   devices,
   onRecorded,
   onImported,
+  canPrompt = false,
   onOpenPanel,
   onFade,
   onResize,
@@ -1630,6 +1634,10 @@ export function StoryTimeline({
       if (typing) return;
 
       const mod = e.metaKey || e.ctrlKey;
+      // Folded away or behind another tab: play and undo still work, but
+      // nothing else is edited out of sight.
+      const hidden = rootRef.current?.getClientRects().length === 0;
+      if (hidden && e.code !== "Space" && !(mod && /^[zy]$/i.test(e.key))) return;
       const current = segments.find((x) => x.id === selectedId) ?? null;
 
       // Space is play/stop everywhere audio is the subject, and it has to beat
@@ -2085,21 +2093,40 @@ export function StoryTimeline({
           </span>
         )}
 
-        <ToolButton
-          label="Add a clip at the playhead"
-          icon={<PlusIcon />}
-          active={insertAt !== null}
-          onClick={() =>
-            setInsertAt((open) =>
-              open
-                ? null
-                : {
-                    startS: playhead,
-                    track: selected?.track_index ?? 0,
-                    x: GUTTER + playhead * pxPerSecond,
-                    y: lanesTop + LANE_HEIGHT,
-                  },
-            )
+        <ClipPicker
+          disabled={readOnly}
+          onPick={(sound) => {
+            // Beside what is selected when there is room, never on top of it.
+            const lane = selected?.track_index ?? 0;
+            // A line nobody has read yet takes the room it will need.
+            const taken = segments.map((s) => ({ ...s, duration_s: s.duration_s ?? estimateDuration(s) }));
+            const free = laneIsFree(taken, lane, playhead, Math.max(sound.duration_s, 0.05));
+            onInsertSound(sound.id, {
+              start_s: round3(playhead),
+              track_index: free ? lane : nextFreeTrack(segments, tracks),
+              name: sound.name,
+            });
+          }}
+          onImport={() => {
+            importAtRef.current = { start_s: round3(playhead), track_index: nextFreeTrack(segments, tracks) };
+            fileInputRef.current?.click();
+          }}
+          onGenerate={
+            canPrompt
+              ? () => {
+                  // With a clip selected it would land on that one's start.
+                  onSelect(null);
+                  onOpenPanel("insert");
+                }
+              : undefined
+          }
+          onVoiceLine={() =>
+            setInsertAt({
+              startS: playhead,
+              track: selected?.track_index ?? 0,
+              x: GUTTER + playhead * pxPerSecond,
+              y: lanesTop + LANE_HEIGHT,
+            })
           }
         />
 
@@ -3071,11 +3098,8 @@ function LaneMenu({
 /**
  * A line, written straight onto a point on the timeline.
  *
- * It used to carry a second tab that searched the library, back when there was
- * nowhere else to reach one from. There is now — the library pane sits beside
- * the lanes and its sounds are dragged onto them — and a search box in a 320px
- * popover was always the lesser version of that. So this is one field again:
- * where you right-clicked, what it says.
+ * One field: where you right-clicked, what it says. Sounds come from the
+ * toolbar's picker (`ClipPicker`) or the library pane.
  */
 function InsertPopover({
   at,
@@ -3094,7 +3118,7 @@ function InsertPopover({
           this, an accidental click on empty track leaves a panel stuck open. */}
       <div className="fixed inset-0 z-40" onClick={onClose} />
       <div
-        className="bg-popover border-border absolute z-50 w-80 rounded-xl border p-3 shadow-lg"
+        className="bg-popover border-border absolute z-50 w-80 rounded-xl border p-3 shadow-lg max-medium:right-2 max-medium:left-2! max-medium:w-auto"
         style={{
           // Nudged off the cursor so the pointer isn't sitting on the panel it
           // just opened, and clamped so a click near an edge still lands
@@ -3131,9 +3155,6 @@ function InsertPopover({
           <PlusIcon />
           Add line here
         </Button>
-        <p className="text-muted-foreground/70 mt-2 text-[11px] leading-snug">
-          For something you already have, drag it here from the library.
-        </p>
       </div>
     </>
   );
@@ -3652,23 +3673,35 @@ function Waveform({
 
     // Draw at device resolution; a 1x canvas scaled up is visibly soft against
     // crisp text on the same clip.
-    const dpr = window.devicePixelRatio || 1;
-    const height = canvas.clientHeight;
-    canvas.width = Math.max(1, Math.floor(width * dpr));
-    canvas.height = Math.max(1, Math.floor(height * dpr));
-    ctx.scale(dpr, dpr);
-    ctx.clearRect(0, 0, width, height);
+    const draw = (height: number): void => {
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(1, Math.floor(width * dpr));
+      canvas.height = Math.max(1, Math.floor(height * dpr));
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, width, height);
 
-    // `currentColor` through the canvas: the clip sets the colour in CSS, so
-    // the waveform follows the theme without this component knowing about it.
-    ctx.fillStyle = getComputedStyle(canvas).color;
-    const bars = Math.max(1, Math.floor(width / 3));
-    const mid = height / 2;
-    for (let i = 0; i < bars; i++) {
-      const peak = peaks[Math.floor((i / bars) * peaks.length)] ?? 0;
-      const h = Math.max(1, peak * (height - 6));
-      ctx.fillRect(i * 3, mid - h / 2, 2, h);
-    }
+      // `currentColor` through the canvas: the clip sets the colour in CSS, so
+      // the waveform follows the theme without this component knowing about it.
+      ctx.fillStyle = getComputedStyle(canvas).color;
+      const bars = Math.max(1, Math.floor(width / 3));
+      const mid = height / 2;
+      for (let i = 0; i < bars; i++) {
+        const peak = peaks[Math.floor((i / bars) * peaks.length)] ?? 0;
+        const h = Math.max(1, peak * (height - 6));
+        ctx.fillRect(i * 3, mid - h / 2, 2, h);
+      }
+    };
+    // Nothing to draw on behind another tab: its height is 0 until it shows.
+    let drawn = canvas.clientHeight;
+    if (drawn > 0) draw(drawn);
+    const resized = new ResizeObserver(() => {
+      const height = canvas.clientHeight;
+      if (height === 0 || height === drawn) return;
+      drawn = height;
+      draw(height);
+    });
+    resized.observe(canvas);
+    return () => resized.disconnect();
   }, [peaks, width, color]);
 
   // The colour arrives as an inline `color` and is read back through

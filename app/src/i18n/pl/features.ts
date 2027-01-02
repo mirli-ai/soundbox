@@ -94,4 +94,144 @@ export default {
     ],
     links: { sfx: "Przeglądaj efekty dźwiękowe", library: "Darmowa biblioteka dźwięków" },
   },
+  mastering: {
+    link: "Zrób mastering utworu",
+    seo: {
+      title: "Darmowy mastering na własnym komputerze | Mirli",
+      description:
+        "Posłuchaj jednego utworu z trzema masterami, ciepłym, zrównoważonym i jasnym, przy tej samej głośności. Potem zrób mastering swojego miksu na własnym komputerze, bez wysyłania plików.",
+    },
+    title: "Zrób mastering utworu",
+    lede: "Wybierz brzmienie i głośność. Mirli zrobi kopię po masteringu, a twój miks zostanie bez zmian.",
+    demo: {
+      song: "Piosenka o świetle na ganku",
+      version: "Wersja",
+    },
+    versions: {
+      original: { name: "Twój miks", does: "Utwór taki, jak został wygenerowany." },
+      warm: { name: "Warm", does: "Pełniejszy dół, łagodniejsza góra, mocniejsza kompresja." },
+      balanced: { name: "Balanced", does: "Lekka kompresja i trochę szerokości. Blisko miksu." },
+      bright: { name: "Bright", does: "Więcej góry, szerszy obraz, nieco lżejszy dół." },
+    },
+    note: "Wszystkie cztery grają tu równie głośno, więc porównujesz brzmienie, a nie głośność. Utwór powstał w Mirli z ACE-Step 1.5.",
+    steps: {
+      title: "Jak to zrobić",
+      items: [
+        "Otwórz menu dźwięku i wybierz Master.",
+        "Wybierz Warm, Balanced albo Bright, a potem głośność: niską, średnią lub wysoką.",
+        "Przełączaj się między oryginałem a masterem podczas odtwarzania. W studiu te same opcje są pod Export.",
+      ],
+    },
+    questions: [
+      {
+        question: "Jaką głośność wybrać?",
+        answer:
+          "Średnia celuje w -14 LUFS, niska w -16, a wysoka w -11. Niezależnie od wyboru true peak nie przekracza -1 dBTP.",
+      },
+      {
+        question: "Czy to AI?",
+        answer: "Nie. To korektor, kompresor, regulacja szerokości stereo i limiter, już ustawione. Wszystko działa na twoim komputerze i nic nie jest wysyłane.",
+      },
+      {
+        question: "Czy to naprawi zły miks?",
+        answer: "Nie. Jeśli wokal jest za cichy, najpierw popraw miks. Gotowy utwór możesz rozdzielić na stemy i ustawić ich proporcje od nowa.",
+      },
+    ],
+    links: { stems: "Zmiksuj stemy utworu", music: "Posłuchaj muzyki zrobionej w Mirli" },
+  },
+  stems: {
+    link: "Zmiksuj stemy utworu",
+    seo: {
+      title: "Mikser stemów: ścisz lub podgłoś wokal | Mirli",
+      description:
+        "Rozdziel utwór na stemy, a potem ustaw głośność każdego, wycisz go albo odtwórz solo. Wypróbuj mikser na tej stronie. Za darmo, na twoim komputerze.",
+    },
+    title: "Zmiksuj stemy utworu",
+    lede: "Rozdziel utwór, a potem ścisz wokal, wycisz go albo posłuchaj tylko jego. Zapisz miks, kiedy brzmi dobrze.",
+    demo: {
+      song: "Piosenka o świetle na ganku",
+      vocals: "Wokal",
+      instrumental: "Podkład",
+      volume: "Głośność: {stem}",
+      mute: "Wycisz",
+      solo: "Solo",
+    },
+    note: "Ten utwór powstał w Mirli z ACE-Step 1.5, a rozdzieliliśmy go modelem Mel-Band RoFormer.",
+    steps: {
+      title: "Jak to zrobić",
+      items: [
+        "Otwórz utwór i kliknij Split into stems.",
+        "W sekcji Stems włącz odtwarzanie i ustaw głośność, wyciszenie i solo każdego stemu.",
+        "Kliknij Save this mix, żeby dostać nowy dźwięk, albo Download stems, żeby pobrać zip ze wszystkimi częściami.",
+      ],
+    },
+    questions: [
+      {
+        question: "Co mogę zrobić w obecnej wersji?",
+        answer: "Rozdziela utwór i odtwarza stemy razem, a każdy można wyciszyć. Nowe są głośność, solo, zapisywanie miksu i pobieranie pliku zip.",
+      },
+      {
+        question: "Ile stemów dostanę?",
+        answer:
+          "To zależy od modelu. Mel-Band RoFormer oddziela wokal od całej reszty. HTDemucs daje wokal, perkusję, bas i resztę, ale jego wagi są tylko do badań.",
+      },
+      {
+        question: "Czy mogę użyć dowolnego utworu?",
+        answer: "Użyj własnego albo takiego, na który masz zgodę. Rozdzielenie utworu nie daje ci do niego żadnych praw.",
+      },
+    ],
+    links: { splitter: "Darmowy podział na środek i boki w przeglądarce", mastering: "Zrób mastering utworu" },
+  },
+  gameExport: {
+    link: "Eksport do silników gier",
+    seo: {
+      title: "Eksport dźwięków do Godot, Unity i Unreal | Mirli",
+      description:
+        "Posłuchaj czterech dźwięków z gry, zobacz, jak Mirli eksportuje je do Godot, Unity, Unreal, na strony i na telefony, i pobierz pliki do własnego projektu.",
+    },
+    title: "Dźwięki gotowe dla twojego silnika",
+    lede: "Wybierz silnik, a Mirli wyeksportuje dźwięki w formacie, który dobrze importuje, z pasującymi nazwami plików. Pobierz paczkę i wypróbuj ją w swoim projekcie.",
+    demo: {
+      preset: "Ustawienie eksportu",
+      web: "Strona WWW",
+      mobile: "Telefon",
+      mono: "mono",
+      stereo: "kanały jak w oryginale",
+      ffmpeg: "wymaga ffmpeg",
+      download: "Pobierz pliki: {preset}",
+    },
+    note: "Każdy zip to dokładnie to, co wyeksportowało Mirli, razem z plikiem manifest.json, który wymienia wszystkie pliki. Dźwięki zrobiliśmy w Stable Audio 3.",
+    steps: {
+      title: "Jak to zrobić",
+      items: [
+        "W bibliotece zawęź listę do dźwięków, których potrzebujesz, i kliknij Export.",
+        "Wybierz gotowe ustawienie i zmień, co chcesz.",
+        "Kliknij Export. Pliki trafią razem do jednego nowego folderu.",
+      ],
+    },
+    questions: [
+      {
+        question: "Skąd biorą się te ustawienia?",
+        answer:
+          "Głównie z instrukcji samych silników. Ta od Godot radzi używać WAV do krótkich efektów i mówi, że większość może być mono, a ta od Unreal zaleca pliki 16-bitowe.",
+      },
+      {
+        question: "Czy mogę zmienić gotowe ustawienie?",
+        answer: "Tak. Zmień opcje w oknie eksportu i zapisz je jako własne ustawienie.",
+      },
+      {
+        question: "A muzyka?",
+        answer: "Dla muzyki jest drugie ustawienie Godot. Zapisuje OGG Vorbis i zostawia utwory stereo w stereo.",
+      },
+      {
+        question: "Czy muszę coś jeszcze zainstalować?",
+        answer: "Tylko do plików MP3 i OGG, czyli ustawień Strona WWW, Telefon i muzyki do Godot. Mirli zapisuje je przez ffmpeg, którego nie zawiera. WAV działa od razu.",
+      },
+      {
+        question: "Czy moje pętle nadal będą się zapętlać?",
+        answer: "Wyeksportowane pliki nie zachowują punktów pętli. Jeśli potrzebujesz pętli, pobierz plik WAV dźwięku z biblioteki.",
+      },
+    ],
+    links: { loops: "Zrób płynną pętlę", games: "Mirli dla twórców gier" },
+  },
 };
