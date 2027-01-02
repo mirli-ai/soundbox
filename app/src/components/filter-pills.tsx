@@ -114,12 +114,27 @@ export function SortMenu<T extends string>({
 
 /** One button for a whole row of filters, where a phone has no room for them.
  *  It is filled, with their number, while any is on. */
-export function FilterButton({ label, count, ...props }: { label: string; count: number } & ComponentProps<"button">) {
+export function FilterButton({
+  label,
+  count,
+  countLabel,
+  ...props
+}: {
+  label: string;
+  count: number;
+  /** What a screen reader says for the number. */
+  countLabel: string;
+} & ComponentProps<"button">) {
   return (
     <button type="button" className={cn(PILL, count > 0 ? PILL_ON : PILL_OFF)} {...props}>
       <SlidersHorizontalIcon aria-hidden="true" />
       {label}
-      {count > 0 && <span className="readout">{count}</span>}
+      {count > 0 && (
+        <>
+          <span className="readout" aria-hidden="true">{count}</span>
+          <span className="sr-only">{countLabel}</span>
+        </>
+      )}
     </button>
   );
 }
@@ -176,13 +191,13 @@ export function ChoicePills<T extends string>({
 /** One chosen filter value, as a chip whose × clears only it. */
 export function FilterChip({ label, onClear }: { label: string; onClear: () => void }) {
   return (
-    <span className="bg-muted text-foreground inline-flex h-9 items-center gap-1 rounded-full pr-1 pl-3 text-sm">
-      {label}
+    <span className="bg-muted text-foreground inline-flex h-9 max-w-full items-center gap-1 rounded-full pr-1 pl-3 text-sm">
+      <span className="truncate" title={label}>{label}</span>
       <button
         type="button"
         onClick={onClear}
         aria-label={fmt(getText(sharedText).clearNamed, { label })}
-        className="text-muted-foreground hover:text-foreground hover:bg-background/60 rounded-full p-0.5"
+        className="text-muted-foreground hover:text-foreground hover:bg-background/60 shrink-0 rounded-full p-0.5"
       >
         <XIcon className="size-3" />
       </button>
