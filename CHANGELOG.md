@@ -12,6 +12,7 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- In Mirli Web, the button says **Load model** and its download size until the model is in the browser, then **Generate** or **Create**.
 - The download page says how to get past the Windows warning about the unsigned installer, and no longer says the installer files are named Soundbox.
 - The download button and the Windows or macOS install steps are on the first screen of the download page, which now lists Linux too.
 - **The desktop app asks before it updates.** A small notice says when a new version is out, and **Update** opens its release notes with a **Download and restart** button. Earlier versions installed it at launch without asking. To keep that, turn on **Settings > Updates & telemetry > Install updates automatically**.
@@ -77,6 +78,7 @@ to follow [Semantic Versioning](https://semver.org/).
 - `/v1/audio/speech` with no voice named no longer picks a model that only clones when another speech model is ready.
 - Cancelling a job while its model loads shows it as cancelled, not failed.
 - VoxCPM2 no longer reserves about 10 GB of memory it never uses. On Windows that could run the PC out of memory and fail the read.
+- Keyboard and screen readers: **Skip to content** is the first Tab stop, each page has its own title, and renders are announced when they start, finish or fail. Script lines and audiobook paragraphs are announced as one run, with a count at the end. Progress bars report their percentage.
 - 32-bit float WAV files above 48 kHz or with more than two channels, as ffmpeg writes them, no longer load as noise.
 - Opening web.mirli.app takes you to the same browser library as the website’s Create link. Breadcrumbs now sit inside the page panel below the navigation.
 - With reduced motion turned on, jumping to a section or following along in a book no longer scrolls smoothly.

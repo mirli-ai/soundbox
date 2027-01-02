@@ -15,7 +15,7 @@
  * side (story.tsx) gets exactly that.
  */
 
-import { BrowserModelPicker } from "@/components/model-shared";
+import { BrowserLoadButton, BrowserModelPicker, needsBrowserLoad } from "@/components/model-shared";
 import { useEffect, useState } from "react";
 import {
   DicesIcon,
@@ -822,18 +822,22 @@ export function MusicRequestForm({
             the first. Stop is its own control beside it rather than a state
             the primary button transposes into — one button that becomes its
             own opposite is how you cancel a render you meant to add to. */}
-        <Button className="flex-1" disabled={!canSubmit} onClick={submit}>
-          {running ? (
-            <>
-              <PlusIcon />
-              {t.queueAnother}
-            </>
-          ) : edit && submitLabel === undefined ? (
-            t.edit[edit]
-          ) : (
-            submitLabel ?? t.create
-          )}
-        </Button>
+        {needsBrowserLoad(model) && !running ? (
+          <BrowserLoadButton model={model} className="min-w-0 flex-1 px-3" />
+        ) : (
+          <Button className="flex-1" disabled={!canSubmit} onClick={submit}>
+            {running ? (
+              <>
+                <PlusIcon />
+                {t.queueAnother}
+              </>
+            ) : edit && submitLabel === undefined ? (
+              t.edit[edit]
+            ) : (
+              submitLabel ?? t.create
+            )}
+          </Button>
+        )}
         {running && (
           <Button
             variant="outline"
