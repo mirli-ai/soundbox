@@ -457,6 +457,10 @@ describe("agent tools", () => {
     await call("mirli.remove_marker", { story_id: id, marker_id: story.markers[0].id });
     expect(storyVideos(svc).picture(id).markers).toEqual([]);
 
+    if (attached.video.audio === "pending") {
+      await expect(call("mirli.export_video", { story_id: id })).rejects.toThrow("sound isn't on the timeline");
+      await addSound(id, attached.video.id);
+    }
     const made = data(await call("mirli.export_video", { story_id: id }));
     expect(made.path).toContain(join("exports", "videos", "Agent cut"));
     expect((await readBack(made.path)).packets).toHaveLength(50);
