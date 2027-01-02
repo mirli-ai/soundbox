@@ -10,6 +10,8 @@
  */
 
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useText } from "@/i18n/app";
+import { consoleText } from "@/i18n/en/app/console";
 import { cn } from "@/lib/utils";
 import { decimals, quantize } from "./math";
 
@@ -51,6 +53,7 @@ export function Knob({
   travelPx = 180,
   className,
 }: KnobProps) {
+  const t = useText(consoleText).controls;
   const [dragging, setDragging] = useState(false);
   const drag = useRef<{ y: number; start: number; fine: boolean } | null>(null);
   const range = Math.max(1e-9, max - min);
@@ -206,7 +209,7 @@ export function Knob({
           onPointerCancel={end}
           onDoubleClick={() => !disabled && defaultValue !== undefined && emit(defaultValue)}
           onKeyDown={onKeyDown}
-          title={defaultValue !== undefined ? "Drag up/down · Shift for fine · double-click to reset" : "Drag up/down · Shift for fine"}
+          title={defaultValue !== undefined ? t.turnReset : t.turn}
         >
           <div className="face" style={{ transform: `rotate(${angle}deg)` }}>
             <div className="pointer" />

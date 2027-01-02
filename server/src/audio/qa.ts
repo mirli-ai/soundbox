@@ -38,7 +38,7 @@
  */
 
 import type { Audio } from "./dsp.js";
-import { integratedLoudness, truePeak } from "./dsp.js";
+import { integratedLoudness, peakNormalize, truePeak } from "./dsp.js";
 
 export type QaVerdict = "pass" | "warn" | "fail";
 
@@ -249,6 +249,26 @@ export function withFindings(qa: AudioQa, failures: string[], warnings: string[]
   const reasons = [...failures, ...qa.reasons.filter((r) => !failures.includes(r)), ...warnings];
   const verdict: QaVerdict = failures.length || qa.verdict === "fail" ? "fail" : "warn";
   return { ...qa, verdict, reasons };
+}
+
+/**
+ * The quality check on a repaired sound. What the first check found by
+ * listening to the words, or in one line of a dialogue, still holds: a repair
+ * does not touch it and the signal check cannot see it, so it is carried over.
+ *
+ * The check looks for clipping in the model's own output, which is hotter than
+ * the levelled file. At full scale the file stands in for it, so a peak that
+ * could not be rebuilt is still reported.
+ */
+export function recheck(audio: Audio, sampleRate: number, before: AudioQa | null | undefined): AudioQa {
+  const kept = (before?.reasons ?? []).filter((r) => /garbled|unclear speech|^line \d+: (silent|empty render)/.test(r));
+  const soft = (r: string): boolean => r.includes("unclear speech");
+  const report = withFindings(
+    analyseRender(peakNormalize(audio, 0), audio, sampleRate),
+    kept.filter((r) => !soft(r)),
+    kept.filter(soft),
+  );
+  return before?.speech ? { ...report, speech: before.speech } : report;
 }
 
 /* ------------------------------------------------------- speech: WER */

@@ -13,6 +13,7 @@ to follow [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - Searching the website's sound effects matches each word, so "door slam" finds door slams, and it covers the titles and prompts of the whole sound library.
+- Search results for the translated home pages show a short title in full, and the download page's title says it's free, in every language.
 - In Mirli Web, the button says **Load model** and its download size until the model is in the browser, then **Generate** or **Create**.
 - The download page says how to get past the Windows warning about the unsigned installer, and no longer says the installer files are named Soundbox.
 - The download button and the Windows or macOS install steps are on the first screen of the download page, which now lists Linux too.
@@ -31,6 +32,7 @@ to follow [Semantic Versioning](https://semver.org/).
 - **Home Assistant.** Use your voices and local speech recognition in Home Assistant, over the Wyoming protocol. Off by default: turn on **Wyoming server** under **Settings** > **Home Assistant**. It answers this computer only until you allow other devices, and the protocol has no password. See [Use Mirli with Home Assistant](docs/HOME-ASSISTANT.md).
 - **Speak text while it is being written.** `GET /api/speak/socket` is a WebSocket that takes text a few words at a time, reads each sentence as soon as it is complete, and stops when you cancel. See [Stream text into speech](docs/API-SPEECH.md#stream-text-into-speech).
 - Apps that use ElevenLabs' `stream-input` WebSocket, including the Python SDK's `convert_realtime`, can use Mirli. See [ElevenLabs-compatible endpoints](docs/API-ELEVENLABS.md#stream-text-into-speech).
+- Mark every cut in a studio video: **Find cuts** in the **Video** panel shows the first frame of each shot, with a sensitivity slider, and adds a marker to the ones you keep. **Find a tempo** on the **Markers** row lists the tempos whose beats come closest to your markers, in frames. Agents can pass `at_cuts` to `mirli.add_markers`.
 - **The app in Simplified Chinese.** It follows your system's language, or pick one under **Settings → Interface → Language**. Navigation, first-run setup, Settings, Models, the Library and a sound's own page are translated; the remaining pages still show in English.
 - **Pauses, laughs and sighs in a line.** Write `[pause 1s]` or `[laugh]` in Speech, a script, an audiobook or the API, or pick one from the **[ ]** menu. Pauses work with every model and the sounds with Chatterbox Turbo. A tag the model can't perform is left out, never read aloud. See [Add pauses and sounds to a line](docs/PERFORMANCE-TAGS.md).
 - **Describe a voice.** Write what a voice sounds like, hear three takes and save one as a voice you can use anywhere. Works with VoxCPM2, Qwen3 TTS VoiceDesign and the Irodori VoiceDesign models. Also `POST /api/voices/design` and `mirli.design_voice`.
@@ -44,7 +46,7 @@ to follow [Semantic Versioning](https://semver.org/).
 - The website has a page for exporting sounds to Godot, Unity, Unreal, the web and mobile, with packs to download. The speech API page shows how to point an app written for ElevenLabs at Mirli.
 - Studio stories export captions of their spoken lines as SRT or VTT, with speaker names on or off. `mirli.export_story` takes `captions` too.
 - Download models where huggingface.co is blocked: set **Download mirror** in Settings, or `HF_ENDPOINT`. Files from a mirror are checked against checksums that ship with Mirli, and your Hugging Face token is never sent to one.
-- The create panel, the assistant chat, Voice Lab, Agents, audiobooks, Listen and Calls are in Simplified Chinese too.
+- The create panel, the assistant chat, Voice Lab, Agents, audiobooks, Listen, Calls and the Console are in Simplified Chinese too.
 - Mix a split track's stems on its own page: volume, mute and solo for each stem as it plays, **Save this mix**, and **Download stems** as a zip. **Open stems in Studio** carries the balance across. New stems keep the level they had in the track instead of each being evened to the same loudness.
 - Repair a clipped or clicky sound without generating it again. The Library shows **Repair** next to the quality label, and it is available as the `declip`, `declick` and `repair` edits and the `mirli.repair_sound` MCP tool.
 - **Numbers are read the way you would say them.** English prices, dates, times, years, phone numbers, fractions and units are written as words before a speech model reads them: in Speech, the studio, audiobooks, the API and MCP. **Settings > Sound & files > Numbers in speech** has Auto, On and Off. Also `read_numbers` in the API and `apply_text_normalization` on the ElevenLabs-compatible routes.
@@ -68,6 +70,8 @@ to follow [Semantic Versioning](https://semver.org/).
 - Draw a cover on demand in WebGPU browsers with Chitra Tiny. The first use loads about 833 MB.
 - The studio's **Export** asks for WAV, MP3 or OGG, and then shows the file and its folder, with **Show file** and **Download**.
 
+- **Batch.** Repair, trim, level, convert or split up to 500 library sounds, or a folder of files, in one job. Each file shows its own result, and **Stop** keeps what is finished. Also `POST /api/batch` and `mirli.batch_sounds`.
+
 - Browse all 135 sound effect collections in Mirli Web. Use a library prompt with Stable Audio on WebGPU.
 
 - Mirli Web asks you to confirm input rights and review model terms before first use, and checks permission for each track you split.
@@ -87,6 +91,7 @@ to follow [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - Vevo2 is no longer picked to read text with no voice chosen. It needs a voice recording to copy.
+- On the website, going back from a sound's page keeps your search, and searching the sound library for "shot" no longer lists every one-shot group.
 - Cancelling a read before it starts no longer leaves an empty session in the library.
 - Speech to text from ElevenLabs' Python SDK no longer fails with `entity_detection is not supported`.
 - When the prompt assistant can't be reached, takes too long, refuses the request or returns an error, the message says so instead of blaming Hugging Face.

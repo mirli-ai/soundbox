@@ -134,8 +134,10 @@ Returns the file. Byte ranges are supported.
 | Request | Body | Response |
 |---|---|---|
 | `POST /api/stories/<STORY_ID>/markers` | `at_s`, and optionally `name` and `id` (a UUID) | `201 Created` with the marker |
+| `POST /api/stories/<STORY_ID>/markers` | `markers`: 1 to 500 of the same objects | `201 Created` with `markers` |
 | `PATCH /api/stories/<STORY_ID>/markers/<MARKER_ID>` | `at_s`, `name` or both | `200 OK` with the marker |
 | `DELETE /api/stories/<STORY_ID>/markers/<MARKER_ID>` | None | `204 No Content` |
+| `POST /api/stories/<STORY_ID>/markers/delete` | `ids`: 1 to 500 marker ids | `204 No Content` |
 
 `at_s` is from 0 to 86,400. `name` is up to 80 characters; without one the
 marker is numbered. A story can have up to 500 markers.
@@ -148,7 +150,7 @@ curl -X POST "http://127.0.0.1:17494/api/stories/<STORY_ID>/markers" \
 
 | Status | Cause |
 |---|---|
-| `400` | The story already has 500 markers |
+| `400` | The story would have more than 500 markers |
 | `404` | No such story or marker |
 | `422` | A field is missing or out of range |
 

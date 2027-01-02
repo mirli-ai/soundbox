@@ -72,7 +72,7 @@ export const callsText = area("calls", {
     newCharacterTag: "new character",
     loadFailed: "Couldn't load this character: {error}",
     nameMissing: "Give them a name.",
-    promptMissing: "Describe the portrait to draw, or pick No portrait.",
+    promptMissing: "Describe the portrait to draw.",
     confirmDelete: "Delete {name}? Their persona and portrait go too.",
     drawnOnSave: "Drawn when you save",
     portrait: "Portrait",
@@ -115,7 +115,7 @@ export const callsText = area("calls", {
       "A preset voice reads your script, and that clip becomes the voice on calls. It copies the delivery too, so write it the way {name} would talk.",
     introNoName:
       "A preset voice reads your script, and that clip becomes the voice on calls. It copies the delivery too, so write it the way they would talk.",
-    /** "Add a voice" is the page in Voices that saves one. */
+    /** "New voice" is the button in Voices, and "Built-in" the choice after it. */
     empty: "No preset voices yet. Save one in Voices (New voice, then Built-in), then come back.",
     preset: "Preset voice",
     script: "Script",

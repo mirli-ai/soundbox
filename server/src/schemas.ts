@@ -510,7 +510,9 @@ export interface Job {
     | "install_trainer"
     | "sing"
     /** Takes of a voice from a written description. */
-    | "design";
+    | "design"
+    /** One set of changes to many sounds (batch/). */
+    | "batch";
   status: JobStatus;
   phase: JobPhase;
   progress: number;

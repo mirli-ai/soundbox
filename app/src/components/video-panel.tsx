@@ -5,10 +5,11 @@
 import { useEffect, useRef, useState } from "react";
 
 import { EmptyState } from "@/components/empty-state";
+import { FindCuts } from "@/components/video-cues";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { VIDEO_ACCEPT, describeVideo } from "@/hooks/use-story-video";
-import type { StoryVideo } from "@/lib/api";
+import type { StoryMarker, StoryVideo } from "@/lib/api";
 import { FilmIcon, Loader2Icon, Trash2Icon, UploadIcon } from "@/lib/icons";
 import { followStory } from "@/lib/story-clock";
 import { cn } from "@/lib/utils";
@@ -61,16 +62,23 @@ export function ChooseVideo({
 }
 
 export function VideoPanelTools({
+  video,
+  markers,
+  onMarkCuts,
   onFile,
   onRemove,
   disabled,
 }: {
+  video: StoryVideo;
+  markers: StoryMarker[];
+  onMarkCuts: (times: number[]) => void;
   onFile: (file: File) => void;
   onRemove: () => void;
   disabled?: boolean;
 }) {
   return (
     <div className="ml-auto flex items-center">
+      <FindCuts video={video} markers={markers} disabled={disabled} onAdd={onMarkCuts} />
       <ChooseVideo compact onFile={onFile} disabled={disabled} />
       <Button
         variant="ghost"

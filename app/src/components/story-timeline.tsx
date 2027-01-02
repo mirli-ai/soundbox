@@ -529,6 +529,8 @@ export interface StoryTimelineProps {
     move: (id: string, at_s: number) => void;
     rename: (id: string, name: string) => void;
     remove: (id: string) => void;
+    /** Write music at a tempo found for the markers. */
+    setTempo?: (bpm: number) => void;
   };
   /** The marked span on the ruler, whether or not it is looping. */
   onRegionChange?: (region: { start: number; end: number } | null) => void;
@@ -2326,6 +2328,20 @@ export function StoryTimeline({
                   onMove={markerEdits.move}
                   onRename={markerEdits.rename}
                   onRemove={markerEdits.remove}
+                  fps={video?.fps ?? null}
+                  durationS={width / pxPerSecond}
+                  onTempo={
+                    readOnly || !markerEdits.setTempo
+                      ? undefined
+                      : (bpm, start_s) => {
+                          // New music goes to the selected clip or the playhead,
+                          // and its beats only land if it starts where they count from.
+                          stop();
+                          selectOnly(null);
+                          seekTo(start_s);
+                          markerEdits.setTempo?.(bpm);
+                        }
+                  }
                 />
               )}
             </div>

@@ -240,26 +240,6 @@ const CLEAN_MAX_S = 30 * 60;
 /** That long, in stereo at 48 kHz. */
 const CLEAN_MAX_SAMPLES = CLEAN_MAX_S * 48_000 * 2;
 
-/**
- * The quality check on a repaired sound. What the first check found by
- * listening to the words, or in one line of a dialogue, still holds: a repair
- * does not touch it and the signal check cannot see it, so it is carried over.
- *
- * The check looks for clipping in the model's own output, which is hotter than
- * the levelled file. At full scale the file stands in for it, so a peak that
- * could not be rebuilt is still reported.
- */
-function recheck(audio: dsp.Audio, sampleRate: number, before: qa.AudioQa | null | undefined): qa.AudioQa {
-  const kept = (before?.reasons ?? []).filter((r) => /garbled|unclear speech|^line \d+: (silent|empty render)/.test(r));
-  const soft = (r: string): boolean => r.includes("unclear speech");
-  const report = qa.withFindings(
-    qa.analyseRender(dsp.peakNormalize(audio, 0), audio, sampleRate),
-    kept.filter((r) => !soft(r)),
-    kept.filter(soft),
-  );
-  return before?.speech ? { ...report, speech: before.speech } : report;
-}
-
 const EDIT_LABELS: Record<SoundEditRequest["op"], string> = {
   trim: "trimmed",
   normalize: "normalised",
@@ -589,6 +569,7 @@ export class MirliService {
 
   async close(): Promise<void> {
     this.jobs.stop();
+    await this.jobs.cancelAll("batch", 5000);
     this.designTakes.clear();
     this.updates.stop();
     this.telemetry.close();
@@ -2539,7 +2520,7 @@ export class MirliService {
             );
           }
           a = done.audio;
-          report = recheck(a, sampleRate, source.qa);
+          report = qa.recheck(a, sampleRate, source.qa);
           break;
         }
         default:
@@ -2568,41 +2549,72 @@ export class MirliService {
     sampleRate: number,
     fields: Pick<Sound, "name"> & Partial<Pick<Sound, "project_id" | "voice_id" | "qa">>,
   ): Sound {
-    const a = dsp.clip(audio);
-    const newId = randomUUID();
-    const path = join(this.config.paths.sounds, `${newId}.wav`);
-    const size = dsp.writeWav(path, a, sampleRate);
-    const peaks = dsp.computePeaks(a);
-    const duration = dsp.frameCount(a) / sampleRate;
+    const id = randomUUID();
+    const path = join(this.config.paths.sounds, `${id}.wav`);
+    return this.addDerived(source, id, { ...dsp.writeProcessed(dsp.clip(audio), sampleRate, path), sampleRate }, fields);
+  }
 
-    const sound: Sound = {
-      id: newId,
+  /** The same for audio already written as `<id>.wav` in the sounds folder. */
+  addDerived(
+    source: Sound,
+    id: string,
+    written: dsp.ProcessResult & { sampleRate: number },
+    fields: Pick<Sound, "name"> & Partial<Pick<Sound, "project_id" | "voice_id" | "qa">>,
+  ): Sound {
+    return this.addWritten(id, written, {
       created_at: now(),
       model: source.model,
       prompt: source.prompt,
       negative_prompt: source.negative_prompt,
-      duration_s: round3(duration),
       seed: source.seed,
       steps: source.steps,
       cfg: source.cfg,
-      sample_rate: sampleRate,
-      channels: a.length,
-      file: `/files/${newId}.wav`,
-      peaks,
       favorite: false,
       tags: source.tags,
-      size_bytes: size,
       session_id: source.session_id,
       source: source.source,
       client: source.client,
       parent_id: source.id,
       ...fields,
+    });
+  }
+
+  /** `importSound` for audio already written as `<id>.wav` in the sounds folder. */
+  addImported(id: string, written: dsp.ProcessResult & { sampleRate: number }, name: string): Sound {
+    return this.addWritten(id, written, {
+      created_at: now(),
+      model: "import",
+      prompt: "",
+      name,
+      seed: null,
+      steps: null,
+      cfg: null,
+      favorite: false,
+      tags: [],
+      source: "app",
+    });
+  }
+
+  private addWritten(
+    id: string,
+    written: dsp.ProcessResult & { sampleRate: number },
+    fields: Omit<Sound, "id" | "file" | "duration_s" | "sample_rate" | "channels" | "peaks" | "size_bytes">,
+  ): Sound {
+    const sound: Sound = {
+      ...fields,
+      id,
+      file: `/files/${id}.wav`,
+      duration_s: round3(written.durationS),
+      sample_rate: written.sampleRate,
+      channels: written.channels,
+      peaks: written.peaks,
+      size_bytes: written.sizeBytes,
     };
     try {
-      this.db.insertSound(sound, `${newId}.wav`);
+      this.db.insertSound(sound, `${id}.wav`);
     } catch (exc) {
       // The source was deleted for good meanwhile. Nothing may point at the file.
-      rmSync(path, { force: true });
+      rmSync(join(this.config.paths.sounds, `${id}.wav`), { force: true });
       throw exc;
     }
     return sound;
@@ -2738,21 +2750,21 @@ export class MirliService {
     return this.jobs.submit("separate", { ...request }, runner);
   }
 
-  private async runSeparate(
+  /** Split a WAV file into the stems asked for, without saving them. `rest` is
+   *  what was left out of `write`, or summed into its last. */
+  async separateFile(
     handle: JobHandle,
-    req: SeparateRequest,
-    source: Sound,
-  ): Promise<Record<string, unknown>> {
-    const model = this.models.get(req.model);
+    modelId: string,
+    sourcePath: string,
+    wanted: StemSelection | null,
+  ) {
+    const model = this.models.get(modelId);
 
     if (!model.loaded) {
       handle.phase("loading", `Loading ${model.describe().name}`);
-      await this.models.load(req.model, (f, m) => handle.progress(f * 0.3, m, "loading"));
+      await this.models.load(modelId, (f, m) => handle.progress(f * 0.3, m, "loading"));
     }
     this.models.touch();
-
-    const sourcePath = this.absolutePath(source.id);
-    if (sourcePath === null) throw new ModelError(`Source sound '${source.id}' has no file on disk.`);
 
     // htdemucs (and presumably its sibling loaders) reject anything that
     // isn't exactly their trained rate — confirmed live: a 48kHz ACE-Step
@@ -2789,7 +2801,6 @@ export class MirliService {
     // What comes back is always the full set — the separator has no idea only
     // the vocal was wanted — so choosing happens here, before anything is
     // written. A discarded stem never becomes a library sound at all.
-    const wanted = req.stems ?? null;
     const { kept, rest, missing } = selectStems(stems, wanted);
     if (kept.length === 0) {
       throw new ModelError(
@@ -2814,53 +2825,75 @@ export class MirliService {
         },
       });
     }
+    return { write, rest };
+  }
+
+  /** Split `source` and file its stems under it. Used by `submitSeparate`, a
+   *  batch and the studio. */
+  async runSeparate(
+    handle: JobHandle,
+    req: SeparateRequest,
+    source: Sound,
+  ): Promise<Record<string, unknown>> {
+    const sourcePath = this.absolutePath(source.id);
+    if (sourcePath === null) throw new ModelError(`Source sound '${source.id}' has no file on disk.`);
+    const wanted = req.stems ?? null;
+    const { write, rest } = await this.separateFile(handle, req.model, sourcePath, wanted);
 
     handle.progress(0.95, "Writing stems", "encoding");
 
     // One id for the whole split, marked when stems were thrown away.
     const splitId = randomUUID() + (rest.length && wanted?.rest !== "merge" ? PARTIAL_SPLIT : "");
     const soundIds: string[] = [];
-    for (const { stemName, audio } of write) {
-      const soundId = randomUUID();
-      const path = join(this.config.paths.sounds, `${soundId}.wav`);
-      const { sizeBytes, durationS, peaks, channels } = dsp.processAndWrite(
-        audio.audio,
-        audio.sampleRate,
-        path,
-        // Stems are already normalized/trimmed as part of the source — don't
-        // re-trim silence out of a stem that's legitimately silent for long
-        // stretches (e.g. "vocals" on an instrumental section), and don't
-        // level each one on its own: that lifts a quiet part to the loudness
-        // of a loud one, and the stems no longer add up to the track.
-        { trim: false, normalizeLufs: null },
-      );
+    let path = "";
+    try {
+      for (const { stemName, audio } of write) {
+        const soundId = randomUUID();
+        path = join(this.config.paths.sounds, `${soundId}.wav`);
+        const { sizeBytes, durationS, peaks, channels } = dsp.processAndWrite(
+          audio.audio,
+          audio.sampleRate,
+          path,
+          // Stems are already normalized/trimmed as part of the source — don't
+          // re-trim silence out of a stem that's legitimately silent for long
+          // stretches (e.g. "vocals" on an instrumental section), and don't
+          // level each one on its own: that lifts a quiet part to the loudness
+          // of a loud one, and the stems no longer add up to the track.
+          { trim: false, normalizeLufs: null },
+        );
 
-      const sound: Sound = {
-        id: soundId,
-        created_at: now(),
-        model: req.model,
-        prompt: source.prompt,
-        negative_prompt: source.negative_prompt,
-        duration_s: round3(durationS),
-        seed: source.seed,
-        steps: null,
-        cfg: null,
-        sample_rate: audio.sampleRate,
-        channels,
-        file: `/files/${soundId}.wav`,
-        peaks,
-        favorite: false,
-        tags: source.tags,
-        name: `${source.name} (${stemName})`,
-        size_bytes: sizeBytes,
-        session_id: source.session_id,
-        source: source.source,
-        client: source.client,
-        parent_id: source.id,
-        split_id: splitId,
-      };
-      this.db.insertSound(sound, `${soundId}.wav`);
-      soundIds.push(soundId);
+        const sound: Sound = {
+          id: soundId,
+          created_at: now(),
+          model: req.model,
+          prompt: source.prompt,
+          negative_prompt: source.negative_prompt,
+          duration_s: round3(durationS),
+          seed: source.seed,
+          steps: null,
+          cfg: null,
+          sample_rate: audio.sampleRate,
+          channels,
+          file: `/files/${soundId}.wav`,
+          peaks,
+          favorite: false,
+          tags: source.tags,
+          name: `${source.name} (${stemName})`,
+          size_bytes: sizeBytes,
+          session_id: source.session_id,
+          source: source.source,
+          client: source.client,
+          parent_id: source.id,
+          split_id: splitId,
+        };
+        this.db.insertSound(sound, `${soundId}.wav`);
+        soundIds.push(soundId);
+      }
+    } catch (exc) {
+      // All of the stems, or none: some of them look like a whole split.
+      rmSync(path, { force: true });
+      for (const id of soundIds) await this.deleteSound(id);
+      throw exc;
     }
 
     this.models.touch();
@@ -3048,6 +3081,14 @@ export class MirliService {
       }
     };
     return this.jobs.submit("transcribe", { model: modelId, language }, runner);
+  }
+
+  /** The id of the separator asked for, or of one that is installed. */
+  async separatorFor(modelId?: string | null): Promise<string> {
+    if (!modelId) return this.pickSeparator();
+    const info = this.models.get(modelId).describe(); // throws ModelError on unknown id
+    if (info.task !== "sep") throw new ModelError(`${info.name} does not support stem separation.`);
+    return modelId;
   }
 
   /** A ready stem-separation model, preferring one already loaded. Named
