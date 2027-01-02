@@ -79,7 +79,7 @@ import {
   useImageStatus,
   useSoundArtwork,
 } from "@/lib/queries";
-import { api } from "@/lib/api";
+import { api, canCleanSound } from "@/lib/api";
 import { usePlayerStore } from "@/lib/player-store";
 import { useDock } from "@/lib/dock";
 import { instrumentIcon } from "@/lib/instrument-icons";
@@ -527,11 +527,13 @@ export function SoundCard({
                   {card.coverTrack}
                 </DropdownMenuItem>
               )}
-              {!can.browser_only && <><DropdownMenuItem onClick={() => setCleanDialog(true)}>
-                <WandSparklesIcon />
-                {t.clean}
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => navigate(`/voice/new/clone?from=${sound.id}`)}>
+              {!can.browser_only && canCleanSound(models?.find((m) => m.id === sound.model)) && (
+                <DropdownMenuItem onClick={() => setCleanDialog(true)}>
+                  <WandSparklesIcon />
+                  {t.clean}
+                </DropdownMenuItem>
+              )}
+              {!can.browser_only && <><DropdownMenuItem onClick={() => navigate(`/voice/new/clone?from=${sound.id}`)}>
                 <MicIcon />
                 {t.makeVoice}
               </DropdownMenuItem></>}

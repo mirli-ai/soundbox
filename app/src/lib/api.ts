@@ -893,6 +893,10 @@ export interface CleanSettings {
   echo: boolean;
 }
 
+/** Generated music and effects are not recordings of speech. */
+export const canCleanSound = (model: Pick<Model, "category"> | undefined): boolean =>
+  model?.category !== "music" && model?.category !== "sfx";
+
 /** Whether removing noise will download its model first. */
 export interface CleanInfo {
   noise: { installed: boolean; size_bytes: number };

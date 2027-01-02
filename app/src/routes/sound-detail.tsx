@@ -104,6 +104,7 @@ import { recipeText } from "@/lib/recipe";
 import { currentStems, separatorIds, toStemLevels, type StemLevels } from "@/lib/stems";
 import { SiteCollectionHeader } from "@/components/site/site-tracks";
 import { cn } from "@/lib/utils";
+import { canCleanSound } from "@/lib/api";
 import type { Model, Sound, StemSelection } from "@/lib/api";
 import { characterLabel, loudnessLabel } from "@/lib/mastering";
 import { scrollBehavior } from "@/lib/scroll-behavior";
@@ -687,11 +688,13 @@ function SoundDetail() {
               <RotateCcwIcon />
               {actions.reusePrompt}
             </DropdownMenuItem>}
-            {!can.browser_only && <><DropdownMenuItem onClick={() => setCleanOpen(true)}>
-              <WandSparklesIcon />
-              {actions.clean}
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => navigate(`/voice/new/clone?from=${sound.id}`)}>
+            {!can.browser_only && canCleanSound(model) && (
+              <DropdownMenuItem onClick={() => setCleanOpen(true)}>
+                <WandSparklesIcon />
+                {actions.clean}
+              </DropdownMenuItem>
+            )}
+            {!can.browser_only && <><DropdownMenuItem onClick={() => navigate(`/voice/new/clone?from=${sound.id}`)}>
               <MicIcon />
               {actions.makeVoice}
             </DropdownMenuItem>
