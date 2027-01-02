@@ -54,7 +54,7 @@ to follow [Semantic Versioning](https://semver.org/).
 - The website has pages for describing a voice and for seamless loops, each with real takes to play, in all 13 languages.
 - The website has pages for mastering a song and mixing its stems. Switch masters while the song plays, or turn the vocals down.
 - The website has a page for exporting sounds to Godot, Unity, Unreal, the web and mobile, with packs to download. The speech API page shows how to point an app written for ElevenLabs at Mirli.
-- Fit music to a scene: mark a region in the studio and turn on **Fit to marked region** in the **Prompt** panel. The music starts at the region's start and its ending lands on the region's end. Close to a model's longest length it can end a few seconds early. Also `ending` in the API and `mirli.generate`.
+- Fit music to a scene: mark a region in the studio and turn on **Fit to marked region** in the **Prompt** panel. The music starts at the region's start and its ending lands on the region's end. Close to a model's longest length it can end a few seconds early. Also `fit: "end"` in the API and `mirli.generate`.
 - Studio stories export captions of their spoken lines as SRT or VTT, with speaker names on or off. `mirli.export_story` takes `captions` too.
 - Download models where huggingface.co is blocked: set **Download mirror** in Settings, or `HF_ENDPOINT`. Files from a mirror are checked against checksums that ship with Mirli, and your Hugging Face token is never sent to one.
 - The create panel, the assistant chat, Voice Lab, Agents, audiobooks, Listen, Calls, the Console and the Studio's script, MIDI, effects, history and video panels are in Simplified Chinese too. **Settings > Interface** says when a language is only partly translated.
@@ -102,6 +102,7 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- On touch screens, **Find a tempo** in the studio opens when tapped. It added a marker instead.
 - On a phone, the Library no longer slides off the screen while a sound is being made, so **Cancel** stays in reach. Its filters are behind one **Filters** button.
 - Vevo2 is no longer picked to read text with no voice chosen. It needs a voice recording to copy.
 - On the website, going back from a sound's page keeps your search, and searching the sound library for "shot" no longer lists every one-shot group.

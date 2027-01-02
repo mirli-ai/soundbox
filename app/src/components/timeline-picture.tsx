@@ -229,7 +229,7 @@ export function MarkerRow({
           variant="ghost"
           size="icon-sm"
           // Its touch area stops short of Find a tempo's.
-          className="size-4 pointer-coarse:after:-left-0.5"
+          className="size-4 pointer-coarse:after:-left-0.5!"
           aria-label="Add a marker at the playhead"
           disabled={readOnly}
           onClick={() => onAdd(null)}
