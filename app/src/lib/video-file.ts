@@ -90,15 +90,25 @@ export function toStereo(channels: Float32Array[]): Float32Array[] {
   });
 }
 
+async function resample(audio: AudioBuffer, rate: number): Promise<AudioBuffer> {
+  const ctx = new OfflineAudioContext(audio.numberOfChannels, Math.ceil(audio.duration * rate), rate);
+  const source = ctx.createBufferSource();
+  source.buffer = audio;
+  source.connect(ctx.destination);
+  source.start();
+  return await ctx.startRendering();
+}
+
 /**
  * A video's own sound as a WAV that starts at the picture's 0:00. Null when it
- * has none, or none this browser can decode.
+ * has none. Throws when this browser can't decode it: another may.
  */
 export async function videoSound(url: string, durationS: number): Promise<Blob | null> {
   const input = open(new UrlSource(url));
   try {
     const track = await input.getPrimaryAudioTrack();
-    if (!track || !(await track.canDecode())) return null;
+    if (!track) return null;
+    if (!(await track.canDecode())) throw new Error("This browser can't read the video's sound.");
     let out: AudioBuffer | null = null;
     let peak = 0;
     for await (const { buffer, timestamp } of new AudioBufferSink(track).buffers()) {
@@ -130,7 +140,7 @@ export async function videoSound(url: string, durationS: number): Promise<Blob |
         for (let i = 0; i < ch.length; i++) ch[i]! /= peak;
       }
     }
-    return encodeWav(out);
+    return encodeWav(out.sampleRate > 48_000 ? await resample(out, 48_000) : out);
   } finally {
     input.dispose();
   }
@@ -203,6 +213,7 @@ export async function exportRegion(
   soundUrl: string | null,
   region: { from_s: number; to_s: number },
   onProgress: (progress: number) => void,
+  signal: AbortSignal,
 ): Promise<Blob> {
   registerAacEncoder();
   const input = open(new UrlSource(videoUrl));
@@ -241,8 +252,11 @@ export async function exportRegion(
     picture.onProgress = onProgress;
     const source = sound ? new AudioBufferSource({ codec: "aac", bitrate: 256_000 }) : null;
     if (source) output.addAudioTrack(source);
+    signal.throwIfAborted();
+    signal.addEventListener("abort", () => void picture.cancel(), { once: true });
     await output.start();
     await Promise.all([picture.execute(), source?.add(sound!).then(() => source.close())]);
+    signal.throwIfAborted();
     await output.finalize();
     return new Blob([output.target.buffer!], { type: "video/mp4" });
   } finally {

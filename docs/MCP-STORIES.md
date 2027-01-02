@@ -18,6 +18,11 @@ time and, once read, a sound. For the order an agent calls them in, see
 | [`mirli.delete_line`](#soundboxdelete_line) | Delete a line |
 | [`mirli.split_line`](#soundboxsplit_line) | Split a voiced line in two |
 | [`mirli.export_story`](#soundboxexport_story) | Mix a story to one sound |
+| [`mirli.attach_video`](#soundboxattach_video) | Put a video behind a story |
+| [`mirli.get_video_frames`](#soundboxget_video_frames) | Look at the video |
+| [`mirli.add_markers`](#soundboxadd_markers) | Mark moments on the timeline |
+| [`mirli.remove_marker`](#soundboxremove_marker) | Remove a marker |
+| [`mirli.export_video`](#soundboxexport_video) | Write the video with the story as its sound |
 
 ## Shared behaviour
 
@@ -279,3 +284,69 @@ disk. Devices on the lanes are applied, except bypassed ones.
 the sound is the master and its `parent_id` is the plain mix.
 
 **Errors:** the export failed or produced no audio; `captions` was asked for and no spoken line is heard.
+
+## Video
+
+Story time is video time: a clip at `start_s` 4.2 is heard 4.2 seconds into the picture. For the order to call these in,
+see [Score a video](./AGENTS-STORY-CALLS.md#score-a-video).
+
+### `mirli.attach_video`
+
+Copies a video from the server's computer behind a story, and replaces the one that was there. Its own sound goes on a
+free lane at 0:00, named *Original sound*.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `story_id` | string | Yes | The story |
+| `path` | string | Yes | Full path to an MP4, MOV, WebM or MKV file, up to 15 minutes and 2 GB |
+
+**Result:** `video` (name, length, size, frame rate, and `audio`), `markers` and `open_in_studio`. `audio` is `pending`
+on a computer without ffmpeg: the sound is added the next time the story is open in the studio.
+
+**Errors:** the path is not a full path, or not a video; the video is too long or too large.
+
+### `mirli.get_video_frames`
+
+Returns stills as images, each after a line with its time.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `story_id` | string | Yes | The story |
+| `times` | number[] | No | Up to 12 times in seconds. Default: eight spread over the video |
+| `width` | integer | No | 160 to 1280 pixels. Default 640 |
+
+**Errors:** the story has no video; there is no ffmpeg on the computer and the story is not open in the studio.
+
+### `mirli.add_markers`
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `story_id` | string | Yes | The story |
+| `markers` | object[] | Yes | 1 to 200, each `at_s` in seconds and an optional `name` of up to 80 characters |
+
+**Result:** `added`, each marker with its `id`. `mirli.get_story` lists them too.
+
+**Errors:** the story would have more than 500 markers.
+
+### `mirli.remove_marker`
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `story_id` | string | Yes | The story |
+| `marker_id` | string | Yes | The marker |
+
+**Result:** `removed`, the marker's id.
+
+### `mirli.export_video`
+
+Writes the video with the story's mix as its sound, and blocks until it is on disk. The picture is copied untouched and
+keeps its length.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `story_id` | string | Yes | The story |
+| `mastering` | object | No | `character` and `loudness`, as in [`mirli.master`](./MCP-SOUNDS.md#soundboxmaster) |
+
+**Result:** the file's `path`, `duration_s`, `size_bytes` and `open_in_studio`.
+
+**Errors:** the story has no video; the export failed.

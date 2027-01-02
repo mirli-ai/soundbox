@@ -2,6 +2,9 @@
 
 ![The studio header with the Export button highlighted, beside the layout button and the Panels menu](../site/public/docs/studio/export.webp)
 
+If the story has a video, the same dialog can also save
+[the video with its new sound](./STUDIO-VIDEO.md#export-the-video). Select **Audio** there to follow these steps.
+
 ## Before you begin
 
 - Read or place at least one clip with audio. **Export** stays unavailable until the story has one.

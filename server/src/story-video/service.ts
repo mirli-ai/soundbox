@@ -236,7 +236,12 @@ export class StoryVideoService {
   }
 
   restore(storyId: string, videoId: string): StoryPicture | null {
-    if (!this.store.restore(storyId, videoId)) return null;
+    const before = this.store.get(storyId, videoId);
+    if (before === null || !this.store.restore(storyId, videoId)) return null;
+    if (this.store.owesClip(before)) {
+      if (this.store.soundExists(before.audio_sound_id!)) this.placeAudio(storyId, before.audio_sound_id!);
+      else this.store.forgetAudio(videoId);
+    }
     this.svc.stories.changed(storyId);
     return this.picture(storyId);
   }
@@ -260,16 +265,21 @@ export class StoryVideoService {
     // Everything from the check above to here is synchronous, so two tabs
     // can't both get this far.
     this.store.claimAudio(videoId, sound.id);
-    if (row.removed_at === null) {
-      const lane = this.freeLane(storyId);
-      this.svc.createSegment(storyId, { sound_id: sound.id, track_index: lane, start_s: 0, text: "", kind: "line", speaker: "Original sound" });
-      this.svc.updateTrack(storyId, lane, { name: "Original sound" });
-    }
+    if (row.removed_at === null) this.placeAudio(storyId, sound.id);
+    else this.store.oweClip(row);
     this.svc.stories.changed(storyId);
     return this.picture(storyId);
   }
 
-  /** The video has a sound track that holds nothing playable. */
+  private placeAudio(storyId: string, soundId: string): void {
+    const lane = this.freeLane(storyId);
+    this.svc.createSegment(storyId, {
+      sound_id: soundId, track_index: lane, start_s: 0, text: "", kind: "line", speaker: "Original sound",
+    });
+    this.svc.updateTrack(storyId, lane, { name: "Original sound" });
+  }
+
+  /** The video's sound track turned out to be empty. */
   skipAudio(storyId: string, videoId: string): StoryPicture | null {
     if (this.store.get(storyId, videoId) === null) return null;
     this.store.clearAudio(videoId);
@@ -452,6 +462,7 @@ export class StoryVideoService {
     }
     exportExt(row.codec); // refuses a picture that can't be exported before any work
     const title = fileStem(this.svc.getStory(storyId)!.title);
+    void this.sweepExports();
     return this.svc.jobs.submit("export", { story_id: storyId, video: true }, async (handle) => {
       try {
         const made = await this.runExport(storyId, row, title, { mastering, region, keep }, handle);
@@ -548,7 +559,12 @@ export class StoryVideoService {
     this.store.purge(new Date(before).toISOString());
     const used = this.store.allFilenames();
     await sweepDir(this.dir, before, (name) => !used.has(name));
-    await sweepDir(this.exportsDir, before, () => true);
+    await this.sweepExports(now);
+  }
+
+  /** Also before every export: a server can run for weeks. */
+  private async sweepExports(now = Date.now()): Promise<void> {
+    await sweepDir(this.exportsDir, now - DAY_MS, () => true);
   }
 }
 

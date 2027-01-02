@@ -58,6 +58,8 @@ const GROUPS: { title: string; where?: string; items: Shortcut[] }[] = [
       { keys: ["mod", "O"], does: "Piano roll" },
       { keys: ["mod", "G"], does: "Logs panel" },
       { keys: ["mod", "L"], does: "Timeline" },
+      { keys: ["mod", "U"], does: "Video panel" },
+      { keys: ["Shift", "M"], does: "Add a marker at the playhead" },
       { keys: ["Alt", "drag"], does: "Move a clip without snapping" },
     ],
   },

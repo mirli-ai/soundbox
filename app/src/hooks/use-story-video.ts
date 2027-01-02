@@ -99,10 +99,11 @@ export function useStoryVideo(storyId: string, history: EditHistory): StoryVideo
       if (!(await canShow(file))) {
         throw new Error("This browser can't play that video. Try an H.264 MP4.");
       }
-      const next = (await write.mutateAsync(() =>
-        api.attachVideo(storyId, file, setUploading),
-      )) as StoryPicture;
+      // Not a `write`: the studio holds its refetches while one of those runs,
+      // and an upload can take minutes.
+      const next = await api.attachVideo(storyId, file, setUploading);
       qc.setQueryData(key, next);
+      void qc.invalidateQueries({ queryKey: qk.story(storyId) });
       const after = next.video?.id;
       if (after) {
         history.push({
@@ -193,9 +194,15 @@ export function useStoryVideo(storyId: string, history: EditHistory): StoryVideo
 
   // The server has no decoder for it, so whichever studio sees a video whose
   // sound is still inside takes it out, whether it was dropped here or added
-  // by an agent. Once per video: a failure waits for the next visit.
+  // by an agent. Once per video: a failure waits for the next visit, which may
+  // be in a browser that can read it.
   const tried = useRef(new Set<string>());
   const pending = video?.audio === "pending" ? video : null;
+  // Undo can bring a video back whose sound has been deleted since.
+  const got = video?.audio === "ready" ? video.id : null;
+  useEffect(() => {
+    if (got) tried.current.delete(got);
+  }, [got]);
   useEffect(() => {
     if (!pending || tried.current.has(pending.id)) return;
     tried.current.add(pending.id);
@@ -204,7 +211,6 @@ export function useStoryVideo(storyId: string, history: EditHistory): StoryVideo
       try {
         const { videoSound } = await import("@/lib/video-file");
         const wav = await videoSound(pending.url, pending.duration_s);
-        if (!wav) toast.error("This browser can't read the video's sound.");
         await api.addVideoSound(storyId, pending.id, wav);
       } catch (error) {
         // Another tab got there first, or the video was taken off meanwhile.

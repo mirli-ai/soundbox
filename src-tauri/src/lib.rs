@@ -326,6 +326,9 @@ pub fn run() {
             .inner_size(1200.0, 820.0)
             .min_inner_size(720.0, 560.0)
             .resizable(true)
+            // Tauri otherwise takes file drops itself on Windows, and the page
+            // never sees a file dragged onto a lane.
+            .disable_drag_drop_handler()
             .on_new_window(popout_handler(app.handle().clone()));
 
             // The app draws its own title bar (app/src/components/window-title-bar.tsx),

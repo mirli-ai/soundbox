@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS story_videos (
     audio_sound_id  TEXT,
     created_at      TEXT NOT NULL,
     removed_at      TEXT,
-    -- The original-sound clips taken off with it, as story_segments rows.
+    -- The original-sound clips and lanes taken off with it (TakenOff).
     removed_clips   TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_story_videos_story ON story_videos(story_id);
@@ -70,7 +70,17 @@ export interface StoryMarker {
   name: string;
 }
 
-type SegmentRow = Record<string, string | number | null> & { id: string; sound_id: string };
+type Row = Record<string, string | number | null>;
+type SegmentRow = Row & { id: string; sound_id: string; track_index: number };
+
+/** What came off the timeline with a video, for `removed_clips`. */
+interface TakenOff {
+  clips: SegmentRow[];
+  /** The lanes those clips left empty. */
+  tracks: Row[];
+  /** See `oweClip`. */
+  owed?: boolean;
+}
 
 export class StoryVideoStore {
   private readonly stmts = new Map<string, Statement>();
@@ -128,17 +138,29 @@ export class StoryVideoStore {
   private takeOff(storyId: string): boolean {
     const video = this.current(storyId);
     if (video === null) return false;
+    // Splitting, cleaning or separating the original sound puts a new sound in
+    // its place, so go by descent. Music generated from it is the user's own.
     const clips = video.audio_sound_id
-      ? (this.prep("SELECT * FROM story_segments WHERE story_id=? AND sound_id=? ORDER BY position").all(
-          storyId,
-          video.audio_sound_id,
-        ) as SegmentRow[])
+      ? (this.prep(
+          `WITH RECURSIVE own(id) AS (
+             SELECT ? UNION SELECT s.id FROM sounds s JOIN own ON s.parent_id = own.id WHERE s.edit IS NULL
+           )
+           SELECT * FROM story_segments WHERE story_id=? AND sound_id IN (SELECT id FROM own) ORDER BY position`,
+        ).all(video.audio_sound_id, storyId) as SegmentRow[])
       : [];
     for (const clip of clips) this.prep("DELETE FROM story_segments WHERE id=?").run(clip.id);
     if (clips.length > 0) this.renumber(storyId);
+    const tracks: Row[] = [];
+    for (const lane of new Set(clips.map((c) => c.track_index))) {
+      if (this.prep("SELECT 1 FROM story_segments WHERE story_id=? AND track_index=?").get(storyId, lane)) continue;
+      const track = this.prep("SELECT * FROM story_tracks WHERE story_id=? AND track_index=?").get(storyId, lane);
+      if (!track) continue;
+      tracks.push(track as Row);
+      this.prep("DELETE FROM story_tracks WHERE story_id=? AND track_index=?").run(storyId, lane);
+    }
     this.prep("UPDATE story_videos SET removed_at=?, removed_clips=? WHERE id=?").run(
       this.now(),
-      JSON.stringify(clips),
+      JSON.stringify({ clips, tracks } satisfies TakenOff),
       video.id,
     );
     return true;
@@ -155,12 +177,13 @@ export class StoryVideoStore {
       if (video === null) return false;
       if (video.removed_at === null) return true;
       this.takeOff(storyId);
-      for (const clip of JSON.parse(video.removed_clips ?? "[]") as SegmentRow[]) {
-        if (!this.prep("SELECT 1 FROM sounds WHERE id=?").get(clip.sound_id)) continue;
-        const columns = Object.keys(clip);
-        this.prep(
-          `INSERT OR IGNORE INTO story_segments (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`,
-        ).run(...columns.map((c) => clip[c]));
+      const { clips, tracks } = JSON.parse(video.removed_clips ?? '{"clips":[],"tracks":[]}') as TakenOff;
+      const kept = clips.filter((c) => this.soundExists(c.sound_id));
+      for (const track of tracks) this.putBack("story_tracks", track);
+      for (const clip of kept) this.putBack("story_segments", clip);
+      // Its sound was deleted meanwhile: have it taken out of the video again.
+      if (clips.length > 0 && kept.length === 0) {
+        this.forgetAudio(videoId);
       }
       this.renumber(storyId);
       this.prep("UPDATE story_videos SET removed_at=NULL, removed_clips=NULL WHERE id=?").run(videoId);
@@ -169,11 +192,35 @@ export class StoryVideoStore {
     })();
   }
 
+  private putBack(table: "story_tracks" | "story_segments", row: Row): void {
+    const columns = Object.keys(row);
+    this.prep(
+      `INSERT OR IGNORE INTO ${table} (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`,
+    ).run(...columns.map((c) => row[c]));
+  }
+
+  /** In the library, and not in its trash. */
+  soundExists(soundId: string): boolean {
+    return this.prep("SELECT 1 FROM sounds WHERE id=? AND deleted_at IS NULL").get(soundId) !== undefined;
+  }
+
   private renumber(storyId: string): void {
     const ids = this.prep("SELECT id FROM story_segments WHERE story_id=? ORDER BY position, start_s").all(
       storyId,
     ) as { id: string }[];
     ids.forEach(({ id }, i) => this.prep("UPDATE story_segments SET position=? WHERE id=?").run(i, id));
+  }
+
+  /** The sound was ready only after its video came off: `restore` is to say
+   *  that it still has to be placed. */
+  oweClip(video: VideoRow): void {
+    const taken = JSON.parse(video.removed_clips ?? '{"clips":[],"tracks":[]}') as TakenOff;
+    this.prep("UPDATE story_videos SET removed_clips=? WHERE id=?").run(JSON.stringify({ ...taken, owed: true }), video.id);
+  }
+
+  /** Whether putting this video back means placing its sound for the first time. */
+  owesClip(video: VideoRow): boolean {
+    return video.removed_clips !== null && (JSON.parse(video.removed_clips) as TakenOff).owed === true;
   }
 
   /** Record the sound a video's audio became. False when it already has one. */
@@ -184,7 +231,12 @@ export class StoryVideoStore {
     );
   }
 
-  /** A video whose audio turned out not to be there or not to decode. */
+  /** Have a video's sound taken out of it again. */
+  forgetAudio(videoId: string): void {
+    this.prep("UPDATE story_videos SET audio_sound_id=NULL WHERE id=?").run(videoId);
+  }
+
+  /** A video whose sound track turned out to be empty. */
   clearAudio(videoId: string): void {
     this.prep("UPDATE story_videos SET has_audio=0 WHERE id=? AND audio_sound_id IS NULL").run(videoId);
   }

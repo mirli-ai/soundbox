@@ -112,10 +112,12 @@ export function VideoPanel({
         over && "bg-primary/10 ring-primary/50 rounded-lg ring-1 ring-inset",
       )}
       onDragOver={(e) => {
-        if (locked || !e.dataTransfer.types.includes("Files")) return;
+        if (!e.dataTransfer.types.includes("Files")) return;
+        // Even when locked: a file the page doesn't take is opened by the
+        // browser in its place.
         e.preventDefault();
-        e.dataTransfer.dropEffect = "copy";
-        setOver(true);
+        e.dataTransfer.dropEffect = locked ? "none" : "copy";
+        setOver(!locked);
       }}
       onDragLeave={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false);

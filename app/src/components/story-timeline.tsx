@@ -1475,7 +1475,7 @@ export function StoryTimeline({
     const tick = (): void => {
       if (audioRef.current?.ctx !== ctx) return;
       // A drag has the playhead, and the sound is paused under it.
-      if (scrubRef.current !== null) {
+      if (scrubRef.current?.holds) {
         rafRef.current = requestAnimationFrame(tick);
         return;
       }
@@ -1755,7 +1755,13 @@ export function StoryTimeline({
    * pointer leaves the thin ruler strip — otherwise the playhead would stick
    * the moment your hand drifted a few pixels down into the lanes.
    */
-  const scrubRef = useRef<{ pointerId: number; left: number; at: number } | null>(null);
+  const scrubRef = useRef<{
+    pointerId: number;
+    left: number;
+    at: number;
+    /** It has the playhead. Otherwise the story is playing and keeps it. */
+    holds: boolean;
+  } | null>(null);
 
   const scrubTo = (clientX: number, left: number): void => {
     const at = Math.max(0, (clientX - left) / pxPerSecond);
@@ -1823,8 +1829,9 @@ export function StoryTimeline({
       base: event.shiftKey || event.metaKey || event.ctrlKey ? new Set(selectedIds) : new Set(),
       active: false,
     };
-    // Still a scrub until it proves otherwise — see MARQUEE_SLOP.
-    onScrubDown(event);
+    // Still a scrub until it proves otherwise — see MARQUEE_SLOP. Clicking off
+    // a clip while the story plays is not one, and must not move the sound.
+    onScrubDown(event, false);
   };
 
   const onLanePointerMove = (event: React.PointerEvent<HTMLDivElement>): void => {
@@ -1845,12 +1852,10 @@ export function StoryTimeline({
       state.active = true;
       // Hand the gesture over: whatever the press started as, it is a
       // selection now, and a playhead that keeps following would be moving
-      // for a reason the user has stopped expressing. Playback picks up where
-      // it was, not where the press landed.
+      // for a reason the user has stopped expressing.
       if (scrubRef.current?.pointerId === event.pointerId) {
         scrubRef.current = null;
         useStoryClock.getState().setScrubbing(false);
-        void audioRef.current?.ctx.resume();
       } else {
         onScrubUp(event);
       }
@@ -1881,7 +1886,9 @@ export function StoryTimeline({
     onScrubUp(event);
   };
 
-  const onScrubDown = (event: React.PointerEvent<HTMLDivElement>): void => {
+  /** With a video, a drag along the ruler or the stills also works while the
+   *  story plays: the sound waits, and goes on from where it is let go. */
+  const onScrubDown = (event: React.PointerEvent<HTMLDivElement>, whilePlaying = video !== null): void => {
     if (event.button !== 0) return;
     const left = event.currentTarget.getBoundingClientRect().left;
     capturePointer(event.currentTarget, event.pointerId);
@@ -1892,9 +1899,12 @@ export function StoryTimeline({
       setLooping(true);
       return;
     }
-    scrubRef.current = { pointerId: event.pointerId, left, at: 0 };
-    useStoryClock.getState().setScrubbing(true);
-    void audioRef.current?.ctx.suspend();
+    const holds = audioRef.current === null || whilePlaying;
+    scrubRef.current = { pointerId: event.pointerId, left, at: 0, holds };
+    if (holds) {
+      useStoryClock.getState().setScrubbing(true);
+      void audioRef.current?.ctx.suspend();
+    }
     scrubTo(event.clientX, left);
   };
 
@@ -1929,6 +1939,7 @@ export function StoryTimeline({
     const held = scrubRef.current;
     if (held === null || held.pointerId !== event.pointerId) return;
     scrubRef.current = null;
+    if (!held.holds) return;
     // Playing: start again from where it was let go. Before the picture hears
     // the drag is over, so it never chases the sound that was left behind.
     if (audioRef.current) void playRef.current?.(held.at);
@@ -2262,7 +2273,7 @@ export function StoryTimeline({
             loop={loop}
             looping={looping}
             pxPerSecond={pxPerSecond}
-            onPointerDown={onScrubDown}
+            onPointerDown={(e) => onScrubDown(e)}
             onPointerMove={onScrubMove}
             onPointerUp={onScrubUp}
           />
@@ -2278,7 +2289,7 @@ export function StoryTimeline({
                   scroller={scrollRef}
                   readOnly={readOnly}
                   onRemove={() => onRemoveVideo?.()}
-                  onPointerDown={onScrubDown}
+                  onPointerDown={(e) => onScrubDown(e)}
                   onPointerMove={onScrubMove}
                   onPointerUp={onScrubUp}
                 />
@@ -2556,7 +2567,7 @@ export function StoryTimeline({
             loop={loop}
             looping={looping}
             pxPerSecond={pxPerSecond}
-            onPointerDown={onScrubDown}
+            onPointerDown={(e) => onScrubDown(e)}
             onPointerMove={onScrubMove}
             onPointerUp={onScrubUp}
           />

@@ -83,6 +83,9 @@ export function useVideoExport(storyId: string, title: string, video: StoryVideo
 
   const done = stream.job?.status === "done" ? stream.job : null;
   const handled = useRef<string | null>(null);
+  // Leaving the story stops the encoding: nobody is there to take the file.
+  const encoder = useRef<AbortController | null>(null);
+  useEffect(() => () => encoder.current?.abort(), []);
   const finish = useCallback((file: Finished): void => {
     setFinished(file);
     download(file);
@@ -106,6 +109,7 @@ export function useVideoExport(storyId: string, title: string, video: StoryVideo
       return;
     }
     const region = ask.region;
+    const { signal } = (encoder.current = new AbortController());
     setEncoding(0);
     void (async () => {
       try {
@@ -116,7 +120,9 @@ export function useVideoExport(storyId: string, title: string, video: StoryVideo
           made?.url ?? null,
           { from_s: region.start, to_s: end },
           setEncoding,
+          signal,
         );
+        if (signal.aborted) return;
         finish({
           url: URL.createObjectURL(blob),
           name: `${fileStem(ask.title)} ${stamp(region.start)}-${stamp(end)}.mp4`,
@@ -124,6 +130,7 @@ export function useVideoExport(storyId: string, title: string, video: StoryVideo
           duration_s: end - region.start,
         });
       } catch (error) {
+        if (signal.aborted) return;
         toast.error(error instanceof Error ? error.message : "Could not export the video");
         setJobId(null);
       } finally {

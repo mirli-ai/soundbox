@@ -195,6 +195,62 @@ describe("the original sound", () => {
     expect((await app.inject(off)).statusCode).toBe(404);
     expect(storyVideos(svc).restore(id, second.id)!.video!.name).toBe("New cut");
   });
+
+  it("is placed by undo when it was ready only after the video came off", async () => {
+    const id = newStory();
+    const { video } = (await upload(id)).json();
+    storyVideos(svc).detach(id);
+    expect((await addSound(id, video.id)).statusCode).toBe(201);
+    expect(svc.listSegments(id)).toHaveLength(0);
+
+    const back = storyVideos(svc).restore(id, video.id)!;
+    expect(svc.listSegments(id)).toMatchObject([{ sound_id: back.video!.audio_sound_id, start_s: 0 }]);
+    storyVideos(svc).detach(id);
+    storyVideos(svc).restore(id, video.id);
+    expect(svc.listSegments(id)).toHaveLength(1);
+  });
+
+  it("leaves in full after it was split, but not the music made from it", async () => {
+    const id = newStory();
+    const { video } = (await upload(id)).json();
+    await addSound(id, video.id);
+    const halves = svc.splitSegment(svc.listSegments(id)[0]!.id, 1)!;
+    expect(halves).toHaveLength(2);
+    const source = svc.getSound(halves[0]!.sound_id!)!;
+    const cover = { ...source, id: "cover-of-it", parent_id: source.id, edit: "cover" as const };
+    svc.db.insertSound(cover, "cover-of-it.wav");
+    const music = svc.createSegment(id, { sound_id: cover.id, track_index: 3, start_s: 0, text: "", kind: "line" });
+
+    storyVideos(svc).detach(id);
+    expect(svc.listSegments(id).map((s) => s.id)).toEqual([music.id]);
+    storyVideos(svc).restore(id, video.id);
+    expect(svc.listSegments(id)).toHaveLength(3);
+  });
+
+  it("takes its lane with it, and brings the lane's settings back", async () => {
+    const id = newStory();
+    const first = (await upload(id)).json().video;
+    await addSound(id, first.id);
+    svc.updateTrack(id, 0, { gain_db: -6 });
+    for (let i = 0; i < 3; i++) {
+      const { video } = (await upload(id)).json();
+      await addSound(id, video.id);
+    }
+    expect(svc.listTracks(id).map((t) => t.track_index)).toEqual([0]);
+    storyVideos(svc).restore(id, first.id);
+    expect(svc.listTracks(id)).toMatchObject([{ track_index: 0, name: "Original sound", gain_db: -6 }]);
+  });
+
+  it("is taken out of the video again when it was deleted meanwhile", async () => {
+    const id = newStory();
+    const { video } = (await upload(id)).json();
+    const soundId = (await addSound(id, video.id)).json().video.audio_sound_id as string;
+    storyVideos(svc).detach(id);
+    await svc.deleteSound(soundId);
+    expect(storyVideos(svc).restore(id, video.id)!.video!.audio).toBe("pending");
+    expect((await addSound(id, video.id)).statusCode).toBe(201);
+    expect(svc.listSegments(id)).toHaveLength(1);
+  });
 });
 
 describe("markers", () => {
