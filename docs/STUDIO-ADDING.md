@@ -39,6 +39,7 @@ The sound goes on the selected clip's track if that stretch is free, and onto a 
 
 The music starts where the region starts, and its ending lands on the region's end. To keep the first beat on the
 start, name a tempo in the prompt, such as *100 BPM*. At a slow tempo the ending comes first.
+Up to 7 seconds come off the front of the music, so a quiet intro can be lost.
 
 A region can be as long as the model's maximum, or 5 minutes with ACE-Step, which makes longer music in passes. With
 the other models, a region close to the maximum can end in a few seconds of silence.

@@ -56,6 +56,11 @@ describe("fitEnding", () => {
     const hit = Float32Array.from({ length: 10 * SR }, (_, i) => (i < SR ? 0.3 * Math.sin(i / 20) : 0.004 * Math.sin(i * 1.7)));
     expect(Math.max(...fitEnding([hit], SR, 3)[0]!.subarray(0, SR))).toBeGreaterThan(0.29);
   });
+  it("is as loud as the take in a very short region", () => {
+    const n = 8 * SR;
+    const x = Float32Array.from({ length: n }, (_, i) => 0.3 * Math.sin(i / 20) * (i < 4 * SR ? 1 : Math.exp(-(i / SR - 4) * 2)));
+    expect(Math.max(...fitEnding([x], SR, 0.5)[0]!)).toBeGreaterThan(0.1);
+  });
   it("has enough to spare for a short region", () => {
     for (const seconds of [3, 8, 20]) {
       const render = endingRenderSeconds(seconds, 120);

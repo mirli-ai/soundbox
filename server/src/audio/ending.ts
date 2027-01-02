@@ -19,6 +19,9 @@ const BLOCK_S = 0.05;
 /** The music has ended once it is this far under its usual level. ACE-Step
  *  leaves noise about 40 dB down after its ending, which is not the ending. */
 const ENDED_DB = 28;
+/** The same for the shortest fits: half a second of a dying chord is hardly
+ *  heard, so they end on the chord. */
+const SHORT_ENDED_DB = 12;
 /** Kept past that point, faded, for the last of the decay. */
 const TAIL_S = 0.3;
 /** Rendered on top of what was asked: the earliest stop measured, and a bit.
@@ -56,7 +59,8 @@ export function fitEnding(audio: Audio, sampleRate: number, seconds: number, bpm
     levels.push(10 * Math.log10(power + 1e-12));
   }
   const body = [...levels].sort((a, b) => a - b)[Math.floor(levels.length / 2)] ?? -120;
-  const last = levels.findLastIndex((db) => db > Math.max(-60, body - ENDED_DB));
+  const ended = SHORT_ENDED_DB + (ENDED_DB - SHORT_ENDED_DB) * Math.min(1, seconds / 3);
+  const last = levels.findLastIndex((db) => db > Math.max(-60, body - ended));
   // Less of it in a very short fit, which would otherwise be mostly decay.
   const tail = Math.min(TAIL_S, seconds / 4);
   const end = Math.min(frameCount(audio), (last + 1) * block + Math.round(tail * sampleRate));

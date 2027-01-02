@@ -776,7 +776,9 @@ export function useGenerateSession({ hotkey = true }: GenerateSessionOptions = {
       removeTurn(turn.id);
       // Fitted music goes back to the region it was made for.
       const { ending, duration_s } = turn.request;
-      submitWith(undefined, ending ? { insert: turn.insert, fitS: duration_s } : undefined);
+      // `placed` is the failed turn's: this one has yet to land.
+      const insert = turn.insert && { ...turn.insert, placed: false };
+      submitWith(undefined, ending ? { insert, fitS: duration_s } : undefined);
     },
     [reuseTurn, removeTurn, submitWith],
   );
