@@ -15,6 +15,7 @@ import { paragraphAt, useAudioClock, useListenPlayer } from "@/lib/listen-player
 import { wordAt, wordTimings } from "@/lib/listen-readalong";
 import type { ListenParagraph } from "@/lib/listen-types";
 import { cn } from "@/lib/utils";
+import { scrollBehavior } from "@/lib/scroll-behavior";
 
 const FOLLOW_PAUSE_MS = 4000;
 
@@ -67,7 +68,7 @@ export function ReadAlong({ className }: { className?: string }) {
     const el = refs.current[active];
     if (!el) return;
     programmatic.current = true;
-    el.scrollIntoView({ block: "center", behavior: "smooth" });
+    el.scrollIntoView({ block: "center", behavior: scrollBehavior() });
     window.setTimeout(() => (programmatic.current = false), 600);
   };
 

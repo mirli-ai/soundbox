@@ -67,6 +67,7 @@ import {
   type CoachStep,
   type TakeFlag,
 } from "@/lib/vocal-coach";
+import { scrollBehavior } from "@/lib/scroll-behavior";
 
 type Mode = "idle" | "running" | "review" | "saving";
 
@@ -208,7 +209,7 @@ export function TakeCoach({
   }, [engine, guide]);
   const lineEls = useRef(new Map<number, HTMLElement>());
   useEffect(() => {
-    lineEls.current.get(line)?.scrollIntoView({ block: "center", behavior: "smooth" });
+    lineEls.current.get(line)?.scrollIntoView({ block: "center", behavior: scrollBehavior() });
   }, [line]);
 
   // Counts every take the voice has, not only the ones sung in this booth.

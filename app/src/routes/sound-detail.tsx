@@ -100,6 +100,7 @@ import { SiteCollectionHeader } from "@/components/site/site-tracks";
 import { cn } from "@/lib/utils";
 import type { Model, Sound, StemSelection } from "@/lib/api";
 import { characterLabel, loudnessLabel } from "@/lib/mastering";
+import { scrollBehavior } from "@/lib/scroll-behavior";
 
 /* ------------------------------------------------------------------ parts */
 
@@ -390,7 +391,7 @@ function SoundDetail() {
       });
       // Past the next paint, so the section the stems land in exists.
       window.setTimeout(
-        () => stemsRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }),
+        () => stemsRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "nearest" }),
         300,
       );
     } else if (job.status === "error" || job.status === "cancelled") {

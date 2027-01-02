@@ -41,6 +41,7 @@ import {
 import { api, errorMessage, type SettingsPatch } from "@/lib/api";
 import { afterSettingsSaved, qk, useCan } from "@/lib/queries";
 import { cn } from "@/lib/utils";
+import { scrollBehavior } from "@/lib/scroll-behavior";
 
 import {
   SETTINGS,
@@ -161,7 +162,7 @@ export function SettingsLayout({ children }: { children: ReactNode }) {
     const find = () => {
       const el = document.querySelector<HTMLElement>(`[data-setting-id="${CSS.escape(deepLink)}"]`);
       if (el) {
-        el.scrollIntoView({ behavior: "smooth", block: "center" });
+        el.scrollIntoView({ behavior: scrollBehavior(), block: "center" });
         setFlash(deepLink);
         window.setTimeout(() => setFlash(null), 2400);
       } else if (tries++ < 60) {
@@ -205,7 +206,7 @@ export function SettingsLayout({ children }: { children: ReactNode }) {
   }, [visibleGroups.map((g) => g.id).join(",")]);
 
   const jump = (id: string) => {
-    document.getElementById(`group-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    document.getElementById(`group-${id}`)?.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
     setActive(id);
   };
 

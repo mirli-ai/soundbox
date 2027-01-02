@@ -7,6 +7,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/lib/icons";
+import { scrollBehavior } from "@/lib/scroll-behavior";
 
 import { Button } from "@/components/ui/button";
 
@@ -41,7 +42,7 @@ export function CoverRow({
 
   const page = (dir: 1 | -1) => {
     const el = ref.current;
-    if (el) el.scrollBy({ left: dir * el.clientWidth * 0.9, behavior: "smooth" });
+    if (el) el.scrollBy({ left: dir * el.clientWidth * 0.9, behavior: scrollBehavior() });
   };
   const fits = edges.start && edges.end;
 
