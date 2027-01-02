@@ -34,6 +34,7 @@ export const TITLES: Record<string, PageKey> = {
   "/library/music": "music",
   "/library/speech": "textToSpeech",
   "/library/sets": "variationSets",
+  "/library/batch": "batch",
   "/studio": "studio",
   "/tools": "tools",
   "/calls": "calls",

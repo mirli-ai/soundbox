@@ -2,10 +2,9 @@ import type { Messages } from "../en";
 
 const home: Messages["home"] = {
   seo: {
-    title:
-      "Mirli: lựa chọn thay thế ElevenLabs và Suno miễn phí, chạy cục bộ, cho hiệu ứng âm thanh, nhạc và giọng nói AI",
+    title: "Mirli | Tạo nhạc, hiệu ứng âm thanh, giọng nói AI miễn phí",
     description:
-      "Lựa chọn thay thế ElevenLabs và Suno miễn phí, mã nguồn mở, chạy trên GPU của chính bạn: hiệu ứng âm thanh AI, nhạc có lời, chuyển văn bản thành giọng nói và nhân bản giọng nói. Không cần tài khoản, không tín dụng, chạy offline, kèm máy chủ MCP cho Claude Code và Cursor.",
+      "Tạo nhạc, hiệu ứng âm thanh và giọng nói AI trong trình duyệt hoặc ứng dụng. Lựa chọn miễn phí, mã nguồn mở thay cho ElevenLabs và Suno.",
   },
   hero: {
     title: "Tạo nhạc, hiệu ứng âm thanh và giọng nói bằng AI",

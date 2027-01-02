@@ -1,0 +1,105 @@
+// @vitest-environment jsdom
+import { act, createElement as h } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { createBrowserRouter, Link, RouterProvider } from "react-router-dom";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { SitePanel } from "../../app/src/components/site/site-frame";
+import { useUrlText } from "../../app/src/lib/url-query";
+
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+
+let root: Root;
+let router: ReturnType<typeof createBrowserRouter>;
+const loader = vi.fn(() => null);
+const moved = vi.fn();
+
+function Search() {
+  const [text, setText] = useUrlText();
+  return h(SitePanel, null,
+    h("input", { value: text, onChange: (e: { target: HTMLInputElement }) => setText(e.target.value) }),
+    h("button", { onClick: () => setText("") }, "Clear"),
+    h("a", { href: "#collections" }, "Browse"),
+    h("div", { id: "collections" }),
+    h(Link, { to: "/sound" }, "Result"));
+}
+
+const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
+const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+const address = () => location.pathname + location.search + location.hash;
+const type = (text: string) => act(async () => {
+  const box = $<HTMLInputElement>("input");
+  box.focus();
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(box, text);
+  box.dispatchEvent(new Event("input", { bubbles: true }));
+});
+
+async function open(path: string) {
+  history.replaceState(null, "", path);
+  document.body.innerHTML = "<div id=root></div>";
+  Element.prototype.scrollIntoView = () => {};
+  router = createBrowserRouter([{ path: "/sfx", loader, Component: Search }, { path: "/sound", Component: () => h("p", null, "Sound") }]);
+  root = createRoot($("#root"));
+  await act(async () => root.render(h(RouterProvider, { router })));
+  await settle();
+  loader.mockClear();
+  moved.mockClear();
+  router.subscribe(moved);
+}
+
+beforeEach(() => open("/sfx"));
+afterEach(async () => {
+  await act(async () => root.unmount());
+  router.dispose();
+});
+
+it("keeps the place on the page and the #section while someone searches", async () => {
+  await act(async () => $("a").click());
+  await settle();
+  expect(address()).toBe("/sfx#collections");
+  moved.mockClear();
+  loader.mockClear();
+  const panel = $("input").parentElement!;
+  panel.scrollTop = 300;
+  await type("d");
+  await type("door");
+  expect(address()).toBe("/sfx#collections");
+  await act(async () => $("input").blur());
+  expect(address()).toBe("/sfx?q=door#collections");
+  expect(panel.scrollTop).toBe(300);
+  // The router never hears of it: no scroll to the top, and no data fetched.
+  expect(moved).not.toHaveBeenCalled();
+  expect(loader).not.toHaveBeenCalled();
+});
+
+it("brings the search back after a result opened straight from the box", async () => {
+  await type("door slam");
+  await act(async () => $('a[href="/sound"]').click());
+  await settle();
+  expect(address()).toBe("/sound");
+  await act(async () => history.back());
+  await settle();
+  expect(address()).toBe("/sfx?q=door+slam");
+  expect($<HTMLInputElement>("input").value).toBe("door slam");
+});
+
+it("clears the address with the box, and starts empty from a plain link", async () => {
+  await type("door");
+  await act(async () => $("input").blur());
+  await act(async () => $("button").click());
+  expect(address()).toBe("/sfx");
+  await type("rain");
+  await act(async () => $("input").blur());
+  await act(async () => router.navigate("/sfx"));
+  await settle();
+  expect($<HTMLInputElement>("input").value).toBe("");
+});
+
+it("leaves another page's address alone when Back takes the box away", async () => {
+  await act(async () => router.navigate("/sound"));
+  await act(async () => router.navigate("/sfx"));
+  await settle();
+  await type("door");
+  await act(async () => history.back());
+  await settle();
+  expect(address()).toBe("/sound");
+});

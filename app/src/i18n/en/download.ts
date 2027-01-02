@@ -9,7 +9,7 @@
  */
 export default {
   seo: {
-    title: "Download Mirli for Windows, macOS and Linux | Mirli",
+    title: "Download Mirli free for Windows, macOS and Linux",
     description:
       "Download the Mirli desktop app for Windows 10/11, macOS or Linux. Free, open source, no account. Models download from inside the app.",
   },

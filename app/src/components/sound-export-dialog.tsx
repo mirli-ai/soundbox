@@ -141,6 +141,55 @@ const ENGINE_NAMES: Record<ExportEngine, string> = { godot: "Godot", unity: "Uni
 const engineOf = (presetId: string): ExportEngine | null =>
   EXPORT_ENGINES.find((e) => presetId === e || presetId === `${e}-music`) ?? null;
 
+export function PresetPicker({
+  presets,
+  value,
+  onChange,
+  edits = null,
+}: {
+  presets: ExportPreset[];
+  value: string | null;
+  onChange: (id: string) => void;
+  /** The settings in use when they are no longer the preset's. */
+  edits?: PresetSettings | null;
+}) {
+  const t = useText(exportText).dialog;
+  const groups = useMemo(
+    () =>
+      [
+        { label: t.presets, items: presets.filter((p) => p.built_in) },
+        { label: t.yours, items: presets.filter((p) => !p.built_in) },
+      ].filter((g) => g.items.length > 0),
+    [presets, t],
+  );
+  return (
+    <RichPicker
+      groups={groups}
+      value={value}
+      onChange={onChange}
+      keyOf={(p) => p.id}
+      textOf={presetText}
+      renderItem={(p) => (
+        <span className="block min-w-0">
+          <span className="block truncate text-sm font-medium">{p.name}</span>
+          <span className="text-muted-foreground block truncate text-xs">{summary(p)}</span>
+        </span>
+      )}
+      renderValue={(p) => (
+        <span className="block min-w-0">
+          <span className="block truncate text-sm font-medium">
+            {p.name}
+            {edits && <span className="text-muted-foreground font-normal"> · {t.edited}</span>}
+          </span>
+          <span className="text-muted-foreground block truncate text-xs">{summary(edits ?? p)}</span>
+        </span>
+      )}
+      placeholder={t.preset}
+      ariaLabel={t.preset}
+    />
+  );
+}
+
 export function SoundExportDialog({
   sounds,
   set,
@@ -168,14 +217,6 @@ export function SoundExportDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<SoundExport | null>(null);
-
-  const groups = useMemo(() => {
-    const all = presets.data ?? [];
-    return [
-      { label: t.presets, items: all.filter((p) => p.built_in) },
-      { label: t.yours, items: all.filter((p) => !p.built_in) },
-    ].filter((g) => g.items.length > 0);
-  }, [presets.data, t]);
 
   const all = presets.data ?? [];
   const preset = all.find((p) => p.id === presetId) ?? all[0];
@@ -320,30 +361,7 @@ export function SoundExportDialog({
           )
         ) : (
           <>
-            <RichPicker
-              groups={groups}
-              value={preset.id}
-              onChange={choose}
-              keyOf={(p) => p.id}
-              textOf={presetText}
-              renderItem={(p) => (
-                <span className="block min-w-0">
-                  <span className="block truncate text-sm font-medium">{p.name}</span>
-                  <span className="text-muted-foreground block truncate text-xs">{summary(p)}</span>
-                </span>
-              )}
-              renderValue={(p) => (
-                <span className="block min-w-0">
-                  <span className="block truncate text-sm font-medium">
-                    {p.name}
-                    {edits && <span className="text-muted-foreground font-normal"> · {t.edited}</span>}
-                  </span>
-                  <span className="text-muted-foreground block truncate text-xs">{summary(form)}</span>
-                </span>
-              )}
-              placeholder={t.preset}
-              ariaLabel={t.preset}
-            />
+            <PresetPicker presets={all} value={preset.id} onChange={choose} edits={edits} />
 
             {set && (
               <OptionPicker
