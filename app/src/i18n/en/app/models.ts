@@ -152,8 +152,7 @@ export const modelsText = area("models", {
     /** What each model in a pack is for. */
     intents: { sfx: "Sound effects", music: "Music", voice: "Voice" },
     allHere: "Everything in this pack is already on this machine.",
-    downloadSize: "About {size} GB to download.",
-    downloadSizeOverBudget: "About {size} GB to download. Some of it is more than your GPU holds.",
+    overBudget: "Some of it is more than your GPU holds.",
     /** On the button when there is nothing left to install. */
     installed: "Installed",
     /** Button. */

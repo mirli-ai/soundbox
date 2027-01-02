@@ -334,7 +334,7 @@ export const MODELS: ModelContent[] = [
       vramEstimateMb: 7300,
     },
     license: ACE_STEP_MIT,
-    downloadSize: "~3.5 GB",
+    downloadSize: "~5.8 GB",
     quirks: [
       "48kHz, unlike everything else here. htdemucs accepts only 44.1kHz, so an ACE-Step render is resampled before stem splitting. Mirli does this for you.",
       "Extend is a repaint whose window starts past the end of the source, so the original is kept bit-for-bit and not re-rendered.",
@@ -443,7 +443,7 @@ export const MODELS: ModelContent[] = [
       vramEstimateMb: 7300,
     },
     license: ACE_STEP_MIT,
-    downloadSize: "~3.5 GB",
+    downloadSize: "~5.8 GB",
     quirks: [
       "The shared ace_step advanced-params row caps num_inference_steps at 20, but that ceiling belongs to the turbo. The main Steps field passes through unclamped, which is what you want here.",
       "Never run end-to-end through this adapter. Unlike the turbo entry, even plain generation is untested.",

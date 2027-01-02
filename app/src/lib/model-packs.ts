@@ -25,9 +25,6 @@ export interface ModelPack {
   picks: PackPick[];
   /** Picks whose weights are not on this machine yet. */
   toInstall: Model[];
-  /** A rough size for `toInstall`, from the VRAM estimates: a GGUF is close
-   *  to the memory it takes. Rounded to whole gigabytes; "about". */
-  downloadGb: number;
   /** True when a pick would not fit the GPU's budget (or there is none). */
   overBudget: boolean;
 }
@@ -72,7 +69,6 @@ export function buildPacks(
       if (model) picks.push({ intent: rec.intent, model });
     }
     const toInstall = picks.map((p) => p.model).filter((m) => !ON_DISK.has(m.status));
-    const mb = toInstall.reduce((sum, m) => sum + (m.vram_estimate_mb || 0), 0);
     const overBudget = picks.some(
       (p) => budget !== null && p.model.vram_estimate_mb > budget,
     );
@@ -80,7 +76,6 @@ export function buildPacks(
       tier,
       picks,
       toInstall,
-      downloadGb: Math.max(1, Math.round(mb / 1000)),
       overBudget,
     };
   }).filter((p) => p.picks.length > 0);
