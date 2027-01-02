@@ -518,7 +518,7 @@ export function ConvertVocalsPage() {
       onSuccess: (ref) =>
         prefs.addOutput({
           jobId: ref.job_id,
-          label,
+          label: fmt(label, { sound: sound.name, voice: voice.label, shift }),
           startedAt: new Date().toISOString(),
         }),
     });
