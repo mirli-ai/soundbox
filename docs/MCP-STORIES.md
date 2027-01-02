@@ -283,10 +283,12 @@ disk. Devices on the lanes are applied, except bypassed ones.
 | `mastering` | object | No | `character` and `loudness`, as in [`mirli.master`](./MCP-SOUNDS.md#mirlimaster). Masters the mix too |
 | `captions` | string | No | `srt` or `vtt`: also return the spoken lines as captions, timed to the new sound |
 | `speaker_names` | boolean | No | Put speaker names in the captions. Default `true` |
+| `stems` | boolean | No | Instead of a sound, write every heard lane as a full-length WAV, and their mix, in one zip. Not with `mastering` or `captions` |
 
 **Result:** the new sound and `open_in_studio`. With `captions`, also `captions`: its `format`, a suggested
 `filename`, and the file's text in `content`. Save `content` to write the file. With `mastering`,
-the sound is the master and its `parent_id` is the plain mix.
+the sound is the master and its `parent_id` is the plain mix. With `stems`: the zip's `path`, the `files` in it,
+`duration_s` and `size_bytes`.
 
 **Errors:** the export failed or produced no audio; `captions` was asked for and no spoken line is heard.
 
@@ -298,7 +300,7 @@ see [Score a video](./AGENTS-STORY-CALLS.md#score-a-video).
 ### `mirli.attach_video`
 
 Copies a video from the server's computer behind a story, and replaces the one that was there. Its own sound goes on a
-free lane at 0:00, named *Original sound*.
+free lane at 0:00, named *Original sound*, or on the replaced video's lane with its mix. Other clips and the markers stay.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|

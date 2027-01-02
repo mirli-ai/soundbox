@@ -33,6 +33,7 @@ import { CAPTION_FORMATS } from "../captions.js";
 import type { MirliService } from "../service.js";
 import { storyCaptions } from "../story-captions.js";
 import type { StoryEvent } from "../story-hub.js";
+import { storyVideos } from "../story-video/service.js";
 import { disposition } from "./audiobook-export.js";
 import { HttpError, boolQuery, enumQuery, intQuery, streamSse } from "./helpers.js";
 
@@ -290,8 +291,10 @@ export function registerStories(app: FastifyInstance, svc: MirliService): void {
   );
 
   app.post<StoryParams>("/api/stories/:story_id/export", async (request, reply) => {
-    const { mastering, file } = storyExportSchema.parse(request.body ?? {});
-    const job = svc.submitStoryExport(request.params.story_id, mastering ?? null, file ?? null);
+    const { mastering, file, stems } = storyExportSchema.parse(request.body ?? {});
+    const job = stems
+      ? storyVideos(svc).submitStems(request.params.story_id)
+      : svc.submitStoryExport(request.params.story_id, mastering ?? null, file ?? null);
     return reply.code(202).send({ job_id: job.id });
   });
 

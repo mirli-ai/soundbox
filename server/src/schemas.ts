@@ -555,12 +555,17 @@ export const masterSettingsSchema = z.object({
 });
 export type MasterSettings = z.infer<typeof masterSettingsSchema>;
 
-/** `POST /api/stories/:id/export`: `mastering` also masters the mix. */
-export const storyExportSchema = z.object({
-  mastering: masterSettingsSchema.nullish(),
-  /** Write the result to a file of this format too, in the exports folder. */
-  file: z.enum(["wav", "mp3", "ogg", "opus"]).nullish(),
-});
+/** `POST /api/stories/:id/export`: `mastering` also masters the mix. `stems`
+ *  makes a zip of every heard track instead. */
+export const storyExportSchema = z
+  .object({
+    mastering: masterSettingsSchema.nullish(),
+    /** Write the result to a file of this format too, in the exports folder. */
+    file: z.enum(["wav", "mp3", "ogg", "opus"]).nullish(),
+    stems: z.boolean().default(false),
+  })
+  .refine((o) => !(o.stems && o.mastering), { path: ["stems"], message: "Stems cannot be mastered." })
+  .refine((o) => !(o.stems && o.file), { path: ["stems"], message: "Stems are already a file." });
 
 /** What a master was made with, and what it measures. */
 export interface SoundMastering extends MasterSettings {

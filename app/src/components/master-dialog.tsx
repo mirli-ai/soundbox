@@ -146,6 +146,8 @@ export function MasterDialog({
   );
 }
 
+export type ExportKind = "audio" | "video" | "region" | "stems";
+
 const FILES: { id: ExportFormat; label: string }[] = [
   { id: "wav", label: "WAV" },
   { id: "mp3", label: "MP3" },
@@ -173,11 +175,11 @@ export function StoryExportDialog({
    *  browser can't read it. */
   originalSound?: "reading" | "missing" | null;
   /** Null mastering exports the mix as it is. */
-  onExport: (mastering: MasterSettings | null, what: "audio" | "video" | "region", file: ExportFormat) => void;
+  onExport: (mastering: MasterSettings | null, what: ExportKind, file: ExportFormat) => void;
 }) {
   const t = useText(exportText).master;
   const shared = useText(sharedText);
-  const [what, setWhat] = useState<"audio" | "video" | "region">("video");
+  const [what, setWhat] = useState<ExportKind>("video");
   const formats = [
     ...(video
       ? [
@@ -193,7 +195,12 @@ export function StoryExportDialog({
             : []),
         ]
       : []),
-    ...(audio ? [{ id: "audio" as const, label: t.audio }] : []),
+    ...(audio
+      ? [
+          { id: "audio" as const, label: t.audio },
+          { id: "stems" as const, label: t.stems },
+        ]
+      : []),
   ];
   const [file, setFile] = useState<ExportFormat>("wav");
   const { data: presets, refetch } = useExportPresets();
@@ -222,13 +229,15 @@ export function StoryExportDialog({
           <Choice label={t.format} options={formats} value={chosen} onChange={setWhat} />
         )}
         {chosen === "audio" && <Choice label={t.file} options={files} value={fileFormat} onChange={setFile} />}
-        <Choice
-          label={t.master}
-          options={[{ id: "none" as const, label: t.off }, ...MASTER_CHARACTERS]}
-          value={character}
-          onChange={setCharacter}
-        />
-        {character !== "none" && (
+        {chosen !== "stems" && (
+          <Choice
+            label={t.master}
+            options={[{ id: "none" as const, label: t.off }, ...MASTER_CHARACTERS]}
+            value={character}
+            onChange={setCharacter}
+          />
+        )}
+        {chosen !== "stems" && character !== "none" && (
           <Choice label={t.loudness} options={loudnessOptions()} value={loudness} onChange={setLoudness} />
         )}
         {without && (
@@ -252,7 +261,7 @@ export function StoryExportDialog({
             disabled={without === "reading"}
             onClick={() => {
               onOpenChange(false);
-              onExport(character === "none" ? null : { character, loudness }, chosen, fileFormat);
+              onExport(character === "none" || chosen === "stems" ? null : { character, loudness }, chosen, fileFormat);
             }}
           >
             {t.export}

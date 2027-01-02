@@ -21,6 +21,7 @@ import * as dsp from "../audio/dsp.js";
 import { capture, detectFfmpeg } from "../audio/encode.js";
 import { resampleFast } from "../audio/master.js";
 import { runMusicMaster } from "../audio/music-master-worker.js";
+import { type ZipEntry, writeZip } from "../audiobook/export-zip.js";
 import { ModelError } from "../errors.js";
 import type { JobHandle } from "../jobs.js";
 import { getLogger } from "../logging.js";
@@ -76,7 +77,7 @@ export interface VideoFrame {
  *  has to be re-encoded and only a browser can do that here. */
 export interface VideoExport {
   id: string;
-  kind: "video" | "mix";
+  kind: "video" | "mix" | "stems";
   url: string;
   file_name: string;
   size_bytes: number;
@@ -260,7 +261,7 @@ export class StoryVideoService {
     const before = this.store.get(storyId, videoId);
     if (before === null || !this.store.restore(storyId, videoId)) return null;
     if (this.store.owesClip(before)) {
-      if (this.store.soundExists(before.audio_sound_id!)) this.placeAudio(storyId, before.audio_sound_id!);
+      if (this.store.soundExists(before.audio_sound_id!)) this.placeAudio(before, before.audio_sound_id!);
       else this.store.forgetAudio(videoId);
     }
     this.svc.stories.changed(storyId);
@@ -286,18 +287,25 @@ export class StoryVideoService {
     // Everything from the check above to here is synchronous, so two tabs
     // can't both get this far.
     this.store.claimAudio(videoId, sound.id);
-    if (row.removed_at === null) this.placeAudio(storyId, sound.id);
+    if (row.removed_at === null) this.placeAudio(row, sound.id);
     else this.store.oweClip(row);
     this.svc.stories.changed(storyId);
     return this.picture(storyId);
   }
 
-  private placeAudio(storyId: string, soundId: string): void {
-    const lane = this.freeLane(storyId);
+  /** On a lane of its own, or the one the replaced video's sound had, mixed
+   *  the way that one was. */
+  private placeAudio(video: VideoRow, soundId: string): void {
+    const storyId = video.story_id;
+    const before = this.store.replaced(video);
+    const taken = this.svc.listSegments(storyId).some((s) => s.track_index === before?.lane);
+    const lane = before && before.lane >= 0 && !taken ? before.lane : this.freeLane(storyId);
+    if (before?.track) this.store.copyTrack(before.track, lane);
+    else this.svc.updateTrack(storyId, lane, { name: ORIGINAL_SOUND, speech: true });
     this.svc.createSegment(storyId, {
       sound_id: soundId, track_index: lane, start_s: 0, text: "", kind: "line", speaker: ORIGINAL_SOUND,
+      gain_db: before?.gain_db, muted: before?.muted,
     });
-    this.svc.updateTrack(storyId, lane, { name: ORIGINAL_SOUND, speech: true });
   }
 
   /** The video's sound track turned out to be empty. */
@@ -602,9 +610,85 @@ export class StoryVideoService {
     };
   }
 
+  /**
+   * Every heard track as its own WAV, plus their mix, in one zip for another
+   * editor. All start at 0:00 and have the same length, which is the video's
+   * when there is one. One gain over all of them, and only to avoid clipping,
+   * so the tracks add up to the mix.
+   */
+  submitStems(storyId: string, { keep = false }: { keep?: boolean } = {}): Job {
+    this.requireStory(storyId);
+    const title = fileStem(this.svc.getStory(storyId)!.title);
+    void this.sweepExports();
+    return this.svc.jobs.submit("export", { story_id: storyId, stems: true }, async (handle) => {
+      const mixed = this.svc.mixLanes(storyId, handle);
+      if (mixed === null) throw new ModelError("Story not found.");
+      const names = new Map(this.svc.listTracks(storyId).map((t) => [t.track_index, t.name]));
+      const from = mixed.sampleRate;
+      const sampleRate = from === 48_000 || from === 44_100 ? from : 48_000;
+      const frames = Math.round((this.store.current(storyId)?.duration_s ?? mixed.frames / from) * sampleRate);
+      const stems = [...mixed.lanes.keys()]
+        .sort((a, b) => a - b)
+        .map((lane) => {
+          const audio = mixed.lanes.get(lane)!;
+          mixed.lanes.delete(lane); // a long story's tracks are large: hold each once
+          return {
+            name: names.get(lane) || `Track ${lane}`,
+            audio: slicePadded(from === sampleRate ? audio : resampleFast(audio, from, sampleRate), 0, frames),
+          };
+        });
+      const width = Math.max(...stems.map((s) => s.audio.length));
+      const mix = Array.from({ length: width }, () => new Float32Array(frames));
+      let peak = 0;
+      for (const { audio } of stems) {
+        mix.forEach((out, ch) => {
+          const source = audio[Math.min(ch, audio.length - 1)]!;
+          for (let i = 0; i < frames; i++) {
+            out[i]! += source[i]!;
+            peak = Math.max(peak, Math.abs(source[i]!));
+          }
+        });
+      }
+      for (const channel of mix) for (const v of channel) peak = Math.max(peak, Math.abs(v));
+      const gain = peak > 0.99 ? 0.99 / peak : 1;
+
+      const id = randomUUID();
+      const dir = keep ? join(this.svc.config.paths.root, "exports", "stems") : this.exportsDir;
+      const path = join(dir, keep ? `${title} stems ${id.slice(0, 8)}.zip` : `${id}.zip`);
+      mkdirSync(dir, { recursive: true });
+      await this.checkDisk(dir, frames * width * 3 * (stems.length + 1) * 2);
+      const tmp = await mkdtemp(join(tmpdir(), "mirli-stems-"));
+      try {
+        const entries: ZipEntry[] = [];
+        const files = [...stems.map((s, i) => ({ ...s, name: `${String(i + 1).padStart(2, "0")} ${fileStem(s.name)}` })),
+          { name: "Mix", audio: mix }];
+        for (const [i, file] of files.entries()) {
+          await new Promise(setImmediate); // lets a cancel in
+          handle.checkCancelled();
+          handle.progress(0.6 + (0.3 * i) / files.length, "Writing the tracks", "encoding");
+          const source = join(tmp, `${i}.wav`);
+          const audio = gain === 1 ? file.audio : file.audio.map((ch) => ch.map((v) => v * gain));
+          dsp.writeWav(source, audio, sampleRate);
+          entries.push({ name: `${file.name}.wav`, source });
+        }
+        await writeZip(path, entries);
+        handle.checkCancelled();
+        const made = this.exported(
+          storyId, id, "stems", ".zip", `${title} stems`, (await stat(path)).size, frames / sampleRate,
+        );
+        return { sounds: [], story_id: storyId, export: { ...made, path, files: entries.map((e) => e.name) } };
+      } catch (exc) {
+        await rm(path, { force: true }).catch(() => {});
+        throw exc;
+      } finally {
+        await rm(tmp, { recursive: true, force: true }).catch(() => {});
+      }
+    });
+  }
+
   /** An export on this disk, waiting to be downloaded or kept. Null for a name that isn't one. */
   async exportFile(file: string): Promise<string | null> {
-    if (!/^[0-9a-f-]{36}\.(mp4|mov|wav)$/.test(file)) return null;
+    if (!/^[0-9a-f-]{36}\.(mp4|mov|wav|zip)$/.test(file)) return null;
     const path = join(this.exportsDir, file);
     if ((await stat(path).catch(() => null))?.isFile()) return path;
     const name = await readFile(join(this.exportsDir, `${file.slice(0, 36)}.kept`), "utf8").catch(() => null);
@@ -648,7 +732,7 @@ export class StoryVideoService {
 /** Delete files in `dir` not touched since `before` that `goes` picks. Only
  *  files with the names this module gives them. */
 async function sweepDir(dir: string, before: number, goes: (name: string) => boolean): Promise<void> {
-  const ours = new Set([".part", ".wav", ".mp4", ".mov", ".webm", ".mkv"]);
+  const ours = new Set([".part", ".zip", ".wav", ".mp4", ".mov", ".webm", ".mkv"]);
   for (const name of await readdir(dir).catch(() => [] as string[])) {
     if (!/^[0-9a-f-]{36}\./.test(name) || !ours.has(extname(name)) || !goes(name)) continue;
     const path = join(dir, name);

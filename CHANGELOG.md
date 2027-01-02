@@ -57,6 +57,8 @@ to follow [Semantic Versioning](https://semver.org/).
 - The website has a page for exporting sounds to Godot, Unity, Unreal, the web and mobile, with packs to download. The speech API page shows how to point an app written for ElevenLabs at Mirli.
 - Fit music to a scene: mark a region in the studio and turn on **Fit to marked region** in the **Prompt** panel. The music starts at the region's start and its ending lands on the region's end. Close to a model's longest length it can end a few seconds early. Also `fit: "end"` in the API and `mirli.generate`.
 - Studio stories export captions of their spoken lines as SRT or VTT, with speaker names on or off. `mirli.export_story` takes `captions` too.
+- Export a studio story as stems: a zip with a full-length WAV for each track and the mix they add up to. Also `stems` in `POST /api/stories/<STORY_ID>/export` and `mirli.export_story`.
+- Replacing a story's video keeps its original sound's track, volume, mute and devices.
 - Download models where huggingface.co is blocked: set **Download mirror** in Settings, or `HF_ENDPOINT`. Files from a mirror are checked against checksums that ship with Mirli, and your Hugging Face token is never sent to one.
 - The create panel, the assistant chat, Voice Lab, Agents, audiobooks, Listen, Calls, the Console and the Studio's script, MIDI, timeline, effects, history and video panels are in Simplified Chinese too. **Settings > Interface** says when a language is only partly translated.
 - Pasted Chinese scripts split at 。！？, keep to the length limit, and give lines like 小红：你好。 to their speaker.

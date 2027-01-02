@@ -112,14 +112,16 @@ export class StoryVideoStore {
   /** Attach a new video, taking off the one that was there. */
   attach(row: Omit<VideoRow, "created_at" | "removed_at" | "removed_clips" | "audio_sound_id">): VideoRow {
     this.conn.transaction(() => {
-      this.takeOff(row.story_id);
+      // One time for both: how `replaced` knows which one it took over from.
+      const at = this.now();
+      this.takeOff(row.story_id, at);
       this.prep(
         `INSERT INTO story_videos (id, story_id, name, filename, mime, size_bytes, duration_s,
              width, height, fps, codec, has_audio, created_at)
          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       ).run(
         row.id, row.story_id, row.name, row.filename, row.mime, row.size_bytes, row.duration_s,
-        row.width, row.height, row.fps, row.codec, row.has_audio, this.now(),
+        row.width, row.height, row.fps, row.codec, row.has_audio, at,
       );
       this.touch(row.story_id);
     })();
@@ -135,7 +137,7 @@ export class StoryVideoStore {
     })();
   }
 
-  private takeOff(storyId: string): boolean {
+  private takeOff(storyId: string, at = this.now()): boolean {
     const video = this.current(storyId);
     if (video === null) return false;
     // Splitting, cleaning or separating the original sound puts a new sound in
@@ -159,7 +161,7 @@ export class StoryVideoStore {
       this.prep("DELETE FROM story_tracks WHERE story_id=? AND track_index=?").run(storyId, lane);
     }
     this.prep("UPDATE story_videos SET removed_at=?, removed_clips=? WHERE id=?").run(
-      this.now(),
+      at,
       JSON.stringify({ clips, tracks } satisfies TakenOff),
       video.id,
     );
@@ -209,6 +211,44 @@ export class StoryVideoStore {
       storyId,
     ) as { id: string }[];
     ids.forEach(({ id }, i) => this.prep("UPDATE story_segments SET position=? WHERE id=?").run(i, id));
+  }
+
+  /**
+   * How the original sound of the video this one replaced was mixed: its lane
+   * and that lane's settings, for the new one to take over. Null when `video`
+   * replaced nothing, or nothing it replaced had its sound on the timeline.
+   */
+  replaced(
+    video: VideoRow,
+    seen: string[] = [],
+  ): { lane: number; track: Row | null; gain_db: number; muted: boolean } | null {
+    seen = [...seen, video.id];
+    const before = this.prep(
+      `SELECT * FROM story_videos WHERE story_id=? AND removed_at>=? AND id NOT IN (SELECT value FROM json_each(?))
+       ORDER BY removed_at DESC LIMIT 1`,
+    ).get(video.story_id, video.created_at, JSON.stringify(seen)) as VideoRow | undefined;
+    if (!before?.removed_clips) return null;
+    const { clips, tracks, owed } = JSON.parse(before.removed_clips) as TakenOff;
+    // Taken off before its sound was placed: go by the one it took over from.
+    if (before.audio_sound_id === null || owed) return this.replaced(before, seen);
+    const clip = clips.find((c) => !c.muted) ?? clips[0];
+    // Its clips had all been deleted: the new sound comes in silent.
+    if (!clip) return { lane: -1, track: null, gain_db: 0, muted: true };
+    const track = tracks.find((t) => t.track_index === clip.track_index)
+      ?? (this.prep("SELECT * FROM story_tracks WHERE story_id=? AND track_index=?").get(
+        video.story_id, clip.track_index,
+      ) as Row | undefined);
+    return {
+      lane: clip.track_index,
+      track: track ?? null,
+      gain_db: Number(clip.gain_db ?? 0),
+      muted: Boolean(clip.muted),
+    };
+  }
+
+  /** Give a lane the settings another one had. */
+  copyTrack(track: Row, lane: number): void {
+    this.putBack("story_tracks", { ...track, track_index: lane });
   }
 
   /** The sound was ready only after its video came off: `restore` is to say

@@ -186,6 +186,7 @@ const timeline: TranslationOf<typeof timelineText> = {
   videoExport: {
     startFailed: "无法开始导出",
     exported: "视频已导出",
+    stemsExported: "分轨已导出",
     failed: "无法导出视频",
     encoding: "正在编码视频",
     mixFailed: "无法读取混音。",

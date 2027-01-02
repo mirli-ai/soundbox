@@ -75,7 +75,7 @@ import type {
   Unsubscribe,
 } from "./api";
 import { ApiError, DESKTOP_CAPABILITIES } from "./api";
-import type { StoryMarker, StoryPicture, StoryVideo } from "./api";
+import type { StoryMarker, StoryPicture, StoryVideo, VideoExport } from "./api";
 import type { AgentCall, AgentPlan, AgentPlanRequest, AgentRunResult, TrashItem, TrashKind } from "./api";
 
 /** `npm run dev:mock:sandboxed`: play a sandboxed server (MIRLI_SANDBOXED=1). */
@@ -4143,6 +4143,23 @@ export const mockApi: MirliApi = {
 
   async revealVideoExport(): Promise<void> {
     throw new ApiError("Video export needs the Mirli app.", 501);
+  },
+
+  async exportStems(storyId): Promise<JobRef> {
+    const used = segments.filter((s) => s.story_id === storyId && s.sound_id);
+    const lanes = [...new Map(used.map((s) => [s.track_index, s])).values()].sort((a, b) => a.track_index - b.track_index);
+    const files = lanes.flatMap((clip, i) => {
+      const sound = sounds.find((s) => s.id === clip.sound_id);
+      return sound ? [{ name: `${String(i + 1).padStart(2, "0")} Track ${clip.track_index}.wav`, url: sound.file }] : [];
+    });
+    const zip = await mockZip(files);
+    return startMockJob("export", () => ({
+      sounds: [],
+      export: {
+        id: nextId("export"), kind: "stems", url: URL.createObjectURL(zip), file_name: "stems.zip",
+        size_bytes: zip.size, duration_s: Math.max(...used.map((s) => s.start_s + (s.duration_s ?? 0))), path: "",
+      } satisfies VideoExport,
+    }));
   },
 
   async exportStory(storyId, mastering = null): Promise<JobRef> {

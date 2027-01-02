@@ -2507,12 +2507,27 @@ export function buildMcp(
           .optional()
           .describe("Also return the spoken lines as captions in this format."),
         speaker_names: z.boolean().default(true).describe("Put speaker names in the captions."),
+        stems: z
+          .boolean()
+          .optional()
+          .describe(
+            "Write every heard track as its own full-length WAV instead, with their mix, in one zip for " +
+              "another editor. Returns its path. Not with `mastering` or `captions`.",
+          ),
       },
     },
-    async ({ story_id, mastering, captions, speaker_names }, extra) =>
-      await track(extra, "mirli.export_story", { story_id, mastering, captions, speaker_names }, async (rec) => {
+    async ({ story_id, mastering, captions, speaker_names, stems }, extra) =>
+      await track(extra, "mirli.export_story", { story_id, mastering, captions, speaker_names, stems }, async (rec) => {
         const svc = getService();
+        if (stems && (mastering || captions)) throw new Error("`stems` cannot be combined with `mastering` or `captions`.");
         return claiming(svc, story_id, "mixing it down", async () => {
+        if (stems) {
+          const progress = new ProgressReporter(extra);
+          const done = await awaitJob(svc, storyVideos(svc).submitStems(story_id, { keep: true }).id, (j) => progress.job(j));
+          if (done.status !== "done") throw new Error(done.error ?? "The export " + done.status);
+          const { path, files, duration_s, size_bytes } = done.result!.export as Record<string, unknown>;
+          return json({ path, files, duration_s, size_bytes, open_in_studio: studioUrl(svc, story_id) });
+        }
         // First, so a story with nothing to caption says so before the mix.
         const captionFile = captions
           ? storyCaptions(svc, story_id, { format: captions, speakers: speaker_names })
