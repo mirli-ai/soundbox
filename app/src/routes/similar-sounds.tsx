@@ -50,9 +50,7 @@ function Similar({ id }: { id: string }) {
       ) : !found ? (
         <Skeleton className="h-36 w-full" />
       ) : !found.comparable ? (
-        <EmptyState icon={ScanSearchIcon} title={t.notComparable}>
-          {t.notComparableHint}
-        </EmptyState>
+        <EmptyState icon={ScanSearchIcon} title={t.notComparable} />
       ) : found.items.length ? (
         <ul aria-label={t.title} className="@container -mx-2 grid gap-px">
           {found.items.map((i) => row(i.sound))}

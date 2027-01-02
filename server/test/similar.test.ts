@@ -3,13 +3,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { buildApp } from "../src/app.js";
-import { type Audio, readWav, readWavStart, writeWav } from "../src/audio/dsp.js";
+import { type Audio, readWav, readWavPart, writeWav } from "../src/audio/dsp.js";
 import { Config } from "../src/config.js";
 import { buildMcp } from "../src/mcp/server.js";
 import { measure, soundVector } from "../src/similar/features.js";
+import { measureFile } from "../src/similar/worker.js";
 
 const RATE = 44_100;
 const N = (s: number): number => Math.round(s * RATE);
@@ -67,10 +68,49 @@ describe("what a sound is like", () => {
   });
 });
 
-describe("readWavStart", () => {
+describe("a long file", () => {
   it("hears a sound whose channels cancel out", () => {
     const a = hit(1)[0]!;
     expect(apart([a], [a, a.map((v) => -v)])).toBeLessThan(0.1);
+  });
+
+  it("is measured by where its sound starts and ends, not by the silence around it", () => {
+    const dir = mkdtempSync(join(tmpdir(), "similar-"));
+    const at = (seconds: number, start: number, audio: Audio): Float32Array => {
+      const path = join(dir, "a.wav");
+      const long = new Float32Array(N(seconds));
+      long.set(audio[0]!, N(start));
+      writeWav(path, [long], RATE);
+      return (measureFile({ path }) as { vector: Float32Array }).vector;
+    };
+    const far = (a: Float32Array, b: Float32Array): number => Math.hypot(...a.map((v, i) => v - b[i]!));
+    const alone = soundVector(hit(1), RATE)!;
+    for (const [seconds, start] of [[39, 0], [41, 0], [41, 40.2], [95, 39.8], [95, 85]] as const) {
+      expect(far(at(seconds, start, hit(1)), alone), `${seconds} s, from ${start} s`).toBeLessThan(0.5);
+    }
+    // Real length still counts, past what is listened to.
+    const long = soundVector(beep(440, 45), RATE)!;
+    expect(far(at(60, 2, beep(440, 45)), long)).toBeLessThan(0.5);
+    const silent = join(dir, "silent.wav");
+    writeWav(silent, [new Float32Array(N(90))], RATE);
+    expect(measureFile({ path: silent })).toEqual({ vector: null });
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("is only called unreadable when the file is at fault", () => {
+    const dir = mkdtempSync(join(tmpdir(), "similar-"));
+    expect(measureFile({ path: join(dir, "gone.wav") })).toHaveProperty("failed");
+    writeFileSync(join(dir, "bad.wav"), "not audio");
+    expect(measureFile({ path: join(dir, "bad.wav") })).toEqual({ vector: null });
+    const alloc = vi.spyOn(Buffer, "alloc").mockImplementation(() => {
+      throw new RangeError("Array buffer allocation failed");
+    });
+    try {
+      expect(measureFile({ path: join(dir, "bad.wav") })).toHaveProperty("failed");
+    } finally {
+      alloc.mockRestore();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("reads only the start, the same as the whole file has it", () => {
@@ -79,11 +119,14 @@ describe("readWavStart", () => {
     const left = tone(440, 2);
     writeWav(path, [left, left.map((v) => -v)], RATE);
     const whole = readWav(path);
-    const start = readWavStart(path, 0.5);
+    const start = readWavPart(path, 0.5)!;
+    expect(start.whole).toBe(false);
     expect(start.sampleRate).toBe(RATE);
     expect(start.audio.map((ch) => ch.length)).toEqual([N(0.5), N(0.5)]);
     expect(start.audio[1]).toEqual(whole.audio[1]!.slice(0, N(0.5)));
-    expect(readWavStart(path, 60)).toEqual(whole);
+    expect(readWavPart(path, 60)).toEqual({ ...whole, whole: true });
+    expect(readWavPart(path, 60, N(1.5))!.audio[1]).toEqual(whole.audio[1]!.slice(N(1.5)));
+    expect(readWavPart(path, 1, N(2))).toBeNull();
     rmSync(dir, { recursive: true, force: true });
   });
 });
@@ -188,6 +231,12 @@ describe("finding similar sounds", () => {
     await svc.similar.settled();
     expect((await find(svc.listSounds().items[0]!.id)).body.items).toHaveLength(3);
   }, 30_000);
+
+  it("closes at once while it rests between two sounds", async () => {
+    const similar = app.soundbox.similar as unknown as { running: Promise<void> | null; rest(ms: number): Promise<void>; close(): Promise<void> };
+    similar.running = similar.rest(600_000);
+    await similar.close();
+  });
 
   it("carries on after a database error", async () => {
     const { similar, db } = app.soundbox;

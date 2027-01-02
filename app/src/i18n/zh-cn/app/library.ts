@@ -124,7 +124,6 @@ const library: TranslationOf<typeof libraryText> = {
     includeVersions: "包含它的各个版本",
     empty: "没有相似的音频",
     notComparable: "无法比较",
-    notComparableHint: "该音频是静音，或无法读取。",
     loadFailed: "查找相似音频失败",
     pending: { other: "还有 {count} 个音频待检查" },
   },

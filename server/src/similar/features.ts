@@ -23,7 +23,7 @@ export const MAX_DISTANCE = 5;
 /** The rest of a long sound says little that its start has not. */
 export const MAX_S = 30;
 /** Quieter than this under the peak, at either end, is not part of the sound. */
-const TRIM_DB = -50;
+export const TRIM_DB = -50;
 const FRAME_S = 0.04;
 const BANDS = 40;
 const CEPSTRA = 13;
@@ -58,13 +58,13 @@ const MEAN = [
   32.996, 0.788, 4.771, 0.191, 1.626, 1.099, 1.599, 0.73, 0.807, 0.664,
   0.452, -0.118, 15.552, 10.185, 6.89, 5.758, 5.156, 4.774, 4.404, 4.259,
   4.113, 3.989, 3.793, 3.689, 11.633, 3.115, 5.309, 1.502, -12.62, 3.187,
-  -1.381, -2.388, 0.417, 16.419, 2.241, 2.004, 1.836, 0.205,
+  -1.381, -2.247, 0.417, 16.419, 2.241, 2.004, 1.836, 0.205,
 ];
 const SPREAD = [
   43.279, 21.001, 12.482, 9.326, 7.187, 6.525, 5.727, 5.327, 4.576, 4.022,
   3.996, 3.684, 8.428, 5.622, 3.456, 2.718, 2.328, 2.19, 2.069, 1.829,
   1.852, 1.766, 1.689, 1.658, 9.126, 2.397, 2.797, 0.872, 8.925, 1.847,
-  3.013, 2.415, 0.123, 6.204, 1.824, 0.503, 1.467, 0.235,
+  3.013, 2.468, 0.123, 6.204, 1.824, 0.503, 1.467, 0.235,
 ];
 
 /** A sound as a point: the distance between two is how unlike they are. Null
@@ -79,6 +79,8 @@ export function soundVector(audio: Audio, sampleRate: number, totalS?: number): 
   });
 }
 
+/** The peak under which there is nothing to measure. */
+export const AUDIBLE = 1e-4;
 const peakOf = (ch: Float32Array): number => ch.reduce((peak, v) => Math.max(peak, Math.abs(v)), 0);
 
 /**
@@ -87,7 +89,7 @@ const peakOf = (ch: Float32Array): number => ch.reduce((peak, v) => Math.max(pea
  */
 export function measure(audio: Audio, sampleRate: number, totalS?: number): number[] | null {
   // Channels that cancel out leave an empty mix of an audible sound.
-  const whole = [mixToMono(audio), ...audio].find((ch) => peakOf(ch) >= 1e-4);
+  const whole = [mixToMono(audio), ...audio].find((ch) => peakOf(ch) >= AUDIBLE);
   if (!whole) return null;
   const peak = peakOf(whole);
   // Against its own peak, so a quiet copy is cut where a loud one is.
@@ -252,11 +254,13 @@ function envelopeShape(mono: Float32Array, sampleRate: number): { envelope: numb
   });
   const top = level[peak]! || 1e-9;
   const begin = level.findIndex((v) => v >= 0.1 * top);
-  const attack = Math.max(1, level.findIndex((v) => v >= 0.9 * top) - begin) * 0.005;
-  let decay = n - 1 - peak;
-  for (let i = peak; i < n; i++) {
+  // Not the loudest step itself: rounding decides which that is in a steady tone.
+  const up = level.findIndex((v) => v >= 0.9 * top);
+  const attack = Math.max(1, up - begin) * 0.005;
+  let decay = n - 1 - up;
+  for (let i = up; i < n; i++) {
     if (level[i]! < 0.1 * top) {
-      decay = i - peak;
+      decay = i - up;
       break;
     }
   }

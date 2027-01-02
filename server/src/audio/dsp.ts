@@ -15,7 +15,7 @@
  */
 
 import { spawn } from "node:child_process";
-import { closeSync, mkdirSync, openSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { closeSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 // wavefile is CommonJS and has no named ESM export, so the interop default
 // import is the only form that resolves at runtime under NodeNext.
@@ -818,30 +818,40 @@ export function readWav(path: string): { audio: Audio; sampleRate: number } {
 }
 
 /**
- * The first `seconds` of a WAV, without reading the rest: an hour of audio is
- * hundreds of megabytes once decoded.
+ * `seconds` of a WAV from frame `start`, without reading the rest: an hour of
+ * audio is hundreds of megabytes once decoded. `whole` when it is all of the
+ * file, which it also is for a header this can't cut up. Null past the end.
  */
-export function readWavStart(path: string, seconds: number): { audio: Audio; sampleRate: number } {
+export function readWavPart(
+  path: string,
+  seconds: number,
+  start = 0,
+): { audio: Audio; sampleRate: number; whole: boolean } | null {
   const fd = openSync(path, "r");
   let bytes: Buffer | null = null;
   try {
+    const fileSize = fstatSync(fd).size;
     const head = Buffer.alloc(64 * 1024);
     const got = readSync(fd, head, 0, head.length, 0);
-    let bytesPerSecond = 0;
+    let sampleRate = 0;
     let blockAlign = 1;
     for (let at = 12; at + 8 <= got && head.toString("latin1", 0, 4) === "RIFF"; ) {
       const id = head.toString("latin1", at, at + 4);
       const size = head.readUInt32LE(at + 4);
       if (id === "fmt " && at + 24 <= got) {
-        bytesPerSecond = head.readUInt32LE(at + 16);
+        sampleRate = head.readUInt32LE(at + 12);
         blockAlign = Math.max(1, head.readUInt16LE(at + 20));
       }
       if (id === "data") {
-        const want = Math.floor((seconds * bytesPerSecond) / blockAlign) * blockAlign;
-        if (!want || size <= want) break;
+        const from = at + 8 + start * blockAlign;
+        // A file cut short, or still being written, can claim more than it has.
+        const left = Math.min(size, fileSize - at - 8) - start * blockAlign;
+        const want = Math.min(Math.floor(seconds * sampleRate) * blockAlign, left - (left % blockAlign));
+        if (start && want <= 0) return null;
+        if (want <= 0 || (!start && left <= want)) break;
         bytes = Buffer.alloc(at + 8 + want);
         head.copy(bytes, 0, 0, at + 8);
-        readSync(fd, bytes, at + 8, want, at + 8);
+        readSync(fd, bytes, at + 8, want, from);
         bytes.writeUInt32LE(bytes.length - 8, 4);
         bytes.writeUInt32LE(want, at + 4);
         break;
@@ -851,7 +861,8 @@ export function readWavStart(path: string, seconds: number): { audio: Audio; sam
   } finally {
     closeSync(fd);
   }
-  return bytes ? decodeWav(bytes) : readWav(path);
+  if (bytes) return { ...decodeWav(bytes), whole: false };
+  return start ? null : { ...readWav(path), whole: true };
 }
 
 /** dwChannelMask wavefile writes for WAVE_FORMAT_EXTENSIBLE. */

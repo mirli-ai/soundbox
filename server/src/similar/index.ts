@@ -54,11 +54,14 @@ export class SimilarSounds {
   private worker: Worker | null = null;
   private running: Promise<void> | null = null;
   private timer: NodeJS.Timeout | null = null;
+  /** Ends the rest between two sounds. */
+  private wake: (() => void) | null = null;
   private closed = false;
   started = false;
   /** One sound in the worker at a time. */
   private turn: Promise<unknown> = Promise.resolve();
-  /** Not tried again until the server restarts: no file, or it took the worker down. */
+  /** Not tried again until the server restarts: no file, no memory for it, or
+   *  it took the worker down. */
   private readonly skipped = new Set<string>();
 
   constructor(
@@ -80,6 +83,7 @@ export class SimilarSounds {
     this.closed = true;
     this.db.onSoundSaved = null;
     if (this.timer) clearTimeout(this.timer);
+    this.wake?.();
     await this.stopWorker();
     await this.running;
   }
@@ -93,7 +97,7 @@ export class SimilarSounds {
   /** Measures `id` first if it has to. Null if there is no such sound. */
   async find(id: string, { limit = 20, related = false } = {}): Promise<SimilarResult | null> {
     if (this.db.getVisibleSound(id) === null) return null;
-    if (this.row(id) === undefined) {
+    if (this.row(id) === undefined && !this.skipped.has(id)) {
       const job = this.job(id);
       if (job) await this.measure(job);
       if (this.closed) return null;
@@ -149,8 +153,7 @@ export class SimilarSounds {
 
   private job(id: string): Job | null {
     const path = this.pathOf(id);
-    const sound = this.db.getSound(id);
-    return path && sound ? { id, path, duration_s: sound.duration_s } : null;
+    return path ? { id, path } : null;
   }
 
   /** Newest first: what was just made is what people look for. */
@@ -205,7 +208,7 @@ export class SimilarSounds {
         const began = performance.now();
         await this.measure(job);
         // As long again, so it never takes more than half of one core.
-        await new Promise((r) => setTimeout(r, Math.min(1000, performance.now() - began)).unref());
+        await this.rest(Math.min(1000, performance.now() - began));
       }
     }
     // Its memory goes with it.
@@ -213,15 +216,26 @@ export class SimilarSounds {
     await this.stopWorker();
   }
 
+  private async rest(ms: number): Promise<void> {
+    if (this.closed) return;
+    let timer: NodeJS.Timeout | undefined;
+    await new Promise<void>((resolve) => {
+      this.wake = resolve;
+      timer = setTimeout(resolve, ms).unref();
+    });
+    clearTimeout(timer);
+    this.wake = null;
+  }
+
   private measure(job: Job): Promise<void> {
     const next = this.turn.then(async () => {
       if (this.closed || this.row(job.id) !== undefined) return;
       const measured = await this.ask(job).catch((exc) => {
-        if (!this.closed) log.info(`could not measure ${job.id}: ${String(exc)}`);
-        return { missing: true } as const;
+        return { failed: String(exc) };
       });
       if (this.closed) return;
-      if ("missing" in measured) {
+      if ("failed" in measured) {
+        log.info(`could not measure ${job.id}: ${measured.failed}`);
         this.skipped.add(job.id);
         return;
       }
@@ -235,7 +249,7 @@ export class SimilarSounds {
     return next;
   }
 
-  private ask({ path, duration_s }: Job): Promise<Measured> {
+  private ask({ path }: Job): Promise<Measured> {
     const worker = (this.worker ??= this.startWorker());
     return new Promise((resolve, reject) => {
       const done = (): void => {
@@ -254,7 +268,7 @@ export class SimilarSounds {
         reject(new Error(`the worker stopped (exit ${code})`));
       };
       worker.on("message", onMessage).on("error", onError).on("exit", onExit);
-      worker.postMessage({ path, duration_s } satisfies MeasureJob);
+      worker.postMessage({ path } satisfies MeasureJob);
     });
   }
 
