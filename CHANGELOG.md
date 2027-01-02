@@ -90,6 +90,7 @@ to follow [Semantic Versioning](https://semver.org/).
 - Vevo2 is no longer picked to read text with no voice chosen. It needs a voice recording to copy.
 - Cancelling a read before it starts no longer leaves an empty session in the library.
 - Speech to text from ElevenLabs' Python SDK no longer fails with `entity_detection is not supported`.
+- Searching the website's sound effects lists matching sounds first, and a collection only when its name fits the search.
 - When the prompt assistant can't be reached, takes too long, refuses the request or returns an error, the message says so instead of blaming Hugging Face.
 - Access checks are applied consistently to every route.
 - The studio works on a phone: one panel at a time at full width, with a tab for each, and **Export** no longer sits under the profile button.

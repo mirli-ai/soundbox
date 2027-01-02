@@ -3,7 +3,7 @@ import built from "../../app/src/content/sfx/library-search.json";
 import sounds from "../../app/src/content/sfx/library-sounds.json";
 import { buildLibrarySearch, searchLibrary, type LibrarySearchIndex } from "../../app/src/content/sfx/library-search";
 import type { LibrarySound } from "../../app/src/content/sfx/library";
-import { matchesWords, queryWords, startsWords } from "../../app/src/lib/match-words";
+import { matchCollections, matchesWords, queryWords, startsWords } from "../../app/src/lib/match-words";
 
 const SOUNDS = sounds as unknown as Record<string, LibrarySound[]>;
 const INDEX = built as unknown as LibrarySearchIndex;
@@ -50,4 +50,24 @@ it("points each result at the sound's own file and group", () => {
     expect(first.get(key)?.title).toBe(h.title);
     expect(first.get(key)?.group).toBe(h.group);
   }
+});
+
+it("lists a collection only when the search is about it", () => {
+  const rows = [
+    { slug: "door", texts: ["door", "door sliding glass door"] },
+    { slug: "wind", texts: ["wind", "wind gust slams a door"] },
+    { slug: "rain", texts: ["rain", "rain full thunderstorm heavy"] },
+    { slug: "train", texts: ["train", "train doors closing"] },
+    { slug: "footsteps", texts: ["footsteps", "footsteps boots on gravel"] },
+    { slug: "cartoon", texts: ["cartoon", "cartoon sad trombone"] },
+  ];
+  const find = (query: string, anySample = false) => matchCollections(rows, queryWords(query), anySample).map((r) => r.slug);
+  expect(find("door slam")).toEqual([]);
+  expect(find("door")).toEqual(["door"]);
+  expect(find("heavy rain")).toEqual(["rain"]);
+  expect(find("rain")).toEqual(["rain"]);
+  expect(find("steps")).toEqual(["footsteps"]);
+  // Only a collection has it, so a sample is enough.
+  expect(find("sad trombone")).toEqual([]);
+  expect(find("sad trombone", true)).toEqual(["cartoon"]);
 });

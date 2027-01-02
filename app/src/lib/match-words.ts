@@ -27,3 +27,24 @@ export function startsWords(text: string, words: string[]): boolean {
   const starts = fold(text).split(/[^\p{L}\p{M}\p{N}]+/u);
   return words.every((w) => starts.some((s) => s.startsWith(w)));
 }
+
+/**
+ * The collections a search is about. `texts` is the collection's own names,
+ * then one text per sample that starts with those names.
+ *
+ * The name has to start with one of the words, and the rest have to be there
+ * too: "heavy rain" finds Rain, but "door slam" does not find Wind for having
+ * a gust that slams a door. Part of a name is enough when nothing starts that
+ * way, so "steps" finds Footsteps. With `anySample`, for when the sound list
+ * has nothing, a sample with every word is enough.
+ */
+export function matchCollections<T extends { texts: string[] }>(rows: T[], words: string[], anySample: boolean): T[] {
+  const inSample = (row: T) => row.texts.slice(1).some((text) => startsWords(text, words));
+  const named = rows.filter((row) =>
+    startsWords(row.texts[0], words) || (words.some((w) => startsWords(row.texts[0], [w])) && inSample(row)));
+  if (named.length) return named;
+  const partly = rows.filter((row) => matchesWords(row.texts[0], words));
+  if (partly.length || !anySample) return partly;
+  const close = rows.filter(inSample);
+  return close.length ? close : rows.filter((row) => row.texts.some((text) => matchesWords(text, words)));
+}
