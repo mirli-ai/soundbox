@@ -229,6 +229,9 @@ describe("where a word ends", () => {
     ["O'Brien's", "O'Brien", "X's"],
     ["I can't", "can", "I can't"],
     ["Qur'an", "Qur", "Qur'an"],
+    ["O’Brien and O'Brien’s", "O'Brien", "X and X’s"],
+    ["O'Brien and O’Brien", "O’Brien", "X and X"],
+    ["rock ‘n’ roll, rock ’n’ roll", "rock 'n' roll", "X, X"],
   ])("%s with a rule for %s", (text, term, out) => {
     expect(read(text, term)).toBe(out);
   });
@@ -241,6 +244,9 @@ describe("where a word ends", () => {
     ["我用Mirlis工作", "Mirli", "我用Mirlis工作"],
     ["ラーメン", "ラ", "Xーメン"],
     ["कमल कम", "कम", "कमल X"],
+    ["서울에 갔다. 서울은 크다", "서울", "X에 갔다. X은 크다"],
+    ["남서울에", "서울", "남서울에"],
+    ["Mirli는 좋다", "Mirli", "X는 좋다"],
   ])("finds a term in text with no spaces: %s", (text, term, out) => {
     expect(read(text, term)).toBe(out);
   });

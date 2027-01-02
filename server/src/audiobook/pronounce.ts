@@ -54,7 +54,9 @@ export const MAX_REPLACEMENT = 500;
 
 /** Scripts that put no space between words, so nothing marks where one ends. */
 const UNSPACED = "\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}ー\\p{Script=Thai}\\p{Script=Lao}\\p{Script=Khmer}\\p{Script=Myanmar}";
-const ENDS_UNSPACED = new RegExp(`[${UNSPACED}]$`, "u");
+/** Korean has spaces, but a particle joins the end of a noun: "서울에". */
+const HANGUL = "\\p{Script=Hangul}";
+const ENDS_UNSPACED = new RegExp(`[${UNSPACED}${HANGUL}]$`, "u");
 const STARTS_UNSPACED = new RegExp(`^[${UNSPACED}]`, "u");
 /** A letter, accent or digit that would make the match part of a longer word. */
 const WORD_CHAR = `(?:(?![${UNSPACED}])[\\p{L}\\p{M}\\p{N}_])`;
@@ -64,7 +66,11 @@ const WORD_CHAR = `(?:(?![${UNSPACED}])[\\p{L}\\p{M}\\p{N}_])`;
  * in "Siobhan's" may follow a match.
  */
 const WORD_BEFORE = `(?<!${WORD_CHAR}|${WORD_CHAR}['’])`;
-const WORD_AFTER = `(?!${WORD_CHAR}|['’](?!(?:[sSdDmM]|ll|LL|re|RE|ve|VE)(?!${WORD_CHAR}))${WORD_CHAR})`;
+const WORD_AFTER = `(?!(?!${HANGUL})${WORD_CHAR}|['’](?!(?:[sSdDmM]|ll|LL|re|RE|ve|VE)(?!${WORD_CHAR}))${WORD_CHAR})`;
+
+/** Typed straight, and curly in most books: a rule with one finds the other. */
+const APOSTROPHES = /['‘’]/g;
+const straight = (s: string): string => s.replace(APOSTROPHES, "'");
 
 function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -74,7 +80,7 @@ function escapeRegExp(s: string): string {
 export function ruleRegExp(rule: Pick<PronunciationRule, "term" | "case_sensitive" | "whole_word">): RegExp | null {
   const term = rule.term.trim().normalize("NFC");
   if (!term) return null;
-  let body = escapeRegExp(term).replace(/\s+/g, "\\s+");
+  let body = escapeRegExp(term).replace(/\s+/g, "\\s+").replace(APOSTROPHES, "['‘’]");
   if (rule.whole_word) {
     // An accent still belongs to the letter before it, in any script.
     body = (STARTS_UNSPACED.test(term) ? "" : WORD_BEFORE) + body + (ENDS_UNSPACED.test(term) ? "(?!\\p{M})" : WORD_AFTER);
@@ -92,6 +98,7 @@ const fold = (s: string): string => s.toLowerCase().toUpperCase();
  */
 class RuleText {
   readonly text: string;
+  private plain: string | null = null;
   private folded: string | null = null;
 
   constructor(text: string) {
@@ -100,10 +107,11 @@ class RuleText {
 
   /** The rule's regex if its words are in the text at all, else null. */
   regExp(rule: PronunciationRule): RegExp | null {
-    const words = rule.term.trim().normalize("NFC").split(/\s+/);
+    const plain = (this.plain ??= straight(this.text));
+    const words = straight(rule.term.trim().normalize("NFC")).split(/\s+/);
     const there = rule.case_sensitive
-      ? words.every((w) => this.text.includes(w))
-      : words.every((w) => (this.folded ??= fold(this.text)).includes(fold(w)));
+      ? words.every((w) => plain.includes(w))
+      : words.every((w) => (this.folded ??= fold(plain)).includes(fold(w)));
     return there ? ruleRegExp(rule) : null;
   }
 
