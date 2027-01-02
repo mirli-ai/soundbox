@@ -13,7 +13,10 @@ describe("the words of a text", () => {
     ["Well. [pause 1s] [laugh] Fine.", ["Well.", "Fine."]],
     ["Tom & Jo paid 50 %.", ["Tom", "&", "Jo", "paid", "50", "%."]],
     ["今天，我有 3 apples。", ["今", "天，", "我", "有", "3", "apples。"]],
-    ["— Yes.", ["—Yes."]],
+    ["— Yes.", ["— Yes."]],
+    ["- Yes.", ["- Yes."]],
+    ["👍 Ok", ["👍 Ok"]],
+    ["「今天」", ["「今", "天」"]],
     ["...", []],
   ])("%s", (text, words) => expect(writtenWords(text)).toEqual(words));
 });
@@ -23,6 +26,14 @@ describe("times on the words as written", () => {
     expect(short(timeWritten("It cost $5 at 3:30.", [said("It cost five dollars at three thirty")]))).toEqual([
       "It 0-1", "cost 1-2", "$5 2-4", "at 4-5", "3:30. 5-7",
     ]);
+  });
+
+  it("leaves nothing that was said without a word", () => {
+    expect(short(timeWritten("It cost $5 million today.", [said("It cost five million dollars today")]))).toEqual([
+      "It 0-1", "cost 1-2", "$5 2-3", "million 3-5", "today. 5-6",
+    ]);
+    expect(short(timeWritten("Yes.", [said("um yes")]))).toEqual(["Yes. 0-2"]);
+    expect(short(timeWritten("$5 million", [said("five million dollars")]))).toEqual(["$5 0-1", "million 1-3"]);
   });
 
   it("gives a respelled name its own time", () => {
@@ -91,7 +102,7 @@ describe("timing a read", () => {
 });
 
 it("knows the aligner's languages by name, code and region", () => {
-  expect(["en", "en-GB", "English", "zh_CN", "yue", "nl", "auto", "", null].map(alignLanguage)).toEqual([
-    "English", "English", "English", "Chinese", "Cantonese", null, null, null, null,
+  expect(["en", "en-GB", "English", "zh_CN", "yue", "nl", "auto", "", null, "deu", "nld"].map(alignLanguage)).toEqual([
+    "English", "English", "English", "Chinese", "Cantonese", null, null, null, null, "German", null,
   ]);
 });

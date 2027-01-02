@@ -144,7 +144,8 @@ A successful response is `200 OK` with the audio. `X-Soundbox-Model` and
 
 Takes the same request as [Create speech](#create-speech) and returns JSON. It
 needs the Qwen3 Forced Aligner model; see
-[Word timings](./API-SPEECH.md#word-timings).
+[Word timings](./API-SPEECH.md#word-timings). `language_code` also says which
+language to time.
 
 | Field | Type | Description |
 |---|---|---|

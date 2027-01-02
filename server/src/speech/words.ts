@@ -34,12 +34,18 @@ const ALIGN_LANGUAGES: Record<string, string> = {
   ja: "Japanese", ko: "Korean", pt: "Portuguese", ru: "Russian", es: "Spanish",
 };
 
-/** The aligner's name for a language written as "en", "en-GB", "English" or "zh_CN", or null. */
+/** The three-letter codes ElevenLabs takes too. */
+const ISO_639_3: Record<string, string> = {
+  zho: "zh", cmn: "zh", eng: "en", fra: "fr", deu: "de", ita: "it", jpn: "ja", kor: "ko", por: "pt", rus: "ru", spa: "es",
+};
+
+/** The aligner's name for a language written as "en", "eng", "en-GB", "English" or "zh_CN", or null. */
 export function alignLanguage(language: string | null | undefined): string | null {
   const key = language?.trim().toLowerCase() ?? "";
   const byName = Object.values(ALIGN_LANGUAGES).find((n) => n.toLowerCase() === key);
   if (byName) return byName;
-  const code = key.split(/[-_]/)[0]!;
+  const first = key.split(/[-_]/)[0]!;
+  const code = ISO_639_3[first] ?? first;
   return Object.hasOwn(ALIGN_LANGUAGES, code) ? ALIGN_LANGUAGES[code]! : null;
 }
 
@@ -54,12 +60,13 @@ const bare = (word: string): string => word.normalize("NFKC").toLowerCase().repl
 export function writtenWords(text: string): string[] {
   const out: string[] = [];
   let before = "";
-  for (const [token] of stripTags(text).matchAll(WORD)) {
+  const plain = stripTags(text);
+  for (const { 0: token, index } of plain.matchAll(WORD)) {
     // An opening quote before a character that stands alone goes with it. A
     // mark with spaces round it, such as a dash, goes with the word before.
     if (LEADING.test(token) && !/[&%+=@#$€£¥°]/.test(token)) {
       if (out.length) out[out.length - 1] += ` ${token}`;
-      else before += token;
+      else before += /\s/.test(plain[index + token.length] ?? "") ? `${token} ` : token;
       continue;
     }
     out.push(before + token);
@@ -164,14 +171,24 @@ function timeStretch(words: string[], said: WordTime[]): WordTime[] | null {
   if (!pairs) return null;
   const out: WordTime[] = [];
   let at = heard[0]!.start_s;
+  /** When something was said before the first word it could belong to. */
+  let early: number | null = null;
   const put = (word: string, start: number, end: number) => {
-    const start_s = Math.max(at, start);
+    const start_s = Math.max(at, early ?? start);
+    early = null;
     at = Math.max(start_s, end);
     out.push({ word, start_s: round(start_s), end_s: round(at) });
   };
   /** Written words with no match, in the time of whatever was said there. */
   const share = (from: number, to: number, first: number, last: number) => {
-    if (from === to) return;
+    if (from === to) {
+      // "$5 million" is "five million dollars": the word before takes the rest.
+      if (first === last) return;
+      const before = out.at(-1);
+      if (!before) early = heard[first]!.start_s;
+      else before.end_s = round((at = Math.max(at, heard[last - 1]!.end_s)));
+      return;
+    }
     const start = first < last ? heard[first]!.start_s : at;
     const end = first < last ? heard[last - 1]!.end_s : at;
     const sizes = words.slice(from, to).map((w) => bare(w).length || 1);
@@ -201,8 +218,8 @@ export function characterTimes(text: string, words: WordTime[]): { character: st
   const times = new Array<[number, number] | undefined>(text.length);
   let at = 0;
   for (const w of words) {
-    // A dash or an emoji after the word is in the time up to the next one.
-    const letters = w.word.split(" ")[0]!;
+    // A dash or an emoji beside the word is in the time between two words.
+    const letters = w.word.replace(/^(?:[^\p{L}\p{N}\s]+\s)+(?=.*[\p{L}\p{N}])/u, "").split(" ")[0]!;
     const each = (w.end_s - w.start_s) / (letters.length || 1);
     for (let k = 0; k < letters.length; k++) {
       const found = masked.indexOf(letters[k]!, at);

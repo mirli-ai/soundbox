@@ -181,6 +181,18 @@ describe("word timings", () => {
     // The read is not left in the library.
     expect((await get("/api/sounds")).json().total).toBe(before);
   });
+
+  it("take ElevenLabs' language_code, for a model with no language setting", async () => {
+    align.mockClear();
+    const ask = async (language_code?: string) =>
+      (await post(`/elevenlabs/v1/text-to-speech/${voiceId}/with-timestamps?output_format=wav_44100`, { text: "- Ok", model_id: MODEL, language_code })).json().alignment;
+    const { characters } = await ask("de");
+    expect(characters.join("")).toBe("- Ok");
+    await ask("fra");
+    await ask();
+    expect(align.mock.calls.map((c) => c[2])).toEqual(["German", "French", "English"]);
+    expect(await ask("nl")).toBeNull();
+  });
 });
 
 it("reads audio.cpp's word list", () => {

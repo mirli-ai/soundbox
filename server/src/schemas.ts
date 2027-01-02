@@ -979,6 +979,8 @@ export const speakRequestSchema = z.object({
   use_dictionary: z.boolean().nullish(),
   /** Also find when each word is said, for `GET /api/sounds/:id/words`. */
   word_timings: z.boolean().nullish(),
+  /** The language of the lines, for their word timings. Omit to work it out. */
+  text_language: z.string().max(40).nullish(),
   name: z.string().max(200).nullish(),
   tags: z.array(z.string()).default([]).transform(normalizeTags),
   session_id: z.string().nullish(),

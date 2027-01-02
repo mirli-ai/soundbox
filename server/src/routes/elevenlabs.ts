@@ -468,7 +468,7 @@ function registerSpeech(app: FastifyInstance, svc: MirliService): void {
       client: CLIENT,
     };
     reply.header("X-Soundbox-Model", choice.model.id).header("X-Soundbox-Voice", headerSafe(choice.voiceName));
-    return { format, read };
+    return { format, read, language: body.language_code };
   };
 
   app.post("/v1/text-to-speech/:voice_id", async (request, reply) => {
@@ -477,9 +477,9 @@ function registerSpeech(app: FastifyInstance, svc: MirliService): void {
   });
 
   app.post("/v1/text-to-speech/:voice_id/with-timestamps", async (request, reply) => {
-    const { format, read } = await prepare(request, reply, WHOLE_FORMATS);
+    const { format, read, language } = await prepare(request, reply, WHOLE_FORMATS);
     await svc.requireAligner();
-    const sound = await queueSpeech(svc, hangUpSignal(reply), { ...read, wordTimings: true });
+    const sound = await queueSpeech(svc, hangUpSignal(reply), { ...read, wordTimings: true, language });
     try {
       const timed = svc.soundWords(sound.soundId);
       const characters = timed?.words.length ? characterTimes(read.text, timed.words) : null;

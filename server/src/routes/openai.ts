@@ -772,6 +772,8 @@ export interface SpeechRead {
   readNumbers?: ReadNumbers | null;
   /** Find when each word is said, for a read through the queue. */
   wordTimings?: boolean;
+  /** What language the caller says the text is, for its word timings. */
+  language?: string | null;
   /** Save a streamed read to the library. */
   keep: boolean;
   /** Who asked, for the sound's origin. */
@@ -837,6 +839,7 @@ export function queueSpeech(
       request_options: read.requestOptions,
       read_numbers: read.readNumbers,
       word_timings: read.wordTimings,
+      text_language: read.language,
       origin: { source: "api", client_name: read.client },
     }),
   );

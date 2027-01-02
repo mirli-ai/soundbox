@@ -4433,7 +4433,7 @@ export class MirliService {
         const { line, requestOptions } = resolved[i]!;
         const lineInfo = this.models.get(line.model ?? req.model).describe();
         const context = this.spokenContext(lineInfo, line.voice_id, { ...req.load_options, ...requestOptions }, req);
-        const words = await this.wordsOf(line.text, clip, spokenLanguage(stripTags(line.text), context), aligner!, handle);
+        const words = await this.wordsOf(line.text, clip, spokenLanguage(stripTags(line.text), { ...context, language: req.text_language || context.language }), aligner!, handle);
         if (words) timed.words.push(...words.map((w) => ({ ...w, start_s: round3(at + w.start_s), end_s: round3(at + w.end_s), line: i + 1 })));
         else timed.untimed_lines.push(i + 1);
         at += dsp.frameCount(clip.audio) / clip.sampleRate + req.gap_s;
