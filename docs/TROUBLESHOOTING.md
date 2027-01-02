@@ -38,8 +38,23 @@ The model needed more video memory than your graphics card had free. This is not
 | **audio.cpp did not finish in time** | Make a shorter sound, use fewer steps, or use a lighter model. Without a graphics card, long sounds can take many minutes. |
 | **audio.cpp ran but produced nothing** | Open **Details** on the card. Its last lines usually name the cause, such as a prompt the model cannot take. |
 | **The audio.cpp runtime is missing or cannot start** | Install the engine as in [A model does not download](#a-model-does-not-download). |
+| **Windows blocked the audio.cpp runtime** | See [Smart App Control blocks audio.cpp](#smart-app-control-blocks-audiocpp). |
 | **The CUDA runtime cannot use this GPU driver** | Update your NVIDIA graphics driver, then restart Mirli. |
 | **The queue is full** | Mirli makes one sound at a time. Wait for a sound to finish, then try again. |
+
+## Smart App Control blocks audio.cpp
+
+Smart App Control is a Windows 11 security feature. It blocks programs that are neither signed nor known to
+Microsoft. Mirli downloads its engine, audio.cpp, from that project's releases, and those programs are not signed,
+so Windows can refuse to run them. A policy set by your organization can do the same.
+
+- Installing the engine again does not help, because it is the same file.
+- This needs a signed build of audio.cpp, which does not exist yet. Follow
+  [issue 287](https://github.com/mirli-ai/soundbox/issues/287) for news.
+- Until then, models that run on audio.cpp do not work on that PC.
+
+To check what was blocked, open **Windows Security**, go to **Virus & threat protection**, and click
+**Protection history**.
 
 ## You hear nothing
 

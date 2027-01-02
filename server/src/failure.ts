@@ -48,6 +48,19 @@ interface Rule {
 
 const RULES: Rule[] = [
   {
+    // First: the text around it also says "exited with code" or "could not
+    // run", which other rules read as a broken or missing runtime.
+    topic: "app_control_blocked",
+    all: [/Smart App Control blocked|app control policy blocked/i],
+    title: "Windows blocked the audio.cpp runtime",
+    hint:
+      "Smart App Control, or a policy set by your organization, blocks programs that " +
+      "aren't signed, and audio.cpp isn't signed yet. Installing it again won't help. " +
+      "Your sounds and settings are not affected.",
+    fixes: [],
+    terminal: true,
+  },
+  {
     topic: "paging_file",
     all: [/(?:error|winerror|os error)\s*1455|paging file/i],
     title: "Windows could not map the model into memory",
@@ -111,7 +124,7 @@ const RULES: Rule[] = [
   {
     topic: "runtime_missing",
     all: [
-      /audiocpp_cli (disappeared|not found|is missing)|Could not run audio\.cpp|spawn .*ENOENT|runtime (is )?(missing|not installed)|no audio\.cpp runtime/i,
+      /audiocpp_cli (disappeared|not found|is missing)|Could not run audio\.cpp|spawn .*ENOENT|runtime (is )?(missing|not installed)|no audio\.cpp runtime|did not start on this machine/i,
     ],
     title: "The audio.cpp runtime is missing or cannot start",
     hint:
@@ -156,7 +169,7 @@ const RULES: Rule[] = [
   },
   {
     topic: "download_stalled",
-    all: [/stalled|no data for \d+s/i],
+    all: [/\bstalled|no data for \d+s/i],
     title: "The download stopped receiving data",
     hint:
       "The connection went quiet for too long, more than once. What arrived is " +

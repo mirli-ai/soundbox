@@ -25,6 +25,9 @@ describe("classify", () => {
     ["audio.cpp finished but wrote no audio.\n\n<tail>", "no_audio"],
     ["gguf_init_from_file: invalid magic characters", "model_file_corrupt"],
     ["CUDA error: cudaErrorInsufficientDriver", "backend_mismatch"],
+    ["Windows Smart App Control blocked audiocpp_cli.exe.\n\nCould not run audio.cpp: Error: spawn UNKNOWN", "app_control_blocked"],
+    ["audio.cpp v0.9.7 downloaded but did not start on this machine (A Windows app control policy blocked a library audiocpp_cli.exe needs). Nothing was installed.", "app_control_blocked"],
+    ["audio.cpp v0.9.7 downloaded but did not start on this machine (audiocpp_cli.exe --version exited with code 3221225781). Nothing was installed.", "runtime_missing"],
   ])("%s → %s", (text, topic) => {
     expect(classify(text)).toBe(topic);
   });
@@ -36,6 +39,11 @@ describe("classify", () => {
 
   it("does not read any 1455 as the paging file", () => {
     expect(classify("wrote 1455 bytes then failed")).toBeNull();
+  });
+
+  it("does not read \"installed\" as a stalled download", () => {
+    expect(classify("Kokoro isn't installed.")).toBe("model_not_installed");
+    expect(classify("Nothing was installed.")).toBeNull();
   });
 
   it("returns null for the unknown", () => {
