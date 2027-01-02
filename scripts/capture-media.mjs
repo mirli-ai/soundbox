@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Re-shoot the product screenshots in `site/public/product/`.
+ * Re-shoot the product screenshots in `site/public/product/` and the docs
+ * screenshots in `site/public/docs/`.
  *
  *   node scripts/capture-media.mjs              # every shot
  *   node scripts/capture-media.mjs studio sfx   # only these
@@ -10,8 +11,9 @@
  * It starts the app on its in-browser mock backend (no server, no GPU, no data
  * directory) with the demo fixture in `app/src/lib/mock-demo.ts`, drives it
  * with Playwright at a fixed viewport (a larger one for the audiobook shots),
- * and writes each shot as WebP beside `manifest.json`, which records the
- * commit and the day they were taken.
+ * and writes each shot as WebP where the pages that use it expect it (`fileFor`
+ * below). `site/public/product/manifest.json` records the commit and the day
+ * each one was taken, so a run of a few shots updates only their entries.
  *
  * The screenshots went stale once because taking them was manual. To change
  * what a shot shows, edit the fixture or the `SHOTS` table below and run this
@@ -21,7 +23,7 @@
  */
 
 import { spawn, execFileSync } from "node:child_process";
-import { mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import { createServer } from "node:net";
 import path from "node:path";
@@ -35,6 +37,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const VIEWPORT = { width: 1200, height: 750 };
 const SCALE = 2;
 const WEBP_QUALITY = 0.9;
+/** Shots taken at once. Each has its own browser context, so its own mock. */
+const PARALLEL = 4;
 
 /** The demo studio project's id, fixed in the fixture so it has a URL. */
 const STUDIO = "#/studio/script/story-demo-trailer";
@@ -80,6 +84,17 @@ async function frameStudio(page) {
     const row = line.closest("li, [data-segment-id]") ?? line;
     scroller.scrollTop += row.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 4;
   });
+  await page.mouse.move(4, 4);
+}
+
+/** Describe a voice, wait for its takes and pick one. */
+async function describeVoice(page) {
+  await page.getByLabel("Description").fill("A lighthouse keeper in his seventies, low and weathered, in no hurry");
+  await page.getByLabel("Sample line").fill("The lamp goes on at dusk. It has never once gone on late.");
+  await page.getByRole("button", { name: /^Generate/ }).click();
+  await page.getByRole("radio").nth(1).click({ timeout: 30_000 });
+  await page.getByPlaceholder("Narrator").fill("The Keeper");
+  await page.evaluate(() => document.activeElement?.blur());
   await page.mouse.move(4, 4);
 }
 
@@ -139,7 +154,11 @@ const SHOTS = [
   // Also as a JPEG: link previews and search engines read the Studio shot
   // (og:image, schema.org `screenshot`), and not all of them read WebP.
   { name: "app-studio", route: STUDIO, prepare: frameStudio, jpeg: true },
-  { name: "app-sfx", route: "#/library/sfx" },
+  {
+    name: "app-sfx",
+    route: "#/library/sfx",
+    prepare: (page) => page.getByRole("button", { name: /^Play / }).first().waitFor(),
+  },
   { name: "app-music", route: "#/library/music", prepare: (page) => play(page, "Ember Run (main theme)") },
   { name: "app-library", route: "#/library", prepare: (page) => play(page, "Low Tide") },
   {
@@ -160,6 +179,7 @@ const SHOTS = [
   { name: "app-agents", route: "#/agents" },
   { name: "app-voice-new", route: "#/voice/new" },
   { name: "app-voice-clone", route: "#/voice/new/clone" },
+  { name: "app-voice-design", route: "#/voice/new/describe", viewport: { width: 1200, height: 1000 }, prepare: describeVoice },
   {
     name: "app-audiobook-import",
     route: "#/audiobooks",
@@ -174,8 +194,6 @@ const SHOTS = [
       await page.getByRole("button", { name: "Next", exact: true }).waitFor();
       // Select Chapter I, so the pane beside the list shows the book.
       await page.getByRole("textbox", { name: "Section title" }).nth(3).focus();
-      // The offer of a tour would sit over the corner of the shot.
-      await page.locator("[data-sonner-toaster]").evaluateAll((all) => all.forEach((el) => el.remove()));
       await page.mouse.move(4, 4);
     },
   },
@@ -321,6 +339,12 @@ const SHOTS = [
     prepare: async (page) => {
       await docsStartFresh(page, { route: "#/models" });
       await page.getByRole("button", { name: "Download HTDemucs 6-stem separation (audio.cpp)", exact: true }).click();
+      // The row opens the model's panel with the question on it, but React's
+      // development double-mount drops the question. Ask again from the panel.
+      await page.waitForTimeout(600);
+      if (!(await page.getByRole("dialog").count())) {
+        await page.getByRole("button", { name: "Download HTDemucs 6-stem separation (audio.cpp)", exact: true }).last().click();
+      }
       await page.getByRole("dialog").waitFor();
       await page.waitForTimeout(600);
     },
@@ -766,13 +790,12 @@ const SHOTS = [
     route: "#/library",
     prepare: async (page) => {
       await page.getByRole("button", { name: "More actions for Ember Run (main theme)" }).first().click();
-      await page.getByRole("menuitem", { name: "Split and open in Studio…" }).click();
-      await page.getByRole("dialog").waitFor();
+      await page.getByRole("menuitem", { name: "Open in Studio…" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: /^Split into stems/ }).click();
       // Keep vocals and drums, so the "what about the rest" choice shows.
       const dialog = page.getByRole("dialog");
-      // The four stem buttons, in order: vocals, drums, bass, other.
-      await dialog.locator("button[aria-pressed]").nth(2).click();
-      await dialog.locator("button[aria-pressed]").nth(3).click();
+      await dialog.getByRole("button", { name: "Bass" }).click();
+      await dialog.getByRole("button", { name: "Other" }).click();
       await page.waitForTimeout(300);
     },
     clip: (page) => unionBox(page, [page.getByRole("dialog")], 4),
@@ -782,8 +805,8 @@ const SHOTS = [
     route: "#/library",
     prepare: async (page) => {
       await page.getByRole("button", { name: "More actions for Ember Run (main theme)" }).first().click();
-      await page.getByRole("menuitem", { name: "Split and open in Studio…" }).waitFor();
-      await page.getByRole("menuitem", { name: "Split and open in Studio…" }).hover();
+      await page.getByRole("menuitem", { name: "Open in Studio…" }).waitFor();
+      await page.getByRole("menuitem", { name: "Open in Studio…" }).hover();
     },
     clip: (page) =>
       unionBox(page, [page.getByRole("menu"), page.locator("button", { hasText: "Ember Run (main theme)" })], 16),
@@ -1318,6 +1341,7 @@ const GIFS = [
   {
     // Describe a sound, generate, and play the take that lands in the list.
     name: "sfx-generate",
+    width: 800,
     route: "#/library/sfx",
     setup: async (page) => {
       await page.mouse.move(700, 420);
@@ -1414,12 +1438,32 @@ function webmToGif(webm, gif, { start, width, crop }) {
 
 const args = process.argv.slice(2);
 const gifMode = args.includes("--gifs");
-let outDir = gifMode ? path.join(ROOT, "site", "public", "docs", "gifs") : path.join(ROOT, "site", "public", "product");
+const PUBLIC = path.join(ROOT, "site", "public");
+const MANIFEST = path.join(PUBLIC, "product", "manifest.json");
+let outDir = null;
 const only = [];
 for (let i = 0; i < args.length; i++) {
   if (args[i] === "--out") outDir = path.resolve(args[++i]);
   else if (args[i] !== "--gifs") only.push(args[i].replace(/^app-/, ""));
 }
+/** Where a shot lives under `site/public/`: `app-*` are the product shots, and
+ *  `docs-<section>-*` belong to that section's guides. The making guides'
+ *  files keep their full name. */
+function fileFor(name, ext) {
+  if (gifMode) return `docs/gifs/${name}.${ext}`;
+  const docs = /^docs-([a-z]+)-(.+)$/.exec(name);
+  if (!docs) return `product/${name}.${ext}`;
+  const [, section, rest] = docs;
+  return `docs/${section}/${section === "making" ? name : rest}.${ext}`;
+}
+
+/** The path to write, with its folder made. `--out` puts every file in one folder. */
+function target(name, ext) {
+  const file = outDir ? path.join(outDir, `${name}.${ext}`) : path.join(PUBLIC, fileFor(name, ext));
+  mkdirSync(path.dirname(file), { recursive: true });
+  return file;
+}
+
 const table = gifMode ? GIFS : SHOTS;
 const shots = only.length
   ? table.filter((s) => only.includes(s.name.replace(/^app-/, "")))
@@ -1484,17 +1528,40 @@ async function settle(page, ms = 1200) {
   await page.waitForFunction(() => !document.querySelector('[data-slot="skeleton"]'), null, {
     timeout: 60_000,
   });
+  // Pictures that are on screen, such as book covers, have to have arrived.
+  await page.waitForFunction(
+    () =>
+      [...document.images].every((img) => {
+        const box = img.getBoundingClientRect();
+        return img.complete || box.bottom < 0 || box.top > innerHeight;
+      }),
+    null,
+    { timeout: 30_000 },
+  );
   await page.waitForTimeout(ms);
 }
 
-/** The What's new dialog opens on the first visit to each version (tours/
- *  whats-new.tsx), and every capture is a first visit. Close it the way a
- *  person would, which also marks its tours offered so no toast follows. */
-async function closeWhatsNew(page) {
-  const dialog = page.getByRole("dialog", { name: /^What's new/ });
-  if (!(await dialog.isVisible().catch(() => false))) return;
-  await dialog.getByRole("button", { name: "Close", exact: true }).last().click();
-  await dialog.waitFor({ state: "hidden" });
+/** Every capture is a first visit, when the app opens What's new and offers
+ *  its walkthroughs in toasts. Mark them all taken, with the app's own list. */
+async function tourState(page) {
+  await page.goto(base);
+  const ids = await page.evaluate(async () => (await import("/src/tours/index.ts")).TOURS.map((t) => t.id));
+  return JSON.stringify({ seen: ids, offered: ids, lastVersion: null });
+}
+
+/** What the browser remembers before the first paint. */
+async function seedStorage(context, theme, tours) {
+  await context.addInitScript(
+    ([t, tours]) => {
+      try {
+        localStorage.setItem("theme", t);
+        localStorage.setItem("mirli.tours", tours);
+      } catch {
+        /* about:blank has no storage */
+      }
+    },
+    [theme, tours],
+  );
 }
 
 /** PNG in, WebP out, encoded by the browser so the script needs no image
@@ -1529,12 +1596,24 @@ const vite = startVite(port);
 let browser;
 try {
   await waitFor(base);
-  browser = await chromium.launch();
-  mkdirSync(outDir, { recursive: true });
-
+  // The full Chromium, not the cut-down headless shell Playwright picks by
+  // default: that one draws the blurred player bar as black blocks.
+  browser = await chromium.launch({ channel: "chromium" });
   const encoder = await (await browser.newContext()).newPage();
   await encoder.goto("about:blank");
+  const first = await (await browser.newContext()).newPage();
+  const tours = await tourState(first);
+  await first.context().close();
 
+  // The commit the app was at, and whether the working tree had changes it
+  // does not record: normal for the run committed with its own fixture. Pull
+  // requests are squash-merged, so on main this names the pull request's
+  // commit, not one in history.
+  const taken = {
+    captured_on: new Date().toISOString().slice(0, 10),
+    commit: git("rev-parse", "HEAD"),
+    uncommitted_changes: Boolean(git("status", "--porcelain", "--", "app", "scripts")),
+  };
   const written = [];
   if (gifMode) {
     const videoDir = path.join(os.tmpdir(), `mirli-capture-${process.pid}`);
@@ -1546,13 +1625,7 @@ try {
         colorScheme: "dark",
         recordVideo: { dir: videoDir, size: viewport },
       });
-      await context.addInitScript(() => {
-        try {
-          localStorage.setItem("theme", "dark");
-        } catch {
-          /* the default theme is the dark one anyway */
-        }
-      });
+      await seedStorage(context, "dark", tours);
       await context.addInitScript(installPointer);
       const page = await context.newPage();
       // The video starts with the page; everything before `record` is cut.
@@ -1560,7 +1633,6 @@ try {
       page.on("pageerror", (err) => console.warn(`  [${gif.name}] page error: ${err.message}`));
       await page.goto(base + gif.route);
       await settle(page);
-      await closeWhatsNew(page);
       if (gif.setup) {
         await gif.setup(page);
         await settle(page, 600);
@@ -1571,7 +1643,7 @@ try {
       const video = page.video();
       await context.close();
       const file = `${gif.name}.gif`;
-      const out = path.join(outDir, file);
+      const out = target(gif.name, "gif");
       webmToGif(await video.path(), out, {
         start,
         crop: gif.crop,
@@ -1579,11 +1651,12 @@ try {
       });
       const size = statSync(out).size;
       const over = size > GIF_BUDGET ? "  (over the 3 MB budget: shorten it or narrow it)" : "";
+      written.push({ file: fileFor(gif.name, "gif"), route: gif.route, theme: "dark", ...taken });
       console.log(`  ${file}  ${(size / 1024 / 1024).toFixed(2)} MB${over}`);
     }
     rmSync(videoDir, { recursive: true, force: true });
   }
-  for (const shot of gifMode ? [] : shots) {
+  const takeShot = async (shot) => {
     // A context per shot: the mock keeps its state in the page, so every shot
     // starts from the same fixture whatever the one before it clicked.
     const context = await browser.newContext({
@@ -1592,19 +1665,11 @@ try {
       colorScheme: shot.theme ?? "dark",
       reducedMotion: "reduce",
     });
-    // next-themes reads this key before first paint.
-    await context.addInitScript((theme) => {
-      try {
-        localStorage.setItem("theme", theme);
-      } catch {
-        /* storage blocked: the default theme is the dark one anyway */
-      }
-    }, shot.theme ?? "dark");
+    await seedStorage(context, shot.theme ?? "dark", tours);
     const page = await context.newPage();
     page.on("pageerror", (err) => console.warn(`  [${shot.name}] page error: ${err.message}`));
     await page.goto(base + shot.route);
     await settle(page);
-    await closeWhatsNew(page);
     if (shot.prepare) {
       await shot.prepare(page);
       await settle(page, 600);
@@ -1612,41 +1677,50 @@ try {
     const file = `${shot.name}.webp`;
     // `clip`, when a shot has one, crops to the part of the window that matters.
     const clip = shot.clip ? await shot.clip(page) : undefined;
-    writeFileSync(path.join(outDir, file), await toWebp(encoder, await page.screenshot({ type: "png", clip })));
-    written.push({ file, route: shot.route, theme: shot.theme ?? "dark", ...(shot.viewport ? { viewport: shot.viewport } : {}) });
+    writeFileSync(target(shot.name, "webp"), await toWebp(encoder, await page.screenshot({ type: "png", clip })));
+    const entry = { route: shot.route, theme: shot.theme ?? "dark", ...(shot.viewport ? { viewport: shot.viewport } : {}), ...taken };
+    written.push({ file: fileFor(shot.name, "webp"), ...entry });
     console.log(`  ${file}`);
     if (shot.jpeg) {
       // At CSS size (1200x750): a preview card never shows more than that.
       const jpeg = `${shot.name}.jpg`;
       writeFileSync(
-        path.join(outDir, jpeg),
+        target(shot.name, "jpg"),
         await page.screenshot({ type: "jpeg", quality: 88, scale: "css" }),
       );
-      written.push({ file: jpeg, route: shot.route, theme: shot.theme ?? "dark" });
+      written.push({ file: fileFor(shot.name, "jpg"), ...entry });
       console.log(`  ${jpeg}`);
     }
     await context.close();
-  }
+  };
+  const queue = gifMode ? [] : [...shots];
+  const failed = [];
+  await Promise.all(
+    Array.from({ length: PARALLEL }, async () => {
+      for (let shot = queue.shift(); shot; shot = queue.shift()) {
+        // One shot whose page has moved on should not cost the others.
+        await takeShot(shot).catch((err) => failed.push(`${shot.name}: ${err.message.split("\n")[0]}`));
+      }
+    }),
+  );
 
-  // Only a full run describes the folder; a partial one would leave a
-  // manifest that names a commit most of the images were not taken at.
-  if (!only.length && !gifMode) {
+  if (!outDir) {
+    const before = existsSync(MANIFEST) ? JSON.parse(readFileSync(MANIFEST, "utf8")).shots : [];
+    const shotsByFile = new Map(before.map((s) => [s.file, s]));
+    for (const s of written) shotsByFile.set(s.file, s);
     const manifest = {
       generated_by: "scripts/capture-media.mjs",
-      captured_on: new Date().toISOString().slice(0, 10),
-      // The commit the app was at. Pull requests here are squash-merged, so
-      // on main this names the pull request's own commit, not one in history.
-      commit: git("rev-parse", "HEAD"),
-      // True when the working tree had changes the commit does not record:
-      // normal for the run that is about to be committed with its fixture.
-      uncommitted_changes: Boolean(git("status", "--porcelain", "--", "app", "scripts")),
       backend: "in-browser mock (VITE_MOCK=1) with the demo fixture, app/src/lib/mock-demo.ts",
       viewport: { ...VIEWPORT, device_scale_factor: SCALE },
       browser: `chromium ${browser.version()}`,
-      shots: written,
+      shots: [...shotsByFile.values()].sort((a, b) => a.file.localeCompare(b.file)),
     };
-    writeFileSync(path.join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
+    writeFileSync(MANIFEST, JSON.stringify(manifest, null, 2) + "\n");
     console.log("  manifest.json");
+  }
+  if (failed.length) {
+    console.error(`\n${failed.length} not taken:\n  ${failed.join("\n  ")}`);
+    process.exitCode = 1;
   }
 } finally {
   await browser?.close();

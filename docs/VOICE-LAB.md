@@ -53,6 +53,8 @@ You need a model that designs voices, such as VoxCPM2.
 4. Play the takes and select one. For more, click **Generate 3 takes** again.
 5. In **Name**, enter a name, and then click **Save voice**.
 
+![The Describe page with a description, a sample line, three takes with the second selected, and the name The Keeper](../site/public/product/app-voice-design.webp)
+
 The take becomes the voice's clip, and the description its notes. Takes you
 don't save are deleted when you leave the page.
 

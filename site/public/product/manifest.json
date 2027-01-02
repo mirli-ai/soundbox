@@ -1,80 +1,728 @@
 {
   "generated_by": "scripts/capture-media.mjs",
-  "captured_on": "2026-11-22",
-  "commit": "fc964621b42242a085dd768477cb1a4bab40982a",
-  "uncommitted_changes": false,
   "backend": "in-browser mock (VITE_MOCK=1) with the demo fixture, app/src/lib/mock-demo.ts",
   "viewport": {
     "width": 1200,
     "height": 750,
     "device_scale_factor": 2
   },
-  "browser": "chromium 159.0.8154.6",
+  "browser": "chromium 161.0.8219.4",
   "shots": [
     {
-      "file": "app-dashboard.webp",
-      "route": "#/dashboard",
-      "theme": "dark"
-    },
-    {
-      "file": "app-dashboard-light.webp",
-      "route": "#/dashboard",
-      "theme": "light"
-    },
-    {
-      "file": "app-studio.webp",
-      "route": "#/studio/script/story-demo-trailer",
-      "theme": "dark"
-    },
-    {
-      "file": "app-studio.jpg",
-      "route": "#/studio/script/story-demo-trailer",
-      "theme": "dark"
-    },
-    {
-      "file": "app-sfx.webp",
-      "route": "#/library/sfx",
-      "theme": "dark"
-    },
-    {
-      "file": "app-music.webp",
-      "route": "#/library/music",
-      "theme": "dark"
-    },
-    {
-      "file": "app-library.webp",
-      "route": "#/library",
-      "theme": "dark"
-    },
-    {
-      "file": "app-details.webp",
-      "route": "#/library",
-      "theme": "dark"
-    },
-    {
-      "file": "app-voice-lab.webp",
-      "route": "#/voice/lab",
-      "theme": "dark"
-    },
-    {
-      "file": "app-models.webp",
-      "route": "#/models",
-      "theme": "dark"
-    },
-    {
-      "file": "app-agents.webp",
+      "file": "docs/agents/connect.webp",
       "route": "#/agents",
-      "theme": "dark"
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
     },
     {
-      "file": "app-voice-new.webp",
-      "route": "#/voice/new",
-      "theme": "dark"
+      "file": "docs/agents/skills.webp",
+      "route": "#/agents",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
     },
     {
-      "file": "app-voice-clone.webp",
+      "file": "docs/gifs/audiobook-assistant.gif",
+      "route": "#/audiobooks",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/gifs/sfx-generate.gif",
+      "route": "#/library/sfx",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/gifs/studio-play.gif",
+      "route": "#/studio/script/story-demo-trailer",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/gifs/undo-delete.gif",
+      "route": "#/library/sfx",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/making/docs-making-artwork.webp",
+      "route": "#/settings",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/making/docs-making-create.webp",
+      "route": "#/library/sfx",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/making/docs-making-delivery.webp",
+      "route": "#/studio/script/story-demo-trailer",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/making/docs-making-library-menu.webp",
+      "route": "#/library",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/making/docs-making-music-extend.webp",
+      "route": "#/library/music",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/making/docs-making-music.webp",
+      "route": "#/library/music",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/making/docs-making-prompt-styles.webp",
+      "route": "#/library/music",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/making/docs-making-quality.webp",
+      "route": "#/library/sfx",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/making/docs-making-sfx-seed.webp",
+      "route": "#/library/sfx",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/making/docs-making-sound-page.webp",
+      "route": "#/sounds/snd-demo-theme",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/making/docs-making-speech.webp",
+      "route": "#/library/speech",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/making/docs-making-stems.webp",
+      "route": "#/sounds/snd-demo-theme",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/making/docs-making-voice-clone.webp",
       "route": "#/voice/new/clone",
-      "theme": "dark"
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/making/docs-making-voice-consent.webp",
+      "route": "#/voice/new/clone",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/making/docs-making-voice-lab.webp",
+      "route": "#/voice/lab",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/making/docs-making-voice-sample.webp",
+      "route": "#/voice/new/clone?from=snd-demo-read-01",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/start/create.webp",
+      "route": "#/dashboard",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/start/failure.webp",
+      "route": "#/library/sfx",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/start/first-sound.webp",
+      "route": "#/dashboard",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/start/hf-token.webp",
+      "route": "#/settings?s=hf-token",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/start/installed.webp",
+      "route": "#/dashboard",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/start/model-details.webp",
+      "route": "#/dashboard",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/start/models.webp",
+      "route": "#/dashboard",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/start/noncommercial.webp",
+      "route": "#/dashboard",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/start/playback.webp",
+      "route": "#/settings?s=output-device",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/start/setup.webp",
+      "route": "#/dashboard",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/start/sound-menu.webp",
+      "route": "#/dashboard",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/studio/canvas.webp",
+      "route": "#/studio/script/story-demo-trailer",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/studio/chat.webp",
+      "route": "#/studio/script/story-demo-trailer",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/studio/clip-menu.webp",
+      "route": "#/studio/script/story-demo-trailer",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/studio/delivery.webp",
+      "route": "#/studio/script/story-demo-trailer",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/studio/devices.webp",
+      "route": "#/studio/script/story-demo-trailer",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/studio/export.webp",
+      "route": "#/studio/script/story-demo-trailer",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/studio/fade-trim.webp",
+      "route": "#/studio/script/story-demo-trailer",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/studio/lane-menu.webp",
+      "route": "#/studio/script/story-demo-trailer",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/studio/layout.webp",
+      "route": "#/studio/script/story-demo-trailer",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/studio/midi-mapping.webp",
+      "route": "#/studio/script/story-demo-trailer",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/studio/midi.webp",
+      "route": "#/studio/script/story-demo-trailer",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/studio/new.webp",
+      "route": "#/studio",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/studio/panels-menu.webp",
+      "route": "#/studio/script/story-demo-trailer",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/studio/paste.webp",
+      "route": "#/studio/script/story-demo-trailer",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/studio/piano-roll.webp",
+      "route": "#/studio/script/story-demo-trailer",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/studio/prompt.webp",
+      "route": "#/studio/script/story-demo-trailer",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/studio/recording.webp",
+      "route": "#/studio/script/story-demo-trailer",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/studio/repaint.webp",
+      "route": "#/studio/script/story-demo-trailer",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/studio/ruler-region.webp",
+      "route": "#/studio/script/story-demo-trailer",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/studio/samples.webp",
+      "route": "#/studio/script/story-demo-trailer",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/studio/script.webp",
+      "route": "#/studio/script/story-demo-trailer",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/studio/shortcuts.webp",
+      "route": "#/studio/script/story-demo-trailer",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/studio/stems-menu.webp",
+      "route": "#/library",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/studio/stems.webp",
+      "route": "#/library",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/studio/story-menu.webp",
+      "route": "#/studio/script/story-demo-trailer",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/studio/timeline.webp",
+      "route": "#/studio/script/story-demo-trailer",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "docs/studio/tracks.webp",
+      "route": "#/studio/script/story-demo-trailer",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "product/app-agents.webp",
+      "route": "#/agents",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "product/app-audiobook-acx.webp",
+      "route": "#/audiobooks",
+      "theme": "dark",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "product/app-audiobook-assistant.webp",
+      "route": "#/audiobooks",
+      "theme": "dark",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "product/app-audiobook-beds.webp",
+      "route": "#/audiobooks",
+      "theme": "dark",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "product/app-audiobook-cast.jpg",
+      "route": "#/audiobooks",
+      "theme": "dark",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "product/app-audiobook-cast.webp",
+      "route": "#/audiobooks",
+      "theme": "dark",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "product/app-audiobook-import.webp",
+      "route": "#/audiobooks",
+      "theme": "dark",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "product/app-audiobook-pronounce.webp",
+      "route": "#/audiobooks",
+      "theme": "dark",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "product/app-dashboard-light.webp",
+      "route": "#/dashboard",
+      "theme": "light",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "product/app-dashboard.webp",
+      "route": "#/dashboard",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "product/app-details.webp",
+      "route": "#/library",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "product/app-library.webp",
+      "route": "#/library",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "product/app-listen-explore.webp",
+      "route": "#/listen/explore",
+      "theme": "dark",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "product/app-listen-player.webp",
+      "route": "#/listen/pride-and-prejudice",
+      "theme": "dark",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "product/app-models.webp",
+      "route": "#/models",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "product/app-music.webp",
+      "route": "#/library/music",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "product/app-sfx.webp",
+      "route": "#/library/sfx",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "product/app-studio.jpg",
+      "route": "#/studio/script/story-demo-trailer",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "product/app-studio.webp",
+      "route": "#/studio/script/story-demo-trailer",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "product/app-trash.webp",
+      "route": "#/audiobooks",
+      "theme": "dark",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "product/app-voice-clone.webp",
+      "route": "#/voice/new/clone",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "product/app-voice-design.webp",
+      "route": "#/voice/new/describe",
+      "theme": "dark",
+      "viewport": {
+        "width": 1200,
+        "height": 1000
+      },
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "product/app-voice-lab.webp",
+      "route": "#/voice/lab",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
+    },
+    {
+      "file": "product/app-voice-new.webp",
+      "route": "#/voice/new",
+      "theme": "dark",
+      "captured_on": "2027-01-02",
+      "commit": "11df8381a7ad7d2db1efb91d33aa24a741c21b24",
+      "uncommitted_changes": true
     }
   ]
 }
