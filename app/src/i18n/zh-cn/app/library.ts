@@ -43,6 +43,8 @@ const library: TranslationOf<typeof libraryText> = {
     doneSelecting: "完成",
     selected: { other: "已选择 {count} 项" },
     selectAll: "全选",
+    selectFirst: "选择前 {n} 个",
+    exportFirst: "导出前 {n} 个",
     batch: "批量处理",
     loadFailed: "无法加载作品库",
     noMatches: "没有符合筛选条件的音频。<clear>清除筛选</clear>。",

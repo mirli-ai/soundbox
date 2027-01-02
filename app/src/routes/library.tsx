@@ -12,7 +12,8 @@ import { count, useText } from "@/i18n/app";
 import { libraryText } from "@/i18n/en/app/library";
 import { sharedText } from "@/i18n/en/app/shared";
 import { fmt, rich } from "@/i18n/format";
-import { useContext, useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { BotIcon, CheckIcon, DownloadIcon, LayersIcon, SearchIcon, StarIcon } from "@/lib/icons";
 
@@ -44,9 +45,9 @@ import { prefillFromSound, usePrefillStore } from "@/lib/generate-store";
 import { usePlayerStore } from "@/lib/player-store";
 import { useHiddenStore } from "@/lib/undo";
 import { useSizeClass } from "@/hooks/use-size-class";
-import { useModels, useProjects, useSounds, useTags } from "@/lib/queries";
+import { MAX_SOUNDS, useModels, useProjects, useSoundList, useTags } from "@/lib/queries";
 import { clampDuration, preferredModel } from "@/lib/session-store";
-import type { Model, Sound, SoundQuery, SoundSort } from "@/lib/api";
+import { api, errorMessage, type Model, type Sound, type SoundQuery, type SoundSort } from "@/lib/api";
 
 const ALL = "__all__";
 
@@ -56,6 +57,24 @@ const SORTS: SoundSort[] = ["newest", "oldest", "longest", "shortest", "name"];
  *  behind the Voice studio, which is why the nav label for it reads "Text to
  *  Speech" rather than "Voice". */
 export type LibraryCategory = "sfx" | "music" | "voice";
+
+const SEARCH_PAUSE_MS = 200;
+
+/** An unseen mark above the end of the list. Reaching it loads the next page. */
+function LoadMore({ onReach }: { onReach: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const reach = useEffectEvent(onReach);
+  useEffect(() => {
+    const seen = new IntersectionObserver(([entry]) => entry?.isIntersecting && reach());
+    seen.observe(ref.current!);
+    return () => seen.disconnect();
+  }, []);
+  return (
+    <div className="pointer-events-none relative" aria-hidden="true">
+      <div ref={ref} className="absolute bottom-0 h-[1200px] w-px" />
+    </div>
+  );
+}
 
 export function LibraryPage({ category }: { category?: LibraryCategory }) {
   const t = useText(libraryText).page;
@@ -83,6 +102,12 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
     category ?? (kindFilter === "all" ? undefined : kindFilter);
 
   const [q, setQ] = useState("");
+  // What the list is searched for: the box's text, once typing pauses.
+  const [sought, setSought] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setSought(q.trim()), q.trim() ? SEARCH_PAUSE_MS : 0);
+    return () => clearTimeout(timer);
+  }, [q]);
   const [tag, setTag] = useState<string>(() => searchParams.get("tag") ?? ALL);
   const [modelId, setModelId] = useState<string>(ALL);
   const [favoritesOnly, setFavoritesOnly] = useState(false);
@@ -140,9 +165,7 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
 
   const query: SoundQuery = useMemo(
     () => ({
-      limit: 100,
-      offset: 0,
-      q: q.trim() || undefined,
+      q: sought || undefined,
       tag: tag === ALL ? undefined : tag,
       // `SoundQuery` has no category field of its own (a sound only carries
       // its model id), so a category page asks the server to match any model
@@ -156,7 +179,7 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
       source: agentsOnly ? "mcp" : undefined,
       sort: sort === "newest" ? undefined : sort,
     }),
-    [q, tag, modelId, favoritesOnly, agentsOnly, projectId, listCategory, categoryModelIds, sort],
+    [sought, tag, modelId, favoritesOnly, agentsOnly, projectId, listCategory, categoryModelIds, sort],
   );
 
   // While `models` (the catalogue) hasn't loaded yet, `categoryModelIds` is
@@ -164,10 +187,24 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
   // nothing instead of everything, flashing an empty state before the real
   // one loads. Wait for the catalogue on a category page.
   const modelsReady = !listCategory || Boolean(models);
-  const { data, isLoading, isError, error } = useSounds(query, modelsReady);
+  const { data, isLoading, isError, error, hasMore, loadingMore, moreFailed, loadMore } = useSoundList(query, modelsReady);
 
   const items = data?.items ?? [];
   const total = data?.total ?? items.length;
+  /** The list as an export or a batch takes it: whole, up to their limit. */
+  const [gathering, setGathering] = useState(false);
+  const gather = async (then: (sounds: Sound[]) => void) => {
+    if (!hasMore || items.length >= MAX_SOUNDS) return then(items.slice(0, MAX_SOUNDS));
+    setGathering(true);
+    try {
+      const page = await api.listSounds({ ...query, limit: MAX_SOUNDS, offset: 0 });
+      then(page.items.filter((s) => !deleting[`sound:${s.id}`]));
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setGathering(false);
+    }
+  };
   // Previous / next in the bottom player walk the list on screen.
   const setQueue = usePlayerStore((s) => s.setQueue);
   useEffect(() => {
@@ -392,9 +429,9 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
                 <CheckIcon />
                 {t.select}
               </Button>
-              <Button variant="outline" size="sm" className="h-9" onClick={() => setExporting(items)}>
+              <Button variant="outline" size="sm" className="h-9" disabled={gathering} onClick={() => void gather(setExporting)}>
                 <DownloadIcon />
-                {t.export}
+                {total > MAX_SOUNDS ? fmt(t.exportFirst, { n: MAX_SOUNDS }) : t.export}
               </Button>
             </>
           )}
@@ -414,8 +451,8 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
       {selected && (
         <div className="bg-card border-border sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2">
           <span role="status" className="mr-auto text-sm">{count(t.selected, selected.size)}</span>
-          <Button variant="ghost" size="sm" onClick={() => setSelected(new Map([...selected, ...items.map((s) => [s.id, s] as const)]))}>
-            {t.selectAll}
+          <Button variant="ghost" size="sm" disabled={gathering} onClick={() => void gather((all) => setSelected((was) => was && new Map([...was, ...all.map((s) => [s.id, s] as const)])))}>
+            {total > MAX_SOUNDS ? fmt(t.selectFirst, { n: MAX_SOUNDS }) : t.selectAll}
           </Button>
           <Button variant="outline" size="sm" disabled={!selected.size} onClick={() => setAddingToSet(true)}>
             <LayersIcon />
@@ -525,7 +562,7 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
               sound={sound}
               selection={selected ? { selected: selected.has(sound.id), onToggle: () => toggle(sound) } : undefined}
               modelName={modelNames.get(sound.model)}
-              className="animate-in fade-in-0 slide-in-from-bottom-1 duration-300 fill-mode-both"
+              className="animate-in fade-in-0 slide-in-from-bottom-1 duration-300 fill-mode-both [contain-intrinsic-size:auto_72px] [content-visibility:auto]"
               style={{ animationDelay: `${Math.min(i, 8) * 30}ms` }}
               onReuse={browser && modelCategories.get(sound.model) === "utility" ? undefined : (s) => {
                 setPrefill(prefillFromSound(s));
@@ -535,6 +572,14 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
             />
           ))}
             </ul>
+          )}
+          {loadingMore && <Skeleton className="h-16 w-full" />}
+          {moreFailed ? (
+            <Button variant="outline" size="sm" className="justify-self-center" onClick={loadMore}>
+              {shared.tryAgain}
+            </Button>
+          ) : (
+            hasMore && <LoadMore key={items.length} onReach={loadMore} />
           )}
         </div>
       )}
@@ -561,7 +606,7 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
      */
     <div className="flex min-h-[calc(100svh-6rem)] flex-col gap-5">
       {project ? (
-        <CollectionHeader project={project} sounds={items} />
+        <CollectionHeader project={project} sounds={items} whole={!hasMore && !loadingMore && !moreFailed} />
       ) : (
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="max-w-2xl" data-tour="lib-header">
