@@ -48,6 +48,10 @@ A line that falls to order 3 although its voice has a model gets an entry in the
 
 Changing a delivery does not re-read a line.
 
+**Performance tags.** A line's `text` can hold `[pause]`, `[pause 1.5s]` and the tags in the model's
+`performance_tags` list, such as `[laugh]` or `[whisper]`. Tags the model cannot perform are taken out, never read
+aloud, and named in the result's `notes`. See [Add pauses, laughs and whispers](./PERFORMANCE-TAGS.md).
+
 **Story summary.** `create_story`, `add_lines`, `speak_story`, `delete_line`, `split_line`, `remove_track` and
 `open_in_studio` return `story_id`, `title`, `lines`, `pauses`, `voiced`, `tracks` (when more than one), `duration_s`,
 `delivery` (when set) and `open_in_studio`, a URL that opens the story in the app.

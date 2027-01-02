@@ -56,8 +56,9 @@ On the **Speech** tab and in studio scripts, every character is read:
   are written out for you.
 - **Keep each read to a sentence or a short paragraph.** Long passages are
   easier to fix one line at a time in a script.
-- **Put directions in the settings, not the text.** "(whispering)" is read
-  aloud. See [Control how a line is read](./VOICE-LAB-DELIVERY.md).
+- **Put directions in square brackets or in the settings.** "(whispering)" can
+  be read aloud. See [Add pauses, laughs and whispers](./PERFORMANCE-TAGS.md)
+  and [Control how a line is read](./VOICE-LAB-DELIVERY.md).
 
 ## Rewrite a prompt with the prompt assistant
 

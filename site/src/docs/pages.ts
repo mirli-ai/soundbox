@@ -25,6 +25,7 @@ import * as voiceLabClone from "../../../docs/VOICE-LAB-CLONE.md?doc";
 import * as voiceLabSample from "../../../docs/VOICE-LAB-SAMPLE.md?doc";
 import * as voiceLabConsent from "../../../docs/VOICE-LAB-CONSENT.md?doc";
 import * as voiceLabDelivery from "../../../docs/VOICE-LAB-DELIVERY.md?doc";
+import * as performanceTags from "../../../docs/PERFORMANCE-TAGS.md?doc";
 import * as studio from "../../../docs/STUDIO.md?doc";
 import * as studioPanels from "../../../docs/STUDIO-PANELS.md?doc";
 import * as studioVideo from "../../../docs/STUDIO-VIDEO.md?doc";
@@ -241,6 +242,15 @@ export const DOC_PAGES: DocPage[] = [
     kind: "how-to",
     blurb: "Pick a voice and read a line aloud, or paste a longer text into a studio script.",
     ...generatingSpeech,
+  },
+  {
+    slug: "performance-tags",
+    label: "Add pauses, laughs and whispers",
+    section: "Making sound",
+    parent: "generating",
+    kind: "how-to",
+    blurb: "Put a pause, a laugh or a whisper inside a line, and see which ones each speech model can do.",
+    ...performanceTags,
   },
   {
     slug: "generating-prompts",

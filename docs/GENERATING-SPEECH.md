@@ -55,6 +55,12 @@ Some things to know:
   are clear, so they are written out.
 - **Your spelling wins.** To hear a number another way, write it in words.
 
+## Pauses, laughs and whispers
+
+To add one to the line, click the **[ ]** button in the text box, or type it:
+`[pause 1s]`, `[laugh]`, `[whisper]`. The menu shows which ones the selected
+model supports. See [Add pauses, laughs and whispers](./PERFORMANCE-TAGS.md).
+
 ## Narrate a longer text
 
 For a narration, a scene with several characters or a trailer, use a script in
