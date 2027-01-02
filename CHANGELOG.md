@@ -12,6 +12,7 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- In Mirli Web, the button says **Load model** and its download size until the model is in the browser, then **Generate** or **Create**.
 - The download page says how to get past the Windows warning about the unsigned installer, and no longer says the installer files are named Soundbox.
 - The download button and the Windows or macOS install steps are on the first screen of the download page, which now lists Linux too.
 - **The desktop app asks before it updates.** A small notice says when a new version is out, and **Update** opens its release notes with a **Download and restart** button. Earlier versions installed it at launch without asking. To keep that, turn on **Settings > Updates & telemetry > Install updates automatically**.
