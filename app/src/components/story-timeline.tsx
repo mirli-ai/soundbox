@@ -74,7 +74,7 @@ import { cn } from "@/lib/utils";
 import { createLaneChain } from "@/lib/device-chain";
 import { currentSoundDrag, getSoundDrag, isSoundDrag } from "@/lib/dnd";
 import { ClipPicker } from "@/components/clip-picker";
-import { estimateDuration, laneColor, laneIsFree, lanesFor, nextFreeTrack } from "@/lib/lanes";
+import { estimateDuration, laneColor, laneIsFree, lanesFor, nextFreeTrack, openLane } from "@/lib/lanes";
 import { computeFades, fadeCurve } from "@/lib/fades";
 import { chainShapeChanged } from "@/lib/devices";
 import type { LaneChain } from "@/lib/device-chain";
@@ -665,7 +665,7 @@ export function StoryTimeline({
   const startRecording = (): void => {
     recordAtRef.current = {
       start_s: round3(playhead),
-      track_index: nextFreeTrack(segments),
+      track_index: nextFreeTrack(segments, tracks),
     };
     void recorder.start();
   };
@@ -2091,12 +2091,9 @@ export function StoryTimeline({
             const lane = selected?.track_index ?? 0;
             // A line nobody has read yet takes the room it will need.
             const taken = segments.map((s) => ({ ...s, duration_s: s.duration_s ?? estimateDuration(s) }));
-            const free =
-              !tracks.some((t) => t.track_index === lane && t.muted) &&
-              laneIsFree(taken, lane, playhead, Math.max(sound.duration_s, 0.05));
             onInsertSound(sound.id, {
               start_s: round3(playhead),
-              track_index: free ? lane : nextFreeTrack(segments, tracks),
+              track_index: openLane(taken, tracks, lane, playhead, Math.max(sound.duration_s, 0.05)),
               name: sound.name,
             });
           }}
@@ -2270,7 +2267,7 @@ export function StoryTimeline({
           const file = e.dataTransfer.files?.[0];
           if (!file) return;
           e.preventDefault();
-          if (!readOnly) void importFile(file, { start_s: 0, track_index: nextFreeTrack(segments) });
+          if (!readOnly) void importFile(file, { start_s: 0, track_index: nextFreeTrack(segments, tracks) });
         }}
         onKeyDown={(e) => {
           if (e.key === "Escape") {
@@ -2451,7 +2448,7 @@ export function StoryTimeline({
                   const free = laneIsFree(segments, lane, startS, Math.max(length, 0.05));
                   onInsertSound(soundId, {
                     start_s: startS,
-                    track_index: free ? lane : nextFreeTrack(segments),
+                    track_index: free ? lane : nextFreeTrack(segments, tracks),
                     // The drag carries the sound's name for exactly this: a
                     // dropped clip labelled "Empty line" looks like a failed
                     // drop rather than a placed sound.

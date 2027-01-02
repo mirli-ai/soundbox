@@ -60,6 +60,18 @@ export function nextFreeTrack(
   return lane;
 }
 
+/** `wanted` when it is heard and has room there, otherwise a lane of its own. */
+export function openLane(
+  clips: { track_index: number; start_s: number; duration_s?: number | null }[],
+  tracks: readonly { track_index: number; muted?: boolean }[],
+  wanted: number,
+  startS: number,
+  lengthS: number,
+): number {
+  const muted = tracks.some((t) => t.track_index === wanted && t.muted);
+  return !muted && laneIsFree(clips, wanted, startS, lengthS) ? wanted : nextFreeTrack(clips, tracks);
+}
+
 /**
  * Which lanes exist.
  *

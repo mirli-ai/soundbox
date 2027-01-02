@@ -146,7 +146,7 @@ import { useText } from "@/i18n/app";
 import { exportText } from "@/i18n/en/app/export";
 import { api } from "@/lib/api";
 import { toWav } from "@/lib/audio-file";
-import { estimateDuration, laneIsFree, lanesFor, nextFreeTrack } from "@/lib/lanes";
+import { estimateDuration, lanesFor, nextFreeTrack, openLane } from "@/lib/lanes";
 import { MidiPanel } from "@/components/midi-panel";
 import type { CoverRequest } from "@/components/take-actions";
 import { takeNotes, useMidiStore } from "@/lib/midi-store";
@@ -956,7 +956,7 @@ export function StudioEditor({
       // and what the model made of it are the same performance, and stacking
       // them is what lets you solo between the two.
       const startS = Math.round(useTransportStore.getState().at * 1000) / 1000;
-      const lane = nextFreeTrack(lines);
+      const lane = nextFreeTrack(lines, tracks.data);
       const sound = await api.uploadSound(name, wav, "midi");
       // The notes go on both clips, so either one can be reopened in the roll
       // and the take rendered again — see `ClipMidi`.
@@ -1056,7 +1056,7 @@ export function StudioEditor({
           sound_id: sound.id,
           speaker: sound.name,
           start_s: anchor.start_s,
-          track_index: nextFreeTrack(live),
+          track_index: nextFreeTrack(live, tracks.data),
           midi: midi("dry"),
         });
       }
@@ -1145,7 +1145,10 @@ export function StudioEditor({
   // Place every turn aimed at this story once it settles. Claimed in the
   // store before anything else happens, so a re-render (or a second studio
   // for the same story) cannot place it twice.
+  const arranging = segments.isLoading || tracks.isLoading;
   useEffect(() => {
+    // Which lanes are taken or muted isn't known yet.
+    if (arranging) return;
     for (const turn of musicSession.turns) {
       const insert = turn.insert;
       if (!insert || insert.placed || insert.storyId !== storyId) continue;
@@ -1225,14 +1228,14 @@ export function StudioEditor({
           insert.durationS !== undefined && i === 0
             ? Math.min(insert.durationS, sound.duration_s)
             : sound.duration_s;
-        // The lane you were looking at, if the take fits there; otherwise
+        // The lane you were looking at, if it is heard and the take fits; otherwise
         // a lane of its own. New audio never lands on top of old audio —
         // see `nextFreeTrack` — and two quick generations at the same
         // playhead would otherwise crossfade into each other.
-        const wanted = i === 0 ? insert.trackIndex : nextFreeTrack(occupied, tracks.data);
+        const rows = tracks.data ?? [];
         const lane = Math.min(
           16,
-          laneIsFree(occupied, wanted, insert.startS, length) ? wanted : nextFreeTrack(occupied, tracks.data),
+          i === 0 ? openLane(occupied, rows, insert.trackIndex, insert.startS, length) : nextFreeTrack(occupied, rows),
         );
         const landing = { track_index: lane, start_s: insert.startS, duration_s: length };
         occupied.push(landing);
@@ -1254,7 +1257,7 @@ export function StudioEditor({
           });
       });
     }
-  }, [musicSession.turns, storyId, createSegment, updateSegment, history, segments.data, tracks.data]);
+  }, [musicSession.turns, storyId, createSegment, updateSegment, history, segments.data, tracks.data, arranging]);
 
   /**
    * The clips being generated for this story, drawn on the lanes they will
@@ -2015,7 +2018,7 @@ export function StudioEditor({
       videoExport.start(mastering, what === "region" ? region : null);
       return;
     }
-    exportStory.mutate({ mastering, file }, { onSuccess: (ref) => setExportJobId(ref.job_id) });
+    exportStory.mutate({ mastering, file });
   };
 
   const exportWords = useText(exportText);
