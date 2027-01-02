@@ -247,6 +247,7 @@ const create: TranslationOf<typeof createText> = {
     extendTo: "Verlängern auf",
     fitRegion: "An markierten Bereich anpassen",
     fitLongest: "Höchstens: {length}",
+    fitShortest: "Mindestens: {seconds} s",
 
     split: "In Stems zerlegen",
     splitHint:
