@@ -12,7 +12,7 @@ import { count, useText } from "@/i18n/app";
 import { libraryText } from "@/i18n/en/app/library";
 import { sharedText } from "@/i18n/en/app/shared";
 import { fmt, rich } from "@/i18n/format";
-import { useContext, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { BotIcon, CheckIcon, DownloadIcon, LayersIcon, SearchIcon, StarIcon } from "@/lib/icons";
@@ -27,6 +27,7 @@ import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
 
+import { LongList } from "@/components/long-list";
 import { GenerateComposer } from "@/components/generate-composer";
 import { FailureCard } from "@/components/failure-card";
 import { PendingSoundRow } from "@/components/pending-sound-row";
@@ -59,22 +60,6 @@ const SORTS: SoundSort[] = ["newest", "oldest", "longest", "shortest", "name"];
 export type LibraryCategory = "sfx" | "music" | "voice";
 
 const SEARCH_PAUSE_MS = 200;
-
-/** An unseen mark above the end of the list. Reaching it loads the next page. */
-function LoadMore({ onReach }: { onReach: () => void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const reach = useEffectEvent(onReach);
-  useEffect(() => {
-    const seen = new IntersectionObserver(([entry]) => entry?.isIntersecting && reach());
-    seen.observe(ref.current!);
-    return () => seen.disconnect();
-  }, []);
-  return (
-    <div className="pointer-events-none relative" aria-hidden="true">
-      <div ref={ref} className="absolute bottom-0 h-[1200px] w-px" />
-    </div>
-  );
-}
 
 export function LibraryPage({ category }: { category?: LibraryCategory }) {
   const t = useText(libraryText).page;
@@ -422,7 +407,7 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
         ) : (
           filters
         )}
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-2">
           {!browser && items.length > 0 && (
             <>
               <Button variant="outline" size="sm" className="h-9" aria-pressed={selected !== null} onClick={() => setSelected(selected ? null : new Map())}>
@@ -537,7 +522,8 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
           ))}
           {items.length > 0 && (
             <ul data-tour="lib-sounds" aria-label={t.list} className="@container -mx-2 grid gap-px">
-          {items.map((sound, i) => (
+          <LongList items={items} rowHeight={73} onEnd={hasMore && !loadingMore && !moreFailed ? loadMore : undefined}>
+          {(sound, i) => (
             <SoundCard
               key={sound.id}
               track
@@ -562,24 +548,23 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
               sound={sound}
               selection={selected ? { selected: selected.has(sound.id), onToggle: () => toggle(sound) } : undefined}
               modelName={modelNames.get(sound.model)}
-              className="animate-in fade-in-0 slide-in-from-bottom-1 duration-300 fill-mode-both [contain-intrinsic-size:auto_72px] [content-visibility:auto]"
-              style={{ animationDelay: `${Math.min(i, 8) * 30}ms` }}
+              className={i < 9 ? "animate-in fade-in-0 slide-in-from-bottom-1 duration-300 fill-mode-both" : undefined}
+              style={i < 9 ? { animationDelay: `${i * 30}ms` } : undefined}
               onReuse={browser && modelCategories.get(sound.model) === "utility" ? undefined : (s) => {
                 setPrefill(prefillFromSound(s));
                 const kind = modelCategories.get(s.model);
                 navigate(browser ? "/library/" + (kind === "voice" ? "speech" : kind) : "/chat");
               }}
             />
-          ))}
+          )}
+          </LongList>
             </ul>
           )}
           {loadingMore && <Skeleton className="h-16 w-full" />}
-          {moreFailed ? (
+          {moreFailed && (
             <Button variant="outline" size="sm" className="justify-self-center" onClick={loadMore}>
               {shared.tryAgain}
             </Button>
-          ) : (
-            hasMore && <LoadMore key={items.length} onReach={loadMore} />
           )}
         </div>
       )}
