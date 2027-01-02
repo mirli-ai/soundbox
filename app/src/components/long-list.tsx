@@ -57,7 +57,10 @@ export function LongList<T extends { id: string }>({
   const groups = Math.ceil(items.length / GROUP);
   /** The mark that starts each group, and one after the last. */
   const marks = useRef(new Map<number, HTMLLIElement>());
-  const [startIndex] = useState(() => (start ? items.findIndex((item) => item.id === start.id) : -1));
+  const [{ startIndex, startTop }] = useState(() => ({
+    startIndex: start ? items.findIndex((item) => item.id === start.id) : -1,
+    startTop: start?.top ?? 0,
+  }));
   const [near, setNear] = useState<ReadonlySet<number>>(() => new Set([Math.max(0, Math.floor(startIndex / GROUP))]));
   const [kept] = useState(() => new Map<string, number>());
   const [measured, setMeasured] = useState<ReadonlyMap<number, { count: number; height: number }>>(() => new Map());
@@ -99,7 +102,7 @@ export function LongList<T extends { id: string }>({
     const row = startIndex >= 0 && rowAt(marks.current.get(Math.floor(startIndex / GROUP)), startIndex % GROUP);
     if (!row) return;
     // The page scrolls in its panel on a wide window, and in the window on a narrow one.
-    for (const box of [document.querySelector('[data-slot="sidebar-inset"]'), window]) box?.scrollBy(0, row.getBoundingClientRect().top - start!.top);
+    for (const box of [document.querySelector('[data-slot="sidebar-inset"]'), window]) box?.scrollBy(0, row.getBoundingClientRect().top - startTop);
   });
   // After every effect of this page change, one of which scrolls to the top.
   useEffect(() => queueMicrotask(() => goToStart()), []);
