@@ -25,6 +25,7 @@ import { Loader2Icon } from "@/lib/icons";
 import { forgetMasterRun, useMasterRuns } from "@/lib/master-jobs";
 import { MASTER_CHARACTERS, MASTER_LOUDNESS } from "@/lib/mastering";
 import { useMasterSound, useSound } from "@/lib/queries";
+import { useExportPresets, type ExportFormat } from "@/lib/sound-export";
 import { cn } from "@/lib/utils";
 
 const DEFAULTS: MasterSettings = { character: "balanced", loudness: "medium" };
@@ -37,7 +38,7 @@ function Choice<T extends string>({
   disabled,
 }: {
   label: string;
-  options: { id: T; label: string; hint?: string }[];
+  options: { id: T; label: string; hint?: string; disabled?: boolean }[];
   value: T;
   onChange: (id: T) => void;
   disabled?: boolean;
@@ -51,7 +52,7 @@ function Choice<T extends string>({
             key={o.id}
             type="button"
             aria-pressed={value === o.id}
-            disabled={disabled}
+            disabled={disabled || o.disabled}
             onClick={() => onChange(o.id)}
             className={cn(
               "border-border focus-visible:ring-ring/50 min-w-0 flex-1 rounded-lg border px-2.5 py-2 text-left outline-none transition-colors focus-visible:ring-3 disabled:opacity-50",
@@ -145,6 +146,12 @@ export function MasterDialog({
   );
 }
 
+const FILES: { id: ExportFormat; label: string }[] = [
+  { id: "wav", label: "WAV" },
+  { id: "mp3", label: "MP3" },
+  { id: "ogg", label: "OGG" },
+];
+
 export function StoryExportDialog({
   open,
   onOpenChange,
@@ -166,7 +173,7 @@ export function StoryExportDialog({
    *  browser can't read it. */
   originalSound?: "reading" | "missing" | null;
   /** Null mastering exports the mix as it is. */
-  onExport: (mastering: MasterSettings | null, what: "audio" | "video" | "region") => void;
+  onExport: (mastering: MasterSettings | null, what: "audio" | "video" | "region", file: ExportFormat) => void;
 }) {
   const t = useText(exportText).master;
   const shared = useText(sharedText);
@@ -188,6 +195,14 @@ export function StoryExportDialog({
       : []),
     ...(audio ? [{ id: "audio" as const, label: t.audio }] : []),
   ];
+  const [file, setFile] = useState<ExportFormat>("wav");
+  const { data: presets } = useExportPresets();
+  // Whether this computer can write a format is on the presets that use it.
+  const files = FILES.map((f) => {
+    const missing = Boolean(presets?.find((p) => p.format === f.id)?.problem);
+    return { ...f, disabled: missing, hint: missing ? "Needs ffmpeg" : undefined };
+  });
+  const fileFormat = files.find((f) => f.id === file && !f.disabled)?.id ?? "wav";
   // The answer from last time may not be on offer any more.
   const chosen = formats.find((f) => f.id === what)?.id ?? formats[0]?.id ?? "audio";
   const [character, setCharacter] = useState<MasterSettings["character"] | "none">("none");
@@ -202,6 +217,7 @@ export function StoryExportDialog({
         {formats.length > 1 && (
           <Choice label={t.format} options={formats} value={chosen} onChange={setWhat} />
         )}
+        {chosen === "audio" && <Choice label="File" options={files} value={fileFormat} onChange={setFile} />}
         <Choice
           label={t.master}
           options={[{ id: "none" as const, label: t.off }, ...MASTER_CHARACTERS]}
@@ -232,7 +248,7 @@ export function StoryExportDialog({
             disabled={without === "reading"}
             onClick={() => {
               onOpenChange(false);
-              onExport(character === "none" ? null : { character, loudness }, chosen);
+              onExport(character === "none" ? null : { character, loudness }, chosen, fileFormat);
             }}
           >
             {t.export}

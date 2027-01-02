@@ -140,6 +140,8 @@ import {
   useVoices,
 } from "@/lib/queries";
 import { StoryExportDialog } from "@/components/master-dialog";
+import { StoryFileRow, useStoryFile } from "@/components/story-export";
+import type { ExportFormat } from "@/lib/sound-export";
 import { api } from "@/lib/api";
 import { toWav } from "@/lib/audio-file";
 import { laneIsFree, lanesFor, nextFreeTrack } from "@/lib/lanes";
@@ -741,6 +743,8 @@ export function StudioEditor({
   const [exportOpen, setExportOpen] = useState(false);
   const [exportJobId, setExportJobId] = useState<string | null>(null);
   const exportJob = useJobStream(exportJobId);
+  const [exportFormat, setExportFormat] = useState<ExportFormat>("wav");
+  const exportFile = useStoryFile(exportJobId === null ? null : exportJob.job, exportFormat);
 
   const ttsModels = useMemo(
     () => (models.data ?? []).filter((m) => m.task === "tts" && isReady(m)),
@@ -1948,7 +1952,7 @@ export function StudioEditor({
     );
   };
 
-  const runExport = (mastering: MasterSettings | null, what: "audio" | "video" | "region"): void => {
+  const runExport = (mastering: MasterSettings | null, what: "audio" | "video" | "region", file: ExportFormat): void => {
     // One result under the bar at a time.
     setExportJobId(null);
     videoExport.dismiss();
@@ -1956,6 +1960,7 @@ export function StudioEditor({
       videoExport.start(mastering, what === "region" ? region : null);
       return;
     }
+    setExportFormat(file);
     exportStory.mutate(mastering, { onSuccess: (ref) => setExportJobId(ref.job_id) });
   };
 
@@ -1963,7 +1968,7 @@ export function StudioEditor({
   const exportStatus = exportJob.job?.status;
   useEffect(() => {
     if (exportStatus !== "done") return;
-    toast.success("Story exported to the library");
+    toast.success("Exported");
     void qc.invalidateQueries({ queryKey: ["sounds"] });
   }, [exportStatus, qc]);
 
@@ -2729,7 +2734,8 @@ export function StudioEditor({
       )}
 
       {exportJobId && (
-        <div className="shrink-0 pb-3">
+        <div className="shrink-0 space-y-2 pb-3">
+          {exportFile && <StoryFileRow made={exportFile} onDismiss={() => setExportJobId(null)} />}
           <JobResult job={exportJob.job} />
         </div>
       )}
