@@ -29,6 +29,7 @@ export const shellText = area("shell", {
     stemSplitter: "Stem splitter",
     /** Groups of takes of one sound, for games. */
     variationSets: "Sets",
+    batch: "Batch",
     console: "Console",
     generate: "Generate",
     calls: "Calls",
@@ -197,6 +198,7 @@ export const shellText = area("shell", {
       selftest: "Model self-test",
       design: "Voice design",
       clean: "Speech clean-up",
+      batch: "Batch",
     },
   },
 
@@ -272,6 +274,7 @@ export const shellText = area("shell", {
       tools: "Go to Tools",
       calls: "Go to Calls",
       library: "Go to Library",
+      batch: "Go to Batch",
       sfx: "Go to SFX",
       music: "Go to Music",
       textToSpeech: "Go to Text to Speech",

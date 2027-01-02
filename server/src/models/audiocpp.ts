@@ -2547,7 +2547,7 @@ export class AudioCppModel {
     }
   }
 
-  async alignOnCpu(wavPath: string, text: string, language: string, timeoutS = 600): Promise<WordTime[] | null> {
+  async alignOnCpu(wavPath: string, text: string, language: string, progress?: ProgressFn): Promise<WordTime[] | null> {
     if (this.spec.task !== "align") return null;
     const weights = await this.weightsFile();
     const binary = await findBinary();
@@ -2563,8 +2563,8 @@ export class AudioCppModel {
             "--backend", "cpu", "--audio", wavPath, "--text", text, "--language", language, "--words-out", wordsOut],
           this.spec.session_options,
         ),
-        undefined,
-        timeoutS,
+        progress,
+        600,
       );
       return alignedWords(await readFile(wordsOut, "utf8"));
     } finally {

@@ -52,6 +52,57 @@ describe("selection planning", () => {
     expect(plan.reason).toMatch(/paragraph/);
   });
 
+  describe("in a line with a pause tag", () => {
+    const line = "Hello there [pause 2s] my friend, goodbye now.";
+    const tone = (s: number) => Float32Array.from({ length: s * SR }, (_, i) => 0.3 * Math.sin(i / 5));
+    const join = (...parts: (Float32Array | number)[]) =>
+      [Float32Array.from(parts.flatMap((x) => (typeof x === "number" ? Array<number>(x * SR).fill(0) : [...x])))];
+    const at = (words: string) => ({ start: line.indexOf(words), end: line.indexOf(words) + words.length });
+
+    it("never takes the pause for the one at a comma", () => {
+      const plan = planSelection(line, at("goodbye now."), join(tone(1), 2, tone(2)), SR);
+      expect(plan.mode).toBe("paragraph");
+    });
+
+    it("cuts beside the pause, and keeps all of it", () => {
+      const audio = join(tone(1), 2, tone(1), 0.25, tone(1));
+      const after = planSelection(line, at("my friend"), audio, SR);
+      expect(line.slice(after.start, after.end)).toBe("my friend,");
+      expect(after.cut_start_s).toBeCloseTo(3, 1);
+      const before = planSelection(line, at("Hello there"), audio, SR);
+      expect([before.mode, before.cut_start_s]).toEqual(["words", 0]);
+      expect(before.cut_end_s).toBeCloseTo(1, 1);
+    });
+
+    it.each([
+      ["Yes. No [pause 1s]. Go now friend.", "Yes. No"],
+      ["Yes. No [pause 1s], never.", "Yes. No"],
+      ["No. I [pause 2s]... cannot do that, sir.", "No. I"],
+      ["Yes. No [pause 1s]... Maybe so, friend.", "No"],
+    ])("never cuts at a breath instead, in %s", (text, words) => {
+      const range = { start: text.indexOf(words), end: text.indexOf(words) + words.length };
+      const pause = text.includes("2s") ? 2 : 1;
+      // A breath after the first word, then the pause, and after it a second breath.
+      const plain = planSelection(text, range, join(tone(1), 0.25, tone(1), pause, tone(2)), SR);
+      for (const plan of [plain, planSelection(text, range, join(tone(1), 0.25, tone(1), pause, tone(1), 0.25, tone(1)), SR)]) {
+        if (plan.mode === "paragraph") continue;
+        expect(text.slice(plan.start, plan.end)).toContain(words);
+        expect(plan.cut_end_s).toBeCloseTo(2.25, 1);
+      }
+      // Gaps in the right number, but none as long as the pause.
+      expect(planSelection(text, range, join(tone(1), 0.25, tone(1), 0.25, tone(1), 0.25, tone(1)), SR).mode).toBe("paragraph");
+      expect(planSelection(text, range, join(tone(1), 0.25, tone(1), 0.25, tone(1)), SR).mode).toBe("paragraph");
+    });
+
+    it("leaves a pause at either end of the line alone", () => {
+      const text = "[pause 1s] One two, three four. [pause 1s]";
+      const plan = planSelection(text, { start: 11, end: 18 }, join(1, tone(1), 0.25, tone(1), 1), SR);
+      expect(text.slice(plan.start, plan.end)).toBe("One two,");
+      expect(plan.cut_start_s).toBeCloseTo(1, 1);
+      expect(planSelection(text, { start: 1, end: 6 }, join(1, tone(1), 0.25, tone(1), 1), SR).mode).toBe("paragraph");
+    });
+  });
+
   it("splices with crossfades and keeps length arithmetic", () => {
     const base = [new Float32Array(SR).fill(0.5)];
     const ins = [new Float32Array(SR / 2).fill(-0.5)];

@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { FindTempo } from "@/components/video-cues";
 import type { StoryMarker, StoryVideo } from "@/lib/api";
 import { FilmIcon, FlagIcon, PlusIcon, Trash2Icon } from "@/lib/icons";
 import { lruSet, lruTouch, stillTimes } from "@/lib/filmstrip";
@@ -163,6 +164,8 @@ const DRAG_PX = 3;
 
 export function MarkerRow({
   markers,
+  fps,
+  durationS,
   pxPerSecond,
   gutter,
   readOnly,
@@ -172,8 +175,12 @@ export function MarkerRow({
   onMove,
   onRename,
   onRemove,
+  onTempo,
 }: {
   markers: StoryMarker[];
+  /** The video's frame rate, when there is one. */
+  fps: number | null;
+  durationS: number;
   pxPerSecond: number;
   gutter: number;
   readOnly: boolean;
@@ -185,7 +192,10 @@ export function MarkerRow({
   onMove: (id: string, at: number) => void;
   onRename: (id: string, name: string) => void;
   onRemove: (id: string) => void;
+  /** Write music at this tempo. Without it none is offered. */
+  onTempo?: (bpm: number, start_s: number) => void;
 }) {
+  const [beat, setBeat] = useState<{ bpm: number; start_s: number } | null>(null);
   const drag = useRef<{ id: string; pointerId: number; x: number; from: number; at: number; moved: boolean } | null>(null);
   const [dragging, setDragging] = useState<{ id: string; at: number } | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
@@ -208,6 +218,9 @@ export function MarkerRow({
       >
         <FlagIcon className="text-muted-foreground size-3.5 shrink-0" aria-hidden="true" />
         <span className="text-muted-foreground min-w-0 flex-1 truncate text-[11px]">Markers</span>
+        {onTempo && markers.length > 0 && (
+          <FindTempo markers={markers} fps={fps} onPreview={setBeat} onUse={onTempo} />
+        )}
         <Button
           variant="ghost"
           size="icon-sm"
@@ -226,6 +239,18 @@ export function MarkerRow({
           onAdd(Math.max(0, (e.clientX - e.currentTarget.getBoundingClientRect().left) / pxPerSecond));
         }}
       >
+        {beat && (
+          <div
+            className="text-primary/60 pointer-events-none absolute inset-y-0"
+            style={{
+              left: beat.start_s * pxPerSecond,
+              width: Math.max(0, durationS - beat.start_s) * pxPerSecond,
+              backgroundImage: "linear-gradient(to right, currentColor 1px, transparent 1px)",
+              backgroundSize: `${(60 / beat.bpm) * pxPerSecond}px 100%`,
+            }}
+            aria-hidden="true"
+          />
+        )}
         {markers.map((marker) => {
           const at = dragging?.id === marker.id ? dragging.at : marker.at_s;
           return (

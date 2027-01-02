@@ -178,6 +178,7 @@ import { useNarrow } from "@/hooks/use-narrow";
 import { useStoryVideo } from "@/hooks/use-story-video";
 import { PanelTabs } from "@/components/panel-tabs";
 import { VideoPanel, VideoPanelTools } from "@/components/video-panel";
+import { withTempo } from "@/lib/marker-tempo";
 import { VideoExportRow, useVideoExport, type Region } from "@/components/video-export";
 import {
   DEFAULT_REPAINT,
@@ -348,6 +349,8 @@ const OPENS_WITH: Record<StoryBuilder, string[]> = {
  */
 /** The handle a line auditioned from the script holds while it plays. */
 const AUDITION_PLAYER_ID = "studio-audition";
+/** How long the server waits for an agent's cuts. */
+const CUTS_TIMEOUT_MS = 10 * 60_000;
 
 const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 /** "⌘S" needs no separator and reads as one chord; "CtrlS" does not. */
@@ -1621,14 +1624,21 @@ export function StudioEditor({
     context: studioContext,
     apply: applyStudioActions,
     showPanel,
-    videoUrl: picture.video?.url ?? null,
+    video: picture.video,
   });
   bridgeRef.current = {
     context: studioContext,
     apply: applyStudioActions,
     showPanel,
-    videoUrl: picture.video?.url ?? null,
+    video: picture.video,
   };
+  /** Ends an agent's look through the video when it or the studio goes. */
+  const scanStop = useRef(new AbortController());
+  useEffect(() => {
+    const stop = new AbortController();
+    scanStop.current = stop;
+    return () => stop.abort(new Error("The video changed, or the studio was closed."));
+  }, [storyId, picture.video?.id]);
   const lendStudio = useStudioBridge((s) => s.lend);
   const reclaimStudio = useStudioBridge((s) => s.reclaim);
   useEffect(() => {
@@ -1638,7 +1648,7 @@ export function StudioEditor({
       apply: (actions, summary) => bridgeRef.current.apply(actions, summary),
       showPanel: (id) => bridgeRef.current.showPanel(id, true),
       frames: async (times, width) => {
-        const url = bridgeRef.current.videoUrl;
+        const url = bridgeRef.current.video?.url;
         if (!url) return [];
         const { toBase64, videoStills } = await import("@/lib/video-file");
         const out: { at_s: number; jpeg: string }[] = [];
@@ -1646,6 +1656,14 @@ export function StudioEditor({
           out.push({ at_s: still.at_s, jpeg: await toBase64(still.jpeg) });
         }
         return out;
+      },
+      cuts: async (videoId, sensitivity) => {
+        const { video } = bridgeRef.current;
+        if (video?.id !== videoId) throw new Error("The studio hasn't loaded this video yet. Try again in a moment.");
+        const [{ scanVideo }, { findCuts }] = await Promise.all([import("@/lib/video-scan"), import("@/lib/scene-cuts")]);
+        // Nobody is waiting once the server has given up.
+        const signal = AbortSignal.any([scanStop.current.signal, AbortSignal.timeout(CUTS_TIMEOUT_MS)]);
+        return findCuts(await scanVideo(video, () => {}, signal), sensitivity);
       },
     });
     return () => reclaimStudio(storyId);
@@ -2236,6 +2254,10 @@ export function StudioEditor({
               move: picture.moveMarker,
               rename: picture.renameMarker,
               remove: picture.removeMarker,
+              setTempo: (bpm) => {
+                musicSession.patch({ prompt: withTempo(musicSession.settings.prompt, bpm) });
+                openPanelFocused("insert");
+              },
             }}
             onRegionChange={setRegion}
             onOpenPanel={openPanelFocused}
@@ -2441,6 +2463,9 @@ export function StudioEditor({
                 title: <span className="text-xs font-medium">Video</span>,
                 trailing: picture.video && (
                   <VideoPanelTools
+                    video={picture.video}
+                    markers={picture.markers}
+                    onMarkCuts={picture.markCuts}
                     onFile={(file) => void picture.attach(file)}
                     onRemove={picture.remove}
                     disabled={agent.active || picture.uploading !== null}

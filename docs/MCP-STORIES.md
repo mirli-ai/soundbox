@@ -327,11 +327,14 @@ Returns stills as images, each after a line with its time.
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `story_id` | string | Yes | The story |
-| `markers` | object[] | Yes | 1 to 200, each `at_s` in seconds and an optional `name` of up to 80 characters |
+| `markers` | object[] | Without `at_cuts` | 1 to 200, each `at_s` in seconds and an optional `name` of up to 80 characters |
+| `at_cuts` | boolean | No | Mark every cut in the story's video that has no marker yet. The story has to be open in the studio, which reads the frames |
+| `sensitivity` | number | No | With `at_cuts`, 0 to 100. Higher finds more. Default 50 |
 
 **Result:** `added`, each marker with its `id`. `mirli.get_story` lists them too.
 
-**Errors:** the story would have more than 500 markers.
+**Errors:** the story would have more than 500 markers; with `at_cuts`, the story has no video or is not open in the
+studio.
 
 ### `mirli.remove_marker`
 

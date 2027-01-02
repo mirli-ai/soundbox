@@ -5,6 +5,7 @@ import audiobookEditor from "./audiobook-editor";
 import audiobookFiles from "./audiobook-files";
 import calls from "./calls";
 import cloudSignup from "./cloud-signup";
+import consoleDesk from "./console";
 import create from "./create";
 import exporting from "./export";
 import failure from "./failure";
@@ -34,6 +35,7 @@ export const app = {
   audiobookFiles,
   calls,
   cloudSignup,
+  console: consoleDesk,
   create,
   export: exporting,
   failure,

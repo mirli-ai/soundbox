@@ -339,6 +339,8 @@ export const UNGUARDED_ROUTES: readonly string[] = [
   "PUT /api/export-presets/:id",
   "DELETE /api/export-presets/:id",
   "POST /api/sound-exports",
+  // A folder is refused in the handler, which checks `filesystem`.
+  "POST /api/batch",
   "GET /api/sound-exports/:id/download",
   "GET /api/auth/status",
   "POST /api/auth/login",
@@ -415,6 +417,7 @@ export const UNGUARDED_ROUTES: readonly string[] = [
   "POST /api/stories/:story_id/video/export",
   "GET /api/stories/:story_id/video/exports/:file",
   "POST /api/stories/:story_id/markers",
+  "POST /api/stories/:story_id/markers/delete",
   "PATCH /api/stories/:story_id/markers/:marker_id",
   "DELETE /api/stories/:story_id/markers/:marker_id",
   "GET /api/stories/:story_id/tracks",

@@ -9,7 +9,7 @@ To open the library, click **Library** in the sidebar.
 - To see one kind of sound, click the **All**, **Music**, **SFX** or **Speech**
   tab.
 - To search names, prompts and tags, enter text in the search box.
-- To narrow the list, use the **Tag** and **Model** filters.
+- To narrow the list, use the **Tag** and **Model** filters. On a phone, select **Filters** first.
 - To see only the sounds you starred, click **Favourites**.
 - To see only what an AI agent made for you, click **By agents**.
 
@@ -147,6 +147,7 @@ downloaded again.
 
 ## What's next
 
+- [Change many sounds at once](./BATCH.md): repair, trim, level, convert or split a selection or a folder.
 - [Vary a sound for a game](./VARIATION-SETS.md): quick variants, and sets a game plays at random.
 - [Edit a sound and split stems](./LIBRARY-EDITING.md).
 - Arrange your sounds on a timeline in the [studio](./STUDIO.md).

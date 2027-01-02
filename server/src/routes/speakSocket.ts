@@ -210,6 +210,7 @@ class SpeakSession extends SpeechSession {
     if (this.current === utterance) this.current = null;
     const rest = utterance.buffer.flush();
     if (rest) this.say(utterance, rest);
+    this.enqueue(() => this.lastPause(utterance));
     this.enqueue(async () => {
       if (utterance.stopper.signal.aborted) return;
       this.end(utterance, "done");
@@ -220,6 +221,28 @@ class SpeakSession extends SpeechSession {
         ttft_ms: utterance.ttftMs,
       });
     });
+  }
+
+  /** A pause at the very end, which no sentence comes to carry. */
+  private async lastPause(utterance: Utterance): Promise<void> {
+    if (utterance.stopper.signal.aborted) return;
+    try {
+      if (utterance.rate === null) {
+        const text = utterance.tags.end();
+        utterance.askedAt ||= Date.now();
+        if (text) await this.read(utterance, text);
+        return;
+      }
+      for (let left = utterance.tags.take(); left > 0; left--) {
+        const frames = Math.round(Math.min(1, left) * utterance.rate);
+        utterance.frames += frames;
+        this.send(Buffer.alloc(frames * utterance.channels * 2));
+      }
+    } catch (exc) {
+      if (utterance.stopper.signal.aborted || !this.open) return;
+      this.drop(utterance);
+      this.report(utterance.id, exc);
+    }
   }
 
   private cancel(id: string): void {

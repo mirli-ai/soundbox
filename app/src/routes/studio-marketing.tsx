@@ -31,7 +31,6 @@
  */
 
 import { Link } from "react-router-dom";
-import { ExternalLinkIcon } from "@/lib/icons";
 
 import { SeoHead, softwareAppJsonLd } from "@/components/seo-head";
 import { Button } from "@/components/ui/button";
@@ -73,10 +72,9 @@ function Close() {
 
         <div className="mt-8 flex flex-wrap gap-2">
           <Button asChild>
-            <a href={GENERATOR_HREF} target="_blank" rel="noreferrer noopener">
+            <Link to={GENERATOR_HREF}>
               {t.install}
-              <ExternalLinkIcon aria-hidden="true" />
-            </a>
+            </Link>
           </Button>
           <Button variant="outline" asChild>
             <Link to={MODELS_HUB_HREF}>{t.models}</Link>

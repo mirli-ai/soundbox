@@ -58,7 +58,7 @@ const calls: TranslationOf<typeof callsText> = {
     newCharacterTag: "新建角色",
     loadFailed: "无法加载这个角色：{error}",
     nameMissing: "给角色起个名字。",
-    promptMissing: "描述要绘制的肖像，或选择“无”。",
+    promptMissing: "请描述要绘制的肖像。",
     confirmDelete: "删除 {name}？角色的人设和肖像也会一并删除。",
     drawnOnSave: "保存时绘制",
     portrait: "肖像",

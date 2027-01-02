@@ -109,7 +109,6 @@ export const voicesText = area("voices", {
     /** Headings in the menu. */
     pause: "Pause",
     sounds: "Sounds",
-    styles: "Style",
     /** {count} is a number of seconds, such as 0.5. */
     seconds: "{count} s",
     /** Under a line. {tags} is a list of the names below. */
@@ -125,13 +124,6 @@ export const voicesText = area("voices", {
       "clear throat": "Clear throat",
       shush: "Shush",
       whisper: "Whisper",
-      angry: "Angry",
-      happy: "Happy",
-      sad: "Sad",
-      scared: "Scared",
-      surprised: "Surprised",
-      sarcastic: "Sarcastic",
-      normal: "Back to normal",
     },
   },
 

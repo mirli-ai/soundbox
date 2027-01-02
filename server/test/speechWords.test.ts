@@ -5,7 +5,7 @@ import { ALIGN_MAX_S, alignLanguage, timeWords, timeWritten, writtenWords } from
 /** Words said one after another, each `each` seconds long. */
 const said = (text: string, each = 1, from = 0) =>
   text.split(" ").map((word, i) => ({ word, start_s: from + i * each, end_s: from + (i + 1) * each }));
-const short = (words: { word: string; start_s: number; end_s: number }[]) => words.map((w) => `${w.word} ${w.start_s}-${w.end_s}`);
+const short = (words: { word: string; start_s: number; end_s: number }[] | null) => (words ?? []).map((w) => `${w.word} ${w.start_s}-${w.end_s}`);
 
 describe("the words of a text", () => {
   it.each([
@@ -52,16 +52,26 @@ describe("times on the words as written", () => {
     expect(short(words)).toEqual(["one 2-3", "two 3-3", "three 3-4"]);
   });
 
-  it("is quick on a long text with nothing in common", () => {
+  it("gives up quickly on a text too long to compare", () => {
     const began = performance.now();
-    const words = timeWritten("a ".repeat(6000), [said("b ".repeat(5999).trim())]);
-    expect(words).toHaveLength(6000);
+    expect(timeWritten("a ".repeat(6000), [said("b ".repeat(5999).trim())])).toBeNull();
     expect(performance.now() - began).toBeLessThan(2000);
+  });
+
+  it("is exact on a long line in many stretches, reworded at both ends", () => {
+    const each = 600;
+    const at = Array.from({ length: 10 }, (_, k) => k * (each * 0.1 + 5));
+    const text = at.map((_, k) => `${k ? "" : "5"}${"字".repeat(each - 1)}${k === 9 ? "9" : ""}`);
+    const spoken = text.map((t, k) => [...t.replace("5", "五").replace("9", "九")].map((word, i) => (
+      { word, start_s: at[k]! + i * 0.1, end_s: at[k]! + (i + 1) * 0.1 })));
+    const words = timeWritten(text.join(" [pause 5s] "), spoken)!;
+    for (const k of at.keys()) expect(words.some((w) => Math.abs(w.start_s - at[k]!) < 0.11)).toBe(true);
+    expect(words.every((w) => at.some((s) => w.start_s >= s - 0.001 && w.end_s <= s + each * 0.1 + 0.001))).toBe(true);
   });
 });
 
 describe("timing a read", () => {
-  const parts = [{ text: "One two.", start_s: 0.5, end_s: 2 }, { text: "[laugh] Three.", start_s: 5, end_s: 6, after_pause: true }];
+  const parts = [{ text: "One two.", start_s: 0.5, end_s: 2 }, { text: "[laugh] Three.", start_s: 5, end_s: 6 }];
 
   it("aligns each part by itself, and keeps words out of the pause", async () => {
     const asked: string[] = [];

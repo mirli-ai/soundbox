@@ -9,8 +9,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 
 import { buildApp } from "../src/app.js";
 import { Config } from "../src/config.js";
+import { CancelledJob } from "../src/errors.js";
 import { buildMcp } from "../src/mcp/server.js";
 import { alignedWords } from "../src/models/audiocpp.js";
+import type { ProgressFn } from "../src/models/types.js";
 import type { SoundWords } from "../src/schemas.js";
 
 const MODEL = "audiocpp-chatterbox";
@@ -22,7 +24,7 @@ let client: Client;
 let voiceId: string;
 let installed = true;
 /** A word a quarter of a second, from the start of whatever it is given. */
-const align = vi.fn(async (_path: string, text: string, _language: string) =>
+const align = vi.fn(async (_path: string, text: string, _language: string, _progress?: ProgressFn) =>
   text.replace(/[^\p{L}\p{N} ]/gu, "").split(" ").map((word, i) => ({ word, start_s: i / 4, end_s: (i + 1) / 4 })));
 
 const clip = (seconds = 2) => ({
@@ -107,6 +109,30 @@ describe("word timings", () => {
     const words = (await get(`/api/sounds/${sounds[0]}/words`)).json() as SoundWords;
     expect(words.untimed_lines).toEqual([1]);
     expect(words.words.map((w) => w.word)).toEqual(["Three", "four."]);
+  });
+
+  it("keep each line's number past one that is skipped or silent", async () => {
+    const { sounds, untimed_lines } = await speak({
+      gap_s: 1,
+      lines: ["One.", "[laugh]", "[pause 2s]", "Two."].map((text) => ({ text, voice_id: voiceId })),
+    });
+    expect(untimed_lines).toBeUndefined();
+    expect(short((await get(`/api/sounds/${sounds[0]}/words`)).json())).toEqual(["1 One. 0-0.25", "4 Two. 6-6.25"]);
+  });
+
+  it("stop with the job", async () => {
+    let started = () => {};
+    const waiting = new Promise<void>((resolve) => (started = resolve));
+    align.mockImplementationOnce(async (_p, _t, _l, progress) => {
+      started();
+      while (!progress?.handle?.cancelled) await new Promise((r) => setTimeout(r, 5));
+      throw new CancelledJob();
+    });
+    const res = await post("/api/speak", { model: MODEL, word_timings: true, lines: [{ text: "One. [pause 1s] Two.", voice_id: voiceId }] });
+    await waiting;
+    app.soundbox.jobs.cancel(res.json().job_id);
+    await vi.waitFor(() => expect(app.soundbox.jobs.get(res.json().job_id)?.status).toBe("cancelled"));
+    expect(align).toHaveBeenCalledTimes(1);
   });
 
   it("leave a language the aligner does not know", async () => {

@@ -38,7 +38,7 @@
  */
 
 import type { Audio } from "./dsp.js";
-import { integratedLoudness, truePeak } from "./dsp.js";
+import { integratedLoudness, peakNormalize, truePeak } from "./dsp.js";
 
 export type QaVerdict = "pass" | "warn" | "fail";
 
@@ -162,7 +162,10 @@ export function analyseRender(raw: Audio, final: Audio, sampleRate: number, paus
   const empty = (raw[0]?.length ?? 0) === 0 || frames === 0;
   const total = (raw[0]?.length ?? 0) / sampleRate;
   const share = pausedS > 0 && total > pausedS ? Math.max(0, quiet.share * total - pausedS) / (total - pausedS) : quiet.share;
+  // Nothing but pauses was asked for.
+  const allPaused = pausedS > 0 && total <= pausedS + 0.05;
   if (empty) fail.push("empty render");
+  else if (allPaused) { /* as asked */ }
   else if (quiet.peakDb < SILENT_PEAK_DB || share >= 0.99) fail.push("silent");
   else if (share >= 0.6) warn.push(`${Math.round(share * 100)}% silence`);
 
@@ -249,6 +252,26 @@ export function withFindings(qa: AudioQa, failures: string[], warnings: string[]
   const reasons = [...failures, ...qa.reasons.filter((r) => !failures.includes(r)), ...warnings];
   const verdict: QaVerdict = failures.length || qa.verdict === "fail" ? "fail" : "warn";
   return { ...qa, verdict, reasons };
+}
+
+/**
+ * The quality check on a repaired sound. What the first check found by
+ * listening to the words, or in one line of a dialogue, still holds: a repair
+ * does not touch it and the signal check cannot see it, so it is carried over.
+ *
+ * The check looks for clipping in the model's own output, which is hotter than
+ * the levelled file. At full scale the file stands in for it, so a peak that
+ * could not be rebuilt is still reported.
+ */
+export function recheck(audio: Audio, sampleRate: number, before: AudioQa | null | undefined): AudioQa {
+  const kept = (before?.reasons ?? []).filter((r) => /garbled|unclear speech|^line \d+: (silent|empty render)/.test(r));
+  const soft = (r: string): boolean => r.includes("unclear speech");
+  const report = withFindings(
+    analyseRender(peakNormalize(audio, 0), audio, sampleRate),
+    kept.filter((r) => !soft(r)),
+    kept.filter(soft),
+  );
+  return before?.speech ? { ...report, speech: before.speech } : report;
 }
 
 /* ------------------------------------------------------- speech: WER */

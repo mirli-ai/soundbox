@@ -1475,7 +1475,9 @@ export type JobKind =
   | "install_trainer"
   | "sing"
   /** Takes of a voice from a written description. */
-  | "design";
+  | "design"
+  /** One set of changes to many sounds: see lib/batch.ts. */
+  | "batch";
 /** One unsaved take of a described voice, in a "design" job's `result.takes`. */
 export interface VoiceDesignTake {
   id: string;
@@ -2194,8 +2196,10 @@ export interface MirliApi {
    *  0:00, or null when there is nothing to decode. */
   addVideoSound(storyId: string, videoId: string, wav: Blob | null): Promise<StoryPicture>;
   addMarker(storyId: string, marker: { id?: string; at_s: number; name?: string }): Promise<StoryMarker>;
+  addMarkers(storyId: string, markers: { id?: string; at_s: number; name?: string }[]): Promise<StoryMarker[]>;
   updateMarker(storyId: string, markerId: string, patch: { at_s?: number; name?: string }): Promise<StoryMarker>;
   deleteMarker(storyId: string, markerId: string): Promise<void>;
+  deleteMarkers(storyId: string, markerIds: string[]): Promise<void>;
   exportVideo(storyId: string, req: VideoExportRequest): Promise<JobRef>;
   /** The story's spoken lines as a caption file's text, timed to its export. */
   storyCaptions(
@@ -2389,6 +2393,9 @@ export interface StoryVideo {
   audio_sound_id: string | null;
   created_at: string;
 }
+
+/** The most markers a story can have. */
+export const MAX_MARKERS = 500;
 
 export interface StoryMarker {
   id: string;
@@ -2621,7 +2628,7 @@ export const httpApi: MirliApi = {
   /**
    * SSE first; on any EventSource error we tear it down and fall back to
    * polling `GET /api/jobs/{id}` every 750ms until the job reaches a terminal
-   * status.
+   * status. `onError` means that the server has no such job.
    */
   subscribeJob(id, onJob, onError) {
     let closed = false;
@@ -2648,7 +2655,10 @@ export const httpApi: MirliApi = {
           onJob(job);
           if (terminal(job)) stop();
         } catch (err) {
-          onError?.(err as Error);
+          // Out of reach for a moment is not over: ask again. A server that has
+          // restarted answers, and no longer knows the job.
+          if (closed || !(err instanceof ApiError) || err.status !== 404) return;
+          onError?.(err);
           stop();
         }
       };
@@ -2926,11 +2936,20 @@ export const httpApi: MirliApi = {
     ),
   addMarker: (storyId, marker) =>
     request<StoryMarker>(storyPath(storyId, "markers"), { method: "POST", body: JSON.stringify(marker) }),
+  addMarkers: async (storyId, markers) =>
+    (
+      await request<{ markers: StoryMarker[] }>(storyPath(storyId, "markers"), {
+        method: "POST",
+        body: JSON.stringify({ markers }),
+      })
+    ).markers,
   updateMarker: (storyId, markerId, patch) =>
     request<StoryMarker>(storyPath(storyId, `markers/${encodeURIComponent(markerId)}`), {
       method: "PATCH",
       body: JSON.stringify(patch),
     }),
+  deleteMarkers: (storyId, ids) =>
+    request<void>(storyPath(storyId, "markers/delete"), { method: "POST", body: JSON.stringify({ ids }) }),
   deleteMarker: (storyId, markerId) =>
     request<void>(storyPath(storyId, `markers/${encodeURIComponent(markerId)}`), { method: "DELETE" }),
   exportVideo: (storyId, req) =>

@@ -22,8 +22,6 @@ export interface SpokenPartTime {
   text: string;
   start_s: number;
   end_s: number;
-  /** Whether a pause tag comes before it. */
-  after_pause?: boolean;
 }
 
 /** The model card says "up to 5 minutes", but audio.cpp 0.9.5 refuses 119 s
@@ -88,11 +86,12 @@ function units(said: WordTime[]): Unit[] {
   });
 }
 
-/** Above this many cells the match is made on the ends only. */
+/** Above this many cells there is no match: two minutes of speech is far below. */
 const MAX_CELLS = 25_000_000;
 
-/** Pairs of places where the two lists agree, in order. */
-function matches(a: string[], b: string[]): [number, number][] {
+/** Pairs of places where the two lists agree, in order, or null for lists too
+ *  long to compare. */
+function matches(a: string[], b: string[]): [number, number][] | null {
   const out: [number, number][] = [];
   let lo = 0;
   let aEnd = a.length;
@@ -102,7 +101,8 @@ function matches(a: string[], b: string[]): [number, number][] {
   while (aEnd > lo && bEnd > lo && a[aEnd - 1] === b[bEnd - 1]) tail.push([--aEnd, --bEnd]);
   const n = aEnd - lo;
   const m = bEnd - lo;
-  if (n && m && n * m <= MAX_CELLS) {
+  if (n * m > MAX_CELLS) return null;
+  if (n && m) {
     const width = m + 1;
     const best = new Uint16Array((n + 1) * width);
     for (let i = n - 1; i >= 0; i--) {
@@ -123,20 +123,16 @@ function matches(a: string[], b: string[]): [number, number][] {
 
 const round = (s: number): number => Math.round(s * 1000) / 1000;
 
-/** Stands for a pause in both lists, so no run of words reaches across one. */
-const PAUSE = "\n";
-
-/** The words of a text, and where its pauses are between them. */
-function withPauses(text: string): string[] {
-  const out: string[] = [];
+/** The words of a text, a list for each stretch between pauses. */
+function stretches(text: string): string[][] {
+  const out: string[][] = [];
   let stretch = "";
   for (const piece of [...parseTags(text), null]) {
     if (piece?.kind === "text") stretch += piece.text;
     else if (piece?.kind === "tag") stretch += " ";
     else {
       const words = writtenWords(stretch);
-      if (words.length && out.length) out.push(PAUSE);
-      out.push(...words);
+      if (words.length) out.push(words);
       stretch = "";
     }
   }
@@ -145,16 +141,30 @@ function withPauses(text: string): string[] {
 
 /**
  * Put the times of what was said on the words as they were written. `said`
- * has a list for each stretch between pauses.
+ * has a list for each part of the read. Each is matched to its own stretch of
+ * the text, so a word is never given a time across a pause. Null when they
+ * can't be matched.
  */
-export function timeWritten(text: string, said: WordTime[][]): WordTime[] {
-  const words = withPauses(text);
-  const heard = said.map(units).filter((u) => u.length).flatMap((u, i) => (i ? [{ key: PAUSE, start_s: u[0]!.start_s, end_s: u[0]!.start_s }, ...u] : u));
-  if (!words.length || !heard.length) return [];
+export function timeWritten(text: string, said: WordTime[][]): WordTime[] | null {
+  const written = stretches(text);
+  if (written.length !== said.length) return timeStretch(written.flat(), said.flat());
+  const out: WordTime[] = [];
+  for (const [i, words] of written.entries()) {
+    const timed = timeStretch(words, said[i]!);
+    if (!timed) return null;
+    out.push(...timed);
+  }
+  return out;
+}
+
+function timeStretch(words: string[], said: WordTime[]): WordTime[] | null {
+  const heard = units(said);
+  if (!words.length || !heard.length) return null;
+  const pairs = matches(words.map(bare), heard.map((u) => u.key));
+  if (!pairs) return null;
   const out: WordTime[] = [];
   let at = heard[0]!.start_s;
   const put = (word: string, start: number, end: number) => {
-    if (word === PAUSE) return;
     const start_s = Math.max(at, start);
     at = Math.max(start_s, end);
     out.push({ word, start_s: round(start_s), end_s: round(at) });
@@ -175,7 +185,7 @@ export function timeWritten(text: string, said: WordTime[][]): WordTime[] {
   };
   let w = 0;
   let h = 0;
-  for (const [i, j] of matches(words.map((x) => (x === PAUSE ? x : bare(x))), heard.map((u) => u.key))) {
+  for (const [i, j] of pairs) {
     share(w, i, h, j);
     put(words[i]!, heard[j]!.start_s, heard[j]!.end_s);
     w = i + 1;
@@ -242,14 +252,11 @@ export async function timeWords(
     if (length > ALIGN_MAX_S) return null;
     const timed = await align(part, words);
     if (!timed?.length) return null;
-    const placed = timed.map((w) => ({
+    said.push(timed.map((w) => ({
       word: w.word,
       start_s: part.start_s + Math.min(length, Math.max(0, w.start_s)),
       end_s: part.start_s + Math.min(length, Math.max(0, w.end_s)),
-    }));
-    // Parts with no written pause between them are a change of style or voice.
-    if (part.after_pause || !said.length) said.push(placed);
-    else said.at(-1)!.push(...placed);
+    })));
   }
   return timeWritten(text, said);
 }
