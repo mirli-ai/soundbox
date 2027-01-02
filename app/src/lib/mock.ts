@@ -1399,6 +1399,7 @@ let settings: Settings = {
   image_auto_artwork: false,
   onboarded_at: null,
   update_check: true,
+  auto_update: false,
   setup: "full",
   setup_include_local: false,
 };
