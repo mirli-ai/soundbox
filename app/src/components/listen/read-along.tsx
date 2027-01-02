@@ -10,6 +10,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BookmarkIcon, LocateFixedIcon } from "@/lib/icons";
 
+import { useText } from "@/i18n/app";
+import { listenText } from "@/i18n/en/app/listen";
 import { Button } from "@/components/ui/button";
 import { paragraphAt, useAudioClock, useListenPlayer } from "@/lib/listen-player-store";
 import { wordAt, wordTimings } from "@/lib/listen-readalong";
@@ -47,6 +49,7 @@ function ActiveParagraph({ paragraph }: { paragraph: ListenParagraph }) {
 }
 
 export function ReadAlong({ className }: { className?: string }) {
+  const t = useText(listenText).player;
   const manifest = useListenPlayer((s) => s.manifest);
   const chapterIndex = useListenPlayer((s) => s.chapterIndex);
   const position = useListenPlayer((s) => s.position);
@@ -123,7 +126,7 @@ export function ReadAlong({ className }: { className?: string }) {
                 )}
               >
                 {marked.has(p.segment_id) && (
-                  <BookmarkIcon className="text-primary absolute top-3 -left-4 size-3.5 fill-current" aria-label="Bookmarked" />
+                  <BookmarkIcon className="text-primary absolute top-3 -left-4 size-3.5 fill-current" aria-label={t.bookmarked} />
                 )}
                 {i === active ? <ActiveParagraph paragraph={p} /> : p.text}
               </p>
@@ -141,7 +144,7 @@ export function ReadAlong({ className }: { className?: string }) {
             follow();
           }}
         >
-          <LocateFixedIcon /> Back to narrator
+          <LocateFixedIcon /> {t.backToNarrator}
         </Button>
       )}
     </div>

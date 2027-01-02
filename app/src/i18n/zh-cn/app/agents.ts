@@ -74,9 +74,9 @@ const agents: TranslationOf<typeof agentsText> = {
     noMatches: "没有与“{query}”匹配的调用。",
     empty: "还没有内容。通过上方 MCP 端点进行的调用会实时显示在这里。",
     unknownClient: "未知",
-    transport: "传输方式：",
-    session: "会话：",
-    job: "任务：",
+    transport: "<name>传输方式：</name>{value}",
+    session: "<name>会话：</name><code>{value}</code>",
+    job: "<name>任务：</name><code>{value}</code>",
   },
 };
 

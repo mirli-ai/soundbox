@@ -29,6 +29,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { count, useText } from "@/i18n/app";
+import { audiobookText } from "@/i18n/en/app/audiobook";
+import { audiobookEditorText } from "@/i18n/en/app/audiobook-editor";
+import { sharedText } from "@/i18n/en/app/shared";
+import { fmt } from "@/i18n/format";
 import { audiobookApi, CHAPTER_KIND_LABELS, type BookDetail, type ChapterWithStats } from "@/lib/audiobook-api";
 import { abk, useAddChapter, useUpdateChapter } from "@/lib/audiobook-queries";
 import type { ChapterKind, ChapterStatus } from "@/lib/audiobook-types";
@@ -39,11 +44,11 @@ import { announce } from "./announce";
 import { ChapterFromTextDialog } from "./chapter-from-text";
 import { cn } from "@/lib/utils";
 
-const STATUS_DOT: Record<ChapterStatus, { className: string; label: string }> = {
-  empty: { className: "bg-muted-foreground/30", label: "Not voiced" },
-  partial: { className: "bg-warn", label: "Partly voiced" },
-  voiced: { className: "bg-ok", label: "Voiced" },
-  mastered: { className: "bg-primary", label: "Mastered" },
+const STATUS_DOT: Record<ChapterStatus, string> = {
+  empty: "bg-muted-foreground/30",
+  partial: "bg-warn",
+  voiced: "bg-ok",
+  mastered: "bg-primary",
 };
 
 function ChapterListView({
@@ -61,6 +66,10 @@ function ChapterListView({
   /** Open review notes per chapter id. */
   noteCounts?: Record<string, number>;
 }) {
+  const all = useText(audiobookEditorText);
+  const t = all.chapterList;
+  const kinds = useText(audiobookText).kinds;
+  const shared = useText(sharedText);
   const add = useAddChapter(book.id);
   const update = useUpdateChapter(book.id);
   const reorder = (ids: string[]) => onReorder(chapters.map((c) => c.id), ids);
@@ -99,14 +108,14 @@ function ChapterListView({
     const wasSelected = chapter.id === selectedId;
     const { hide, show } = useHiddenStore.getState();
     undoable({
-      message: `Deleted “${chapter.title}”`,
-      description: chapter.stats.voiced > 0 ? "And its voiced audio." : undefined,
+      message: fmt(t.deleted, { title: chapter.title }),
+      description: chapter.stats.voiced > 0 ? t.deletedAudio : undefined,
       scope: `book:${book.id}`,
       apply: () => {
         hide("chapter", chapter.id);
         const next = chapters[i + 1] ?? chapters[i - 1];
         if (wasSelected && next) onSelect(next.id);
-        announce(`Deleted ${chapter.title}`);
+        announce(fmt(t.saidDeleted, { title: chapter.title }));
       },
       revert: () => {
         show("chapter", chapter.id);
@@ -119,13 +128,13 @@ function ChapterListView({
           qc.invalidateQueries({ queryKey: abk.books }),
         ]).finally(() => show("chapter", chapter.id));
       },
-      failure: "Could not delete the chapter",
+      failure: t.deleteFailed,
     });
   };
 
   const addChapter = () =>
     add.mutate(
-      { title: `Chapter ${chapters.filter((c) => c.kind === "chapter").length + 1}` },
+      { title: fmt(t.newTitle, { number: chapters.filter((c) => c.kind === "chapter").length + 1 }) },
       { onSuccess: (c) => onSelect(c.id) },
     );
 
@@ -133,15 +142,15 @@ function ChapterListView({
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center justify-between px-3 pt-3 pb-2">
         <h2 className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
-          Chapters
+          {all.chapters}
         </h2>
-        <Button size="icon-xs" variant="ghost" aria-label="Add chapter" onClick={addChapter}>
+        <Button size="icon-xs" variant="ghost" aria-label={all.addChapter} onClick={addChapter}>
           <PlusIcon />
         </Button>
       </div>
-      <ol className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-1.5 pb-3" aria-label="Chapters">
+      <ol className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-1.5 pb-3" aria-label={all.chapters}>
         {chapters.map((chapter, i) => {
-          const dot = STATUS_DOT[chapter.status];
+          const status = t.statuses[chapter.status];
           const selected = chapter.id === selectedId;
           return (
             <li
@@ -177,7 +186,7 @@ function ChapterListView({
                 <Input
                   autoFocus
                   value={draft}
-                  aria-label="Chapter title"
+                  aria-label={t.chapterTitle}
                   className="h-7 text-sm"
                   onChange={(e) => setDraft(e.target.value)}
                   onBlur={() => commitRename(chapter)}
@@ -200,7 +209,7 @@ function ChapterListView({
                     const ids = chapters.map((c) => c.id);
                     [ids[i], ids[j]] = [ids[j]!, ids[i]!];
                     reorder(ids);
-                    announce(`${chapter.title} moved to position ${j + 1} of ${ids.length}`);
+                    announce(fmt(t.moved, { title: chapter.title, position: j + 1, total: ids.length }));
                   }}
                   aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
                   onDoubleClick={() => {
@@ -211,22 +220,22 @@ function ChapterListView({
                 >
                   <span
                     aria-hidden="true"
-                    className={cn("size-2 shrink-0 rounded-full", dot.className)}
-                    title={dot.label}
+                    className={cn("size-2 shrink-0 rounded-full", STATUS_DOT[chapter.status])}
+                    title={status}
                   />
-                  <span className="sr-only">{dot.label}: </span>
+                  <span className="sr-only">{fmt(t.statusPrefix, { status })}</span>
                   <span className="min-w-0 flex-1">
                     <span className={cn("block truncate", !chapter.included && "line-through")}>
                       {chapter.title}
                     </span>
                     <span className="text-muted-foreground block truncate text-[0.7rem]">
-                      {chapter.kind !== "chapter" ? `${CHAPTER_KIND_LABELS[chapter.kind]} · ` : ""}
+                      {chapter.kind !== "chapter" ? `${kinds[chapter.kind]} · ` : ""}
                       {chapter.stats.voiced}/{chapter.stats.paragraphs}
                       {chapter.stats.duration_s > 0 ? ` · ${formatDuration(chapter.stats.duration_s)}` : ""}
                       {noteCounts?.[chapter.id] ? (
-                        <span className="text-warn" title="Open review notes">
+                        <span className="text-warn" title={t.notesHint}>
                           {" · "}
-                          {noteCounts[chapter.id]} note{noteCounts[chapter.id] === 1 ? "" : "s"}
+                          {count(t.notes, noteCounts[chapter.id]!)}
                         </span>
                       ) : null}
                     </span>
@@ -237,8 +246,8 @@ function ChapterListView({
                 size="icon-xs"
                 variant="ghost"
                 className={cn("opacity-0 group-hover:opacity-100 focus-visible:opacity-100", !chapter.included && "opacity-100")}
-                aria-label={chapter.included ? `Exclude ${chapter.title}` : `Include ${chapter.title}`}
-                title={chapter.included ? "Included in render and export" : "Excluded from render and export"}
+                aria-label={fmt(chapter.included ? t.exclude : t.include, { title: chapter.title })}
+                title={chapter.included ? t.included : t.excluded}
                 onClick={() => update.mutate({ id: chapter.id, patch: { included: !chapter.included } })}
               >
                 {chapter.included ? <EyeIcon /> : <EyeOffIcon />}
@@ -248,7 +257,7 @@ function ChapterListView({
                   <Button
                     size="icon-xs"
                     variant="ghost"
-                    aria-label={`More for ${chapter.title}`}
+                    aria-label={fmt(t.moreFor, { title: chapter.title })}
                     className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100"
                   >
                     <MoreHorizontalIcon />
@@ -262,10 +271,10 @@ function ChapterListView({
                     }}
                   >
                     <PencilIcon />
-                    Rename
+                    {shared.rename}
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
-                  <DropdownMenuLabel>Kind</DropdownMenuLabel>
+                  <DropdownMenuLabel>{t.kind}</DropdownMenuLabel>
                   <DropdownMenuRadioGroup
                     value={chapter.kind}
                     onValueChange={(kind) =>
@@ -274,7 +283,7 @@ function ChapterListView({
                   >
                     {(Object.keys(CHAPTER_KIND_LABELS) as ChapterKind[]).map((kind) => (
                       <DropdownMenuRadioItem key={kind} value={kind}>
-                        {CHAPTER_KIND_LABELS[kind]}
+                        {kinds[kind]}
                       </DropdownMenuRadioItem>
                     ))}
                   </DropdownMenuRadioGroup>
@@ -287,7 +296,7 @@ function ChapterListView({
                       reorder(ids);
                     }}
                   >
-                    Move up
+                    {all.moveUp}
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     disabled={i === chapters.length - 1}
@@ -297,7 +306,7 @@ function ChapterListView({
                       reorder(ids);
                     }}
                   >
-                    Move down
+                    {all.moveDown}
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
@@ -306,7 +315,7 @@ function ChapterListView({
                     onSelect={() => deleteChapter(chapter, i)}
                   >
                     <Trash2Icon />
-                    Delete chapter
+                    {t.deleteChapter}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -317,11 +326,11 @@ function ChapterListView({
       <div className="space-y-0.5 p-2">
         <Button variant="ghost" size="sm" className="w-full justify-start" onClick={addChapter}>
           <PlusIcon />
-          Add chapter
+          {all.addChapter}
         </Button>
         <Button variant="ghost" size="sm" className="w-full justify-start" onClick={() => setFromText(true)}>
           <ClipboardPasteIcon />
-          Chapter from text…
+          {t.fromText}
         </Button>
       </div>
       <ChapterFromTextDialog

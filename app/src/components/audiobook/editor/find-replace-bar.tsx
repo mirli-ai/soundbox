@@ -9,6 +9,8 @@ import { CaseSensitiveIcon, RegexIcon, WholeWordIcon, XIcon } from "@/lib/icons"
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { count as plural, useText } from "@/i18n/app";
+import { audiobookEditorText } from "@/i18n/en/app/audiobook-editor";
 import type { ReplaceRequest, ReplaceResult } from "@/lib/audiobook-api";
 import { useReplace } from "@/lib/audiobook-queries";
 import { cn } from "@/lib/utils";
@@ -69,6 +71,7 @@ export function FindReplaceBar({
   onChange: (pattern: RegExp | null) => void;
   onClose: () => void;
 }) {
+  const t = useText(audiobookEditorText).find;
   const [opts, setOpts] = useState<FindOptions>({
     find: "",
     case_sensitive: false,
@@ -104,21 +107,21 @@ export function FindReplaceBar({
   const countMutate = count.mutate;
   useEffect(() => {
     if (!opts.find || invalid) return;
-    const t = setTimeout(
+    const timer = setTimeout(
       () => countMutate({ ...opts, replace: "", dry_run: true, chapter_ids: scope === "chapter" && chapterId ? [chapterId] : undefined }, { onSuccess: setPreview }),
       250,
     );
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [opts, scope, chapterId, invalid, countMutate]);
 
   const summary = done
-    ? `Replaced ${done.matches} in ${done.paragraphs} paragraph${done.paragraphs === 1 ? "" : "s"}` +
-      (done.skipped_locked ? `. ${done.skipped_locked} locked left alone.` : ".")
+    ? plural(t.replaced, done.paragraphs, { matches: done.matches }) +
+      (done.skipped_locked ? plural(t.lockedLeft, done.skipped_locked) : "")
     : invalid
-      ? "Invalid pattern"
+      ? t.invalid
       : preview && opts.find
-        ? `${preview.matches} match${preview.matches === 1 ? "" : "es"} in ${preview.paragraphs} paragraph${preview.paragraphs === 1 ? "" : "s"}` +
-          (preview.skipped_locked ? ` (+${preview.skipped_matches} in locked)` : "")
+        ? plural(t.found, preview.paragraphs, { matches: plural(t.matches, preview.matches) }) +
+          (preview.skipped_locked ? plural(t.lockedMatches, preview.skipped_matches) : "")
         : "";
 
   return (
@@ -133,26 +136,26 @@ export function FindReplaceBar({
         <Input
           autoFocus
           value={opts.find}
-          placeholder="Find"
-          aria-label="Find"
+          placeholder={t.find}
+          aria-label={t.find}
           aria-invalid={invalid}
           className="h-7 w-48 text-sm"
           onChange={(e) => edit({ ...opts, find: e.target.value })}
         />
-        <Toggle label="Match case" on={opts.case_sensitive} onClick={() => edit({ ...opts, case_sensitive: !opts.case_sensitive })}>
+        <Toggle label={t.matchCase} on={opts.case_sensitive} onClick={() => edit({ ...opts, case_sensitive: !opts.case_sensitive })}>
           <CaseSensitiveIcon />
         </Toggle>
-        <Toggle label="Whole word" on={opts.whole_word} onClick={() => edit({ ...opts, whole_word: !opts.whole_word })}>
+        <Toggle label={t.wholeWord} on={opts.whole_word} onClick={() => edit({ ...opts, whole_word: !opts.whole_word })}>
           <WholeWordIcon />
         </Toggle>
-        <Toggle label="Regular expression" on={opts.regex} onClick={() => edit({ ...opts, regex: !opts.regex })}>
+        <Toggle label={t.regex} on={opts.regex} onClick={() => edit({ ...opts, regex: !opts.regex })}>
           <RegexIcon />
         </Toggle>
       </div>
       <Input
         value={replace}
-        placeholder="Replace with"
-        aria-label="Replace with"
+        placeholder={t.replaceWith}
+        aria-label={t.replaceWith}
         className="h-7 w-48 text-sm"
         onChange={(e) => setReplace(e.target.value)}
         onKeyDown={(e) => {
@@ -161,12 +164,12 @@ export function FindReplaceBar({
       />
       <select
         value={scope}
-        aria-label="Scope"
+        aria-label={t.scope}
         onChange={(e) => setScope(e.target.value as "book" | "chapter")}
         className="border-input bg-card h-7 rounded-md border px-2 text-xs"
       >
-        <option value="book">Whole book</option>
-        <option value="chapter">This chapter</option>
+        <option value="book">{t.wholeBook}</option>
+        <option value="chapter">{t.thisChapter}</option>
       </select>
       <Button
         size="sm"
@@ -174,12 +177,12 @@ export function FindReplaceBar({
         disabled={!opts.find || invalid || run.isPending || (preview?.matches ?? 0) === 0}
         onClick={() => run.mutate(request(false), { onSuccess: setDone })}
       >
-        Replace all
+        {t.replaceAll}
       </Button>
       <span className={cn("text-muted-foreground text-xs", invalid && "text-danger")} aria-live="polite">
         {summary}
       </span>
-      <Button size="icon-xs" variant="ghost" className="ml-auto" aria-label="Close find and replace" onClick={onClose}>
+      <Button size="icon-xs" variant="ghost" className="ml-auto" aria-label={t.close} onClick={onClose}>
         <XIcon />
       </Button>
     </div>

@@ -41,19 +41,22 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { count, getText, useText } from "@/i18n/app";
+import { audiobookText } from "@/i18n/en/app/audiobook";
+import { sharedText } from "@/i18n/en/app/shared";
+import { fmt } from "@/i18n/format";
 import { errorMessage } from "@/lib/api";
 import { abk } from "@/lib/audiobook-queries";
 import type { PronunciationKind, PronunciationRule } from "@/lib/audiobook-types";
 import { cn } from "@/lib/utils";
 
-const KIND_LABEL: Record<PronunciationKind, string> = { alias: "Alias", ipa: "IPA", cmu: "CMU" };
-const PLACEHOLDER: Record<PronunciationKind, string> = {
-  alias: "Read as… (e.g. her-MY-oh-nee)",
-  ipa: "IPA, e.g. hɝˈmaɪəni",
-  cmu: "CMU, e.g. HH ER0 M AY1 AH0 N IY0",
-};
+const KINDS: PronunciationKind[] = ["alias", "ipa", "cmu"];
+/** IPA and CMU are the names of alphabets, the same in every language. */
+const kindLabel = (kind: PronunciationKind): string =>
+  kind === "alias" ? getText(audiobookText).pronounce.alias : kind === "ipa" ? "IPA" : "CMU";
 
 export function PronunciationPanel({ bookId }: { bookId: string }) {
+  const t = useText(audiobookText).pronounce;
   const [scope, setScope] = useState<"book" | "global">("book");
   const dict = scope === "book" ? bookId : null;
   const qc = useQueryClient();
@@ -75,10 +78,13 @@ export function PronunciationPanel({ bookId }: { bookId: string }) {
     if (stale > 0) {
       void qc.invalidateQueries({ queryKey: abk.book(bookId) });
       void qc.invalidateQueries({ queryKey: abk.allParagraphs(bookId) });
-      toast.message(`${stale} voiced paragraph${stale === 1 ? "" : "s"} marked stale.`);
+      toast.message(count(t.stale, stale));
     }
   };
-  const fail = (what: string) => (e: unknown) => toast.error(`${what}: ${errorMessage(e)}`);
+  const fail =
+    (what: "addFailed" | "saveFailed" | "deleteFailed" | "reorderFailed" | "importFailed") =>
+    (e: unknown) =>
+      toast.error(fmt(getText(audiobookText).pronounce[what], { error: errorMessage(e) }));
 
   const create = useMutation({
     mutationFn: (r: RuleInput) => voiceApi.createRule(dict, r),
@@ -86,32 +92,32 @@ export function PronunciationPanel({ bookId }: { bookId: string }) {
       setDraft({ term: "", kind: draft.kind, replacement: "" });
       changed(r.stale);
     },
-    onError: fail("Could not add the rule"),
+    onError: fail("addFailed"),
   });
   const update = useMutation({
     mutationFn: ({ id, patch }: { id: string; patch: Partial<RuleInput> }) => voiceApi.updateRule(dict, id, patch),
     onSuccess: (r) => changed(r.stale),
-    onError: fail("Could not save the rule"),
+    onError: fail("saveFailed"),
   });
   const remove = useMutation({
     mutationFn: (id: string) => voiceApi.deleteRule(dict, id),
     onSuccess: (r) => changed(r.stale),
-    onError: fail("Could not delete the rule"),
+    onError: fail("deleteFailed"),
   });
   const reorder = useMutation({
     mutationFn: (ids: string[]) => voiceApi.reorderRules(dict, ids),
     onSuccess: () => changed(0),
-    onError: fail("Could not reorder"),
+    onError: fail("reorderFailed"),
   });
   const importer = useMutation({
     mutationFn: (f: File) => voiceApi.importRules(dict, f),
     onSuccess: (r) => {
       changed(r.stale);
-      toast.success(`Imported ${r.added} new and ${r.updated} updated rule${r.added + r.updated === 1 ? "" : "s"}.`, {
+      toast.success(count(t.imported, r.added + r.updated, { added: r.added, updated: r.updated }), {
         description: r.warnings.slice(0, 3).join(" ") || undefined,
       });
     },
-    onError: fail("Import failed"),
+    onError: fail("importFailed"),
   });
 
   const list = rules.data ?? [];
@@ -146,7 +152,7 @@ export function PronunciationPanel({ bookId }: { bookId: string }) {
                 onClick={() => setScope(s)}
                 className={cn("transition-colors", scope === s ? "text-foreground" : "hover:text-foreground")}
               >
-                {s === "book" ? "This book" : "All books"}
+                {s === "book" ? t.thisBook : t.allBooks}
               </button>
             ))}
           </span>
@@ -154,7 +160,7 @@ export function PronunciationPanel({ bookId }: { bookId: string }) {
         action={
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button size="icon-xs" variant="ghost" aria-label="More for the dictionary" title="More">
+              <Button size="icon-xs" variant="ghost" aria-label={t.moreForDictionary} title={t.more}>
                 <MoreHorizontalIcon />
               </Button>
             </DropdownMenuTrigger>
@@ -162,24 +168,24 @@ export function PronunciationPanel({ bookId }: { bookId: string }) {
               {scope === "book" ? (
                 <DropdownMenuItem onSelect={() => setShowSuggest(true)}>
                   <SparklesIcon />
-                  Suggest terms from the text
+                  {t.suggestTerms}
                 </DropdownMenuItem>
               ) : null}
               <DropdownMenuItem onSelect={() => file.current?.click()} disabled={importer.isPending}>
                 <UploadIcon />
-                Import .pls or .txt
+                {t.import}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem asChild>
                 <a href={voiceApi.exportUrl(dict, "pls")} download="pronunciations.pls">
                   <DownloadIcon />
-                  Export as PLS
+                  {t.exportPls}
                 </a>
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
                 <a href={voiceApi.exportUrl(dict, "txt")} download="pronunciations.txt">
                   <DownloadIcon />
-                  Export as TXT
+                  {t.exportTxt}
                 </a>
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -199,11 +205,10 @@ export function PronunciationPanel({ bookId }: { bookId: string }) {
         />
         {list.length === 0 && !rules.isLoading ? (
           <p className="text-muted-foreground text-sm">
-            No rules yet. Add a name or word and how to say it; the first rule that matches a word wins, and this book's
-            rules come before the shared ones.
+            {t.empty}
           </p>
         ) : (
-          <ul className="divide-border/60 -my-1 divide-y" aria-label="Pronunciation rules">
+          <ul className="divide-border/60 -my-1 divide-y" aria-label={t.rules}>
             {list.map((r, i) => (
               <RuleRow
                 key={r.id}
@@ -231,8 +236,8 @@ export function PronunciationPanel({ bookId }: { bookId: string }) {
             <PlusIcon className="size-4 shrink-0" aria-hidden="true" />
             <input
               className="placeholder:text-muted-foreground h-7 min-w-0 flex-1 bg-transparent text-sm outline-none"
-              placeholder="Add a word or name"
-              aria-label="Term"
+              placeholder={t.addWord}
+              aria-label={t.term}
               value={draft.term}
               onChange={(e) => setDraft({ ...draft, term: e.target.value })}
             />
@@ -241,8 +246,8 @@ export function PronunciationPanel({ bookId }: { bookId: string }) {
             <div className="flex items-center gap-1.5 pl-6">
               <Input
                 className="h-8 min-w-0 flex-1"
-                placeholder={PLACEHOLDER[draft.kind ?? "alias"]}
-                aria-label="Replacement"
+                placeholder={t.placeholders[draft.kind ?? "alias"]}
+                aria-label={t.replacement}
                 value={draft.replacement}
                 onChange={(e) => setDraft({ ...draft, replacement: e.target.value })}
               />
@@ -252,7 +257,7 @@ export function PronunciationPanel({ bookId }: { bookId: string }) {
                   size="icon-sm"
                   variant="ghost"
                   type="button"
-                  aria-label="Play the draft rule in context"
+                  aria-label={t.playDraft}
                   disabled={!draft.replacement.trim()}
                   onClick={() => play("draft", { draft })}
                 >
@@ -260,7 +265,7 @@ export function PronunciationPanel({ bookId }: { bookId: string }) {
                 </Button>
               ) : null}
               <Button size="sm" type="submit" disabled={!draft.replacement.trim() || create.isPending}>
-                Add
+                {t.add}
               </Button>
             </div>
           ) : null}
@@ -269,15 +274,15 @@ export function PronunciationPanel({ bookId }: { bookId: string }) {
 
       {showSuggest && scope === "book" ? (
         <PanelSection
-          title="Names and unusual words in this book"
+          title={t.unusualWords}
           action={
             <Button size="xs" variant="ghost" onClick={() => setShowSuggest(false)}>
-              Hide
+              {t.hide}
             </Button>
           }
         >
           {suggestions.isLoading ? <Loader2Icon className="text-muted-foreground size-4 animate-spin" /> : null}
-          {suggestions.data?.length === 0 ? <p className="text-muted-foreground text-sm">Nothing new to suggest.</p> : null}
+          {suggestions.data?.length === 0 ? <p className="text-muted-foreground text-sm">{t.nothingNew}</p> : null}
           <ul className="space-y-0.5">
             {suggestions.data?.slice(0, 30).map((s) => (
               <li key={s.term} className="flex items-center gap-2 text-sm">
@@ -286,7 +291,7 @@ export function PronunciationPanel({ bookId }: { bookId: string }) {
                   <span className="readout text-muted-foreground ml-2">×{s.count}</span>
                 </span>
                 <Button size="xs" variant="ghost" onClick={() => setDraft({ term: s.term, kind: "alias", replacement: "" })}>
-                  Add rule
+                  {t.addRule}
                 </Button>
               </li>
             ))}
@@ -298,15 +303,16 @@ export function PronunciationPanel({ bookId }: { bookId: string }) {
 }
 
 function KindSelect({ value, onChange }: { value: PronunciationKind; onChange: (k: PronunciationKind) => void }) {
+  const t = useText(audiobookText).pronounce;
   return (
     <Select value={value} onValueChange={(v) => onChange(v as PronunciationKind)}>
-      <SelectTrigger size="sm" className="h-8 w-20" aria-label="Rule type">
+      <SelectTrigger size="sm" className="h-8 w-20" aria-label={t.ruleType}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        {(Object.keys(KIND_LABEL) as PronunciationKind[]).map((k) => (
+        {KINDS.map((k) => (
           <SelectItem key={k} value={k}>
-            {KIND_LABEL[k]}
+            {kindLabel(k)}
           </SelectItem>
         ))}
       </SelectContent>
@@ -326,61 +332,62 @@ function RuleRow(props: {
   onPlay: () => void;
   playIcon: React.ReactNode;
 }) {
+  const t = useText(audiobookText).pronounce;
   const r = props.rule;
   return (
     <li className="py-2.5">
       <div className="flex items-center gap-1">
         <input
           className="min-w-0 flex-1 bg-transparent text-sm font-medium outline-none"
-          aria-label="Term"
+          aria-label={t.term}
           defaultValue={r.term}
           onBlur={(e) => e.target.value.trim() && e.target.value !== r.term && props.onSave({ term: e.target.value })}
           onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
         />
-        {r.kind !== "alias" ? <span className="readout text-muted-foreground">{KIND_LABEL[r.kind]}</span> : null}
-        <Button size="icon-sm" variant="ghost" aria-label={`Play ${r.term} in context`} title="Play in context" onClick={props.onPlay}>
+        {r.kind !== "alias" ? <span className="readout text-muted-foreground">{kindLabel(r.kind)}</span> : null}
+        <Button size="icon-sm" variant="ghost" aria-label={fmt(t.play, { term: r.term })} title={t.playHint} onClick={props.onPlay}>
           {props.playIcon}
         </Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button size="icon-sm" variant="ghost" aria-label={`More for ${r.term}`} title="More">
+            <Button size="icon-sm" variant="ghost" aria-label={fmt(t.moreFor, { term: r.term })} title={t.more}>
               <MoreHorizontalIcon />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-52">
-            {(Object.keys(KIND_LABEL) as PronunciationKind[]).map((k) => (
+            {KINDS.map((k) => (
               <DropdownMenuCheckboxItem key={k} checked={r.kind === k} onCheckedChange={() => props.onSave({ kind: k })}>
-                {k === "alias" ? "Respelling" : KIND_LABEL[k]}
+                {k === "alias" ? t.respelling : kindLabel(k)}
               </DropdownMenuCheckboxItem>
             ))}
             <DropdownMenuSeparator />
             <DropdownMenuCheckboxItem checked={r.case_sensitive} onCheckedChange={(v) => props.onSave({ case_sensitive: v === true })}>
-              Match case
+              {t.matchCase}
             </DropdownMenuCheckboxItem>
             <DropdownMenuCheckboxItem checked={r.whole_word} onCheckedChange={(v) => props.onSave({ whole_word: v === true })}>
-              Whole word only
+              {t.wholeWord}
             </DropdownMenuCheckboxItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem disabled={props.first} onSelect={() => props.onMove(-1)}>
               <ArrowUpIcon />
-              Move up
+              {t.moveUp}
             </DropdownMenuItem>
             <DropdownMenuItem disabled={props.last} onSelect={() => props.onMove(1)}>
               <ArrowDownIcon />
-              Move down
+              {t.moveDown}
             </DropdownMenuItem>
             <DropdownMenuItem variant="destructive" onSelect={props.onDelete}>
               <Trash2Icon />
-              Delete
+              {getText(sharedText).delete}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
       <input
         className="text-muted-foreground placeholder:text-muted-foreground/70 focus:text-foreground w-full bg-transparent text-sm outline-none"
-        aria-label={`${r.term} replacement`}
+        aria-label={fmt(t.replacementOf, { term: r.term })}
         defaultValue={r.replacement}
-        placeholder={PLACEHOLDER[r.kind]}
+        placeholder={t.placeholders[r.kind]}
         onBlur={(e) => e.target.value.trim() && e.target.value !== r.replacement && props.onSave({ replacement: e.target.value })}
         onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
       />
