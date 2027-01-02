@@ -1,3 +1,6 @@
+import { getText } from "@/i18n/app";
+import { requestsText } from "@/i18n/en/app/requests";
+import { fmt } from "@/i18n/format";
 import type { Model, Voice } from "./api";
 
 /** Validate the selected voice against the model actually reading it. */
@@ -9,7 +12,9 @@ export function voiceReferenceError(
   const samples = voice.samples ?? [];
   const missing = samples.flatMap((s, i) => s.reference_text?.trim() ? [] : [i + 1]);
   if (samples.length && !missing.length) return null;
-  return `Fish Audio: “${voice.name}” needs a Reference Transcript` +
-    (missing.length ? ` for clip(s) ${missing.join(", ")}` : "") +
-    ". Open Voice Lab → Edit voice and enter the exact words spoken in each reference clip.";
+  const t = getText(requestsText);
+  return fmt(missing.length ? t.transcriptNeededFor : t.transcriptNeeded, {
+    name: voice.name,
+    clips: missing.join(", "),
+  });
 }

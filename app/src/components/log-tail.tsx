@@ -30,16 +30,20 @@ import { api } from "@/lib/api";
 import { useCan } from "@/lib/queries";
 import { LEVEL_CLASS, LOG_POLL_MS, LOG_TAIL_LINES, isProblem, parseLog } from "@/lib/logs";
 import { cn } from "@/lib/utils";
+import { count, useText } from "@/i18n/app";
+import { fmt, rich } from "@/i18n/format";
+import { shellText } from "@/i18n/en/app/shell";
 
 type LogTailProps = Parameters<typeof LogTailView>[0];
 
 /** The log, or a line saying this server keeps it to itself. */
 export function LogTail(props: LogTailProps) {
   const can = useCan();
+  const t = useText(shellText).log;
   if (!can.logs) {
     return (
       <p className={cn("text-muted-foreground p-4 text-sm", props.className)}>
-        This server doesn't share its log.
+        {t.notShared}
       </p>
     );
   }
@@ -60,6 +64,7 @@ function LogTailView({
   onJobFilter?: (jobId: string | null) => void;
   className?: string;
 }) {
+  const t = useText(shellText).log;
   const [follow, setFollow] = useState(true);
   const [level, setLevel] = useState<"all" | "problems">("all");
   const [q, setQ] = useState("");
@@ -114,22 +119,22 @@ function LogTailView({
           <Input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Filter lines…"
+            placeholder={t.filter}
             className={cn("pl-8", compact && "h-8 text-xs")}
-            aria-label="Filter log lines"
+            aria-label={t.filterLabel}
           />
         </div>
 
         <Select value={level} onValueChange={(v) => setLevel(v as typeof level)}>
           <SelectTrigger
             className={cn(compact ? "h-8 w-32 text-xs" : "w-40")}
-            aria-label="Level filter"
+            aria-label={t.levelLabel}
           >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">Everything</SelectItem>
-            <SelectItem value="problems">Warnings &amp; errors</SelectItem>
+            <SelectItem value="all">{t.everything}</SelectItem>
+            <SelectItem value="problems">{t.problems}</SelectItem>
           </SelectContent>
         </Select>
 
@@ -140,20 +145,20 @@ function LogTailView({
           aria-pressed={follow}
         >
           {follow ? <PauseIcon /> : <PlayIcon />}
-          {follow ? "Following" : "Paused"}
+          {follow ? t.following : t.paused}
         </Button>
       </div>
 
       {jobFilter && (
         <div className="bg-primary/10 flex items-center gap-2 rounded-lg px-3 py-2 text-sm">
-          <span className="text-muted-foreground shrink-0">Showing one job:</span>
+          <span className="text-muted-foreground shrink-0">{t.oneJob}</span>
           <code className="min-w-0 truncate font-mono text-xs">{jobFilter}</code>
           <Button
             variant="ghost"
             size="icon-sm"
             className="ml-auto"
             onClick={() => setJobFilter(null)}
-            aria-label="Clear job filter"
+            aria-label={t.clearJob}
           >
             <XIcon />
           </Button>
@@ -167,8 +172,7 @@ function LogTailView({
           className="flex items-center gap-2 rounded-lg bg-danger/10 px-3 py-2 text-left text-sm ring-1 ring-red-600/25 ring-inset dark:ring-red-400/25"
         >
           <AlertTriangleIcon className="size-4 shrink-0" aria-hidden="true" />
-          {problems} error{problems === 1 ? "" : "s"} in the last {LOG_TAIL_LINES} lines — show
-          only problems
+          {count(t.errors, problems, { lines: LOG_TAIL_LINES })}
         </button>
       )}
 
@@ -184,13 +188,13 @@ function LogTailView({
           </div>
         ) : isError ? (
           <p className="text-muted-foreground p-4 font-sans text-sm">
-            Could not read the log: {error instanceof Error ? error.message : "unknown error"}
+            {fmt(t.readFailed, { error: error instanceof Error ? error.message : t.unknownError })}
           </p>
         ) : filtered.length === 0 ? (
           <p className="text-muted-foreground p-4 font-sans text-sm">
             {entries.length === 0
-              ? "Nothing logged yet. Generate something and it will show up here."
-              : "No lines match these filters."}
+              ? t.empty
+              : t.noMatch}
           </p>
         ) : (
           <ul className="divide-border/50 divide-y">
@@ -220,7 +224,7 @@ function LogTailView({
                         type="button"
                         onClick={() => setJobFilter(e.jobId)}
                         className="text-primary underline decoration-dotted underline-offset-2"
-                        title="Show only this job"
+                        title={t.onlyThisJob}
                       >
                         {e.jobId.slice(0, 8)}
                       </button>
@@ -238,8 +242,11 @@ function LogTailView({
 
       {!compact && (
         <p className="text-muted-foreground text-xs">
-          Showing {filtered.length} of {entries.length} lines. The full log lives in your data
-          directory as <code>soundbox.log</code> and survives restarts.
+          {rich(
+            t.footer,
+            { file: (c) => <code>{c}</code> },
+            { shown: filtered.length, total: entries.length },
+          )}
         </p>
       )}
     </div>

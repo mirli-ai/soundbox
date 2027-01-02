@@ -1,3 +1,6 @@
+import { appIntl, getText } from "@/i18n/app";
+import { sharedText } from "@/i18n/en/app/shared";
+import { fmt } from "@/i18n/format";
 import { webEvents } from "@/lib/web-events";
 /** Small presentation helpers shared across screens. */
 
@@ -25,17 +28,27 @@ export function formatMb(mb: number | null | undefined): string {
   return mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${Math.round(mb)} MB`;
 }
 
+/** "5m ago", in the app's language. English keeps its short form everywhere:
+ *  British `Intl` would write "5 min ago". */
+function ago(n: number, unit: "minute" | "hour" | "day"): string {
+  const locale = appIntl();
+  return new Intl.RelativeTimeFormat(locale.startsWith("en") ? "en-US" : locale, {
+    style: "narrow",
+    numeric: "always",
+  }).format(-n, unit);
+}
+
 export function formatRelative(iso: string): string {
   const then = new Date(iso).getTime();
   if (Number.isNaN(then)) return "";
   const diff = Date.now() - then;
   const mins = Math.round(diff / 60000);
-  if (mins < 1) return "just now";
-  if (mins < 60) return `${mins}m ago`;
+  if (mins < 1) return getText(sharedText).justNow;
+  if (mins < 60) return ago(mins, "minute");
   const hours = Math.round(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
+  if (hours < 24) return ago(hours, "hour");
   const days = Math.round(hours / 24);
-  return `${days}d ago`;
+  return ago(days, "day");
 }
 
 export function formatHz(hz: number): string {
@@ -87,7 +100,7 @@ export async function downloadSound(
     const res = await fetch(soundFileUrl(file, format));
     if (!res.ok) {
       const body = (await res.json().catch(() => null)) as { detail?: unknown } | null;
-      throw new Error(typeof body?.detail === "string" ? body.detail : `Download failed (${res.status})`);
+      throw new Error(typeof body?.detail === "string" ? body.detail : fmt(getText(sharedText).downloadFailed, { status: res.status }));
     }
     const fellBack = res.headers.get("X-Soundbox-Format-Fallback") === "wav";
     const delivered: DownloadFormat = fellBack ? "wav" : (format ?? "wav");
@@ -117,10 +130,10 @@ export function saveBlob(blob: Blob, fileName: string): void {
   }
 }
 
-/** "en" → "English", in the reader's own language. */
+/** "en" → "English", in the app's language. */
 export function languageName(code: string): string {
   try {
-    return new Intl.DisplayNames(undefined, { type: "language" }).of(code) ?? code;
+    return new Intl.DisplayNames(appIntl(), { type: "language" }).of(code) ?? code;
   } catch {
     return code;
   }
