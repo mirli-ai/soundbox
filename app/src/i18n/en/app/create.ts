@@ -331,5 +331,12 @@ export const createText = area("create", {
     generate: "Generate",
     /** A line for a voice to read. */
     voiceLine: "Voice line",
+    /** Buttons on a timeline with nothing on it. */
+    addSound: "Add a sound",
+    addVideo: "Add a video",
+    /** The menu of timeline tools there is no room for. */
+    more: "More tools",
+    /** The Timeline header. */
+    count: { one: "{count} clip", other: "{count} clips" } as Plural,
   },
 });

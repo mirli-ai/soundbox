@@ -39,7 +39,8 @@ export interface StoryVideoEdits {
   unpacking: boolean;
   attach: (file: File) => Promise<void>;
   remove: () => void;
-  addMarker: (at_s: number) => void;
+  /** Returns the new marker's id. */
+  addMarker: (at_s: number) => string;
   /** One marker on each cut, as one step. */
   markCuts: (times: number[]) => void;
   moveMarker: (id: string, at_s: number) => void;
@@ -159,7 +160,7 @@ export function useStoryVideo(storyId: string, history: EditHistory): StoryVideo
     return commit(() => api.updateMarker(storyId, id, change), "Could not change the marker");
   };
 
-  const addMarker = (at_s: number): void => {
+  const addMarker = (at_s: number): string => {
     const taken = new Set(markers.map((m) => m.name));
     let n = markers.length + 1;
     while (taken.has(`Marker ${n}`)) n++;
@@ -173,6 +174,7 @@ export function useStoryVideo(storyId: string, history: EditHistory): StoryVideo
         });
       }
     });
+    return marker.id;
   };
   const markCuts = (times: number[]): void => {
     const first = nextCutNumber(markers.map((m) => m.name));

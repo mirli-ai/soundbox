@@ -142,7 +142,8 @@ import {
 import { StoryExportDialog } from "@/components/master-dialog";
 import { StoryFileRow } from "@/components/story-export";
 import type { ExportFormat, SoundExport } from "@/lib/sound-export";
-import { useText } from "@/i18n/app";
+import { count, useText } from "@/i18n/app";
+import { createText } from "@/i18n/en/app/create";
 import { exportText } from "@/i18n/en/app/export";
 import { api } from "@/lib/api";
 import { toWav } from "@/lib/audio-file";
@@ -2049,6 +2050,7 @@ export function StudioEditor({
   };
 
   const exportWords = useText(exportText);
+  const clipWords = useText(createText).clips;
   const qc = useQueryClient();
   const exportStatus = exportJob.job?.status;
   // The server restarted since and no longer knows the job.
@@ -2204,8 +2206,7 @@ export function StudioEditor({
                   <div className="flex min-w-0 items-baseline gap-2">
                     <span className="text-xs font-medium">Timeline</span>
                     <span className="text-muted-foreground truncate text-xs">
-                      {lines.length} line{lines.length === 1 ? "" : "s"}
-                      {generated < lines.length ? `, ${generated} voiced` : ""}
+                      {count(clipWords.count, lines.length)}
                     </span>
                   </div>
                 ),
