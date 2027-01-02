@@ -169,7 +169,9 @@ import type {
 } from "@/lib/api";
 import { StemPickerDialog } from "@/components/stem-picker";
 import { restorable, timelineEdits } from "@/lib/timeline-edits";
+import { useNarrow } from "@/hooks/use-narrow";
 import { useStoryVideo } from "@/hooks/use-story-video";
+import { PanelTabs } from "@/components/panel-tabs";
 import { VideoPanel, VideoPanelTools } from "@/components/video-panel";
 import { VideoExportRow, useVideoExport, type Region } from "@/components/video-export";
 import {
@@ -582,6 +584,12 @@ export function StudioEditor({
   /** On this page, in the columns or on the canvas: open and not popped out. */
   const inPage = (id: string): boolean => !closedPanels.has(id) && !popped.has(id);
   const layoutMode = useUiPrefs((s) => s.studioLayout);
+  /** Too narrow for columns or a canvas: one panel at a time, `front` first.
+   *  48rem is the `@3xl` the columns sit side by side from. */
+  const [narrow, pageRef] = useNarrow(768);
+  const [front, setFront] = useState<string>(() =>
+    usePrefillStore.getState().prefill !== null ? "insert" : "timeline",
+  );
   const setUiPrefs = useUiPrefs((s) => s.set);
   /** Bumped by "Tidy the canvas"; see `PanelCanvas`. */
   const [tidyRequest, setTidyRequest] = useState(0);
@@ -591,6 +599,7 @@ export function StudioEditor({
     // studio with the chat in front un-hides a panel behind another one and
     // looks like the shortcut did nothing.
     if (show && (id === "chat" || id === "insert")) setLeftTab(id);
+    if (show) setFront(id);
     // A panel closed from anywhere takes its window with it, and opens docked
     // next time: a window that reappears on its own is one you did not ask for.
     if (!show) dock(id);
@@ -2561,7 +2570,7 @@ export function StudioEditor({
     // scrollbar and let the page drift under the header. `flex-1` inside the
     // shell's own column is exactly the space that is left, whatever the
     // header and the padding turn out to be.
-    <div className="@container flex min-h-0 w-full flex-1 flex-col overflow-hidden">
+    <div ref={pageRef} className="@container flex min-h-0 w-full flex-1 flex-col overflow-hidden">
       {/* The story's own controls, in the app's top bar beside the
           breadcrumbs — see `header-slot`. There is no back button: the crumb
           that names this builder is one, and it is where you would look for
@@ -2575,7 +2584,7 @@ export function StudioEditor({
           // costing us external changes. Safe while typing: the title is only
           // written on blur, so the key cannot change mid-edit.
           key={story.data.title}
-          className="focus-visible:border-input focus-visible:bg-background @3xl:w-72 @5xl:w-96 h-7 w-40 min-w-0 border-transparent bg-transparent px-1.5 text-sm font-medium shadow-none"
+          className="focus-visible:border-input focus-visible:bg-background @3xl:w-72 @5xl:w-96 h-7 w-40 min-w-0 border-transparent max-medium:flex-1 bg-transparent px-1.5 text-sm font-medium shadow-none"
           defaultValue={story.data.title}
           aria-label="Story title"
           onBlur={(e) => {
@@ -2627,6 +2636,7 @@ export function StudioEditor({
           <Button
             variant="ghost"
             size="icon-sm"
+            className={cn(narrow && "hidden")}
             aria-label={layoutMode === "canvas" ? "Use the column layout" : "Use the canvas layout"}
             title={layoutMode === "canvas" ? "Columns" : "Canvas: place panels anywhere"}
             onClick={() =>
@@ -2641,9 +2651,9 @@ export function StudioEditor({
               panel that has one already gives it the whole page. */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm">
+              <Button variant="outline" size="sm" aria-label="Panels">
                 <PanelRightOpenIcon />
-                Panels
+                <span className="max-medium:hidden">Panels</span>
               </Button>
             </DropdownMenuTrigger>
             {/* Drawn from `panels`, the same list the shortcuts and the
@@ -2673,6 +2683,7 @@ export function StudioEditor({
                   </kbd>
                 </DropdownMenuCheckboxItem>
               ))}
+              {!narrow && <>
               <DropdownMenuSeparator />
               <DropdownMenuLabel className="text-muted-foreground text-xs font-normal">
                 Layout
@@ -2695,6 +2706,7 @@ export function StudioEditor({
                   Tidy the canvas
                 </DropdownMenuItem>
               )}
+              </>}
               {popped.size > 0 && (
                 <DropdownMenuItem onSelect={() => setPopped(new Map())}>
                   Put every window back
@@ -2738,7 +2750,13 @@ export function StudioEditor({
           <VideoExportRow run={videoExport} />
         </div>
       )}
-      {layoutMode === "canvas" ? (
+      {narrow && !soloChat ? (
+        allArtifacts.some((a) => inPage(a.id)) ? (
+          <PanelTabs artifacts={allArtifacts.filter((a) => inPage(a.id))} front={front} onFront={setFront} />
+        ) : (
+          <AllPanelsAway popped={popped.size} onOpenTimeline={() => showPanel("timeline", true)} />
+        )
+      ) : layoutMode === "canvas" && !narrow ? (
         /* The same panels as cards you place yourself. `soloChat` does not
            apply: on a canvas a lone chat is a card like any other, where you
            put it. */

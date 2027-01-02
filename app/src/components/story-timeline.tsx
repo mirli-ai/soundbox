@@ -3094,7 +3094,7 @@ function InsertPopover({
           this, an accidental click on empty track leaves a panel stuck open. */}
       <div className="fixed inset-0 z-40" onClick={onClose} />
       <div
-        className="bg-popover border-border absolute z-50 w-80 rounded-xl border p-3 shadow-lg"
+        className="bg-popover border-border absolute z-50 w-80 rounded-xl border p-3 shadow-lg max-medium:right-2 max-medium:left-2! max-medium:w-auto"
         style={{
           // Nudged off the cursor so the pointer isn't sitting on the panel it
           // just opened, and clamped so a click near an edge still lands
