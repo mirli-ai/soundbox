@@ -27,7 +27,7 @@ This reference covers the transports and every tool. To connect a particular ass
 
 ## The tools
 
-There are fifty-four tools in ten groups. Every name is prefixed `soundbox.`, which this table leaves off.
+There are fifty-five tools in ten groups. Every name is prefixed `soundbox.`, which this table leaves off.
 
 | Group | Tools | Page |
 |---|---|---|

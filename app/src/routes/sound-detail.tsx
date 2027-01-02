@@ -339,6 +339,8 @@ function SoundDetail() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { data: sound, isLoading, isError } = useSound(id ?? null);
+  // A stem cleaned up keeps the stem's model, and is not a stem of it.
+  const { data: parent } = useSound(sound?.parent_id ?? null);
   const { data: models } = useModels();
   const { data: projects } = useProjects();
   const { data: settings } = useSettings();
@@ -459,7 +461,7 @@ function SoundDetail() {
   const model = models?.find((e) => e.id === sound.model);
   const modelName = model?.name ?? sound.model;
   const currentProject = projects?.find((p) => p.id === sound.effective_project_id);
-  const isStem = sound.parent_id != null && sepIds.has(sound.model) && !sound.mastering;
+  const isStem = sound.parent_id != null && sepIds.has(sound.model) && !sound.mastering && !sepIds.has(parent?.model ?? "");
   // A derived sound — a stem, a split half, an edit — has already been
   // taken apart as far as it goes, so it only ever opens whole.
   const splittable = Boolean(sepModel) && sound.parent_id == null && sound.model !== "mirli-stereo";

@@ -45,12 +45,17 @@ const median = (values: number[]): number => {
   return s.length ? s[s.length >> 1]! : 0;
 };
 
-/** The mains hum in a recording, or null. Needs about three seconds to tell. */
+/** The shortest recording hum can be told from a voice in, in seconds. */
+export const hummable = (frames: number, sampleRate: number): boolean => frames >= pow2(HUM_WINDOW_S * sampleRate);
+
+/** The mains hum in a recording, or null. Too short a recording (see
+ *  `hummable`) is null as well. */
 export function findHum(audio: Audio, sampleRate: number): Hum | null {
   const mono = mixToMono(audio);
   const size = pow2(HUM_WINDOW_S * sampleRate);
   if (mono.length < size) return null;
-  const top = Math.ceil(((60 + MAINS_DRIFT_HZ) * HUM_HARMONICS + 10) / (sampleRate / size));
+  const binHz = sampleRate / size;
+  const top = Math.ceil(((60 + MAINS_DRIFT_HZ) * HUM_HARMONICS + 10) / binHz);
   // The median over time, so a held note or a passing sound is not a line.
   const spectra: Float64Array[] = [];
   const hop = Math.max(size >> 1, Math.floor((mono.length - size) / 40));
@@ -64,57 +69,88 @@ export function findHum(audio: Audio, sampleRate: number): Hum | null {
     spectra.push(mag);
   }
   const level = Float64Array.from(spectra[0]!, (_, k) => median(spectra.map((s) => s[k]!)));
-  const binHz = sampleRate / size;
 
-  let best: (Hum & { score: number }) | null = null;
+  /** The lines at multiples of `hz`: how far each stands out, and where its
+   *  top really is, from a parabola through the bins around it. */
+  const lines = (hz: number) => {
+    const found: { h: number; over: number; at: number }[] = [];
+    for (let h = 1; h <= HUM_HARMONICS; h++) {
+      const bin = Math.round((hz * h) / binHz);
+      if (bin + 2 >= level.length) break;
+      let k = bin;
+      for (const n of [bin - 1, bin + 1]) if (level[n]! > level[k]!) k = n;
+      const around = median(Array.from(level.slice(Math.floor((hz * h - 8) / binHz), Math.ceil((hz * h + 8) / binHz))));
+      const over = 20 * Math.log10((level[k]! + 1e-9) / (around + 1e-9));
+      if (over <= HUM_FAINT_DB) continue;
+      const [a, b, c] = [level[k - 1]!, level[k]!, level[k + 1]!].map((v) => Math.log(v + 1e-9)) as [number, number, number];
+      const bend = a - 2 * b + c;
+      const shift = bend < 0 ? Math.max(-0.5, Math.min(0.5, (a - c) / (2 * bend))) : 0;
+      found.push({ h, over, at: (k + shift) * binHz });
+    }
+    return found;
+  };
+  const sure = (found: ReturnType<typeof lines>) => found.filter((l) => l.over > HUM_LINE_DB);
+
+  let best = { hz: 0, score: 0 };
   for (const mains of [50, 60]) {
     for (let step = -12; step <= 12; step++) {
       const hz = mains + (step / 12) * MAINS_DRIFT_HZ;
-      let score = 0;
-      const harmonics: number[] = [];
-      let sure = false;
-      for (let h = 1; h <= HUM_HARMONICS; h++) {
-        const bin = Math.round((hz * h) / binHz);
-        if (bin + 1 >= level.length) break;
-        const peak = Math.max(level[bin - 1]!, level[bin]!, level[bin + 1]!);
-        const around = median(Array.from(level.slice(Math.floor((hz * h - 8) / binHz), Math.ceil((hz * h + 8) / binHz))));
-        const over = 20 * Math.log10((peak + 1e-9) / (around + 1e-9));
-        if (over > HUM_LINE_DB) {
-          score += over;
-          sure = true;
-        }
-        if (over > HUM_FAINT_DB) harmonics.push(h);
-      }
-      if (sure && (best === null || score > best.score)) best = { hz, harmonics, score };
+      const score = sure(lines(hz)).reduce((sum, l) => sum + l.over, 0);
+      if (score > best.score) best = { hz, score };
     }
   }
-  return best && { hz: best.hz, harmonics: best.harmonics };
+  if (!best.score) return null;
+  // Neighbouring steps see the same bins, so the step is only a start: the
+  // lines themselves say where the mains is. High ones say it most exactly.
+  let hz = best.hz;
+  for (let round = 0; round < 2; round++) {
+    const at = sure(lines(hz));
+    if (!at.length) break;
+    hz = at.reduce((sum, l) => sum + l.h * l.at, 0) / at.reduce((sum, l) => sum + l.h ** 2, 0);
+  }
+  const harmonics = lines(hz).map((l) => l.h);
+  return harmonics.length ? { hz, harmonics } : null;
 }
 
-/** One notch, run forwards and then backwards so the voice keeps its phase. */
-function notch(x: Float32Array, sampleRate: number, hz: number): Float32Array {
+/** One notch over `x` in place, forwards and then backwards so the voice keeps
+ *  its phase. In place: half an hour of sound is too much to copy per line. */
+function notch(x: Float32Array, sampleRate: number, hz: number): void {
   const w = (2 * Math.PI * hz) / sampleRate;
   const gain = 1 / (1 + Math.tan((Math.PI * NOTCH_WIDTH_HZ) / sampleRate));
   const b1 = -2 * gain * Math.cos(w);
   const a2 = 2 * gain - 1;
-  const pass = (input: Float64Array): Float64Array => {
-    const out = new Float64Array(input.length);
+  for (const back of [false, true]) {
     let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
-    for (let i = 0; i < input.length; i++) {
-      const v = input[i]!;
+    for (let n = 0; n < x.length; n++) {
+      const i = back ? x.length - 1 - n : n;
+      const v = x[i]!;
       const y = gain * v + b1 * x1 + gain * x2 - b1 * y1 - a2 * y2;
       x2 = x1; x1 = v; y2 = y1; y1 = y;
-      out[i] = y;
+      x[i] = y;
     }
-    return out.reverse();
-  };
-  return Float32Array.from(pass(pass(Float64Array.from(x))));
+  }
 }
 
+/** Needs a recording `findHum` found hum in, so at least two seconds long. */
 export function removeHum(audio: Audio, sampleRate: number, hum: Hum): Audio {
-  return audio.map((ch) =>
-    hum.harmonics.reduce((x, h) => (hum.hz * h < sampleRate / 2 - NOTCH_WIDTH_HZ ? notch(x, sampleRate, hum.hz * h) : x), ch),
-  );
+  // A notch takes a second to settle. Whole periods of the hum put before the
+  // start and after the end let it settle there, with the hum running on. Of
+  // the counts near a second, the one closest to a whole number of samples.
+  const period = sampleRate / hum.hz;
+  let pad = 0;
+  let off = 1;
+  for (let n = Math.ceil(hum.hz); n <= Math.ceil(hum.hz * 1.5); n++) {
+    const miss = Math.abs(n * period - Math.round(n * period));
+    if (miss < off) [pad, off] = [Math.round(n * period), miss];
+  }
+  return audio.map((ch) => {
+    const x = new Float32Array(ch.length + 2 * pad);
+    x.set(ch.subarray(0, pad));
+    x.set(ch, pad);
+    x.set(ch.subarray(ch.length - pad), pad + ch.length);
+    for (const h of hum.harmonics) if (hum.hz * h < sampleRate / 2 - NOTCH_WIDTH_HZ) notch(x, sampleRate, hum.hz * h);
+    return x.slice(pad, pad + ch.length);
+  });
 }
 
 /* ----------------------------------------------------------------- echo */
@@ -127,6 +163,8 @@ const WPE_ROUNDS = 3;
 /** A room is taken to stay the same this long; then it is measured again. */
 const WPE_BLOCK_S = 16;
 const WPE_OVERLAP_S = 1;
+/** Under this there are too few frames to tell a room from a voice. */
+export const ECHO_MIN_S = 1;
 
 /** Solve `a·g = b` in place for a Hermitian positive definite `a` (n×n, row by
  *  row, real and imaginary parts apart), by Cholesky. The answer is in `b`. */
@@ -267,9 +305,11 @@ function dereverbBlock(x: Float32Array, sampleRate: number): Float32Array {
   return out;
 }
 
-/** Turn down the echo of the room behind a voice. Length and level stay. */
+/** Turn down the echo of the room behind a voice. Length and level stay. A
+ *  recording under `ECHO_MIN_S` comes back as it is. */
 export function reduceEcho(audio: Audio, sampleRate: number, progress?: (fraction: number) => void): Audio {
   const n = frameCount(audio);
+  if (n < ECHO_MIN_S * sampleRate) return audio;
   const block = Math.round(WPE_BLOCK_S * sampleRate);
   const overlap = Math.round(WPE_OVERLAP_S * sampleRate);
   const step = block - overlap;

@@ -18,7 +18,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import type { CleanSettings, Sound } from "@/lib/api";
-import { useCleanInfo, useCleanSound } from "@/lib/queries";
+import { useCan, useCleanInfo, useCleanSound } from "@/lib/queries";
 import { formatBytes } from "@/lib/format";
 
 const PARTS = ["noise", "hum", "echo"] as const;
@@ -26,8 +26,11 @@ const PARTS = ["noise", "hum", "echo"] as const;
 export function CleanDialog({ sound, onClose }: { sound: Sound; onClose: () => void }) {
   const t = useText(soundText).clean;
   const shared = useText(sharedText);
-  const [settings, setSettings] = useState<CleanSettings>({ noise: true, hum: true, echo: false });
+  const can = useCan();
   const { data: info } = useCleanInfo();
+  const [picked, setSettings] = useState<CleanSettings>({ noise: true, hum: true, echo: false });
+  const noiseAllowed = can.local_models && (can.downloads || Boolean(info?.noise.installed));
+  const settings = { ...picked, noise: picked.noise && noiseAllowed };
   const clean = useCleanSound();
 
   return (
@@ -49,6 +52,7 @@ export function CleanDialog({ sound, onClose }: { sound: Sound; onClose: () => v
                 )}
                 <Switch
                   id={`clean-${part}`}
+                  disabled={part === "noise" && !noiseAllowed}
                   checked={settings[part]}
                   onCheckedChange={(on) => setSettings((s) => ({ ...s, [part]: on }))}
                 />

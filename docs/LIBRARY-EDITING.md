@@ -39,8 +39,8 @@ the original is not changed.
 | Option | What it does |
 | --- | --- |
 | **Background noise** | Removes fans, hiss, traffic and typing. Needs audio.cpp, and downloads an 11 MB model the first time. |
-| **Mains hum** | Removes the steady hum of power lines at 50 or 60 Hz. A recording without hum is left as it is. |
-| **Room echo** | Turns the echo down. It does not remove a strong echo. |
+| **Mains hum** | Removes the steady hum of power lines at 50 or 60 Hz. A recording without hum is left as it is. Needs a recording of 3 seconds or more. |
+| **Room echo** | Turns the echo down. It does not remove a strong echo. Needs 1 second or more. |
 
 It is made for speech. Music loses detail, because the noise remover takes
 instruments for noise. Recordings can be up to 30 minutes long.

@@ -8,11 +8,9 @@
  */
 
 import { existsSync, statSync } from "node:fs";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
-import { type Audio, frameCount, readWav, resampleAudio, writeWav } from "./dsp.js";
 import { downloadToFile } from "../download.js";
 import { ModelError } from "../errors.js";
 import { type ProgressFn, programArgs, runChild } from "../models/audiocpp.js";
@@ -27,9 +25,6 @@ const WEIGHTS = {
 
 /** The first release with the `builtin_audio_utils` family. */
 const MIN_RUNTIME = "0.8.0";
-const RATE = 48_000;
-/** RNNoise answers two 10 ms frames late. Measured on audio.cpp 0.9.6. */
-const DELAY = 960;
 
 export interface NoiseRemoverStatus {
   /** The weights are here, so nothing will be downloaded. */
@@ -69,7 +64,8 @@ export class NoiseRemover {
     return binary;
   }
 
-  async run(audio: Audio, sampleRate: number, signal: AbortSignal, progress: ProgressFn): Promise<Audio> {
+  /** Each 48 kHz mono file in `inputs`, with the noise out, beside it. */
+  async run(inputs: readonly string[], signal: AbortSignal, progress: ProgressFn): Promise<{ sent: string; got: string }[]> {
     const binary = await this.runtime();
     if (!this.status().installed) {
       await mkdir(dirname(this.weights), { recursive: true });
@@ -80,43 +76,28 @@ export class NoiseRemover {
         onProgress: (got) => progress((got / WEIGHTS.bytes) * 0.3, "Downloading the noise remover"),
       });
     }
-    const tmp = await mkdtemp(join(tmpdir(), "mirli-noise-"));
-    try {
-      const out: Audio = [];
-      // The model hears one channel, so a stereo recording goes through twice.
-      for (const [c, channel] of audio.entries()) {
-        const [wide] = resampleAudio([channel], sampleRate, RATE);
-        const padded = new Float32Array(wide!.length + DELAY);
-        padded.set(wide!);
-        const input = join(tmp, `in${c}.wav`);
-        const output = join(tmp, `out${c}.wav`);
-        writeWav(input, [padded], RATE);
-        const step = Object.assign(
-          (f: number) => progress(0.3 + (0.7 * (c + f)) / audio.length, "Removing noise"),
-          { handle: progress.handle },
-        );
-        step(0);
-        const args = [
-          binary,
-          "--task", "s2s",
-          "--family", "builtin_audio_utils",
-          "--model", this.weights,
-          "--load-option", "utility=rnnoise",
-          "--backend", "cpu",
-          "--audio", input,
-          "--out", output,
-        ];
-        const tail = await this.deps.runChild(binary, programArgs(binary, args), step);
-        if (!existsSync(output)) throw new ModelError(`audio.cpp finished but wrote no audio.\n\n${tail}`);
-        const clean = readWav(output).audio[0]!.subarray(DELAY, DELAY + wide!.length);
-        const [back] = resampleAudio([Float32Array.from(clean)], RATE, sampleRate);
-        const fitted = new Float32Array(frameCount(audio));
-        fitted.set(back!.subarray(0, fitted.length));
-        out.push(fitted);
-      }
-      return out;
-    } finally {
-      await rm(tmp, { recursive: true, force: true }).catch(() => {});
+    const out: { sent: string; got: string }[] = [];
+    // The model hears one channel, so a stereo recording goes through twice.
+    for (const [c, sent] of inputs.entries()) {
+      const got = `${sent}.clean.wav`;
+      const step = Object.assign((f: number) => progress(0.3 + (0.7 * (c + f)) / inputs.length, "Removing noise"), {
+        handle: progress.handle,
+      });
+      step(0);
+      const args = [
+        binary,
+        "--task", "s2s",
+        "--family", "builtin_audio_utils",
+        "--model", this.weights,
+        "--load-option", "utility=rnnoise",
+        "--backend", "cpu",
+        "--audio", sent,
+        "--out", got,
+      ];
+      const tail = await this.deps.runChild(binary, programArgs(binary, args), step);
+      if (!existsSync(got)) throw new ModelError(`audio.cpp finished but wrote no audio.\n\n${tail}`);
+      out.push({ sent, got });
     }
+    return out;
   }
 }

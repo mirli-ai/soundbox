@@ -362,8 +362,8 @@ speech, as a new sound. The original is not changed, and the new sound's
 |---|---|---|---|
 | `<SOUND_ID>` | string | Yes | The recording, up to 30 minutes long |
 | `noise` | boolean | No | Background noise. Needs audio.cpp 0.8.0 or newer. Default `true` |
-| `hum` | boolean | No | Mains hum at 50 or 60 Hz and its harmonics. Default `true` |
-| `echo` | boolean | No | The echo of the room. Default `false` |
+| `hum` | boolean | No | Mains hum at 50 or 60 Hz and its harmonics, in a recording of 3 seconds or more. Default `true` |
+| `echo` | boolean | No | The echo of the room, in a recording of 1 second or more. Default `false` |
 
 ```bash
 curl -X POST "http://127.0.0.1:17494/api/sounds/<SOUND_ID>/clean" \
@@ -373,14 +373,15 @@ curl -X POST "http://127.0.0.1:17494/api/sounds/<SOUND_ID>/clean" \
 
 A successful response is `202 Accepted` with a `job_id`. The finished job's
 `result.sounds` holds the new sound's id, and `result.hum_hz` the hum that was
-removed, or null. A job with only `hum` on fails when there is no hum.
+removed, or null. A job that finds nothing to do, such as one with only `hum`
+on and no hum in the recording, fails and says why.
 
 Removing noise downloads an 11 MB model the first time. `GET /api/clean` says
 whether it is here: `noise.installed` and `noise.size_bytes`.
 
 | Status | Cause |
 |---|---|
-| `400` | The recording is longer than 30 minutes |
+| `400` | The recording is longer than 30 minutes, or `noise` is on and this server does not allow local models or downloads |
 | `404` | No sound has this id |
 | `422` | `noise`, `hum` and `echo` are all false |
 
