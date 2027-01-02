@@ -16,6 +16,12 @@ permissions:
 env:
   ONNXRUNTIME_NODE_INSTALL: skip
 
+# A new push to a pull request cancels its old run. On main a running build
+# finishes, and a newer waiting one replaces an older waiting one.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   node:
     name: Node ${{ matrix.node }}
@@ -37,8 +43,11 @@ jobs:
       # One lockfile at the root: npm workspaces install app, server and site
       # together, hoisted.
       - run: npm ci
-      - run: npm run typecheck
-      - run: npm run lint
+      # Once is enough: these read the code, so the Node version changes nothing.
+      - if: ${{ matrix.node == 24 }}
+        run: npm run typecheck
+      - if: ${{ matrix.node == 24 }}
+        run: npm run lint
       # Node 24 also writes report files (server/vitest.config.ts); the next
       # two steps publish them even when a test fails.
       - run: npm test
@@ -59,7 +68,9 @@ jobs:
           retention-days: 30
       # Builds the app, stages app/dist into server/web, then builds the server.
       - run: npm run build
-      - run: npm run site:build
+      # Most of this job's time, and the site is only ever built on one version.
+      - if: ${{ matrix.node == 24 }}
+        run: npm run site:build
 
   # The scripts workflows run (.github/scripts) have their own tests, on the
   # runner's own Node, since that is what runs them.
