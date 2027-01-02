@@ -657,7 +657,7 @@ suggests a voice for one character, and `.../characters/suggest-voices` with
 
 Adds a rule for how a word is read. Rules apply top to bottom and the first
 match wins. Paragraphs the rule changes become `stale`. The same routes under
-`/api/pronunciations` hold the shared rules, which all speech uses. A book's own
+`/api/pronunciations` hold the shared rules, which all speech except calls uses. A book's own
 rules come before them.
 
 | Name | Type | Required | Description |

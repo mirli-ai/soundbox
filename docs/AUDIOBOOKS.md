@@ -187,7 +187,7 @@ places, invented words.
 - Mirli suggests terms from the text, and plays a term in its sentence so you
   can hear the rule work.
 - Rules can be imported from and exported to `.pls` files. The rules
-  under **All speech** are shared with everything else Mirli reads. A book's
+  under **All speech** are shared with everything else Mirli reads, except calls. A book's
   own rules come first.
 
 Paragraphs a new rule affects are marked **stale**, so you can re-voice only

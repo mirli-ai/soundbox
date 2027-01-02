@@ -8,6 +8,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 
 import { CastService } from "../audiobook/cast.js";
+import { MAX_REPLACEMENT, MAX_TERM } from "../audiobook/pronounce.js";
 import { PronounceService } from "../audiobook/pronounce-service.js";
 import type { BookAccess } from "../audiobook/render-access.js";
 import { voiceStores } from "../audiobook/render-access.js";
@@ -38,9 +39,9 @@ const characterSchema = z
   .partial();
 
 const ruleSchema = z.object({
-  term: z.string().max(200),
+  term: z.string().max(MAX_TERM),
   kind: z.enum(["alias", "ipa", "cmu"]).default("alias"),
-  replacement: z.string().max(500),
+  replacement: z.string().max(MAX_REPLACEMENT),
   case_sensitive: z.boolean().optional(),
   whole_word: z.boolean().optional(),
   position: z.number().int().min(0).optional(),

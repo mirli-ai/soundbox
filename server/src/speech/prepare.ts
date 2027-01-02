@@ -7,9 +7,9 @@
  */
 
 import { detectLanguage, likelyForeign, soundsEnglish } from "../audiobook/import/lang.js";
-import { applyPronunciations, PHONEME_MARKUP } from "../audiobook/pronounce.js";
+import { applyPronunciations } from "../audiobook/pronounce.js";
 import type { PronunciationRule } from "../audiobook/types.js";
-import { markupSpans, readNumbers } from "./numbers.js";
+import { readNumbers } from "./numbers.js";
 
 export const READ_NUMBERS = ["auto", "on", "off"] as const;
 export type ReadNumbers = (typeof READ_NUMBERS)[number];
@@ -71,7 +71,7 @@ export function isEnglish(text: string, ctx: Pick<SpokenContext, "language" | "t
 
 /** `text` with the dictionary's rules, which keep out of stage directions, markup and links. */
 export function applyDictionary(text: string, rules: PronunciationRule[] | undefined, family: string): string {
-  return rules?.length ? applyPronunciations(text, rules, family, PHONEME_MARKUP, markupSpans(text)).text : text;
+  return rules?.length ? applyPronunciations(text, rules, family).text : text;
 }
 
 /** The dictionary first, so a rule for "3M" or "1984" beats the number reader. */

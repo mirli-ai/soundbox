@@ -11,6 +11,8 @@ import type { MirliService } from "../service.js";
 import {
   affectedParagraphs,
   applyPronunciations,
+  MAX_REPLACEMENT,
+  MAX_TERM,
   parsePls,
   parseTxt,
   ruleRegExp,
@@ -93,7 +95,11 @@ export class PronounceService {
   /** Add rules from a .pls or .txt file. Terms already present are updated. */
   import(bookId: string | null, body: string, filename: string): { added: number; updated: number; warnings: string[]; stale: number } {
     const isPls = /\.pls$|\.xml$/i.test(filename) || /^\s*(<\?xml|<lexicon)/.test(body);
-    const { rules, warnings } = isPls ? parsePls(body) : parseTxt(body);
+    const { rules: read, warnings } = isPls ? parsePls(body) : parseTxt(body);
+    const rules = read.filter((r) => r.term.length <= MAX_TERM && r.replacement.length <= MAX_REPLACEMENT);
+    if (rules.length < read.length) {
+      warnings.unshift(`Left out ${read.length - rules.length}: a term can have ${MAX_TERM} characters and a replacement ${MAX_REPLACEMENT}.`);
+    }
     let added = 0;
     let updated = 0;
     const touched: PronunciationRule[] = [];
@@ -142,9 +148,10 @@ export class PronounceService {
       const re = ruleRegExp({ term, case_sensitive: rule?.case_sensitive ?? opts.draft?.case_sensitive ?? true, whole_word: rule?.whole_word ?? opts.draft?.whole_word ?? true });
       for (const c of book?.chapters ?? []) {
         for (const p of this.book.getParagraphs(c.id) ?? []) {
-          const m = re ? new RegExp(re.source, re.flags.replace("g", "")).exec(p.text) : null;
+          const said = p.text.normalize("NFC");
+          const m = re ? new RegExp(re.source, re.flags.replace("g", "")).exec(said) : null;
           if (!m) continue;
-          const sentences = p.text.match(/[^.!?…]+[.!?…]*["”’]?/g) ?? [p.text];
+          const sentences = said.match(/[^.!?…]+[.!?…]*["”’]?/g) ?? [said];
           let at = 0;
           text = sentences.find((s) => {
             const hit = m.index >= at && m.index < at + s.length;

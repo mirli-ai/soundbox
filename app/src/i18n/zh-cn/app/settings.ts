@@ -76,7 +76,7 @@ const settings: TranslationOf<typeof settingsText> = {
     },
     pronunciation: {
       label: "发音",
-      description: "名称和单词在所有语音中的读法。有声书自己的规则优先。",
+      description: "名称和单词在语音中的读法（通话除外）。有声书自己的规则优先。",
     },
     device: {
       label: "计算设备",

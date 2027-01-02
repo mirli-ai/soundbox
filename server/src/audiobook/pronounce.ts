@@ -17,6 +17,7 @@
  * Everything here is pure, so it is tested without a model.
  */
 
+import { markupSpans } from "../speech/numbers.js";
 import type { PronunciationKind, PronunciationRule } from "./types.js";
 
 /* ------------------------------------------------------------ capability */
@@ -45,27 +46,70 @@ export function acceptsPhonemes(
   return entry !== undefined && entry.kinds.includes(kind);
 }
 
+/** The longest rule, added one at a time or from a file. */
+export const MAX_TERM = 200;
+export const MAX_REPLACEMENT = 500;
+
 /* --------------------------------------------------------------- matching */
 
-const WORD_CHAR = "[\\p{L}\\p{N}_'’]";
+/** Scripts that put no space between words, so nothing marks where one ends. */
+const UNSPACED = "\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}ー\\p{Script=Thai}\\p{Script=Lao}\\p{Script=Khmer}\\p{Script=Myanmar}";
+const ENDS_UNSPACED = new RegExp(`[${UNSPACED}]$`, "u");
+const STARTS_UNSPACED = new RegExp(`^[${UNSPACED}]`, "u");
+/** A letter, accent or digit that would make the match part of a longer word. */
+const WORD_CHAR = `(?:(?![${UNSPACED}])[\\p{L}\\p{M}\\p{N}_])`;
+/**
+ * An apostrophe is part of a word only with letters on both sides: the "Brien"
+ * in "O'Brien" is not a word, the one in "'Brien'" is. Endings such as the 's
+ * in "Siobhan's" may follow a match.
+ */
+const WORD_BEFORE = `(?<!${WORD_CHAR}|${WORD_CHAR}['’])`;
+const WORD_AFTER = `(?!${WORD_CHAR}|['’](?!(?:[sSdDmM]|ll|LL|re|RE|ve|VE)(?!${WORD_CHAR}))${WORD_CHAR})`;
 
 function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-/** The regex a rule matches with. Null for an empty rule (skipped). */
+/** The regex a rule matches NFC text with. Null for an empty rule (skipped). */
 export function ruleRegExp(rule: Pick<PronunciationRule, "term" | "case_sensitive" | "whole_word">): RegExp | null {
-  const term = rule.term.trim();
+  const term = rule.term.trim().normalize("NFC");
   if (!term) return null;
   let body = escapeRegExp(term).replace(/\s+/g, "\\s+");
-  if (rule.whole_word) body = `(?<!${WORD_CHAR})${body}(?!${WORD_CHAR})`;
+  if (rule.whole_word) {
+    // An accent still belongs to the letter before it, in any script.
+    body = (STARTS_UNSPACED.test(term) ? "" : WORD_BEFORE) + body + (ENDS_UNSPACED.test(term) ? "(?!\\p{M})" : WORD_AFTER);
+  }
   return new RegExp(body, rule.case_sensitive ? "gu" : "giu");
 }
 
-/** True if `rule` matches anywhere in `text`. Used to find stale paragraphs. */
-export function ruleMatches(text: string, rule: PronunciationRule): boolean {
-  const re = ruleRegExp(rule);
-  return re !== null && re.test(text);
+/** Upper and lower case made the same, for a first look. Twice, because "ẞ",
+ *  "ß" and "ss" and the two small sigmas only meet that way. */
+const fold = (s: string): string => s.toLowerCase().toUpperCase();
+
+/**
+ * A text rules are looked up in. Most rules of a long dictionary are not in a
+ * given line, and a plain search says so far faster than building a regex.
+ */
+class RuleText {
+  readonly text: string;
+  private folded: string | null = null;
+
+  constructor(text: string) {
+    this.text = text.normalize("NFC");
+  }
+
+  /** The rule's regex if its words are in the text at all, else null. */
+  regExp(rule: PronunciationRule): RegExp | null {
+    const words = rule.term.trim().normalize("NFC").split(/\s+/);
+    const there = rule.case_sensitive
+      ? words.every((w) => this.text.includes(w))
+      : words.every((w) => (this.folded ??= fold(this.text)).includes(fold(w)));
+    return there ? ruleRegExp(rule) : null;
+  }
+
+  matches(rule: PronunciationRule): boolean {
+    return this.regExp(rule)?.test(this.text) ?? false;
+  }
 }
 
 /** Book rules before global ones, each in their own order. */
@@ -99,16 +143,19 @@ export interface PronounceResult {
  * rules on a model without phoneme input are deferred to the end, so an alias
  * for the same term further down still wins over a respelling.
  *
- * `leave` is the stretches rules keep out of, such as stage directions. A
+ * `leave` finds the stretches rules keep out of, such as stage directions. A
  * term that is a whole stretch itself ("[sic]") still matches.
  */
 export function applyPronunciations(
-  text: string,
+  written: string,
   rules: PronunciationRule[],
   modelId: string,
   markup = PHONEME_MARKUP,
-  leave: { start: number; end: number }[] = [],
+  leave: (text: string) => { start: number; end: number }[] = markupSpans,
 ): PronounceResult {
+  const source = new RuleText(written);
+  const { text } = source;
+  let kept: { start: number; end: number }[] | null = null;
   const ordered = orderRules(rules).filter((r) => r.term.trim() && r.replacement.trim());
   const direct: PronunciationRule[] = [];
   const deferred: PronunciationRule[] = [];
@@ -122,13 +169,14 @@ export function applyPronunciations(
   const overlaps = (s: number, e: number) => spans.some((x) => s < x.end && e > x.start);
 
   const claim = (rule: PronunciationRule, as: AppliedRule["as"]) => {
-    const re = ruleRegExp(rule);
+    const re = source.regExp(rule);
     if (!re) return;
+    kept ??= leave(text);
     for (const m of text.matchAll(re)) {
       const start = m.index ?? 0;
       const end = start + m[0].length;
       if (end === start || overlaps(start, end)) continue;
-      if (leave.some((x) => start < x.end && end > x.start && (start > x.start || end < x.end))) continue;
+      if (kept.some((x) => start < x.end && end > x.start && (start > x.start || end < x.end))) continue;
       let out: string;
       if (as === "alias") out = rule.replacement;
       else if (as === "phonemes") {
@@ -146,8 +194,7 @@ export function applyPronunciations(
   const warnings: string[] = [];
   const family = familyOf(modelId);
   for (const r of deferred) {
-    const re = ruleRegExp(r);
-    if (!re || !re.test(text)) continue;
+    if (!source.matches(r)) continue;
     const used = spans.some((s) => s.rule === r && !before.has(s));
     const label = r.kind === "ipa" ? "IPA" : "CMU";
     warnings.push(
@@ -157,6 +204,7 @@ export function applyPronunciations(
     );
   }
 
+  if (!spans.length) return { text: written, applied: [], warnings };
   spans.sort((a, b) => a.start - b.start);
   let out = "";
   let at = 0;
@@ -519,5 +567,8 @@ export function affectedParagraphs(
   paragraphs: { id: string; text: string }[],
   rules: PronunciationRule[],
 ): string[] {
-  return paragraphs.filter((p) => rules.some((r) => ruleMatches(p.text, r))).map((p) => p.id);
+  return paragraphs.filter((p) => {
+    const text = new RuleText(p.text);
+    return rules.some((r) => text.matches(r));
+  }).map((p) => p.id);
 }

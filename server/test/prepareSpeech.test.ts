@@ -260,6 +260,9 @@ describe("every read goes through it", () => {
       });
       expect(played.statusCode, played.body).toBe(200);
       await vi.waitFor(() => expect(spoken()).toEqual(["shi-VAWN"]));
+      vi.mocked(app.soundbox.models.get(MODEL).speak).mockClear();
+      await app.inject({ method: "POST", url: "/api/pronunciations/play", payload: { text: "[laughs] Siobhan." } });
+      await vi.waitFor(() => expect(spoken()).toEqual(["[laughs] shi-VAWN."]));
       const post = async (url: string, payload: Record<string, unknown>) => {
         const res = await app.inject({ method: "POST", url, payload });
         expect(res.statusCode, res.body).toBe(201);
@@ -268,7 +271,7 @@ describe("every read goes through it", () => {
       const book = await post("/api/audiobooks", { title: "Book" });
       const made = await post(`/api/audiobooks/${book.id}/chapters/from-text`, {
         title: "One",
-        text: "Siobhan met Siobhan and Aoife in the old town that day.",
+        text: "[laughs] Siobhan met Siobhan's friend Aoife in the old town that day.",
       });
       await rule({ term: "Aoife", replacement: "EE-fa" }, `/api/audiobooks/${book.id}/pronunciations`);
       const chapter = made.chapter ?? made;
@@ -277,13 +280,13 @@ describe("every read goes through it", () => {
       vi.mocked(app.soundbox.models.get(MODEL).speak).mockClear();
       const voiced = await app.inject({ method: "POST", url: `/api/audiobooks/${book.id}/paragraphs/${p.id}/generate`, payload: {} });
       expect(voiced.statusCode, voiced.body).toBeLessThan(300);
-      await vi.waitFor(() => expect(spoken()).toEqual(["shi-VAWN met shi-VAWN and EE-fa in the old town that day."]));
+      await vi.waitFor(() => expect(spoken()).toEqual(["[laughs] shi-VAWN met shi-VAWN's friend EE-fa in the old town that day."]));
 
       // The same line read from the studio, or by speak_story.
       await rule({ term: "Aoife", replacement: "AY-fa" });
       vi.mocked(app.soundbox.models.get(MODEL).speak).mockClear();
       await app.soundbox.generateSegment(p.id, { model: MODEL, load_options: {} });
-      expect(spoken()).toEqual(["shi-VAWN met shi-VAWN and EE-fa in the old town that day."]);
+      expect(spoken()).toEqual(["[laughs] shi-VAWN met shi-VAWN's friend EE-fa in the old town that day."]);
     });
   });
 

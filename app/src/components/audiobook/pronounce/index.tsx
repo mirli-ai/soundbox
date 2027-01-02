@@ -204,7 +204,11 @@ export function PronunciationPanel({ bookId }: { bookId: string | null }) {
             e.target.value = "";
           }}
         />
-        {list.length === 0 && !rules.isLoading ? (
+        {rules.isError ? (
+          <p role="alert" className="text-destructive text-sm">
+            Could not load the rules: {errorMessage(rules.error)}
+          </p>
+        ) : list.length === 0 && !rules.isLoading ? (
           <p className="text-muted-foreground text-sm">
             No rules yet
           </p>

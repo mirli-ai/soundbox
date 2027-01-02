@@ -81,7 +81,7 @@ export const settingsText = area("settings", {
     },
     pronunciation: {
       label: "Pronunciation",
-      description: "How names and words are said in all speech. A book's own rules come first.",
+      description: "How names and words are said, except in calls. A book's own rules come first.",
     },
     device: {
       label: "Compute device",

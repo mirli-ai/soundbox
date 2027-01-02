@@ -58,7 +58,7 @@ Some things to know:
 ## Pronunciation
 
 Tell Mirli how to say a name or a word once, and every read uses it: Speech,
-studio lines, audiobooks, the API and agents.
+studio lines, audiobooks, the API and agents. Calls do not use it.
 
 1. Go to **Settings > Sound & files > Pronunciation**.
 2. In **Add a word or name**, enter the word as it is written.
