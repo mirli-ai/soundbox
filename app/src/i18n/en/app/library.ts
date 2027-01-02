@@ -151,6 +151,18 @@ export const libraryText = area("library", {
     } as Plural,
   },
 
+  /** The page of sounds most like one sound. */
+  similar: {
+    title: "Similar sounds",
+    includeVersions: "Include its versions",
+    empty: "Nothing similar",
+    /** The sound itself has no audio to compare. */
+    notComparable: "Nothing to compare",
+    loadFailed: "Couldn't find similar sounds",
+    /** Sounds in the library not compared yet. Shown while it works through them. */
+    pending: { one: "{count} sound left to check", other: "{count} sounds left to check" } as Plural,
+  },
+
   trash: {
     title: "Trash",
     about: {

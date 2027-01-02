@@ -64,6 +64,7 @@ import {
 } from "../devices.js";
 import { ProgressReporter } from "./progress.js";
 import * as audiobook from "./audiobook.js"; // [audiobooks:soundscape]
+import { MAX_SIMILAR } from "../routes/similar.js";
 import { listTrash, restoreItem, TRASH_DAYS, trashItem } from "../trash.js";
 import { CHAPTER_KINDS } from "../audiobook/store.js";
 import type { ChapterKind } from "../audiobook/types.js";
@@ -524,6 +525,17 @@ export const MCP_TOOLS: McpToolInfo[] = [
     calls: 0,
   },
   {
+    name: "mirli.find_similar_sounds",
+    title: "Find similar sounds",
+    description:
+      "List the sounds in the library most like one of them, nearest first. " +
+      "It compares the audio itself (timbre, attack, decay, length, pulse), " +
+      "not names or prompts, and needs no model. Check here before generating " +
+      "another take of something. `distance` is 0 for the same sound; nothing " +
+      "past 5 is listed. `pending` counts sounds not compared yet.",
+    calls: 0,
+  },
+  {
     name: "mirli.make_variants",
     title: "Make variants of a sound",
     description:
@@ -843,8 +855,8 @@ export const MCP_TOOLS: McpToolInfo[] = [
     description:
       "Say how a word should be read: an alias (respelling), or IPA or CMU " +
       "phonemes where the model supports them. Rules apply top to bottom and " +
-      "the first match wins. Paragraphs it changes are marked stale. Omit " +
-      "`book_id` for a rule every book uses.",
+      "the first match wins. Omit `book_id` for a rule all speech uses: reads, " +
+      "stories and every book. Book paragraphs it changes are marked stale.",
     calls: 0,
   },
   {
@@ -1036,6 +1048,7 @@ export const TOOL_ANNOTATIONS: Record<string, ToolAnnotations> = {
   "mirli.list_models": READ_ONLY,
   "mirli.list_sounds": READ_ONLY,
   "mirli.get_sound": READ_ONLY,
+  "mirli.find_similar_sounds": READ_ONLY,
   "mirli.make_variants": ADDS,
   "mirli.list_variation_sets": READ_ONLY,
   "mirli.save_variation_set": CHANGES,
@@ -1843,6 +1856,36 @@ export function buildMcp(
         if (sound === null) throw new Error(`No sound with id ${sound_id}`);
         rec.setSounds([sound.id]);
         return json(toResult(svc, sound, await separatorIds(svc)));
+      }),
+  );
+
+  mcp.registerTool(
+    "mirli.find_similar_sounds",
+    {
+      title: meta["mirli.find_similar_sounds"].title ?? undefined,
+      annotations: TOOL_ANNOTATIONS["mirli.find_similar_sounds"],
+      description: meta["mirli.find_similar_sounds"].description,
+      inputSchema: {
+        sound_id: z.string(),
+        limit: z.number().int().min(1).max(MAX_SIMILAR).default(10),
+        related: z
+          .boolean()
+          .default(false)
+          .describe("Also list its own versions: what it was made from, and what was made from it."),
+      },
+    },
+    async ({ sound_id, limit, related }, extra) =>
+      await track(extra, "mirli.find_similar_sounds", { sound_id, limit, related }, async (rec) => {
+        const svc = getService();
+        const found = await svc.similar.find(sound_id, { limit, related });
+        if (found === null) throw new Error(`No sound with id ${sound_id}`);
+        if (!found.comparable) throw new Error("This sound is silent or can't be read, so there is nothing to compare.");
+        rec.setSounds(found.items.map((i) => i.sound.id));
+        const separators = await separatorIds(svc);
+        return json({
+          pending: found.pending,
+          sounds: found.items.map((i) => ({ distance: i.distance, ...toResult(svc, i.sound, separators) })),
+        });
       }),
   );
 
@@ -3102,7 +3145,7 @@ export function buildMcp(
       annotations: TOOL_ANNOTATIONS["mirli.add_pronunciation"],
       description: meta["mirli.add_pronunciation"].description,
       inputSchema: {
-        book_id: z.string().optional().describe("Omit for a rule shared by every book."),
+        book_id: z.string().optional().describe("Omit for a rule all speech uses."),
         term: z.string().min(1).max(200).describe("The word or phrase as written."),
         replacement: z.string().min(1).max(500).describe("The respelling, or the phoneme string for ipa/cmu."),
         kind: z.enum(["alias", "ipa", "cmu"]).default("alias"),

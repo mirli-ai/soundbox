@@ -78,6 +78,11 @@ export const SETTINGS: SettingMeta[] = [
     group: "sound",
     keywords: ["numbers", "dates", "currency", "units", "speech", "normalize", "pronunciation"],
   },
+  {
+    id: "pronunciation",
+    group: "sound",
+    keywords: ["dictionary", "lexicon", "names", "respelling", "ipa", "cmu", "arpabet", "pls", "speech"],
+  },
   // Performance
   {
     id: "device",

@@ -175,6 +175,17 @@ export const MCP_TOOLS: McpToolDoc[] = [
     args: [{ name: "sound_id", type: "string", required: true }],
   },
   {
+    name: "mirli.find_similar_sounds",
+    title: "Find similar sounds",
+    blurb: "The sounds in your library most like one of them, nearest first. It compares the audio itself and needs no model.",
+    group: "sounds",
+    args: [
+      { name: "sound_id", type: "string", required: true },
+      { name: "limit", type: "number", note: "1 to 100. Default 10." },
+      { name: "related", type: "boolean", note: "Also list its own versions. Default false." },
+    ],
+  },
+  {
     name: "mirli.separate",
     title: "Split a sound into stems",
     blurb:
@@ -763,7 +774,7 @@ export const MCP_TOOLS: McpToolDoc[] = [
       { name: "term", type: "string", required: true },
       { name: "replacement", type: "string", required: true },
       { name: "kind", type: '"alias" | "ipa" | "cmu"' },
-      { name: "book_id", type: "string", note: "Omit for a rule every book uses." },
+      { name: "book_id", type: "string", note: "Omit for a rule all speech except calls uses." },
     ],
   },
   {

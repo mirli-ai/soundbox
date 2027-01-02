@@ -177,12 +177,15 @@ import { audibleLevels, mixStems } from "./stem-mix.js";
 import { currentStems, isStemOf, PARTIAL_SPLIT } from "./stem-set.js";
 import { StoryHub } from "./story-hub.js";
 import { McpTelemetry } from "./telemetry.js";
+import { SimilarSounds } from "./similar/index.js";
 import { UpdateChecker } from "./updateCheck.js";
 import { envVar } from "./env.js";
 import { InstrumentLibrary, instrumentManifest } from "./instruments/index.js";
 import { newVoiceLabels } from "./voices/attributes.js";
 import { DesignTakes, designRequest } from "./voices/design.js";
-import { prepareSpeech, type ReadNumbers } from "./speech/prepare.js";
+import { applyDictionary, prepareSpeech, type ReadNumbers } from "./speech/prepare.js";
+import { voiceStores } from "./audiobook/render-access.js";
+import type { PronunciationRule } from "./audiobook/types.js";
 import { seedStarterVoices } from "./voices/starters.js";
 
 const log = getLogger("mirli.service");
@@ -516,6 +519,8 @@ export class MirliService {
 
   /** The daily "is there a newer version?" question — see updateCheck.ts. */
   readonly updates: UpdateChecker;
+  /** Sounds like a sound, and the background measuring behind it. */
+  similar: SimilarSounds;
 
   constructor(config: Config) {
     this.config = config;
@@ -547,6 +552,7 @@ export class MirliService {
     this.image = new ImageService(config);
     this.telemetry = new McpTelemetry(this.db, config);
     this.updates = new UpdateChecker(config);
+    this.similar = new SimilarSounds(this.db, (id) => this.absolutePath(id));
   }
 
   /** Start the background machinery. The Python took the event loop to bind
@@ -557,6 +563,8 @@ export class MirliService {
     // Tests count voices from an empty library; test/starterVoices.test.ts
     // covers the seed itself.
     if (!process.env.VITEST) this.seedStarters();
+    // Tests start it themselves: test/similar.test.ts.
+    if (!process.env.VITEST) this.similar.start();
     // Tests and the dev server must not phone anyone: the endpoint counts
     // requests, and a contributor's restarts are not installs.
     if (!process.env.VITEST && this.serverCapabilities.updates) this.updates.start();
@@ -580,6 +588,7 @@ export class MirliService {
     this.designTakes.clear();
     this.updates.stop();
     this.telemetry.close();
+    await this.similar.close();
     await this.models.unload();
     // Our child process, so it does not outlive us.
     await this.models.runtime.stop();
@@ -1420,7 +1429,7 @@ export class MirliService {
       () =>
         parts?.length // [audiobooks:voice] dialogue in the character's voice, the rest narrated
           ? this.speakParts(segment, parts, req, handle)
-          : model.speak(this.spokenText(spoken, info, segment.voice_id, { ...req.load_options, ...requestOptions }, req.read_numbers, segment.language), { // [audiobooks:voice]
+          : model.speak(this.spokenText(spoken, info, segment.voice_id, { ...req.load_options, ...requestOptions }, req, segment), { // [audiobooks:voice]
               voiceRefPath: refPath,
               voiceId: builtinId,
               seed: req.seed ?? null,
@@ -1432,7 +1441,7 @@ export class MirliService {
             }),
       req.seed !== null && req.seed !== undefined,
       (f) => handle?.phase("generating", `Speaking: trying again, the first take was ${f[0]}`),
-      listener ? (c) => this.listenTo(c, spoken, listener, budget) : undefined,
+      listener ? (c) => this.listenTo(c, [spoken, applyDictionary(spoken, this.rulesFor(req, segment), info.family)], listener, budget) : undefined,
     );
 
     handle?.progress(0.93, "Writing audio", "encoding");
@@ -2118,7 +2127,7 @@ export class MirliService {
       }
       this.models.touch();
       const v = this.resolveVoice(part.voice_id, info.family, this.deliveryFor(segment, info.family, req.request_options));
-      const clip = await m.speak(this.spokenText(part.text, info, part.voice_id, { ...req.load_options, ...v.requestOptions }, req.read_numbers, segment.language), {
+      const clip = await m.speak(this.spokenText(part.text, info, part.voice_id, { ...req.load_options, ...v.requestOptions }, req, segment), {
         voiceRefPath: v.refPath,
         voiceId: v.builtinId,
         seed: req.seed ?? null,
@@ -2149,8 +2158,8 @@ export class MirliService {
     info: ModelInfo,
     voiceId: string | null | undefined,
     options: Record<string, string>,
-    readNumbers: ReadNumbers | null | undefined,
-    textLanguage?: string | null,
+    how: { read_numbers?: ReadNumbers | null; use_dictionary?: boolean | null },
+    segment?: StorySegment,
   ): string {
     const builtin = voiceId?.startsWith(BUILTIN_VOICE_PREFIX) ? voiceId.slice(BUILTIN_VOICE_PREFIX.length) : null;
     const saved = voiceId && !builtin ? this.db.getVoice(voiceId) : null;
@@ -2158,11 +2167,27 @@ export class MirliService {
     return prepareSpeech(text, {
       family: info.family,
       language: options.language ?? options.lang,
-      textLanguage,
+      textLanguage: this.textLanguage(segment),
       voiceLanguage: about?.language,
       voiceAccent: about?.accent,
-      readNumbers: readNumbers ?? this.config.settings.read_numbers,
+      readNumbers: how.read_numbers ?? this.config.settings.read_numbers,
+      rules: this.rulesFor(how, segment),
     });
+  }
+
+  /** The dictionary for a read: in a book's chapter, the book's own rules come first. */
+  private rulesFor(how: { use_dictionary?: boolean | null }, segment?: StorySegment): PronunciationRule[] | undefined {
+    if (how.use_dictionary === false) return undefined;
+    const store = voiceStores(this.db).pronunciations;
+    const book = segment && store.bookOfStory(segment.story_id);
+    return book ? store.rulesFor(book.id) : store.list(null);
+  }
+
+  /** What a line is marked as. Its book says so when the line has only the default. */
+  private textLanguage(segment?: StorySegment): string | null {
+    if (!segment) return null;
+    if (segment.language && !/^en/i.test(segment.language)) return segment.language;
+    return voiceStores(this.db).pronunciations.bookOfStory(segment.story_id)?.language ?? segment.language ?? null;
   }
 
   private resolveVoice(
@@ -2880,15 +2905,18 @@ export class MirliService {
    * Transcribe one spoken take and judge it against its script. Null when
    * the take would overrun the job's budget or the transcription failed: an
    * unheard line is unjudged, never failed.
+   *
+   * `scripts` are the ways a right read can be written down: a name as typed
+   * and as the dictionary respells it. The closest one counts.
    */
   private async listenTo(
     clip: { audio: dsp.Audio; sampleRate: number },
-    script: string,
+    scripts: string[],
     listener: { id: string; model: GenerationModel },
     budget: { seconds: number },
   ): Promise<qa.SpeechCheck | null> {
     const seconds = dsp.frameCount(clip.audio) / clip.sampleRate;
-    if (seconds > budget.seconds || qa.werTokens(script).length < qa.WER_MIN_WORDS) return null;
+    if (seconds > budget.seconds || qa.werTokens(scripts[0]!).length < qa.WER_MIN_WORDS) return null;
     budget.seconds -= seconds;
     const tmp = await mkdtemp(join(tmpdir(), "soundbox-qa-listen-"));
     try {
@@ -2899,7 +2927,8 @@ export class MirliService {
           : clip.audio;
       dsp.writeWav(path, dsp.resampleAudio(mono, clip.sampleRate, 16000), 16000);
       const heard = await listener.model.transcribeOnCpu!(path);
-      return heard === null ? null : qa.judgeSpeech(script, heard);
+      if (heard === null) return null;
+      return scripts.map((s) => qa.judgeSpeech(s, heard)).reduce((best, c) => (c.wer < best.wer ? c : best));
     } catch (exc) {
       log.info(`speech check skipped a line: ${exc instanceof Error ? exc.message : String(exc)}`);
       return null;
@@ -3551,7 +3580,7 @@ export class MirliService {
             },
             pinned,
             (f) => log.info(`${label} of a designed voice failed its check (${f.join("; ")}); making it again`),
-            listener ? (c) => this.listenTo(c, text, listener, budget) : undefined,
+            listener ? (c) => this.listenTo(c, [text], listener, budget) : undefined,
           );
           // A take with a fault would make a voice with that fault, and one
           // that says other words would be saved with the wrong transcript.
@@ -4127,7 +4156,7 @@ export class MirliService {
       handle.phase("generating", label);
 
       const said = this.spokenText(line.text, lineInfo, line.voice_id,
-        { ...req.load_options, ...requestOptions }, req.read_numbers);
+        { ...req.load_options, ...requestOptions }, req);
       // Each line is checked on its own: one silent line in a dialogue would
       // never show in a whole-file check, and re-speaking one line is cheaper
       // than re-speaking the read.
@@ -4152,7 +4181,7 @@ export class MirliService {
           log.info(`line ${i + 1} of a ${req.model} read failed its check (${f.join("; ")}); speaking it again`);
           handle.phase("generating", `${label}: trying again, the first take was ${f[0]}`);
         },
-        listener ? (c) => this.listenTo(c, line.text, listener, budget) : undefined,
+        listener ? (c) => this.listenTo(c, [line.text, applyDictionary(line.text, this.rulesFor(req), lineInfo.family)], listener, budget) : undefined,
       );
       clips.push(spoken.clip);
       const where = n > 1 ? `line ${i + 1}: ` : "";
@@ -4281,7 +4310,7 @@ export class MirliService {
     try {
       if (!model.loaded) await this.models.load(req.model, () => {});
       this.models.touch();
-      const said = this.spokenText(req.text, info, req.voice_id, requestOptions, req.read_numbers);
+      const said = this.spokenText(req.text, info, req.voice_id, requestOptions, req);
       const chunks = model.speakStream(said, {
         voiceRefPath: refPath,
         voiceId: builtinId,
@@ -4878,10 +4907,14 @@ export class MirliService {
 
     const previous = this.config.profile;
     this.designTakes.clear();
+    const { started } = this.similar;
+    void this.similar.close();
     this.db.close();
     this.config.useProfile(id);
     this.db = openDatabase(this.config.paths.db, false);
     this.telemetry.useDatabase(this.db);
+    this.similar = new SimilarSounds(this.db, (soundId) => this.absolutePath(soundId));
+    if (started) this.similar.start();
     for (const hook of this.onSettings) await hook();
 
     // Settings are per-profile, so the ones that describe the shared model

@@ -713,6 +713,9 @@ export class Database {
 
   /* ------------------------------------------------------------------ writes */
 
+  /** Called after a sound is saved (see `similar/index.ts`). */
+  onSoundSaved: (() => void) | null = null;
+
   insertSound(sound: Sound, filename: string): void {
     const insert = this.conn.transaction((s: Sound, file: string) => {
       this.prep(
@@ -762,6 +765,7 @@ export class Database {
       }
     });
     insert(sound, filename);
+    this.onSoundSaved?.();
   }
 
   /* ---------------------------------------------------------------- sessions */

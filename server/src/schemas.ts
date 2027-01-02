@@ -968,6 +968,8 @@ export const speakRequestSchema = z.object({
   request_options: requestOptionsSchema.default({}),
   /** Numbers, dates, money and units as words. Omit for the `read_numbers` setting. */
   read_numbers: z.enum(READ_NUMBERS).nullish(),
+  /** Apply the shared pronunciation dictionary. An audiobook has applied it already, with its own rules first. */
+  use_dictionary: z.boolean().nullish(),
   name: z.string().max(200).nullish(),
   tags: z.array(z.string()).default([]).transform(normalizeTags),
   session_id: z.string().nullish(),
@@ -996,6 +998,8 @@ export const speakStreamRequestSchema = z.object({
   request_options: requestOptionsSchema.default({}),
   /** Numbers, dates, money and units as words. Omit for the `read_numbers` setting. */
   read_numbers: z.enum(READ_NUMBERS).nullish(),
+  /** Apply the shared pronunciation dictionary. An audiobook has applied it already, with its own rules first. */
+  use_dictionary: z.boolean().nullish(),
   save: z.boolean().default(false),
   name: z.string().max(200).nullish(),
   tags: z.array(z.string()).default([]).transform(normalizeTags),
@@ -1403,6 +1407,8 @@ export const segmentGenerateSchema = z.object({
   request_options: requestOptionsSchema.optional(),
   /** Numbers, dates, money and units as words. Omit for the `read_numbers` setting. */
   read_numbers: z.enum(READ_NUMBERS).nullish(),
+  /** Apply the shared pronunciation dictionary. An audiobook has applied it already, with its own rules first. */
+  use_dictionary: z.boolean().nullish(),
   text: z.string().min(1).max(20000).optional(), // [audiobooks:voice] speak this instead of the line's text (pronunciation applied, or a selection)
 });
 

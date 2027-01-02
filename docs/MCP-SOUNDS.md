@@ -18,6 +18,7 @@ absolute `path` to a WAV on the server's machine, a `url` under `/files/`, and i
 | [`mirli.list_models`](#soundboxlist_models) | List models with licence and capabilities |
 | [`mirli.list_sounds`](#soundboxlist_sounds) | Search the library |
 | [`mirli.get_sound`](#soundboxget_sound) | Get one sound |
+| [`mirli.find_similar_sounds`](#mirlifind_similar_sounds) | List the sounds most like one |
 | [`mirli.delete_sound`](#soundboxdelete_sound) | Move a sound to the trash |
 | [`mirli.list_export_presets`](#soundboxlist_export_presets) | List the export presets |
 | [`mirli.export_sounds`](#soundboxexport_sounds) | Write sounds to a folder in a preset's format |
@@ -241,6 +242,22 @@ Gets one sound by id.
 **Result:** the sound, with its absolute `path`.
 
 **Errors:** `No sound with id <SOUND_ID>`.
+
+### `mirli.find_similar_sounds`
+
+Lists the sounds in the library [most like](./LIBRARY.md#find-similar-sounds) one of them, nearest first. It compares
+the audio, not names or prompts, and needs no model.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `sound_id` | string | Yes | The sound |
+| `limit` | integer | No | 1–100. Default 10 |
+| `related` | boolean | No | Also list its own versions. Default `false` |
+
+**Result:** `sounds`, each with its `distance`, 0 for the same sound and never over 5; and `pending`, how many sounds
+have not been measured yet.
+
+**Errors:** `No sound with id <SOUND_ID>`; a sound that is silent or can't be read.
 
 ### `mirli.delete_sound`
 
