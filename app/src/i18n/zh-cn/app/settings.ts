@@ -70,6 +70,10 @@ const settings: TranslationOf<typeof settingsText> = {
       label: "裁剪静音",
       description: "去除生成音频开头和结尾的静音。",
     },
+    "read-numbers": {
+      label: "语音中的数字",
+      description: "将数字、日期、金额和单位读作英文单词。“自动”会跳过能自行处理的模型。",
+    },
     device: {
       label: "计算设备",
       description: "生成在哪里运行。“自动”会选择可用的最快设备。",
@@ -205,6 +209,9 @@ const settings: TranslationOf<typeof settingsText> = {
 
   sound: {
     targetLoudness: "目标响度（LUFS）",
+    numbersAuto: "自动",
+    numbersOn: "开启",
+    numbersOff: "关闭",
   },
 
   output: {

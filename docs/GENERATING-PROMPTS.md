@@ -51,8 +51,9 @@ On the **Speech** tab and in studio scripts, every character is read:
 
 - **Use punctuation for timing.** Most models pause briefly at a comma and
   longer at a full stop, and lift the end of a question.
-- **Spell out what should be said.** "Twenty-four" usually reads more reliably
-  than "24", and "doctor" than "Dr."
+- **Spell out what should be said.** "Doctor" usually reads more reliably than
+  "Dr." English [numbers, dates and units](./GENERATING-SPEECH.md#numbers-dates-and-units)
+  are written out for you.
 - **Keep each read to a sentence or a short paragraph.** Long passages are
   easier to fix one line at a time in a script.
 - **Put directions in the settings, not the text.** "(whispering)" is read

@@ -17,6 +17,7 @@ The settings endpoints return this object, one per profile:
 | `output_format` | string | `wav`, `mp3`, `ogg` or `opus`. Default `wav` |
 | `normalize_lufs` | number or null | Loudness target in LUFS, or `null` for none. Default −16 |
 | `trim_silence` | boolean | Trim silence from new sounds. Default `true` |
+| `read_numbers` | string | `auto` (the default), `on` or `off`. See [Numbers, dates and units](./GENERATING-SPEECH.md#numbers-dates-and-units) |
 | `auto_unload_minutes` | integer | Idle minutes before the loaded model and engines stop, 0 to 600 (0: never). Default 10 |
 | `device` | string | `auto`, `cuda`, `mps` or `cpu`. Default `auto` |
 | `hf_token_set` | boolean | A Hugging Face token is stored, or `HF_TOKEN` is set |
@@ -85,7 +86,7 @@ ignored; the rest are saved.
 
 | Name | Type | Required | Description |
 |---|---|---|---|
-| `output_format`, `trim_silence`, `auto_unload_minutes`, `device`, `audiocpp_mode`, `llm_mode`, `llm_model`, `llm_external_base_url`, `llm_external_model`, `image_mode`, `image_model`, `image_external_kind`, `image_external_base_url`, `image_external_model`, `image_auto_artwork`, `otel_endpoint`, `update_check`, `auto_update`, `setup`, `setup_include_local`, `wyoming_enabled`, `wyoming_port`, `wyoming_lan` | As listed | No | See the [settings object](#settings-object) |
+| `output_format`, `trim_silence`, `read_numbers`, `auto_unload_minutes`, `device`, `audiocpp_mode`, `llm_mode`, `llm_model`, `llm_external_base_url`, `llm_external_model`, `image_mode`, `image_model`, `image_external_kind`, `image_external_base_url`, `image_external_model`, `image_auto_artwork`, `otel_endpoint`, `update_check`, `auto_update`, `setup`, `setup_include_local`, `wyoming_enabled`, `wyoming_port`, `wyoming_lan` | As listed | No | See the [settings object](#settings-object) |
 | `normalize_lufs` | number or null | No | `null` switches normalisation off |
 | `hf_token`, `llm_external_api_key`, `image_external_api_key` | string | No | Write-only: the response has `hf_token_set`, `llm_external_api_key_set` and `image_external_api_key_set` instead. `""` clears one |
 | `hf_endpoint` | string | No | An `http` or `https` origin with no path. `""` clears it |
