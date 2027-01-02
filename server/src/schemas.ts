@@ -217,6 +217,10 @@ export interface ModelInfo {
    *  `model_params.json` — see models/params.ts. Empty means the words and the
    *  voice are the only controls it has. */
   params: ModelParam[];
+  /** The performance tags a line for this model can hold, by Mirli's names
+   *  ("laugh", "whisper"). Others are taken out before it is read. "pause"
+   *  works on every speech model. Empty for a model that does not speak. */
+  performance_tags: string[];
   /** Which audio.cpp task drives this model, and therefore which UI it
    *  belongs to:
    *

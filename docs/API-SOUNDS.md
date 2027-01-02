@@ -484,6 +484,7 @@ A successful response is `204 No Content`.
 |---|---|
 | `403` | The server's capabilities turn `reveal` off |
 | `404` | No sound has this id |
+| `501` | The machine has no file manager |
 
 ## List tags
 

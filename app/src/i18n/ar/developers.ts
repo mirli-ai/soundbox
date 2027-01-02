@@ -184,7 +184,7 @@ const developers: Messages["developers"] = {
     intro: "تُقرأ وقت البناء من الجدول في <link>صفحة متغيرات البيئة</link>.",
   },
   limits: [
-    { label: "GPU من NVIDIA", value: "CUDA. تكفي بضعة غيغابايتات من VRAM للنماذج المتحقق منها، ويحتاج MiniMax Music 3 إلى نحو 10 GB." },
+    { label: "GPU من NVIDIA", value: "CUDA. تكفي 8 GB من VRAM للنماذج المتحقق منها، ويحتاج MiniMax Music 3 إلى نحو 10 GB." },
     { label: "Apple silicon", value: "Metal، مع مثبّتات لـApple silicon و Intel." },
     {
       label: "GPU من AMD أو Intel",

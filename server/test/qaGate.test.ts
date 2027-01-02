@@ -190,6 +190,16 @@ describe("speech check", () => {
     expect(qa.retry_reasons?.[0]).toMatch(/^garbled/);
   });
 
+  it("knows numbers heard as words, whether or not Mirli wrote them out", async () => {
+    for (const read_numbers of ["on", "off"]) {
+      const { calls } = stubListener(["Her ticket cost five dollars. The train left at three thirty."]);
+      const { sounds } = await speak(["Her ticket cost $5. [pause 1s] The train left at 3:30."], { read_numbers });
+      expect(calls).toHaveLength(2); // one part either side of the pause, read once
+      expect(svc.getSound(sounds[0]!)!.qa).toMatchObject({ verdict: "pass", speech: { wer: 0 } });
+      vi.restoreAllMocks();
+    }
+  });
+
   it("marks a read that stays garbled", async () => {
     stubListener(["uh the ba ba lorem dar"]);
     const { sounds } = await speak([SCRIPT]);
