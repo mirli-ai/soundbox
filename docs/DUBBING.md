@@ -1,10 +1,11 @@
 # Dub a video
 
-Mirli can speak a short video in other languages, in each speaker's own voice,
+Mirli can speak a video in other languages, in each speaker's own voice,
 on your own machine. One video can have many languages, and you can correct
 every line before and after it is spoken.
 
-It takes MP4 or MOV videos up to 2 minutes long.
+It takes MP4 or MOV videos up to 30 minutes long and 2 GB, and subtitle files
+(SRT or VTT), with or without a video.
 
 ## Before you start
 
@@ -42,13 +43,49 @@ Check its licence first: HTDemucs, for one, is for non-commercial use.
 8. Switch languages above the lines, and between **Original** and the dub under
    the video. To get a different read of a line, choose **Redo**.
 9. Choose **Export MP4**, or **Export all** for one file per language.
-   **Subtitles** saves the shown language as an SRT file.
+   **Export SRT** saves the shown language's subtitles.
 
 The MP4 has your picture exactly as it was, the dub as the first sound track
-and the original sound as the second.
+and the original sound as the second. With burned-in subtitles the picture is
+encoded again.
 
 To add a language later, choose **Add language**. The transcript, its timing and
 the speakers are shared, so only the new language is translated and spoken.
+
+## Long videos
+
+A long video is done in sections of up to two minutes, cut where nobody is
+speaking. If Mirli or the computer stops, choose **Continue**: it starts again
+at the section it was in. **Speak** keeps every 40 lines as they are finished.
+
+The time left comes from how fast this job's own steps have gone, and from
+earlier jobs on your computer. The first long video shows none until Mirli has
+something to go by.
+
+Keep three times the video's sound in free disk space: about 1.1 GB for half an
+hour, and 350 MB more for each language.
+
+## Subtitles in the picture
+
+Turn on **Burn in subtitles** to draw them into the exported picture, where every
+player shows them and nobody can turn them off. **Subtitle style** sets their
+size, position, color, background and font. The player shows the same thing
+before you export.
+
+Fonts are the ones on your computer. HDR video comes out as SDR.
+
+## Dub from a subtitle file
+
+Drop an SRT or VTT file to dub it without a video. Say which language it is in,
+pick a library voice for each speaker, and export the sound as a WAV.
+
+To use one with a video, add the video first, then choose **Use a subtitle
+file**. Its text and times replace the transcript.
+
+Each line is spoken where the file says. A sentence spread over several
+subtitles becomes one line, from the start of the first to the end of the last.
+Sound descriptions in square brackets, song lines marked ♪ and speaker names in
+capitals aren't spoken.
 
 ## What the marks on a line mean
 
@@ -86,6 +123,8 @@ Brazilian and European Portuguese.
 
 Mirli's own 40-second tour film, eight lines with one generated voice, was
 dubbed from English into every language. Eight lines is a small test.
+
+These were measured when each line was still translated on its own.
 
 | Language | Heard wrong | Unclear lines of 8 | Too long | Meaning kept | Peak dBTP | LUFS | Label |
 |---|---|---|---|---|---|---|---|
@@ -137,9 +176,21 @@ dubbed from English into every language. Eight lines is a small test.
   said nine voices.
 - No dub clipped, and all passed `scripts/audio-qa.ts`.
 
-One line, "Describe a sound, and it makes one", came back wrong in about half
-of the languages ("it makes someone feel"). Short lines that lean on the one
-before are worth checking by hand.
+### Lines that lean on their neighbors
+
+Mirli translates five lines at a time, with two more on either side, so a short
+line keeps the meaning it has there. This was compared with one line at a time,
+on 28 lines in four short scripts, into all 27 languages other than English:
+
+| Line | Wrong alone | Wrong with its neighbors |
+|---|---|---|
+| "Describe a sound, and it makes one." | 14 languages ("it makes someone feel") | 1 (Dutch) |
+| "At noon we stopped at the bank.", on a river | 22 languages (a money bank) | 0 |
+
+Meaning kept, over all 28 lines, went from 69 to 67. Most of the lines that
+scored lower were right and worded more freely: "a new one" became "a new
+ticket". A few were new mistakes. Norwegian poured in flour instead of milk.
+Short lines are still worth checking by hand.
 
 To run the speech half on your own clip, see `scripts/dub-languages.ts`.
 
@@ -163,6 +214,14 @@ The finished dubs were then used as the originals, with their music:
 These are generated voices, which are easier than real ones. Cantonese hasn't
 been tried.
 
+### A real person
+
+The only real speech tried is 18 seconds of one person reading, from
+[LibriSpeech](https://www.openslr.org/12) (CC BY 4.0). Its 51 words were all
+written down right, and all 12 lines in Spanish, French, German and Japanese
+were heard back as clear. Two were too long for their place. No video of people
+talking has been tried.
+
 ## Limits
 
 - Lips are not matched to the dub.
@@ -184,8 +243,10 @@ hand-written Spanish translation with chrF:
 
 Hy-MT3 writes Spanish for Spain (*ordenador*, not *computadora*) even when
 asked for Latin American Spanish. Giving it the whole script as background
-turned commands into infinitives, and asking for a shorter version made it
-invent text, so Mirli sends one line at a time and leaves shortening to you.
+turned commands into infinitives, and made it translate the background too, so
+the neighboring lines go in as part of the text and only the wanted ones are
+kept. Asking for a shorter version made it invent text, so shortening is left to
+you.
 
 **No ffmpeg.** Mirli doesn't ship ffmpeg. The page reads and writes the video
 itself with [Mediabunny](https://mediabunny.dev/), and the server only handles
@@ -197,7 +258,7 @@ for each language that has one. Speaking rates for the length estimate come from
 [Coupé and others, 2019](https://pmc.ncbi.nlm.nih.gov/articles/PMC6984970/);
 languages they didn't measure get no estimate.
 
-**Invented limits.** The 2 minute limit, the 8 speakers, the 1.2 times speed-up
+**Invented limits.** The 30 minute limit, the 2 minute sections, the 8 speakers, the 1.2 times speed-up
 and the three reads are our choices, not taken from a source.
 
 To dub from a script, see [Dubbing endpoints](./API-DUBBING.md).

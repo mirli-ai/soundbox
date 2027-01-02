@@ -3,25 +3,30 @@
  *
  * Mirli doesn't ship ffmpeg, so the page does both ends with Mediabunny: it
  * pulls the sound out of the dropped file, and at the end copies the picture
- * across untouched beside the new sound. Import this lazily; the AAC encoder
+ * across untouched beside the new sound. A video can be half an hour and
+ * 2 GB, so neither end ever holds all of it. Import this lazily; the AAC encoder
  * alone is over a megabyte.
  */
 
 import {
   ALL_FORMATS,
-  AudioBufferSink,
-  AudioBufferSource,
+  AudioSampleSink,
+  AudioSampleSource,
   BlobSource,
   BufferTarget,
   Conversion,
   Input,
   Mp4OutputFormat,
   Output,
+  StreamTarget,
   UrlSource,
+  type AudioSample,
+  type StreamTargetChunk,
 } from "mediabunny";
 import { registerAacEncoder } from "@mediabunny/aac-encoder";
 
-import { encodeWav } from "@/lib/audio-file";
+import { createWavWriter, type WavWriter } from "@/lib/audio-file";
+import type { SubtitleCue, SubtitleStyle } from "@/lib/dub-api";
 
 const open = (source: BlobSource | UrlSource) => new Input({ source, formats: ALL_FORMATS });
 
@@ -57,39 +62,47 @@ export function toStereo(channels: Float32Array[]): Float32Array[] {
   });
 }
 
-/** The sound of a file as one buffer, in step with the picture from 0:00. */
-async function decodeAudio(input: Input, durationS: number): Promise<AudioBuffer> {
+export interface Watch {
+  /** From 0 to 1. */
+  onProgress?: (fraction: number) => void;
+  signal?: AbortSignal;
+}
+
+function channelsOf(sample: AudioSample): Float32Array[] {
+  return Array.from({ length: sample.numberOfChannels }, (_, planeIndex) => {
+    const channel = new Float32Array(sample.numberOfFrames);
+    sample.copyTo(channel, { planeIndex, format: "f32-planar" });
+    return channel;
+  });
+}
+
+/** The sound of a file as a WAV, in step with the picture from 0:00. */
+async function soundOf(input: Input, durationS: number, { onProgress, signal }: Watch): Promise<Blob> {
   const track = await input.getPrimaryAudioTrack();
   if (!track) throw new Error("This video has no sound.");
   if (!(await track.canDecode())) throw new Error("This video's sound can't be read here.");
-  let out: AudioBuffer | null = null;
-  let peak = 0;
-  for await (const { buffer, timestamp } of new AudioBufferSink(track).buffers()) {
-    out ??= new AudioBuffer({
-      length: Math.ceil(durationS * buffer.sampleRate),
-      numberOfChannels: Math.min(2, buffer.numberOfChannels),
-      sampleRate: buffer.sampleRate,
-    });
-    // A track may start before or after the picture does.
-    const at = Math.round(timestamp * out.sampleRate);
-    const channels = toStereo(Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c)));
-    if (buffer.numberOfChannels > 2) for (const ch of channels) for (const x of ch) peak = Math.max(peak, Math.abs(x));
-    for (let c = 0; c < out.numberOfChannels; c++) {
-      const whole = channels[Math.min(c, channels.length - 1)]!;
-      const part = at < 0 ? whole.subarray(-at) : whole;
-      const from = Math.max(0, at);
-      if (from < out.length) out.getChannelData(c).set(part.subarray(0, out.length - from), from);
+  let wav: WavWriter | null = null;
+  let rate = 0;
+  for await (const sample of new AudioSampleSink(track).samples()) {
+    try {
+      signal?.throwIfAborted();
+      rate ||= sample.sampleRate;
+      wav ??= createWavWriter({
+        channels: Math.min(2, sample.numberOfChannels),
+        sampleRate: rate,
+        frames: Math.ceil(durationS * rate),
+        // Channels added together can go over full scale.
+        turnDown: sample.numberOfChannels > 2,
+      });
+      // A track may start before or after the picture does.
+      wav.write(Math.round(sample.timestamp * rate), toStereo(channelsOf(sample)));
+      onProgress?.(Math.min(1, Math.max(0, sample.timestamp / durationS)));
+    } finally {
+      sample.close();
     }
   }
-  if (!out) throw new Error("This video has no sound.");
-  // Channels added together can go over full scale: turn it down, don't clip it.
-  if (peak > 1) {
-    for (let c = 0; c < out.numberOfChannels; c++) {
-      const ch = out.getChannelData(c);
-      for (let i = 0; i < ch.length; i++) ch[i]! /= peak;
-    }
-  }
-  return out;
+  if (!wav) throw new Error("This video has no sound.");
+  return await wav.finish();
 }
 
 export interface VideoSound {
@@ -98,7 +111,7 @@ export interface VideoSound {
 }
 
 /** Check a dropped video and take its sound out as a WAV. */
-export async function readVideo(file: File, maxS: number): Promise<VideoSound> {
+export async function readVideo(file: File, maxS: number, watch: Watch = {}): Promise<VideoSound> {
   const input = open(new BlobSource(file));
   try {
     if (!(await input.canRead())) throw new Error("Use an MP4 or MOV video.");
@@ -106,19 +119,10 @@ export async function readVideo(file: File, maxS: number): Promise<VideoSound> {
     if (!video) throw new Error("This file has no picture.");
     const duration_s = await video.computeDuration();
     if (duration_s > maxS) throw new Error(`Videos can be up to ${Math.round(maxS / 60)} minutes long.`);
-    return { wav: encodeWav(await decodeAudio(input, duration_s)), duration_s };
+    return { wav: await soundOf(input, duration_s, watch), duration_s };
   } finally {
     input.dispose();
   }
-}
-
-async function wavBuffer(url: string): Promise<AudioBuffer> {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error("The dubbed sound could not be read.");
-  const bytes = await res.arrayBuffer();
-  // The rate in the file's header, so decoding doesn't resample it.
-  const rate = new DataView(bytes).getUint32(24, true);
-  return await new OfflineAudioContext(1, 1, rate).decodeAudioData(bytes);
 }
 
 /**
@@ -153,32 +157,153 @@ export interface TrackLanguage {
   name: string;
 }
 
+/** Most an MP4 made in memory may come to, in bytes. It is there three times over at the end. Our choice. */
+const MOST_IN_MEMORY = 1e9;
+/** How much is written of one track before the others catch up. What is ahead waits in memory. */
+const STEP_S = 1;
+/** How far the sound may run ahead of a picture being drawn. */
+const AHEAD_S = 2;
+
+/** Encodes one sound into the file, up to the time asked for. */
+function feed(input: Input, track: AudioSampleSource, signal: AbortSignal) {
+  let samples: AsyncGenerator<AudioSample, void, unknown> | null = null;
+  let next: AudioSample | null = null;
+  let done = false;
+  const read = async () => {
+    next = (await samples!.next()).value ?? null;
+  };
+  return {
+    async until(time: number) {
+      if (done) return;
+      if (!samples) {
+        const sound = await input.getPrimaryAudioTrack().catch(() => null);
+        if (!sound) throw new Error("The dubbed sound could not be read.");
+        samples = new AudioSampleSink(sound).samples();
+        await read();
+      }
+      while (next && next.timestamp < time) {
+        signal.throwIfAborted();
+        await track.add(next);
+        next.close();
+        await read();
+      }
+      if (next) return;
+      done = true;
+      track.close();
+    },
+    async stop() {
+      next?.close();
+      await samples?.return();
+    },
+  };
+}
+
 /**
- * The finished MP4: the original picture copied as it is, the dub as the
- * first sound track and the original sound as the second. `original` is null
- * when nobody knows what is spoken.
+ * The finished MP4: the original picture, the dub as the first sound track and
+ * the original sound as the second. `original` is null when nobody knows what
+ * is spoken. The picture is copied as it is, or drawn again when there are
+ * subtitles to burn in.
+ *
+ * Written to `to` as it is made, which is left open. Without it the file is
+ * made in memory and returned.
  */
 export async function exportDub(
   urls: { video: string; dub: string; original: string },
   languages: { dub: TrackLanguage; original: TrackLanguage | null },
-): Promise<Blob> {
+  {
+    to = null,
+    burn,
+    onProgress,
+    signal,
+  }: Watch & {
+    to?: WritableStream<StreamTargetChunk> | null;
+    burn?: { cues: SubtitleCue[]; style: SubtitleStyle; language: { code: string; rtl?: true } };
+  } = {},
+): Promise<Blob | null> {
   // Always this encoder: the Windows one stops at 192 kbps.
   registerAacEncoder();
-  const input = open(new UrlSource(urls.video));
+  const failed = new AbortController();
+  const stop = signal ? AbortSignal.any([signal, failed.signal]) : failed.signal;
+  const inputs = [urls.video, urls.dub, urls.original].map((url) => open(new UrlSource(url)));
+  const [input, ...sounds] = inputs as [Input, ...Input[]];
+  const memory = to ? null : new BufferTarget();
+  // Mediabunny closes its stream when it is cancelled too, and closing the
+  // file itself would save half a video.
+  const writer = to?.getWriter();
+  const target =
+    memory ?? new StreamTarget(new WritableStream({ write: (chunk) => writer!.write(chunk) }), { chunked: true });
+  const output = new Output({ format: new Mp4OutputFormat({ fastStart: memory ? "in-memory" : false }), target });
+  let feeds: ReturnType<typeof feed>[] = [];
   try {
-    const sounds = await Promise.all([wavBuffer(urls.dub), wavBuffer(urls.original)]);
-    const output = new Output({ format: new Mp4OutputFormat({ fastStart: "in-memory" }), target: new BufferTarget() });
-    const copy = await copyPicture(input, output);
-    const tracks = [languages.dub, languages.original ?? { iso: "und", name: "Original" }].map(({ iso, name }, i) => {
-      const source = new AudioBufferSource({ codec: "aac", bitrate: AAC_BITRATE });
+    if (memory && ((await input.source.getSizeOrNull()) ?? 0) > MOST_IN_MEMORY) {
+      throw new Error("This video is too big to export here. Open Mirli in Chrome or Edge.");
+    }
+    const video = await input.getPrimaryVideoTrack();
+    if (!video) throw new Error("This video has no picture.");
+    const durationS = await video.computeDuration();
+    stop.throwIfAborted();
+
+    let copy: Conversion | null = null;
+    let drawing: { execute(): Promise<void> } | null = null;
+    /** How far the drawn picture has got, and what waits for it. */
+    let drawn = 0;
+    let wake = () => {};
+    if (burn) {
+      const { burnPicture } = await import("@/lib/subtitle-burn");
+      drawing = await burnPicture(input, output, {
+        ...burn,
+        signal: stop,
+        onProgress: (fraction) => {
+          drawn = fraction * durationS;
+          onProgress?.(fraction);
+          wake();
+        },
+      });
+    } else copy = await copyPicture(input, output);
+
+    feeds = [languages.dub, languages.original ?? { iso: "und", name: "Original" }].map(({ iso, name }, i) => {
+      const source = new AudioSampleSource({ codec: "aac", bitrate: AAC_BITRATE });
       output.addAudioTrack(source, { languageCode: iso, name, disposition: { default: i === 0, original: i === 1 } });
-      return source;
+      return feed(sounds[i]!, source, stop);
     });
     await output.start();
-    await Promise.all([copy.execute(), ...tracks.map((track, i) => track.add(sounds[i]!).then(() => track.close()))]);
+
+    // Side by side: packets of a track that is ahead are kept in memory until
+    // the others reach the same time.
+    const sound = async (ready: (time: number) => Promise<unknown>) => {
+      for (let time = STEP_S; time < durationS; time += STEP_S) {
+        stop.throwIfAborted();
+        await ready(time);
+        for (const f of feeds) await f.until(time);
+      }
+    };
+    if (copy) {
+      await sound(async (time) => {
+        onProgress?.(time / durationS);
+        await copy.execute({ until: time });
+      });
+      await copy.execute();
+    } else {
+      const picture = drawing!.execute().finally(() => {
+        drawn = Infinity;
+        wake();
+      });
+      const beside = sound(async (time) => {
+        while (time > drawn + AHEAD_S) await new Promise<void>((done) => (wake = done));
+      });
+      await Promise.all([picture, beside]);
+    }
+    for (const f of feeds) await f.until(Infinity);
+    stop.throwIfAborted();
     await output.finalize();
-    return new Blob([output.target.buffer!], { type: "video/mp4" });
+    return memory && new Blob([memory.buffer!], { type: "video/mp4" });
+  } catch (error) {
+    failed.abort();
+    await output.cancel().catch(() => {});
+    throw signal?.aborted ? signal.reason : error;
   } finally {
-    input.dispose();
+    writer?.releaseLock();
+    for (const f of feeds) await f.stop().catch(() => {});
+    for (const i of inputs) i.dispose();
   }
 }

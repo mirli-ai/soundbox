@@ -1,6 +1,7 @@
 /** Who speaks in the video, and the voice each is dubbed in. */
 
 import { useMemo } from "react";
+import { Link } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
 import { InlineEdit } from "@/components/ui/inline-edit";
@@ -33,17 +34,23 @@ export function Speakers({
   onConsent,
 }: {
   dub: Dub;
-  voices: Voice[];
+  /** Undefined until they have loaded. */
+  voices: Voice[] | undefined;
   max: number;
   locked: boolean;
   onChange: ChangeSpeakers;
   onRemove: (speaker: DubSpeaker) => void;
   onConsent: (consent: boolean) => void;
 }) {
-  const cloned = useMemo(() => voices.filter((v) => v.kind === "clone" && v.reference_file), [voices]);
+  const cloned = useMemo(() => (voices ?? []).filter((v) => v.kind === "clone" && v.reference_file), [voices]);
+  /** Without a video there is nobody to copy. */
+  const copies = dub.video !== null;
   const options = useMemo(
-    () => [{ value: OWN, label: "Speaker's own voice" }, ...cloned.map((v) => ({ value: v.id, label: v.name }))],
-    [cloned],
+    () => [
+      ...(copies ? [{ value: OWN, label: "Speaker's own voice" }] : []),
+      ...cloned.map((v) => ({ value: v.id, label: v.name })),
+    ],
+    [cloned, copies],
   );
   const several = dub.speakers.length > 1;
   const own = dub.speakers.filter((s) => s.voice_id === null).length;
@@ -83,7 +90,8 @@ export function Speakers({
                 aria-label={several ? `Voice of ${s.name}` : "Voice"}
                 className="min-w-0 flex-1 pointer-coarse:h-11"
                 voices={cloned}
-                value={s.voice_id ?? OWN}
+                value={s.voice_id ?? (copies ? OWN : null)}
+                placeholder="Choose a voice"
                 disabled={locked}
                 options={options}
                 onChange={(v) => void edit(s.id, { voice_id: v === OWN ? null : v })}
@@ -103,8 +111,13 @@ export function Speakers({
             </li>
           ))}
         </ul>
+        {!copies && voices && cloned.length === 0 && (
+          <Link to="/voice/new/clone" className="text-sm underline underline-offset-4">
+            Clone a voice
+          </Link>
+        )}
       </div>
-      {own > 0 && (
+      {copies && own > 0 && (
         <div className="flex items-center justify-between gap-4">
           <Label htmlFor="dub-consent" className="leading-snug">
             {own > 1 ? "I have permission to use these voices" : "I have permission to use this voice"}

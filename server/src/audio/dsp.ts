@@ -422,6 +422,11 @@ export function trimRange(
  * which the caller treats as "not finite" and falls back to peak normalising.
  */
 export function integratedLoudness(audio: Audio, sampleRate: number): number {
+  return gatedLoudness(loudnessBlocks(audio, sampleRate));
+}
+
+/** The weighted power of each 0.4 s block. A long sound can be read in parts and their blocks joined. */
+export function loudnessBlocks(audio: Audio, sampleRate: number): Float64Array {
   const numChannels = audio.length;
   const numSamples = frameCount(audio);
   const T_g = 0.4; // block size, seconds
@@ -440,44 +445,34 @@ export function integratedLoudness(audio: Audio, sampleRate: number): number {
   const T = numSamples / sampleRate;
   const numBlocks = Math.round((T - T_g) / (T_g * step)) + 1;
 
-  // z[i][j]: mean square of channel i over block j.
-  const z: Float64Array[] = [];
+  const power = new Float64Array(numBlocks);
   for (let i = 0; i < numChannels; i++) {
-    const zi = new Float64Array(numBlocks);
     const ch = filtered[i];
     for (let j = 0; j < numBlocks; j++) {
       const l = Math.trunc(T_g * (j * step) * sampleRate);
       const u = Math.trunc(T_g * (j * step + 1) * sampleRate);
       let acc = 0;
       for (let k = l; k < u && k < numSamples; k++) acc += ch[k] * ch[k];
-      zi[j] = acc / (T_g * sampleRate);
+      power[j] += G(i) * (acc / (T_g * sampleRate));
     }
-    z.push(zi);
   }
+  return power;
+}
 
+/** The loudness of a sound, from its blocks. */
+export function gatedLoudness(power: ArrayLike<number>): number {
+  const numBlocks = power.length;
   // Block loudness, then the two-stage gate: an absolute -70 LUFS floor, then a
   // relative gate 10 LU below the mean of the blocks that survived the first.
   const blockLoudness = new Float64Array(numBlocks);
-  for (let j = 0; j < numBlocks; j++) {
-    let sum = 0;
-    for (let i = 0; i < numChannels; i++) sum += G(i) * z[i][j];
-    blockLoudness[j] = -0.691 + 10.0 * Math.log10(sum);
-  }
+  for (let j = 0; j < numBlocks; j++) blockLoudness[j] = -0.691 + 10.0 * Math.log10(power[j]!);
 
   const Gamma_a = -70.0;
   let kept: number[] = [];
   for (let j = 0; j < numBlocks; j++) if (blockLoudness[j] > Gamma_a) kept.push(j);
   if (kept.length === 0) return -Infinity;
 
-  const gatedMean = (blocks: number[]): number => {
-    let sum = 0;
-    for (let i = 0; i < numChannels; i++) {
-      let acc = 0;
-      for (const j of blocks) acc += z[i][j];
-      sum += G(i) * (acc / blocks.length);
-    }
-    return sum;
-  };
+  const gatedMean = (blocks: number[]): number => blocks.reduce((sum, j) => sum + power[j]!, 0) / blocks.length;
 
   const Gamma_r = -0.691 + 10.0 * Math.log10(gatedMean(kept)) - 10.0;
   kept = [];

@@ -60,21 +60,13 @@ export async function toWav(blob: Blob, filename?: string): Promise<Blob> {
   return encodeWav(decoded);
 }
 
-/**
- * Interleave an AudioBuffer into a 16-bit PCM WAV.
- *
- * 16-bit is what the reference clip is used for — a few seconds of speech fed
- * to a cloning model — so the extra depth of float32 buys nothing and doubles
- * the upload against the server's 64 MB cap.
- */
-export function encodeWav(buffer: AudioBuffer): Blob {
-  const channels = buffer.numberOfChannels;
-  const frames = buffer.length;
+/** What comes before the samples of a 16-bit PCM WAV. */
+function wavHeader(channels: number, sampleRate: number, frames: number): ArrayBuffer {
   const bytesPerSample = 2;
   const blockAlign = channels * bytesPerSample;
   const dataBytes = frames * blockAlign;
 
-  const out = new ArrayBuffer(44 + dataBytes);
+  const out = new ArrayBuffer(44);
   const view = new DataView(out);
   const ascii = (offset: number, text: string) => {
     for (let i = 0; i < text.length; i++) view.setUint8(offset + i, text.charCodeAt(i));
@@ -87,28 +79,102 @@ export function encodeWav(buffer: AudioBuffer): Blob {
   view.setUint32(16, 16, true); // PCM header length
   view.setUint16(20, 1, true); // format: uncompressed PCM
   view.setUint16(22, channels, true);
-  view.setUint32(24, buffer.sampleRate, true);
-  view.setUint32(28, buffer.sampleRate * blockAlign, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * blockAlign, true);
   view.setUint16(32, blockAlign, true);
   view.setUint16(34, 8 * bytesPerSample, true);
   ascii(36, "data");
   view.setUint32(40, dataBytes, true);
+  return out;
+}
 
-  // Read each channel once rather than per frame: getChannelData copies on
-  // some engines, and doing that inside the sample loop is the difference
-  // between instant and visibly slow on a long clip.
-  const source: Float32Array[] = [];
-  for (let c = 0; c < channels; c++) source.push(buffer.getChannelData(c));
+// Clamped before scaling: decoded audio can exceed ±1, and letting it wrap
+// turns a hot clip into a burst of noise instead of clipping.
+const to16 = (sample: number) => Math.round(Math.max(-1, Math.min(1, sample)) * 0x7fff);
 
-  let offset = 44;
-  for (let i = 0; i < frames; i++) {
-    for (let c = 0; c < channels; c++) {
-      // Clamped before scaling: decoded audio can exceed ±1, and letting it
-      // wrap turns a hot clip into a burst of noise instead of clipping.
-      const sample = Math.max(-1, Math.min(1, source[c]![i]!));
-      view.setInt16(offset, Math.round(sample * 0x7fff), true);
-      offset += bytesPerSample;
-    }
+/**
+ * Interleave an AudioBuffer into a 16-bit PCM WAV.
+ *
+ * 16-bit is what the reference clip is used for — a few seconds of speech fed
+ * to a cloning model — so the extra depth of float32 buys nothing and doubles
+ * the upload against the server's 64 MB cap.
+ */
+export function encodeWav(buffer: AudioBuffer): Blob {
+  const channels = buffer.numberOfChannels;
+  const samples = new Int16Array(buffer.length * channels);
+  for (let c = 0; c < channels; c++) {
+    // Read once rather than per frame: getChannelData copies on some engines.
+    const source = buffer.getChannelData(c);
+    for (let i = 0; i < source.length; i++) samples[i * channels + c] = to16(source[i]!);
   }
-  return new Blob([out], { type: "audio/wav" });
+  return new Blob([wavHeader(channels, buffer.sampleRate, buffer.length), samples], { type: "audio/wav" });
+}
+
+export interface WavWriter {
+  /** Put `sound` at a frame. Whatever is never written is silence. */
+  write(at: number, sound: Float32Array[]): void;
+  finish(): Promise<Blob>;
+}
+
+/**
+ * A 16-bit WAV of a known length, made a part at a time, so a long one is
+ * never in memory as a whole: finished parts are Blobs, which the browser may
+ * keep on disk. Sound has to come roughly in order; what is written behind
+ * the part being filled is dropped.
+ */
+export function createWavWriter({
+  channels,
+  sampleRate,
+  frames,
+  turnDown = false,
+  partFrames = 1 << 20,
+}: {
+  channels: number;
+  sampleRate: number;
+  frames: number;
+  /** Lower the whole file when it goes over full scale, instead of clipping. */
+  turnDown?: boolean;
+  partFrames?: number;
+}): WavWriter {
+  const parts: { blob: Blob; peak: number }[] = [];
+  const open = new Float32Array(partFrames * channels);
+  /** Frame the open part starts at. */
+  let start = 0;
+
+  const close = () => {
+    const filled = open.subarray(0, Math.min(partFrames, frames - start) * channels);
+    // The file's peak isn't known yet, so a loud part is stored by its own.
+    let peak = 1;
+    if (turnDown) for (const x of filled) peak = Math.max(peak, Math.abs(x));
+    const samples = new Int16Array(filled.length);
+    for (let i = 0; i < samples.length; i++) samples[i] = to16(filled[i]! / peak);
+    parts.push({ blob: new Blob([samples]), peak });
+    open.fill(0);
+    start += partFrames;
+  };
+
+  return {
+    write(at, sound) {
+      const end = Math.min(at + sound[0]!.length, frames);
+      for (let from = Math.max(at, start); from < end; ) {
+        while (from >= start + partFrames) close();
+        const to = Math.min(end, start + partFrames);
+        for (let c = 0; c < channels; c++) {
+          const source = sound[Math.min(c, sound.length - 1)]!;
+          for (let i = from; i < to; i++) open[(i - start) * channels + c] = source[i - at]!;
+        }
+        from = to;
+      }
+    },
+    async finish() {
+      while (start < frames) close();
+      const loudest = parts.reduce((most, { peak }) => Math.max(most, peak), 1);
+      for (const part of parts) {
+        if (part.peak === loudest) continue;
+        const samples = new Int16Array(await part.blob.arrayBuffer());
+        part.blob = new Blob([samples.map((x) => Math.round((x * part.peak) / loudest))]);
+      }
+      return new Blob([wavHeader(channels, sampleRate, frames), ...parts.map((p) => p.blob)], { type: "audio/wav" });
+    },
+  };
 }

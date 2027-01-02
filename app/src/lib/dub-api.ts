@@ -36,6 +36,25 @@ export interface DubSetup {
   inputs: DubLanguageInfo[];
   /** Languages it can be dubbed into. */
   outputs: DubOutputLanguage[];
+  /** Languages a subtitle file can be in. */
+  text_languages: DubLanguageInfo[];
+}
+
+/** How subtitles look, in the player and burned into a video. */
+export interface SubtitleStyle {
+  size: "small" | "medium" | "large";
+  position: "bottom" | "top";
+  /** #rrggbb */
+  color: string;
+  background: "outline" | "box" | "none";
+  font: "sans" | "serif" | "mono";
+}
+
+/** One subtitle. `text` has a line break between its rows. */
+export interface SubtitleCue {
+  start_s: number;
+  end_s: number;
+  text: string;
 }
 
 export interface DubSummary {
@@ -45,6 +64,8 @@ export interface DubSummary {
   duration_s: number;
   /** 0 until it has been transcribed. */
   lines: number;
+  /** False for a dub made from a subtitle file alone. */
+  has_video: boolean;
   video_ready: boolean;
   languages: { code: string; spoken: number }[];
 }
@@ -90,7 +111,13 @@ export interface Dub {
   name: string;
   duration_s: number;
   audio_ready: boolean;
-  video: { original_name: string; mime: string; ready: boolean };
+  /** Null for a dub made from a subtitle file alone: no picture, and no sound of its own. */
+  video: { original_name: string; mime: string; ready: boolean } | null;
+  /** Where the lines came from. */
+  origin: "speech" | "subtitles";
+  /** How far writing down the words has got; null before it starts and once it is complete. */
+  unfinished: { done: number; total: number } | null;
+  subtitle_style: SubtitleStyle;
   /** What the user said is spoken; null to detect it. */
   source_choice: string | null;
   /** What is spoken; null until it is known. */
@@ -117,6 +144,7 @@ export interface DubPatch {
   languages?: string[];
   /** All of them. A new one has no id. The lines of one left out go to the first. */
   speakers?: { id?: string; name: string; voice_id: string | null }[];
+  subtitle_style?: SubtitleStyle;
 }
 
 export interface DubApi {
@@ -128,15 +156,29 @@ export interface DubApi {
     file: File,
     sound: { wav: Blob; duration_s: number },
     into: { languages: string[]; source_language: string | null },
+    signal?: AbortSignal,
   ): Promise<Dub>;
   update(id: string, patch: DubPatch): Promise<Dub>;
   remove(id: string): Promise<void>;
   updateLine(id: string, lineId: string, patch: { source?: string; speaker?: string }): Promise<Dub>;
   updateText(id: string, code: string, lineId: string, text: string): Promise<Dub>;
-  prepare(id: string): Promise<JobRef>;
+  /** Carries on where it stopped. With `restart`, writes down the words again. */
+  prepare(id: string, options?: { restart?: boolean }): Promise<JobRef>;
+  /** Make the lines those of an SRT or VTT file, at its times. Replaces every line. */
+  addSubtitles(id: string, file: { text: string; language: string }): Promise<Dub>;
+  /** A dub with no video, from an SRT or VTT file. */
+  createFromSubtitles(file: {
+    name: string;
+    file_name: string;
+    text: string;
+    language: string;
+    languages: string[];
+  }): Promise<Dub>;
   translate(id: string, which?: Which): Promise<JobRef>;
   speak(id: string, which?: Which): Promise<JobRef>;
   subtitles(id: string, code: string): Promise<string>;
+  /** The same subtitles, to draw. */
+  cues(id: string, code: string): Promise<SubtitleCue[]>;
 }
 
 const at = (id: string) => `/api/dubs/${encodeURIComponent(id)}`;
@@ -163,7 +205,7 @@ const http: DubApi = {
   setup: () => request("/api/dubs/setup"),
   list: () => request("/api/dubs"),
   get: (id) => request(at(id)),
-  create: async (file, sound, into) => {
+  create: async (file, sound, into, signal) => {
     const mime = videoType(file);
     if (!mime) throw new Error("Use an MP4 or MOV video.");
     const dub = await request<Dub>("/api/dubs", {
@@ -177,11 +219,12 @@ const http: DubApi = {
       }),
     });
     try {
-      await request(`${at(dub.id)}/video`, { method: "PUT", body: file, headers: { "Content-Type": mime } });
+      await request(`${at(dub.id)}/video`, { method: "PUT", body: file, headers: { "Content-Type": mime }, signal });
       return await request<Dub>(`${at(dub.id)}/audio`, {
         method: "PUT",
         body: sound.wav,
         headers: { "Content-Type": "audio/wav" },
+        signal,
       });
     } catch (error) {
       // Half a dub is no use: take it away again, and report the first error.
@@ -195,7 +238,9 @@ const http: DubApi = {
     request(`${at(id)}/lines/${encodeURIComponent(lineId)}`, { method: "PATCH", body: JSON.stringify(patch) }),
   updateText: (id, code, lineId, text) =>
     request(`${at(id)}/languages/${code}/lines/${encodeURIComponent(lineId)}`, { method: "PATCH", body: JSON.stringify({ text }) }),
-  prepare: (id) => post(`${at(id)}/prepare`),
+  prepare: (id, options = {}) => post(`${at(id)}/prepare`, options),
+  addSubtitles: (id, file) => request(`${at(id)}/subtitles`, { method: "PUT", body: JSON.stringify(file) }),
+  createFromSubtitles: (file) => request("/api/dubs/from-subtitles", { method: "POST", body: JSON.stringify(file) }),
   translate: (id, which = {}) => post(`${at(id)}/translate`, which),
   speak: (id, which = {}) => post(`${at(id)}/speak`, which),
   subtitles: async (id, code) => {
@@ -203,6 +248,7 @@ const http: DubApi = {
     if (!res.ok) throw new Error("The subtitles could not be read.");
     return await res.text();
   },
+  cues: async (id, code) => (await request<{ cues: SubtitleCue[] }>(`${at(id)}/languages/${code}/cues`)).cues,
 };
 
 /** Start whatever installs one missing piece. */
@@ -293,6 +339,8 @@ const MOCK_LANGUAGES: DubOutputLanguage[] = [
   mockInfo("es", "Spanish", "Español", "spa"),
 ];
 
+const MOCK_STYLE: SubtitleStyle = { size: "medium", position: "bottom", color: "#ffffff", background: "outline", font: "sans" };
+
 function createMock(): DubApi {
   let lastSpeaker = 2;
   let dubs: Dub[] = [
@@ -302,6 +350,9 @@ function createMock(): DubApi {
       duration_s: 40.7,
       audio_ready: true,
       video: { original_name: "tour.mp4", mime: "video/mp4", ready: false },
+      origin: "speech",
+      unfinished: null,
+      subtitle_style: MOCK_STYLE,
       source_choice: null,
       source_language: "en",
       speakers: [
@@ -344,6 +395,9 @@ function createMock(): DubApi {
       duration_s: 61,
       audio_ready: true,
       video: { original_name: "interview.mp4", mime: "video/mp4", ready: false },
+      origin: "speech",
+      unfinished: null,
+      subtitle_style: MOCK_STYLE,
       source_choice: null,
       source_language: null,
       speakers: [{ id: "s1", name: "Speaker 1", voice_id: null }],
@@ -351,6 +405,46 @@ function createMock(): DubApi {
       job_id: null,
       lines: [],
       languages: [{ code: "fr", mix_version: null, lines: [] }],
+    },
+    {
+      id: "mock-long",
+      name: "Lecture",
+      duration_s: 1710,
+      audio_ready: true,
+      video: { original_name: "lecture.mp4", mime: "video/mp4", ready: false },
+      origin: "speech",
+      unfinished: { done: 17, total: 45 },
+      subtitle_style: MOCK_STYLE,
+      source_choice: null,
+      source_language: null,
+      speakers: [{ id: "s1", name: "Speaker 1", voice_id: null }],
+      consent_at: null,
+      job_id: null,
+      lines: [],
+      languages: [{ code: "de", mix_version: null, lines: [] }],
+    },
+    {
+      id: "mock-subtitles",
+      name: "Trailer",
+      duration_s: 20,
+      audio_ready: false,
+      video: null,
+      origin: "subtitles",
+      unfinished: null,
+      subtitle_style: MOCK_STYLE,
+      source_choice: null,
+      source_language: "en",
+      speakers: [{ id: "s1", name: "Speaker 1", voice_id: null }],
+      consent_at: null,
+      job_id: null,
+      lines: MOCK_LINES.map(({ source }, n) => ({
+        id: `line-${n}`,
+        start_s: mockStart(n),
+        end_s: mockStart(n) + 3.5,
+        source,
+        speaker: "s1",
+      })),
+      languages: [{ code: "es", mix_version: null, lines: MOCK_LINES.map(({ es }, n) => mockText(n, es, unspoken)) }],
     },
   ];
   const find = (id: string) => {
@@ -372,11 +466,12 @@ function createMock(): DubApi {
   });
   return {
     setup: async () => ({
-      max_duration_s: 120,
+      max_duration_s: 1800,
       max_speakers: 8,
       needs: [],
       inputs: MOCK_LANGUAGES.filter((l) => ["zh", "en", "fr", "de", "ja", "es"].includes(l.code)),
       outputs: MOCK_LANGUAGES,
+      text_languages: MOCK_LANGUAGES,
     }),
     list: async () =>
       dubs.map((d) => ({
@@ -385,16 +480,20 @@ function createMock(): DubApi {
         created_at: "2026-12-30T10:00:00.000Z",
         duration_s: d.duration_s,
         lines: d.lines.length,
-        video_ready: d.video.ready,
+        has_video: d.video !== null,
+        video_ready: d.video?.ready ?? false,
         languages: d.languages.map((l) => ({ code: l.code, spoken: l.lines.filter((t) => t.take).length })),
       })),
     get: async (id) => find(id),
     create: noModels,
-    update: async (id, { consent, source_language, languages, speakers, name }) => {
+    createFromSubtitles: noModels,
+    addSubtitles: noModels,
+    update: async (id, { consent, source_language, languages, speakers, name, subtitle_style }) => {
       const dub = find(id);
       const next: Dub = {
         ...dub,
         ...(name === undefined ? {} : { name }),
+        ...(subtitle_style === undefined ? {} : { subtitle_style }),
         ...(source_language === undefined ? {} : { source_choice: source_language }),
         ...(consent === undefined ? {} : { consent_at: consent ? new Date().toISOString() : null }),
       };
@@ -444,6 +543,14 @@ function createMock(): DubApi {
     translate: noModels,
     speak: noModels,
     subtitles: async () => "",
+    cues: async (id, code) => {
+      const dub = find(id);
+      const language = dub.languages.find((l) => l.code === code);
+      return dub.lines.flatMap((l, n) => {
+        const t = language?.lines[n];
+        return t?.text ? [{ start_s: t.place?.start_s ?? l.start_s, end_s: t.place?.end_s ?? l.end_s, text: t.text }] : [];
+      });
+    },
   };
 }
 

@@ -454,7 +454,7 @@ async function openDub(server: Server, options: Options, codes: string[], save: 
   save({ dub_id: dub.id });
   console.log(`Dub ${dub.id}`);
 
-  if (!dub.video.ready && video) {
+  if (dub.video && !dub.video.ready && video) {
     await server.send("PUT", `/api/dubs/${dub.id}/video`, await openAsBlob(video), dub.video.mime);
   }
   if (!dub.audio_ready) {
@@ -463,8 +463,8 @@ async function openDub(server: Server, options: Options, codes: string[], save: 
   }
   if (options.consent) await server.json("PATCH", `/api/dubs/${dub.id}`, { consent: true });
 
-  // Preparing again would replace every line and drop every take.
-  if (!dub.lines.length) {
+  // Carries on where a stopped one got to.
+  if (!dub.lines.length || dub.unfinished) {
     const start = Date.now();
     const failure = await server.run(`/api/dubs/${dub.id}/prepare`).then(() => null, failureOf);
     save({ prepare: { seconds: secondsSince(start), failure } });
