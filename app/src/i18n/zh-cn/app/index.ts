@@ -1,4 +1,6 @@
+import assistant from "./assistant";
 import cloudSignup from "./cloud-signup";
+import create from "./create";
 import exporting from "./export";
 import failure from "./failure";
 import library from "./library";
@@ -17,7 +19,9 @@ import tours from "./tours";
 
 /** By area name (`en/app/*.ts`). Loaded when the app's language is this one. */
 export const app = {
+  assistant,
   cloudSignup,
+  create,
   export: exporting,
   failure,
   library,

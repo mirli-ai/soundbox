@@ -79,6 +79,9 @@ import { canLoop } from "@/lib/loops";
 import { clampDuration, type ComposerSettings } from "@/lib/session-store";
 import { cn } from "@/lib/utils";
 import { NewProjectRow } from "@/components/new-project-row";
+import { useText } from "@/i18n/app";
+import { createText } from "@/i18n/en/app/create";
+import { fmt, rich } from "@/i18n/format";
 
 /* ------------------------------------------------------------------ pills */
 
@@ -108,6 +111,7 @@ function Pill({
   active?: boolean;
   ariaLabel: string;
 } & React.ComponentProps<"button">) {
+  const t = useText(createText).composer;
   return (
     <Button
       type="button"
@@ -122,7 +126,7 @@ function Pill({
       {...rest}
     >
       {leading ?? <Icon className="size-3.5 shrink-0" aria-hidden="true" />}
-      <span className="sr-only">{label}: </span>
+      <span className="sr-only">{fmt(t.pill, { label })} </span>
       <span className="tabular-nums">{value}</span>
     </Button>
   );
@@ -140,13 +144,6 @@ function PopHeading({ children }: { children: React.ReactNode }) {
  *  "Utility" (stem separation etc.) stays hidden unless the backend exposes
  *  one, same as any other category would if the catalog shrank to nothing. */
 const CATEGORY_ORDER: Model["category"][] = ["sfx", "music", "voice", "utility"];
-
-const CATEGORY_LABEL: Record<Model["category"], string> = {
-  sfx: "SFX",
-  music: "Music",
-  voice: "Voice",
-  utility: "Utility",
-};
 
 /* --------------------------------------------------------------- composer */
 
@@ -236,6 +233,7 @@ export function GenerateComposer({
   enhance,
   lyricsAssist,
 }: ComposerProps) {
+  const t = useText(createText).composer;
   const [modelsOpen, setModelsOpen] = useState(false);
   const [projectsOpen, setProjectsOpen] = useState(false);
   const [voicesOpen, setVoicesOpen] = useState(false);
@@ -279,12 +277,12 @@ export function GenerateComposer({
     [models, effectiveCategory],
   );
 
-  const tagLabel = settings.tags.length ? `${settings.tags.length}` : "None";
+  const tagLabel = settings.tags.length ? `${settings.tags.length}` : t.none;
 
   const commitTags = (raw: string) =>
     onChange({
       tags: raw
-        .split(",")
+        .split(/[,，]/)
         .map((t) => t.trim())
         .filter(Boolean),
     });
@@ -299,9 +297,9 @@ export function GenerateComposer({
 
   const modelLabel = useMemo(() => {
     if (model) return model.name;
-    if (modelsLoading) return "Loading…";
-    return "No model";
-  }, [model, modelsLoading]);
+    if (modelsLoading) return t.loading;
+    return t.noModel;
+  }, [model, modelsLoading, t]);
 
   /* --------------------------------------------------------- button */
 
@@ -311,10 +309,10 @@ export function GenerateComposer({
    *  the button and the row above it never disagree about what is going on.
    *  The button keeps a fixed width so none of these changes shifts the
    *  pills beside it. */
-  const verb = isTts ? "Speak" : "Generate";
+  const verb = isTts ? t.speak : t.generate;
   const stageLabel = (() => {
     if (!running) return verb;
-    if (!job) return "Queued";
+    if (!job) return t.queued;
     const base = PHASE_LABEL[job.phase] ?? job.phase;
     if (job.phase === "generating" && job.progress > 0) {
       return `${base} ${Math.round(job.progress * 100)}%`;
@@ -358,7 +356,7 @@ export function GenerateComposer({
   const voicePicker = (
     <PopoverContent className="w-72 p-1.5">
       <PopHeading>
-        <span className="px-1.5">Voice</span>
+        <span className="px-1.5">{t.voice}</span>
       </PopHeading>
       <VoiceFilterBar voices={voices} filter={voiceFilter} onChange={setVoiceFilter} className="mb-1.5 px-1.5" />
       <ul className="max-h-72 space-y-0.5 overflow-y-auto">
@@ -379,7 +377,7 @@ export function GenerateComposer({
                 voiceId === null && "bg-muted font-medium",
               )}
             >
-              <span className="block">Model default</span>
+              <span className="block">{t.modelDefault}</span>
               {model && (
                 <span className="text-muted-foreground block truncate text-xs">
                   {model.name}
@@ -406,7 +404,7 @@ export function GenerateComposer({
               <span className="min-w-0 flex-1">
                 <span className="block truncate">{v.name}</span>
                 <span className="text-muted-foreground block truncate text-xs font-normal">
-                  {modelNames.get(v.model_id ?? "") ?? "Any model"}
+                  {modelNames.get(v.model_id ?? "") ?? t.anyModel}
                 </span>
               </span>
             </button>
@@ -414,11 +412,11 @@ export function GenerateComposer({
         ))}
       </ul>
       <p className="text-muted-foreground mt-1.5 px-1.5 text-xs leading-relaxed">
-        {model?.browser_bytes ? "Choosing a voice also selects its model." : voices.length === 0
+        {model?.browser_bytes ? t.voicePicksModel : voices.length === 0
           ? model?.requires_voice_reference
-            ? "This model has no default voice — clone one from a reference clip in the Voice Lab first."
-            : "No saved voices yet — it will read in the model's own default voice."
-          : "A voice carries its model with it. Make more in the Voice Lab."}
+            ? t.voiceNeeded
+            : t.noVoices
+          : t.voiceCarriesModel}
       </p>
     </PopoverContent>
   );
@@ -440,13 +438,16 @@ export function GenerateComposer({
       )}
       {isSynth && (
         <p id="synth-scope" className="text-muted-foreground px-1 text-xs leading-relaxed">
-          Matches your prompt to one of nine effects.{" "}
-          {stableAudio ? (
-            <button type="button" className="text-foreground underline underline-offset-2"
-              onClick={() => onChange({ modelId: stableAudio.id })}>
-              Switch to Stable Audio for other sounds
-            </button>
-          ) : "Other sounds need a WebGPU browser or Mirli Desktop."}
+          {stableAudio
+            ? rich(t.synthSwitch, {
+                switch: (c) => (
+                  <button type="button" className="text-foreground underline underline-offset-2"
+                    onClick={() => onChange({ modelId: stableAudio.id })}>
+                    {c}
+                  </button>
+                ),
+              })
+            : t.synthOnly}
         </p>
       )}
       {/* One textarea for both tasks, relabelled — not two. It carries the
@@ -454,7 +455,7 @@ export function GenerateComposer({
           settings" focuses, and a second copy would have to keep all of that
           in sync for no gain. */}
       <Label htmlFor="prompt" className="sr-only">
-        {isTts ? "Script" : "Prompt"}
+        {isTts ? t.script : t.prompt}
       </Label>
       <div className={cn("relative", panel && "bg-field ring-border focus-within:ring-ring/40 rounded-lg ring-1")}>
         <Textarea
@@ -463,10 +464,10 @@ export function GenerateComposer({
           onChange={(e) => onChange({ prompt: e.target.value })}
           placeholder={
             isTts
-              ? "What should this voice say?"
+              ? t.scriptPlaceholder
               : isSynth
-                ? "Try a bright chime, deep boom or laser zap"
-                : "heavy wooden door slam, dry room, close mic"
+                ? t.synthPlaceholder
+                : t.promptPlaceholder
           }
           rows={2}
           autoFocus
@@ -498,8 +499,8 @@ export function GenerateComposer({
                 size="sm"
                 aria-label={
                   chosenVoice
-                    ? `Voice: ${chosenVoice.name}. Change voice.`
-                    : "Voice: the model's default. Change voice."
+                    ? fmt(t.voiceNamed, { name: chosenVoice.name })
+                    : t.voiceDefault
                 }
                 className="text-foreground hover:bg-muted h-7 max-w-[14rem] shrink-0 rounded-full px-2.5 font-medium"
               >
@@ -508,7 +509,7 @@ export function GenerateComposer({
                 ) : (
                   <UserRoundIcon className="size-3.5 shrink-0" aria-hidden="true" />
                 )}
-                <span className="truncate">{chosenVoice?.name ?? "Default voice"}</span>
+                <span className="truncate">{chosenVoice?.name ?? t.defaultVoice}</span>
               </Button>
             </PopoverTrigger>
             {voicePicker}
@@ -522,7 +523,7 @@ export function GenerateComposer({
                 type="button"
                 variant="ghost"
                 size="sm"
-                aria-label={`Model: ${modelLabel}. Change model.`}
+                aria-label={fmt(t.modelNamed, { name: modelLabel })}
                 className="text-foreground hover:bg-muted h-7 max-w-[12rem] shrink-0 rounded-full px-2.5 font-medium"
               >
                 <CpuIcon className="size-3.5 shrink-0" aria-hidden="true" />
@@ -531,11 +532,11 @@ export function GenerateComposer({
             </PopoverTrigger>
             <PopoverContent className="w-[min(24rem,calc(100vw-1.5rem))] p-1.5">
               <PopHeading>
-                <span className="px-1.5">Model</span>
+                <span className="px-1.5">{t.model}</span>
               </PopHeading>
               {!models?.length ? (
                 <p className="text-muted-foreground px-1.5 pb-1.5 text-sm">
-                  No models reported by the backend.
+                  {t.noModels}
                 </p>
               ) : (
                 <>
@@ -548,7 +549,7 @@ export function GenerateComposer({
                       <TabsList className="w-full">
                         {availableCategories.map((c) => (
                           <TabsTrigger key={c} value={c}>
-                            {CATEGORY_LABEL[c]}
+                            {t.categories[c]}
                           </TabsTrigger>
                         ))}
                       </TabsList>
@@ -556,7 +557,7 @@ export function GenerateComposer({
                   )}
                   {modelsInCategory.length === 0 ? (
                     <p className="text-muted-foreground px-1.5 pb-1.5 text-sm">
-                      No {CATEGORY_LABEL[effectiveCategory].toLowerCase()} models available.
+                      {t.noModelsIn[effectiveCategory]}
                     </p>
                   ) : (
                 <ul className="max-h-80 space-y-0.5 overflow-y-auto">
@@ -583,7 +584,7 @@ export function GenerateComposer({
                         <span className="mt-1 flex flex-wrap items-center gap-1.5">
                           <LicenseChip license={e.license} />
                           <span className="text-muted-foreground text-xs tabular-nums">
-                            max {e.max_duration_s}s
+                            {fmt(t.maxSeconds, { seconds: e.max_duration_s })}
                           </span>
                         </span>
                       </button>
@@ -612,7 +613,7 @@ export function GenerateComposer({
                   type="button"
                   variant="ghost"
                   size="sm"
-                  aria-label="Rewrite this prompt"
+                  aria-label={t.rewrite}
                   disabled={!settings.prompt.trim() || enhance.pending}
                   onClick={() => enhance.run(1)}
                   className="text-muted-foreground hover:text-foreground h-7 shrink-0 rounded-full px-2 font-normal"
@@ -623,7 +624,7 @@ export function GenerateComposer({
                   />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>Rewrite this prompt</TooltipContent>
+              <TooltipContent>{t.rewrite}</TooltipContent>
             </Tooltip>
             <Popover
               open={variationsOpen}
@@ -637,7 +638,7 @@ export function GenerateComposer({
                   type="button"
                   variant="ghost"
                   size="sm"
-                  aria-label="Show prompt variations"
+                  aria-label={t.showVariations}
                   disabled={!settings.prompt.trim()}
                   className="text-muted-foreground hover:text-foreground h-7 w-6 shrink-0 rounded-full px-0 font-normal"
                 >
@@ -646,7 +647,7 @@ export function GenerateComposer({
               </PopoverTrigger>
               <PopoverContent className="w-[min(24rem,calc(100vw-1.5rem))] p-1.5">
                 <PopHeading>
-                  <span className="px-1.5">Variations</span>
+                  <span className="px-1.5">{t.promptVariations}</span>
                 </PopHeading>
                 {enhance.pending ? (
                   <p className="text-muted-foreground px-1.5 pb-1.5 text-sm">
@@ -655,7 +656,7 @@ export function GenerateComposer({
                 ) : enhance.error ? (
                   <p className="text-muted-foreground px-1.5 pb-1.5 text-sm">{enhance.error}</p>
                 ) : enhance.variations.length === 0 ? (
-                  <p className="text-muted-foreground px-1.5 pb-1.5 text-sm">No variations yet.</p>
+                  <p className="text-muted-foreground px-1.5 pb-1.5 text-sm">{t.noVariations}</p>
                 ) : (
                   <ul className="space-y-0.5">
                     {enhance.variations.map((v, i) => (
@@ -683,14 +684,14 @@ export function GenerateComposer({
                     type="button"
                     variant="ghost"
                     size="sm"
-                    aria-label="Restore the previous prompt"
+                    aria-label={t.restorePrompt}
                     onClick={enhance.undo}
                     className="text-muted-foreground hover:text-foreground h-7 shrink-0 rounded-full px-2 font-normal"
                   >
                     <Undo2Icon className="size-3.5" aria-hidden="true" />
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent>Restore the previous prompt</TooltipContent>
+                <TooltipContent>{t.restorePrompt}</TooltipContent>
               </Tooltip>
             )}
           </div>
@@ -739,7 +740,7 @@ export function GenerateComposer({
         {/* ------------------------------------------------------ project */}
         {(() => {
           const project = projects?.find((p) => p.id === projectId);
-          const label = project ? project.name : "No project";
+          const label = project ? project.name : t.noProject;
           return (
             <Popover open={projectsOpen} onOpenChange={setProjectsOpen}>
               <PopoverTrigger asChild>
@@ -749,8 +750,8 @@ export function GenerateComposer({
                   size="sm"
                   aria-label={
                     project
-                      ? `Project: ${project.name}. Change project.`
-                      : "Project: none. Add one."
+                      ? fmt(t.projectNamed, { name: project.name })
+                      : t.projectNone
                   }
                   className={cn(
                     "text-muted-foreground hover:text-foreground h-7 max-w-[10rem] shrink-0 rounded-full px-2.5 font-normal",
@@ -763,7 +764,7 @@ export function GenerateComposer({
               </PopoverTrigger>
               <PopoverContent className="w-64 p-1.5">
                 <PopHeading>
-                  <span className="px-1.5">Project</span>
+                  <span className="px-1.5">{t.project}</span>
                 </PopHeading>
                 <ul className="max-h-72 space-y-0.5 overflow-y-auto">
                   <li>
@@ -779,7 +780,7 @@ export function GenerateComposer({
                         projectId === null && "bg-muted font-medium",
                       )}
                     >
-                      No project
+                      {t.noProject}
                     </button>
                   </li>
                   {(projects ?? []).map((p) => (
@@ -802,8 +803,7 @@ export function GenerateComposer({
                   ))}
                 </ul>
                 <p className="text-muted-foreground mt-1.5 px-1.5 text-xs leading-relaxed">
-                  Everything generated in this thread files into the project
-                  automatically.
+                  {t.projectHint}
                 </p>
                 <NewProjectRow
                   onCreated={(p) => {
@@ -826,16 +826,16 @@ export function GenerateComposer({
           <PopoverTrigger asChild>
               <Pill
                 icon={ClockIcon}
-                label="Duration"
+                label={t.duration}
                 value={`${settings.duration.toFixed(1)}s`}
-                ariaLabel={`Duration: ${settings.duration.toFixed(1)} seconds. Change duration.`}
+                ariaLabel={fmt(t.durationNamed, { seconds: settings.duration.toFixed(1) })}
               />
             </PopoverTrigger>
           <PopoverContent>
-            <PopHeading>Duration</PopHeading>
+            <PopHeading>{t.duration}</PopHeading>
             <div className="flex items-baseline justify-between">
               <span className="text-muted-foreground text-xs">
-                max {durationMax}s on this model
+                {fmt(t.maxOnModel, { seconds: durationMax })}
               </span>
               <span className="font-(family-name:--font-log) text-xs tabular-nums">
                 {settings.duration.toFixed(1)}s
@@ -848,7 +848,7 @@ export function GenerateComposer({
               step={0.5}
               value={[settings.duration]}
               onValueChange={([v]) => onChange({ duration: clampDuration(v, model) })}
-              aria-label="Duration in seconds"
+              aria-label={t.durationSeconds}
             />
           </PopoverContent>
         </Popover>
@@ -858,15 +858,15 @@ export function GenerateComposer({
           <PopoverTrigger asChild>
               <Pill
                 icon={LayersIcon}
-                label="Variations"
+                label={t.variations}
                 value={`${settings.variations}×`}
                 active={settings.variations > 1}
-                ariaLabel={`Variations: ${settings.variations}. Change how many are generated.`}
+                ariaLabel={fmt(t.variationsNamed, { number: settings.variations })}
               />
             </PopoverTrigger>
           <PopoverContent className="w-56">
-            <PopHeading>Variations</PopHeading>
-            <div className="flex gap-1.5" role="group" aria-label="Variations">
+            <PopHeading>{t.variations}</PopHeading>
+            <div className="flex gap-1.5" role="group" aria-label={t.variations}>
               {[1, 2, 3, 4].map((n) => (
                 <Button
                   key={n}
@@ -882,7 +882,7 @@ export function GenerateComposer({
               ))}
             </div>
             <p className="text-muted-foreground mt-2 text-xs leading-relaxed">
-              Same prompt, different seeds — and the wait multiplies with it.
+              {t.variationsHint}
             </p>
           </PopoverContent>
         </Popover>
@@ -891,11 +891,11 @@ export function GenerateComposer({
         {canLoop(settings, model) && (
           <Pill
             icon={RepeatIcon}
-            label="Loop"
-            value={settings.loop ? "Seamless loop" : "No loop"}
+            label={t.loop}
+            value={settings.loop ? t.seamlessLoop : t.noLoop}
             active={settings.loop}
             aria-pressed={settings.loop}
-            ariaLabel="Seamless loop"
+            ariaLabel={t.seamlessLoop}
             onClick={() => onChange({ loop: !settings.loop })}
           />
         )}
@@ -908,22 +908,22 @@ export function GenerateComposer({
             <PopoverTrigger asChild>
               <Pill
                   icon={settings.seedLocked ? LockIcon : DicesIcon}
-                  label="Seed"
+                  label={t.seed}
                   value={
                     settings.seedLocked && settings.seed !== null
                       ? String(settings.seed)
-                      : "Random"
+                      : t.random
                   }
                   active={settings.seedLocked}
                   ariaLabel={
                     settings.seedLocked && settings.seed !== null
-                      ? `Seed locked to ${settings.seed}. Change seed.`
-                      : "Seed: random each run. Change seed."
+                      ? fmt(t.seedLocked, { seed: settings.seed })
+                      : t.seedRandom
                   }
                 />
             </PopoverTrigger>
             <PopoverContent>
-              <PopHeading>Seed</PopHeading>
+              <PopHeading>{t.seed}</PopHeading>
               <div className="flex items-center gap-1.5">
                 <Input
                   id="seed"
@@ -931,8 +931,8 @@ export function GenerateComposer({
                   value={
                     settings.seedLocked && settings.seed !== null ? String(settings.seed) : ""
                   }
-                  placeholder="random each run"
-                  aria-label="Seed"
+                  placeholder={t.seedPlaceholder}
+                  aria-label={t.seed}
                   disabled={!settings.seedLocked}
                   onChange={(e) => {
                     const n = Number(e.target.value.replace(/\D/g, ""));
@@ -945,7 +945,7 @@ export function GenerateComposer({
                     <Button
                       variant="outline"
                       size="icon"
-                      aria-label="Randomise seed"
+                      aria-label={t.randomiseSeed}
                       onClick={() =>
                         onChange({
                           seed: Math.floor(Math.random() * 1_000_000),
@@ -956,7 +956,7 @@ export function GenerateComposer({
                       <DicesIcon />
                     </Button>
                   </TooltipTrigger>
-                  <TooltipContent>Randomise seed</TooltipContent>
+                  <TooltipContent>{t.randomiseSeed}</TooltipContent>
                 </Tooltip>
                 <Tooltip>
                   <TooltipTrigger asChild>
@@ -964,7 +964,7 @@ export function GenerateComposer({
                       variant={settings.seedLocked ? "secondary" : "outline"}
                       size="icon"
                       aria-label={
-                        settings.seedLocked ? "Unlock seed" : "Lock seed to reuse it"
+                        settings.seedLocked ? t.unlockSeed : t.lockSeed
                       }
                       aria-pressed={settings.seedLocked}
                       onClick={() =>
@@ -981,7 +981,7 @@ export function GenerateComposer({
                     </Button>
                   </TooltipTrigger>
                   <TooltipContent>
-                    {settings.seedLocked ? "Seed is locked — reused every run" : "Lock to reuse"}
+                    {settings.seedLocked ? t.seedLockedHint : t.seedUnlockedHint}
                   </TooltipContent>
                 </Tooltip>
               </div>
@@ -995,16 +995,16 @@ export function GenerateComposer({
             <PopoverTrigger asChild>
               <Pill
                   icon={SlidersHorizontalIcon}
-                  label="Steps"
-                  value={`${settings.steps ?? model.defaults.steps ?? 8} steps`}
-                  ariaLabel={`Sampling steps: ${settings.steps ?? model.defaults.steps ?? 8}. Change steps.`}
+                  label={t.steps}
+                  value={fmt(t.stepsValue, { steps: settings.steps ?? model.defaults.steps ?? 8 })}
+                  ariaLabel={fmt(t.stepsNamed, { steps: settings.steps ?? model.defaults.steps ?? 8 })}
                 />
             </PopoverTrigger>
             <PopoverContent>
-              <PopHeading>Sampling steps</PopHeading>
+              <PopHeading>{t.samplingSteps}</PopHeading>
               <Input
                 inputMode="numeric"
-                aria-label="Sampling steps"
+                aria-label={t.samplingSteps}
                 value={settings.steps ?? ""}
                 placeholder={String(model.defaults.steps ?? 8)}
                 onChange={(e) => {
@@ -1014,8 +1014,7 @@ export function GenerateComposer({
                 className="font-mono"
               />
               <p className="text-muted-foreground mt-2 text-xs leading-relaxed">
-                More steps, more detail, longer wait. Blank uses this model&rsquo;s
-                default ({model.defaults.steps ?? 8}).
+                {fmt(t.stepsHint, { steps: model.defaults.steps ?? 8 })}
               </p>
             </PopoverContent>
           </Popover>
@@ -1027,16 +1026,16 @@ export function GenerateComposer({
             <PopoverTrigger asChild>
               <Pill
                   icon={GaugeIcon}
-                  label="CFG scale"
+                  label={t.cfg}
                   value={`CFG ${settings.cfg ?? model.defaults.cfg ?? 3}`}
-                  ariaLabel={`CFG scale: ${settings.cfg ?? model.defaults.cfg ?? 3}. Change guidance.`}
+                  ariaLabel={fmt(t.cfgNamed, { cfg: settings.cfg ?? model.defaults.cfg ?? 3 })}
                 />
             </PopoverTrigger>
             <PopoverContent>
-              <PopHeading>CFG scale</PopHeading>
+              <PopHeading>{t.cfg}</PopHeading>
               <Input
                 inputMode="decimal"
-                aria-label="CFG scale"
+                aria-label={t.cfg}
                 value={settings.cfg ?? ""}
                 placeholder={String(model.defaults.cfg ?? 3)}
                 max={model.max_cfg ?? undefined}
@@ -1059,7 +1058,7 @@ export function GenerateComposer({
                 className="font-mono"
               />
               <p className="text-muted-foreground mt-2 text-xs leading-relaxed">
-                How tightly the model follows the prompt. Too high and it gets brittle.
+                {t.cfgHint}
               </p>
               {model.max_cfg != null && (
                 <p
@@ -1070,9 +1069,11 @@ export function GenerateComposer({
                       : "text-muted-foreground",
                   )}
                 >
-                  {model.name} is a distilled model tuned for CFG{" "}
-                  {model.defaults.cfg ?? 1}. Above {model.max_cfg} the output
-                  degrades into noise, so Mirli won&rsquo;t render past it.
+                  {fmt(t.cfgLimit, {
+                    model: model.name,
+                    cfg: model.defaults.cfg ?? 1,
+                    max: model.max_cfg,
+                  })}
                 </p>
               )}
             </PopoverContent>
@@ -1085,26 +1086,26 @@ export function GenerateComposer({
             <PopoverTrigger asChild>
               <Pill
                   icon={BanIcon}
-                  label="Negative prompt"
-                  value={settings.negativePrompt.trim() ? "Avoiding" : "None"}
+                  label={t.negativePrompt}
+                  value={settings.negativePrompt.trim() ? t.avoiding : t.none}
                   active={Boolean(settings.negativePrompt.trim())}
                   ariaLabel={
                     settings.negativePrompt.trim()
-                      ? `Negative prompt: ${settings.negativePrompt}. Edit it.`
-                      : "Negative prompt: none. Add one."
+                      ? fmt(t.negativeNamed, { prompt: settings.negativePrompt })
+                      : t.negativeNone
                   }
                 />
             </PopoverTrigger>
             <PopoverContent>
-              <PopHeading>Negative prompt</PopHeading>
+              <PopHeading>{t.negativePrompt}</PopHeading>
               <Input
-                aria-label="Negative prompt"
+                aria-label={t.negativePrompt}
                 value={settings.negativePrompt}
-                placeholder="music, voice, reverb"
+                placeholder={t.negativePlaceholder}
                 onChange={(e) => onChange({ negativePrompt: e.target.value })}
               />
               <p className="text-muted-foreground mt-2 text-xs leading-relaxed">
-                What to steer away from.
+                {t.negativeHint}
               </p>
             </PopoverContent>
           </Popover>
@@ -1116,19 +1117,19 @@ export function GenerateComposer({
             <PopoverTrigger asChild>
               <Pill
                   icon={MicIcon}
-                  label="Lyrics"
-                  value={settings.lyrics.trim() ? "Vocal" : "Instrumental"}
+                  label={t.lyrics}
+                  value={settings.lyrics.trim() ? t.vocal : t.instrumental}
                   active={Boolean(settings.lyrics.trim())}
                   ariaLabel={
                     settings.lyrics.trim()
-                      ? `Lyrics: ${settings.lyrics}. Edit them.`
-                      : "Lyrics: none — generates instrumental. Add lyrics to sing."
+                      ? fmt(t.lyricsNamed, { lyrics: settings.lyrics })
+                      : t.lyricsNone
                   }
                 />
             </PopoverTrigger>
             <PopoverContent>
               <div className="mb-2 flex items-center justify-between gap-2">
-                <PopHeading>Lyrics</PopHeading>
+                <PopHeading>{t.lyrics}</PopHeading>
                 {lyricsAssist.enabled && (
                   <Tooltip>
                     <TooltipTrigger asChild>
@@ -1136,7 +1137,7 @@ export function GenerateComposer({
                         type="button"
                         variant="ghost"
                         size="sm"
-                        aria-label="Write a full lyric sheet"
+                        aria-label={t.writeSheet}
                         disabled={
                           (!settings.lyrics.trim() && !settings.prompt.trim()) ||
                           lyricsAssist.pending
@@ -1148,36 +1149,35 @@ export function GenerateComposer({
                           className={cn("size-3", lyricsAssist.pending && "animate-pulse")}
                           aria-hidden="true"
                         />
-                        {lyricsAssist.pending ? <LoadingVerb /> : "Write lyrics"}
+                        {lyricsAssist.pending ? <LoadingVerb /> : t.writeLyrics}
                       </Button>
                     </TooltipTrigger>
                     <TooltipContent>
-                      Expands the theme above into a full lyric sheet with structure tags
+                      {t.writeLyricsHint}
                     </TooltipContent>
                   </Tooltip>
                 )}
               </div>
               <Textarea
-                aria-label="Lyrics"
+                aria-label={t.lyrics}
                 value={settings.lyrics}
-                placeholder={"[verse]\nWords the vocal should sing..."}
+                placeholder={t.lyricsPlaceholder}
                 rows={5}
                 onChange={(e) => onChange({ lyrics: e.target.value })}
               />
               {lyricsAssist.error && (
                 <p className="text-muted-foreground mt-1.5 text-xs">{lyricsAssist.error}</p>
               )}
-              <Label className="mt-3 block text-xs">Track name (optional)</Label>
+              <Label className="mt-3 block text-xs">{t.trackNameOptional}</Label>
               <Input
-                aria-label="Track name"
+                aria-label={t.trackName}
                 value={settings.trackName}
-                placeholder="Song title"
+                placeholder={t.trackNamePlaceholder}
                 className="mt-1"
                 onChange={(e) => onChange({ trackName: e.target.value })}
               />
               <p className="text-muted-foreground mt-2 text-xs leading-relaxed">
-                Leave blank for instrumental. With lyrics, {model.name} sings
-                them over the generated music.
+                {fmt(t.lyricsHint, { model: model.name })}
               </p>
             </PopoverContent>
           </Popover>
@@ -1201,7 +1201,7 @@ export function GenerateComposer({
                 </span>
               </TooltipTrigger>
               <TooltipContent className="max-w-64">
-                {estimateNote ?? "Estimated time to generate."}
+                {estimateNote ?? t.estimate}
               </TooltipContent>
             </Tooltip>
           )}
@@ -1216,7 +1216,7 @@ export function GenerateComposer({
             variant="secondary"
             size="icon"
             onClick={onCancel}
-            aria-label="Cancel the running job"
+            aria-label={t.cancelJob}
             aria-hidden={!running}
             tabIndex={running ? 0 : -1}
             disabled={!running}
@@ -1232,9 +1232,9 @@ export function GenerateComposer({
             aria-busy={running}
             aria-label={
               running
-                ? `${stageLabel}. ${verb} again to queue another.`
+                ? fmt(isTts ? t.speakAgain : t.generateAgain, { stage: stageLabel })
                 : blocker
-                  ? `${verb} is unavailable: ${blocker.sentence}`
+                  ? fmt(isTts ? t.speakUnavailable : t.generateUnavailable, { reason: blocker.sentence })
                   : verb
             }
             className={cn(
@@ -1281,29 +1281,28 @@ export function GenerateComposer({
           <PopoverTrigger asChild>
             <Pill
               icon={TagIcon}
-              label="Tags"
+              label={t.tags}
               value={tagLabel}
               active={settings.tags.length > 0}
               ariaLabel={
                 settings.tags.length
-                  ? `Tags: ${settings.tags.join(", ")}. Edit tags.`
-                  : "Tags: none. Add tags."
+                  ? fmt(t.tagsNamed, { tags: settings.tags.join(", ") })
+                  : t.tagsNone
               }
               className="shrink-0"
             />
           </PopoverTrigger>
           <PopoverContent>
-            <PopHeading>Tags</PopHeading>
+            <PopHeading>{t.tags}</PopHeading>
             <Input
-              aria-label="Tags, comma separated"
+              aria-label={t.tagsLabel}
               value={tagDraft}
-              placeholder="impact, wood, ui"
+              placeholder={t.tagsPlaceholder}
               onChange={(e) => setTagDraft(e.target.value)}
               onBlur={() => commitTags(tagDraft)}
             />
             <p className="text-muted-foreground mt-2 text-xs leading-relaxed">
-              Comma separated. Applied to everything this run produces, and
-              searchable in the Library.
+              {t.tagsHint}
             </p>
           </PopoverContent>
         </Popover>
@@ -1317,7 +1316,7 @@ export function GenerateComposer({
         <div
           className="bg-muted absolute inset-x-0 bottom-0 h-0.5 overflow-hidden rounded-b-2xl"
           role="progressbar"
-          aria-label="Job progress"
+          aria-label={t.progress}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={stripPercent ?? undefined}
@@ -1337,8 +1336,8 @@ export function GenerateComposer({
 
       <p id="composer-hint" className="sr-only">
         {isTts
-          ? "Type the words to be spoken. Press Control or Command plus Enter to read them aloud."
-          : "Press Control or Command plus Enter to generate."}
+          ? t.speakHint
+          : t.generateHint}
       </p>
     </div>
   );

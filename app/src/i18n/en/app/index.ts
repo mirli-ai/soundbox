@@ -3,7 +3,9 @@
  * read the one area they need, never this file, so a page carries only its
  * own strings.
  */
+import { assistantText } from "./assistant";
 import { cloudSignupText } from "./cloud-signup";
+import { createText } from "./create";
 import { exportText } from "./export";
 import { failureText } from "./failure";
 import { libraryText } from "./library";
@@ -21,7 +23,9 @@ import { themeText } from "./theme";
 import { toursText } from "./tours";
 
 export const appAreas = [
+  assistantText,
   cloudSignupText,
+  createText,
   exportText,
   failureText,
   libraryText,

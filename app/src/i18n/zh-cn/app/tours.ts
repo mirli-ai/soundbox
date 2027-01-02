@@ -109,7 +109,7 @@ const tours: TranslationOf<typeof toursText> = {
     steps: {
       sideAssistant: { title: "助手", body: "提示词助手打开时，它在检查器旁边。" },
       input: { title: "提问或说出修改", body: "给角色分配声音、添加读音、为章节配音、导出章节。它使用的工具与智能体通过 MCP 获得的相同。" },
-      overview: { title: "接受（Accept）、拒绝、调整", body: "每个步骤显示为一行。读取操作会立即执行，其他操作都要等你接受。会生成音频的步骤有标记，删除操作显示为红色。" },
+      overview: { title: "接受、拒绝、调整", body: "每个步骤显示为一行。读取操作会立即执行，其他操作都要等你接受。会生成音频的步骤有标记，删除操作显示为红色。" },
       undo: { title: "撤销", body: "能撤销的都会撤销，不能撤销的会告诉你。" },
     },
   },

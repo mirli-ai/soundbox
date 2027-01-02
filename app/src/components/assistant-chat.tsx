@@ -69,41 +69,54 @@ import {
   runStudioCommand,
 } from "@/lib/studio-command";
 import { cn } from "@/lib/utils";
+import { count, useText } from "@/i18n/app";
+import { assistantText } from "@/i18n/en/app/assistant";
+import { sharedText } from "@/i18n/en/app/shared";
+import { fmt, rich } from "@/i18n/format";
 
 /**
  * Openers, shown on an empty thread.
  *
  * Each one is a *conversation* to start rather than a prompt to paste: the
  * assistant's value is the questions it asks back, and these are written to
- * make it ask them.
+ * make it ask them. The text goes to the model, so it stays English.
  */
-const OPENERS: AssistantOpener[] = [
-  { label: "Which model?", text: "Which of my models should I use, and which can I ship commercially?" },
-  { label: "Horror door", text: "I need a door slam for a horror game" },
-  { label: "Lo-fi loop", text: "Write me a 20 second lo-fi beat to loop under a menu" },
-  { label: "Theme song", text: "Help me make a short theme song with vocals for an indie game about a lighthouse keeper" },
-];
+const OPENERS = [
+  { id: "model", text: "Which of my models should I use, and which can I ship commercially?" },
+  { id: "door", text: "I need a door slam for a horror game" },
+  { id: "lofi", text: "Write me a 20 second lo-fi beat to loop under a menu" },
+  { id: "theme", text: "Help me make a short theme song with vocals for an indie game about a lighthouse keeper" },
+] as const;
 
 const OPENER_SKELETONS = ["w-24", "w-28", "w-20", "w-32"] as const;
 
 /** Openers beside a book: things the agent can actually do there. */
-const BOOK_OPENERS: AssistantOpener[] = [
-  { label: "What's left to voice?", text: "Which chapters still need voicing?" },
-  { label: "Narrator voice", text: "Which of my voices would suit the narrator? Set it." },
-  { label: "Pronunciation", text: "Add a pronunciation for the hardest name in this chapter" },
-  { label: "Voice this chapter", text: "Voice this chapter" },
-];
+const BOOK_OPENERS = [
+  { id: "unvoiced", text: "Which chapters still need voicing?" },
+  { id: "narrator", text: "Which of my voices would suit the narrator? Set it." },
+  { id: "pronunciation", text: "Add a pronunciation for the hardest name in this chapter" },
+  { id: "voiceChapter", text: "Voice this chapter" },
+] as const;
 
 function OpenerChips({ onPick }: { onPick: (text: string) => void }) {
+  const t = useText(assistantText).chat;
   const bridge = useStudioBridge((s) => s.bridge);
   const book = useAgentScope((s) => s.scope) !== null;
   const studio = bridge?.context() ?? null;
   const { data, isPending: loading, isError } = useAssistantOpeners(studio, !book);
   const isPending = !book && loading;
-  const chips = book ? BOOK_OPENERS : !isError && data?.openers.length ? data.openers : OPENERS;
+  const chips: AssistantOpener[] = book
+    ? BOOK_OPENERS.map((o) => ({ label: t.bookOpenerLabels[o.id], text: o.text }))
+    : !isError && data?.openers.length
+      ? data.openers.map((o) => {
+          // The server words these in English; the ones it always sends have a translation.
+          const known = OPENERS.find((k) => assistantText.en.chat.openerLabels[k.id] === o.label);
+          return known ? { ...o, label: t.openerLabels[known.id] } : o;
+        })
+      : OPENERS.map((o) => ({ label: t.openerLabels[o.id], text: o.text }));
 
   return (
-    <div className="flex flex-wrap justify-center gap-2" role="group" aria-label="Openers">
+    <div className="flex flex-wrap justify-center gap-2" role="group" aria-label={t.openers}>
       {isPending
         ? OPENER_SKELETONS.map((w, i) => (
             <Skeleton key={i} className={cn("h-8 rounded-full", w)} />
@@ -156,6 +169,7 @@ export function AssistantChat({
   threadKey?: string;
   inset?: boolean;
 }) {
+  const t = useText(assistantText).chat;
   const thread = useThread(threadKey);
   const messages = thread.messages;
   const pending = thread.pending;
@@ -242,7 +256,7 @@ export function AssistantChat({
               return;
             }
             settle(threadKey, id, {
-              content: plan.reply || "Here's what I'd do.",
+              content: plan.reply || t.wouldDo,
               proposal:
                 plan.calls.length || plan.dropped.length
                   ? {
@@ -299,10 +313,10 @@ export function AssistantChat({
           content:
             plan.summary ||
             (destructive
-              ? "This would delete something — confirm below."
+              ? t.wouldDelete
               : confirm
-                ? "Ready when you are."
-                : "Done."),
+                ? t.ready
+                : t.done),
           edits: { actions: plan.actions, context, applied: !confirm },
           thinking: {
             classified: plan.classified,
@@ -356,19 +370,19 @@ export function AssistantChat({
           </div>
           <div className="space-y-1.5">
             <h1 className="font-heading text-2xl font-semibold tracking-tight">
-              {agent ? "Work on this book" : "Talk it through first"}
+              {agent ? t.bookTitle : t.title}
             </h1>
             <p className="text-muted-foreground mx-auto max-w-md text-sm leading-relaxed">
               {agent
-                ? "Ask about the book, or say what to change. The assistant can do what Mirli's agent tools do: set voices, add pronunciations and beds, edit, voice and export. Nothing changes until you accept it."
-                : "The assistant knows which models you have, what each is for, what its licence allows and how it likes to be prompted. Say what you need; it asks what it has to, writes the prompt, and hands it to the composer or straight onto a timeline."}
+                ? t.bookAbout
+                : t.about}
             </p>
           </div>
           <OpenerChips onPick={send} />
         </div>
       ) : (
         <section
-          aria-label="Assistant conversation"
+          aria-label={t.conversation}
           className="min-h-0 flex-1 space-y-6 overflow-y-auto pt-2 pr-1 pb-6"
         >
           {messages.map((m) =>
@@ -433,14 +447,14 @@ export function AssistantChat({
             disabled={pending}
             placeholder={
               agent
-                ? "Ask, or say what to change…"
+                ? t.bookPlaceholder
                 : bridge
-                ? "Say what to change — name the tracks, mute 1 and 3, add reverb to the vocal…"
+                ? t.studioPlaceholder
                 : empty
-                  ? "What do you need? A sound, a track, or a question about your models."
-                  : "Reply, or say what to change…"
+                  ? t.placeholder
+                  : t.replyPlaceholder
             }
-            aria-label="Message the studio assistant"
+            aria-label={t.message}
             className="max-h-40 min-h-10 flex-1 resize-none border-0 bg-transparent py-2 shadow-none focus-visible:ring-0 dark:bg-transparent disabled:bg-transparent dark:disabled:bg-transparent"
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
@@ -457,20 +471,20 @@ export function AssistantChat({
                   type="button"
                   variant="ghost"
                   size="icon-sm"
-                  aria-label="Start a new conversation"
+                  aria-label={t.startNew}
                   disabled={pending}
                   onClick={() => reset(threadKey)}
                 >
                   <Trash2Icon />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>New conversation</TooltipContent>
+              <TooltipContent>{t.newConversation}</TooltipContent>
             </Tooltip>
           )}
           <Button
             type="button"
             size="icon-sm"
-            aria-label="Send"
+            aria-label={t.send}
             disabled={pending || !text.trim()}
             onClick={() => send(text)}
           >
@@ -486,10 +500,9 @@ export function AssistantChat({
             inset && "hidden",
           )}
         >
-          <kbd className="bg-muted rounded border px-1 py-0.5 font-mono text-[10px]">Enter</kbd> to
-          send · <kbd className="bg-muted rounded border px-1 py-0.5 font-mono text-[10px]">Shift</kbd>{" "}
-          + <kbd className="bg-muted rounded border px-1 py-0.5 font-mono text-[10px]">Enter</kbd>{" "}
-          for a new line
+          {rich(t.keys, {
+            key: (c) => <kbd className="bg-muted rounded border px-1 py-0.5 font-mono text-[10px]">{c}</kbd>,
+          })}
         </p>
       </div>
     </div>
@@ -512,6 +525,7 @@ export function AssistantChat({
  * feature you have not turned on.
  */
 function AssistantOff({ className }: { className?: string }) {
+  const t = useText(assistantText).off;
   return (
     <div
       className={cn(
@@ -524,18 +538,15 @@ function AssistantOff({ className }: { className?: string }) {
       </div>
       <div className="space-y-1.5">
         <h1 className="font-heading text-2xl font-semibold tracking-tight">
-          The assistant is off
+          {t.title}
         </h1>
         <p className="text-muted-foreground mx-auto max-w-md text-sm leading-relaxed">
-          It runs on a small language model, on your machine, and the prompt
-          assistant is switched off — so there is nothing here to answer you.
-          Turn it on and it can pick a model for your sound, write the prompt
-          for it, and take instructions about a timeline you have open.
+          {t.about}
         </p>
       </div>
       <Button asChild>
         <Link to="/settings">
-          Turn on the prompt assistant
+          {t.turnOn}
           <ArrowRightIcon />
         </Link>
       </Button>
@@ -566,6 +577,7 @@ function AssistantBubble({
   onApplyEdits: ((actions: StudioAction[], summary: string) => void) | null;
   onDiscardEdits: () => void;
 }) {
+  const shared = useText(sharedText);
   return (
     <div className="flex items-start gap-3">
       <div className="bg-muted mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full">
@@ -584,7 +596,7 @@ function AssistantBubble({
               {message.error}
             </p>
             <Button variant="ghost" size="sm" className="mt-1 -ml-2" onClick={onRetry}>
-              <RotateCcwIcon /> Try again
+              <RotateCcwIcon /> {shared.tryAgain}
             </Button>
           </div>
         ) : (
@@ -662,21 +674,17 @@ function inline(text: string): React.ReactNode[] {
  * the routing decision is usually the surprise. "Read as: compose" against a
  * request to mute a track says more than an empty plan ever could.
  */
-const ROUTED: Record<string, string> = {
-  edit: "an edit to the timeline",
-  script: "words to be spoken",
-  generate_clip: "a new sound to make",
-  compose: "a whole piece to compose",
-  panel: "a change to the interface",
-};
-
 function ThinkingNote({
   note,
 }: {
   note: NonNullable<AssistantMessage["thinking"]>;
 }) {
   const [open, setOpen] = useState(false);
-  const routed = note.classified ? (ROUTED[note.classified] ?? note.classified) : null;
+  const t = useText(assistantText).thinking;
+  const readAs: Record<string, string> = t.readAs;
+  const routed = note.classified
+    ? (readAs[note.classified] ?? fmt(t.readAsOther, { kind: note.classified }))
+    : null;
   return (
     <div className="text-muted-foreground text-xs">
       <button
@@ -689,19 +697,19 @@ function ThinkingNote({
           className={cn("size-3 transition-transform", open && "rotate-90")}
           aria-hidden="true"
         />
-        Thinking
+        {t.title}
       </button>
       {open && (
         <ul className="border-border/60 mt-1 ml-1.5 space-y-0.5 border-l pl-3">
-          {routed && <li>Read it as {routed}.</li>}
+          {routed && <li>{routed}</li>}
           {note.actions !== undefined && (
             <li>
-              Planned {note.actions} {note.actions === 1 ? "change" : "changes"}.
+              {count(t.planned, note.actions)}
             </li>
           )}
           {note.dropped ? (
             <li>
-              Dropped {note.dropped} that named something not on this timeline.
+              {fmt(t.dropped, { number: note.dropped })}
             </li>
           ) : null}
         </ul>
@@ -733,25 +741,29 @@ function EditsCard({
    *  card is then a record of something that happened elsewhere. */
   onOpenArtifact: ((panel: string) => void) | null;
 }) {
+  const t = useText(assistantText).edits;
   // Where this turn's work lives, so the card can take you back to it.
   const panel = edits.actions.map(panelForAction).find((p): p is string => p !== null) ?? null;
+  const panels: Record<string, string> = t.panels;
+  const panelName = panel ? (panels[panel] ?? panel) : null;
   const destructive = edits.actions.some(isDestructive);
   return (
     <ProposalCard
       status={edits.applied ? "applied" : "proposed"}
       risk={destructive ? "destructive" : "safe"}
-      receipt="Applied to the studio. Ctrl+Z there undoes it"
+      receipt={t.receipt}
       items={edits.actions.map((action, i) => ({
         id: String(i),
         label: <span className="font-mono">{describeAction(action, edits.context)}</span>,
         tone: isDestructive(action) ? "destructive" : "muted",
       }))}
-      acceptLabel={`Apply ${edits.actions.length} ${edits.actions.length === 1 ? "edit" : "edits"}`}
+      acceptLabel={count(t.apply, edits.actions.length)}
       onAccept={onApply ? () => onApply(edits.actions, summary) : null}
-      waitingNote="The studio is closed; open it again to apply."
+      waitingNote={t.closed}
       onReject={onDiscard}
       onOpen={panel !== null && onOpenArtifact ? () => onOpenArtifact(panel) : null}
-      openLabel={panel ? `Open the ${panel} panel` : undefined}
+      openLabel={panelName ? fmt(t.openPanel, { panel: panelName }) : undefined}
+      openHint={panelName ? fmt(t.clickToOpen, { panel: panelName }) : undefined}
     />
   );
 }
@@ -785,5 +797,6 @@ function LinkRow({ links }: { links: AssistantLink[] }) {
 /** Which documentation the answer came out of. Small, and last: it is there
  *  to be checked, not read. */
 function SourceNote({ sources }: { sources: string[] }) {
-  return <p className="text-muted-foreground text-xs">From {sources.join(" · ")}</p>;
+  const t = useText(assistantText).chat;
+  return <p className="text-muted-foreground text-xs">{fmt(t.sources, { sources: sources.join(" · ") })}</p>;
 }
