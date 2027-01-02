@@ -4,6 +4,7 @@
  *
  *   POST /v1/text-to-speech/:voice_id          text to speech
  *   POST /v1/text-to-speech/:voice_id/stream   the same, sent as it is made
+ *   POST /v1/text-to-speech/:voice_id/with-timestamps   the audio and when each character is said
  *   GET  /v1/text-to-speech/:voice_id/stream-input   a WebSocket, in elevenlabsSocket.ts
  *   POST /v1/sound-generation                  text to sound effect
  *   POST /v1/speech-to-text                    speech to text
@@ -22,6 +23,7 @@
  */
 
 import { READ_NUMBERS, type ReadNumbers } from "../speech/prepare.js";
+import { characterTimes } from "../speech/words.js";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -472,6 +474,27 @@ function registerSpeech(app: FastifyInstance, svc: MirliService): void {
   app.post("/v1/text-to-speech/:voice_id", async (request, reply) => {
     const { format, read } = await prepare(request, reply, WHOLE_FORMATS);
     return sendSound(svc, reply, await queueSpeech(svc, hangUpSignal(reply), read), format);
+  });
+
+  app.post("/v1/text-to-speech/:voice_id/with-timestamps", async (request, reply) => {
+    const { format, read } = await prepare(request, reply, WHOLE_FORMATS);
+    await svc.requireAligner();
+    const sound = await queueSpeech(svc, hangUpSignal(reply), { ...read, wordTimings: true });
+    try {
+      const timed = svc.soundWords(sound.soundId);
+      const characters = timed?.words.length ? characterTimes(read.text, timed.words) : null;
+      return {
+        audio_base64: (await encodeSound(sound.path, format)).toString("base64"),
+        alignment: characters && {
+          characters: characters.map((c) => c.character),
+          character_start_times_seconds: characters.map((c) => c.start_s),
+          character_end_times_seconds: characters.map((c) => c.end_s),
+        },
+        normalized_alignment: null,
+      };
+    } finally {
+      await svc.discardSound(sound.soundId).catch(() => {});
+    }
   });
 
   app.post("/v1/text-to-speech/:voice_id/stream", async (request, reply) => {

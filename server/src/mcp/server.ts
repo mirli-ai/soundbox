@@ -1480,6 +1480,10 @@ const SPEAK_INPUT = {
   gap_s: z.number().min(0).max(5).optional().describe("Silence between lines. Default 0.4."),
   name: z.string().max(200).optional(),
   delivery: DELIVERY_INPUT.optional(),
+  word_timings: z
+    .boolean()
+    .optional()
+    .describe("Also return when each word is said, as `words`. Needs the Qwen3 Forced Aligner model, and takes a few seconds a line."),
 };
 
 const ADD_LINES_INPUT = {
@@ -2129,9 +2133,10 @@ export function buildMcp(
       description: meta["mirli.speak"].description,
       inputSchema: SPEAK_INPUT,
     },
-    async ({ lines, model, gap_s, name, delivery }, extra) =>
-      await track(extra, "mirli.speak", { lines, model, gap_s, name, delivery }, async (rec) => {
+    async ({ lines, model, gap_s, name, delivery, word_timings }, extra) =>
+      await track(extra, "mirli.speak", { lines, model, gap_s, name, delivery, word_timings }, async (rec) => {
         const svc = getService();
+        if (word_timings) await svc.requireAligner();
         const resolve = await ttsResolver(svc, model);
         const choices = lines.map((l) => resolve(l.voice_id));
         // The job's own model is the first line's: it is what a one-voice read
@@ -2154,6 +2159,7 @@ export function buildMcp(
       request_options: delivery ?? {},
             tags: [],
             name: name ?? null,
+            word_timings,
             origin: { source: "mcp" },
           }).id,
           (j) => progress.job(j),
@@ -2168,6 +2174,7 @@ export function buildMcp(
             // `model` alone cannot say a dialogue was read on two families.
             models: Object.keys(models).length > 1 ? models : undefined,
             notes,
+            ...(word_timings ? svc.soundWords(id) : {}),
           })),
         );
       }),

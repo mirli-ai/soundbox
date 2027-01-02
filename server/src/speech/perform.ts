@@ -10,6 +10,7 @@ import { partGapS } from "../audiobook/dialogue-parts.js";
 import { CancelledJob } from "../errors.js";
 import type { GenerationModel, SpeakOptions, StreamChunk } from "../models/types.js";
 import type { SpeechPlan } from "./tags.js";
+import type { SpokenPartTime } from "./words.js";
 
 const silence = (channels: number, seconds: number, rate: number): dsp.Audio =>
   Array.from({ length: channels }, () => new Float32Array(Math.round(seconds * rate)));
@@ -22,6 +23,8 @@ export interface Spoken {
   faults?: string[];
   /** Silence that was asked for. */
   paused_s?: number;
+  /** What was said, and where in the audio it is. */
+  parts?: SpokenPartTime[];
 }
 
 export async function speakPlan(
@@ -31,7 +34,10 @@ export async function speakPlan(
   between?: () => void,
 ): Promise<Spoken> {
   const only = plan.pieces.length === 1 ? plan.pieces[0]! : null;
-  if (only && "text" in only) return model.speak(only.text, options);
+  if (only && "text" in only) {
+    const clip = await model.speak(only.text, options);
+    return { ...clip, parts: [{ text: only.text, start_s: 0, end_s: dsp.frameCount(clip.audio) / clip.sampleRate }] };
+  }
 
   const total = plan.pieces.filter((p) => "text" in p).length;
   const clips = new Map<number, dsp.Audio>();
@@ -59,6 +65,8 @@ export async function speakPlan(
   }
   const channels = Math.max(...[...clips.values()].map((c) => c.length));
   const joined: dsp.Audio[] = [];
+  const parts: SpokenPartTime[] = [];
+  const at = () => joined.reduce((n, a) => n + dsp.frameCount(a), 0) / rate;
   plan.pieces.forEach((p, i) => {
     if ("pause_s" in p) {
       joined.push(silence(channels, p.pause_s, rate));
@@ -67,13 +75,16 @@ export async function speakPlan(
     // Two stretches with no pause between them are a change of style.
     const before = plan.pieces[i - 1];
     if (before && "text" in before) joined.push(silence(channels, partGapS(before.text), rate));
+    const start_s = at();
     joined.push(clips.get(i)!);
+    parts.push({ text: p.text, start_s, end_s: at() });
   });
   return {
     audio: dsp.concatAudio(joined, rate),
     sampleRate: rate,
     faults: [...faults],
     paused_s: plan.pieces.reduce((s, p) => s + ("pause_s" in p ? p.pause_s : 0), 0),
+    parts,
   };
 }
 

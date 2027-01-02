@@ -273,6 +273,7 @@ export function registerStories(app: FastifyInstance, svc: MirliService): void {
     "/api/stories/:story_id/segments/:segment_id/generate",
     async (request, reply) => {
       const body = segmentGenerateSchema.parse(request.body);
+      if (body.word_timings) await svc.requireAligner();
       const job = svc.submitSegmentGenerate(request.params.segment_id, body);
       return reply.code(202).send({ job_id: job.id });
     },

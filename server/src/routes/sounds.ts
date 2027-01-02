@@ -78,6 +78,14 @@ export function registerSounds(app: FastifyInstance, svc: MirliService): void {
     return sound;
   });
 
+  /** When each word is said, for speech made with `word_timings`. */
+  app.get<IdParams>("/api/sounds/:sound_id/words", async (request) => {
+    if (svc.getSound(request.params.sound_id) === null) throw new HttpError(404, "Sound not found");
+    const words = svc.soundWords(request.params.sound_id);
+    if (words === null) throw new HttpError(404, "This sound has no word timings. Set word_timings when it is spoken.");
+    return words;
+  });
+
   app.patch<IdParams>("/api/sounds/:sound_id", async (request) => {
     const parsed = soundPatchSchema.parse(request.body);
     const patch: UpdateSoundPatch = {

@@ -70,6 +70,22 @@ export function isEnglish(text: string, ctx: Pick<SpokenContext, "language" | "t
   return soundsEnglish(text, Boolean(ctx.voiceLanguage || marked));
 }
 
+/** The language a line is in, as a code or the name the request gave it, or
+ *  null when nothing says. The same order of belief as `isEnglish`. */
+export function spokenLanguage(text: string, ctx: Pick<SpokenContext, "language" | "textLanguage" | "voiceLanguage">): string | null {
+  const asked = ctx.language?.trim();
+  if (asked && asked.toLowerCase() !== "auto") return asked;
+  const marked = ctx.textLanguage?.trim();
+  if (marked && !ENGLISH.test(marked)) return marked;
+  if (/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text)) return "ja";
+  if (/\p{Script=Hangul}/u.test(text)) return "ko";
+  if (/\p{Script=Han}/u.test(text)) return ctx.voiceLanguage && /^(?:yue|cantonese)/i.test(ctx.voiceLanguage) ? "yue" : "zh";
+  const found = detectLanguage(text);
+  if (found) return found;
+  if (isEnglish(text, ctx)) return "en";
+  return ctx.voiceLanguage ?? null;
+}
+
 /** `text` with the dictionary's rules, which keep out of stage directions, markup and links. */
 export function applyDictionary(text: string, rules: PronunciationRule[] | undefined, family: string): string {
   return rules?.length ? applyPronunciations(text, rules, family).text : text;

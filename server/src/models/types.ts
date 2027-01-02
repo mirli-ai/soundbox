@@ -22,6 +22,7 @@
  * subtly different progress contracts.
  */
 
+import type { WordTime } from "../speech/words.js";
 import type { Audio } from "../audio/dsp.js";
 import type { ModelInfo, ModelProvider } from "../schemas.js";
 import type { EditSpec, ProgressFn, VcSettings, VcTarget } from "./audiocpp.js";
@@ -113,6 +114,10 @@ export interface GenerationModel {
     sourceWavPath: string,
     options?: { progress?: ProgressFn },
   ): Promise<{ stemName: string; audio: RenderedAudio }[]>;
+  /** When each word of `text` is said in a 16 kHz mono clip of it. On the CPU,
+   *  outside the model manager, like `transcribeOnCpu`. Only on "align"-task
+   *  models; null when the weights or the binary are missing. */
+  alignOnCpu?(wavPath: string, text: string, language: string): Promise<WordTime[] | null>;
   /** Speech to text. Only on "asr"-task models. */
   transcribe?(
     wavPath: string,

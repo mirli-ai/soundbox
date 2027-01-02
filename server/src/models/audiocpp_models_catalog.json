@@ -381,6 +381,42 @@
       "verified": true
     },
     {
+      "id": "audiocpp-qwen3-forced-aligner",
+      "name": "Qwen3 Forced Aligner 0.6B (audio.cpp)",
+      "vendor": "Qwen (Alibaba)",
+      "description": "Finds when each word of a read is said, through audio.cpp's --task align: 11 languages, up to 5 minutes at a time. Not a generator - Mirli uses it when a read asks for word timings, on the CPU. Run end-to-end against audio.cpp: a 4-second English clip took about 4 seconds.",
+      "family": "qwen3_forced_aligner",
+      "audiocpp_package_id": "qwen3_forced_aligner_0_6b_q8_0",
+      "audiocpp_target_dir": "Qwen3-ForcedAligner-0.6B-GGUF",
+      "audiocpp_strip_prefix": "Qwen3-ForcedAligner-0.6B-GGUF",
+      "category": "utility",
+      "hf_repo": "audio-cpp/audio.cpp-gguf",
+      "weights_glob": "Qwen3-ForcedAligner-0.6B-GGUF/qwen3-forced-aligner-0.6b-q8_0.gguf",
+      "license": {
+        "name": "Apache License 2.0",
+        "commercial": "yes",
+        "url": "https://huggingface.co/Qwen/Qwen3-ForcedAligner-0.6B",
+        "note": "The model card declares license: apache-2.0. Commercial use permitted; keep the licence and NOTICE when redistributing the weights."
+      },
+      "max_duration_s": 300.0,
+      "sample_rate": 16000,
+      "channels": 1,
+      "vram_estimate_mb": 2000,
+      "defaults": {},
+      "request_options": {},
+      "supports": {
+        "negative_prompt": false,
+        "seed": false,
+        "steps": false,
+        "cfg": false,
+        "lyrics": false
+      },
+      "max_cfg": null,
+      "task": "align",
+      "gated": false,
+      "verified": true
+    },
+    {
       "id": "audiocpp-bs-roformer-sep",
       "name": "BS-RoFormer stem separation (audio.cpp)",
       "vendor": "Unverified",
