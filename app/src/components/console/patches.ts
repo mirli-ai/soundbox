@@ -9,6 +9,8 @@
  */
 
 import { useCallback, useSyncExternalStore } from "react";
+import { getText } from "@/i18n/app";
+import { consoleText } from "@/i18n/en/app/console";
 import type { ComposerSettings } from "@/lib/session-store";
 
 export interface Patch {
@@ -56,7 +58,7 @@ function subscribe(l: () => void) {
 export function patchName(s: ComposerSettings): string {
   const p = s.prompt.trim();
   if (p) return p.length > 28 ? `${p.slice(0, 27)}…` : p;
-  return s.modelId || "empty";
+  return s.modelId || getText(consoleText).patches.unnamed;
 }
 
 export function usePatches() {
