@@ -180,20 +180,25 @@ export function ChapterPane({
     if (followId) scrollTo.current(keyList.current.indexOf(followId));
   }, [followId]);
 
+  const modelOf = useCallback(
+    (p: Paragraph) =>
+      resolveModel({
+        paragraphModel: p.model_id,
+        characterModel: characterById(book.characters, p.character_id)?.model_id ?? null,
+        multiCast: book.settings.cast_mode === "multi",
+        bookModel: book.settings.model_id,
+        voiceId: p.voice_id,
+        voices: tts.allVoices,
+        models: tts.models,
+      }),
+    [book.characters, book.settings.cast_mode, book.settings.model_id, tts.allVoices, tts.models],
+  );
+
   const generate = useCallback(
     (targets: Paragraph[]) => {
       for (const p of targets) {
         if (p.locked || !p.text.trim() || p.kind !== "line") continue;
-        const character = characterById(book.characters, p.character_id);
-        const model = resolveModel({
-          paragraphModel: p.model_id,
-          characterModel: character?.model_id ?? null,
-          multiCast: book.settings.cast_mode === "multi",
-          bookModel: book.settings.model_id,
-          voiceId: p.voice_id,
-          voices: tts.allVoices,
-          models: tts.models,
-        });
+        const model = modelOf(p);
         if (!model) {
           toast.error("No text-to-speech model is installed.", {
             description: "Install one from the Models page to voice paragraphs.",
@@ -234,7 +239,7 @@ export function ChapterPane({
           });
       }
     },
-    [book, chapter.id, chapter.story_id, qc, tts.allVoices, tts.models],
+    [book.id, chapter.id, chapter.story_id, qc, modelOf],
   );
 
   // Latest values for the stable row actions below.
@@ -341,6 +346,10 @@ export function ChapterPane({
   const rowActions = useMemo<RowActions>(
     () => ({
       ...actions,
+      reader: (p) => {
+        const id = modelOf(p);
+        return tts.models.find((m) => m.id === id);
+      },
       extra: (p) =>
         p.kind === "line" ? (
           <NotesButton
@@ -352,7 +361,7 @@ export function ChapterPane({
           />
         ) : null,
     }),
-    [actions, book.id, notesBySegment, playAt, playingId, position],
+    [actions, book.id, modelOf, notesBySegment, playAt, playingId, position, tts.models],
   );
 
   // Keyboard.

@@ -8,6 +8,7 @@
  * Auto-Regenerate, research §4). Pure, tested on synthetic audio.
  */
 
+import { stripTags, pauseSeconds } from "../speech/tags.js";
 import type { Audio } from "../audio/dsp.js";
 
 export interface QcResult {
@@ -108,7 +109,9 @@ export interface QcOptions {
   transcript?: string | null;
 }
 
-export function qcClip(audio: Audio, sampleRate: number, text: string, opts: QcOptions = {}): QcResult {
+export function qcClip(audio: Audio, sampleRate: number, written: string, opts: QcOptions = {}): QcResult {
+  // Tags are not words, and a pause that was asked for is not a slow read.
+  const text = stripTags(written);
   const n = audio[0]?.length ?? 0;
   const duration = n / sampleRate;
   let peak = 0;
@@ -130,7 +133,7 @@ export function qcClip(audio: Audio, sampleRate: number, text: string, opts: QcO
   }
   // Short lines vary a lot, so they get an absolute allowance too.
   const lo = Math.min(expected * 0.4, expected - 1.5);
-  const hi = Math.max(expected * 2.5, expected + 3);
+  const hi = Math.max(expected * 2.5, expected + 3) + pauseSeconds(written);
   if (!failed.includes("silence") && (voiced < lo || duration > hi)) {
     failed.push("length");
     notes.push(`${duration.toFixed(1)} s where about ${expected.toFixed(1)} s was expected`);

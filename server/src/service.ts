@@ -62,7 +62,7 @@ import { migrateLayout } from "./models/audiocppMigrate.js";
 import { cloneTranscriptOptions } from "./models/cloneTranscript.js";
 import { withRequirements } from "./models/params.js";
 import { llmModelSpec } from "./models/llmCatalog.js";
-import { CancelledJob, ModelError, StreamUnsupported } from "./errors.js";
+import { CancelledJob, ModelError, NothingToRead, StreamUnsupported } from "./errors.js";
 import { buildFailure } from "./failure.js";
 import { JobHandle, JobManager } from "./jobs.js";
 import { LlmService, type LlmStatus } from "./llm/service.js";
@@ -179,7 +179,9 @@ import { envVar } from "./env.js";
 import { InstrumentLibrary, instrumentManifest } from "./instruments/index.js";
 import { newVoiceLabels } from "./voices/attributes.js";
 import { DesignTakes, designRequest } from "./voices/design.js";
+import { speakPlan, streamPlan } from "./speech/perform.js";
 import { prepareSpeech, type ReadNumbers } from "./speech/prepare.js";
+import { hasWords, leftOut, noWords, planSpeech, stripTags, TagError, type SpeechPlan } from "./speech/tags.js";
 import { seedStarterVoices } from "./voices/starters.js";
 
 const log = getLogger("mirli.service");
@@ -1398,6 +1400,8 @@ export class MirliService {
       segment.voice_id ?? null, info.family,
       this.deliveryFor(segment, info.family, req.request_options),
     );
+    const plan = parts?.length ? null : this.linePlan(spoken, info, segment.voice_id,
+      { ...req.load_options, ...requestOptions }, req.read_numbers, segment.language);
     if (!model.loaded) {
       handle?.phase("loading", `Loading ${info.name}`);
       await this.models.load(req.model, (f, m) => handle?.progress(f * 0.2, m, "loading"));
@@ -1411,7 +1415,7 @@ export class MirliService {
       () =>
         parts?.length // [audiobooks:voice] dialogue in the character's voice, the rest narrated
           ? this.speakParts(segment, parts, req, handle)
-          : model.speak(this.spokenText(spoken, info, segment.voice_id, { ...req.load_options, ...requestOptions }, req.read_numbers, segment.language), { // [audiobooks:voice]
+          : speakPlan(model, plan!, { // [audiobooks:voice]
               voiceRefPath: refPath,
               voiceId: builtinId,
               seed: req.seed ?? null,
@@ -1420,7 +1424,7 @@ export class MirliService {
               loadOptions: req.load_options,
               requestOptions,
               progress: handle ? reporter(handle, 0.2, 0.7, "Speaking") : undefined,
-            }),
+            }, () => handle?.checkCancelled()),
       req.seed !== null && req.seed !== undefined,
       (f) => handle?.phase("generating", `Speaking: trying again, the first take was ${f[0]}`),
       listener ? (c) => this.listenTo(c, spoken, listener, budget) : undefined,
@@ -1513,7 +1517,11 @@ export class MirliService {
     this.resolveVoice(segment.voice_id ?? null, info.family);
     return this.jobs.submit("segment", { ...request, segment_id: segmentId }, async (handle) => {
       const segment = await this.generateSegment(segmentId, request, handle);
-      return { sounds: segment?.sound_id ? [segment.sound_id] : [], segment_id: segmentId };
+      const left = leftOut(request.text ?? segment?.text ?? "", info.family);
+      return {
+        sounds: segment?.sound_id ? [segment.sound_id] : [], segment_id: segmentId,
+        ...(left.length ? { tags_left_out: left } : {}),
+      };
     });
   }
 
@@ -2002,8 +2010,10 @@ export class MirliService {
     req: SegmentGenerate,
     handle?: JobHandle,
   ): Promise<{ audio: dsp.Audio; sampleRate: number }> {
-    const pieces: { audio: dsp.Audio; text: string }[] = [];
+    const pieces: { audio: dsp.Audio; text: string; before_s: number }[] = [];
     let rate = 0;
+    /** Silence from a part that was only a pause, put before the next one. */
+    let owed = 0;
     for (const [i, part] of parts.entries()) {
       const m = this.models.get(part.model);
       const info = m.describe();
@@ -2015,7 +2025,12 @@ export class MirliService {
       }
       this.models.touch();
       const v = this.resolveVoice(part.voice_id, info.family, this.deliveryFor(segment, info.family, req.request_options));
-      const clip = await m.speak(this.spokenText(part.text, info, part.voice_id, { ...req.load_options, ...v.requestOptions }, req.read_numbers, segment.language), {
+      const plan = this.speechPlan(part.text, info, part.voice_id, { ...req.load_options, ...v.requestOptions }, req.read_numbers, segment.language);
+      if (!hasWords(plan)) {
+        owed += plan.pieces.reduce((s, p) => s + ("pause_s" in p ? p.pause_s : 0), 0);
+        continue;
+      }
+      const clip = await speakPlan(m, plan, {
         voiceRefPath: v.refPath,
         voiceId: v.builtinId,
         seed: req.seed ?? null,
@@ -2023,16 +2038,20 @@ export class MirliService {
         cfg: req.cfg ?? null,
         loadOptions: req.load_options,
         requestOptions: v.requestOptions,
-      });
+      }, () => handle?.checkCancelled());
       handle?.progress(0.2 + (0.7 * (i + 1)) / parts.length, "Speaking", "generating");
       if (!rate) rate = clip.sampleRate;
       const audio = clip.sampleRate === rate ? clip.audio : dsp.resampleAudio(clip.audio, clip.sampleRate, rate);
-      pieces.push({ audio: dsp.trimSilence(audio, rate), text: part.text });
+      // A plan with pauses is trimmed inside: trimming it here would cut a
+      // pause written at either end of it.
+      pieces.push({ audio: plan.pieces.length > 1 ? audio : dsp.trimSilence(audio, rate), text: stripTags(part.text), before_s: owed });
+      owed = 0;
     }
+    if (!pieces.length) throw new ModelError("This line has no words to read.");
     const joined: dsp.Audio[] = [];
     pieces.forEach((p, i) => {
-      if (i > 0) {
-        const gap = Math.round(partGapS(pieces[i - 1]!.text) * rate);
+      if (i > 0 || p.before_s) {
+        const gap = Math.round(((i > 0 ? partGapS(pieces[i - 1]!.text) : 0) + p.before_s) * rate);
         joined.push(Array.from({ length: p.audio.length }, () => new Float32Array(gap)));
       }
       joined.push(p.audio);
@@ -2040,19 +2059,26 @@ export class MirliService {
     return { audio: dsp.concatAudio(joined, rate), sampleRate: rate };
   }
 
+  /** The plan for a whole line, which has to have something to say. */
+  private linePlan(...args: Parameters<MirliService["speechPlan"]>): SpeechPlan {
+    const plan = this.speechPlan(...args);
+    if (!hasWords(plan)) throw new NothingToRead(noWords(plan));
+    return plan;
+  }
+
   /** `text` as the model should get it: the one step every read goes through. */
-  private spokenText(
+  private speechPlan(
     text: string,
     info: ModelInfo,
     voiceId: string | null | undefined,
     options: Record<string, string>,
     readNumbers: ReadNumbers | null | undefined,
     textLanguage?: string | null,
-  ): string {
+  ): SpeechPlan {
     const builtin = voiceId?.startsWith(BUILTIN_VOICE_PREFIX) ? voiceId.slice(BUILTIN_VOICE_PREFIX.length) : null;
     const saved = voiceId && !builtin ? this.db.getVoice(voiceId) : null;
     const about = saved?.attributes ?? info.voice_attributes?.[builtin ?? "default"];
-    return prepareSpeech(text, {
+    const said = prepareSpeech(text, {
       family: info.family,
       language: options.language ?? options.lang,
       textLanguage,
@@ -2060,6 +2086,11 @@ export class MirliService {
       voiceAccent: about?.accent,
       readNumbers: readNumbers ?? this.config.settings.read_numbers,
     });
+    try {
+      return planSpeech(said, info.family);
+    } catch (exc) {
+      throw exc instanceof TagError ? new ModelError(exc.message) : exc;
+    }
   }
 
   private resolveVoice(
@@ -3398,7 +3429,8 @@ export class MirliService {
     const info = model.describe();
     const design = info.voice_design;
     if (!design) throw new ModelError(`${info.name} cannot make a voice from a description.`);
-    const text = req.text || design.sample_text;
+    // The line is heard to judge a voice, and becomes its transcript: words only.
+    const text = stripTags(req.text || "") || design.sample_text;
     const asked = designRequest(design.option, req.description, text);
 
     const runner = async (handle: JobHandle): Promise<Record<string, unknown>> => {
@@ -3910,7 +3942,9 @@ export class MirliService {
       }
     }
     for (const line of request.lines) {
-      this.resolveVoice(line.voice_id ?? null, this.models.get(line.model ?? request.model).describe().family);
+      const info = this.models.get(line.model ?? request.model).describe();
+      this.resolveVoice(line.voice_id ?? null, info.family);
+      this.linePlan(line.text, info, line.voice_id, {}, "off");
     }
 
     // Same session handling as generate, for the same reason: a read started
@@ -3969,9 +4003,12 @@ export class MirliService {
     // a 60-line script after five minutes of work, because one voice id was
     // stale, is the worst possible time to find out.
     const resolved = req.lines.map((line) => {
-      const family = this.models.get(line.model ?? req.model).describe().family;
-      return { line, ...this.resolveVoice(line.voice_id ?? null, family,
-        withRequirements(family, req.request_options)) };
+      const lineInfo = this.models.get(line.model ?? req.model).describe();
+      const voice = this.resolveVoice(line.voice_id ?? null, lineInfo.family,
+        withRequirements(lineInfo.family, req.request_options));
+      const plan = this.linePlan(line.text, lineInfo, line.voice_id,
+        { ...req.load_options, ...voice.requestOptions }, req.read_numbers);
+      return { line, plan, ...voice };
     });
 
     const clips: { audio: dsp.Audio; sampleRate: number }[] = [];
@@ -3984,7 +4021,7 @@ export class MirliService {
     const n = resolved.length;
     for (let i = 0; i < n; i++) {
       handle.checkCancelled();
-      const { line, refPath, builtinId, requestOptions } = resolved[i]!;
+      const { line, plan, refPath, builtinId, requestOptions } = resolved[i]!;
       const base = 0.2 + (i / n) * 0.7;
       const span = 0.7 / n;
       const label = n > 1 ? `Line ${i + 1}/${n}` : "Speaking";
@@ -4004,14 +4041,12 @@ export class MirliService {
       this.models.touch();
       handle.phase("generating", label);
 
-      const said = this.spokenText(line.text, lineInfo, line.voice_id,
-        { ...req.load_options, ...requestOptions }, req.read_numbers);
       // Each line is checked on its own: one silent line in a dialogue would
       // never show in a whole-file check, and re-speaking one line is cheaper
       // than re-speaking the read.
       const spoken = await speakChecked(
         () =>
-          lineModel.speak(said, {
+          speakPlan(lineModel, plan, {
             voiceRefPath: refPath,
             voiceId: builtinId,
             // One delivery for the whole read: `speak` is the one-off path with
@@ -4024,7 +4059,7 @@ export class MirliService {
             cfg: req.cfg ?? null,
             loadOptions: req.load_options,
             progress: reporter(handle, base, span, label),
-          }),
+          }, () => handle.checkCancelled()),
         req.seed !== null && req.seed !== undefined,
         (f) => {
           log.info(`line ${i + 1} of a ${req.model} read failed its check (${f.join("; ")}); speaking it again`);
@@ -4114,7 +4149,8 @@ export class MirliService {
     this.db.insertSound(sound, `${soundId}.wav`);
 
     this.models.touch();
-    return { sounds: [soundId] };
+    const left = new Set(resolved.flatMap((r) => r.plan.left_out));
+    return { sounds: [soundId], ...(left.size ? { tags_left_out: [...left] } : {}) };
   }
 
   /* ------------------------------------------------------------ speak stream */
@@ -4147,6 +4183,7 @@ export class MirliService {
       info.family,
       withRequirements(info.family, req.request_options),
     );
+    const plan = this.linePlan(req.text, info, req.voice_id, requestOptions, req.read_numbers);
 
     const release = this.jobs.acquireExclusive();
     const startedAt = Date.now();
@@ -4159,8 +4196,7 @@ export class MirliService {
     try {
       if (!model.loaded) await this.models.load(req.model, () => {});
       this.models.touch();
-      const said = this.spokenText(req.text, info, req.voice_id, requestOptions, req.read_numbers);
-      const chunks = model.speakStream(said, {
+      const chunks = streamPlan(model as Parameters<typeof streamPlan>[0], plan, {
         voiceRefPath: refPath,
         voiceId: builtinId,
         seed: req.seed ?? null,

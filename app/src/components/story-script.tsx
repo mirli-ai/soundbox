@@ -42,11 +42,13 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { DeliveryControls } from "@/components/delivery-controls";
 import { EmptyState } from "@/components/empty-state";
+import { SpeechTagMenu, UnsupportedTags } from "@/components/speech-tag-menu";
 import { ScriptImportPanel } from "@/components/script-import-panel";
 import { autoCast, castVoices, SAMPLE_SCRIPT } from "@/lib/script-parse";
 import { PeakScrubber } from "@/components/peak-scrubber";
 import { VoiceAvatar } from "@/components/voice-avatar";
 import { VoiceFilterBar } from "@/components/voice-filters";
+import { unsupportedTags } from "@/lib/speech-tags";
 import { searchVoices, type AttributeFilter } from "@/lib/voice-attributes";
 import { cn } from "@/lib/utils";
 import type {
@@ -66,6 +68,8 @@ export interface StoryScriptProps {
   segments: StorySegment[];
   voices: Voice[];
   model: Model | undefined;
+  /** The model that reads a line, by its voice. */
+  modelFor?: (segment: StorySegment) => Model | undefined;
   selectedId: string | null;
   onSelect: (id: string) => void;
   onPatch: (id: string, patch: SegmentPatch) => void;
@@ -107,6 +111,7 @@ export function StoryScript({
   segments,
   voices,
   model,
+  modelFor,
   selectedId,
   onSelect,
   onPatch,
@@ -291,6 +296,7 @@ export function StoryScript({
             onAudition={() => onAudition(segment.id)}
             params={params}
             modelName={model?.name}
+            reader={modelFor ? modelFor(segment) : model}
             storyOptions={storyOptions}
             onOptions={(request_options) => onPatch(segment.id, { request_options })}
           />
@@ -347,6 +353,7 @@ function LineRow({
   onAudition,
   params,
   modelName,
+  reader,
   storyOptions,
   onOptions,
 }: {
@@ -379,6 +386,8 @@ function LineRow({
    *  none, which the panel says in words rather than showing nothing. */
   params: ModelParam[];
   modelName?: string;
+  /** The model this line is read on: it decides which tags work. */
+  reader: Model | undefined;
   /** The story's default, shown behind any value this line has not set. */
   storyOptions: Record<string, string>;
   onOptions: (next: Record<string, string>) => void;
@@ -595,6 +604,17 @@ function LineRow({
           {/* Only for a line that departs from the story's delivery, or a
               hover — a settings icon on every row all the time is the chrome
               this editor exists to keep out of the way. */}
+          <SpeechTagMenu
+            area={areaRef}
+            value={text}
+            onInsert={(next) => {
+              setText(next);
+              commit(next);
+            }}
+            supported={reader?.performance_tags}
+            disabled={readOnly}
+            className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 no-hover:opacity-100"
+          />
           <DeliveryButton
             icon
             label="Delivery"
@@ -639,6 +659,11 @@ function LineRow({
           </Button>
         </div>
       </div>
+
+      <UnsupportedTags
+        tags={unsupportedTags(text, reader?.performance_tags, reader?.family)}
+        className="mt-0.5 pl-1.5"
+      />
 
       {menuOpen && (
         <VoiceMenu

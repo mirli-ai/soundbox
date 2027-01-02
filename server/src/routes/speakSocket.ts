@@ -14,7 +14,8 @@ import type { WebSocket } from "ws";
 import { z, ZodError } from "zod";
 
 import { SentenceBuffer } from "../audio/sentences.js";
-import { CancelledJob, GpuBusy, StreamUnsupported } from "../errors.js";
+import { TagCarry } from "../speech/tags.js";
+import { CancelledJob, GpuBusy, NothingToRead, StreamUnsupported } from "../errors.js";
 import { speakStreamRequestSchema } from "../schemas.js";
 import type { MirliService } from "../service.js";
 import { MAX_PENDING_CHARS, SpeechSession } from "../sockets/session.js";
@@ -63,6 +64,7 @@ interface Setup {
 class Utterance {
   readonly stopper = new AbortController();
   readonly buffer = new SentenceBuffer();
+  readonly tags = new TagCarry();
   /** Characters of the sentences that are queued or being read. */
   queued = 0;
   rate: number | null = null;
@@ -180,12 +182,17 @@ class SpeakSession extends SpeechSession {
   }
 
   private say(utterance: Utterance, sentence: string): void {
+    const text = utterance.tags.next(sentence);
+    if (text === null) return;
     utterance.askedAt ||= Date.now();
     utterance.queued += sentence.length;
     this.enqueue(async () => {
       if (utterance.stopper.signal.aborted) return;
       try {
-        await this.read(utterance, sentence);
+        await this.read(utterance, text).catch((exc: unknown) => {
+          // "[laugh]" on its own, and this model cannot: nothing to hear.
+          if (!(exc instanceof NothingToRead)) throw exc;
+        });
         utterance.queued -= sentence.length;
       } catch (exc) {
         if (utterance.stopper.signal.aborted || !this.open) return;

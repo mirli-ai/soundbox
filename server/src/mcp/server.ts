@@ -46,6 +46,7 @@ import type {
 } from "../schemas.js";
 import { masterSettingsSchema } from "../schemas.js";
 import type { MirliService } from "../service.js";
+import { hasWords, leftOut, noWords, planSpeech } from "../speech/tags.js";
 import { storyCaptions } from "../story-captions.js";
 import { findSections } from "../llm/docs.js";
 import { markerAtSchema, markerNameSchema } from "../routes/story-video.js";
@@ -119,9 +120,14 @@ a line with no voice, or a voice with no model, gets a ready one. The result
 reports the models used, and \`notes\` says when a voice's model was not
 installed and the line was read on something else; pass that on to the user.
 
-How a line is *performed* is a separate lever from what it says, and it lives
-in flags rather than in the text: writing "(whispering)" into a line makes the
-model say the word "whispering". Pass \`delivery\` instead — on
+A moment inside a line is a tag in square brackets: "[pause 1s]", "[laugh]",
+"[whisper]". A pause works on every model. The others work only where
+mirli.list_models has them in the model's \`performance_tags\`; any other is
+taken out before the read, never read aloud, and named in \`notes\`. Use only
+those spellings: a direction in round brackets, "(whispering)", is read aloud.
+
+How a whole line is *performed* is a separate lever, in flags rather than in
+the text. Pass \`delivery\` — on
 mirli.create_story for the whole script, on a line in mirli.add_lines, or
 on mirli.update_line for one exception. The names are per model family and
 mirli.list_models returns them as \`delivery\`; an unknown name is ignored
@@ -297,6 +303,9 @@ export interface ModelSummary {
    * own parameter table, not guessed — see models/params.ts.
    */
   delivery?: DeliveryOption[];
+  /** For a text-to-speech model, the tags a line can hold ("pause", "laugh",
+   *  "whisper"), written in square brackets. Any other is left out. */
+  performance_tags?: string[];
 }
 
 /** One knob, flattened for an agent: enough to choose a value without a
@@ -400,6 +409,7 @@ function summarise(info: ModelInfo): ModelSummary {
     gated: info.gated,
     supports: summariseSupports(info.supports),
     voice_design: info.voice_design ? true : undefined,
+    performance_tags: info.task === "tts" ? info.performance_tags : undefined,
     delivery:
       info.task === "tts" && info.params.length > 0
         ? info.params.map((p) => ({
@@ -566,8 +576,9 @@ export const MCP_TOOLS: McpToolInfo[] = [
       "Read text aloud in a saved voice and save it to the library. One line " +
       "or several with different voices, each on its own voice's model " +
       "unless `model` overrides it. Blocks until the audio is on disk. " +
-      "`delivery` shapes the performance — never write stage directions into " +
-      "the text, they get read aloud. For anything you want to keep and " +
+      "`delivery` shapes the performance, and a tag in the text marks a moment: " +
+      "[pause 1s] on any model, [laugh] or [whisper] where the model's " +
+      "`performance_tags` has it. Any other stage direction is read aloud. For anything you want to keep and " +
       "arrange, build a story instead.",
     calls: 0,
   },
@@ -1595,14 +1606,21 @@ async function ttsResolver(
 }
 
 /** What a multi-line read used, in a shape worth handing back: a count per
- *  model, and each fallback note once rather than once per line. */
-function modelsUsed(choices: TtsChoice[]): {
+ *  model, each fallback note once rather than once per line, and the tags
+ *  that were left out because the model cannot perform them. */
+function modelsUsed(svc: MirliService, choices: TtsChoice[], texts: string[]): {
   models: Record<string, number>;
   notes?: string[];
 } {
   const models: Record<string, number> = {};
   for (const c of choices) models[c.model] = (models[c.model] ?? 0) + 1;
   const notes = [...new Set(choices.flatMap((c) => (c.note ? [c.note] : [])))];
+  const left = new Map<string, Set<string>>();
+  choices.forEach((c, i) => {
+    const info = svc.models.get(c.model).describe();
+    for (const tag of leftOut(texts[i] ?? "", info.family)) left.set(info.name, (left.get(info.name) ?? new Set()).add(`[${tag}]`));
+  });
+  for (const [name, tags] of left) notes.push(`${name} can't perform ${[...tags].join(", ")}, so it was left out.`);
   return { models, notes: notes.length ? notes : undefined };
 }
 
@@ -2000,7 +2018,7 @@ export function buildMcp(
         if (job.status !== "done") throw new Error(job.error ?? "The read " + job.status);
         const ids = (job.result?.sounds as string[]) ?? [];
         rec.setSounds(ids);
-        const { models, notes } = modelsUsed(choices);
+        const { models, notes } = modelsUsed(svc, choices, lines.map((l) => l.text));
         return json(
           ids.map((id) => ({
             ...toResult(svc, svc.getSound(id)!),
@@ -2167,6 +2185,10 @@ export function buildMcp(
         // Resolved before reading anything, so a script with no usable model
         // fails now rather than after the first few lines have been read.
         const choices = todo.map((l) => resolve(l.voice_id));
+        todo.forEach((l, i) => {
+          const plan = planSpeech(l.text, svc.models.get(choices[i]!.model).describe().family);
+          if (!hasWords(plan)) throw new Error(`Line ${l.id} ("${l.text.slice(0, 60)}"): ${noWords(plan)}`);
+        });
         if (choices[0]) rec.setModel(choices[0].model);
 
         return claiming(svc, story_id, "reading the script", async () => {
@@ -2187,7 +2209,7 @@ export function buildMcp(
           done.push(...((job.result?.sounds as string[]) ?? []));
         }
         rec.setSounds(done);
-        return json({ read: done.length, ...modelsUsed(choices), ...storySummary(svc, story_id) });
+        return json({ read: done.length, ...modelsUsed(svc, choices, todo.map((l) => l.text)), ...storySummary(svc, story_id) });
         });
       }),
   );

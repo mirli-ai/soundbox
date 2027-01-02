@@ -20,8 +20,9 @@ import type { Socket } from "node:net";
 
 import * as dsp from "../audio/dsp.js";
 import { SentenceBuffer } from "../audio/sentences.js";
+import { TagCarry } from "../speech/tags.js";
 import { splitLongParagraph } from "../audiobook/import/text.js";
-import { GpuBusy, QueueFull } from "../errors.js";
+import { GpuBusy, NothingToRead, QueueFull } from "../errors.js";
 import { getLogger } from "../logging.js";
 import { languageOption, voiceFits } from "../routes/elevenlabs.js";
 import {
@@ -87,6 +88,7 @@ interface VoiceRequest {
 interface SpeechStream {
   voice: VoiceRequest;
   buffer: SentenceBuffer;
+  tags: TagCarry;
   chars: number;
   out: AudioOut;
 }
@@ -294,6 +296,7 @@ export class WyomingConnection {
         this.stream = {
           voice: voiceOf(data),
           buffer: new SentenceBuffer(),
+          tags: new TagCarry(),
           chars: 0,
           out: new AudioOut((...args) => this.send(...args)),
         };
@@ -331,8 +334,10 @@ export class WyomingConnection {
     this.checkWaiting();
     const voice = voiceOf(data);
     const out = new AudioOut((...args) => this.send(...args));
+    const tags = new TagCarry();
     for (const part of wanted ? splitLongParagraph(wanted, MAX_READ_CHARS) : []) {
-      this.run(() => this.speak(part, voice, out));
+      const text = tags.next(part);
+      if (text !== null) this.run(() => this.speak(text, voice, out));
     }
     this.run(async () => out.stop());
   }
@@ -355,7 +360,10 @@ export class WyomingConnection {
 
   /** Not held to `MAX_WAITING`: the text limit bounds these. */
   private say(stream: SpeechStream, sentences: string[]): void {
-    for (const sentence of sentences) this.run(() => this.speak(sentence, stream.voice, stream.out));
+    for (const sentence of sentences) {
+      const text = stream.tags.next(sentence);
+      if (text !== null) this.run(() => this.speak(text, stream.voice, stream.out));
+    }
   }
 
   private tooLong(): OpenAiHttpError {
@@ -385,7 +393,12 @@ export class WyomingConnection {
       keep: false,
       client: CLIENT,
     };
-    for await (const { rate, pcm } of readPcm(this.svc, this.abort.signal, read, out.rate)) out.write(rate, pcm);
+    try {
+      for await (const { rate, pcm } of readPcm(this.svc, this.abort.signal, read, out.rate)) out.write(rate, pcm);
+    } catch (exc) {
+      // "[laugh]" on its own, and this model cannot: nothing to hear.
+      if (!(exc instanceof NothingToRead)) throw exc;
+    }
   }
 
   /** Wait until the client has read most of what it was sent. */

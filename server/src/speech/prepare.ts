@@ -8,6 +8,7 @@
 
 import { detectLanguage, likelyForeign, soundsEnglish } from "../audiobook/import/lang.js";
 import { readNumbers } from "./numbers.js";
+import { stripTags } from "./tags.js";
 
 export const READ_NUMBERS = ["auto", "on", "off"] as const;
 export type ReadNumbers = (typeof READ_NUMBERS)[number];
@@ -68,6 +69,6 @@ export function isEnglish(text: string, ctx: Pick<SpokenContext, "language" | "t
 export function prepareSpeech(text: string, ctx: SpokenContext): string {
   if (ctx.readNumbers === "off") return text;
   if (ctx.readNumbers !== "on" && READS_NUMBERS_ITSELF.has(ctx.family)) return text;
-  if (!isEnglish(text, ctx)) return text;
+  if (!isEnglish(stripTags(text), ctx)) return text;
   return readNumbers(text, { british: [ctx.voiceAccent, ctx.language, ctx.textLanguage].some((s) => BRITISH.test(s ?? "")) });
 }
