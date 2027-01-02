@@ -168,7 +168,7 @@ A successful response is `200 OK`:
 | Field | Type | Description |
 |---|---|---|
 | `items` | object[] | Each has a `distance`, 0 for the same sound and never over 5, and the `sound` |
-| `pending` | integer | Sounds not measured yet, and so not in `items`. At 0, the list is complete |
+| `pending` | integer | Sounds not measured yet, and so not in `items`. A sound whose file is missing is in neither |
 | `comparable` | boolean | `false` for a sound that is silent or can't be read |
 
 Of any two of the effects the scale was made from, 7% are closer than 5.

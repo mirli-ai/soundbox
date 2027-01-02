@@ -68,6 +68,11 @@ describe("what a sound is like", () => {
 });
 
 describe("readWavStart", () => {
+  it("hears a sound whose channels cancel out", () => {
+    const a = hit(1)[0]!;
+    expect(apart([a], [a, a.map((v) => -v)])).toBeLessThan(0.1);
+  });
+
   it("reads only the start, the same as the whole file has it", () => {
     const dir = mkdtempSync(join(tmpdir(), "similar-"));
     const path = join(dir, "a.wav");
@@ -158,6 +163,41 @@ describe("finding similar sounds", () => {
     for (const none of [silent, broken, missing]) {
       expect((await find(none)).body).toEqual({ comparable: false, pending: 0, items: [] });
     }
+  }, 30_000);
+
+  it("finds a sound that starts late in a long file", async () => {
+    const late = new Float32Array(N(46));
+    late.set(hit(2)[0]!, N(45));
+    const id = add(hit(1), "Hit");
+    add([late], "Late");
+    await app.soundbox.similar.settled();
+    expect(names((await find(id)).body)).toEqual(["Late"]);
+  }, 30_000);
+
+  it("follows a profile switch, also in the middle of measuring", async () => {
+    const svc = app.soundbox;
+    for (let i = 0; i < 4; i++) add(hit(i + 1), `Hit ${i}`);
+    svc.similar.start(0);
+    await new Promise((r) => setTimeout(r, 20));
+    await svc.switchProfile(svc.createProfile("Other").id);
+    const id = add(hit(1), "Here");
+    add(hit(2), "Same hit");
+    await svc.similar.settled();
+    expect(names((await find(id)).body)).toEqual(["Same hit"]);
+    await svc.switchProfile("default");
+    await svc.similar.settled();
+    expect((await find(svc.listSounds().items[0]!.id)).body.items).toHaveLength(3);
+  }, 30_000);
+
+  it("carries on after a database error", async () => {
+    const { similar, db } = app.soundbox;
+    const id = add(hit(1), "Hit");
+    similar.start(60_000);
+    db.sqlite.exec("ALTER TABLE sound_features RENAME TO gone");
+    await similar.settled();
+    db.sqlite.exec("ALTER TABLE gone RENAME TO sound_features");
+    await similar.settled();
+    expect((await find(id)).body).toMatchObject({ comparable: true, pending: 0 });
   }, 30_000);
 
   it("answers over MCP", async () => {

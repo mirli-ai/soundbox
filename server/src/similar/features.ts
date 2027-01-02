@@ -79,15 +79,17 @@ export function soundVector(audio: Audio, sampleRate: number, totalS?: number): 
   });
 }
 
+const peakOf = (ch: Float32Array): number => ch.reduce((peak, v) => Math.max(peak, Math.abs(v)), 0);
+
 /**
  * The numbers as measured, or null for silence, which is like nothing.
  * `totalS` is the sound's length when `audio` is only its beginning.
  */
 export function measure(audio: Audio, sampleRate: number, totalS?: number): number[] | null {
-  const whole = mixToMono(audio);
-  let peak = 0;
-  for (const v of whole) peak = Math.max(peak, Math.abs(v));
-  if (peak < 1e-4) return null;
+  // Channels that cancel out leave an empty mix of an audible sound.
+  const whole = [mixToMono(audio), ...audio].find((ch) => peakOf(ch) >= 1e-4);
+  if (!whole) return null;
+  const peak = peakOf(whole);
   // Against its own peak, so a quiet copy is cut where a loud one is.
   const heard = (v: number): boolean => Math.abs(v) > peak * 10 ** (TRIM_DB / 20);
   const first = whole.findIndex(heard);

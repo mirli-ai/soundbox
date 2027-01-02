@@ -29,6 +29,8 @@ CREATE TABLE IF NOT EXISTS sound_features (
 /** After the server starts, and after a sound is saved. */
 const START_MS = 10_000;
 const SAVED_MS = 2_000;
+/** After an error, such as a full disk. */
+const RETRY_MS = 5 * 60_000;
 
 export interface SimilarSound {
   /** 0 is the same sound. */
@@ -53,7 +55,7 @@ export class SimilarSounds {
   private running: Promise<void> | null = null;
   private timer: NodeJS.Timeout | null = null;
   private closed = false;
-  private started = false;
+  started = false;
   /** One sound in the worker at a time. */
   private turn: Promise<unknown> = Promise.resolve();
   /** Not tried again until the server restarts: no file, or it took the worker down. */
@@ -73,6 +75,7 @@ export class SimilarSounds {
     this.schedule(delay);
   }
 
+  /** Touches the database no more once called, so that can close at once. */
   async close(): Promise<void> {
     this.closed = true;
     this.db.onSoundSaved = null;
@@ -93,6 +96,7 @@ export class SimilarSounds {
     if (this.row(id) === undefined) {
       const job = this.job(id);
       if (job) await this.measure(job);
+      if (this.closed) return null;
     }
     if (this.started) this.schedule(0);
     const target = this.row(id)?.vector;
@@ -174,11 +178,15 @@ export class SimilarSounds {
   private run(): void {
     if (this.closed || this.running) return;
     this.running = this.catchUp()
-      .catch((exc) => log.info(`stopped measuring: ${String(exc)}`))
-      .finally(() => {
+      // More may have been saved while the worker was being put away.
+      .then(() => (!this.closed && this.pending() ? SAVED_MS : null))
+      .catch((exc) => {
+        if (!this.closed) log.warning(`stopped measuring: ${String(exc)}`);
+        return RETRY_MS;
+      })
+      .then((next) => {
         this.running = null;
-        // Saved while the worker was being put away.
-        if (this.started && !this.closed && this.pending()) this.schedule(SAVED_MS);
+        if (this.started && next !== null) this.schedule(next);
       });
   }
 

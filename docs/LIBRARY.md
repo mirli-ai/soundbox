@@ -23,8 +23,8 @@ masters and stems made from it.
 Mirli compares the audio, not names or prompts: the timbre, how the sound
 starts and dies away, its length, and whether it has a pulse. A louder or
 quieter copy counts as the same. It doesn't know what a sound is, so rain and
-applause can come out alike. It compares the first 30 seconds, and a silent
-sound has nothing to compare.
+applause can come out alike. It compares 30 seconds from where the sound
+starts, and a silent sound has nothing to compare.
 
 This needs no model and no download. Each sound is measured once, in the
 background: soon after Mirli starts, and after you make or import one. Until

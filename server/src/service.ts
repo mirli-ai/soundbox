@@ -508,7 +508,7 @@ export class MirliService {
   /** The daily "is there a newer version?" question — see updateCheck.ts. */
   readonly updates: UpdateChecker;
   /** Sounds like a sound, and the background measuring behind it. */
-  readonly similar: SimilarSounds;
+  similar: SimilarSounds;
 
   constructor(config: Config) {
     this.config = config;
@@ -4695,10 +4695,14 @@ export class MirliService {
 
     const previous = this.config.profile;
     this.designTakes.clear();
+    const { started } = this.similar;
+    void this.similar.close();
     this.db.close();
     this.config.useProfile(id);
     this.db = openDatabase(this.config.paths.db, false);
     this.telemetry.useDatabase(this.db);
+    this.similar = new SimilarSounds(this.db, (soundId) => this.absolutePath(soundId));
+    if (started) this.similar.start();
 
     // Settings are per-profile, so the ones that describe the shared model
     // pool have to be re-applied: which audio.cpp models are on and the token

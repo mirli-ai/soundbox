@@ -2,7 +2,7 @@
 
 import { parentPort } from "node:worker_threads";
 
-import { readWavStart } from "../audio/dsp.js";
+import { readWav, readWavStart } from "../audio/dsp.js";
 import { MAX_S, soundVector } from "./features.js";
 
 export interface MeasureJob {
@@ -19,7 +19,12 @@ const READ_S = MAX_S + 10;
 export function measureFile({ path, duration_s }: MeasureJob): Measured {
   try {
     const { audio, sampleRate } = readWavStart(path, READ_S);
-    return { vector: soundVector(audio, sampleRate, duration_s > READ_S ? duration_s : undefined) };
+    const more = duration_s > READ_S;
+    const vector = soundVector(audio, sampleRate, more ? duration_s : undefined);
+    if (vector || !more) return { vector };
+    // It starts later than that.
+    const whole = readWav(path);
+    return { vector: soundVector(whole.audio, whole.sampleRate) };
   } catch (exc) {
     if ((exc as NodeJS.ErrnoException).code) return { missing: true };
     return { vector: null };
