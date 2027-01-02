@@ -202,11 +202,11 @@ describe("every read goes through it", () => {
     });
 
     it("is used by every read, before numbers, and not inside stage directions", async () => {
-      const sound = await speak({ lines: [{ text: "[laughs] Siobhan joined 3M in 1984." }] });
+      const sound = await speak({ lines: [{ text: "[laughs] Siobhan was with 3M in 1984." }] });
       const story = app.soundbox.createStory("Test");
       const line = app.soundbox.createSegment(story.id, { text: "Siobhan." })!;
       await app.soundbox.generateSegment(line.id, { model: MODEL, load_options: {} });
-      expect(spoken()).toEqual(["[laughs] shi-VAWN joined three em in nineteen eighty-four.", "shi-VAWN."]);
+      expect(spoken()).toEqual(["[laughs] shi-VAWN was with three em in nineteen eighty-four.", "shi-VAWN."]);
       expect(sound.prompt).toContain("Siobhan");
       for await (const _ of app.soundbox.speakStream(
         { model: MODEL, text: "Siobhan.", format: "pcm", request_options: {}, save: false, tags: [] },
@@ -216,9 +216,9 @@ describe("every read goes through it", () => {
     });
 
     it("can be left out of one request, and works with numbers off", async () => {
-      await speak({ lines: [{ text: "Siobhan, 5." }], use_dictionary: false });
-      await speak({ lines: [{ text: "Siobhan, 5." }], read_numbers: "off" });
-      expect(spoken()).toEqual(["Siobhan, five.", "shi-VAWN, 5."]);
+      await speak({ lines: [{ text: "Siobhan wants the 5 of them." }], use_dictionary: false });
+      await speak({ lines: [{ text: "Siobhan wants the 5 of them." }], read_numbers: "off" });
+      expect(spoken()).toEqual(["Siobhan wants the five of them.", "shi-VAWN wants the 5 of them."]);
     });
 
     it("matches a term that is markup itself", async () => {
