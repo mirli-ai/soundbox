@@ -86,7 +86,7 @@ import { CaptionsMenu } from "@/components/captions-menu";
 import { StoryScript } from "@/components/story-script";
 import { LibraryPane } from "@/components/library-pane";
 import { PageHeader } from "@/components/header-slot";
-import { canFit } from "@/lib/fit-region";
+import { fitLength } from "@/lib/fit-region";
 import { formatDuration } from "@/lib/format";
 import { StoryTimeline, type PendingClip } from "@/components/story-timeline";
 import { StoryHistory, useHistoryCount } from "@/components/story-history";
@@ -414,8 +414,9 @@ export function StudioEditor({
   const videoExport = useVideoExport(storyId, story.data?.title ?? "", picture.video);
   /** The span marked on the timeline's ruler, for exporting just that. */
   const [region, setRegion] = useState<Region | null>(null);
-  /** New music is made to fit the region and lands on it. */
+  /** New sounds are made to fit the region and land on it. */
   const [fitRegion, setFitRegion] = useState(false);
+  const fit = { region, on: fitRegion, onChange: setFitRegion };
 
   /**
    * Follow a job to its end, once.
@@ -909,8 +910,8 @@ export function StudioEditor({
    */
   const insertSubmit = (): void => {
     if (promptKind.blocker) return;
-    if (fitRegion && region && canFit(musicSession.settings, musicSession.model, region)) {
-      const fitS = Math.round((region.end - region.start) * 1000) / 1000;
+    const fitS = fitLength(musicSession.settings, promptKind.model, fit);
+    if (region && fitS !== null) {
       const target = { startS: region.start, trackIndex: rackLane, durationS: fitS };
       return musicSession.submitWith(undefined, { insert: insertTarget(target), fitS });
     }
@@ -2132,7 +2133,7 @@ export function StudioEditor({
           estimateS={musicSession.estimateS}
           estimateNote={musicSession.estimateNote}
           submitLabel="Generate & insert"
-          fit={{ region, on: fitRegion, onChange: setFitRegion }}
+          fit={fit}
           canSeparate={Boolean(models.data?.some((m) => m.task === "sep"))}
         />
       </TabsContent>
@@ -2151,6 +2152,7 @@ export function StudioEditor({
           blocker={promptKind.blocker}
           onSubmit={insertSubmit}
           submitLabel="Generate & insert"
+          fit={fit}
           onCancel={musicSession.cancelCurrent}
           estimateS={musicSession.estimateS}
           estimateNote={musicSession.estimateNote}

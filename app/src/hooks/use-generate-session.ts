@@ -492,8 +492,7 @@ export function useGenerateSession({ hotkey = true, kind }: GenerateSessionOptio
    * inputs of is not reproducible.
    */
   const submitWith = useCallback(
-    /** `fitS` renders a take of exactly that length that ends at its end,
-     *  whatever the Length setting says. */
+    /** `fitS` renders a sound of exactly that length, whatever Duration says. */
     (overrides?: Partial<ComposerSettings>, options?: { insert?: TurnInsert; fitS?: number }) => {
       const current = useSessionStore.getState().settings;
       const settings = overrides ? { ...current, ...overrides } : current;
@@ -525,7 +524,10 @@ export function useGenerateSession({ hotkey = true, kind }: GenerateSessionOptio
         : null;
       const build = (sid: string | null): GenerateRequest => {
         const plain = buildRequest(settings, model, sid, projectId);
-        return options?.fitS ? { ...plain, duration_s: options.fitS, fit: "end", loop: false } : plain;
+        if (!options?.fitS) return plain;
+        // Music is fitted to its ending, other sounds to their first moment.
+        const fit = model?.category === "music" ? "end" : "start";
+        return { ...plain, duration_s: options.fitS, fit, loop: false };
       };
       const req = speakReq ? speakTurnRequest(speakReq) : build(sessionId);
 
@@ -749,7 +751,7 @@ export function useGenerateSession({ hotkey = true, kind }: GenerateSessionOptio
       if (turn.request.edit) return;
       reuseTurn(turn);
       removeTurn(turn.id);
-      // Fitted music goes back to the region it was made for.
+      // A fitted sound goes back to the region it was made for.
       const { fit, duration_s } = turn.request;
       // `placed` is the failed turn's: this one has yet to land.
       const insert = turn.insert && { ...turn.insert, placed: false };
