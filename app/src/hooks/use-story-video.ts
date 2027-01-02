@@ -20,6 +20,7 @@ import {
 import type { EditHistory } from "@/hooks/use-edit-history";
 import { formatDuration } from "@/lib/format";
 import { qk } from "@/lib/queries";
+import { nextCutNumber } from "@/lib/scene-cuts";
 
 const byTime = (a: StoryMarker, b: StoryMarker): number => a.at_s - b.at_s;
 const say = (error: unknown, otherwise: string): void => {
@@ -174,11 +175,12 @@ export function useStoryVideo(storyId: string, history: EditHistory): StoryVideo
     });
   };
   const markCuts = (times: number[]): void => {
+    const first = nextCutNumber(markers.map((m) => m.name));
     const added = times.map((at_s, i): StoryMarker => ({
       id: crypto.randomUUID(),
       story_id: storyId,
       at_s: Math.round(at_s * 1000) / 1000,
-      name: `Cut ${i + 1}`,
+      name: `Cut ${first + i}`,
     }));
     void put(...added).then((done) => {
       if (done) {

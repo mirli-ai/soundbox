@@ -17,6 +17,7 @@ import { GaugeIcon, ScissorsIcon } from "@/lib/icons";
 import { findTempos, type TempoFit } from "@/lib/marker-tempo";
 import { findCuts, type FrameChange } from "@/lib/scene-cuts";
 import { cn } from "@/lib/utils";
+import { scanVideo } from "@/lib/video-scan";
 
 /** "1:04.20" */
 function timecode(at_s: number): string {
@@ -70,9 +71,6 @@ export function FindCuts({
   );
 }
 
-/** The last video looked at, so opening this again is instant. */
-let scanned: { videoId: string; changes: FrameChange[] } | null = null;
-
 interface Scan {
   changes: FrameChange[] | null;
   progress: number;
@@ -84,30 +82,28 @@ function useScan(video: StoryVideo, wanted: boolean): Scan {
   const [scan, setScan] = useState<Scan & { videoId: string }>({ videoId: "", changes: null, progress: 0, problem: null });
   const job = useRef<{ videoId: string; stop: AbortController } | null>(null);
   useEffect(() => {
-    if (!wanted || job.current?.videoId === video.id) return;
-    job.current?.stop.abort();
+    if (job.current && job.current.videoId !== video.id) {
+      // Replaced, whether or not this is open.
+      job.current.stop.abort();
+      job.current = null;
+    }
+    if (!wanted || job.current) return;
     const stop = new AbortController();
     job.current = { videoId: video.id, stop };
     const show = (now: Partial<Scan>): void => {
       if (!stop.signal.aborted) setScan({ videoId: video.id, changes: null, progress: 0, problem: null, ...now });
     };
-    if (scanned?.videoId === video.id) {
-      show({ changes: scanned.changes });
-      return;
-    }
     show({});
     void (async () => {
       try {
-        const { scanFrames } = await import("@/lib/video-file");
-        const changes = await scanFrames(video.url, (progress) => show({ progress }), stop.signal);
-        scanned = { videoId: video.id, changes };
-        show({ changes });
+        show({ changes: await scanVideo(video, (progress) => show({ progress }), stop.signal) });
       } catch (error) {
         show({ problem: error instanceof Error ? error.message : "Could not read the video" });
         // Opening it again tries again.
         if (job.current?.stop === stop) job.current = null;
       }
     })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per video
   }, [wanted, video.id, video.url]);
   useEffect(
     () => () => {
@@ -293,7 +289,7 @@ export function FindTempo({
   fps: number | null;
   /** Show the beats of a tempo on the timeline, or none. */
   onPreview: (beats: { bpm: number; start_s: number } | null) => void;
-  onUse: (bpm: number) => void;
+  onUse: (bpm: number, start_s: number) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [start, setStart] = useState(FROM_START);
@@ -318,13 +314,20 @@ export function FindTempo({
   }, [open, bpm, start_s]);
   useEffect(() => () => preview.current(null), []);
 
+  const onLandKey = (e: React.KeyboardEvent<HTMLElement>): void => {
+    if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
+    e.preventDefault();
+    setBeats(beats === 1 ? 4 : 1);
+    e.currentTarget.querySelector<HTMLElement>('[aria-checked="false"]')?.focus();
+  };
+
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
           variant="ghost"
           size="icon-sm"
-          className="size-4"
+          className="relative size-4 pointer-coarse:after:absolute pointer-coarse:after:-top-1 pointer-coarse:after:-right-0.5 pointer-coarse:after:-bottom-1 pointer-coarse:after:-left-6"
           aria-label="Find a tempo that lands on the markers"
           title="Find a tempo"
         >
@@ -347,13 +350,14 @@ export function FindTempo({
         </div>
         <div className="flex items-center justify-between gap-3">
           <span className="text-xs font-medium">Land on</span>
-          <div className="bg-muted grid grid-cols-2 rounded-md p-0.5" role="radiogroup" aria-label="Land on">
+          <div className="bg-muted grid grid-cols-2 rounded-md p-0.5" role="radiogroup" aria-label="Land on" onKeyDown={onLandKey}>
             {([1, 4] as const).map((n) => (
               <button
                 key={n}
                 type="button"
                 role="radio"
                 aria-checked={beats === n}
+                tabIndex={beats === n ? 0 : -1}
                 className={cn(
                   "focus-visible:ring-ring/50 rounded px-2.5 py-1 text-xs outline-none focus-visible:ring-2",
                   beats === n ? "bg-background shadow-xs" : "text-muted-foreground",
@@ -419,7 +423,7 @@ export function FindTempo({
             <Button
               size="sm"
               onClick={() => {
-                onUse(shown.bpm);
+                onUse(shown.bpm, start_s);
                 setOpen(false);
               }}
             >

@@ -45,15 +45,16 @@ Clips, and the edges you trim, snap to markers. To move a marker, drag it. To pl
 4. Click **Add markers**.
 
 Each marker sits on the first frame of the new shot. Flashes and camera moves don't count as cuts. Dissolves and fades
-are not found, so mark those yourself.
+are not found, and cuts between very dark shots can be missed, so mark those yourself.
 
 ## Find a tempo for the markers
 
 1. On the **Markers** row, click the gauge, **Find a tempo**.
 2. Under **Music starts at**, select the beginning or a marker.
 3. To have markers fall on the first beat of a bar, select **Bars of 4**.
-4. Select a tempo. The list starts with the one whose beats come closest, and the **Markers** row shows its beats.
-5. Click **Use in the prompt** to write music at that tempo.
+4. Select a tempo. The list starts with the one that fits best for the gap between its beats, and the **Markers** row shows its beats.
+5. Click **Use in the prompt** to write music at that tempo. The playhead moves to where the music starts, and the new
+   clip goes there.
 
 The distances are in frames of your video. A music model follows a tempo closely but not exactly, so check the result
 against the picture and trim it if needed.

@@ -339,6 +339,8 @@ export class StoryVideoService {
     this.requireStory(storyId);
     const existing = this.store.markers(storyId);
     if (existing.length + markers.length > MAX_MARKERS) throw new ModelError(`A story can have up to ${MAX_MARKERS} markers.`);
+    const given = markers.flatMap((m) => m.id ?? []);
+    if (new Set(given).size < given.length) throw new ModelError("Two markers have the same id.");
     const ids = new Set(existing.map((m) => m.id));
     let n = existing.length;
     const added = markers.map((m) => ({
@@ -374,7 +376,7 @@ export class StoryVideoService {
     if (row === null) throw new ModelError("This story has no video.");
     let reply: unknown;
     try {
-      reply = await this.svc.stories.ask(storyId, "cuts", { sensitivity }, SCAN_TIMEOUT_MS);
+      reply = await this.svc.stories.ask(storyId, "cuts", { video_id: row.id, sensitivity }, SCAN_TIMEOUT_MS);
     } catch (exc) {
       if (exc instanceof StudioNotOpenError) throw new ModelError("Finding cuts needs the story open in the studio.");
       throw exc;
@@ -387,7 +389,8 @@ export class StoryVideoService {
         typeof at === "number" && at >= 0 && at <= row.duration_s && !marked.some((m) => Math.abs(m.at_s - at) <= near),
     );
     if (cuts.length === 0) return [];
-    return this.addMarkers(storyId, cuts.map((at, i) => ({ at_s: Math.round(at * 1000) / 1000, name: `Cut ${i + 1}` })));
+    const first = Math.max(0, ...marked.map((m) => Number(/^Cut (\d+)$/.exec(m.name)?.[1] ?? 0))) + 1;
+    return this.addMarkers(storyId, cuts.map((at, i) => ({ at_s: Math.round(at * 1000) / 1000, name: `Cut ${first + i}` })));
   }
 
   /* ---------------------------------------------------------------- frames */

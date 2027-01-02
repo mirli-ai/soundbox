@@ -175,6 +175,19 @@ export async function* videoStills(
   }
 }
 
+/** Give other work a turn. Not a timer: browsers hold those back for a
+ *  second or more in a tab that is out of sight. */
+function breathe(): Promise<void> {
+  return new Promise((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => {
+      port1.close();
+      resolve();
+    };
+    port2.postMessage(null);
+  });
+}
+
 /** Frames are compared at this size: enough to tell shots apart. */
 const SCAN = { width: 64, height: 36 };
 /** Drawn side by side and read back together, which is the slow part. */
@@ -229,7 +242,7 @@ export async function scanFrames(
         told = performance.now();
         onProgress(Math.min(1, at_s / duration));
         // Let the page draw and the playhead move.
-        await new Promise((resolve) => setTimeout(resolve));
+        await breathe();
       }
     }
     read();

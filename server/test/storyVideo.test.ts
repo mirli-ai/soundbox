@@ -286,6 +286,14 @@ describe("markers", () => {
     expect(storyVideos(svc).picture(id).markers).toEqual([]);
   });
 
+  it("refuses two with the same id", async () => {
+    const id = newStory();
+    const twin = { id: "0b0e9a52-3a53-4f0e-8a5e-0d3c5c0c9a11", at_s: 1 };
+    const res = await app.inject({ method: "POST", url: `/api/stories/${id}/markers`, payload: { markers: [twin, twin] } });
+    expect(res.statusCode).toBe(400);
+    expect(storyVideos(svc).picture(id).markers).toEqual([]);
+  });
+
   it("go on the cuts an open studio finds", async () => {
     const id = newStory();
     const videos = storyVideos(svc);
@@ -296,7 +304,10 @@ describe("markers", () => {
     const ask = vi.spyOn(svc.stories, "ask").mockResolvedValue([0.5, 1.25, 99, "x"]);
     try {
       expect((await videos.markCuts(id, 70)).map((m) => [m.at_s, m.name])).toEqual([[1.25, "Cut 1"]]);
-      expect(ask.mock.calls[0]!.slice(0, 3)).toEqual([id, "cuts", { sensitivity: 70 }]);
+      expect(ask.mock.calls[0]!.slice(0, 3)).toEqual([id, "cuts", { video_id: videos.picture(id).video!.id, sensitivity: 70 }]);
+      // A second run carries on counting.
+      ask.mockResolvedValue([1.25, 1.75]);
+      expect((await videos.markCuts(id)).map((m) => [m.at_s, m.name])).toEqual([[1.75, "Cut 2"]]);
     } finally {
       ask.mockRestore();
     }

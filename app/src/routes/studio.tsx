@@ -348,6 +348,8 @@ const OPENS_WITH: Record<StoryBuilder, string[]> = {
  */
 /** The handle a line auditioned from the script holds while it plays. */
 const AUDITION_PLAYER_ID = "studio-audition";
+/** How long the server waits for an agent's cuts. */
+const CUTS_TIMEOUT_MS = 10 * 60_000;
 
 const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 /** "⌘S" needs no separator and reads as one chord; "CtrlS" does not. */
@@ -1617,14 +1619,21 @@ export function StudioEditor({
     context: studioContext,
     apply: applyStudioActions,
     showPanel,
-    videoUrl: picture.video?.url ?? null,
+    video: picture.video,
   });
   bridgeRef.current = {
     context: studioContext,
     apply: applyStudioActions,
     showPanel,
-    videoUrl: picture.video?.url ?? null,
+    video: picture.video,
   };
+  /** Ends an agent's look through the video when it or the studio goes. */
+  const scanStop = useRef(new AbortController());
+  useEffect(() => {
+    const stop = new AbortController();
+    scanStop.current = stop;
+    return () => stop.abort(new Error("The video changed, or the studio was closed."));
+  }, [storyId, picture.video?.id]);
   const lendStudio = useStudioBridge((s) => s.lend);
   const reclaimStudio = useStudioBridge((s) => s.reclaim);
   useEffect(() => {
@@ -1634,7 +1643,7 @@ export function StudioEditor({
       apply: (actions, summary) => bridgeRef.current.apply(actions, summary),
       showPanel: (id) => bridgeRef.current.showPanel(id, true),
       frames: async (times, width) => {
-        const url = bridgeRef.current.videoUrl;
+        const url = bridgeRef.current.video?.url;
         if (!url) return [];
         const { toBase64, videoStills } = await import("@/lib/video-file");
         const out: { at_s: number; jpeg: string }[] = [];
@@ -1643,14 +1652,13 @@ export function StudioEditor({
         }
         return out;
       },
-      cuts: async (sensitivity) => {
-        const url = bridgeRef.current.videoUrl;
-        if (!url) return [];
-        const [{ scanFrames }, { findCuts }] = await Promise.all([
-          import("@/lib/video-file"),
-          import("@/lib/scene-cuts"),
-        ]);
-        return findCuts(await scanFrames(url, () => {}, new AbortController().signal), sensitivity);
+      cuts: async (videoId, sensitivity) => {
+        const { video } = bridgeRef.current;
+        if (video?.id !== videoId) throw new Error("The studio hasn't loaded this video yet. Try again in a moment.");
+        const [{ scanVideo }, { findCuts }] = await Promise.all([import("@/lib/video-scan"), import("@/lib/scene-cuts")]);
+        // Nobody is waiting once the server has given up.
+        const signal = AbortSignal.any([scanStop.current.signal, AbortSignal.timeout(CUTS_TIMEOUT_MS)]);
+        return findCuts(await scanVideo(video, () => {}, signal), sensitivity);
       },
     });
     return () => reclaimStudio(storyId);

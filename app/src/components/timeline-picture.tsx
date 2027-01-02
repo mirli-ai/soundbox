@@ -193,7 +193,7 @@ export function MarkerRow({
   onRename: (id: string, name: string) => void;
   onRemove: (id: string) => void;
   /** Write music at this tempo. Without it none is offered. */
-  onTempo?: (bpm: number) => void;
+  onTempo?: (bpm: number, start_s: number) => void;
 }) {
   const [beat, setBeat] = useState<{ bpm: number; start_s: number } | null>(null);
   const drag = useRef<{ id: string; pointerId: number; x: number; from: number; at: number; moved: boolean } | null>(null);

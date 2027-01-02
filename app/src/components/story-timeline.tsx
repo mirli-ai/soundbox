@@ -2340,7 +2340,18 @@ export function StoryTimeline({
                   onRemove={markerEdits.remove}
                   fps={video?.fps ?? null}
                   durationS={width / pxPerSecond}
-                  onTempo={readOnly ? undefined : markerEdits.setTempo}
+                  onTempo={
+                    readOnly || !markerEdits.setTempo
+                      ? undefined
+                      : (bpm, start_s) => {
+                          // New music goes to the selected clip or the playhead,
+                          // and its beats only land if it starts where they count from.
+                          stop();
+                          selectOnly(null);
+                          seekTo(start_s);
+                          markerEdits.setTempo?.(bpm);
+                        }
+                  }
                 />
               )}
             </div>
