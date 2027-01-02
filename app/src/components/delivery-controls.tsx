@@ -209,6 +209,7 @@ function ParamRow({
         <Label
           className={cn("text-xs font-normal", set ? "text-foreground" : "text-muted-foreground")}
           htmlFor={`param-${param.name}`}
+          id={`param-${param.name}-label`}
         >
           {param.label}
           {param.requires && (
@@ -249,6 +250,7 @@ function ParamRow({
       {param.type === "slider" || (param.type === "number" && param.maximum != null) ? (
         <Slider
           id={`param-${param.name}`}
+          aria-labelledby={`param-${param.name}-label`}
           value={[Number(current)]}
           min={param.minimum ?? 0}
           max={param.maximum ?? 1}

@@ -73,6 +73,7 @@ to follow [Semantic Versioning](https://semver.org/).
 - VoxCPM2 no longer reserves about 10 GB of memory it never uses. On Windows that could run the PC out of memory and fail the read.
 - 32-bit float WAV files above 48 kHz or with more than two channels, as ffmpeg writes them, no longer load as noise.
 - Opening web.mirli.app takes you to the same browser library as the website’s Create link. Breadcrumbs now sit inside the page panel below the navigation.
+- Screen readers say what each slider is and its value in the units on screen, in the create panel, the sound editor, speech settings and the audiobook player.
 
 ## [0.11.1] - 2026-12-28
 

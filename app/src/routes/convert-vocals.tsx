@@ -329,6 +329,7 @@ function StrengthControl({
         value={[Math.round(shown * 100)]}
         onValueChange={([n]) => onChange(n / 100)}
         aria-label="Conversion strength"
+        aria-valuetext={`${Math.round(shown * 100)}%`}
       />
     </div>
   );

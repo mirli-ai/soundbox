@@ -360,7 +360,7 @@ export function MusicRequestForm({
           {edit === "cover" && editable && (
             <div className="mt-3 space-y-2">
               <div className="flex items-baseline justify-between">
-                <Label htmlFor="cover-strength" className="text-xs">
+                <Label id="cover-strength-label" className="text-xs">
                   Stay close to the original
                 </Label>
                 <span className="text-muted-foreground font-(family-name:--font-log) text-xs tabular-nums">
@@ -369,6 +369,8 @@ export function MusicRequestForm({
               </div>
               <Slider
                 id="cover-strength"
+                aria-labelledby="cover-strength-label"
+                aria-valuetext={`${Math.round((settings.editOptions.cover_strength ?? 1) * 100)}%`}
                 min={0}
                 max={1}
                 step={0.05}
@@ -616,13 +618,15 @@ export function MusicRequestForm({
       {edit !== "cover" && (
         <div className="space-y-2">
           <div className="flex items-baseline justify-between">
-            <Label htmlFor="duration">{edit === "extend" ? "Extend to" : "Length"}</Label>
+            <Label id="duration-label">{edit === "extend" ? "Extend to" : "Length"}</Label>
             <span className="text-muted-foreground font-(family-name:--font-log) text-xs tabular-nums">
               {settings.duration.toFixed(1)}s
             </span>
           </div>
           <Slider
             id="duration"
+            aria-labelledby="duration-label"
+            aria-valuetext={`${settings.duration.toFixed(1)}s`}
             min={durationMin}
             max={durationMax}
             step={0.5}
@@ -682,13 +686,14 @@ export function MusicRequestForm({
           {model?.supports.steps && (
             <div className="space-y-2">
               <div className="flex items-baseline justify-between">
-                <Label htmlFor="steps">Steps</Label>
+                <Label id="steps-label">Steps</Label>
                 <span className="text-muted-foreground font-(family-name:--font-log) text-xs tabular-nums">
                   {settings.steps ?? model.defaults.steps ?? 0}
                 </span>
               </div>
               <Slider
                 id="steps"
+                aria-labelledby="steps-label"
                 min={1}
                 max={200}
                 step={1}
@@ -701,13 +706,14 @@ export function MusicRequestForm({
           {model?.supports.cfg && (
             <div className="space-y-2">
               <div className="flex items-baseline justify-between">
-                <Label htmlFor="cfg">Guidance</Label>
+                <Label id="cfg-label">Guidance</Label>
                 <span className="text-muted-foreground font-(family-name:--font-log) text-xs tabular-nums">
                   {(settings.cfg ?? model.defaults.cfg ?? 0).toFixed(1)}
                 </span>
               </div>
               <Slider
                 id="cfg"
+                aria-labelledby="cfg-label"
                 min={1}
                 max={model.max_cfg ?? 15}
                 step={0.1}

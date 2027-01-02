@@ -18,7 +18,7 @@
  * overwritten.
  */
 
-import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import WaveSurfer from "wavesurfer.js";
@@ -134,15 +134,17 @@ function Param({
 }: {
   label: string;
   value: string;
-  children: React.ReactNode;
+  /** Spread onto the slider, so it is read out by this label and value. */
+  children: (field: { "aria-labelledby": string; "aria-valuetext": string }) => React.ReactNode;
 }) {
+  const id = useId();
   return (
     <div>
       <div className="flex items-baseline justify-between">
-        <Label className="text-muted-foreground text-xs font-normal">{label}</Label>
+        <Label id={id} className="text-muted-foreground text-xs font-normal">{label}</Label>
         <span className="text-xs font-medium tabular-nums">{value}</span>
       </div>
-      <div className="mt-2">{children}</div>
+      <div className="mt-2">{children({ "aria-labelledby": id, "aria-valuetext": value })}</div>
     </div>
   );
 }
@@ -746,13 +748,13 @@ export function SoundEditor({
               much, or to what level), so they share one tool. */}
           <ParamTool label="Volume" icon={Volume2Icon} disabled={busy}>
             <Param label="Gain" value={`${gainDb > 0 ? "+" : ""}${gainDb} dB`}>
-              <Slider min={-24} max={24} step={0.5} value={[gainDb]} onValueChange={(v) => setGainDb(v[0])} />
+              {(field) => <Slider {...field} min={-24} max={24} step={0.5} value={[gainDb]} onValueChange={(v) => setGainDb(v[0])} />}
             </Param>
             <Button size="sm" variant="outline" className="w-full" disabled={busy || gainDb === 0} onClick={() => apply({ op: "gain", gain_db: gainDb })}>
               Apply gain
             </Button>
             <Param label="Normalize loudness to" value={`${targetLufs} LUFS`}>
-              <Slider min={-40} max={-6} step={1} value={[targetLufs]} onValueChange={(v) => setTargetLufs(v[0])} />
+              {(field) => <Slider {...field} min={-40} max={-6} step={1} value={[targetLufs]} onValueChange={(v) => setTargetLufs(v[0])} />}
             </Param>
             <p className="text-muted-foreground text-xs leading-relaxed">
               -16 LUFS is what generation normalises to. Closer to 0 is louder and may clip.
@@ -764,13 +766,13 @@ export function SoundEditor({
 
           <ParamTool label="EQ" icon={AudioWaveformIcon} disabled={busy}>
             <Param label="High-pass (cut rumble below)" value={`${highCutoff} Hz`}>
-              <Slider min={20} max={2000} step={10} value={[highCutoff]} onValueChange={(v) => setHighCutoff(v[0])} />
+              {(field) => <Slider {...field} min={20} max={2000} step={10} value={[highCutoff]} onValueChange={(v) => setHighCutoff(v[0])} />}
             </Param>
             <Button size="sm" variant="outline" className="w-full" disabled={busy} onClick={() => apply({ op: "highpass", cutoff_hz: highCutoff })}>
               Apply high-pass
             </Button>
             <Param label="Low-pass (cut hiss above)" value={`${lowCutoff} Hz`}>
-              <Slider min={1000} max={20000} step={100} value={[lowCutoff]} onValueChange={(v) => setLowCutoff(v[0])} />
+              {(field) => <Slider {...field} min={1000} max={20000} step={100} value={[lowCutoff]} onValueChange={(v) => setLowCutoff(v[0])} />}
             </Param>
             <Button size="sm" variant="outline" className="w-full" disabled={busy} onClick={() => apply({ op: "lowpass", cutoff_hz: lowCutoff })}>
               Apply low-pass
@@ -779,13 +781,13 @@ export function SoundEditor({
 
           <ParamTool label="Pitch & speed" icon={MusicIcon} disabled={busy}>
             <Param label="Pitch shift" value={`${semitones > 0 ? "+" : ""}${semitones} st`}>
-              <Slider min={-12} max={12} step={1} value={[semitones]} onValueChange={(v) => setSemitones(v[0])} />
+              {(field) => <Slider {...field} min={-12} max={12} step={1} value={[semitones]} onValueChange={(v) => setSemitones(v[0])} />}
             </Param>
             <Button size="sm" variant="outline" className="w-full" disabled={busy || semitones === 0} onClick={() => apply({ op: "pitch", semitones })}>
               Apply pitch shift
             </Button>
             <Param label="Speed" value={`${rate.toFixed(2)}×`}>
-              <Slider min={0.5} max={2} step={0.05} value={[rate]} onValueChange={(v) => setRate(v[0])} />
+              {(field) => <Slider {...field} min={0.5} max={2} step={0.05} value={[rate]} onValueChange={(v) => setRate(v[0])} />}
             </Param>
             <p className="text-muted-foreground text-xs leading-relaxed">
               Above 1× is faster and shorter; below 1× slower and longer. Pitch is preserved.
