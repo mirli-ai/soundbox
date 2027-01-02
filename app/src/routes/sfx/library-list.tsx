@@ -41,6 +41,7 @@ import { assetUrl } from "@/lib/asset-url";
 import { coverCard, coverThumb } from "@/content/sfx/types";
 import { formatBytes, formatDuration } from "@/lib/format";
 import { creatorHref } from "@/lib/marketing-links";
+import { matchesWords, queryWords } from "@/lib/match-words";
 import {
   LIBRARY_TRAIL,
   LICENCE_NAME,
@@ -82,7 +83,7 @@ function groupRows(items: LibraryItem[]): LibraryRowData[] {
 }
 
 function haystack(item: LibraryItem): string {
-  return `${item.title} ${item.prompt} ${(item.tags ?? []).join(" ")}`.toLowerCase();
+  return `${item.title} ${item.prompt} ${(item.tags ?? []).join(" ")}`;
 }
 
 /** The subcategory cover at row size: every row in a list shares it, as on
@@ -189,15 +190,16 @@ function LibraryListBody({ category, sub }: { category: LibraryCategory; sub: Li
   const list = useLibraryList(sub);
   const [query, setQuery] = useState("");
   const [pages, setPages] = useState(1);
-  const needle = query.trim().toLowerCase();
+  const needle = query.trim();
   const name = librarySubName(sub);
   const label = libraryCategoryLabel(category.category);
   const cover = libraryCover(category.category, sub.slug);
 
   const all = useMemo(() => list.status === "ready" ? groupRows(list.items) : [], [list]);
-  const rows = useMemo(() => needle
-    ? all.filter((r) => r.takes.some((t) => haystack(t).includes(needle)))
-    : all, [all, needle]);
+  const rows = useMemo(() => {
+    const words = queryWords(needle);
+    return all.filter((r) => r.takes.some((t) => matchesWords(haystack(t), words)));
+  }, [all, needle]);
   const groupCount = all.length;
   const count = libraryCount(category.category, list.status === "ready" ? list.items.length : sub.count);
   const visible = rows.slice(0, pages * PAGE);

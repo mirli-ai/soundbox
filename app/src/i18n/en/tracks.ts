@@ -50,6 +50,7 @@ export default {
       "One prompt here is rendered on more than one model. Switch under the prompt to hear the same words on another model.",
     comparedMany:
       "{count} prompts here are rendered on more than one model. Switch under the prompt to hear the same words on another model.",
+    showMore: "Show {count} more",
     none: "No sample in this collection matches that. Every prompt on the page is a starting point — change a word and generate the one you actually need.",
   },
 };
