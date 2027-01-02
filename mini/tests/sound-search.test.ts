@@ -3,7 +3,7 @@ import built from "../../app/src/content/sfx/library-search.json";
 import sounds from "../../app/src/content/sfx/library-sounds.json";
 import { buildLibrarySearch, searchLibrary, type LibrarySearchIndex } from "../../app/src/content/sfx/library-search";
 import type { LibrarySound } from "../../app/src/content/sfx/library";
-import { matchCollections, matchesWords, queryWords, startsWords, withoutLabel } from "../../app/src/lib/match-words";
+import { matchCollections, matchesWords, queryWords, sameWord, startsWords, withoutLabel } from "../../app/src/lib/match-words";
 
 const SOUNDS = sounds as unknown as Record<string, LibrarySound[]>;
 const INDEX = built as unknown as LibrarySearchIndex;
@@ -37,7 +37,7 @@ it("does not match the category a sound is filed under", () => {
     "oneshot/doors": [["Gun shot behind a door", "", "gun-shot-v1", 1]],
   };
   expect(searchLibrary(index, queryWords("shot")).map((h) => h.id)).toEqual(["gun-shot-v1"]);
-  expect(searchLibrary(index, queryWords("guns")).map((h) => h.id)).toEqual(["pistol-v1"]);
+  expect(searchLibrary(index, queryWords("guns")).map((h) => h.id)).toEqual(["pistol-v1", "gun-shot-v1"]);
 });
 
 it("keeps a whole section when its name is typed from the start", () => {
@@ -111,4 +111,25 @@ it("puts what a sound is before words that happen to be in it", () => {
   expect(first("oat", 3).some((h) => h.sub === "boats")).toBe(false);
   // A word in the variant counts for less: this one is about rain, not wind.
   expect(first("heavy rain")[0].sub).toBe("rain");
+});
+
+it("finds a word by its plural, and the other way round", () => {
+  const finds = (query: string, word: RegExp) => {
+    const hits = searchLibrary(INDEX, queryWords(query));
+    expect(hits.length, query).toBeGreaterThan(0);
+    expect(hits[0].title, query).toMatch(word);
+  };
+  finds("boxes", /\bbox\b/i);
+  finds("knives", /\bknife\b/i);
+  finds("leaf", /\bleaves\b/i);
+  const first = (query: string) => searchLibrary(INDEX, queryWords(query)).slice(0, 10);
+  expect(first("footsteps").map((h) => h.sub)).toEqual(Array(10).fill("footsteps"));
+  expect(first("doors").filter((h) => !/\bdoors?\b/i.test(h.title))).toEqual([]);
+  expect(searchLibrary(INDEX, ["news"]).filter((h) => /\bnew\b/i.test(h.title))).toEqual([]);
+  expect(matchesWords("Cartoon boing", ["cars"])).toBe(false);
+  expect(matchesWords("Cafe chatter", ["caves"])).toBe(false);
+  expect(sameWord("echo", "echoes")).toBe(true);
+  expect(sameWord("tomatoes", "tomato")).toBe(true);
+  expect(matchesWords("Glas", ["glass"])).toBe(false);
+  expect(matchesWords("Fly past", ["flies"])).toBe(true);
 });

@@ -30,7 +30,7 @@ takes a moment. It works on sounds up to 60 seconds long.
 
 Open **Library > Sets** and pick a set. **Play next** plays one sound the way a game would.
 
-![A set of six gravel footsteps, with its order, random pitch and random volume above the list](../site/public/product/app-variation-set.webp)
+![A set of six boot steps on gravel, with its order, random pitch and random volume above the list](../site/public/product/app-variation-set.webp)
 
 | Setting | What it does |
 |---|---|

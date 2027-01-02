@@ -1,10 +1,13 @@
 /** audio.cpp stopping, or being replaced, in the middle of its work. Real runtime, stand-in HTTP server. */
 import { createServer, type RequestListener, type Server } from "node:http";
+import { mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { LostConnection } from "../src/errors.js";
+import { CancelledJob, LostConnection } from "../src/errors.js";
 import { buildFailure, classify } from "../src/failure.js";
 import { AudioCppModel, BIN_ENV, catalogById, setComputeDevice } from "../src/models/audiocpp.js";
 import { AudioCppRuntime } from "../src/models/audiocppRuntime.js";
@@ -51,7 +54,7 @@ async function resident(id: string, rt: AudioCppRuntime) {
   Object.assign(model, { model: "/weights.gguf" });
   await (model as unknown as { makeResident(w: string): Promise<void> }).makeResident("/weights.gguf");
   return model as unknown as {
-    serverRun(body: Record<string, unknown>): Promise<{ audio?: string } | null>;
+    serverRun(body: Record<string, unknown>, progress?: object): Promise<{ audio?: string } | null>;
     convertOnce(src: string, ref: null, options: Record<string, string>, more: object): Promise<unknown>;
   };
 }
@@ -129,20 +132,150 @@ it("an ordinary failure isn't rendered twice when the device was changed meanwhi
   expect(runs).toBe(1);
 });
 
-it("a download goes on in the process a changed device starts", async () => {
-  let installs = 0;
+/** What audio.cpp says about a download. */
+const installing = (done: boolean) =>
+  JSON.stringify({ exit_code: done ? 0 : -1, finished_at_ms: 0, total_bytes: 9, downloaded_bytes: 1, progress_percent: -1, message: "" });
+
+it("a changed device waits for a download to finish", async () => {
+  let done = false;
   let asked = 0;
   const { rt, started } = await engine((req, res) => {
-    if (req.url === "/v1/ui/models/install") installs++;
-    else if (req.url?.startsWith("/v1/ui/models/install-status")) asked++;
-    const done = installs === 2;
-    res.end(JSON.stringify({ exit_code: done ? 0 : -1, finished_at_ms: 0, total_bytes: 0, downloaded_bytes: 0, progress_percent: -1, message: "" }));
+    if (req.url?.startsWith("/v1/ui/models/install-status")) asked++;
+    res.end(installing(done));
   });
+  rt.freeBytes = async () => 1024 ** 4;
   const download = rt.installPackage("p", "/models", "cuda");
   await vi.waitFor(() => expect(asked).toBeGreaterThan(0));
-  expect([rt.busy, rt.rendering]).toEqual([true, false]);
   await rt.ensureRunning("/models", "cpu");
+  await rt.unloadModel("m", "/models", "cpu");
+  expect(started).toEqual(["cuda"]);
+  done = true;
   await expect(download).resolves.toBe(true);
-  expect(started).toEqual(["cuda", "cpu"]); // and not back to the one it began on
-  expect([installs, rt.busy]).toEqual([2, false]);
+  await rt.ensureRunning("/models", "cpu");
+  expect(started).toEqual(["cuda", "cpu"]);
+});
+
+it("a download cut off by a crash starts again, and no partial folder is removed", async () => {
+  const root = await mkdtemp(join(tmpdir(), "mirli-partial-"));
+  const said = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+  let installs = 0;
+  let asked = 0;
+  const { rt, started, crash } = await engine(async (req, res) => {
+    if (req.url === "/v1/ui/models/install") {
+      // Another program's begins at the same moment, and then goes quiet.
+      if (++installs === 1) await mkdir(join(root, ".ACE-Step-GGUF.theirs"));
+      await mkdir(join(root, `.ACE-Step-GGUF.ours${installs}`));
+    } else asked++;
+    res.end(installing(installs === 2));
+  });
+  rt.freeBytes = async () => 1024 ** 4;
+  try {
+    const download = rt.installPackage("turbo", root, "cpu");
+    await vi.waitFor(() => expect(asked).toBeGreaterThan(0));
+    crash(0);
+    await expect(download).resolves.toBe(true);
+    expect((await readdir(root)).sort()).toEqual([".ACE-Step-GGUF.ours1", ".ACE-Step-GGUF.ours2", ".ACE-Step-GGUF.theirs"]);
+    expect([installs, started.length]).toEqual([2, 2]);
+    expect(said.mock.calls.join()).toContain(".ACE-Step-GGUF.ours1");
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it("callers for two models folders each get their own", async () => {
+  const { rt } = await engine((_req, res) => res.end("{}"));
+  const ensure = (root: string) =>
+    (rt as unknown as { ensureServer(r: string, b: string): Promise<{ modelsRoot: string }> }).ensureServer(root, "cpu");
+  expect((await Promise.all([ensure("/a"), ensure("/b")])).map((s) => s.modelsRoot)).toEqual(["/a", "/b"]);
+});
+
+it("two requests after a crash start one process", async () => {
+  const { rt, started, crash } = await engine((_req, res) => res.end("{}"));
+  await rt.ensureRunning("/models", "cpu");
+  crash(0);
+  await vi.waitFor(() => expect(rt.isRunning).toBe(false));
+  const urls = await Promise.all([rt.ensureRunning("/models", "cpu"), rt.ensureRunning("/models", "cpu")]);
+  expect(urls[0]).toBe(urls[1]);
+  expect(started).toHaveLength(2); // the first one, and its replacement
+});
+
+it("a job cancelled while the crash is being reported isn't loaded again", async () => {
+  let runs = 0;
+  const { rt, started, crash } = await engine((req, res) => {
+    if (req.url !== "/v1/tasks/run") return res.end("{}");
+    runs++;
+    crash(300);
+    req.socket.destroy();
+  });
+  const model = await resident("audiocpp-chatterbox-turbo", rt);
+  const handle = { cancelled: false };
+  const progress = Object.assign(() => {}, { handle });
+  const job = model.serverRun({ text: "Hi" }, progress).catch((e: unknown) => e);
+  await vi.waitFor(() => expect(runs).toBe(1));
+  handle.cancelled = true;
+  expect(await job).toBeInstanceOf(CancelledJob);
+  expect([runs, started.length]).toEqual([1, 1]);
+});
+
+it("an answer that can't be read fails that request and leaves the engine running", async () => {
+  const { rt } = await engine((_req, res) => res.end("<html>"));
+  await expect(rt.runTask({ model: "x" }, "/models", "cpu")).rejects.toThrow("could not be read");
+  expect(rt.isRunning).toBe(true);
+});
+
+describe("an engine that drops the connection and never exits", () => {
+  it("is stopped, and the request tried on a new one", async () => {
+    let runs = 0;
+    const { rt, started } = await engine((req, res) => {
+      if (req.url !== "/v1/tasks/run") return res.end("{}");
+      if (++runs > 1) return res.end(JSON.stringify({ audio: "wav" }));
+      req.socket.destroy();
+    });
+    rt.exitWaitMs = 100;
+    const model = await resident("audiocpp-chatterbox-turbo", rt);
+    expect(await model.serverRun({ text: "Hi" })).toHaveProperty("audio", "wav");
+    expect([runs, started.length]).toEqual([2, 2]);
+  });
+
+  it.each(["before", "after"])("is stopped when it fails a stream %s the first answer", async (when) => {
+    const { rt } = await engine((req, res) => {
+      if (when === "after") res.setHeader("content-type", "text/event-stream").write("data: {}\n\n");
+      setTimeout(() => req.socket.destroy(), 30);
+    });
+    rt.exitWaitMs = 100;
+    const read = async () => {
+      for await (const _ of (await rt.streamSpeech({ model: "x" }, "/models", "cpu", new AbortController().signal))!) void _;
+    };
+    await expect(read()).rejects.toThrow("stopped answering");
+    expect([rt.isRunning, rt.busy]).toEqual([false, false]);
+  });
+
+  it.each(["a download", "a model load", "a render that outlives the listener"])("is kept for %s", async (work) => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let streams = 0;
+    const { rt, started } = await engine(async (req, res) => {
+      if (req.url === "/v1/tasks/stream") return void (streams++, setTimeout(() => req.socket.destroy(), 30));
+      if (req.url?.startsWith("/v1/ui/")) return res.end(installing(streams > 1));
+      await held;
+      res.end("{}");
+    });
+    rt.exitWaitMs = 300;
+    rt.freeBytes = async () => 1024 ** 4;
+    await rt.ensureRunning("/models", "cpu");
+    const other =
+      work === "a download"
+        ? rt.installPackage("p", "/models", "cpu")
+        : work === "a model load"
+          ? rt.loadModel({ id: "m", path: "/m", family: "f", task: "tts" }, "/models", "cpu")
+          : rt.runTask({ model: "m" }, "/models", "cpu");
+    await vi.waitFor(() => expect(rt.busy).toBe(true));
+    const listener = new AbortController();
+    if (work.startsWith("a render")) setTimeout(() => listener.abort(), 150); // during the wait for its exit
+    await expect(rt.streamTask({ model: "m" }, "/models", "cpu", listener.signal)).rejects.toThrow();
+    expect([rt.isRunning, started.length]).toEqual([true, 1]);
+    streams = 2;
+    release();
+    await other;
+  });
 });

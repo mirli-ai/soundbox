@@ -2,11 +2,12 @@
  * Updating the managed audio.cpp runtime: which installed version is in use,
  * switching only to a version that starts, keeping the one it replaced, and
  * going back to it. Real files in a scratch data directory; GitHub is a
- * stubbed fetch. The "binary" is a copy of this Node executable, which exits 0
- * for --version like a real audiocpp_cli does.
+ * stubbed fetch. The "binary" is this Node executable, which exits 0 for
+ * --version like a real audiocpp_cli does. It is linked or called, as copying
+ * it for every folder took seconds on a slow disk.
  */
 
-import { chmod, copyFile, mkdir, mkdtemp, readFile, rm, utimes, writeFile } from "node:fs/promises";
+import { copyFile, link, mkdir, mkdtemp, readFile, rm, utimes, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -51,8 +52,8 @@ async function version(name: string, works: boolean, mtime?: Date): Promise<stri
   await mkdir(dir, { recursive: true });
   const bin = join(dir, BINARY_NAME);
   if (works) {
-    await copyFile(process.execPath, bin);
-    await chmod(bin, 0o755);
+    if (process.platform === "win32") await link(process.execPath, bin).catch(() => copyFile(process.execPath, bin));
+    else await writeFile(bin, `#!/bin/sh\nexec "${process.execPath}" "$@"\n`, { mode: 0o755 });
   } else {
     await writeFile(bin, "not a program");
   }

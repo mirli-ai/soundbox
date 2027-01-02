@@ -13,6 +13,13 @@ afterEach(async () => {
   server = undefined;
 });
 
+/** Its process is whatever listens on `port`, already reported dead so that nothing waits for it. */
+function serveFrom(runtime: AudioCppRuntime, port: number, running = {}) {
+  vi.spyOn(runtime as unknown as { ensureServer: () => Promise<unknown> }, "ensureServer").mockResolvedValue({
+    baseUrl: `http://127.0.0.1:${port}`, stderrTail: [], exited: { code: 1, signal: null }, ...running,
+  });
+}
+
 async function endpoint() {
   const bodies: Record<string, unknown>[] = [];
   server = createServer(async (req, res) => {
@@ -30,7 +37,7 @@ async function endpoint() {
   const address = server.address();
   if (!address || typeof address === "string") throw new Error("Missing port");
   const runtime = new AudioCppRuntime();
-  vi.spyOn(runtime, "ensureRunning").mockResolvedValue(`http://127.0.0.1:${address.port}`);
+  serveFrom(runtime, address.port);
   return { runtime, bodies };
 }
 
@@ -63,7 +70,7 @@ describe("a render that goes wrong", () => {
     await new Promise<void>((resolve) => server!.listen(0, "127.0.0.1", resolve));
     const { port } = server.address() as AddressInfo;
     const runtime = new AudioCppRuntime();
-    vi.spyOn(runtime, "ensureRunning").mockResolvedValue(`http://127.0.0.1:${port}`);
+    serveFrom(runtime, port);
     return runtime;
   }
 
@@ -87,7 +94,7 @@ describe("a render that goes wrong", () => {
   it("names the memory that ran out", async () => {
     const runtime = await serve((_req, res) =>
       res.writeHead(500).end(JSON.stringify({ error: { message: "failed to allocate VibeVoice decoder prefill graph" } })));
-    Object.assign(runtime, { running: { backend: "cuda", stderrTail: [], exited: null } });
+    serveFrom(runtime, (server!.address() as AddressInfo).port, { backend: "cuda" });
     const error = await runtime.runTask({ model: "x" }, "/models", "cuda").catch((e: unknown) => e);
     expect(classify(error)).toBe("gpu_oom");
   });
@@ -135,7 +142,7 @@ describe.each(["streamTask", "streamSpeech"] as const)("%s", (route) => {
     await new Promise<void>((resolve) => server!.listen(0, "127.0.0.1", resolve));
     const { port } = server.address() as AddressInfo;
     const runtime = new AudioCppRuntime();
-    vi.spyOn(runtime, "ensureRunning").mockResolvedValue(`http://127.0.0.1:${port}`);
+    serveFrom(runtime, port);
     vi.spyOn(runtime, "stop").mockResolvedValue();
     return runtime;
   }

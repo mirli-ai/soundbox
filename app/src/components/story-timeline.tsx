@@ -2375,6 +2375,7 @@ export function StoryTimeline({
                 className="shrink-0"
                 aria-label={words.more}
                 title={words.more}
+                data-tour={markerEdits && !shown.has("marker") ? "studio-marker" : undefined}
                 // Space opens the menu rather than playing the story.
                 onKeyDown={(e) => e.key === " " && e.stopPropagation()}
               >

@@ -16,7 +16,9 @@ import { getText } from "@/i18n/app";
 import { sharedText } from "@/i18n/en/app/shared";
 import { toursText } from "@/i18n/en/app/tours";
 
-const el = (name: string) => document.querySelector<HTMLElement>(`[data-tour="${name}"]`);
+/** The element with this name that is drawn, not one in a panel that is behind another. */
+const el = (name: string) =>
+  [...document.querySelectorAll<HTMLElement>(`[data-tour="${name}"]`)].find((e) => e.getClientRects().length > 0) ?? null;
 
 const tick = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
 
@@ -99,6 +101,13 @@ export async function runTour(tour: Tour): Promise<void> {
     stagePadding: 6,
     stageRadius: 10,
     popoverClass: "mirli-tour",
+    // Space presses the card's button. The page would take it as well: in the
+    // studio it plays the story.
+    onPopoverRender: ({ wrapper }) => {
+      wrapper.addEventListener("keydown", (e) => {
+        if (e.key === " ") e.stopPropagation();
+      });
+    },
     steps: steps.map((s) => ({
       element: s.target ? () => el(s.target!) ?? document.body : undefined,
       popover: { title: s.title, description: s.body, side: s.side, align: "start" as const },
