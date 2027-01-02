@@ -9,6 +9,9 @@ import { useDeferredValue, useState } from "react";
 import { RichPicker } from "@/components/rich-picker";
 import { SoundOption } from "@/components/sound-option";
 import { Button } from "@/components/ui/button";
+import { useText } from "@/i18n/app";
+import { createText } from "@/i18n/en/app/create";
+import { fmt } from "@/i18n/format";
 import type { Sound } from "@/lib/api";
 import { MicIcon, PlusIcon, SparklesIcon, UploadIcon } from "@/lib/icons";
 import { useSounds } from "@/lib/queries";
@@ -26,6 +29,7 @@ export function ClipPicker({
   onGenerate?: () => void;
   onVoiceLine: () => void;
 }) {
+  const t = useText(createText).clips;
   const [query, setQuery] = useState("");
   const q = useDeferredValue(query.trim());
   // Asked of the server: the library is longer than one page.
@@ -33,23 +37,23 @@ export function ClipPicker({
   const items = sounds.data?.items ?? [];
   const total = sounds.data?.total ?? 0;
   const more = [
-    { label: "Import", icon: UploadIcon, run: onImport },
-    ...(onGenerate ? [{ label: "Generate", icon: SparklesIcon, run: onGenerate }] : []),
-    { label: "Voice line", icon: MicIcon, run: onVoiceLine },
+    { label: t.import, icon: UploadIcon, run: onImport },
+    ...(onGenerate ? [{ label: t.generate, icon: SparklesIcon, run: onGenerate }] : []),
+    { label: t.voiceLine, icon: MicIcon, run: onVoiceLine },
   ];
   return (
     <RichPicker
-      ariaLabel="Sounds"
-      groups={[{ items, label: total > items.length ? `${items.length} of ${total}` : undefined }]}
+      ariaLabel={t.sounds}
+      groups={[{ items, label: total > items.length ? fmt(t.shown, { shown: items.length, total }) : undefined }]}
       value={null}
       onChange={(_, sound) => onPick(sound)}
       keyOf={(s) => s.id}
       textOf={(s) => s.name}
       renderItem={(s) => <SoundOption sound={s} />}
       placeholder={null}
-      searchPlaceholder="Search your library"
+      searchPlaceholder={t.search}
       empty={
-        sounds.isLoading ? "Loading…" : sounds.isError ? "Could not load your library" : q ? "Nothing matches" : "No sounds yet"
+        sounds.isLoading ? t.loading : sounds.isError ? t.loadFailed : q ? undefined : t.none
       }
       contentClassName="w-80"
       onSearch={setQuery}
@@ -58,8 +62,8 @@ export function ClipPicker({
           variant="ghost"
           size="icon-sm"
           disabled={disabled}
-          aria-label="Add a clip at the playhead"
-          title="Add a clip at the playhead"
+          aria-label={t.add}
+          title={t.add}
         >
           <PlusIcon />
         </Button>
