@@ -21,9 +21,10 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { buildApp } from "../src/app.js";
 import { Config } from "../src/config.js";
 import { CancelledJob } from "../src/errors.js";
-import type { ModelInfo } from "../src/schemas.js";
+import type { JobHandle } from "../src/jobs.js";
+import { type ModelInfo, speakRequestSchema } from "../src/schemas.js";
 import type { SpeakStreamEvent } from "../src/service.js";
-import { IDLE_MS, MAX_HELD_BYTES, MAX_WORKING, WyomingConnection, WyomingLoad } from "../src/wyoming/connection.js";
+import { CLIP_GAP_MS, CLIP_OPEN_MS, IDLE_MS, MAX_HELD_BYTES, MAX_WORKING, WyomingConnection, WyomingLoad } from "../src/wyoming/connection.js";
 import { EventReader, ProtocolError, encodeEvent, type WyomingEvent } from "../src/wyoming/protocol.js";
 import { MAX_PER_ADDRESS, isPrivatePeer } from "../src/wyoming/server.js";
 
@@ -611,6 +612,66 @@ describe("requests from many clients", () => {
     await vi.waitFor(() => expect(svc.jobs.queueLength).toBe(0));
     expect(JSON.stringify(await count())).not.toContain("Hello.");
     svc.jobs.cancel(blocker.id);
+  });
+
+  it("keeps a session another queued read still needs", async () => {
+    const svc = app.soundbox;
+    const run = (handle: JobHandle) =>
+      new Promise<never>((_resolve, reject) => handle.signal.addEventListener("abort", () => reject(new CancelledJob()), { once: true }));
+    const read = (text: string, session_id?: string) =>
+      svc.submitSpeak(speakRequestSchema.parse({ model: TALK, lines: [{ text }], session_id }));
+    const sessions = () => svc.db.listSessions().map((s) => s.id);
+    const blocker = svc.jobs.submit("speak", { model: TALK }, run);
+    const first = read("First.");
+    const session = first.request.session_id as string;
+    const second = read("Second.", session);
+    svc.jobs.cancel(first.id);
+    expect(sessions()).toContain(session);
+    // One that fails while it runs leaves it to the other as well.
+    const third = read("Third.", session);
+    svc.jobs.cancel(blocker.id);
+    await vi.waitFor(() => expect(svc.jobs.get(third.id)?.status).toBe("error"), 4000);
+    expect(svc.jobs.get(second.id)?.error).not.toContain("FOREIGN KEY");
+    expect(svc.jobs.get(third.id)?.error).not.toContain("FOREIGN KEY");
+    expect(sessions()).not.toContain(session);
+  });
+
+  it("cancels a queued read even when tidying up after it fails", async () => {
+    const { jobs } = app.soundbox;
+    const blocker = jobs.submit("speak", {}, (handle) =>
+      new Promise((_resolve, reject) => handle.signal.addEventListener("abort", () => reject(new CancelledJob()), { once: true })),
+    );
+    const queued = jobs.submit("speak", {}, async () => ({}), () => {
+      throw new Error("The database connection is not open");
+    });
+    expect(jobs.cancel(queued.id)?.status).toBe("cancelled");
+    jobs.cancel(blocker.id);
+  });
+
+  it.each([
+    ["stops sending", CLIP_GAP_MS, false],
+    ["never ends", CLIP_OPEN_MS, true],
+  ])("lets go of a clip whose client %s", async (_what, after, trickle) => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+    try {
+      const client = (await open()).send("audio-start");
+      const sound = { rate: 48_000, width: 2, channels: 2 };
+      client.send("audio-chunk", sound, Buffer.alloc(1_000_000)).send("ping");
+      await client.until("pong");
+      // A ping keeps the connection, not the clip.
+      for (let waited = 10_000; waited < after; waited += 10_000) {
+        vi.advanceTimersByTime(10_000);
+        expect(load.held).toBeGreaterThan(0);
+        if (trickle) client.send("audio-chunk", sound, Buffer.alloc(4));
+        client.send("ping");
+        await new Promise((r) => setTimeout(r, 15));
+      }
+      vi.advanceTimersByTime(30_000);
+      expect(load.held).toBe(0);
+      expect((await client.until("error")).data["code"]).toBe("audio_timeout");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("closes a connection nobody uses", async () => {

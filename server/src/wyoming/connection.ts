@@ -56,6 +56,11 @@ const MAX_READ_CHARS = 1_000;
 const MAX_PING_CHARS = 1_000;
 /** Long, because Home Assistant leaves a gap while a language model thinks. */
 export const IDLE_MS = 5 * 60_000;
+/** A clip is let go when no audio has come for this long, or when it has been
+ *  open for longer than it could last. Every clip held leaves less for others,
+ *  so sending anything else does not keep one. */
+export const CLIP_GAP_MS = 30_000;
+export const CLIP_OPEN_MS = (MAX_CLIP_S + 30) * 1000;
 /** A client that has stopped reading what it asked for. */
 const STALLED_MS = 60_000;
 /** Audio queued for the client before the next sentence is started. */
@@ -91,6 +96,9 @@ interface Clip {
   model: string | null;
   format: { rate: number; width: number; channels: number } | null;
   pcm: Bytes;
+  startedAt: number;
+  /** When audio last came. */
+  heardAt: number;
 }
 
 const text = (value: unknown): string | null => (typeof value === "string" && value.trim() ? value.trim() : null);
@@ -156,8 +164,7 @@ export class WyomingConnection {
       // Cancels what is running: nobody is listening any more.
       this.abort.abort();
       // A clip already handed over is released when its work has settled.
-      if (this.clip) this.release(this.clip.pcm.length);
-      this.clip = null;
+      this.dropClip();
       onClose();
     });
     this.timer = setInterval(() => this.checkIdle(), 15_000);
@@ -170,6 +177,12 @@ export class WyomingConnection {
 
   private checkIdle(): void {
     const now = Date.now();
+    if (this.clip && (now - this.clip.heardAt > CLIP_GAP_MS || now - this.clip.startedAt > CLIP_OPEN_MS)) {
+      // At once, not when the client has taken the answer.
+      this.dropClip();
+      this.fail(new OpenAiHttpError(408, "The audio was not finished in time.", "audio_timeout"));
+      return;
+    }
     const backlog = this.socket.writableLength;
     // Only what the client has taken counts: one that keeps sending and never
     // reads is stalled all the same.
@@ -178,6 +191,11 @@ export class WyomingConnection {
     this.sent = sent;
     if (this.waiting > 0 || backlog > 0) this.activeAt = now;
     if (now - this.sentAt > STALLED_MS || now - this.activeAt > IDLE_MS) this.destroy();
+  }
+
+  private dropClip(): void {
+    if (this.clip) this.release(this.clip.pcm.length);
+    this.clip = null;
   }
 
   private release(bytes: number): void {
@@ -290,8 +308,8 @@ export class WyomingConnection {
         this.wantedLanguage = { language: text(data["language"]), model: text(data["name"]) };
         return;
       case "audio-start":
-        if (this.clip) this.release(this.clip.pcm.length);
-        this.clip = { ...this.wantedLanguage, format: null, pcm: new Bytes() };
+        this.dropClip();
+        this.clip = { ...this.wantedLanguage, format: null, pcm: new Bytes(), startedAt: Date.now(), heardAt: Date.now() };
         return;
       case "audio-chunk":
         this.addAudio(event);
@@ -398,6 +416,7 @@ export class WyomingConnection {
       throw new OpenAiHttpError(429, "Too much audio is waiting to be transcribed.", "queue_full");
     }
     this.load.held += payload.length;
+    clip.heardAt = Date.now();
     clip.pcm.append(payload);
   }
 

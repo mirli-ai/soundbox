@@ -424,13 +424,27 @@ export class JobManager {
       handle.job.message = "Cancelled before it started";
       log.info(`job ${jobId} cancelled before it started`);
       this.publish(handle.job);
-      handle.onSkipped?.();
+      // Tidying up, which must not undo the cancel. At shutdown the database
+      // it reaches for can already be closed.
+      try {
+        handle.onSkipped?.();
+      } catch (exc) {
+        log.warning(`job ${jobId}: could not tidy up after the cancel: ${String(exc)}`);
+      }
     }
     return this.enrich(handle.job);
   }
 
   get queueLength(): number {
     return this.pending.length;
+  }
+
+  /** Whether a job other than `except` is to put sounds in this session. */
+  needsSession(sessionId: string, except?: string): boolean {
+    for (const { id, job } of this.jobs.values()) {
+      if (id !== except && (job.status === "queued" || job.status === "running") && job.request.session_id === sessionId) return true;
+    }
+    return false;
   }
 
   /** Anything queued or running. The idle exit (idle.ts) waits while true. */

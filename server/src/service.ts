@@ -871,9 +871,7 @@ export class MirliService {
         // Cancelled or failed before writing anything: don't strand an empty
         // session in the sidebar. deleteIfEmpty only prunes a session with no
         // sounds, so a partly-successful batch stays.
-        if (req.session_id && this.db.deleteIfEmpty(req.session_id)) {
-          log.info(`pruned empty session ${req.session_id}`);
-        }
+        if (req.session_id) this.pruneSession(req.session_id, handle.id);
         throw exc;
       }
     };
@@ -2231,7 +2229,7 @@ export class MirliService {
   async discardSound(soundId: string): Promise<boolean> {
     const sessionId = this.db.getSound(soundId)?.session_id ?? null;
     const deleted = await this.deleteSound(soundId);
-    if (deleted && sessionId) this.db.deleteIfEmpty(sessionId);
+    if (deleted && sessionId) this.pruneSession(sessionId);
     return deleted;
   }
 
@@ -3849,6 +3847,13 @@ export class MirliService {
 
   /* ------------------------------------------------------------------- speak */
 
+  /** Delete a session with no sounds in it, unless a job other than `except`
+   *  is still to fill it. */
+  private pruneSession(sessionId: string, except?: string): void {
+    if (this.jobs.needsSession(sessionId, except)) return;
+    if (this.db.deleteIfEmpty(sessionId)) log.info(`pruned empty session ${sessionId}`);
+  }
+
   submitSpeak(request: SpeakRequest): Job {
     // Every model the read touches, checked before queueing: throws
     // ModelError on an unknown id or one that cannot speak.
@@ -3877,16 +3882,14 @@ export class MirliService {
       try {
         return await this.runSpeak(handle, req, sessionId);
       } catch (exc) {
-        if (this.db.deleteIfEmpty(sessionId)) {
-          log.info(`pruned empty session ${sessionId}`);
-        }
+        this.pruneSession(sessionId, handle.id);
         throw exc;
       }
     };
     // A read that never starts must not leave the session made for it. One the
     // caller named is theirs, and stays.
     const dropSession = () => {
-      if (!request.session_id) this.db.deleteIfEmpty(sessionId);
+      if (!request.session_id) this.pruneSession(sessionId);
     };
     try {
       return this.jobs.submit("speak", { ...req }, runner, dropSession);
