@@ -28,6 +28,8 @@ export interface LibraryHit {
   /** Bucket key of the MP3. */
   key: string;
   durationS: number;
+  /** Found only inside other words, as "chest" is in "Orchestra hit". */
+  loose?: true;
 }
 
 /** In nearly every prompt, so they say nothing about the sound. */
@@ -77,7 +79,7 @@ export function searchLibrary(index: LibrarySearchIndex, query: string[]): Libra
       const text = `${row[0]} ${row[1]} ${group}`;
       if (!matchesWords(text, query)) continue;
       const rank = startsWords(row[0], query) ? 0 : startsWords(text, query) ? 1 : 2;
-      ranked[rank].push(hit(list, row));
+      ranked[rank].push(rank === 2 ? { ...hit(list, row), loose: true } : hit(list, row));
     }
   }
   return ranked.flat();

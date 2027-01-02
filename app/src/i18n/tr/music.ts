@@ -81,7 +81,7 @@ const music: Messages["music"] = {
       hardware: {
         question: "Hangi donanıma ihtiyacım var?",
         answer:
-          "Stable Audio 3.0 Small Music yaklaşık 2,4 GB, ACE-Step 1.5 Turbo ise yaklaşık 3,9 GB video belleği ister. XL modeller yaklaşık 14 GB ister. Her model işlemcide de çalışır, yalnızca daha yavaş.",
+          "Stable Audio 3.0 Small Music yaklaşık 2,4 GB, ACE-Step 1.5 Turbo ise yaklaşık 7,1 GB video belleği ister. XL modeller yaklaşık 14 GB ister. Her model işlemcide de çalışır, yalnızca daha yavaş.",
       },
     },
   },

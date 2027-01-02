@@ -20,6 +20,7 @@ import {
 import type { EditHistory } from "@/hooks/use-edit-history";
 import { getText } from "@/i18n/app";
 import { createText } from "@/i18n/en/app/create";
+import { timelineText } from "@/i18n/en/app/timeline";
 import { formatDuration } from "@/lib/format";
 import { qk } from "@/lib/queries";
 import { nextCutNumber } from "@/lib/scene-cuts";
@@ -89,9 +90,9 @@ export function useStoryVideo(storyId: string, history: EditHistory): StoryVideo
   };
 
   const show = (id: string) => () =>
-    void commit(() => api.restoreVideo(storyId, id), "Could not put the video back");
+    void commit(() => api.restoreVideo(storyId, id), getText(timelineText).video.restoreFailed);
   const takeOff = (): Promise<boolean> =>
-    commit(() => api.detachVideo(storyId), "Could not remove the video");
+    commit(() => api.detachVideo(storyId), getText(timelineText).video.removeFailed);
 
   const attach = async (file: File): Promise<void> => {
     if (uploading !== null) {
@@ -99,7 +100,7 @@ export function useStoryVideo(storyId: string, history: EditHistory): StoryVideo
       return;
     }
     if (file.size > MAX_VIDEO_BYTES) {
-      toast.error("Videos can be up to 2 GB.");
+      toast.error(getText(timelineText).video.tooBig);
       return;
     }
     const before = video?.id ?? null;
@@ -107,7 +108,7 @@ export function useStoryVideo(storyId: string, history: EditHistory): StoryVideo
     try {
       const { canShow } = await import("@/lib/video-file");
       if (!(await canShow(file))) {
-        throw new Error("This browser can't play that video. Try an H.264 MP4.");
+        throw new Error(getText(timelineText).video.cannotPlayFile);
       }
       // Not a `write`: the studio holds its refetches while one of those runs,
       // and an upload can take minutes.
@@ -123,7 +124,7 @@ export function useStoryVideo(storyId: string, history: EditHistory): StoryVideo
         });
       }
     } catch (error) {
-      say(error, "Could not add the video");
+      say(error, getText(timelineText).video.addFailed);
     } finally {
       setUploading(null);
     }
@@ -248,7 +249,7 @@ export function useStoryVideo(storyId: string, history: EditHistory): StoryVideo
       } catch (error) {
         // Another tab got there first, or the video was taken off meanwhile.
         if (error instanceof ApiError && (error.status === 409 || error.status === 404)) return;
-        say(error, "Could not read the video's sound");
+        say(error, getText(timelineText).video.soundFailed);
       } finally {
         setReading((ids) => ids.filter((id) => id !== pending.id));
         void qc.invalidateQueries({ queryKey: qk.story(storyId) });

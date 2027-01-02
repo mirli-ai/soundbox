@@ -24,6 +24,8 @@ import {
 } from "mediabunny";
 import { registerAacEncoder } from "@mediabunny/aac-encoder";
 
+import { getText } from "@/i18n/app";
+import { timelineText } from "@/i18n/en/app/timeline";
 import { encodeWav } from "@/lib/audio-file";
 import { ChangeMeter, toHsv, type FrameChange } from "@/lib/scene-cuts";
 
@@ -110,7 +112,7 @@ export async function videoSound(url: string, durationS: number): Promise<Blob |
   try {
     const track = await input.getPrimaryAudioTrack();
     if (!track) return null;
-    if (!(await track.canDecode())) throw new Error("This browser can't read the video's sound.");
+    if (!(await track.canDecode())) throw new Error(getText(timelineText).video.cannotReadSound);
     let out: AudioBuffer | null = null;
     let peak = 0;
     for await (const { buffer, timestamp } of new AudioBufferSink(track).buffers()) {
@@ -274,7 +276,7 @@ export async function toBase64(blob: Blob): Promise<string> {
 
 async function readWav(url: string): Promise<AudioBuffer> {
   const res = await fetch(url);
-  if (!res.ok) throw new Error("The mix could not be read.");
+  if (!res.ok) throw new Error(getText(timelineText).videoExport.mixFailed);
   const bytes = await res.arrayBuffer();
   // The rate in the file's header, so decoding doesn't resample it.
   const rate = new DataView(bytes).getUint32(24, true);
@@ -298,12 +300,12 @@ export async function exportRegion(
   const input = open(new UrlSource(videoUrl));
   try {
     const track = await input.getPrimaryVideoTrack();
-    if (!track || !(await track.canDecode())) throw new Error("This browser can't read the video.");
+    if (!track || !(await track.canDecode())) throw new Error(getText(timelineText).videoExport.cannotRead);
     // Encoders take even sizes only.
     const width = Math.max(2, (await track.getDisplayWidth()) & ~1);
     const height = Math.max(2, (await track.getDisplayHeight()) & ~1);
     const codec = await getFirstEncodableVideoCodec(["avc", "vp9", "av1"], { width, height });
-    if (!codec) throw new Error("This browser can't write video.");
+    if (!codec) throw new Error(getText(timelineText).videoExport.cannotWrite);
     const output = new Output({
       format: new Mp4OutputFormat({ fastStart: "in-memory" }),
       target: new BufferTarget(),
@@ -327,7 +329,7 @@ export async function exportRegion(
       composable: true,
       showWarnings: false,
     });
-    if (!picture.isValid) throw new Error("This video's picture can't be exported here.");
+    if (!picture.isValid) throw new Error(getText(timelineText).videoExport.cannotExport);
     picture.onProgress = onProgress;
     const source = sound ? new AudioBufferSource({ codec: "aac", bitrate: 256_000 }) : null;
     if (source) output.addAudioTrack(source);
