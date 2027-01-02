@@ -212,7 +212,7 @@ export function ConsolePage() {
           ) : !models?.length ? (
             <p className="cx-label">{t.model.none}</p>
           ) : (
-            <div className="grid gap-1.5">
+            <div className="grid grid-cols-1 gap-1.5">
               {models.map((e) => {
                 const status = e.status;
                 const lamp = status === "loaded" || status === "installed";
@@ -400,7 +400,7 @@ export function ConsolePage() {
           title={t.parameters.title}
           aside={
             model && (
-              <span className="cx-label" style={{ color: "var(--cx-engrave-dim)" }}>
+              <span className="cx-label truncate" style={{ color: "var(--cx-engrave-dim)" }}>
                 {fmt(t.parameters.hint, { model: model.name })}
               </span>
             )
