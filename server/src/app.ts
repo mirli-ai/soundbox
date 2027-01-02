@@ -68,6 +68,7 @@ import { registerSoundExport } from "./routes/sound-export.js";
 import { registerCalls } from "./routes/calls.js";
 import { envVar } from "./env.js";
 import { MirliService } from "./service.js";
+import { WyomingServer } from "./wyoming/server.js";
 
 declare module "fastify" {
   interface FastifyInstance {
@@ -255,11 +256,16 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
     },
   });
 
+  // Speech for Home Assistant, on its own port and off by default.
+  const wyoming = new WyomingServer(svc);
+  svc.onSettings.push(() => wyoming.sync());
+  app.get("/api/wyoming", async () => wyoming.status());
+
   registerAuth(app, guard);
   // After auth: refuse what this server has turned off (see capabilities.ts).
   registerCapabilityGuards(app, () => svc.capabilities);
   // MIRLI_IDLE_EXIT_MINUTES: exit when nobody has used it for that long.
-  registerIdleExit(app, { busy: () => svc.jobs.busy });
+  registerIdleExit(app, { busy: () => svc.jobs.busy || wyoming.active > 0 });
   registerModels(app, svc);
   registerInstruments(app, svc);
   registerJobs(app, svc);
@@ -404,6 +410,7 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
     // Delete what has been in the trash past its time, now and every few
     // hours (see trash.ts).
     stopTrashPurge = startTrashPurge(svc);
+    await wyoming.sync();
     console.info(
       `Mirli ${VERSION} ready — profile ${config.profile}, data dir ${config.paths.root}`,
     );
@@ -414,6 +421,7 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
     // MCP sessions first: their transports hold open streams, and a tool call
     // still in flight should end before the service it calls is torn down.
     await mcpEndpoint.close();
+    await wyoming.close();
     await svc.close();
   });
 

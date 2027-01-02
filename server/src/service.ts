@@ -4414,6 +4414,10 @@ export class MirliService {
     return this.config.settings.public(this.config.paths);
   }
 
+  /** Run after settings change, or a profile switch brings other ones. For
+   *  what app.ts owns and this service does not know about. */
+  readonly onSettings: (() => Promise<void>)[] = [];
+
   async updateSettings(patch: Partial<SettingsData>): Promise<PublicSettings> {
     // Read before the patch lands: once the config has taken it, the folder we
     // would be migrating *from* is gone.
@@ -4455,6 +4459,7 @@ export class MirliService {
       // stopped being the one we'd use.
       await this.image.onSettingsChanged();
     }
+    for (const hook of this.onSettings) await hook();
     return this.getSettings();
   }
 
@@ -4705,6 +4710,7 @@ export class MirliService {
     // Both engines may be running the model the *previous* profile chose.
     this.llm.reconfigure();
     await this.image.onSettingsChanged();
+    for (const hook of this.onSettings) await hook();
 
     log.info(`switched profile ${previous} -> ${id} (${this.config.paths.root})`);
     return this.listProfiles();

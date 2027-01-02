@@ -67,6 +67,7 @@ anyway:
 - the update check, the GPU readout, the server log, the connection details
   for agents, and installing agent skills
 - first-run setup
+- the Wyoming server, which would open a port with no password
 
 Settings that name a path, a device, an engine or a URL are locked.
 Generation still works through whatever model sources the server has.
@@ -89,6 +90,7 @@ names are the flags `GET /api/capabilities` reports:
 | `skills_install` | Installing the bundled agent skills into a client's folder |
 | `logs` | Reading the server log |
 | `setup_wizard` | The first-run setup dialog |
+| `wyoming` | The [Wyoming server](./HOME-ASSISTANT.md), which has no password |
 
 For example, to turn off **Open in Finder** and the update check:
 

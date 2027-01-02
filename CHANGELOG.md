@@ -22,6 +22,7 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Home Assistant.** Use your voices and local speech recognition in Home Assistant, over the Wyoming protocol. Off by default: turn on **Wyoming server** under **Settings** > **Home Assistant**. It answers this computer only until you allow other devices, and the protocol has no password. See [Use Mirli with Home Assistant](docs/HOME-ASSISTANT.md).
 - **Describe a voice.** Write what a voice sounds like, hear three takes and save one as a voice you can use anywhere. Works with VoxCPM2, Qwen3 TTS VoiceDesign and the Irodori VoiceDesign models. Also `POST /api/voices/design` and `mirli.design_voice`.
 - Apps written for ElevenLabs can use Mirli by changing their base URL to `http://127.0.0.1:17494/elevenlabs`. Text to speech (whole or streamed), sound effects, speech to text, voices and models are covered, with the access token as `xi-api-key`. See [ElevenLabs-compatible endpoints](docs/API-ELEVENLABS.md).
 - **Master a song or a studio mix.** **Master…** in a sound's menu, and **Export** in the studio, offer three characters (Warm, Balanced, Bright) at three loudness levels. The master is a new sound that lists its integrated loudness, true peak (never above -1 dBTP) and loudness range, and it plays against the original at matched loudness. Also `POST /api/sounds/<SOUND_ID>/master` and `mirli.master`.

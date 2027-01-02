@@ -48,6 +48,11 @@ export const SETTINGS_GROUPS: SettingsGroupMeta[] = [
     description: "Optional helper models. Both are off by default.",
   },
   {
+    id: "home",
+    title: "Home Assistant",
+    description: "Speech for Home Assistant and other Wyoming clients. Off by default.",
+  },
+  {
     id: "setup",
     title: "Setup",
     description: "Where sounds are made: with models on this computer, or only with models that run elsewhere.",
@@ -235,6 +240,28 @@ export const SETTINGS: SettingMeta[] = [
     description: "The pointer pushes the background and whatever is playing moves it. Off, it just drifts on its own.",
     keywords: ["ambient", "visualizer", "audio", "reactive", "music", "mouse", "pointer", "cursor"],
   },
+  // Home Assistant
+  {
+    id: "wyoming",
+    group: "home",
+    label: "Wyoming server",
+    description: "Text to speech and speech to text. No password: anything that can reach the port can use it.",
+    keywords: ["home assistant", "wyoming", "voice assistant", "assist", "tts", "stt", "smart home", "hass"],
+  },
+  {
+    id: "wyoming-lan",
+    group: "home",
+    label: "Allow other devices",
+    description: "Any device on your network, without a password. Off: this computer only.",
+    keywords: ["home assistant", "wyoming", "network", "lan", "remote", "security", "password"],
+  },
+  {
+    id: "wyoming-port",
+    group: "home",
+    label: "Port",
+    description: "1024 to 65535.",
+    keywords: ["home assistant", "wyoming", "10200", "address"],
+  },
   // Updates & telemetry
   {
     id: "update-check",
@@ -291,6 +318,9 @@ const NEEDS: Record<string, CapabilityKey> = {
   "update-check": "updates",
   // The server sends traces to a URL you give it: the same trust as an endpoint.
   "otel-endpoint": "custom_endpoints",
+  wyoming: "wyoming",
+  "wyoming-lan": "wyoming",
+  "wyoming-port": "wyoming",
   "clear-hf-token": "downloads",
   "rerun-setup": "setup_wizard",
 };

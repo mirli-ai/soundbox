@@ -82,6 +82,7 @@ import * as installDocker from "../../../docs/INSTALL-DOCKER.md?doc";
 import * as installDockerImage from "../../../docs/INSTALL-DOCKER-IMAGE.md?doc";
 import * as installRemote from "../../../docs/INSTALL-REMOTE.md?doc";
 import * as installAccess from "../../../docs/INSTALL-ACCESS.md?doc";
+import * as homeAssistant from "../../../docs/HOME-ASSISTANT.md?doc";
 import * as installTroubleshooting from "../../../docs/INSTALL-TROUBLESHOOTING.md?doc";
 import * as desktop from "../../../docs/DESKTOP.md?doc";
 import * as desktopBuild from "../../../docs/DESKTOP-BUILD.md?doc";
@@ -571,6 +572,15 @@ export const DOC_PAGES: DocPage[] = [
     kind: "reference",
     blurb: "The access token, host checks, sandboxed mode and capability switches.",
     ...installAccess,
+  },
+  {
+    slug: "home-assistant",
+    label: "Home Assistant",
+    section: "Run it yourself",
+    parent: "install",
+    kind: "how-to",
+    blurb: "Use your voices and local speech recognition in Home Assistant, over the Wyoming protocol.",
+    ...homeAssistant,
   },
   {
     slug: "install-troubleshooting",

@@ -78,6 +78,7 @@ full setup every flag is `true`:
   "skills_install": true,
   "logs": true,
   "setup_wizard": true,
+  "wyoming": true,
   "setup": "full",
   "setup_locked": false
 }
@@ -96,6 +97,7 @@ full setup every flag is `true`:
 | `skills_install` | boolean | Install the bundled agent skills on this machine |
 | `logs` | boolean | Read the server's log |
 | `setup_wizard` | boolean | The first-run setup dialog |
+| `wyoming` | boolean | Open a [Wyoming port](./HOME-ASSISTANT.md) |
 | `sandboxed` | boolean | `true` when the server runs with `MIRLI_SANDBOXED=1` |
 | `settings_locked` | string[] | Settings that need a capability the server has turned off (a path on the host, a local engine, or a URL the server would fetch). [Update settings](./API-SETTINGS.md#update-settings) ignores them |
 | `setup` | string | `full` (models on this machine plus any from elsewhere) or `simple` (only models that run elsewhere) |
@@ -114,6 +116,40 @@ A request to an endpoint that a flag turns off gets `403` with
 `{"detail": "This server doesn't allow that."}`. The capabilities are read
 per request, so switching the setup changes what is allowed at once. See
 [Sandboxed mode](./INSTALL-ACCESS.md#sandboxed-mode).
+
+This endpoint returns only the common errors.
+
+## Get Wyoming status
+
+`GET /api/wyoming`
+
+Returns whether the [Wyoming server](./HOME-ASSISTANT.md) is running. It is
+controlled by three [settings](./API-SETTINGS.md#settings-object). This
+endpoint takes no parameters.
+
+This request reads the status:
+
+```bash
+curl http://127.0.0.1:17494/api/wyoming
+```
+
+A successful response is `200 OK` with the status:
+
+```json
+{
+  "enabled": true,
+  "listening": true,
+  "addresses": ["127.0.0.1:10200"],
+  "error": null
+}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `enabled` | boolean | `wyoming_enabled` is on and the server allows it |
+| `listening` | boolean | The port is open |
+| `addresses` | string[] | Each `host:port` a client can use |
+| `error` | string or null | Why the port is not open, such as another program using it |
 
 This endpoint returns only the common errors.
 

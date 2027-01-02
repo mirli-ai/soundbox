@@ -162,6 +162,12 @@ export interface SettingsData {
   setup: SetupMode;
   /** In the simple setup, also offer the models already installed here. */
   setup_include_local: boolean;
+  /** Serve speech over the Wyoming protocol, for Home Assistant. Off by
+   *  default: the protocol has no password. See wyoming/server.ts. */
+  wyoming_enabled: boolean;
+  wyoming_port: number;
+  /** Also answer other devices on the network, not only this machine. */
+  wyoming_lan: boolean;
 }
 
 export type SetupMode = "full" | "simple";
@@ -196,6 +202,9 @@ const DEFAULT_SETTINGS: SettingsData = {
   update_check: true,
   setup: "full",
   setup_include_local: false,
+  wyoming_enabled: false,
+  wyoming_port: 10200,
+  wyoming_lan: false,
 };
 
 /** Every key a client is allowed to set, so an unknown field is ignored rather
@@ -245,6 +254,9 @@ export interface PublicSettings {
   update_check: boolean;
   setup: SetupMode;
   setup_include_local: boolean;
+  wyoming_enabled: boolean;
+  wyoming_port: number;
+  wyoming_lan: boolean;
 }
 
 export class Settings {
@@ -277,6 +289,9 @@ export class Settings {
   update_check: boolean = DEFAULT_SETTINGS.update_check;
   setup: SetupMode = DEFAULT_SETTINGS.setup;
   setup_include_local: boolean = DEFAULT_SETTINGS.setup_include_local;
+  wyoming_enabled: boolean = DEFAULT_SETTINGS.wyoming_enabled;
+  wyoming_port: number = DEFAULT_SETTINGS.wyoming_port;
+  wyoming_lan: boolean = DEFAULT_SETTINGS.wyoming_lan;
 
   constructor(data: Partial<SettingsData> = {}) {
     Object.assign(this, DEFAULT_SETTINGS, {
@@ -333,6 +348,9 @@ export class Settings {
       update_check: this.update_check,
       setup: this.setup,
       setup_include_local: this.setup_include_local,
+      wyoming_enabled: this.wyoming_enabled,
+      wyoming_port: this.wyoming_port,
+      wyoming_lan: this.wyoming_lan,
     };
   }
 
@@ -410,6 +428,9 @@ export class Settings {
       update_check: this.update_check,
       setup: this.setup,
       setup_include_local: this.setup_include_local,
+      wyoming_enabled: this.wyoming_enabled,
+      wyoming_port: this.wyoming_port,
+      wyoming_lan: this.wyoming_lan,
     };
   }
 }
