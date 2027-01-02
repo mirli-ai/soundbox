@@ -10,6 +10,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { JobAnnouncer } from "../../app/src/components/job-announcer.js";
 import { PageTitle } from "../../app/src/components/page-title.js";
 import { api, type Job } from "../../app/src/lib/api.js";
+import { setLanguage } from "../../app/src/i18n/app.js";
 import { lk } from "../../app/src/lib/listen-queries.js";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -97,4 +98,16 @@ it("titles a page, and never keeps the last page's title while a name loads", as
   expect(document.title).toBe("Music · Mirli");
   await at("/dashboard");
   expect(document.title).toBe("Home · Mirli");
+});
+
+it("speaks and titles in the app's language", async () => {
+  await setLanguage("zh-cn");
+  try {
+    await render(createElement(MemoryRouter, null, createElement(JobAnnouncer), createElement(PageTitle)));
+    await wait(0);
+    await now([job("rain", "running")]);
+    expect(said()).toBe("正在渲染：rain");
+  } finally {
+    await act(() => setLanguage("en"));
+  }
 });

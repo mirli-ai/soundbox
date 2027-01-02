@@ -22,13 +22,17 @@ import {
   XIcon,
 } from "@/lib/icons";
 
+import { appIntl, useText } from "@/i18n/app";
+import { modelsText } from "@/i18n/en/app/models";
+import { sharedText } from "@/i18n/en/app/shared";
+import { fmt, rich } from "@/i18n/format";
 import { DockFrame } from "@/components/dock-frame";
 import { AudioCppRuntimeInstall } from "@/components/audiocpp-runtime";
 import { FailureCard } from "@/components/failure-card";
 import { LicenseChip, LicensePanel } from "@/components/license-badge";
 import {
   EnableAction,
-  KIND_LABEL,
+  kindLabel,
   ModelMark,
   ModelPrimaryAction,
   modelCan,
@@ -65,6 +69,7 @@ import {
 import { cn } from "@/lib/utils";
 
 export function ModelDetailPanel({ id: modelId }: { id: string }) {
+  const t = useText(modelsText).detail;
   const close = useDock((s) => s.close);
   const clearConfirm = useModelDetailStore((s) => s.clearConfirm);
   const { data: models } = useModels();
@@ -79,10 +84,10 @@ export function ModelDetailPanel({ id: modelId }: { id: string }) {
 
   const name = model?.name ?? entry!.name;
   const vendor = model?.vendor ?? entry!.vendor;
-  const kind = KIND_LABEL[modelKind(model ?? entry!)];
+  const kind = kindLabel(modelKind(model ?? entry!));
 
   return (
-    <DockFrame label={`Details for ${name}`} widthId="model-detail" itemKey={`model:${modelId}`}>
+    <DockFrame label={fmt(t.label, { model: name })} widthId="model-detail" itemKey={`model:${modelId}`}>
       <div className="border-border flex items-start gap-3 border-b px-4 pt-4 pb-3">
         <ModelMark vendor={vendor} />
         <div className="grid min-w-0 flex-1 gap-1">
@@ -94,7 +99,7 @@ export function ModelDetailPanel({ id: modelId }: { id: string }) {
             {kind}
           </p>
         </div>
-        <Button variant="ghost" size="icon-sm" aria-label="Close details" onClick={close}>
+        <Button variant="ghost" size="icon-sm" aria-label={t.close} onClick={close}>
           <XIcon />
         </Button>
       </div>
@@ -129,11 +134,13 @@ function Fact({ label, value }: { label: string; value: string }) {
 
 /** A catalogue model nobody has added yet: what it is, and Add. */
 function CatalogBody({ entry, catalog }: { entry: AudioCppCatalogEntry; catalog: AudioCppCatalogEntry[] }) {
+  const all = useText(modelsText);
+  const t = all.detail;
   const setEnabled = useSetAudioCppEnabled();
   return (
     <div className="space-y-5 p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-muted-foreground text-xs">Not in your list</span>
+        <span className="text-muted-foreground text-xs">{all.notInList}</span>
         {!entry.verified && <UnverifiedTag />}
         <EnableAction
           entry={entry}
@@ -143,29 +150,32 @@ function CatalogBody({ entry, catalog }: { entry: AudioCppCatalogEntry; catalog:
         />
       </div>
       <p className="text-muted-foreground text-sm leading-relaxed">{entry.description}</p>
-      <Section title="Licence">
+      <Section title={t.licence}>
         <LicensePanel license={entry.license} />
       </Section>
       <p className="text-muted-foreground text-xs leading-relaxed">
-        An extra model run through the audio.cpp runtime. Add it to your list, then download it the
-        same way as the rest.
+        {t.catalogNote}
       </p>
     </div>
   );
 }
 
 export function UnverifiedTag() {
+  const t = useText(modelsText).detail;
   return (
     <span
       className="label-caps bg-warn/10 text-warn ring-warn/35 shrink-0 rounded-sm px-1.5 py-0.5 ring-1 ring-inset"
-      title="Nobody has generated a sound with this model through Mirli yet: defaults and even the licence may be unconfirmed."
+      title={t.unverifiedTitle}
     >
-      Unverified
+      {t.unverified}
     </span>
   );
 }
 
 function ModelBody({ model, entry }: { model: Model; entry?: AudioCppCatalogEntry }) {
+  const all = useText(modelsText);
+  const t = all.detail;
+  const shared = useText(sharedText);
   const qc = useQueryClient();
   const { data: settings } = useSettings();
   const { data: catalog } = useAudioCppCatalog();
@@ -201,10 +211,10 @@ function ModelBody({ model, entry }: { model: Model; entry?: AudioCppCatalogEntr
       setSelfTest({
         model: model.id,
         ok: false,
-        device: "unknown",
+        device: t.unknownDevice,
         elapsed_s: 0,
         rendered_s: null,
-        error: exc instanceof Error ? exc.message : "The self-test could not start.",
+        error: exc instanceof Error ? exc.message : t.selfTestNotStarted,
       });
     } finally {
       setTesting(false);
@@ -227,7 +237,7 @@ function ModelBody({ model, entry }: { model: Model; entry?: AudioCppCatalogEntr
           {(can.load || can.unload) && (model.task === "gen" || model.task === "tts") && (
             <Button size="sm" variant="ghost" onClick={() => void runSelfTest()} disabled={testing}>
               <ActivityIcon className={cn(testing && "animate-pulse")} />
-              {testing ? "Testing…" : "Self-test"}
+              {testing ? t.testing : t.selfTest}
             </Button>
           )}
           <ModelPrimaryAction model={model} downloading={downloading} />
@@ -253,8 +263,14 @@ function ModelBody({ model, entry }: { model: Model; entry?: AudioCppCatalogEntr
           role="status"
         >
           {selfTest.ok
-            ? `Rendered ${selfTest.rendered_s?.toFixed(1) ?? "?"}s of audio in ${selfTest.elapsed_s.toFixed(1)}s on ${selfTest.device}, including any load. Nothing was saved.`
-            : `The self-test failed on ${selfTest.device}: ${selfTest.error ?? "unknown error"}`}
+            ? fmt(t.selfTestPassed, {
+                rendered: selfTest.rendered_s?.toFixed(1) ?? "?",
+                elapsed: selfTest.elapsed_s.toFixed(1),
+                device: selfTest.device,
+              })
+            : selfTest.error != null
+              ? fmt(t.selfTestFailed, { device: selfTest.device, error: selfTest.error })
+              : fmt(t.selfTestFailedUnknown, { device: selfTest.device })}
         </p>
       )}
 
@@ -262,14 +278,17 @@ function ModelBody({ model, entry }: { model: Model; entry?: AudioCppCatalogEntr
         <FailureCard
           compact
           failure={downloadFailure}
-          error={lastFailure?.error ?? "The download failed."}
+          error={lastFailure?.error ?? t.downloadFailed}
           context={
             failedAt && !Number.isNaN(failedAt.getTime())
-              ? `Downloading ${model.name}, ${failedAt.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}`
-              : `Downloading ${model.name}`
+              ? fmt(t.downloadingModelAt, {
+                  model: model.name,
+                  date: failedAt.toLocaleString(appIntl(), { dateStyle: "medium", timeStyle: "short" }),
+                })
+              : fmt(t.downloadingModel, { model: model.name })
           }
           onRetry={can.repair || can.download ? dl.start : undefined}
-          retryLabel={model.status === "incomplete" ? "Repair" : "Retry"}
+          retryLabel={model.status === "incomplete" ? all.actions.repair : undefined}
           onDismiss={dismissDownloadFailure}
         />
       )}
@@ -281,8 +300,7 @@ function ModelBody({ model, entry }: { model: Model; entry?: AudioCppCatalogEntr
         <Notice>
           <TriangleAlertIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
           <p className="leading-relaxed">
-            The download did not finish, so these weights can&rsquo;t be used. Repair downloads what is
-            missing; what is already on disk is kept.
+            {t.incomplete}
           </p>
         </Notice>
       )}
@@ -292,28 +310,35 @@ function ModelBody({ model, entry }: { model: Model; entry?: AudioCppCatalogEntr
           <KeyRoundIcon className="text-warn mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
           <div className="text-foreground/90 space-y-1.5 leading-relaxed">
             <p>
-              This is a gated repository. Downloading needs <em>both</em> steps: a token alone is not
-              enough, and missing either one fails with a 403.
+              {rich(t.gated, { em: (c) => <em>{c}</em> })}
             </p>
             <ol className="ml-4 list-decimal space-y-1">
               <li>
-                Accept the licence on{" "}
-                <a
-                  href={`https://huggingface.co/${model.hf_repo}`}
-                  target="_blank"
-                  rel="noreferrer noopener"
-                  className="font-medium underline underline-offset-4"
-                >
-                  {model.hf_repo}
-                </a>{" "}
-                with the same Hugging Face account.
+                {rich(
+                  t.gatedAccept,
+                  {
+                    repo: (c) => (
+                      <a
+                        href={`https://huggingface.co/${model.hf_repo}`}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                        className="font-medium underline underline-offset-4"
+                      >
+                        {c}
+                      </a>
+                    ),
+                  },
+                  { repo: model.hf_repo },
+                )}
               </li>
               <li>
-                {hfTokenSet ? "Access token added in " : "Add a read access token in "}
-                <Link to="/settings" className="font-medium underline underline-offset-4">
-                  Settings
-                </Link>
-                {hfTokenSet ? ": done." : "."}
+                {rich(hfTokenSet ? t.gatedTokenDone : t.gatedToken, {
+                  settings: (c) => (
+                    <Link to="/settings" className="font-medium underline underline-offset-4">
+                      {c}
+                    </Link>
+                  ),
+                })}
               </li>
             </ol>
           </div>
@@ -326,15 +351,16 @@ function ModelBody({ model, entry }: { model: Model; entry?: AudioCppCatalogEntr
           {model.auto_installable !== false && model.runtime_outdated ? (
             <div className="min-w-0 flex-1 space-y-2.5 leading-relaxed">
               <p>
-                Needs audio.cpp {model.min_runtime_version ?? "a newer version"} or newer.
+                {model.min_runtime_version
+                  ? fmt(t.needsNewerRuntime, { version: model.min_runtime_version })
+                  : t.needsNewerRuntimeUnknown}
               </p>
               <AudioCppRuntimeInstall update />
             </div>
           ) : model.auto_installable !== false ? (
             <div className="min-w-0 flex-1 space-y-2.5 leading-relaxed">
               <p>
-                The weights are downloaded, but the audio.cpp runtime that runs {model.name} isn&rsquo;t
-                installed yet. It is a one-off download that every model shares.
+                {fmt(t.needsRuntime, { model: model.name })}
               </p>
               <AudioCppRuntimeInstall />
             </div>
@@ -342,7 +368,7 @@ function ModelBody({ model, entry }: { model: Model; entry?: AudioCppCatalogEntr
             <div className="space-y-2 leading-relaxed">
               <p>
                 {model.manual_install_reason ??
-                  `${model.name} needs its own virtualenv, so Mirli can't install it automatically.`}
+                  fmt(t.needsVirtualenv, { model: model.name })}
               </p>
               {model.install_command && (
                 <code className="bg-muted/60 text-foreground/80 block overflow-x-auto rounded px-2 py-1 text-[11px]">
@@ -350,16 +376,18 @@ function ModelBody({ model, entry }: { model: Model; entry?: AudioCppCatalogEntr
                 </code>
               )}
               <p>
-                See{" "}
-                <a
-                  href={repoFile("docs/MODELS.md")}
-                  target="_blank"
-                  rel="noreferrer noopener"
-                  className="text-foreground underline underline-offset-2"
-                >
-                  the setup guide
-                </a>
-                .
+                {rich(t.setupGuide, {
+                  guide: (c) => (
+                    <a
+                      href={repoFile("docs/MODELS.md")}
+                      target="_blank"
+                      rel="noreferrer noopener"
+                      className="text-foreground underline underline-offset-2"
+                    >
+                      {c}
+                    </a>
+                  ),
+                })}
               </p>
             </div>
           )}
@@ -368,21 +396,21 @@ function ModelBody({ model, entry }: { model: Model; entry?: AudioCppCatalogEntr
 
       <p className="text-muted-foreground text-sm leading-relaxed">{model.description}</p>
 
-      <Section title="Licence">
+      <Section title={t.licence}>
         <LicensePanel license={model.license} />
       </Section>
 
-      <Section title="Specs">
+      <Section title={t.specs}>
         <dl className="space-y-1">
-          <Fact label="VRAM estimate" value={can.isEndpoint ? "Remote" : formatMb(model.vram_estimate_mb)} />
-          <Fact label="Max duration" value={`${model.max_duration_s}s`} />
-          <Fact label="Sample rate" value={can.isEndpoint ? "—" : formatHz(model.sample_rate)} />
-          <Fact label="Channels" value={model.channels === 2 ? "Stereo" : "Mono"} />
+          <Fact label={t.vramEstimate} value={can.isEndpoint ? all.remote : formatMb(model.vram_estimate_mb)} />
+          <Fact label={t.maxDuration} value={`${model.max_duration_s}s`} />
+          <Fact label={t.sampleRate} value={can.isEndpoint ? "—" : formatHz(model.sample_rate)} />
+          <Fact label={t.channels} value={model.channels === 2 ? t.stereo : t.mono} />
         </dl>
       </Section>
 
       {model.params.length > 0 && (
-        <Section title="Settings it accepts">
+        <Section title={t.settings}>
           <ul className="flex flex-wrap gap-1.5">
             {model.params.map((p) => (
               <li key={p.name} title={p.info ?? undefined} className="bg-muted rounded-full px-2.5 py-0.5 text-xs">
@@ -393,9 +421,9 @@ function ModelBody({ model, entry }: { model: Model; entry?: AudioCppCatalogEntr
         </Section>
       )}
 
-      <Section title="Files">
+      <Section title={t.files}>
         {can.isEndpoint ? (
-          <p className="text-muted-foreground text-xs">Edit or remove this endpoint in Settings → Endpoints.</p>
+          <p className="text-muted-foreground text-xs">{t.endpointNote}</p>
         ) : (
           <a
             href={`https://huggingface.co/${model.hf_repo}`}
@@ -414,7 +442,7 @@ function ModelBody({ model, entry }: { model: Model; entry?: AudioCppCatalogEntr
           {can.remove && (
             <Button variant="destructive" size="sm" onClick={() => useModelDetailStore.setState({ confirm: "delete", confirmFor: model.id })} disabled={remove.isPending}>
               <Trash2Icon />
-              Delete weights
+              {t.deleteWeights}
             </Button>
           )}
           {removable && (
@@ -425,7 +453,7 @@ function ModelBody({ model, entry }: { model: Model; entry?: AudioCppCatalogEntr
               onClick={() => setEnabled.mutate({ entry, enabled: false, catalog: catalog ?? [] })}
             >
               <MinusIcon />
-              Remove from list
+              {t.removeFromList}
             </Button>
           )}
         </div>
@@ -436,14 +464,15 @@ function ModelBody({ model, entry }: { model: Model; entry?: AudioCppCatalogEntr
           {confirm === "download" ? (
             <>
               <DialogHeader>
-                <DialogTitle>This model forbids commercial use</DialogTitle>
+                <DialogTitle>{t.nonCommercialTitle}</DialogTitle>
                 <DialogDescription asChild>
                   <div className="space-y-2 text-sm">
                     <p>
-                      {model.name} is released under{" "}
-                      <span className="text-foreground font-medium">{model.license.name}</span>, which
-                      does not permit commercial use. Audio you generate with it must not be shipped in a
-                      product, a client project, or anything monetised.
+                      {rich(
+                        t.nonCommercialBody,
+                        { license: (c) => <span className="text-foreground font-medium">{c}</span> },
+                        { model: model.name, license: model.license.name },
+                      )}
                     </p>
                     {model.license.note && <p>{model.license.note}</p>}
                     <LicenseChip license={model.license} />
@@ -452,7 +481,7 @@ function ModelBody({ model, entry }: { model: Model; entry?: AudioCppCatalogEntr
               </DialogHeader>
               <DialogFooter>
                 <Button variant="outline" onClick={() => setConfirm(null)}>
-                  Cancel
+                  {shared.cancel}
                 </Button>
                 <Button
                   onClick={() => {
@@ -460,22 +489,21 @@ function ModelBody({ model, entry }: { model: Model; entry?: AudioCppCatalogEntr
                     dl.start();
                   }}
                 >
-                  I understand, download anyway
+                  {t.nonCommercialConfirm}
                 </Button>
               </DialogFooter>
             </>
           ) : (
             <>
               <DialogHeader>
-                <DialogTitle>Delete cached weights?</DialogTitle>
+                <DialogTitle>{t.deleteTitle}</DialogTitle>
                 <DialogDescription>
-                  The weights for {model.name} will be removed from disk. You can download them again
-                  later.
+                  {fmt(t.deleteBody, { model: model.name })}
                 </DialogDescription>
               </DialogHeader>
               <DialogFooter>
                 <Button variant="outline" onClick={() => setConfirm(null)}>
-                  Cancel
+                  {shared.cancel}
                 </Button>
                 <Button
                   variant="destructive"
@@ -484,7 +512,7 @@ function ModelBody({ model, entry }: { model: Model; entry?: AudioCppCatalogEntr
                     setConfirm(null);
                   }}
                 >
-                  Delete weights
+                  {t.deleteWeights}
                 </Button>
               </DialogFooter>
             </>

@@ -17,6 +17,8 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRightIcon, CheckIcon, CopyIcon, OctagonXIcon, RotateCcwIcon, XIcon } from "@/lib/icons";
 
+import { useText } from "@/i18n/app";
+import { failureText } from "@/i18n/en/app/failure";
 import { Button } from "@/components/ui/button";
 import type { Failure } from "@/lib/api";
 import { diagnosticText, failureFromError } from "@/lib/failure";
@@ -28,7 +30,7 @@ export function FailureCard({
   context,
   onRetry,
   onDismiss,
-  retryLabel = "Retry",
+  retryLabel,
   compact = false,
   className,
 }: {
@@ -47,6 +49,7 @@ export function FailureCard({
   compact?: boolean;
   className?: string;
 }) {
+  const t = useText(failureText);
   const f = failure ?? failureFromError(error);
   const [copied, setCopied] = useState(false);
   const detail = f.detail.trim();
@@ -89,7 +92,7 @@ export function FailureCard({
               {onRetry && !f.terminal && (
                 <Button type="button" size="sm" variant="secondary" className="h-7 rounded-full px-2.5 text-xs" onClick={onRetry}>
                   <RotateCcwIcon className="size-3.5" aria-hidden="true" />
-                  {retryLabel}
+                  {retryLabel ?? t.retry}
                 </Button>
               )}
               {f.fixes.slice(0, 2).map((fix) => (
@@ -109,7 +112,7 @@ export function FailureCard({
             {hasDetails && (
               <details className="min-w-0 flex-1 basis-full">
                 <summary className="text-muted-foreground hover:text-foreground cursor-pointer text-xs select-none">
-                  Details
+                  {t.details}
                 </summary>
                 <pre className="text-muted-foreground mt-1.5 max-h-48 overflow-auto rounded-md bg-background/60 p-2 font-mono text-[11px] leading-relaxed whitespace-pre-wrap">
                   {detail}
@@ -120,14 +123,14 @@ export function FailureCard({
               type="button"
               onClick={copy}
               className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs"
-              aria-label="Copy a diagnostic block for a bug report"
+              aria-label={t.copyDiagnosticLabel}
             >
               {copied ? (
                 <CheckIcon className="size-3.5" aria-hidden="true" />
               ) : (
                 <CopyIcon className="size-3.5" aria-hidden="true" />
               )}
-              {copied ? "Copied" : "Copy diagnostic"}
+              {copied ? t.copied : t.copyDiagnostic}
             </button>
           </div>
         </div>
@@ -136,7 +139,7 @@ export function FailureCard({
             type="button"
             variant="ghost"
             size="icon"
-            aria-label="Dismiss this failure (the sound was not made)"
+            aria-label={t.dismiss}
             onClick={onDismiss}
             className="text-muted-foreground -mt-1 -mr-1.5 size-7 shrink-0 rounded-full"
           >

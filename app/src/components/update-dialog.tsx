@@ -33,6 +33,9 @@ import {
 } from "@/lib/desktop";
 import { useJobs, useUpdateStatus } from "@/lib/queries";
 import { parseReleaseNotes } from "@/lib/release-notes";
+import { count, useText } from "@/i18n/app";
+import { shellText } from "@/i18n/en/app/shell";
+import { fmt } from "@/i18n/format";
 
 /** The button or link that starts an update. Renders nothing without one. */
 export function UpdateLink({ children, ...props }: { children: ReactNode } & ComponentProps<"button">) {
@@ -85,6 +88,7 @@ function dismissedVersion(): string | null {
 export function UpdateToast() {
   const { data: status } = useUpdateStatus();
   const { state, isMobile } = useSidebar();
+  const t = useText(shellText).update;
   const [open, setOpen] = useState(false);
   const version = status?.available ? status.latest : null;
   const url = status?.url ?? null;
@@ -108,13 +112,13 @@ export function UpdateToast() {
         // It shows again next time, which is the worst that can happen.
       }
     };
-    toast(`Mirli ${version} is out`, {
+    toast(fmt(t.toast, { version }), {
       id: TOAST_ID,
       toasterId: TOAST_ID,
       duration: Infinity,
       onDismiss: dismissed,
       action: {
-        label: "Update",
+        label: t.action,
         onClick: () => {
           dismissed();
           if (isDesktop()) setOpen(true);
@@ -122,7 +126,7 @@ export function UpdateToast() {
         },
       },
     });
-  }, [version, url]);
+  }, [version, url, t]);
 
   const beside = isMobile
     ? "var(--rail-w, 0px)"
@@ -133,7 +137,7 @@ export function UpdateToast() {
   return (
     <>
       <Toaster
-        containerAriaLabel="Updates"
+        containerAriaLabel={t.label}
         id={TOAST_ID}
         position="bottom-left"
         closeButton
@@ -158,6 +162,7 @@ function UpdateDialog({
   latest: string;
   url: string;
 }) {
+  const t = useText(shellText).update;
   // Null when this copy can't update itself (a source checkout) or GitHub has
   // not caught up with the version the daily check named. Asked even when the
   // browser says it is offline, so that it fails and says so instead of waiting.
@@ -213,7 +218,7 @@ function UpdateDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Mirli {version}</DialogTitle>
-          <DialogDescription className="sr-only">What&apos;s new in this version</DialogDescription>
+          <DialogDescription className="sr-only">{t.whatsNew}</DialogDescription>
         </DialogHeader>
 
         {checking ? (
@@ -241,40 +246,40 @@ function UpdateDialog({
 
         {!checking && !update.data && (
           <p className={update.isError ? "text-danger text-sm" : "text-sm"} role="alert">
-            {update.isError ? "Update check failed." : "Not available to install here yet."}
+            {update.isError ? t.checkFailed : t.notHereYet}
           </p>
         )}
         {busy && (
           <div className="space-y-1.5" role="status">
             <p className="text-sm">
-              {step.at === "downloading" ? `Downloading… ${step.percent}%` : "Installing…"}
+              {step.at === "downloading" ? fmt(t.downloading, { percent: step.percent }) : t.installing}
             </p>
-            <Progress value={step.at === "downloading" ? step.percent : 100} aria-label="Update progress" />
+            <Progress value={step.at === "downloading" ? step.percent : 100} aria-label={t.progress} />
           </div>
         )}
         {step.at === "failed" && (
           <p className="text-danger text-sm" role="alert">
-            The update did not install. Try again, or get it from the release page.
+            {t.failed}
           </p>
         )}
         {update.data && active > 0 && step.at !== "installing" && (
           <p className="text-sm">
-            Restarting stops {active} {active === 1 ? "job" : "jobs"} in progress.
+            {count(t.stopsJobs, active)}
           </p>
         )}
 
         <DialogFooter>
           <Button variant="outline" asChild>
             <a href={url} target="_blank" rel="noreferrer noopener">
-              Release page
+              {t.releasePage}
             </a>
           </Button>
           {update.data || checking ? (
             <Button disabled={busy || !update.data} onClick={() => void start()}>
-              Download and restart
+              {t.downloadAndRestart}
             </Button>
           ) : (
-            <Button onClick={() => void update.refetch()}>Try again</Button>
+            <Button onClick={() => void update.refetch()}>{t.tryAgain}</Button>
           )}
         </DialogFooter>
       </DialogContent>

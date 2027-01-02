@@ -21,21 +21,25 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { INTENT_LABEL, type Intent, type Recommendation } from "@/lib/onboarding";
+import type { Intent, Recommendation } from "@/lib/onboarding";
 import type { HealthStatus } from "@/lib/api";
+import { useText } from "@/i18n/app";
+import { fmt } from "@/i18n/format";
+import { onboardingText } from "@/i18n/en/app/onboarding";
 
 /** What the machine is, in one line, so the VRAM talk below has a subject.
  *  Phrased as a fact rather than a warning — a CPU-only machine still runs
  *  everything here, just slower, and opening someone's first screen with a
  *  complaint about their hardware is a bad trade for the information. */
 function HardwareLine({ health }: { health: HealthStatus | undefined }) {
+  const t = useText(onboardingText).models;
   if (!health) return null;
   const vram = health.vram_total_mb;
   const gpu = health.gpu_name;
   const text =
     gpu && vram
-      ? `${gpu} · ${Math.round(vram / 1024)} GB VRAM — picks are sized to fit it.`
-      : `Running on ${health.device.toUpperCase()} — picks are sized for the lightest option.`;
+      ? fmt(t.hardwareGpu, { gpu, gb: Math.round(vram / 1024) })
+      : fmt(t.hardwareOther, { device: health.device.toUpperCase() });
   return (
     <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
       <InfoIcon className="size-3.5 shrink-0" aria-hidden="true" />
@@ -61,11 +65,12 @@ export function StepModels({
   onSwap: (intent: Intent, modelId: string) => void;
   health: HealthStatus | undefined;
 }) {
+  const text = useText(onboardingText);
+  const t = text.models;
   return (
     <div className="space-y-4">
       <p className="text-muted-foreground text-sm leading-relaxed">
-        One model each, chosen for your licence answer and your hardware. They
-        download in the background — you can close this and start looking around.
+        {t.intro}
       </p>
       <HardwareLine health={health} />
 
@@ -80,7 +85,7 @@ export function StepModels({
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 space-y-1">
                   <p className="text-muted-foreground label-caps">
-                    {INTENT_LABEL[rec.intent]}
+                    {text.intent.labels[rec.intent]}
                   </p>
                   <p className="truncate text-sm font-medium">{current.name}</p>
                   <p className="text-muted-foreground text-xs leading-snug">
@@ -92,7 +97,7 @@ export function StepModels({
                 <Switch
                   checked={on}
                   onCheckedChange={(next) => onToggle(rec.intent, next)}
-                  aria-label={`Install a ${INTENT_LABEL[rec.intent].toLowerCase()} model`}
+                  aria-label={t.install[rec.intent]}
                 />
               </div>
 
@@ -134,11 +139,10 @@ export function StepModels({
             className="border-border text-muted-foreground rounded-xl border border-dashed p-4 text-xs leading-relaxed"
           >
             <span className="text-foreground text-sm font-medium">
-              {INTENT_LABEL[intent]}
+              {text.intent.labels[intent]}
             </span>
             <br />
-            Nothing in the catalog fits that answer right now. The Models page
-            lists everything, with its licence.
+            {t.noneFit}
           </div>
         ))}
       </div>

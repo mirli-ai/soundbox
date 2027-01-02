@@ -7,7 +7,12 @@
  * the progress bars carry it for whoever wants it.
  */
 
+import { count, getText } from "@/i18n/app";
+import { fmt } from "@/i18n/format";
+import { shellText } from "@/i18n/en/app/shell";
 import type { Job } from "@/lib/api";
+
+const text = () => getText(shellText).spoken;
 
 /** Every job's last known status. Null before the first list arrives. */
 export type JobStatuses = ReadonlyMap<string, Job["status"]>;
@@ -40,8 +45,8 @@ export function jobNews(
   for (const job of jobs) {
     const was = before.get(job.id);
     if (was === job.status) continue;
-    if (job.status === "running") lines.push(`Rendering: ${shortName(nameOf(job))}`);
-    else if (job.status === "done" && waiting(was)) lines.push(`Finished: ${shortName(nameOf(job))}`);
+    if (job.status === "running") lines.push(fmt(text().rendering, { name: shortName(nameOf(job)) }));
+    else if (job.status === "done" && waiting(was)) lines.push(fmt(text().finished, { name: shortName(nameOf(job)) }));
   }
   return lines.length ? lines.join(". ") : null;
 }
@@ -70,9 +75,8 @@ export function linesWaiting(run: JobStatuses): boolean {
 
 /** What to say once a run is over, or null if all of it was cancelled. */
 export function linesNews(run: JobStatuses): string | null {
-  const count = (status: Job["status"]) => [...run.values()].filter((s) => s === status).length;
-  const [done, failed] = [count("done"), count("error")];
-  const lines = (n: number) => `${n} ${n === 1 ? "line" : "lines"}`;
-  if (done) return `Finished: ${lines(done)}${failed ? `, ${failed} failed` : ""}`;
-  return failed ? `Failed: ${lines(failed)}` : null;
+  const ended = (status: Job["status"]) => [...run.values()].filter((s) => s === status).length;
+  const [done, failed] = [ended("done"), ended("error")];
+  if (done) return failed ? count(text().linesSomeFailed, done, { failed }) : count(text().linesFinished, done);
+  return failed ? count(text().linesFailed, failed) : null;
 }

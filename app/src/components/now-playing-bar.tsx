@@ -53,6 +53,9 @@ import { usePlaybackPrefs } from "@/lib/playback-prefs";
 import { applySink, useOutputStore } from "@/lib/audio-output";
 import { useGaplessLoop } from "@/lib/gapless-loop";
 import { cn } from "@/lib/utils";
+import { getText, useText } from "@/i18n/app";
+import { fmt } from "@/i18n/format";
+import { shellText } from "@/i18n/en/app/shell";
 
 /** m:ss for the dock's clock, which needs a steady width while it counts. */
 function clock(s: number): string {
@@ -62,6 +65,7 @@ function clock(s: number): string {
 }
 
 export function NowPlayingBar() {
+  const text = useText(shellText).player;
   const { state: sidebarState } = useSidebar();
   const sound = usePlayerStore((s) => s.sound);
   const setSound = usePlayerStore((s) => s.setSound);
@@ -211,11 +215,11 @@ export function NowPlayingBar() {
     <div
       role="slider"
       tabIndex={0}
-      aria-label="Position"
+      aria-label={text.position}
       aria-valuemin={0}
       aria-valuemax={Math.round(duration)}
       aria-valuenow={Math.round(time)}
-      aria-valuetext={`${clock(time)} of ${clock(duration)}`}
+      aria-valuetext={fmt(text.timeOf, { time: clock(time), total: clock(duration) })}
       className={cn("group/scrub focus-visible:ring-ring/50 flex cursor-pointer touch-none items-center rounded outline-none focus-visible:ring-2", cls)}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);
@@ -274,7 +278,7 @@ export function NowPlayingBar() {
   return (
     <div
       role="region"
-      aria-label="Now playing"
+      aria-label={text.nowPlaying}
       className={cn(
         "bg-sidebar expanded:bg-transparent fixed right-0 left-(--rail-w,0px) bottom-(--tabbar-h,0px) z-40 grid h-(--dock-h,80px) grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-4 expanded:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)] expanded:pr-2",
         // Its edges line up with the panels above: left with the first
@@ -314,7 +318,7 @@ export function NowPlayingBar() {
         <div className="min-w-0">
           <p className="truncate text-sm font-medium">{sound.name}</p>
           <p className="readout text-muted-foreground truncate">
-            {sound.seed != null ? `No. ${sound.seed} · ` : ""}
+            {sound.seed != null ? `${fmt(text.number, { seed: sound.seed })} · ` : ""}
             {formatDuration(duration)}
           </p>
         </div>
@@ -327,21 +331,21 @@ export function NowPlayingBar() {
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label="Autoplay the next sound"
+            aria-label={text.autoplay}
             aria-pressed={autoplay}
-            title={autoplay ? "Autoplay is on: the next sound plays when this one ends" : "Autoplay is off"}
+            title={autoplay ? text.autoplayOn : text.autoplayOff}
             className={cn(autoplay ? "text-foreground bg-accent" : "text-muted-foreground")}
             onClick={() => setAutoplay(!autoplay)}
           >
             <ListEndIcon />
           </Button>
-          <Button variant="ghost" size="icon-sm" aria-label="Previous" disabled={!prev} onClick={() => open(prev)}>
+          <Button variant="ghost" size="icon-sm" aria-label={text.previous} disabled={!prev} onClick={() => open(prev)}>
             <SkipBackIcon />
           </Button>
           <Button
             size="icon"
             className="relative rounded-full"
-            aria-label={playing ? "Pause" : "Play"}
+            aria-label={playing ? text.pause : text.play}
             onClick={toggle}
           >
             {playing ? <PauseIcon /> : <PlayIcon />}
@@ -349,15 +353,15 @@ export function NowPlayingBar() {
               <span aria-hidden="true" className="bg-signal ring-sidebar absolute -top-0.5 -right-0.5 size-2 rounded-full ring-2" />
             )}
           </Button>
-          <Button variant="ghost" size="icon-sm" aria-label="Next" disabled={!next} onClick={() => open(next)}>
+          <Button variant="ghost" size="icon-sm" aria-label={text.next} disabled={!next} onClick={() => open(next)}>
             <SkipForwardIcon />
           </Button>
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label="Repeat this sound"
+            aria-label={text.repeat}
             aria-pressed={repeat}
-            title={repeat ? "Repeat is on: this sound loops" : "Repeat is off"}
+            title={repeat ? text.repeatOn : text.repeatOff}
             className={cn(repeat ? "text-foreground bg-accent" : "text-muted-foreground")}
             onClick={() => setRepeat(!repeat)}
           >
@@ -371,8 +375,8 @@ export function NowPlayingBar() {
           <button
             type="button"
             onClick={() => setShowRemaining((v) => !v)}
-            aria-label={showRemaining ? "Showing time remaining. Show total length." : "Showing total length. Show time remaining."}
-            title={showRemaining ? "Time remaining" : "Total length"}
+            aria-label={showRemaining ? text.showTotal : text.showRemaining}
+            title={showRemaining ? text.remaining : text.total}
             className="readout text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 min-w-10 rounded text-left whitespace-nowrap tabular-nums outline-none focus-visible:ring-2"
           >
             {showRemaining ? `-${clock(Math.max(0, duration - time))}` : clock(duration)}
@@ -382,14 +386,14 @@ export function NowPlayingBar() {
 
       {/* Close; on narrow windows the play button lives here instead. */}
       <div className="flex items-center justify-end gap-1">
-        <Button size="icon-sm" className="rounded-full expanded:hidden" aria-label={playing ? "Pause" : "Play"} onClick={toggle}>
+        <Button size="icon-sm" className="rounded-full expanded:hidden" aria-label={playing ? text.pause : text.play} onClick={toggle}>
           {playing ? <PauseIcon /> : <PlayIcon />}
         </Button>
         <Button
           type="button"
           variant="ghost"
           size="icon-sm"
-          aria-label="Close player"
+          aria-label={text.close}
           onClick={() => {
             audioRef.current?.pause();
             release(sound.id);
@@ -408,6 +412,7 @@ export function NowPlayingBar() {
  * often want to do with what you are hearing, without finding its row.
  */
 function PlayerMenu({ sound }: { sound: Sound }) {
+  const text = useText(shellText).player;
   const openDock = useDock((s) => s.open);
   const openDetails = (s: Sound) => openDock({ kind: "sound", id: s.id }, { seed: s });
   const setSound = usePlayerStore((s) => s.setSound);
@@ -416,19 +421,19 @@ function PlayerMenu({ sound }: { sound: Sound }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon-sm" aria-label={`More actions for ${sound.name}`}>
+        <Button variant="ghost" size="icon-sm" aria-label={fmt(text.moreActions, { name: sound.name })}>
           <MoreHorizontalIcon />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" side="top" className="w-48">
         <DropdownMenuItem onClick={() => openDetails(sound)}>
           <Maximize2Icon />
-          Details
+          {text.details}
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link to={`/sounds/${sound.id}`}>
             <ExpandIcon />
-            Open full page
+            {text.openPage}
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
@@ -441,19 +446,19 @@ function PlayerMenu({ sound }: { sound: Sound }) {
           }
         >
           <StarIcon className={sound.favorite ? "fill-current" : ""} />
-          {sound.favorite ? "Unfavourite" : "Favourite"}
+          {sound.favorite ? text.unfavourite : text.favourite}
         </DropdownMenuItem>
         <DropdownMenuItem
           onClick={() => {
             downloadSound(sound.file, sound.name, settings?.output_format).catch((e: unknown) =>
-              toast.error("Could not download this sound", {
+              toast.error(getText(shellText).player.downloadFailed, {
                 description: e instanceof Error ? e.message : undefined,
               }),
             );
           }}
         >
           <DownloadIcon />
-          Download
+          {text.download}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

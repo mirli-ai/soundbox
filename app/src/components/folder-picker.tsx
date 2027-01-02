@@ -35,13 +35,17 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useText } from "@/i18n/app";
+import { settingsText } from "@/i18n/en/app/settings";
+import { sharedText } from "@/i18n/en/app/shared";
+import { fmt } from "@/i18n/format";
 import { useBrowseDirectories } from "@/lib/queries";
 
 export function FolderPickerDialog({
   open,
   onOpenChange,
   initialPath,
-  title = "Choose a folder",
+  title,
   description,
   onSelect,
 }: {
@@ -54,6 +58,8 @@ export function FolderPickerDialog({
   description?: string;
   onSelect: (path: string) => void;
 }) {
+  const t = useText(settingsText).folder;
+  const shared = useText(sharedText);
   // `browsing` is what the listing follows; `typed` is what the field shows and
   // what Select ultimately returns. They part company as soon as the user
   // edits the field, which is the point — a folder that does not exist yet
@@ -86,7 +92,7 @@ export function FolderPickerDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[80vh] max-w-xl flex-col">
         <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
+          <DialogTitle>{title ?? t.title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}
         </DialogHeader>
 
@@ -97,7 +103,7 @@ export function FolderPickerDialog({
           {data && (
             <Button variant="outline" size="sm" onClick={() => go(data.home)}>
               <HouseIcon />
-              Home
+              {t.home}
             </Button>
           )}
           {(data?.roots ?? []).map((root) => (
@@ -120,10 +126,10 @@ export function FolderPickerDialog({
               size="sm"
               disabled={!data?.parent}
               onClick={() => data?.parent && go(data.parent)}
-              aria-label="Go to the parent folder"
+              aria-label={t.upLabel}
             >
               <CornerLeftUpIcon />
-              Up
+              {t.up}
             </Button>
             <p className="text-muted-foreground truncate font-mono text-xs" title={data?.path}>
               {data?.path ?? ""}
@@ -140,13 +146,12 @@ export function FolderPickerDialog({
             )}
             {isError && (
               <p className="text-muted-foreground p-3 text-sm">
-                {error instanceof Error ? error.message : "Could not read that folder"}
+                {error instanceof Error ? error.message : t.readFailed}
               </p>
             )}
             {data && data.entries.length === 0 && (
               <p className="text-muted-foreground p-3 text-sm">
-                No folders in here — pick it as it is, or type a name below to create one
-                inside it.
+                {t.empty}
               </p>
             )}
             <ul>
@@ -168,7 +173,7 @@ export function FolderPickerDialog({
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="folder-picker-path">Folder</Label>
+          <Label htmlFor="folder-picker-path">{t.folder}</Label>
           <Input
             id="folder-picker-path"
             value={typed}
@@ -187,14 +192,14 @@ export function FolderPickerDialog({
           {data && atListedFolder && !data.writable && (
             <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
               <AlertTriangleIcon className="size-3.5 shrink-0" />
-              The server may not be able to write here.
+              {t.notWritable}
             </p>
           )}
         </div>
 
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            Cancel
+            {shared.cancel}
           </Button>
           <Button
             disabled={!typed.trim()}
@@ -203,7 +208,7 @@ export function FolderPickerDialog({
               onOpenChange(false);
             }}
           >
-            Use this folder
+            {t.use}
           </Button>
         </DialogFooter>
 
@@ -245,6 +250,7 @@ function NewSubfolder({
   separator: string;
   onName: (name: string) => void;
 }) {
+  const t = useText(settingsText).folder;
   const [name, setName] = useState("");
 
   // A fresh folder each time the listing moves — a name typed for one parent
@@ -255,7 +261,7 @@ function NewSubfolder({
     <div className="flex items-end gap-2">
       <div className="flex-1 space-y-1.5">
         <Label htmlFor="folder-picker-new" className="text-muted-foreground text-xs font-normal">
-          New folder in {parent}
+          {fmt(t.newIn, { parent })}
         </Label>
         <Input
           id="folder-picker-new"
@@ -274,9 +280,9 @@ function NewSubfolder({
         variant="outline"
         disabled={!name.trim()}
         onClick={() => onName(name.trim())}
-        title={`Use ${joinPath(parent, name.trim() || "…", separator)}`}
+        title={fmt(t.usePath, { path: joinPath(parent, name.trim() || "…", separator) })}
       >
-        Add
+        {t.add}
       </Button>
     </div>
   );

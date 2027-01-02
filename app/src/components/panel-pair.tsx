@@ -9,6 +9,8 @@
  * they stack, In over Out.
  */
 
+import { getText } from "@/i18n/app";
+import { sharedText } from "@/i18n/en/app/shared";
 import { useEffect, useRef, useState } from "react";
 
 import { ArtifactStack, type Artifact } from "@/components/artifact-stack";
@@ -73,9 +75,9 @@ export function PanelPair({ panels, layoutKey, className }: { panels: [Artifact,
             <div
               role="separator"
               aria-orientation="vertical"
-              aria-label="Resize the panels"
+              aria-label={getText(sharedText).resizePanels}
               tabIndex={0}
-              title="Drag to resize; double-click to put it back"
+              title={getText(sharedText).resizePanelsHint}
               onPointerDown={resize}
               onDoubleClick={() => setSaved((s) => ({ ...s, split: 0.5 }))}
               onKeyDown={(e) => {

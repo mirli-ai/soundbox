@@ -33,25 +33,12 @@ import { DEFAULT_THREAD, useAssistantStore } from "@/lib/assistant-store";
 import { usePrefillStore } from "@/lib/generate-store";
 import { useSessionStore } from "@/lib/session-store";
 import { studioPath, type StoryBuilder } from "@/lib/api";
+import { useText } from "@/i18n/app";
+import { shellText } from "@/i18n/en/app/shell";
 
-const CHOICES: {
-  builder: StoryBuilder;
-  icon: typeof MessagesSquareIcon;
-  label: string;
-  hint: string;
-}[] = [
-  {
-    builder: "script",
-    icon: MessagesSquareIcon,
-    label: "Voice & dialogue",
-    hint: "Write a script, cast it, arrange the read on a timeline.",
-  },
-  {
-    builder: "music",
-    icon: AudioLinesIcon,
-    label: "Music & SFX",
-    hint: "Describe a track or an effect, then arrange the takes.",
-  },
+const CHOICES: { builder: StoryBuilder; icon: typeof MessagesSquareIcon }[] = [
+  { builder: "script", icon: MessagesSquareIcon },
+  { builder: "music", icon: AudioLinesIcon },
 ];
 
 /**
@@ -98,18 +85,18 @@ export function NewStudioDialog({
   fresh?: boolean;
 }) {
   const studio = useNewStudio();
+  const t = useText(shellText).newStudio;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>What are you making?</DialogTitle>
+          <DialogTitle>{t.title}</DialogTitle>
           <DialogDescription>
-            The two builders share a timeline, a library and the chat — this
-            picks what you start from.
+            {t.description}
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 sm:grid-cols-2">
-          {CHOICES.map(({ builder, icon: Icon, label, hint }) => (
+          {CHOICES.map(({ builder, icon: Icon }) => (
             <button
               key={builder}
               type="button"
@@ -121,8 +108,8 @@ export function NewStudioDialog({
               }}
             >
               <Icon className="text-muted-foreground size-5" aria-hidden="true" />
-              <span className="text-sm font-medium">{label}</span>
-              <span className="text-muted-foreground text-xs leading-relaxed">{hint}</span>
+              <span className="text-sm font-medium">{t[builder].label}</span>
+              <span className="text-muted-foreground text-xs leading-relaxed">{t[builder].hint}</span>
             </button>
           ))}
         </div>

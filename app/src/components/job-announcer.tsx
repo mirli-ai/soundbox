@@ -4,6 +4,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
 import { describeJob, GENERATION_KINDS } from "@/components/queue-indicator";
+import { getText } from "@/i18n/app";
+import { fmt } from "@/i18n/format";
+import { shellText } from "@/i18n/en/app/shell";
 import type { Job } from "@/lib/api";
 import {
   followLines,
@@ -54,14 +57,14 @@ export function JobAnnouncer() {
     for (const job of newFailures(before.current, jobs)) {
       const timer = window.setTimeout(() => {
         timers.current.delete(timer);
-        if (!onScreen(job)) say(`Failed: ${shortName(describeJob(job))}`);
+        if (!onScreen(job)) say(fmt(getText(shellText).spoken.failed, { name: shortName(describeJob(job)) }));
       }, FAILURE_WAIT_MS);
       timers.current.add(timer);
     }
     before.current = statusesOf(jobs);
 
     const run = followLines(lines.current, data.filter((job) => job.kind === "segment"));
-    if (run && !lines.current && !first) parts.push("Rendering lines");
+    if (run && !lines.current && !first) parts.push(getText(shellText).spoken.renderingLines);
     lines.current = run;
     say(parts.filter(Boolean).join(". "));
 
