@@ -27,6 +27,7 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Home Assistant.** Use your voices and local speech recognition in Home Assistant, over the Wyoming protocol. Off by default: turn on **Wyoming server** under **Settings** > **Home Assistant**. It answers this computer only until you allow other devices, and the protocol has no password. See [Use Mirli with Home Assistant](docs/HOME-ASSISTANT.md).
 - **Speak text while it is being written.** `GET /api/speak/socket` is a WebSocket that takes text a few words at a time, reads each sentence as soon as it is complete, and stops when you cancel. See [Stream text into speech](docs/API-SPEECH.md#stream-text-into-speech).
 - Apps that use ElevenLabs' `stream-input` WebSocket, including the Python SDK's `convert_realtime`, can use Mirli. See [ElevenLabs-compatible endpoints](docs/API-ELEVENLABS.md#stream-text-into-speech).
 - **The app in Simplified Chinese.** It follows your system's language, or pick one under **Settings → Interface → Language**. Navigation, first-run setup, Settings, Models, the Library and a sound's own page are translated; the remaining pages still show in English.
@@ -73,6 +74,8 @@ to follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Vevo2 is no longer picked to read text with no voice chosen. It needs a voice recording to copy.
+- Cancelling a read before it starts no longer leaves an empty session in the library.
 - Speech to text from ElevenLabs' Python SDK no longer fails with `entity_detection is not supported`.
 - When the prompt assistant can't be reached, takes too long, refuses the request or returns an error, the message says so instead of blaming Hugging Face.
 - Access checks are applied consistently to every route.

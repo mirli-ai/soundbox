@@ -62,6 +62,7 @@ import {
   useMcpStatus,
   useSettings,
   useUpdateStatus,
+  useWyomingStatus,
   qk,
 } from "@/lib/queries";
 import { reversible, undoable } from "@/lib/undo";
@@ -79,6 +80,9 @@ const DEFAULTS = {
   otel_endpoint: "",
   update_check: true,
   auto_update: false,
+  wyoming_enabled: false,
+  wyoming_port: 10200,
+  wyoming_lan: false,
 } as const;
 
 export function SettingsPage() {
@@ -115,6 +119,7 @@ export function SettingsPage() {
         <PerformanceGroup settings={settings} />
         <ModelsGroup settings={settings} />
         <HelpersGroup settings={settings} />
+        <HomeGroup settings={settings} />
         <SetupGroup settings={settings} />
         <StorageGroup settings={settings} />
         <InterfaceGroup />
@@ -857,6 +862,76 @@ function InterfaceGroup() {
             checked={backgroundReactive}
             disabled={background === "none"}
             onCheckedChange={changeBackgroundReactive}
+          />
+        }
+      />
+    </SettingsGroup>
+  );
+}
+
+// ------------------------------------------------------ home assistant
+
+function HomeGroup({ settings }: { settings: Settings }) {
+  const t = useText(settingsText);
+  const { save } = useSettingSave();
+  const on = settings.wyoming_enabled ?? DEFAULTS.wyoming_enabled;
+  const lan = settings.wyoming_lan ?? DEFAULTS.wyoming_lan;
+  const savedPort = settings.wyoming_port ?? DEFAULTS.wyoming_port;
+  const [port, setPort] = useDraft(String(savedPort));
+  const { data: status } = useWyomingStatus(settings);
+
+  const savePort = () => {
+    const wanted = Number(port);
+    if (!Number.isInteger(wanted) || wanted < 1024 || wanted > 65535) setPort(String(savedPort));
+    else if (wanted !== savedPort) save("wyoming-port", { wyoming_port: wanted });
+  };
+
+  return (
+    <SettingsGroup id="home">
+      <SettingRow
+        id="wyoming"
+        htmlFor="wyoming"
+        modified={on}
+        onReset={() => save("wyoming", { wyoming_enabled: false })}
+        control={
+          <Switch id="wyoming" checked={on} onCheckedChange={(v) => save("wyoming", { wyoming_enabled: v })} />
+        }
+      >
+        {on && status?.error && <p className="text-danger text-xs">{status.error}</p>}
+        {on && status?.listening && (
+          <dl className="text-muted-foreground flex gap-2 text-xs">
+            <dt>{t.home.address}</dt>
+            {status.addresses.map((address) => (
+              <dd key={address} className="font-mono select-all">
+                {address}
+              </dd>
+            ))}
+          </dl>
+        )}
+      </SettingRow>
+      <SettingRow
+        id="wyoming-lan"
+        htmlFor="wyoming-lan"
+        modified={lan}
+        onReset={() => save("wyoming-lan", { wyoming_lan: false })}
+        control={
+          <Switch id="wyoming-lan" checked={lan} onCheckedChange={(v) => save("wyoming-lan", { wyoming_lan: v })} />
+        }
+      />
+      <SettingRow
+        id="wyoming-port"
+        htmlFor="wyoming-port"
+        modified={savedPort !== DEFAULTS.wyoming_port}
+        onReset={() => save("wyoming-port", { wyoming_port: DEFAULTS.wyoming_port })}
+        control={
+          <Input
+            id="wyoming-port"
+            inputMode="numeric"
+            value={port}
+            className="w-24 font-mono"
+            onChange={(e) => setPort(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+            onBlur={savePort}
           />
         }
       />
