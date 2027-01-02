@@ -206,7 +206,7 @@ describe("every read goes through it", () => {
       const story = app.soundbox.createStory("Test");
       const line = app.soundbox.createSegment(story.id, { text: "Siobhan." })!;
       await app.soundbox.generateSegment(line.id, { model: MODEL, load_options: {} });
-      expect(spoken()).toEqual(["[laughs] shi-VAWN was with three em in nineteen eighty-four.", "shi-VAWN."]);
+      expect(spoken()).toEqual(["shi-VAWN was with three em in nineteen eighty-four.", "shi-VAWN."]);
       expect(sound.prompt).toContain("Siobhan");
       for await (const _ of app.soundbox.speakStream(
         { model: MODEL, text: "Siobhan.", format: "pcm", request_options: {}, save: false, tags: [] },
@@ -224,7 +224,7 @@ describe("every read goes through it", () => {
     it("matches a term that is markup itself", async () => {
       await rule({ term: "[sic]", replacement: "as written" });
       await speak({ lines: [{ text: "He wrote [sic] here, [laughs] again." }] });
-      expect(spoken()).toEqual(["He wrote as written here, [laughs] again."]);
+      expect(spoken()).toEqual(["He wrote as written here, again."]);
     });
 
     it("does not make the listening check fail a right read", async () => {
@@ -262,7 +262,7 @@ describe("every read goes through it", () => {
       await vi.waitFor(() => expect(spoken()).toEqual(["shi-VAWN"]));
       vi.mocked(app.soundbox.models.get(MODEL).speak).mockClear();
       await app.inject({ method: "POST", url: "/api/pronunciations/play", payload: { text: "[laughs] Siobhan." } });
-      await vi.waitFor(() => expect(spoken()).toEqual(["[laughs] shi-VAWN."]));
+      await vi.waitFor(() => expect(spoken()).toEqual(["shi-VAWN."]));
       const post = async (url: string, payload: Record<string, unknown>) => {
         const res = await app.inject({ method: "POST", url, payload });
         expect(res.statusCode, res.body).toBe(201);
@@ -280,13 +280,13 @@ describe("every read goes through it", () => {
       vi.mocked(app.soundbox.models.get(MODEL).speak).mockClear();
       const voiced = await app.inject({ method: "POST", url: `/api/audiobooks/${book.id}/paragraphs/${p.id}/generate`, payload: {} });
       expect(voiced.statusCode, voiced.body).toBeLessThan(300);
-      await vi.waitFor(() => expect(spoken()).toEqual(["[laughs] shi-VAWN met shi-VAWN's friend EE-fa in the old town that day."]));
+      await vi.waitFor(() => expect(spoken()).toEqual(["shi-VAWN met shi-VAWN's friend EE-fa in the old town that day."]));
 
       // The same line read from the studio, or by speak_story.
       await rule({ term: "Aoife", replacement: "AY-fa" });
       vi.mocked(app.soundbox.models.get(MODEL).speak).mockClear();
       await app.soundbox.generateSegment(p.id, { model: MODEL, load_options: {} });
-      expect(spoken()).toEqual(["[laughs] shi-VAWN met shi-VAWN's friend EE-fa in the old town that day."]);
+      expect(spoken()).toEqual(["shi-VAWN met shi-VAWN's friend EE-fa in the old town that day."]);
     });
   });
 

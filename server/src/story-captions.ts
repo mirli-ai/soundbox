@@ -26,6 +26,7 @@ import {
 } from "./captions.js";
 import { ModelError } from "./errors.js";
 import type { StorySegment } from "./schemas.js";
+import { stripTags } from "./speech/tags.js";
 import type { MirliService } from "./service.js";
 
 /** What captions need of a clip. */
@@ -95,7 +96,7 @@ function spokenLines(clips: CaptionClip[], { silent = [], parentOf = () => null 
   const heard = new Set(clips);
   const all = [...clips, ...silent]
     .filter((c) => c.kind !== "pause" && c.sound && playedS(c) > 0)
-    .map((clip) => ({ clip, text: oneLine(clip.text), cutFrom: ancestors(clip, parentOf) }));
+    .map((clip) => ({ clip, text: oneLine(stripTags(clip.text)), cutFrom: ancestors(clip, parentOf) }));
   type Part = (typeof all)[number];
   const related = (a: Part, b: Part) => [...a.cutFrom].some((id) => b.cutFrom.has(id));
 

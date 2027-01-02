@@ -711,11 +711,9 @@ function ModelPacks({ models, hfTokenSet }: { models: Model[]; hfTokenSet: boole
                   ))}
                 </ul>
                 <div className="mt-auto space-y-1.5">
-                  <p className="text-muted-foreground text-xs">
-                    {allHere
-                      ? t.allHere
-                      : fmt(pack.overBudget ? t.downloadSizeOverBudget : t.downloadSize, { size: pack.downloadGb })}
-                  </p>
+                  {(allHere || pack.overBudget) && (
+                    <p className="text-muted-foreground text-xs">{allHere ? t.allHere : t.overBudget}</p>
+                  )}
                   <Button
                     size="sm"
                     className="w-full"

@@ -35,7 +35,7 @@ other transcript, over HTTP and over MCP alike.
 |---|---|---|---|
 | `model` | string | Yes | A model whose `task` is `tts` |
 | `lines` | object[] | Yes | 1 to 200 lines |
-| `lines[].text` | string | Yes | 1 to 20,000 characters |
+| `lines[].text` | string | Yes | 1 to 20,000 characters. Can hold [performance tags](./PERFORMANCE-TAGS.md), such as `[pause 1s]` |
 | `lines[].voice_id` | string or null | No | A saved voice's id, or `builtin:<NAME>` for one of the model's own voices. Omit for the model's default voice |
 | `lines[].speaker` | string or null | No | Display name, up to 80 characters, such as `Narrator`. Not sent to the model |
 | `lines[].model` | string or null | No | Another `tts` model for this line, for a dialogue between voices made on different families |
@@ -84,9 +84,12 @@ id:
 }
 ```
 
+Performance tags that the model can't perform are taken out of the text, and
+`result.tags_left_out` lists them.
+
 | Status | Cause |
 |---|---|
-| `400` | A model is unknown or not `tts`, a `voice_id` names no voice, a clone has no clip on disk, or, for Fish Audio, a clip has no transcript (`detail` names the voice and clips) |
+| `400` | A model is unknown or not `tts`, nothing is left to read in any line once its tags are out, a `voice_id` names no voice, a clone has no clip on disk, or, for Fish Audio, a clip has no transcript (`detail` names the voice and clips) |
 
 ## Stream speech
 

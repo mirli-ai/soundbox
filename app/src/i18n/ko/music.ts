@@ -81,7 +81,7 @@ const music: Messages["music"] = {
       hardware: {
         question: "어떤 하드웨어가 필요한가요?",
         answer:
-          "Stable Audio 3.0 Small Music은 비디오 메모리가 약 2.4 GB, ACE-Step 1.5 Turbo는 약 3.9 GB 필요합니다. XL 모델은 약 14 GB가 필요합니다. 모든 모델은 CPU에서도 실행되지만 더 느립니다.",
+          "Stable Audio 3.0 Small Music은 비디오 메모리가 약 2.4 GB, ACE-Step 1.5 Turbo는 약 7.1 GB 필요합니다. XL 모델은 약 14 GB가 필요합니다. 모든 모델은 CPU에서도 실행되지만 더 느립니다.",
       },
     },
   },

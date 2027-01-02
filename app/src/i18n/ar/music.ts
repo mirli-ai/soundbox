@@ -88,7 +88,7 @@ const music: Messages["music"] = {
       hardware: {
         question: "ما العتاد الذي أحتاجه؟",
         answer:
-          "يحتاج Stable Audio 3.0 Small Music إلى نحو 2.4 GB من ذاكرة الفيديو، و ACE-Step 1.5 Turbo إلى نحو 3.9 GB. أما نماذج XL فتحتاج إلى نحو 14 GB. ويعمل كل نموذج أيضًا على المعالج، لكن ببطء أكبر.",
+          "يحتاج Stable Audio 3.0 Small Music إلى نحو 2.4 GB من ذاكرة الفيديو، و ACE-Step 1.5 Turbo إلى نحو 7.1 GB. أما نماذج XL فتحتاج إلى نحو 14 GB. ويعمل كل نموذج أيضًا على المعالج، لكن ببطء أكبر.",
       },
     },
   },

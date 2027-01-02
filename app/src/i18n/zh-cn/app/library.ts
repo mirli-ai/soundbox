@@ -29,6 +29,7 @@ const library: TranslationOf<typeof libraryText> = {
       name: "名称 A–Z",
     },
     filters: "筛选",
+    filtersOn: { other: "已启用 {count} 项" },
     tag: "标签",
     anyTag: "任意标签",
     model: "模型",

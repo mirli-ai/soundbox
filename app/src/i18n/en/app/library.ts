@@ -39,6 +39,8 @@ export const libraryText = area("library", {
     /** Filter buttons above the list. */
     /** On a phone: one button that opens the filters below. */
     filters: "Filters",
+    /** For a screen reader, after "Filters". */
+    filtersOn: { one: "{count} on", other: "{count} on" } as Plural,
     tag: "Tag",
     anyTag: "Any tag",
     model: "Model",

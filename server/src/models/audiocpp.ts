@@ -69,6 +69,7 @@ import { BIN_ENV, binaryOverride, detectBackend, findBinary, isManagedPath, runt
 import { describeVersion, meetsMinimum, normalizeVersion, type RuntimeVersion } from "./audiocppVersion.js";
 import { knownStreamingFamilies, refreshStreamingFamilies } from "./audiocppModes.js";
 import { explainEspeakFailure, withEspeakEnv } from "./espeak.js";
+import { tagsFor } from "../speech/tags.js";
 import { paramsFor } from "./params.js";
 import type { SpeakOptions, StreamChunk } from "./types.js";
 import { envVar } from "../env.js";
@@ -1145,6 +1146,7 @@ export class AudioCppModel {
       gated: s.gated,
       family: s.family,
       params: paramsFor(s.family),
+      performance_tags: s.task === "tts" ? ["pause", ...tagsFor(s.family)] : [],
       task: s.task,
       voice_ids: [...s.voice_ids],
       voice_attributes: presetAttributesFor(s.id, s.voice_ids),

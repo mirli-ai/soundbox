@@ -137,7 +137,8 @@ what the check found, then generate the sound again.
 
 A **Clipped** sound can also be mended: click **Repair** next to the label. A
 sound with many clicks is labelled **Clicks** and has the same button. The
-repaired version is checked and saved beside the original.
+repaired version is checked and saved beside the original. See
+[Clean up and repair a sound](./LIBRARY-CLEAN-UP.md).
 
 ## Back up your library
 

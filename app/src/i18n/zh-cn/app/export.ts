@@ -71,6 +71,7 @@ const exporting: TranslationOf<typeof exportText> = {
     needsFfmpeg: "需要 ffmpeg",
     download: "下载",
     showFile: "显示文件",
+    downloads: "下载文件夹",
     dismiss: "关闭",
     fileFailed: "已存入作品库，但无法写入文件",
     folderFailed: "无法打开文件夹",
