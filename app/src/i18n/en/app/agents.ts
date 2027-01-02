@@ -92,8 +92,8 @@ export const agentsText = area("agents", {
     /** In place of the name of an agent that gave none. */
     unknownClient: "unknown",
     /** Labels inside an opened call, each followed by its value. */
-    transport: "transport:",
-    session: "session:",
-    job: "job:",
+    transport: "<name>transport:</name> {value}",
+    session: "<name>session:</name> <code>{value}</code>",
+    job: "<name>job:</name> <code>{value}</code>",
   },
 });
