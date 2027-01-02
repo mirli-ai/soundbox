@@ -74,6 +74,10 @@ const settings: TranslationOf<typeof settingsText> = {
       label: "语音中的数字",
       description: "将数字、日期、金额和单位读作英文单词。“自动”会跳过能自行处理的模型。",
     },
+    pronunciation: {
+      label: "读音",
+      description: "名称和单词在语音中的读法（通话除外）。有声书自己的规则优先。",
+    },
     device: {
       label: "计算设备",
       description: "生成在哪里运行。“自动”会选择可用的最快设备。",

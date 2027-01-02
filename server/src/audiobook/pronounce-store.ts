@@ -73,6 +73,15 @@ export class PronunciationStore {
     return [...this.list(bookId), ...this.list(null)];
   }
 
+  /** The book a story is a chapter of, and its language; null for other stories. */
+  bookOfStory(storyId: string): { id: string; language: string } | null {
+    const books = this.conn.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='book_chapters'").get();
+    if (!books) return null;
+    return (this.conn
+      .prepare("SELECT b.id, b.language FROM book_chapters c JOIN books b ON b.id = c.book_id WHERE c.story_id = ?")
+      .get(storyId) ?? null) as { id: string; language: string } | null;
+  }
+
   get(id: string): PronunciationRule | null {
     const row = this.conn.prepare("SELECT * FROM pronunciations WHERE id = ?").get(id) as Row | undefined;
     return row ? toRule(row) : null;

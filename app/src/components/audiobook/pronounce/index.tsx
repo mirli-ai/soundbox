@@ -1,6 +1,7 @@
 /**
- * The pronunciation dictionary: this book's rules and the global dictionary
- * every book shares. Rules apply top to bottom, first match wins; book rules
+ * The pronunciation dictionary: this book's rules and the shared dictionary
+ * all speech uses. Settings mounts it with no book, for the shared one alone.
+ * Rules apply top to bottom, first match wins; book rules
  * come before global ones. Play a term in its sentence, take suggestions
  * from the text, and import or export PLS (W3C) and TXT. Every change marks
  * the voiced paragraphs it affects stale. Mounted by core's inspector.
@@ -55,9 +56,9 @@ const KINDS: PronunciationKind[] = ["alias", "ipa", "cmu"];
 const kindLabel = (kind: PronunciationKind): string =>
   kind === "alias" ? getText(audiobookText).pronounce.alias : kind === "ipa" ? "IPA" : "CMU";
 
-export function PronunciationPanel({ bookId }: { bookId: string }) {
+export function PronunciationPanel({ bookId }: { bookId: string | null }) {
   const t = useText(audiobookText).pronounce;
-  const [scope, setScope] = useState<"book" | "global">("book");
+  const [scope, setScope] = useState<"book" | "global">(bookId ? "book" : "global");
   const dict = scope === "book" ? bookId : null;
   const qc = useQueryClient();
   const key = ["audiobook-voice", "rules", dict ?? "global"] as const;
@@ -67,8 +68,8 @@ export function PronunciationPanel({ bookId }: { bookId: string }) {
   const [showSuggest, setShowSuggest] = useState(false);
   const suggestions = useQuery({
     queryKey: ["audiobook-voice", "suggest", bookId],
-    queryFn: () => voiceApi.suggestTerms(bookId),
-    enabled: showSuggest,
+    queryFn: () => voiceApi.suggestTerms(bookId!),
+    enabled: showSuggest && bookId !== null,
   });
   const file = useRef<HTMLInputElement>(null);
 
@@ -76,8 +77,10 @@ export function PronunciationPanel({ bookId }: { bookId: string }) {
     void qc.invalidateQueries({ queryKey: key });
     void qc.invalidateQueries({ queryKey: ["audiobook-voice", "suggest", bookId] });
     if (stale > 0) {
-      void qc.invalidateQueries({ queryKey: abk.book(bookId) });
-      void qc.invalidateQueries({ queryKey: abk.allParagraphs(bookId) });
+      if (bookId) {
+        void qc.invalidateQueries({ queryKey: abk.book(bookId) });
+        void qc.invalidateQueries({ queryKey: abk.allParagraphs(bookId) });
+      }
       toast.message(count(t.stale, stale));
     }
   };
@@ -143,19 +146,23 @@ export function PronunciationPanel({ bookId }: { bookId: string }) {
     <div>
       <PanelSection
         title={
-          <span className="flex items-center gap-2">
-            {(["book", "global"] as const).map((s) => (
-              <button
-                key={s}
-                type="button"
-                aria-pressed={scope === s}
-                onClick={() => setScope(s)}
-                className={cn("transition-colors", scope === s ? "text-foreground" : "hover:text-foreground")}
-              >
-                {s === "book" ? t.thisBook : t.allBooks}
-              </button>
-            ))}
-          </span>
+          bookId ? (
+            <span className="flex items-center gap-2">
+              {(["book", "global"] as const).map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  aria-pressed={scope === s}
+                  onClick={() => setScope(s)}
+                  className={cn("transition-colors", scope === s ? "text-foreground" : "hover:text-foreground")}
+                >
+                  {s === "book" ? t.thisBook : t.allSpeech}
+                </button>
+              ))}
+            </span>
+          ) : (
+            t.rulesTitle
+          )
         }
         action={
           <DropdownMenu>
@@ -203,7 +210,12 @@ export function PronunciationPanel({ bookId }: { bookId: string }) {
             e.target.value = "";
           }}
         />
-        {list.length === 0 && !rules.isLoading ? (
+        {rules.isError ? (
+          <p role="alert" className="text-destructive text-sm">
+            {fmt(t.loadFailed, { error: errorMessage(rules.error) })}
+          </p>
+        ) : null}
+        {list.length === 0 ? rules.isSuccess && (
           <p className="text-muted-foreground text-sm">
             {t.empty}
           </p>
@@ -252,18 +264,16 @@ export function PronunciationPanel({ bookId }: { bookId: string }) {
                 onChange={(e) => setDraft({ ...draft, replacement: e.target.value })}
               />
               <KindSelect value={draft.kind ?? "alias"} onChange={(kind) => setDraft({ ...draft, kind })} />
-              {scope === "book" ? (
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  type="button"
-                  aria-label={t.playDraft}
-                  disabled={!draft.replacement.trim()}
-                  onClick={() => play("draft", { draft })}
-                >
-                  {playIcon("draft")}
-                </Button>
-              ) : null}
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                type="button"
+                aria-label={t.playDraft}
+                disabled={!draft.replacement.trim()}
+                onClick={() => play("draft", { draft })}
+              >
+                {playIcon("draft")}
+              </Button>
               <Button size="sm" type="submit" disabled={!draft.replacement.trim() || create.isPending}>
                 {t.add}
               </Button>
