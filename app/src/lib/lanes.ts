@@ -50,8 +50,14 @@ export function laneColor(lane: number, alpha = 1): string {
  * never aimed anywhere in particular. Its own lane is the only placement that
  * cannot be wrong; moving it down onto another is one drag away.
  */
-export function nextFreeTrack(clips: { track_index: number }[]): number {
-  return clips.reduce((highest, clip) => Math.max(highest, clip.track_index), -1) + 1;
+export function nextFreeTrack(
+  clips: { track_index: number }[],
+  /** Given these, an empty track that is muted is passed over. */
+  tracks: readonly { track_index: number; muted?: boolean }[] = [],
+): number {
+  let lane = clips.reduce((highest, clip) => Math.max(highest, clip.track_index), -1) + 1;
+  while (tracks.some((t) => t.track_index === lane && t.muted)) lane += 1;
+  return lane;
 }
 
 /**

@@ -18,8 +18,8 @@
 
 ![The Prompt panel with the Model list, the Styles box and the Generate & insert button](../site/public/docs/studio/prompt.webp)
 
-The sound starts at the playhead while the story is playing, otherwise at the start of the selected clip, otherwise
-at the beginning.
+The sound starts at the start of the selected clip, or at the playhead when nothing is selected or the story is
+playing.
 
 ## Add a sound from your library
 

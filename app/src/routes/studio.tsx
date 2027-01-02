@@ -871,7 +871,7 @@ export function StudioEditor({
     storyId,
     startS:
       target?.startS ??
-      (playing ? useTransportStore.getState().at : (selected?.start_s ?? 0)),
+      (playing ? useTransportStore.getState().at : (selected?.start_s ?? useTransportStore.getState().at)),
     trackIndex: target?.trackIndex ?? rackLane,
     durationS: target?.durationS,
     ...(target?.midi ? { midi: target.midi } : {}),

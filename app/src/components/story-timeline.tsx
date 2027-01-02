@@ -2094,18 +2094,28 @@ export function StoryTimeline({
           onPick={(sound) => {
             // Beside what is selected when there is room, never on top of it.
             const lane = selected?.track_index ?? 0;
-            const free = laneIsFree(segments, lane, playhead, Math.max(sound.duration_s, 0.05));
+            // A line nobody has read yet takes the room it will need.
+            const taken = segments.map((s) => ({ ...s, duration_s: s.duration_s ?? estimateDuration(s) }));
+            const free = laneIsFree(taken, lane, playhead, Math.max(sound.duration_s, 0.05));
             onInsertSound(sound.id, {
               start_s: round3(playhead),
-              track_index: free ? lane : nextFreeTrack(segments),
+              track_index: free ? lane : nextFreeTrack(segments, tracks),
               name: sound.name,
             });
           }}
           onImport={() => {
-            importAtRef.current = { start_s: round3(playhead), track_index: nextFreeTrack(segments) };
+            importAtRef.current = { start_s: round3(playhead), track_index: nextFreeTrack(segments, tracks) };
             fileInputRef.current?.click();
           }}
-          onGenerate={canPrompt ? () => onOpenPanel("insert") : undefined}
+          onGenerate={
+            canPrompt
+              ? () => {
+                  // With a clip selected it would land on that one's start.
+                  onSelect(null);
+                  onOpenPanel("insert");
+                }
+              : undefined
+          }
           onVoiceLine={() =>
             setInsertAt({
               startS: playhead,

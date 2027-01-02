@@ -30,6 +30,8 @@ export function ClipPicker({
   const q = useDeferredValue(query.trim());
   // Asked of the server: the library is longer than one page.
   const sounds = useSounds({ limit: 60, q: q || undefined });
+  const items = sounds.data?.items ?? [];
+  const total = sounds.data?.total ?? 0;
   const more = [
     { label: "Import", icon: UploadIcon, run: onImport },
     ...(onGenerate ? [{ label: "Generate", icon: SparklesIcon, run: onGenerate }] : []),
@@ -38,7 +40,7 @@ export function ClipPicker({
   return (
     <RichPicker
       ariaLabel="Sounds"
-      groups={[{ items: sounds.data?.items ?? [] }]}
+      groups={[{ items, label: total > items.length ? `${items.length} of ${total}` : undefined }]}
       value={null}
       onChange={(_, sound) => onPick(sound)}
       keyOf={(s) => s.id}
@@ -46,7 +48,9 @@ export function ClipPicker({
       renderItem={(s) => <SoundOption sound={s} />}
       placeholder={null}
       searchPlaceholder="Search your library"
-      empty={sounds.isLoading ? "Loading…" : "Nothing matches"}
+      empty={
+        sounds.isLoading ? "Loading…" : sounds.isError ? "Could not load your library" : q ? "Nothing matches" : "No sounds yet"
+      }
       contentClassName="w-80"
       onSearch={setQuery}
       trigger={
@@ -61,7 +65,11 @@ export function ClipPicker({
         </Button>
       }
       footer={(close) => (
-        <div className="border-border flex gap-1 border-t p-1">
+        <div
+          className="border-border flex gap-1 border-t p-1"
+          // Space presses the button rather than playing the story.
+          onKeyDown={(e) => e.key === " " && e.stopPropagation()}
+        >
           {more.map(({ label, icon: Icon, run }) => (
             <Button
               key={label}
