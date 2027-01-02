@@ -13,6 +13,7 @@
  */
 
 import type { Voice } from "@/lib/api";
+import { aroundTags, parseTags } from "../../../server/src/speech/tags";
 
 export type SplitMode = "sentence" | "paragraph" | "chapter";
 
@@ -58,7 +59,7 @@ const MARK_START = /^[。！？，、；：」』）》]/;
 function joinWraps(text: string): string {
   if (!CJK_ANY.test(text)) return text;
   const rows = text.split("\n").map((r) => r.trim());
-  const longest = Math.max(...rows.map((r) => r.length));
+  const longest = rows.reduce((most, r) => Math.max(most, r.length), 0);
   let out = rows[0]!;
   for (let i = 1; i < rows.length; i++) {
     const before = rows[i - 1]!;
@@ -86,6 +87,11 @@ const CJK_SAID = new RegExp(`^[${CJK}]{1,10}?(?:说|說|问|問|道|喊|叫|答)
  *  sentence ends at . ! ? or … followed by whitespace and a capital, a
  *  quote, or the end, and at 。！？ wherever they are. */
 export function splitSentences(text: string): string[] {
+  return aroundTags(text, sentences, (s) => s, (_, s) => s);
+}
+
+/** `splitSentences`, with each performance tag ("[pause 1.5s]") as one word. */
+function sentences(text: string): string[] {
   const out: string[] = [];
   const normalised = tidy(text);
   const cjk = CJK_ANY.test(normalised);
@@ -134,6 +140,10 @@ function cjkBreak(line: string, target: number): number {
  *  semicolon, dash) nearest the middle, repeatedly, so a long sentence
  *  becomes two readable breaths rather than one truncated one. */
 export function limitLength(line: string, maxChars: number): string[] {
+  return aroundTags(line, (l) => cutLong(l, maxChars), (s) => s, (_, s) => s);
+}
+
+function cutLong(line: string, maxChars: number): string[] {
   if (line.length <= maxChars) return [line];
   const cut = /[,;:—–-]\s|[，；：、。！？]+[”’」』）】》]*/g;
   let best = -1;
@@ -143,7 +153,7 @@ export function limitLength(line: string, maxChars: number): string[] {
     const at = m.index + (/\s$/.test(m[0]) ? 1 : m[0].length);
     if (at >= line.length) continue;
     // 10：30 and 1，000 are one thing.
-    if (!/\s$/.test(m[0]) && /\d/.test(line[m.index - 1] ?? "") && /\d/.test(line[at] ?? "")) continue;
+    if (!/\s$/.test(m[0]) && /\p{Nd}/u.test(line[m.index - 1] ?? "") && /\p{Nd}/u.test(line[at] ?? "")) continue;
     if (best === -1 || Math.abs(at - target) < Math.abs(best - target)) best = at;
   }
   if (best <= 0) {
@@ -157,7 +167,7 @@ export function limitLength(line: string, maxChars: number): string[] {
   const head = line.slice(0, best).trim();
   const tail = line.slice(best).trim();
   if (!head || !tail) return [line];
-  return [...limitLength(head, maxChars), ...limitLength(tail, maxChars)];
+  return [...cutLong(head, maxChars), ...cutLong(tail, maxChars)];
 }
 
 /** Prose into lines. Paragraphs are blank-line separated; chapters start at a
@@ -212,28 +222,37 @@ const BRACKETED = /^\s*【[^】]*】\s*$/;
 /** 小红：… / 小红（低声）：… / 服务员A: … / 【小红】… and, before the full-width
  *  colon only, MARA：… Up to eight characters, so a clause is not a name. */
 const CUE_CJK = new RegExp(
-  `^\\s*(?:【([^】]{1,20})】(?:\\s*[：:])?|([${CJK}][${CJK}A-Za-z0-9·]{0,7}|[A-Za-z][A-Za-z.' -]{0,39}(?=\\s*(?:[（(][^）)]*[）)])?\\s*：))\\s*(?:[（(][^）)]*[）)])?\\s*[：:])\\s*(.+)$`,
+  `^\\s*(?:【([^】]{1,20})】(?:\\s*[：:])?|([${CJK}]{1,10}(?:[·・][${CJK}]{1,10}){1,3}|[${CJK}][${CJK}A-Za-z0-9·]{0,7}|[A-Za-z][A-Za-z.' -]{0,39}(?=\\s*(?:[（(][^）)]*[）)])?\\s*：))\\s*(?:[（(][^）)]*[）)])?\\s*[：:])\\s*(.+)$`,
   "u",
 );
-/** 小红说：“…” names 小红. The manner (轻声) goes with the verb. */
+/** 小红说：“…” names 小红. The manner (轻声) goes with the verb. A lone 道 is
+ *  not here: it ends names as well (王明道). */
 const CJK_VERB =
-  /(?:低声|低聲|小声|小聲|大声|大聲|轻声|輕聲|高声|高聲|笑着|笑著|哭着|哭著)?(?:回答道|解释道|解釋道|补充道|補充道|[说說问問喊笑答叫写寫]?道|回答|心想|[说說问問喊叫答])$/;
+  /(?:(?:[低小大轻輕高柔沉厉厲颤顫齐齊][声聲]|[笑哭][着著]|皱眉|皺眉|点头|點頭|摇头|搖頭|[冷微苦大]笑|[叹嘆][气氣])(?:[说說问問喊叫答]?道|[说說问問喊叫答])|(?:回答|解释|解釋|补充|補充)道|[说說问問喊笑答叫写寫]道|回答|心想|大喊|大叫|[说說问問喊叫答])$/;
+/** These end names too: 叶问. */
+const VERB_IN_NAME = /(?:[问問喊叫答]|大喊|大叫)$/;
 /** Words that make it a clause (他对我说, 原因很简单), wherever they stand. */
 const CLAUSE_WORD =
   /[他她它我你您咱谁誰的是了着著很这這那哪只们們]|大家|有人|然后|然後|接着|于是|於是|突然|忽然|连忙|連忙|急忙|立刻|马上|馬上|继续|繼續|终于|終於|后来|後來|最后|最後/;
 /** These are in names too (李有才, 向阳), so only a longer one is a clause. */
 const CLAUSE_WORD_LONG = /[有在对對向把被给給让讓跟不没沒就都也还還又再过過得地个個想]/;
 /** 小明又说: one of these before the verb is no part of a name. */
-const ADVERB_END = /(?:[又也都就还還再才便]|(.)\1)$/;
+const ADVERB_END = /(?:[又也都就还還再才便忙急怒冷]|(.)\1)$/;
 /** Labels that are not people. */
 const LABEL =
-  /^(?:注|注意|提示|备注|備註|说明|說明|例如|比如|譬如|原因|结果|結果|答案|结论|結論|总之|總之|问题|問題|时间|時間|地点|地點|人物|场景|場景|标题|標題|第.+[章节節幕场場部回卷].*)$/;
+  /^(?:注|注意|提示|备注|備註|说明|說明|例如|比如|譬如|原因|结果|結果|答案|结论|結論|总之|總之|问题|問題|时间|時間|地点|地點|日期|地址|电话|電話|来源|來源|作者|译者|譯者|人物|场景|場景|标题|標題|[请請].+|.*如下|.*提示|第.+[章节節幕场場部回卷].*)$/;
+/** 我妈 and 张三的妈妈 are people, whatever the words in them. */
+const KIN =
+  /^(?:我|\p{Script=Han}{2,3}的)(?:[妈媽爸哥姐弟妹]|妈妈|媽媽|爸爸|爷爷|爺爺|奶奶|哥哥|姐姐|弟弟|妹妹|老公|老婆|丈夫|妻子|儿子|兒子|女儿|女兒)$/u;
 /** 彼は: a Japanese particle after a noun. */
 const PARTICLE = /[\p{Script=Han}\p{Script=Katakana}ー][はがをにで]/u;
 
 /** Whether `name` can only be a name. A line wrongly left as narration is
  *  still read whole; one wrongly cast loses the words before the colon. */
 function isCjkName(name: string): boolean {
+  if (KIN.test(name)) return true;
+  // 阿尔伯特·爱因斯坦: a dot is only ever in a name.
+  if (/[·・]/.test(name)) return true;
   return (
     name !== "" &&
     !LABEL.test(name) &&
@@ -251,15 +270,22 @@ function cjkCue(row: string): { speaker: string; text: string } | null {
   const text = m[3] ?? "";
   const written = (m[1] ?? m[2] ?? "").trim();
   // 下午3:30 is a time.
-  if (/\d$/.test(written) && /^\d/.test(text)) return null;
+  if (/\p{Nd}$/u.test(written) && /^\p{Nd}/u.test(text)) return null;
   // A name in Latin letters, or one the writer put in brackets.
   if (/^[A-Za-z]/.test(written)) return { speaker: titleCase(written), text };
   if (m[1]) return LABEL.test(written) ? null : { speaker: written, text };
-  const speaker = written.replace(CJK_VERB, "");
+  const quote = /^[“「『"]/.test(text);
+  let speaker = written.replace(CJK_VERB, "");
+  // 叶问 is a name; 叶 with a verb after it is not.
+  if (speaker.length < 2 && VERB_IN_NAME.test(written)) speaker = written;
   if (!isCjkName(speaker)) return null;
-  if (speaker === written) return { speaker, text };
-  // With a verb it is a sentence: only the quoted words are spoken.
-  if (speaker.length > 5 || (speaker.length > 2 && ADVERB_END.test(speaker))) return null;
+  if (speaker === written) {
+    // 小红道：“…” may be 小红 speaking or a name, so nobody is cast.
+    return quote && written.length > 2 && /道$/.test(written) ? null : { speaker, text };
+  }
+  // With a verb it is a sentence: only the quoted words are spoken. Past three
+  // characters there is likely more than a name before the verb.
+  if (speaker.length < 2 || speaker.length > 3 || (speaker.length > 2 && ADVERB_END.test(speaker))) return null;
   const quoted = /^[“「『"]([^”」』"]+)[”」』"]\s*$/.exec(text);
   return quoted ? { speaker, text: quoted[1]! } : null;
 }
@@ -309,13 +335,15 @@ export function autoCast(text: string, maxChars = DEFAULT_MAX_CHARS): AutoCastRe
       pendingCue = null;
       continue;
     }
-    if (DIRECTION.test(row)) continue;
+    // "[whisper] Come in" and "[pause 2s]" are performed, not a cue or a direction.
+    const tagged = /^[[<]/.test(row) && parseTags(row)[0]!.kind !== "text";
+    if (!tagged && DIRECTION.test(row)) continue;
     if (BRACKETED.test(row)) {
       push(null, row);
       pendingCue = null;
       continue;
     }
-    const inline = CUE_INLINE.exec(row);
+    const inline = tagged ? null : CUE_INLINE.exec(row);
     if (inline) {
       push(titleCase(inline[1] ?? inline[2] ?? ""), inline[3] ?? "");
       cueLines++;
