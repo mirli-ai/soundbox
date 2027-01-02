@@ -184,7 +184,7 @@ const developers: Messages["developers"] = {
     intro: "在构建时从<link>环境变量页面</link>中的表格读取。",
   },
   limits: [
-    { label: "NVIDIA GPU", value: "CUDA。8 GB 显存就能运行已验证的模型；MiniMax Music 3 需要约 10 GB。" },
+    { label: "NVIDIA GPU", value: "CUDA。8 GB 显存就能运行 ACE-Step 1.5 Turbo；MiniMax Music 3 需要约 10 GB。" },
     { label: "Apple 芯片", value: "Metal，提供 Apple 芯片和 Intel 的安装包。" },
     {
       label: "AMD 或 Intel GPU",
