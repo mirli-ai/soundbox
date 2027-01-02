@@ -444,9 +444,11 @@ export function DownloadPage() {
     (a, b) => Number(b.id === mine) - Number(a.id === mine),
   );
 
-  const windowsNote = rich(t.installers.windows, {
-    b: (text) => <strong className="text-foreground font-medium">{text}</strong>,
-  });
+  // What the first launch asks for, under the button and again by the cards.
+  const bold = { b: (text: string) => <strong className="text-foreground font-medium">{text}</strong> };
+  const windowsNote = rich(t.installers.windows, bold);
+  const macNote = rich(t.installers.mac, bold);
+  const myNote = mine === "windows" ? windowsNote : mine ? macNote : null;
 
   return (
     <div className="text-foreground relative overflow-x-clip">
@@ -468,7 +470,7 @@ export function DownloadPage() {
           <div className="absolute inset-0 [mask-image:radial-gradient(ellipse_60%_55%_at_50%_30%,black,transparent)] bg-[linear-gradient(to_right,color-mix(in_oklch,var(--foreground)_5%,transparent)_1px,transparent_1px),linear-gradient(to_bottom,color-mix(in_oklch,var(--foreground)_5%,transparent)_1px,transparent_1px)] bg-[size:72px_72px]" />
         </div>
 
-        <div className="relative flex flex-col items-center pt-12 text-center sm:pt-16">
+        <div className="relative flex flex-col items-center pt-8 text-center">
           <a
             href={release?.html_url ?? LATEST_URL}
             className="label-caps text-muted-foreground hover:text-foreground dl-rise mx-4 inline-flex flex-wrap items-center justify-center gap-x-3 gap-y-1 transition-colors"
@@ -478,15 +480,17 @@ export function DownloadPage() {
             </span>
             {t.hero.free}
             <span aria-hidden="true">/</span>
-            {m.common.downloadCta.windowsAndMac}
+            {m.common.downloadCta.allPlatforms}
             <ArrowUpRightIcon className="size-3" aria-hidden="true" />
           </a>
 
-          <HeroWave className="mt-6 h-[clamp(9.5rem,22vw,17.5rem)] w-full [mask-image:linear-gradient(to_right,transparent,black_14%,black_86%,transparent)]" />
+          {/* The mark and headline shrink with the window's height too, so the
+              button is on the first screen of a laptop. */}
+          <HeroWave className="mt-4 h-[clamp(8rem,min(22vw,26svh),17.5rem)] w-full [mask-image:linear-gradient(to_right,transparent,black_14%,black_86%,transparent)]" />
 
           <h1
             id="download-heading"
-            className="mt-4 px-4 text-[clamp(2.3rem,7.9vw,6.5rem)] leading-[0.84] text-balance uppercase"
+            className="mt-3 px-4 text-[clamp(2.3rem,min(7.9vw,10svh),6.5rem)] leading-[0.84] text-balance uppercase"
           >
             {headline.map((line, l) => (
               <span key={l} className="block">
@@ -509,14 +513,14 @@ export function DownloadPage() {
             ))}
           </h1>
           <p
-            className="text-muted-foreground dl-rise mt-7 max-w-xl px-4 text-lg leading-relaxed text-pretty sm:text-xl"
+            className="text-muted-foreground dl-rise mt-4 max-w-xl px-4 text-lg leading-relaxed text-pretty sm:text-xl"
             style={{ "--d": "0.8s" } as CSSProperties}
           >
             {t.hero.lede}
           </p>
 
           <div
-            className="dl-rise mt-9 flex w-full flex-col items-center justify-center gap-3 px-4 sm:w-auto sm:flex-row"
+            className="dl-rise mt-6 flex w-full flex-col items-center justify-center gap-3 px-4 sm:w-auto sm:flex-row"
             style={{ "--d": "0.95s" } as CSSProperties}
           >
             <ButtonLink
@@ -535,7 +539,7 @@ export function DownloadPage() {
             </ButtonLink>
           </div>
           <p
-            className="readout text-muted-foreground dl-rise mt-5 px-4"
+            className="readout text-muted-foreground dl-rise mt-4 px-4"
             style={{ "--d": "1.05s" } as CSSProperties}
           >
             {primaryAsset
@@ -555,8 +559,8 @@ export function DownloadPage() {
               {t.hero.cloud}
             </a>
           </p>
-          {mine === "windows" ? (
-            <p className="text-muted-foreground mt-3 max-w-xl px-4 text-sm text-pretty">{windowsNote}</p>
+          {myNote ? (
+            <p className="text-muted-foreground mt-3 max-w-xl px-4 text-sm text-pretty">{myNote}</p>
           ) : null}
         </div>
 
@@ -660,6 +664,7 @@ export function DownloadPage() {
           </ul>
 
           <p className="text-muted-foreground mt-6 text-sm">{windowsNote}</p>
+          <p className="text-muted-foreground mt-2 text-sm">{macNote}</p>
           <p className="text-muted-foreground mt-2 text-sm">
             {rich(t.installers.linux, {
               latest: (text) => (
