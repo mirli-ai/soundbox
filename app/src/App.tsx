@@ -18,6 +18,7 @@ import { AppHeader } from "@/components/app-header";
 import { WindowTitleBar, WINDOW_TITLE_BAR_HEIGHT_PX } from "@/components/window-title-bar";
 import { isDesktop, routeExternalLinksToBrowser } from "@/lib/desktop";
 import { JobAnnouncer } from "@/components/job-announcer";
+import { PageTitle } from "@/components/page-title";
 import { MAIN_ID, SkipLink } from "@/components/skip-link";
 import { SidebarPeekEdge } from "@/components/sidebar-peek";
 import { HeaderSlotProvider } from "@/components/header-slot";
@@ -173,6 +174,7 @@ function AppShellReady() {
       <HeaderSlotProvider>
       <SkipLink />
       <JobAnnouncer />
+      <PageTitle />
       {/* The moving ground, behind every panel: see ambient-background.tsx. */}
       <AmbientBackground />
       {desktop && <WindowTitleBar />}

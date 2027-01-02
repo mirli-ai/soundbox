@@ -1,26 +1,89 @@
 /** Speaks each job's start and end. Render once, in the shell. */
 
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
 import { describeJob, GENERATION_KINDS } from "@/components/queue-indicator";
-import { jobNews, statusesOf, type JobStatuses } from "@/lib/job-news";
-import { useJobs } from "@/lib/queries";
+import type { Job } from "@/lib/api";
+import {
+  followLines,
+  jobNews,
+  linesNews,
+  linesWaiting,
+  newFailures,
+  shortName,
+  statusesOf,
+  type JobStatuses,
+} from "@/lib/job-news";
+import { qk, useJobs } from "@/lib/queries";
+
+/** How long a page gets to show a failure before it is spoken from here. */
+const FAILURE_WAIT_MS = 1500;
+/** A book queues its next paragraph only when the last one is done. */
+const BETWEEN_LINES_MS = 3000;
+
+/** An error card or a toast is spoken as it appears. */
+function onScreen(job: Job): boolean {
+  const words = [job.failure?.title, job.error?.split("\n")[0]].filter((w): w is string => Boolean(w));
+  return [...document.querySelectorAll('[role="alert"], [data-sonner-toast]')].some((el) =>
+    words.some((w) => el.textContent?.includes(w)),
+  );
+}
 
 export function JobAnnouncer() {
   const { data } = useJobs();
+  const qc = useQueryClient();
   const before = useRef<JobStatuses | null>(null);
+  const lines = useRef<JobStatuses | null>(null);
+  const timers = useRef(new Set<number>());
   const [news, setNews] = useState({ text: "", seq: 0 });
 
   useEffect(() => {
+    const pending = timers.current;
+    return () => pending.forEach((timer) => window.clearTimeout(timer));
+  }, []);
+
+  useEffect(() => {
     if (!data) return;
+    const say = (text: string | null) => {
+      if (text) setNews((last) => ({ text, seq: last.seq + 1 }));
+    };
+    const first = before.current === null;
     const jobs = data.filter((job) => GENERATION_KINDS.has(job.kind));
-    const text = jobNews(before.current, jobs, describeJob);
+    const parts = [jobNews(before.current, jobs, describeJob)];
+    for (const job of newFailures(before.current, jobs)) {
+      const timer = window.setTimeout(() => {
+        timers.current.delete(timer);
+        if (!onScreen(job)) say(`Failed: ${shortName(describeJob(job))}`);
+      }, FAILURE_WAIT_MS);
+      timers.current.add(timer);
+    }
     before.current = statusesOf(jobs);
-    if (text) setNews((last) => ({ text, seq: last.seq + 1 }));
-  }, [data]);
+
+    const run = followLines(lines.current, data.filter((job) => job.kind === "segment"));
+    if (run && !lines.current && !first) parts.push("Rendering lines");
+    lines.current = run;
+    say(parts.filter(Boolean).join(". "));
+
+    if (!run || linesWaiting(run)) return;
+    // Nothing is waiting: over, or between two paragraphs. Look once more.
+    const timer = window.setTimeout(() => {
+      void qc.refetchQueries({ queryKey: qk.jobs }).then(() => {
+        const jobsNow = qc.getQueryData<Job[]>(qk.jobs) ?? [];
+        const now = followLines(lines.current, jobsNow.filter((job) => job.kind === "segment"));
+        if (!now || linesWaiting(now)) return;
+        lines.current = null;
+        const shown = jobsNow.some((job) => now.has(job.id) && job.status === "error" && onScreen(job));
+        if (!shown || [...now.values()].includes("done")) say(linesNews(now));
+      });
+    }, BETWEEN_LINES_MS);
+    return () => window.clearTimeout(timer);
+  }, [data, qc]);
 
   return (
-    <div className="sr-only" role="status">
+    // `aria-live` as well as the role: an open dialog hides the rest of the
+    // page from a screen reader, except what carries the attribute.
+    <div className="sr-only" role="status" aria-live="polite">
       {/* A new node each time, so the same words twice are spoken twice. */}
       <span key={news.seq}>{news.text}</span>
     </div>

@@ -2,12 +2,10 @@
 
 import { Link } from "react-router-dom";
 
-import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useBook } from "@/lib/audiobook-queries";
 
 export function BookCrumb({ id }: { id: string }) {
   const { data: book } = useBook(id);
-  useDocumentTitle(book?.title);
   return (
     <>
       <span aria-hidden="true">/</span>
