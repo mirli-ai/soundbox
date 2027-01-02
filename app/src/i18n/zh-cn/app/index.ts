@@ -13,6 +13,7 @@ import requests from "./requests";
 import settings from "./settings";
 import shared from "./shared";
 import shell from "./shell";
+import siteTracks from "./site-tracks";
 import sound from "./sound";
 import theme from "./theme";
 import tours from "./tours";
@@ -34,6 +35,7 @@ export const app = {
   settings,
   shared,
   shell,
+  siteTracks,
   sound,
   theme,
   tours,
