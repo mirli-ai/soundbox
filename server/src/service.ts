@@ -3877,7 +3877,17 @@ export class MirliService {
         throw exc;
       }
     };
-    return this.jobs.submit("speak", { ...req }, runner);
+    // A read that never starts must not leave the session made for it. One the
+    // caller named is theirs, and stays.
+    const dropSession = () => {
+      if (!request.session_id) this.db.deleteIfEmpty(sessionId);
+    };
+    try {
+      return this.jobs.submit("speak", { ...req }, runner, dropSession);
+    } catch (exc) {
+      dropSession();
+      throw exc;
+    }
   }
 
   /**

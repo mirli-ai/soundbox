@@ -1095,7 +1095,16 @@ export async function transcribeClip(
       throw new OpenAiHttpError(404, exc instanceof Error ? exc.message : String(exc), "model_not_installed", "model");
     }
   }
-  const job = await finishJob(svc, signal, svc.submitTranscribe(clip, modelId, language), "transcription");
+  const submitted = svc.submitTranscribe(clip, modelId, language);
+  let job: Job;
+  try {
+    job = await finishJob(svc, signal, submitted, "transcription");
+  } catch (exc) {
+    // A cancelled job holds the clip until the model lets go of it, and the
+    // caller counts that memory.
+    if (signal.aborted) await waitForJob(svc, submitted.id, new AbortController().signal);
+    throw exc;
+  }
   return { modelId, result: (job.result ?? {}) as Record<string, unknown> };
 }
 

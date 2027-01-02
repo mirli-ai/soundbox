@@ -49,7 +49,7 @@ add a voice or a model in Mirli, reload the integration to see it.
 ## What Home Assistant gets
 
 - **Voices**: the built-in voices of installed speech models, and your saved
-  voices whose model is installed.
+  voices whose model is installed, under the languages each model speaks.
 - **Speech as it is written**: when an assistant answers a sentence at a time,
   each sentence is read as soon as it is complete.
 - **Transcription**: by the installed transcription models. Clips can be up to

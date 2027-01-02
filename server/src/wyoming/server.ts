@@ -61,6 +61,8 @@ export class WyomingServer {
   /** One change at a time, so two quick settings changes cannot interleave. */
   private pending: Promise<void> = Promise.resolve();
   private closed = false;
+  /** The port Mirli itself is on, once it is listening. */
+  ownPort: number | null = null;
 
   constructor(private readonly svc: MirliService) {}
 
@@ -110,6 +112,13 @@ export class WyomingServer {
     await this.stop();
     this.error = null;
     if (!wanted) return;
+    // On another address the system can allow both, and Mirli would lose the
+    // port the next time it starts.
+    if (wanted.port === this.ownPort) {
+      this.error = `Port ${port} is the one Mirli uses. Choose another.`;
+      log.warning(`Wyoming did not start. ${this.error}`);
+      return;
+    }
     try {
       this.server = await this.listen(wanted.host, wanted.port);
       const address = this.server.address();

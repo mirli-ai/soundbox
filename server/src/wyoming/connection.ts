@@ -33,6 +33,7 @@ import {
   type SpeechChoice,
 } from "../routes/openai.js";
 import type { MirliService } from "../service.js";
+import { Turns } from "../turns.js";
 import { wyomingInfo } from "./info.js";
 import { Bytes, EventReader, ProtocolError, encodeEvent, type WyomingEvent } from "./protocol.js";
 
@@ -44,17 +45,17 @@ const MAX_TEXT_CHARS = 20_000;
 const MAX_CLIP_S = 300;
 const MAX_CLIP_BYTES = 16 * 1024 * 1024;
 /** Clips held by every connection together, waiting or being transcribed. */
-const MAX_HELD_BYTES = 64 * 1024 * 1024;
+export const MAX_HELD_BYTES = 64 * 1024 * 1024;
 /** Requests waiting on one connection. Home Assistant sends one. */
 const MAX_WAITING = 2;
 /** Requests from every connection together that may be in Mirli's queue. It
  *  has ten places, and the app needs some. */
-const MAX_WORKING = 4;
+export const MAX_WORKING = 4;
 /** Whole text is read in pieces of this length, so the client can keep up. */
 const MAX_READ_CHARS = 1_000;
 const MAX_PING_CHARS = 1_000;
 /** Long, because Home Assistant leaves a gap while a language model thinks. */
-const IDLE_MS = 5 * 60_000;
+export const IDLE_MS = 5 * 60_000;
 /** A client that has stopped reading what it asked for. */
 const STALLED_MS = 60_000;
 /** Audio queued for the client before the next sentence is started. */
@@ -69,22 +70,7 @@ export class WyomingLoad {
   held = 0;
   /** When something was last asked for, other than `describe`. */
   usedAt = 0;
-  private working = 0;
-  private readonly waiting: (() => void)[] = [];
-
-  /** Run a request when there is room for it. */
-  async run(task: () => Promise<void>): Promise<void> {
-    if (this.working >= MAX_WORKING) await new Promise<void>((resolve) => this.waiting.push(resolve));
-    else this.working++;
-    try {
-      await task();
-    } finally {
-      // The place passes straight to the next in line.
-      const next = this.waiting.shift();
-      if (next) next();
-      else this.working--;
-    }
-  }
+  readonly turns = new Turns(MAX_WORKING);
 }
 
 interface VoiceRequest {
@@ -156,8 +142,6 @@ export class WyomingConnection {
   private activeAt = Date.now();
   private sentAt = Date.now();
   private sent = 0;
-  /** Bytes of clips this connection holds. */
-  private held = 0;
 
   constructor(
     private readonly svc: MirliService,
@@ -171,7 +155,9 @@ export class WyomingConnection {
       clearInterval(this.timer);
       // Cancels what is running: nobody is listening any more.
       this.abort.abort();
-      this.release(this.held);
+      // A clip already handed over is released when its work has settled.
+      if (this.clip) this.release(this.clip.pcm.length);
+      this.clip = null;
       onClose();
     });
     this.timer = setInterval(() => this.checkIdle(), 15_000);
@@ -195,9 +181,7 @@ export class WyomingConnection {
   }
 
   private release(bytes: number): void {
-    const freed = Math.min(bytes, this.held);
-    this.held -= freed;
-    this.load.held -= freed;
+    this.load.held -= bytes;
   }
 
   private send(type: string, data: Record<string, unknown> | null = null, payload?: Buffer): void {
@@ -243,20 +227,18 @@ export class WyomingConnection {
     }
   }
 
-  private run(task: () => Promise<void>): void {
+  /** `settled` runs whatever happens, once nothing holds on to the request. */
+  private run(task: () => Promise<void>, settled?: () => void): void {
     this.waiting++;
     this.load.usedAt = Date.now();
     this.work = this.work
       // Before taking a place, so a client that reads slowly holds neither a
       // place nor the GPU.
       .then(() => this.drained())
-      .then(() =>
-        this.load.run(async () => {
-          if (!this.abort.signal.aborted) await task();
-        }),
-      )
+      .then(() => this.load.turns.run(this.abort.signal, task))
       .catch((exc: unknown) => this.fail(exc))
       .finally(() => {
+        settled?.();
         this.waiting--;
         this.load.usedAt = Date.now();
       });
@@ -414,7 +396,6 @@ export class WyomingConnection {
     if (this.load.held + payload.length > MAX_HELD_BYTES) {
       throw new OpenAiHttpError(429, "Too much audio is waiting to be transcribed.", "queue_full");
     }
-    this.held += payload.length;
     this.load.held += payload.length;
     clip.pcm.append(payload);
   }
@@ -423,6 +404,8 @@ export class WyomingConnection {
     const clip = this.clip;
     this.clip = null;
     if (!clip) return;
+    const bytes = clip.pcm.length;
+    if (this.waiting >= MAX_WAITING) this.release(bytes);
     this.checkWaiting();
     this.run(async () => {
       if (!clip.format || clip.pcm.length < 2 * clip.format.channels) {
@@ -433,8 +416,7 @@ export class WyomingConnection {
       const audio = { audio: fromPcm16(clip.pcm.view(), channels), sampleRate: rate };
       const { result } = await transcribeClip(this.svc, this.abort.signal, audio, clip.model, clip.language);
       this.send("transcript", { text: String(result["text"] ?? ""), ...(clip.language ? { language: clip.language } : {}) });
-      this.release(clip.pcm.length);
-    });
+    }, () => this.release(bytes));
   }
 }
 

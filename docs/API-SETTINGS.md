@@ -37,7 +37,7 @@ The settings endpoints return this object, one per profile:
 | `setup` | string | `full` or `simple` (only models that run elsewhere). Default `full` |
 | `setup_include_local` | boolean | On the simple setup, also offer models installed here |
 | `wyoming_enabled` | boolean | The [Wyoming server](./HOME-ASSISTANT.md) for Home Assistant. Default `false` |
-| `wyoming_port` | integer | Its port, 1024 to 65535. Default 10200 |
+| `wyoming_port` | integer | Its port, 1024 to 65535, and not the one Mirli uses. Default 10200 |
 | `wyoming_lan` | boolean | Answer other devices on the network, without a password. Default `false`: this computer only |
 | `onboarded_at` | string or null | ISO 8601 time first-run setup was finished or skipped |
 

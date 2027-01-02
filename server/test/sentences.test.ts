@@ -42,6 +42,19 @@ describe("SentenceBuffer", () => {
     expect(spoken("你好。今天好吗？「はい。」そう")).toEqual(["你好。", "今天好吗？", "「はい。」", "そう"]);
   });
 
+  it("splits Hindi, Arabic and Urdu", () => {
+    expect(spoken("नमस्ते। आप कैसे हैं? ठीक।")).toEqual(["नमस्ते।", "आप कैसे हैं?", "ठीक।"]);
+    expect(spoken("كيف حالك؟ أنا بخير.")).toEqual(["كيف حالك؟", "أنا بخير."]);
+    expect(spoken("یہ ٹھیک ہے۔ شکریہ۔")).toEqual(["یہ ٹھیک ہے۔", "شکریہ۔"]);
+  });
+
+  it.each([1, 7, 500])("does not cut a number at its comma (%i characters at a time)", (step) => {
+    for (let pad = 30; pad <= 50; pad++) {
+      const text = `${"a".repeat(pad - 1)} 1,000,000 people`;
+      expect(spoken(text, step, 50).join(" ")).toBe(text);
+    }
+  });
+
   it("says nothing for text with no letters or digits", () => {
     expect(spoken("... \n — ")).toEqual([]);
     expect(spoken("... well. ")).toEqual(["... well."]);

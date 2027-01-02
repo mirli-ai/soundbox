@@ -8,7 +8,7 @@
 
 import { mkdtemp, rm } from "node:fs/promises";
 import { createServer as createHttpServer, type Server } from "node:http";
-import { connect, createServer, type AddressInfo, type Socket } from "node:net";
+import { connect, createServer, type AddressInfo, type Server as NetServer, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -18,8 +18,10 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 import { buildApp } from "../src/app.js";
 import { Config } from "../src/config.js";
+import { CancelledJob } from "../src/errors.js";
 import type { ModelInfo } from "../src/schemas.js";
 import type { SpeakStreamEvent } from "../src/service.js";
+import { IDLE_MS, MAX_HELD_BYTES, MAX_WORKING, WyomingConnection, WyomingLoad } from "../src/wyoming/connection.js";
 import { EventReader, ProtocolError, encodeEvent, type WyomingEvent } from "../src/wyoming/protocol.js";
 import { MAX_PER_ADDRESS, isPrivatePeer } from "../src/wyoming/server.js";
 
@@ -308,6 +310,20 @@ describe("the server", () => {
     for (const entry of [...voices, ...models]) expect((entry["languages"] as string[]).length).toBeGreaterThan(0);
   });
 
+  it("offers each model's own languages", async () => {
+    const svc = app.soundbox;
+    const real = await svc.listModels();
+    const languages = async (change: Partial<ModelInfo>) => {
+      vi.spyOn(svc, "listModels").mockResolvedValue(real.map((m) => (m.id === TALK ? { ...m, ...change } : m)));
+      const { data } = await (await open()).send("describe").until("info");
+      const [tts] = data["tts"] as { voices: { name: string; languages: string[] }[] }[];
+      return tts!.voices.find((v) => v.name === "default")!.languages;
+    };
+    expect(await languages({ family: "voxcpm2" })).toEqual(expect.arrayContaining(["en", "de", "hi", "ar", "vi"]));
+    expect(await languages({ family: "irodori_tts" })).toEqual(["ja"]);
+    expect(await languages({ family: "something_new" })).toEqual(["en"]);
+  });
+
   it("leaves out what has no model, and a model that may charge", async () => {
     const svc = app.soundbox;
     const real = await svc.listModels();
@@ -445,6 +461,162 @@ describe("the server", () => {
     const endless = (await open()).send("audio-start");
     for (let i = 0; i < 11; i++) endless.send("audio-chunk", { rate: 16_000, width: 2, channels: 1 }, Buffer.alloc(1_000_000));
     expect((await endless.until("error")).data["code"]).toBe("audio_too_long");
+  });
+});
+
+describe("requests from many clients", () => {
+  let app: FastifyInstance;
+  let dataDir: string;
+  let port = 0;
+  let clients: Client[] = [];
+  const load = new WyomingLoad();
+  let server: NetServer;
+
+  beforeAll(async () => {
+    dataDir = await mkdtemp(join(tmpdir(), "mirli-wyoming-load-"));
+    app = buildApp(new Config(dataDir), { serveUi: false });
+    await app.ready();
+    server = createServer((socket) => {
+      socket.on("error", () => {});
+      new WyomingConnection(app.soundbox, socket, load, () => {});
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    port = (server.address() as AddressInfo).port;
+  });
+  afterEach(async () => {
+    for (const c of clients) c.socket.destroy();
+    clients = [];
+    await vi.waitFor(() => expect(load.held).toBe(0), 4000);
+    vi.restoreAllMocks();
+  });
+  afterAll(async () => {
+    await new Promise((r) => server.close(r));
+    await app.close();
+    await rm(dataDir, { recursive: true, force: true });
+  });
+
+  /** A recogniser that runs until it is stopped, and then until `settle`. */
+  const stuck = (settle: Promise<void> = Promise.resolve()) => {
+    const svc = app.soundbox;
+    vi.spyOn(svc, "pickTranscriber").mockResolvedValue(ASR_ID);
+    return vi.spyOn(svc, "submitTranscribe").mockImplementation((_clip, model) =>
+      svc.jobs.submit("transcribe", { model }, async (handle) => {
+        if (!handle.cancelled) await new Promise((r) => handle.signal.addEventListener("abort", r, { once: true }));
+        await settle;
+        throw new CancelledJob();
+      }),
+    );
+  };
+  const open = async () => {
+    const client = await Client.open(port);
+    clients.push(client);
+    return client;
+  };
+  const sendClip = async (megabytes: number) => {
+    const client = (await open()).send("audio-start");
+    for (let i = 0; i < megabytes; i++) client.send("audio-chunk", { rate: 48_000, width: 2, channels: 2 }, Buffer.alloc(1_000_000));
+    client.send("audio-stop").send("ping");
+    await client.until("pong");
+    return client;
+  };
+
+  it("leaves places in the queue for the app", async () => {
+    const submitted = stuck();
+    for (let i = 0; i < MAX_WORKING + 3; i++) await sendClip(1);
+    await vi.waitFor(() => expect(submitted).toHaveBeenCalledTimes(MAX_WORKING));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(submitted).toHaveBeenCalledTimes(MAX_WORKING);
+    expect(load.held).toBe((MAX_WORKING + 3) * 1_000_000);
+  });
+
+  it("refuses more audio than it may hold", async () => {
+    stuck();
+    const each = 15;
+    const fit = Math.floor(MAX_HELD_BYTES / (each * 1_000_000));
+    for (let i = 0; i < fit; i++) await sendClip(each);
+    const extra = (await open()).send("audio-start");
+    for (let i = 0; i < each; i++) extra.send("audio-chunk", { rate: 48_000, width: 2, channels: 2 }, Buffer.alloc(1_000_000));
+    expect((await extra.until("error")).data["code"]).toBe("queue_full");
+  });
+
+  it("forgets a clip when its client hangs up in line, and counts a running one until it ends", async () => {
+    let settle!: () => void;
+    const submitted = stuck(new Promise((r) => (settle = r)));
+    for (let i = 0; i < MAX_WORKING; i++) await sendClip(1);
+    await vi.waitFor(() => expect(submitted).toHaveBeenCalledTimes(MAX_WORKING));
+    await vi.waitFor(() => expect(app.soundbox.jobs.queueLength).toBe(MAX_WORKING - 1));
+    for (let i = 0; i < 20; i++) (await sendClip(2)).socket.destroy();
+    await vi.waitFor(() => expect(load.held).toBe(MAX_WORKING * 1_000_000));
+    for (const c of clients) c.socket.destroy();
+    // The three that had not started are dropped, runner and all.
+    await vi.waitFor(() => expect(load.held).toBe(1_000_000));
+    expect(app.soundbox.jobs.queueLength).toBe(0);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(load.held).toBe(1_000_000);
+    settle();
+    await vi.waitFor(() => expect(load.held).toBe(0));
+    expect(submitted).toHaveBeenCalledTimes(MAX_WORKING);
+  });
+
+  it("leaves no empty session when a client hangs up before its read starts", async () => {
+    const svc = app.soundbox;
+    const made = await app.inject({
+      method: "PUT",
+      url: "/api/endpoints/talk",
+      payload: { name: "Stub", task: "speech", url: "http://127.0.0.1:9/speech", body_template: '{"input": "{{text}}"}' },
+    });
+    expect(made.statusCode, made.body).toBe(200);
+    const blocker = svc.jobs.submit("speak", { model: TALK }, (handle) =>
+      new Promise((_resolve, reject) => handle.signal.addEventListener("abort", () => reject(new CancelledJob()), { once: true })),
+    );
+    const client = (await open()).send("synthesize", { text: "Hello." });
+    const count = async () => (await app.inject({ method: "GET", url: "/api/sessions" })).json();
+    await vi.waitFor(() => expect(svc.jobs.queueLength).toBe(1));
+    expect(JSON.stringify(await count())).toContain("Hello.");
+    client.socket.destroy();
+    await vi.waitFor(() => expect(svc.jobs.queueLength).toBe(0));
+    expect(JSON.stringify(await count())).not.toContain("Hello.");
+    svc.jobs.cancel(blocker.id);
+  });
+
+  it("closes a connection nobody uses", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+    try {
+      const client = (await open()).send("ping");
+      await vi.waitFor(() => expect(client.types()).toEqual(["pong"]));
+      vi.advanceTimersByTime(IDLE_MS - 30_000);
+      await new Promise((r) => setTimeout(r, 30));
+      expect(client.closed).toBe(false);
+      vi.advanceTimersByTime(60_000);
+      await client.untilClosed();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("Mirli's own port", () => {
+  it.each([false, true])("is never taken by Wyoming, at the start or later (other devices: %s)", async (lan) => {
+    const dataDir = await mkdtemp(join(tmpdir(), "mirli-wyoming-port-"));
+    const probe = createServer().listen(0, "127.0.0.1");
+    await new Promise((r) => probe.once("listening", r));
+    const { port } = probe.address() as AddressInfo;
+    await new Promise((r) => probe.close(r));
+    const config = new Config(dataDir);
+    config.updateSettings({ wyoming_enabled: true, wyoming_port: port, wyoming_lan: lan });
+    const app = buildApp(config, { serveUi: false });
+    const status = async () => (await app.inject({ method: "GET", url: "/api/wyoming" })).json();
+    try {
+      await app.listen({ port, host: "127.0.0.1" });
+      const refused = { listening: false, error: `Port ${port} is the one Mirli uses. Choose another.` };
+      await vi.waitFor(async () => expect(await status()).toMatchObject(refused));
+      await app.inject({ method: "PATCH", url: "/api/settings", payload: { wyoming_enabled: false } });
+      await app.inject({ method: "PATCH", url: "/api/settings", payload: { wyoming_enabled: true } });
+      expect(await status()).toMatchObject(refused);
+    } finally {
+      await app.close();
+      await rm(dataDir, { recursive: true, force: true });
+    }
   });
 });
 

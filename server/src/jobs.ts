@@ -106,6 +106,9 @@ export class JobHandle {
   private readonly manager: JobManager;
   private readonly aborter = new AbortController();
   private lastLoggedProgress = -1.0;
+  /** Called when the job is cancelled before it starts, so its runner never
+   *  cleans up. */
+  onSkipped: (() => void) | null = null;
 
   constructor(job: Job, manager: JobManager) {
     this.job = job;
@@ -207,7 +210,7 @@ export class JobManager {
     return n;
   }
 
-  submit(kind: Job["kind"], request: Record<string, unknown>, runner: JobRunner): Job {
+  submit(kind: Job["kind"], request: Record<string, unknown>, runner: JobRunner, onSkipped?: () => void): Job {
     if (GENERATION_KINDS.has(kind) && this.queuedGenerations >= MAX_QUEUED_GENERATIONS) {
       throw new QueueFull(
         `${MAX_QUEUED_GENERATIONS} generations are already waiting. ` +
@@ -237,6 +240,7 @@ export class JobManager {
     for (const stale of this.order.splice(this.historyLimit)) {
       this.jobs.delete(stale);
     }
+    handle.onSkipped = onSkipped ?? null;
     this.pending.push([handle, runner]);
     this.start();
     this.wake?.();
@@ -411,12 +415,16 @@ export class JobManager {
     log.info(`job ${jobId} cancel requested (status=${handle.job.status})`);
     handle.cancel();
     if (handle.job.status === "queued") {
-      // Never started — mark it now; the worker will skip it.
+      // Never started. Dropped from the queue too, because its runner can
+      // hold audio. One the worker has already taken is skipped there.
+      const at = this.pending.findIndex(([h]) => h === handle);
+      if (at >= 0) this.pending.splice(at, 1);
       handle.job.status = "cancelled";
       handle.job.finished_at = now();
       handle.job.message = "Cancelled before it started";
       log.info(`job ${jobId} cancelled before it started`);
       this.publish(handle.job);
+      handle.onSkipped?.();
     }
     return this.enrich(handle.job);
   }

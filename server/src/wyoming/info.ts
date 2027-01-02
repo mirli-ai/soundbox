@@ -33,12 +33,36 @@ function artifact(name: string, description: string, version: string | null = nu
   return { name, attribution: MIRLI, installed: true, description, version };
 }
 
-/** A voice's own language, else the ones its models can be set to, else
- *  English: a voice with none cannot be picked. */
+/**
+ * Languages of models that take the language from the text, so they have no
+ * option to read it from. By model family, or by id where each download is one
+ * language. From the model cards on Hugging Face, read 2027-01-02.
+ */
+const LANGUAGES: Record<string, string> = {
+  voxcpm2: "ar da de el en es fi fr he hi id it ja km ko lo ms my nl no pl pt ru sv sw th tl tr vi zh",
+  voxcpm1: "en zh",
+  qwen3_tts: "de en es fr it ja ko pt ru zh",
+  cosyvoice3: "de en es fr it ja ko ru yue zh",
+  vibevoice: "en zh",
+  breeze_tts: "en zh",
+  irodori_tts: "ja",
+  kugelaudio: "bg cs da de el en es fi fr hr hu it nl no pl pt ro ru sk sr sv tr uk",
+  "audiocpp-pocket-tts-german": "de",
+  "audiocpp-pocket-tts-italian": "it",
+  "audiocpp-pocket-tts-portuguese": "pt",
+  "audiocpp-pocket-tts-spanish": "es",
+};
+
+function modelLanguages(model: ModelInfo): string[] {
+  const choices = languageParam(model)?.choices;
+  if (choices) return choices;
+  return (LANGUAGES[model.id] ?? LANGUAGES[model.family ?? ""] ?? "en").split(" ");
+}
+
+/** A voice's own language, else the ones its models can speak. */
 function voiceLanguages(language: string | undefined, models: ModelInfo[]): string[] {
   if (language) return [language];
-  const all = new Set(models.flatMap((m) => languageParam(m)?.choices ?? []));
-  return all.size ? [...all] : ["en"];
+  return [...new Set(models.flatMap(modelLanguages))];
 }
 
 export interface WyomingInfo {

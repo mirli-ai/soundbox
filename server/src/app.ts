@@ -417,10 +417,15 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
     // Delete what has been in the trash past its time, now and every few
     // hours (see trash.ts).
     stopTrashPurge = startTrashPurge(svc);
-    await wyoming.sync();
     console.info(
       `Mirli ${VERSION} ready — profile ${config.profile}, data dir ${config.paths.root}`,
     );
+  });
+  // After Mirli has its own port, so Wyoming can never take it.
+  app.addHook("onListen", async () => {
+    const address = app.server.address();
+    if (address && typeof address === "object") wyoming.ownPort = address.port;
+    await wyoming.sync();
   });
   app.addHook("onClose", async () => {
     clearInterval(idle);
