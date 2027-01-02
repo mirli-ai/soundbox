@@ -240,6 +240,7 @@ const create: TranslationOf<typeof createText> = {
     extendTo: "延长到",
     fitRegion: "适配标记区域",
     fitLongest: "最长：{length}",
+    fitShortest: "最短：{seconds} 秒",
 
     split: "拆分为分轨",
     splitHint: "生成后先拆分再返回。你会得到所选的分轨，而不是混音；混音仍保留在作品库中。",

@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve, extname } from "node:path";
 
 import * as dsp from "./audio/dsp.js";
+import { endingRenderSeconds, fitEnding, promptTempo } from "./audio/ending.js";
 import { MIN_LOOP_S, loopRenderSeconds, makeLoop, repeatLoop, seamWarnings } from "./audio/loop.js";
 import * as qa from "./audio/qa.js";
 import { setWavLoop, wavFrames } from "./audio/smpl.js";
@@ -859,7 +860,7 @@ export class MirliService {
       }
     }
 
-    if (request.fit === "start") {
+    if (request.fit) {
       if (request.loop || request.edit) {
         throw new ModelError(
           `Fit works on a new render, so it cannot be combined with ${request.loop ? "Loop" : `"${request.edit}"`}.`,
@@ -867,6 +868,9 @@ export class MirliService {
       }
       // Cutting speech to a length would end it in the middle of a word.
       if (info.task !== "gen") throw new ModelError(`${info.name} cannot fit a length. Choose a sound or music model.`);
+      if (request.fit === "end" && info.category !== "music") {
+        throw new ModelError(`Only music can be fitted to its ending, and ${info.name} isn't a music model.`);
+      }
     }
 
     // A named separator is checked on submit, like the edit source above, so a
@@ -983,7 +987,9 @@ export class MirliService {
       ? loopRenderSeconds(req.duration_s, info.max_duration_s)
       : req.fit === "start"
         ? fitRenderSeconds(req.duration_s, info.max_duration_s)
-        : req.duration_s;
+        : req.fit === "end"
+          ? endingRenderSeconds(req.duration_s, info.max_duration_s)
+          : req.duration_s;
     try {
       for (let i = 0; i < n; i++) {
         handle.checkCancelled();
@@ -1032,7 +1038,12 @@ export class MirliService {
         let generated = await render(usedSeed);
         let retryReasons: string[] | null = null;
         // A fitted sound is judged on the part that is kept.
-        const fitTake = () => (req.fit === "start" ? fitStart(generated.audio, generated.sampleRate, req.duration_s) : null);
+        const fitTake = () => {
+          if (req.fit === "start") return fitStart(generated.audio, generated.sampleRate, req.duration_s);
+          if (req.fit !== "end") return null;
+          const audio = fitEnding(generated.audio, generated.sampleRate, req.duration_s, promptTempo(req.prompt));
+          return { audio, sound: audio };
+        };
         let fitted = fitTake();
         const faults = qa.modelFaults(fitted?.sound ?? generated.audio, generated.sampleRate);
         if (faults.length && !pinned) {

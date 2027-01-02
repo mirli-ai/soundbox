@@ -42,7 +42,7 @@ Renders one or more sounds from a text description, saves them to the library, a
 | `seed` | integer | No | ≥ 0. Default random |
 | `variations` | integer | No | 1–4 variations. Default `1` |
 | `loop` | boolean | No | Make a seamless loop. `duration_s` must be at least 2. Not with `edit`. The result carries `loop_points`, and so does the WAV |
-| `fit` | string | No | `start` returns exactly `duration_s`, beginning on the first sound. Not with `loop`, `edit` or a speech model |
+| `fit` | string | No | `start` returns exactly `duration_s`, beginning on the first sound. `end` returns exactly `duration_s`, with the music's ending at the end; it needs a music model, and a tempo in the prompt keeps the first beat on the start where it can. Not with `loop`, `edit` or a speech model |
 | `tags` | string[] | No | Library tags |
 | `lyrics` | string | No | Up to 4,000 characters to sing, e.g. `[verse]\nGame over`. Ignored by models without `supports.lyrics` |
 | `track_name` | string | No | Track title, used only with `lyrics` |

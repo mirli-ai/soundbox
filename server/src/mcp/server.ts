@@ -1201,7 +1201,9 @@ const GENERATE_INPUT = {
     .optional()
     .describe(
       "Make it exactly `duration_s` long, for a known stretch of a video. \"start\" begins on the " +
-        "first sound. Not with `loop`, `edit` or a speech model.",
+        "first sound. \"end\" puts a piece of music's ending at the end, and needs a music model; a tempo in " +
+        "the prompt (\"100 BPM\") keeps the first beat on the start where it can. Not with `loop`, `edit` " +
+        "or a speech model.",
     ),
   tags: z.array(z.string()).optional().describe("Library tags."),
   lyrics: z
@@ -1772,10 +1774,11 @@ export function buildMcp(
           // models out of reach (it is unloaded then, but a render may still
           // be finishing on it).
           let modelId = model ?? (svc.capabilities.local_models ? svc.models.resident : null);
-          // Speech models refuse a fit, so one is never picked for it.
-          if (!model && fit && modelId && svc.models.get(modelId).describe().task !== "gen") modelId = null;
+          // Speech models refuse a fit, and only music has an ending.
+          const fits = (e: ModelInfo): boolean => !fit || (fit === "end" ? e.category === "music" : e.task === "gen");
+          if (!model && modelId && !fits(svc.models.get(modelId).describe())) modelId = null;
           if (modelId === null || modelId === undefined) {
-            const models = (await svc.listModels()).filter((e) => !fit || e.task === "gen");
+            const models = (await svc.listModels()).filter(fits);
             // Never a metered model by default: those cost the user money.
             const ready = models.filter(
               (e) => !e.metered && (e.status === "installed" || e.status === "loaded"),
@@ -1785,7 +1788,7 @@ export function buildMcp(
                 models.some((e) => e.metered)
                   ? "No free model is installed, and metered models (charged per render) are " +
                     "never picked by default. Pass one as `model`; mirli.list_models lists them."
-                  : `No ${fit ? "sound or music" : "local"} model is installed yet. Open the Mirli app and download ` +
+                  : `No ${fit === "end" ? "music" : fit ? "sound or music" : "local"} model is installed yet. Open the Mirli app and download ` +
                     "one from the Models tab, or call mirli.list_models to see options.",
               );
             }
@@ -2865,7 +2868,7 @@ export function buildMcp(
           .nullish()
           .describe(
             "Turn this track down wherever a speech track is heard, for music under a voice. `{}` is 12 dB. " +
-              "`hold_ms` keeps it down through pauses. Null turns it off.",
+              "`hold_ms` keeps it down through pauses. Null turns it off. Not for audiobook chapters.",
           ),
         speech: z
           .boolean()
