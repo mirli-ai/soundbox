@@ -21,6 +21,7 @@ import { partGapS, type SpokenPart } from "./audiobook/dialogue-parts.js"; // [a
 import { runMusicMaster } from "./audio/music-master-worker.js";
 import { runClean } from "./audio/clean-worker.js";
 import { NoiseRemover } from "./audio/noise-remover.js";
+import { exactLength } from "./audio/exactLength.js";
 import { extendWindowed as extendInPasses } from "./audio/extendWindowed.js";
 import * as reference from "./audio/reference.js";
 import {
@@ -847,6 +848,12 @@ export class MirliService {
       }
     }
 
+    if (request.exact_length && (request.loop || request.edit)) {
+      throw new ModelError(
+        `An exact length works on a new render, so it cannot be combined with ${request.loop ? "Loop" : `"${request.edit}"`}.`,
+      );
+    }
+
     // A named separator is checked on submit, like the edit source above, so a
     // wrong id fails now rather than after a full render.
     if (request.separate?.model) {
@@ -1029,14 +1036,15 @@ export class MirliService {
               req.duration_s,
             )
           : null;
+        const exact = req.exact_length ? exactLength(generated.audio, generated.sampleRate, req.duration_s) : null;
         const written = writeChecked(
-          loop?.audio ?? generated.audio,
+          loop?.audio ?? exact ?? generated.audio,
           generated.sampleRate,
           path,
-          { trim: loop ? false : settings.trim_silence, normalizeLufs: settings.normalize_lufs },
+          { trim: loop || exact ? false : settings.trim_silence, normalizeLufs: settings.normalize_lufs },
           loop
             ? { retryReasons, raw: generated.audio, warnings: seamWarnings(loop.seam) }
-            : { retryReasons },
+            : { retryReasons, ...(exact ? { raw: generated.audio } : {}) },
         );
         const { durationS, peaks, channels, qa: report } = written;
         const sizeBytes = loop

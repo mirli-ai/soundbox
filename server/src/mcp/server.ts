@@ -1185,6 +1185,13 @@ const GENERATE_INPUT = {
       "Make a seamless loop, for ambience and textures: rain, wind, room tone, a hum. " +
         "`duration_s` must be at least 2. The WAV carries its loop points for game engines.",
     ),
+  exact_length: z
+    .boolean()
+    .optional()
+    .describe(
+      "Return exactly `duration_s`, starting on the first sound: for a sound that fills a known " +
+        "stretch of a video. Not with `loop` or `edit`.",
+    ),
   tags: z.array(z.string()).optional().describe("Library tags."),
   lyrics: z
     .string()
@@ -1727,14 +1734,14 @@ export function buildMcp(
     },
     async (args, extra) => {
       const {
-        prompt, duration_s, model, negative_prompt, seed, variations, loop, tags, lyrics, track_name,
+        prompt, duration_s, model, negative_prompt, seed, variations, loop, exact_length, tags, lyrics, track_name,
         source_sound_id, edit, edit_options,
       } = args;
       return await track(
         extra,
         "mirli.generate",
         {
-          prompt, duration_s, model, negative_prompt, seed, variations, loop, tags, lyrics, track_name,
+          prompt, duration_s, model, negative_prompt, seed, variations, loop, exact_length, tags, lyrics, track_name,
           source_sound_id, edit, edit_options,
         },
         async (rec) => {
@@ -1771,6 +1778,7 @@ export function buildMcp(
             seed: seed ?? null,
             variations,
             loop: loop ?? false,
+            exact_length: exact_length ?? false,
             tags: tags ?? [],
             lyrics: lyrics ?? null,
             track_name: track_name ?? null,
