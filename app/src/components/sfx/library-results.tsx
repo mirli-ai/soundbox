@@ -38,6 +38,8 @@ export interface LibrarySearch {
   hits: LibraryHit[];
   /** The index is on its way. */
   loading: boolean;
+  /** The index did not load, so no hits says nothing. Typing tries again. */
+  failed: boolean;
   /** Fetch the index ahead of the first letter, when the box gets focus. */
   warm: () => void;
 }
@@ -51,15 +53,19 @@ export function useLibrarySearch(query: string): LibrarySearch {
     if (!wanted || index) return;
     let live = true;
     loadLibrarySearch().then(
-      (i) => live && setIndex(i),
+      (i) => {
+        if (!live) return;
+        setIndex(i);
+        setFailed(false);
+      },
       () => live && setFailed(true),
     );
     return () => {
       live = false;
     };
-  }, [wanted, index]);
+  }, [wanted, index, query]);
   const hits = useMemo(() => (index ? searchLibrary(index, queryWords(deferred)) : []), [index, deferred]);
-  return { hits, loading: wanted && !index && !failed, warm: () => void loadLibrarySearch().catch(() => {}) };
+  return { hits, loading: wanted && !index && !failed, failed: wanted && !index && failed, warm: () => void loadLibrarySearch().catch(() => {}) };
 }
 
 function Cover({ hit }: { hit: LibraryHit }) {
@@ -81,9 +87,28 @@ function groupName(hit: LibraryHit): string {
   return found ? librarySubName(found.sub) : hit.sub;
 }
 
-/** Give it `key={query}`, so a new search starts on its first page with the
- *  player closed. */
-export function LibraryResults({ hits, title }: { hits: LibraryHit[]; title: string }) {
+/** The matching sounds under a heading. The count is read out as it changes, so
+ *  its element stays; the list starts again with each new search. */
+export function LibraryResults({ query, hits, title }: { query: string; hits: LibraryHit[]; title: string }) {
+  const count = hits.length.toLocaleString("en-US");
+  return (
+    <>
+      <p className="sr-only" aria-live="polite">{hits.length ? `${title}: ${count}` : ""}</p>
+      {hits.length > 0 && (
+        <section className="mt-8" aria-labelledby="library-results">
+          <div className="mb-2 flex items-baseline justify-between gap-4">
+            <h2 id="library-results" className="label-caps text-muted-foreground">{title}</h2>
+            <span className="readout text-muted-foreground" aria-hidden="true">{count}</span>
+          </div>
+          <ResultList key={queryWords(query).join(" ")} hits={hits} />
+        </section>
+      )}
+    </>
+  );
+}
+
+/** Its page and its player belong to one search. */
+function ResultList({ hits }: { hits: LibraryHit[] }) {
   const t = useMessages().tracks.samples;
   const [pages, setPages] = useState(1);
   const visible = useMemo(() => hits.slice(0, pages * PAGE), [hits, pages]);
@@ -101,16 +126,11 @@ export function LibraryResults({ hits, title }: { hits: LibraryHit[]; title: str
     [visible],
   );
   const audio = useSiteAudio(queue);
-  if (!hits.length) return null;
 
   return (
-    <section className="mt-8" aria-labelledby="library-results">
+    <>
       {audio.element}
       <SiteDock audio={audio} />
-      <div className="mb-2 flex items-baseline justify-between gap-4">
-        <h2 id="library-results" className="label-caps text-muted-foreground">{title}</h2>
-        <span className="readout text-muted-foreground" aria-live="polite">{hits.length.toLocaleString("en-US")}</span>
-      </div>
       <SiteTrackList>
         {visible.map((h) => {
           const name = librarySoundTitle(h);
@@ -144,6 +164,6 @@ export function LibraryResults({ hits, title }: { hits: LibraryHit[]; title: str
           </Button>
         </div>
       )}
-    </section>
+    </>
   );
 }

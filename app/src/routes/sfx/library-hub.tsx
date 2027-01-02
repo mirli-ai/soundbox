@@ -116,13 +116,13 @@ export function SfxLibraryHubPage() {
               </nav>
             </div>
             <p className="readout text-muted-foreground mt-3" aria-live="polite">
-              {needle && `${matched} of ${SUB_TOTAL} groups${sounds.loading ? " · loading sounds" : ""}`}
+              {needle && `${matched} of ${SUB_TOTAL} groups${sounds.loading ? " · loading sounds" : sounds.failed ? " · sounds unavailable" : ""}`}
             </p>
 
             {LIBRARY_CATEGORIES.length === 0 && (
               <p className="border-border/60 text-muted-foreground border-t py-12 text-sm">Library coming soon</p>
             )}
-            {LIBRARY_CATEGORIES.length > 0 && shown.length === 0 && !sounds.loading && sounds.hits.length === 0 && (
+            {LIBRARY_CATEGORIES.length > 0 && shown.length === 0 && !sounds.loading && !sounds.failed && sounds.hits.length === 0 && (
               <p className="border-border/60 text-muted-foreground border-t py-12 text-sm">
                 No matches.{" "}
                 <MarketingLink href={creatorHref("sfx")} className="text-foreground underline">
@@ -131,7 +131,7 @@ export function SfxLibraryHubPage() {
               </p>
             )}
 
-            <LibraryResults key={query} hits={sounds.hits} title="Sounds" />
+            <LibraryResults query={query} hits={sounds.hits} title="Sounds" />
 
             {shown.map((c) => (
               <div key={c.category} className="sfx-shelf">

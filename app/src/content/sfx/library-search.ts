@@ -71,9 +71,12 @@ export function searchLibrary(index: LibrarySearchIndex, query: string[]): Libra
   if (!query.length) return [];
   const ranked: LibraryHit[][] = [[], [], []];
   for (const [list, rows] of Object.entries(index)) {
+    // Not the category: "shot" would find every sound filed under "oneshot".
+    const group = list.split("/")[1];
     for (const row of rows) {
-      if (!matchesWords(`${row[0]} ${row[1]} ${list}`, query)) continue;
-      const rank = startsWords(row[0], query) ? 0 : startsWords(`${row[0]} ${row[1]} ${list}`, query) ? 1 : 2;
+      const text = `${row[0]} ${row[1]} ${group}`;
+      if (!matchesWords(text, query)) continue;
+      const rank = startsWords(row[0], query) ? 0 : startsWords(text, query) ? 1 : 2;
       ranked[rank].push(hit(list, row));
     }
   }

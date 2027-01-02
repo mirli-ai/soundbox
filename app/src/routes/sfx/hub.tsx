@@ -286,7 +286,7 @@ export function SfxHubPage() {
           })}
         </nav>
 
-        {matches.length === 0 && !sounds.loading && sounds.hits.length === 0 && (
+        {matches.length === 0 && !sounds.loading && !sounds.failed && sounds.hits.length === 0 && (
           <p className="border-border/60 text-muted-foreground border-t py-12 text-sm">
             {rich(t.search.none, {
               generate: (text) => (
@@ -329,7 +329,7 @@ export function SfxHubPage() {
           );
         })}
 
-        <LibraryResults key={query} hits={sounds.hits} title={t.rail.soundLibrary} />
+        <LibraryResults query={query} hits={sounds.hits} title={t.rail.soundLibrary} />
 
         <section className="border-border/60 mt-10 flex flex-wrap items-center justify-between gap-4 border-t pt-8">
           <p className="text-base">

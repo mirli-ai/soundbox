@@ -14,6 +14,7 @@ it("matches every word in any order", () => {
   expect(matchesWords("Sci-fi laser", queryWords("sci fi"))).toBe(true);
   expect(matchesWords("anything", queryWords("  “” "))).toBe(true);
   expect(startsWords("Train passing", ["rain"])).toBe(false);
+  expect(matchesWords("Cafe chatter", queryWords("Café"))).toBe(true);
 });
 
 it("keeps the search index in step with the sound list", () => {
@@ -28,6 +29,15 @@ it("finds sounds by title, prompt and group, closest titles first", () => {
   expect(rain[0].title).toMatch(/\brain/i);
   expect(searchLibrary(INDEX, queryWords("zzqx"))).toEqual([]);
   expect(searchLibrary(INDEX, [])).toEqual([]);
+});
+
+it("does not match the category a sound is filed under", () => {
+  const index: LibrarySearchIndex = {
+    "oneshot/guns": [["Pistol", "metal click", "pistol-v1", 1]],
+    "oneshot/doors": [["Gun shot behind a door", "", "gun-shot-v1", 1]],
+  };
+  expect(searchLibrary(index, queryWords("shot")).map((h) => h.id)).toEqual(["gun-shot-v1"]);
+  expect(searchLibrary(index, queryWords("guns")).map((h) => h.id)).toEqual(["pistol-v1"]);
 });
 
 it("points each result at the sound's own file and group", () => {
