@@ -9,7 +9,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
 import { mkdtemp, readFile, readdir, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -18,6 +18,7 @@ import type { FastifyInstance } from "fastify";
 import { ALL_FORMATS, EncodedPacketSink, FilePathSource, Input } from "mediabunny";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { revealCommand, revealInFileManager } from "../src/file-manager.js";
 import { buildApp } from "../src/app.js";
 import * as dsp from "../src/audio/dsp.js";
 import { Config } from "../src/config.js";
@@ -339,6 +340,28 @@ describe("export", () => {
     expect(res.rawPayload).toEqual(await readFile(made.path));
   });
 
+  it("keeps one in the exports folder when asked, and still serves it", async () => {
+    const id = newStory("Harbour");
+    await upload(id);
+    const made = (await run(id, { keep: true, without_original: true }))!;
+    expect(dirname(made.path)).toBe(join(svc.config.paths.root, "exports", "videos"));
+    expect(basename(made.path)).toMatch(/^Harbour [0-9a-f]{8}\.mp4$/);
+    expect((await app.inject(made.url)).rawPayload).toEqual(await readFile(made.path));
+    expect((await readdir(dirname(made.path))).filter((n) => n.endsWith(".part"))).toEqual([]);
+    // Another file that looks like one isn't served.
+    await writeFile(join(dirname(made.path), "Mine 12345678.mp4"), "x");
+    const other = made.url.replace(/[0-9a-f-]{36}\.mp4$/, "12345678-0000-0000-0000-000000000000.mp4");
+    expect((await app.inject(other)).statusCode).toBe(404);
+    expect((await app.inject({ method: "POST", url: `${other}/reveal`, headers: { "x-soundbox": "1" } })).statusCode).toBe(404);
+    await rm(made.path);
+    expect((await app.inject(made.url)).statusCode).toBe(404);
+  });
+
+  it("says so when there is no file manager", async () => {
+    await expect(revealInFileManager("x", ["mirli-no-such-program", []])).rejects.toMatchObject({ status: 501 });
+    expect(revealCommand("C:\\a, b\\c.mp4", "win32")[1]).toEqual(['/select,"C:\\a, b\\c.mp4"']);
+  });
+
   it("pads a short soundtrack to the picture's length", async () => {
     const id = newStory();
     const { video } = (await upload(id)).json();
@@ -390,6 +413,7 @@ describe("export", () => {
     const stem = fileStem("a".repeat(79) + "🎬🎬");
     expect(stem).toBe("a".repeat(79) + "🎬");
     expect(() => encodeURIComponent(stem)).not.toThrow();
+    expect(Buffer.byteLength(fileStem("🎬".repeat(80)))).toBeLessThanOrEqual(220);
   });
 
   it("only serves names it made", async () => {

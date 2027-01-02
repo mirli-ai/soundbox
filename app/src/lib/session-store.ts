@@ -131,6 +131,52 @@ export function clampDuration(value: number, model: Model | undefined): number {
   return Math.min(Math.max(0.5, value), max);
 }
 
+/** The chosen model, and what changes in the form if it took over from
+ *  `prevId`. No patch when it is the same model, or the first one seen: saved
+ *  settings then stay. Pass every model, not only the kind a page makes. */
+export function modelChange(
+  prevId: string,
+  models: readonly Model[] | undefined,
+  s: ComposerSettings,
+): { modelId: string; patch?: Partial<ComposerSettings> } {
+  const model = models?.find((m) => m.id === s.modelId);
+  if (!model) return { modelId: prevId };
+  if (!prevId || prevId === model.id) return { modelId: model.id };
+  const patch: Partial<ComposerSettings> = {
+    duration: clampDuration(s.duration || model.defaults.duration_s, model),
+    // Always take the new model's own tuned defaults here, never the
+    // previous model's value. steps and cfg are not portable settings the
+    // way duration roughly is — they're tuned per model, and a value that
+    // was fine for one model can be badly out of its regime for another.
+    // This was a real bug: switching from Stable Audio Open 1.0 (100 steps)
+    // to Stable Audio 3 SFX (an 8-step distilled model) kept steps=100,
+    // which is far outside what the distilled model was trained for and
+    // rendered broadband noise instead of the requested sound — every
+    // generation done this way came out broken, with no error to explain
+    // why, because 100 is a perfectly valid step count for *some* model.
+    steps: model.supports.steps ? (model.defaults.steps ?? null) : null,
+    cfg: model.supports.cfg ? (model.defaults.cfg ?? null) : null,
+    // Same reasoning extends to everything else that isn't the prompt: a
+    // seed locked for one model reproduces nothing meaningful on another,
+    // and a negative prompt or tags carried over describe the old take,
+    // not the new one. The prompt is the only thing worth reusing across
+    // models — everything else resets, even params the new model also
+    // happens to support.
+    negativePrompt: "",
+    // An edit in progress is the exception: its words belong to the
+    // source sound, not to the model, so switching models to one that
+    // can still run the edit keeps them. A model that can't loses the
+    // edit itself — and then the words with it, as for any switch.
+    ...(s.edit && model.supports[s.edit]
+      ? {}
+      : { lyrics: "", trackName: "", edit: null, sourceSound: null, editOptions: {} }),
+    seed: null,
+    seedLocked: false,
+    tags: [],
+  };
+  return { modelId: model.id, patch };
+}
+
 /**
  * The longest total an *extend* may ask for, which is not the model's own
  * maximum.

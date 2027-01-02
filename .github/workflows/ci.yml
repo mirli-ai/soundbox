@@ -11,6 +11,11 @@ on:
 permissions:
   contents: read
 
+# onnxruntime-node's install step only downloads CUDA libraries for Linux, which
+# nothing here uses, and a slow download fails the whole job.
+env:
+  ONNXRUNTIME_NODE_INSTALL: skip
+
 jobs:
   node:
     name: Node ${{ matrix.node }}

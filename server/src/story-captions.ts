@@ -17,6 +17,7 @@ import {
   CUE_CHARS,
   type CaptionFormat,
   type Cue,
+  aroundPauses,
   oneLine,
   roundMs,
   timePieces,
@@ -64,6 +65,8 @@ interface SpokenLine {
   /** Seconds of the whole take, as if nothing were trimmed, moved or muted. */
   take_s: number;
   text: string;
+  /** The line as written, with its tags. */
+  written: string;
   speaker: string;
 }
 
@@ -144,7 +147,7 @@ function spokenLines(clips: CaptionClip[], { silent = [], parentOf = () => null 
         }
         take_s += clip.sound!.duration_s;
       }
-      return { spans, take_s, text: head.text, speaker: oneLine(head.clip.speaker ?? "") };
+      return { spans, take_s, text: head.text, written: head.clip.text, speaker: oneLine(head.clip.speaker ?? "") };
     })
     .filter((line) => line.spans.length > 0);
 
@@ -187,7 +190,9 @@ function runs(line: SpokenLine, from: number, to: number): { start_s: number; en
 /** A line's cues, cut to the parts of the take that play. A cue that straddles
  *  a gap goes where most of it is heard. */
 function lineCues(line: SpokenLine, maxChars: number): Cue[] {
-  const pieces = timePieces({ start_s: 0, end_s: line.take_s, text: line.text }, maxChars).map((p) => {
+  const pieces = aroundPauses({ start_s: 0, end_s: line.take_s, text: line.written })
+    .flatMap((stretch) => timePieces(stretch, maxChars))
+    .map((p) => {
     const [best] = runs(line, p.start_s, p.end_s).sort((a, b) => b.end_s - b.start_s - (a.end_s - a.start_s));
     const visible = best ? best.end_s - best.start_s : 0;
     return { text: p.text, best, visible, share: visible / (p.end_s - p.start_s) };

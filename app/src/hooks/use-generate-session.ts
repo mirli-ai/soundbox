@@ -45,11 +45,13 @@ import { ApiError,
 } from "@/lib/api";
 import { usePrefillStore } from "@/lib/generate-store";
 import { composerBlocker } from "@/lib/composer-blocker";
+import { focusPrompt } from "@/lib/focus-prompt";
 import { canLoop } from "@/lib/loops";
 import { isNotReady, notReadyReason } from "@/lib/model-ready";
 import {
   clampDuration,
   clampExtendTotal,
+  modelChange,
   nextTurnId,
   preferredModel,
   useSessionStore,
@@ -236,6 +238,10 @@ export interface GenerateSessionOptions {
    *  where the composer *is* the page; the studio turns it off, because there
    *  the same keys belong to the script and the chat. */
   hotkey?: boolean;
+  /** The page makes one kind of sound. A model of another kind, left over from
+   *  elsewhere, counts as none: with no speech model installed, the Speech page
+   *  would otherwise make a sound effect out of the words. */
+  kind?: Model["category"];
 }
 
 /** The first submission of a thread that has no session yet, while it finds
@@ -248,7 +254,7 @@ let openingSession: Promise<string | null> | null = null;
  *  mounted with its hotkey on, same as Ctrl+Enter would be. */
 export const GENERATE_EVENT = "soundbox:generate";
 
-export function useGenerateSession({ hotkey = true }: GenerateSessionOptions = {}) {
+export function useGenerateSession({ hotkey = true, kind }: GenerateSessionOptions = {}) {
   const qc = useQueryClient();
   const { data: allModels, isLoading: modelsLoading } = useModels();
   // "gen" and "tts" belong in this composer, because both are driven by text
@@ -278,8 +284,8 @@ export function useGenerateSession({ hotkey = true }: GenerateSessionOptions = {
   const patchTurnByJob = useSessionStore((s) => s.patchTurnByJob);
 
   const model = useMemo(
-    () => models?.find((e) => e.id === settings.modelId),
-    [models, settings.modelId],
+    () => models?.find((e) => e.id === settings.modelId && (!kind || e.category === kind)),
+    [models, settings.modelId, kind],
   );
 
   const modelNames = useMemo(
@@ -426,47 +432,15 @@ export function useGenerateSession({ hotkey = true }: GenerateSessionOptions = {
     });
   }, [models, settings.modelId, patch]);
 
-  /* Apply defaults + duration clamp whenever the model changes. */
+  /* Apply defaults + duration clamp whenever the model changes. Not `model`:
+     that leaves out a model of another kind, so a page just arrived at would
+     take its own model for the first one and keep the last page's settings. */
   const prevModelId = useRef("");
   useEffect(() => {
-    if (!model || model.id === prevModelId.current) return;
-    const first = prevModelId.current === "";
-    prevModelId.current = model.id;
-    if (first) return; // initial selection already applied its defaults
-    const s = useSessionStore.getState().settings;
-    patch({
-      duration: clampDuration(s.duration || model.defaults.duration_s, model),
-      // Always take the new model's own tuned defaults here, never the
-      // previous model's value. steps and cfg are not portable settings the
-      // way duration roughly is — they're tuned per model, and a value that
-      // was fine for one model can be badly out of its regime for another.
-      // This was a real bug: switching from Stable Audio Open 1.0 (100 steps)
-      // to Stable Audio 3 SFX (an 8-step distilled model) kept steps=100,
-      // which is far outside what the distilled model was trained for and
-      // rendered broadband noise instead of the requested sound — every
-      // generation done this way came out broken, with no error to explain
-      // why, because 100 is a perfectly valid step count for *some* model.
-      steps: model.supports.steps ? (model.defaults.steps ?? null) : null,
-      cfg: model.supports.cfg ? (model.defaults.cfg ?? null) : null,
-      // Same reasoning extends to everything else that isn't the prompt: a
-      // seed locked for one model reproduces nothing meaningful on another,
-      // and a negative prompt or tags carried over describe the old take,
-      // not the new one. The prompt is the only thing worth reusing across
-      // models — everything else resets, even params the new model also
-      // happens to support.
-      negativePrompt: "",
-      // An edit in progress is the exception: its words belong to the
-      // source sound, not to the model, so switching models to one that
-      // can still run the edit keeps them. A model that can't loses the
-      // edit itself — and then the words with it, as for any switch.
-      ...(s.edit && model.supports[s.edit]
-        ? {}
-        : { lyrics: "", trackName: "", edit: null, sourceSound: null, editOptions: {} }),
-      seed: null,
-      seedLocked: false,
-      tags: [],
-    });
-  }, [model, patch]);
+    const change = modelChange(prevModelId.current, models, useSessionStore.getState().settings);
+    prevModelId.current = change.modelId;
+    if (change.patch) patch(change.patch);
+  }, [models, settings.modelId, patch]);
 
   /* "Reuse prompt" handoff from the Library and the sidebar's Recent list. */
   const prefill = usePrefillStore((s) => s.prefill);
@@ -534,6 +508,7 @@ export function useGenerateSession({ hotkey = true }: GenerateSessionOptions = {
       // The model the *merged* settings name, which is not necessarily the
       // one this render was looking at.
       const model = models?.find((m) => m.id === settings.modelId);
+      if (kind && model && model.category !== kind) return;
       const isTts = model?.task === "tts";
       const referenceError = voiceReferenceError(
         voices.find((v) => v.id === effectiveVoiceId), model,
@@ -631,6 +606,7 @@ export function useGenerateSession({ hotkey = true }: GenerateSessionOptions = {
     [
       models,
       effectiveVoiceId,
+      kind,
       voices,
       generate,
       speak,
@@ -751,7 +727,7 @@ export function useGenerateSession({ hotkey = true }: GenerateSessionOptions = {
       editOptions: {},
       stems: r.separate ?? null,
       });
-      document.getElementById("prompt")?.focus();
+      focusPrompt();
     },
     [setSettings],
   );
@@ -828,7 +804,7 @@ export function useGenerateSession({ hotkey = true }: GenerateSessionOptions = {
         sourceSound: sound,
         editOptions: kind === "cover" ? { cover_strength: 1 } : {},
       });
-      document.getElementById("prompt")?.focus();
+      focusPrompt();
     },
     [model, models, setSettings],
   );
@@ -881,6 +857,8 @@ export function useGenerateSession({ hotkey = true }: GenerateSessionOptions = {
         },
         {
           onSuccess: (res) => {
+            // Written for a form that is no longer there.
+            if (useSessionStore.getState().settings.modelId !== settings.modelId) return;
             if (n === 1 && res.variations[0]) {
               setPreviousPrompt(settings.prompt);
               patch({ prompt: res.variations[0], tags: mergeTags(settings.tags, res.tags) });
@@ -893,7 +871,7 @@ export function useGenerateSession({ hotkey = true }: GenerateSessionOptions = {
         },
       );
     },
-    [settings.prompt, settings.lyrics, settings.tags, model, isTts, patch, enhanceMutation],
+    [settings.prompt, settings.lyrics, settings.tags, settings.modelId, model, isTts, patch, enhanceMutation],
   );
 
   const applyVariation = useCallback(
@@ -911,6 +889,13 @@ export function useGenerateSession({ hotkey = true }: GenerateSessionOptions = {
     setPendingTags([]);
   }, []);
 
+  // A music prompt is nothing to restore, or to offer, for a sound effect.
+  const category = model?.category;
+  useEffect(() => {
+    setPreviousPrompt(null);
+    clearVariations();
+  }, [category, clearVariations]);
+
   const undoEnhance = useCallback(() => {
     if (previousPrompt === null) return;
     patch({ prompt: previousPrompt });
@@ -927,7 +912,8 @@ export function useGenerateSession({ hotkey = true }: GenerateSessionOptions = {
   const enhanceLyricsMutation = useEnhanceLyrics();
   const [lyricsError, setLyricsError] = useState<string | null>(null);
 
-  const writeLyrics = useCallback(() => {
+  /** `keep` takes the lyrics if Music has been left by the time they come. */
+  const writeLyrics = useCallback((keep?: (lyrics: string) => void) => {
     const theme = settings.lyrics.trim() || settings.prompt.trim();
     if (!theme) return;
     setLyricsError(null);
@@ -935,12 +921,15 @@ export function useGenerateSession({ hotkey = true }: GenerateSessionOptions = {
       { theme, style: settings.prompt.trim() || undefined },
       {
         onSuccess: (res) => {
-          if (res.lyrics) patch({ lyrics: res.lyrics });
+          if (!res.lyrics) return;
+          const now = useSessionStore.getState().settings.modelId;
+          if (keep && models?.find((m) => m.id === now)?.category !== "music") keep(res.lyrics);
+          else patch({ lyrics: res.lyrics });
         },
         onError: (err) => setLyricsError(errorMessage(err)),
       },
     );
-  }, [settings.lyrics, settings.prompt, patch, enhanceLyricsMutation]);
+  }, [settings.lyrics, settings.prompt, models, patch, enhanceLyricsMutation]);
 
   return {
     models,

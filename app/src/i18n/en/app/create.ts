@@ -51,6 +51,7 @@ export const createText = area("create", {
     /** The synth matches these English words, so keep the three names in English. */
     synthPlaceholder: "Try a bright chime, deep boom or laser zap",
     promptPlaceholder: "heavy wooden door slam, dry room, close mic",
+    musicPlaceholder: "90 BPM boom bap, dusty Rhodes chords, vinyl crackle",
     synthSwitch: "Matches your prompt to one of nine effects. <switch>Switch to Stable Audio for other sounds</switch>",
     synthOnly: "Matches your prompt to one of nine effects. Other sounds need a WebGPU browser or Mirli Desktop.",
 
@@ -77,10 +78,10 @@ export const createText = area("create", {
     maxOnModel: "max {seconds}s on this model",
 
     rewrite: "Rewrite this prompt",
-    showVariations: "Show prompt variations",
+    showVariations: "Show prompt rewrites",
     /** Rewritten versions of the prompt. */
-    promptVariations: "Variations",
-    noVariations: "No variations yet.",
+    promptVariations: "Rewrites",
+    noVariations: "No rewrites yet.",
     restorePrompt: "Restore the previous prompt",
 
     project: "Project",
@@ -120,11 +121,11 @@ export const createText = area("create", {
     samplingSteps: "Sampling steps",
     stepsHint: "More steps, more detail, longer wait. Blank uses this model’s default ({steps}).",
 
-    cfg: "CFG scale",
-    cfgNamed: "CFG scale: {cfg}. Change guidance.",
-    cfgHint: "How tightly the model follows the prompt. Too high and it gets brittle.",
+    cfg: "Guidance",
+    cfgNamed: "Guidance: {cfg}. Change it.",
+    cfgHint: "How tightly the model follows the prompt (CFG scale). Too high and it gets brittle.",
     cfgLimit:
-      "{model} is a distilled model tuned for CFG {cfg}. Above {max} the output degrades into noise, so Mirli won’t render past it.",
+      "{model} is a distilled model tuned for guidance {cfg}. Above {max} the output degrades into noise, so Mirli won’t render past it.",
 
     negativePrompt: "Negative prompt",
     /** The negative prompt's value when it has text in it: things are being avoided. */
@@ -188,7 +189,7 @@ export const createText = area("create", {
     switchTo: "Switch to {model}",
     /** After a length: "0:30 · same length as the original". */
     sameLength: "same length as the original",
-    stopEditing: "Stop editing this take",
+    stopEditing: "Stop editing this track",
     coverStrength: "Stay close to the original",
 
     lyrics: "Lyrics",
@@ -276,7 +277,7 @@ export const createText = area("create", {
     /** Tracks here are stems: vocals, drums, bass and so on. */
     split: "Split into tracks",
     splitHint:
-      "Runs the take through the separator before it comes back. You get the stems you pick, not the mix — the mix stays in your library behind them.",
+      "Runs the track through the separator before it comes back. You get the stems you pick, not the mix. The mix stays in your library.",
 
     hideSettings: "Hide settings",
     moreSettings: "More settings",
@@ -293,10 +294,10 @@ export const createText = area("create", {
     project: "Project",
     noProject: "No project",
 
-    /** Before the number of takes to make. */
+    /** Before the number of variations to make. */
     quantity: "Quantity:",
-    fewer: "One fewer take",
-    more: "One more take",
+    fewer: "One fewer variation",
+    more: "One more variation",
     /** The main button. */
     create: "Create",
     /** The main button while a track is being made: adds one more to the queue. */
@@ -331,5 +332,14 @@ export const createText = area("create", {
     generate: "Generate",
     /** A line for a voice to read. */
     voiceLine: "Voice line",
+    /** Buttons on a timeline with nothing on it. */
+    addSound: "Add a sound",
+    addVideo: "Add a video",
+    /** When a second video is dropped. */
+    videoBusy: "Another video is still being added",
+    /** The menu of timeline tools there is no room for. */
+    more: "More tools",
+    /** The Timeline header. */
+    count: { one: "{count} clip", other: "{count} clips" } as Plural,
   },
 });

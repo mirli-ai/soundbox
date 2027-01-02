@@ -55,11 +55,13 @@ export interface Capabilities {
   setup: SetupMode;
   /** The server can't run models itself, so the setup is always "simple". */
   setup_locked: boolean;
+  /** The file manager `reveal` opens. Absent from an older server. */
+  file_manager?: "finder" | "explorer" | "other";
 }
 
 export type SetupMode = "full" | "simple";
 
-export type CapabilityKey = Exclude<keyof Capabilities, "sandboxed" | "settings_locked" | "setup" | "setup_locked">;
+export type CapabilityKey = Exclude<keyof Capabilities, "sandboxed" | "settings_locked" | "setup" | "setup_locked" | "file_manager">;
 
 export const DESKTOP_CAPABILITIES: Capabilities = {
   sandboxed: false,
@@ -192,7 +194,7 @@ export interface Model {
    *    "vc"  — existing audio re-voiced; the Voice studio's convert action.
    *
    *  Only "gen" appears in the Generate composer's model picker. */
-  task: "gen" | "sep" | "tts" | "vc" | "asr";
+  task: "gen" | "sep" | "tts" | "vc" | "asr" | "align";
   /** Built-in voice names this model ships (for a "tts" model that has them),
    *  or empty when a reference clip is the only way to pick a voice. */
   voice_ids: string[];
@@ -2222,6 +2224,8 @@ export interface MirliApi {
   deleteMarker(storyId: string, markerId: string): Promise<void>;
   deleteMarkers(storyId: string, markerIds: string[]): Promise<void>;
   exportVideo(storyId: string, req: VideoExportRequest): Promise<JobRef>;
+  /** Show an exported video in the computer's file manager. */
+  revealVideoExport(url: string): Promise<void>;
   /** The story's spoken lines as a caption file's text, timed to its export. */
   storyCaptions(
     storyId: string,
@@ -2436,6 +2440,8 @@ export interface VideoExportRequest {
   region?: { from_s: number; to_s: number } | null;
   /** Export although the video's own sound is not on the timeline yet. */
   without_original?: boolean;
+  /** Write a whole video to the exports folder, for good. */
+  keep?: boolean;
 }
 
 /** A video export job's `result.export`. Null for a region nobody hears. */
@@ -2975,6 +2981,7 @@ export const httpApi: MirliApi = {
     request<void>(storyPath(storyId, `markers/${encodeURIComponent(markerId)}`), { method: "DELETE" }),
   exportVideo: (storyId, req) =>
     request<JobRef>(storyPath(storyId, "video/export"), { method: "POST", body: JSON.stringify(req) }),
+  revealVideoExport: (url) => request<void>(`${url}/reveal`, { method: "POST" }),
 
   exportStory: (storyId, mastering = null, file) =>
     request<JobRef>(`/api/stories/${encodeURIComponent(storyId)}/export`, {

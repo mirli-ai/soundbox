@@ -11,6 +11,7 @@ import { modelFaults } from "../audio/qa.js";
 import { CancelledJob } from "../errors.js";
 import type { GenerationModel, SpeakOptions, StreamChunk } from "../models/types.js";
 import { hasWords, type SpeechPlan } from "./tags.js";
+import type { SpokenPartTime } from "./words.js";
 
 const silence = (channels: number, seconds: number, rate: number): dsp.Audio =>
   Array.from({ length: channels }, () => new Float32Array(Math.round(seconds * rate)));
@@ -31,6 +32,8 @@ export interface Spoken {
   faults?: string[];
   /** Silence that was asked for. */
   paused_s?: number;
+  /** What was said, and where in the audio it is. */
+  parts?: SpokenPartTime[];
 }
 
 export async function speakPlan(
@@ -40,7 +43,10 @@ export async function speakPlan(
   between?: () => void,
 ): Promise<Spoken> {
   const only = plan.pieces.length === 1 ? plan.pieces[0]! : null;
-  if (only && "text" in only) return model.speak(only.text, options);
+  if (only && "text" in only) {
+    const clip = await model.speak(only.text, options);
+    return { ...clip, parts: [{ text: only.text, start_s: 0, end_s: dsp.frameCount(clip.audio) / clip.sampleRate }] };
+  }
 
   if (!hasWords(plan)) {
     const { sample_rate, channels } = model.describe();
@@ -74,18 +80,23 @@ export async function speakPlan(
   }
   const channels = Math.max(...[...clips.values()].map((c) => c.length));
   const joined: dsp.Audio[] = [];
+  const parts: SpokenPartTime[] = [];
+  const at = () => joined.reduce((n, a) => n + dsp.frameCount(a), 0) / rate;
   plan.pieces.forEach((p, i) => {
     if ("pause_s" in p) {
       joined.push(silence(channels, p.pause_s, rate));
       return;
     }
+    const start_s = at();
     joined.push(clips.get(i)!);
+    parts.push({ text: p.text, start_s, end_s: at() });
   });
   return {
     audio: dsp.concatAudio(joined, rate),
     sampleRate: rate,
     faults: [...faults],
     paused_s: pausedS(plan),
+    parts,
   };
 }
 

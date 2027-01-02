@@ -60,7 +60,7 @@ as a shared server, a NAS or a container behind a sign-in proxy. The UI then
 offers nothing that touches the host, and the server answers **403** if asked
 anyway:
 
-- folder browsing, folder settings, **Open in Finder** in a sound's menu,
+- folder browsing, folder settings, opening a sound in the file manager,
   and creating or removing profiles
 - model, engine and sample downloads, and models run on this machine
 - custom endpoints, so the server never fetches a URL a page hands it
@@ -80,7 +80,7 @@ names are the flags `GET /api/capabilities` reports:
 | Name | Turns off |
 |---|---|
 | `filesystem` | Folder browsing and folder settings |
-| `reveal` | **Open in Finder** in a sound's menu, which opens the system file manager |
+| `reveal` | Opening a sound in the file manager from its menu |
 | `downloads` | Model weights, engine and sample pack downloads |
 | `local_models` | Models run on this machine through audio.cpp |
 | `custom_endpoints` | Adding and editing custom endpoints. Also locks the prompt assistant's and artwork's external URLs and the OpenTelemetry endpoint. |
@@ -92,7 +92,7 @@ names are the flags `GET /api/capabilities` reports:
 | `setup_wizard` | The first-run setup dialog |
 | `wyoming` | The [Wyoming server](./HOME-ASSISTANT.md), which has no password |
 
-For example, to turn off **Open in Finder** and the update check:
+For example, to turn off the file manager and the update check:
 
 ```bash
 MIRLI_DISABLE=reveal,updates soundbox

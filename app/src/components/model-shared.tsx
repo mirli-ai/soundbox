@@ -35,7 +35,7 @@ export function kindLabel(kind: ModelKind): string {
 export function modelKind(m: { category: Model["category"]; task?: Model["task"] }): ModelKind {
   if (m.task === "sep") return "separation";
   if (m.task === "vc") return "voice-change";
-  if (m.task === "tts") return "speech";
+  if (m.task === "tts" || m.task === "asr" || m.task === "align") return "speech";
   switch (m.category) {
     case "sfx":
       return "sfx";
@@ -310,7 +310,7 @@ export function BrowserModelPicker({ id, models, model, onSelect }: {
             </div>
             {option.category === "sfx" && (
               <div className="mt-2 space-y-1">
-                <LicenseChip license={option.license} />
+                <LicenseChip explain license={option.license} />
                 <p className="text-muted-foreground text-xs">{option.description}</p>
               </div>
             )}

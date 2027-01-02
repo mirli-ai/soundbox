@@ -343,6 +343,42 @@ export function soundsEnglish(text: string, likely = false): boolean {
   return likely && words.filter((w) => known.has(w) || SHARED.has(w)).length * 2 >= words.length;
 }
 
+/** Words of everyday short lines, which the lists above leave out. None is
+ *  an English word, or belongs to two of these languages. */
+const EVERYDAY = Object.fromEntries(
+  Object.entries({
+    de: "guten hallo danke bitte morgen abend geht dir mir mich dich wir ihr heute nein ja kein keine sehr gut wo warum für",
+    fr: "bonjour bonsoir salut merci oui ça êtes suis nous très où pourquoi aujourd c'est j'ai s'il plaît voilà avez ils",
+    es: "hola buenos buenas días noches gracias está estás cómo qué dónde todos señor señora usted hoy mañana muchas adiós sí",
+    it: "ciao buongiorno buonasera grazie prego sì perché dove oggi domani tutti sei questo questa molto stai",
+    pt: "olá obrigado obrigada bom dia boa noite tudo bem sim hoje amanhã está você são muito onde",
+  }).map(([lang, words]) => [lang, new Set(words.split(" "))]),
+) as Partial<Record<keyof typeof STOP_SETS, Set<string>>>;
+
+/**
+ * For Latin text too short for `detectLanguage`: the language most of its
+ * small words belong to, or null when there is none or English is no worse a
+ * guess. "Que sera" could be three, and the first will do: the word timings
+ * this is for come out the same. Dutch and Polish need two words, as "op",
+ * "te" and "co" turn up in names and in other languages.
+ */
+export function likeliestLanguage(text: string): keyof typeof STOP_SETS | null {
+  const words = text.slice(0, 2000).toLowerCase().replaceAll("’", "'").match(/\p{L}+(?:'\p{L}+)?/gu) ?? [];
+  const scores = (Object.keys(STOP_SETS) as (keyof typeof STOP_SETS)[])
+    .map((lang) => ({
+      lang,
+      hits: words.filter((w) => !SHARED.has(w) && (
+        STOP_SETS[lang].has(w) || EVERYDAY[lang]?.has(w) ||
+        (lang === "en" && (MORE_ENGLISH.has(w) || (ENGLISH_BESIDE_NUMBERS.has(w) && !ALSO_ELSEWHERE.has(w))))
+      )).length,
+    }))
+    .sort((a, b) => b.hits - a.hits);
+  const most = scores[0]!.hits;
+  const best = scores.filter((s) => s.hits === most && (most > 1 || !["nl", "pl"].includes(s.lang))).map((s) => s.lang);
+  if (!most || !best.length || (best.length > 1 && best.includes("en"))) return null;
+  return best.find((lang) => lang !== "nl" && lang !== "pl") ?? best[0]!;
+}
+
 /**
  * Guess a text's language from its script and stopword frequency. Returns
  * null when the sample is too short or no language stands out. Reads at most

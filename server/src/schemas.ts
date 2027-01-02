@@ -10,6 +10,7 @@
  * server passes around.
  */
 
+import type { WordTime } from "./speech/words.js";
 import type { AudioQa } from "./audio/qa.js";
 import { z } from "zod";
 
@@ -231,7 +232,7 @@ export interface ModelInfo {
    *    "asr" — speech → text; fills in a voice clip's transcript.
    *
    *  Only "gen" appears in the Generate composer's model picker. */
-  task: "gen" | "sep" | "tts" | "vc" | "asr";
+  task: "gen" | "sep" | "tts" | "vc" | "asr" | "align";
   /** Built-in voice names this model ships (audio.cpp's `--voice-id`), or
    *  empty when the only way to pick a voice is a reference clip. */
   voice_ids: string[];
@@ -981,12 +982,26 @@ export const speakRequestSchema = z.object({
   read_numbers: z.enum(READ_NUMBERS).nullish(),
   /** Apply the shared pronunciation dictionary. An audiobook has applied it already, with its own rules first. */
   use_dictionary: z.boolean().nullish(),
+  /** Also find when each word is said, for `GET /api/sounds/:id/words`. */
+  word_timings: z.boolean().nullish(),
+  /** The language of the lines, for their word timings. Omit to work it out. */
+  text_language: z.string().max(40).nullish(),
   name: z.string().max(200).nullish(),
   tags: z.array(z.string()).default([]).transform(normalizeTags),
   session_id: z.string().nullish(),
   project_id: z.string().nullish(),
   origin: originSchema.nullish(),
 });
+
+/** When each word of a spoken sound is said. */
+export interface SoundWords {
+  words: (WordTime & {
+    /** The line of the script it is in, from 1. */
+    line: number;
+  })[];
+  /** Lines with no timings: too long, or not a language the aligner knows. */
+  untimed_lines: number[];
+}
 
 export type SpeakRequest = z.infer<typeof speakRequestSchema>;
 
@@ -1420,6 +1435,8 @@ export const segmentGenerateSchema = z.object({
   read_numbers: z.enum(READ_NUMBERS).nullish(),
   /** Apply the shared pronunciation dictionary. An audiobook has applied it already, with its own rules first. */
   use_dictionary: z.boolean().nullish(),
+  /** Also find when each word is said, for `GET /api/sounds/:id/words`. */
+  word_timings: z.boolean().nullish(),
   text: z.string().min(1).max(20000).optional(), // [audiobooks:voice] speak this instead of the line's text (pronunciation applied, or a selection)
 });
 

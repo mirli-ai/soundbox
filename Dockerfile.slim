@@ -6,7 +6,8 @@
 #   docker run -d -p 127.0.0.1:17494:17494 -v mirli-data:/data mirli-slim
 #
 # Local models need audio.cpp, which this image leaves out, so it sets
-# MIRLI_DISABLE=local_models and the Models page doesn't offer them. Add
+# MIRLI_DISABLE=local_models and the Models page doesn't offer them. It adds
+# reveal, as a container has no file manager. Set
 # MIRLI_SANDBOXED=1 for a shared server (see docs/INSTALL.md). Same build
 # steps as the main Dockerfile.
 
@@ -58,7 +59,7 @@ RUN printf '#!/bin/sh\nexec node /opt/mirli/server/dist/cli.js "$@"\n' > /usr/lo
  && chown -R node:node /data
 
 ENV MIRLI_DATA_DIR=/data \
-    MIRLI_DISABLE=local_models \
+    MIRLI_DISABLE=local_models,reveal \
     NODE_ENV=production
 # uid 1000, as in the main image: chown a host folder to 1000:1000 before
 # mounting it.

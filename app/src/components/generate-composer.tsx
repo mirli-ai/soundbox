@@ -64,6 +64,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 import { ModelStatusPill } from "@/components/model-status";
+import { focusPrompt } from "@/lib/focus-prompt";
 import { LicenseChip } from "@/components/license-badge";
 import { SpeechTagMenu, UnsupportedTags } from "@/components/speech-tag-menu";
 import { unsupportedTags } from "@/lib/speech-tags";
@@ -93,6 +94,7 @@ import { fmt, rich } from "@/i18n/format";
  */
 function Pill({
   icon: Icon,
+  named,
   leading,
   label,
   value,
@@ -110,6 +112,8 @@ function Pill({
   label: string;
   value: string;
   active?: boolean;
+  /** Show the setting's name too, when its value alone says too little. */
+  named?: boolean;
   ariaLabel: string;
 } & React.ComponentProps<"button">) {
   const t = useText(createText).composer;
@@ -127,7 +131,7 @@ function Pill({
       {...rest}
     >
       {leading ?? <Icon className="size-3.5 shrink-0" aria-hidden="true" />}
-      <span className="sr-only">{fmt(t.pill, { label })} </span>
+      <span className="sr-only" data-named={named || undefined}>{fmt(t.pill, { label })} </span>
       <span className="tabular-nums">{value}</span>
     </Button>
   );
@@ -170,6 +174,8 @@ interface ComposerProps {
    * the Generate page use.
    */
   panel?: boolean;
+  /** The kind of sound the page makes: what the box asks for with no model. */
+  kind?: Model["category"];
   /** Part of a page with its own keys, such as the studio: it doesn't take the
    *  focus, and Ctrl+Enter isn't offered. */
   embedded?: boolean;
@@ -219,6 +225,7 @@ interface ComposerProps {
 
 export function GenerateComposer({
   panel = false,
+  kind,
   embedded = false,
   submitLabel,
   settings,
@@ -250,7 +257,7 @@ export function GenerateComposer({
   const [variationsOpen, setVariationsOpen] = useState(false);
 
   /** A read, not a generation. Drives the wording and which pills exist. */
-  const isTts = model?.task === "tts";
+  const isTts = model ? model.task === "tts" : kind === "voice";
   const promptRef = useRef<HTMLTextAreaElement>(null);
   const isSynth = model?.id === "mirli-synth-fx";
   const stableAudio = isSynth ? models?.find(m => m.id === "webgpu-stable-audio-open-small") : undefined;
@@ -342,7 +349,7 @@ export function GenerateComposer({
    *  otherwise nothing — the sentence above already says where to go. */
   const handleSubmit = () => {
     if (blocker) {
-      if (blocker.focusPrompt) document.getElementById("prompt")?.focus();
+      if (blocker.focusPrompt) focusPrompt();
       return;
     }
     onSubmit();
@@ -478,7 +485,9 @@ export function GenerateComposer({
               ? t.scriptPlaceholder
               : isSynth
                 ? t.synthPlaceholder
-                : t.promptPlaceholder
+                : (model?.category ?? kind) === "music"
+                  ? t.musicPlaceholder
+                  : t.promptPlaceholder
           }
           rows={2}
           autoFocus={!embedded}
@@ -580,7 +589,11 @@ export function GenerateComposer({
                   ) : (
                 <ul className="max-h-80 space-y-0.5 overflow-y-auto">
                   {modelsInCategory.map((e) => (
-                    <li key={e.id}>
+                    <li
+                      key={e.id}
+                      className={cn("hover:bg-muted relative rounded-lg px-2 py-2", e.id === settings.modelId && "bg-muted")}
+                    >
+                      {/* The button covers the row; the licence badge sits over it. */}
                       <button
                         type="button"
                         aria-current={e.id === settings.modelId}
@@ -588,10 +601,7 @@ export function GenerateComposer({
                           onChange({ modelId: e.id });
                           setModelsOpen(false);
                         }}
-                        className={cn(
-                          "hover:bg-muted focus-visible:ring-ring/50 w-full rounded-lg px-2 py-2 text-left outline-none focus-visible:ring-3",
-                          e.id === settings.modelId && "bg-muted",
-                        )}
+                        className="focus-visible:after:ring-ring/50 w-full text-left outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-3"
                       >
                         <span className="flex min-w-0 items-center gap-2">
                           <span className={cn("truncate text-sm font-medium", NOT_READY.has(e.status) && "text-muted-foreground")}>
@@ -599,13 +609,13 @@ export function GenerateComposer({
                           </span>
                           <ModelStatusPill browser={Boolean(e.browser_bytes)} status={e.status} runtimeOutdated={e.runtime_outdated} className="ml-auto shrink-0" />
                         </span>
-                        <span className="mt-1 flex flex-wrap items-center gap-1.5">
-                          <LicenseChip license={e.license} />
-                          <span className="text-muted-foreground text-xs tabular-nums">
-                            {fmt(t.maxSeconds, { seconds: e.max_duration_s })}
-                          </span>
-                        </span>
                       </button>
+                      <span className="mt-1 flex flex-wrap items-center gap-1.5">
+                        <LicenseChip explain license={e.license} />
+                        <span className="text-muted-foreground text-xs tabular-nums">
+                          {fmt(t.maxSeconds, { seconds: e.max_duration_s })}
+                        </span>
+                      </span>
                     </li>
                   ))}
                 </ul>
@@ -617,7 +627,7 @@ export function GenerateComposer({
         )}
         </div>
 
-        {isTts && !model?.browser_bytes && (
+        {isTts && model && !model.browser_bytes && (
           <SpeechTagMenu
             area={promptRef}
             value={settings.prompt}
@@ -747,7 +757,7 @@ export function GenerateComposer({
               ? // Each pill becomes a labelled field: the label the bar keeps for
                 // screen readers is shown, the value under it.
                 "grid grid-cols-2 gap-1.5 [&_button]:h-auto [&_button]:w-full [&_button]:flex-wrap [&_button]:justify-start [&_button]:rounded-md [&_button]:border [&_button]:border-border [&_button]:bg-field [&_button]:px-2.5 [&_button]:py-1.5 [&_button]:text-foreground [&_button_.sr-only]:not-sr-only [&_button_.sr-only]:label-caps [&_button_.sr-only]:basis-full [&_button_.sr-only]:text-left [&_button_.sr-only]:text-muted-foreground [&_button>svg:first-child]:hidden"
-              : "flex min-w-0 flex-1 flex-wrap items-center gap-1 py-0.5 max-sm:basis-full sm:gap-y-1.5",
+              : "flex min-w-0 flex-1 flex-wrap items-center gap-1 py-0.5 max-sm:basis-full sm:gap-y-1.5 [&_[data-named]]:not-sr-only",
           )}
         >
         {/* ------------------------------------------------------ project */}
@@ -922,6 +932,7 @@ export function GenerateComposer({
               <Pill
                   icon={settings.seedLocked ? LockIcon : DicesIcon}
                   label={t.seed}
+                  named
                   value={
                     settings.seedLocked && settings.seed !== null
                       ? String(settings.seed)
@@ -1040,7 +1051,8 @@ export function GenerateComposer({
               <Pill
                   icon={GaugeIcon}
                   label={t.cfg}
-                  value={`CFG ${settings.cfg ?? model.defaults.cfg ?? 3}`}
+                  named
+                  value={String(settings.cfg ?? model.defaults.cfg ?? 3)}
                   ariaLabel={fmt(t.cfgNamed, { cfg: settings.cfg ?? model.defaults.cfg ?? 3 })}
                 />
             </PopoverTrigger>
@@ -1100,6 +1112,7 @@ export function GenerateComposer({
               <Pill
                   icon={BanIcon}
                   label={t.negativePrompt}
+                  named
                   value={settings.negativePrompt.trim() ? t.avoiding : t.none}
                   active={Boolean(settings.negativePrompt.trim())}
                   ariaLabel={
@@ -1155,7 +1168,7 @@ export function GenerateComposer({
                           (!settings.lyrics.trim() && !settings.prompt.trim()) ||
                           lyricsAssist.pending
                         }
-                        onClick={lyricsAssist.write}
+                        onClick={() => lyricsAssist.write()}
                         className="text-muted-foreground hover:text-foreground h-6 shrink-0 gap-1 rounded-full px-2 text-xs font-normal"
                       >
                         <SparklesIcon
@@ -1281,7 +1294,7 @@ export function GenerateComposer({
       {/* Under the entire card — prompt, model, and the rest of the controls
           all sit above it — as its own inline row rather than tucked
           anywhere inside the composer's active area. */}
-      <div className={cn("flex items-center justify-between gap-2", panel ? "order-first -mb-1" : "mt-1.5 border-t border-border/60 px-1 pt-1.5")}>
+      <div className={cn("flex items-center justify-between gap-2 [&_[data-named]]:not-sr-only", panel ? "order-first -mb-1" : "mt-1.5 border-t border-border/60 px-1 pt-1.5")}>
         <div className="flex min-w-0 flex-wrap items-center gap-1">
           {settings.tags.map((t) => (
             <span
@@ -1302,6 +1315,7 @@ export function GenerateComposer({
             <Pill
               icon={TagIcon}
               label={t.tags}
+              named
               value={tagLabel}
               active={settings.tags.length > 0}
               ariaLabel={

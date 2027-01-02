@@ -21,6 +21,7 @@ import {
 import { closingCredits, narratorLine, openingCredits, pickSample } from "../src/audiobook/credits.js";
 import { checkBook, checkReport } from "../src/audiobook/export-qc.js";
 import { crc32, writeZip } from "../src/audiobook/export-zip.js";
+import { type PlannedClip, renderMixLanes } from "../src/audiobook/export-mix.js";
 import { paragraphTimings } from "../src/audiobook/timings.js";
 import { cues, splitText, toSrt, toVtt } from "../src/captions.js";
 import type { LoudnessReport, ParagraphTiming } from "../src/audiobook/types.js";
@@ -169,6 +170,11 @@ describe("timings and captions", () => {
     const t = paragraphTimings(paragraphs, 0.75);
     expect(t.map((x) => x.segment_id)).toEqual(["p1", "p2"]);
     expect(t[1]).toMatchObject({ start_s: 3.25, end_s: 11.25, character_id: "c1" });
+  });
+
+  it("leaves out a paragraph with no words", () => {
+    const quiet = ["[pause 2s]", "[laugh]"].map((text, i) => ({ ...paragraphs[0]!, id: `q${i}`, text }));
+    expect(paragraphTimings([...quiet, paragraphs[0]!]).map((x) => x.segment_id)).toEqual(["p1"]);
   });
 
   it("splits paragraphs into short cues covering their time", () => {
@@ -399,4 +405,26 @@ describe("planSplit", () => {
     expect(h.pass).toBe(false);
     expect(h.message).toContain("Chapter Twelve, continued");
   });
+});
+
+describe("the rate of a mix", () => {
+  const files: Record<string, { audio: Float32Array[]; sampleRate: number }> = {
+    pause: { audio: [new Float32Array(24_000)], sampleRate: 24_000 },
+    speech: { audio: [new Float32Array(48_000).fill(0.1)], sampleRate: 48_000 },
+    later: { audio: [new Float32Array(44_100).fill(0.1)], sampleRate: 44_100 },
+  };
+  const mix = (...names: string[]) => renderMixLanes({
+    clips: names.map((path, i): PlannedClip => (
+      { path, start_s: i, lane: 0, trim_start_s: 0, length_s: null, fade_in_s: 0, fade_out_s: 0, gain_db: 0 })),
+  }, (path) => files[path]!);
+
+  it("is the first sound's, not that of a pause before it", () => {
+    const { sampleRate, lanes } = mix("pause", "speech", "later");
+    expect(sampleRate).toBe(48_000);
+    const out = lanes.get(0)![0]!;
+    expect(Math.abs(out.length - 3 * 48_000)).toBeLessThan(3);
+    expect([out[47_999], out[48_100]]).toEqual([0, Math.fround(0.1)]);
+  });
+
+  it("is the silence's when there is nothing else", () => expect(mix("pause").sampleRate).toBe(24_000));
 });

@@ -12,6 +12,11 @@ export function isDesktop(): boolean {
   return isTauri();
 }
 
+/** Is Mirli's server on the computer this page is open on? */
+export function onServersComputer(): boolean {
+  return isDesktop() || /^(localhost|127(\.\d+){3}|\[::1\]|.+\.localhost)$/.test(window.location.hostname);
+}
+
 /** Is the backend answering right now? */
 export function getBackendHealth(): Promise<boolean> {
   return invoke<boolean>("backend_health");

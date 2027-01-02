@@ -81,7 +81,7 @@ export function VariantsDialog({ sound, onClose }: { sound: Sound; onClose: () =
           <DialogDescription className="truncate pr-6">{sound.name}</DialogDescription>
         </DialogHeader>
         <AmountSlider label={t.variants} text={String(req.count)} value={req.count} min={1} max={16} step={1} onChange={(v) => set({ count: v })} />
-        <AmountSlider label={t.pitch} text={fmt(t.semitones, { amount: req.pitch_semitones })} value={req.pitch_semitones} max={6} step={0.5} onChange={(v) => set({ pitch_semitones: v })} />
+        <AmountSlider label={t.pitch} text={count(t.semitones, req.pitch_semitones)} value={req.pitch_semitones} max={6} step={0.5} onChange={(v) => set({ pitch_semitones: v })} />
         <AmountSlider label={t.volume} text={fmt(t.decibels, { amount: req.volume_db })} value={req.volume_db} max={12} step={0.5} onChange={(v) => set({ volume_db: v })} />
         <AmountSlider label={t.tone} text={fmt(t.decibels, { amount: req.tone_db })} value={req.tone_db} max={12} step={0.5} onChange={(v) => set({ tone_db: v })} />
         {make.isError && (

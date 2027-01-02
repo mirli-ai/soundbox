@@ -311,7 +311,7 @@ export function MusicRequestForm({
       {/* Licence stays on the form rather than a click away: "can I ship
           this?" is the most consequential fact about a music model, and
           different models answer it differently. */}
-      {model && <LicenseChip license={model.license} className="self-start" />}
+      {model && <LicenseChip explain license={model.license} className="self-start" />}
 
       {/* ------------------------------------------------------------ edit */}
       {edit && source && (
@@ -422,7 +422,7 @@ export function MusicRequestForm({
               className="min-h-24 resize-y text-sm"
             />
             {llmEnabled && (
-              <Button variant="outline" size="sm" onClick={writeLyrics} disabled={writingLyrics}>
+              <Button variant="outline" size="sm" onClick={() => writeLyrics()} disabled={writingLyrics}>
                 {writingLyrics ? <LoaderCircleIcon className="animate-spin" /> : <MicVocalIcon />}
                 {writingLyrics ? <LoadingVerb /> : t.writeLyrics}
               </Button>

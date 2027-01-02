@@ -2505,7 +2505,7 @@ async function runConvertJob(job: Job, req: ConvertRequest) {
   const voiceHz = voice?.kind === "trained" ? (voice.trained?.f0_median_hz ?? null) : null;
   const semitones =
     req.auto_octave && voiceHz ? Math.round(Math.log2(voiceHz / 220)) * 12 || 0 : (req.semitones ?? 0);
-  const shift = semitones ? ` ${semitones > 0 ? "+" : ""}${semitones} st` : "";
+  const shift = semitones ? ` ${semitones > 0 ? "+" : ""}${semitones} ${Math.abs(semitones) === 1 ? "semitone" : "semitones"}` : "";
   const seed = source._seed + 991;
   const peaks = synthPeaks(seed, source._shape);
   const id = nextId("snd");
@@ -4134,6 +4134,10 @@ export const mockApi: MirliApi = {
   },
 
   async exportVideo(): Promise<JobRef> {
+    throw new ApiError("Video export needs the Mirli app.", 501);
+  },
+
+  async revealVideoExport(): Promise<void> {
     throw new ApiError("Video export needs the Mirli app.", 501);
   },
 

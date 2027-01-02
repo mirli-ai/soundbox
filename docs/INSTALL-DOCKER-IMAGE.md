@@ -22,7 +22,11 @@ To pin a release, change the `image:` line in `docker-compose.yml`.
 | `docker-compose.cuda.yml` | The CUDA image and GPU access. |
 | `docker-compose.build.yml` | Builds the image from the checkout instead of pulling it. |
 | `docker-compose.build-cuda.yml` | With `docker-compose.build.yml`, builds the CUDA image. |
-| `Dockerfile.slim` | Not a Compose file: a build without audio.cpp. It sets `MIRLI_DISABLE=local_models`. |
+| `Dockerfile.slim` | Not a Compose file: a build without audio.cpp. It sets `MIRLI_DISABLE=local_models,reveal`. |
+
+Every image turns off `reveal`, which opens files in a file manager, so the
+browser downloads exported videos. If you set `MIRLI_DISABLE` yourself, include
+`reveal`. See [Capability switches](./INSTALL-ACCESS.md#capability-switches).
 
 ## Volumes
 

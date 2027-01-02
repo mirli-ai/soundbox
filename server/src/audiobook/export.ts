@@ -49,7 +49,7 @@ import type { MasterPart } from "./export-worker.js";
 import { type ExportedChapterAudio, setExportAudioProvider } from "./publish/manifest.js";
 import { type ZipEntry, writeZip } from "./export-zip.js";
 import { type BookDetail, audiobooks } from "./service.js";
-import { cues, toSrt, toVtt } from "../captions.js";
+import { aroundPauses, cues, toSrt, toVtt } from "../captions.js";
 import { type ReadAlongChapter, paragraphTimings, readAlong } from "./timings.js";
 import type {
   BookExport,
@@ -740,19 +740,22 @@ export class AudiobookExportService {
       }
 
       if (request.include_transcripts) {
+        const written = new Map(along.flatMap((c) => (this.books.getParagraphs(c.chapter_id) ?? []).map((p) => [p.id, p.text] as const)));
+        const captions = (timings: ParagraphTiming[]) =>
+          cues(timings.flatMap((t) => aroundPauses({ ...t, text: written.get(t.segment_id) ?? t.text })));
         if (files) {
           for (const c of along) {
             const stem = c.file.replace(/\.[^.]+$/, "");
-            outputs.push({ name: `${stem}.srt`, source: Buffer.from(toSrt(cues(c.paragraphs))) });
-            outputs.push({ name: `${stem}.vtt`, source: Buffer.from(toVtt(cues(c.paragraphs))) });
+            outputs.push({ name: `${stem}.srt`, source: Buffer.from(toSrt(captions(c.paragraphs))) });
+            outputs.push({ name: `${stem}.vtt`, source: Buffer.from(toVtt(captions(c.paragraphs))) });
           }
         } else {
           const all = along.flatMap((c) =>
             c.paragraphs.map((p) => ({ ...p, start_s: p.start_s + c.start_s, end_s: p.end_s + c.start_s })),
           );
           const stem = outputs[0].name.replace(/\.[^.]+$/, "");
-          outputs.push({ name: `${stem}.srt`, source: Buffer.from(toSrt(cues(all))) });
-          outputs.push({ name: `${stem}.vtt`, source: Buffer.from(toVtt(cues(all))) });
+          outputs.push({ name: `${stem}.srt`, source: Buffer.from(toSrt(captions(all))) });
+          outputs.push({ name: `${stem}.vtt`, source: Buffer.from(toVtt(captions(all))) });
         }
         outputs.push({
           name: "read-along.json",

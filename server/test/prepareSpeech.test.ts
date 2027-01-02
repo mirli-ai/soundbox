@@ -11,7 +11,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 
 import { buildApp } from "../src/app.js";
 import { Config } from "../src/config.js";
-import { isEnglish, prepareSpeech } from "../src/speech/prepare.js";
+import { isEnglish, prepareSpeech, spokenLanguage } from "../src/speech/prepare.js";
 
 const prepare = (text: string, more: Partial<Parameters<typeof prepareSpeech>[1]> = {}) =>
   prepareSpeech(text, { family: "voxcpm2", readNumbers: "auto", ...more });
@@ -294,4 +294,33 @@ describe("every read goes through it", () => {
     const res = await app.inject({ method: "PATCH", url: "/api/settings", payload: { read_numbers: "loud" } });
     expect(res.statusCode).toBe(422);
   });
+});
+
+describe("the language a line is in", () => {
+  it.each([
+    ["Yes.", {}, "en"],
+    ["Yes.", { language: "auto", voiceLanguage: "German" }, "German"],
+    ["Yes.", { language: "fr-CA", voiceLanguage: "en" }, "fr-CA"],
+    ["Yes.", { textLanguage: "es" }, "es"],
+    ["Yes.", { textLanguage: "en" }, "en"],
+    ["こんにちは。", { voiceLanguage: "English" }, "ja"],
+    ["你好。", {}, "zh"],
+    ["你好。", { voiceLanguage: "Cantonese" }, "yue"],
+    ["안녕하세요.", {}, "ko"],
+    ["Привет.", {}, "ru"],
+    ["Привіт.", {}, null],
+    ["مرحبا iPhone", { voiceLanguage: "en" }, null],
+    ["The α particle", {}, "en"],
+    ["I love jalapeño tacos", { voiceLanguage: "en-US" }, "en"],
+    ["I love jalapeño tacos and they love me", {}, "en"],
+    ["Guten Morgen, wie geht es dir?", {}, "de"],
+    ["Bonjour, comment ça va?", { voiceLanguage: "English" }, "fr"],
+    ["Buenos días a todos", {}, "es"],
+    ["Ciao, grazie.", {}, "it"],
+    ["Bom dia, tudo bem?", {}, "pt"],
+    ["Het is niet ver van hier.", {}, "nl"],
+    ["Smith & Co.", { voiceLanguage: "en" }, "en"],
+    ["Que sera", {}, "fr"],
+    ["Op de la mer", {}, "es"],
+  ])("%s %o", (text, ctx, language) => expect(spokenLanguage(text, ctx)).toBe(language));
 });

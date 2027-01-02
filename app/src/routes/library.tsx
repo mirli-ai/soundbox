@@ -13,6 +13,7 @@ import { libraryText } from "@/i18n/en/app/library";
 import { sharedText } from "@/i18n/en/app/shared";
 import { fmt, rich } from "@/i18n/format";
 import { useContext, useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { BotIcon, CheckIcon, DownloadIcon, LayersIcon, SearchIcon, StarIcon } from "@/lib/icons";
 
@@ -26,6 +27,7 @@ import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
 
+import { LongList } from "@/components/long-list";
 import { GenerateComposer } from "@/components/generate-composer";
 import { FailureCard } from "@/components/failure-card";
 import { PendingSoundRow } from "@/components/pending-sound-row";
@@ -39,14 +41,15 @@ import {
   type KindFilter,
 } from "@/components/library-shelves";
 import { useGenerateSession } from "@/hooks/use-generate-session";
+import { focusPrompt } from "@/lib/focus-prompt";
 import type { BatchState } from "@/routes/batch";
 import { prefillFromSound, usePrefillStore } from "@/lib/generate-store";
 import { usePlayerStore } from "@/lib/player-store";
 import { useHiddenStore } from "@/lib/undo";
 import { useSizeClass } from "@/hooks/use-size-class";
-import { useModels, useProjects, useSounds, useTags } from "@/lib/queries";
+import { MAX_SET_SOUNDS, MAX_SOUNDS, useModels, useProjects, useSoundList, useTags } from "@/lib/queries";
 import { clampDuration, preferredModel } from "@/lib/session-store";
-import type { Model, Sound, SoundQuery, SoundSort } from "@/lib/api";
+import { api, errorMessage, type Model, type Sound, type SoundQuery, type SoundSort } from "@/lib/api";
 
 const ALL = "__all__";
 
@@ -56,6 +59,8 @@ const SORTS: SoundSort[] = ["newest", "oldest", "longest", "shortest", "name"];
  *  behind the Voice studio, which is why the nav label for it reads "Text to
  *  Speech" rather than "Voice". */
 export type LibraryCategory = "sfx" | "music" | "voice";
+
+const SEARCH_PAUSE_MS = 200;
 
 export function LibraryPage({ category }: { category?: LibraryCategory }) {
   const t = useText(libraryText).page;
@@ -83,6 +88,12 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
     category ?? (kindFilter === "all" ? undefined : kindFilter);
 
   const [q, setQ] = useState("");
+  // What the list is searched for: the box's text, once typing pauses.
+  const [sought, setSought] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setSought(q.trim()), q.trim() ? SEARCH_PAUSE_MS : 0);
+    return () => clearTimeout(timer);
+  }, [q]);
   const [tag, setTag] = useState<string>(() => searchParams.get("tag") ?? ALL);
   const [modelId, setModelId] = useState<string>(ALL);
   const [favoritesOnly, setFavoritesOnly] = useState(false);
@@ -140,9 +151,7 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
 
   const query: SoundQuery = useMemo(
     () => ({
-      limit: 100,
-      offset: 0,
-      q: q.trim() || undefined,
+      q: sought || undefined,
       tag: tag === ALL ? undefined : tag,
       // `SoundQuery` has no category field of its own (a sound only carries
       // its model id), so a category page asks the server to match any model
@@ -156,7 +165,7 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
       source: agentsOnly ? "mcp" : undefined,
       sort: sort === "newest" ? undefined : sort,
     }),
-    [q, tag, modelId, favoritesOnly, agentsOnly, projectId, listCategory, categoryModelIds, sort],
+    [sought, tag, modelId, favoritesOnly, agentsOnly, projectId, listCategory, categoryModelIds, sort],
   );
 
   // While `models` (the catalogue) hasn't loaded yet, `categoryModelIds` is
@@ -164,10 +173,24 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
   // nothing instead of everything, flashing an empty state before the real
   // one loads. Wait for the catalogue on a category page.
   const modelsReady = !listCategory || Boolean(models);
-  const { data, isLoading, isError, error } = useSounds(query, modelsReady);
+  const { data, isLoading, isError, error, hasMore, loadingMore, moreFailed, loadMore } = useSoundList(query, modelsReady);
 
   const items = data?.items ?? [];
   const total = data?.total ?? items.length;
+  /** The list as an export or a batch takes it: whole, up to their limit. */
+  const [gathering, setGathering] = useState(false);
+  const gather = async (then: (sounds: Sound[]) => void) => {
+    if (items.length >= Math.min(total, MAX_SOUNDS)) return then(items.slice(0, MAX_SOUNDS));
+    setGathering(true);
+    try {
+      const page = await api.listSounds({ ...query, limit: MAX_SOUNDS, offset: 0 });
+      then(page.items.filter((s) => !deleting[`sound:${s.id}`]));
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setGathering(false);
+    }
+  };
   // Previous / next in the bottom player walk the list on screen.
   const setQueue = usePlayerStore((s) => s.setQueue);
   useEffect(() => {
@@ -214,7 +237,7 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
     writingLyrics,
     lyricsError,
     startEdit,
-  } = useGenerateSession();
+  } = useGenerateSession({ kind: category });
 
   // The renders still in flight, as rows at the top of the list they are
   // about to join — the same pattern the Music studio uses, for the same
@@ -283,7 +306,7 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
   const filtered =
     q || tag !== ALL || modelId !== ALL || favoritesOnly || agentsOnly || Boolean(projectId);
 
-  const filterCount = [tag !== ALL, modelId !== ALL, favoritesOnly, agentsOnly, project].filter(Boolean).length;
+  const filterCount = [tag !== ALL, modelId !== ALL, favoritesOnly, agentsOnly, projectId].filter(Boolean).length;
 
   const clear = () => {
     setQ("");
@@ -376,7 +399,7 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
         {compact ? (
           <Popover>
             <PopoverTrigger asChild>
-              <FilterButton label={t.filters} count={filterCount} />
+              <FilterButton label={t.filters} count={filterCount} countLabel={count(t.filtersOn, filterCount)} />
             </PopoverTrigger>
             <PopoverContent side="bottom" align="end" className="flex w-64 flex-col items-start gap-2">
               {filters}
@@ -385,16 +408,16 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
         ) : (
           filters
         )}
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-2">
           {!browser && items.length > 0 && (
             <>
               <Button variant="outline" size="sm" className="h-9" aria-pressed={selected !== null} onClick={() => setSelected(selected ? null : new Map())}>
                 <CheckIcon />
                 {t.select}
               </Button>
-              <Button variant="outline" size="sm" className="h-9" onClick={() => setExporting(items)}>
+              <Button variant="outline" size="sm" className="h-9" disabled={gathering} onClick={() => void gather(setExporting)}>
                 <DownloadIcon />
-                {t.export}
+                {total > MAX_SOUNDS ? fmt(t.exportFirst, { n: MAX_SOUNDS }) : t.export}
               </Button>
             </>
           )}
@@ -413,22 +436,30 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
 
       {selected && (
         <div className="bg-card border-border sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2">
-          <span role="status" className="mr-auto text-sm">{count(t.selected, selected.size)}</span>
-          <Button variant="ghost" size="sm" onClick={() => setSelected(new Map([...selected, ...items.map((s) => [s.id, s] as const)]))}>
-            {t.selectAll}
+          <span role="status" className="mr-auto text-sm">
+            {count(t.selected, selected.size)}
+            {selected.size > MAX_SET_SOUNDS && (
+              <span className="text-muted-foreground">
+                {" · "}
+                {selected.size > MAX_SOUNDS ? fmt(t.exportLimit, { n: MAX_SOUNDS }) : fmt(t.setLimit, { n: MAX_SET_SOUNDS })}
+              </span>
+            )}
+          </span>
+          <Button variant="ghost" size="sm" disabled={gathering} onClick={() => void gather((all) => setSelected((was) => was && new Map([...was, ...all.map((s) => [s.id, s] as const)])))}>
+            {total > MAX_SOUNDS ? fmt(t.selectFirst, { n: MAX_SOUNDS }) : t.selectAll}
           </Button>
-          <Button variant="outline" size="sm" disabled={!selected.size} onClick={() => setAddingToSet(true)}>
+          <Button variant="outline" size="sm" disabled={!selected.size || selected.size > MAX_SET_SOUNDS} onClick={() => setAddingToSet(true)}>
             <LayersIcon />
             {sets.addToSet}
           </Button>
-          <Button variant="outline" size="sm" disabled={!selected.size} onClick={() => setExporting([...selected.values()])}>
+          <Button variant="outline" size="sm" disabled={!selected.size || selected.size > MAX_SOUNDS} onClick={() => setExporting([...selected.values()])}>
             <DownloadIcon />
             {t.export}
           </Button>
           <Button
             variant="outline"
             size="sm"
-            disabled={!selected.size}
+            disabled={!selected.size || selected.size > MAX_SOUNDS}
             onClick={() => navigate("/library/batch", { state: { sound_ids: [...selected.keys()] } satisfies BatchState })}
           >
             {t.batch}
@@ -451,7 +482,19 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
           {error instanceof Error ? error.message : shared.unknownError}
         </EmptyState>
       ) : !items.length && !pending.length && !failed.length ? (
-        <EmptyState>
+        <EmptyState
+          action={
+            filtered || browser ? undefined : category ? (
+              <Button variant="outline" size="sm" onClick={focusPrompt}>
+                {t.emptyStart[category]}
+              </Button>
+            ) : (
+              <Button asChild variant="outline" size="sm">
+                <Link to={listCategory ? `/library/${listCategory === "voice" ? "speech" : listCategory}` : "/create"}>{t.create}</Link>
+              </Button>
+            )
+          }
+        >
           {filtered ? (
             <p className="text-sm">
               {rich(t.noMatches, {
@@ -469,11 +512,9 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
           ) : (
             <>
               <p className="text-foreground text-sm font-medium">{t.empty}</p>
-              <p className="max-w-xs text-sm">
-                {browser ? t.emptyBrowser : category
-                  ? t.emptyKind[category]
-                  : t.emptyAll}
-              </p>
+              {(browser || category) && (
+                <p className="max-w-xs text-sm">{browser ? t.emptyBrowser : t.emptyExample[category!]}</p>
+              )}
             </>
           )}
         </EmptyState>
@@ -500,7 +541,8 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
           ))}
           {items.length > 0 && (
             <ul data-tour="lib-sounds" aria-label={t.list} className="@container -mx-2 grid gap-px">
-          {items.map((sound, i) => (
+          <LongList key={JSON.stringify(query)} items={items} rowHeight={73} onEnd={hasMore && !loadingMore && !moreFailed ? loadMore : undefined}>
+          {(sound, i) => (
             <SoundCard
               key={sound.id}
               track
@@ -525,16 +567,23 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
               sound={sound}
               selection={selected ? { selected: selected.has(sound.id), onToggle: () => toggle(sound) } : undefined}
               modelName={modelNames.get(sound.model)}
-              className="animate-in fade-in-0 slide-in-from-bottom-1 duration-300 fill-mode-both"
-              style={{ animationDelay: `${Math.min(i, 8) * 30}ms` }}
+              className={i < 9 ? "animate-in fade-in-0 slide-in-from-bottom-1 duration-300 fill-mode-both" : undefined}
+              style={i < 9 ? { animationDelay: `${i * 30}ms` } : undefined}
               onReuse={browser && modelCategories.get(sound.model) === "utility" ? undefined : (s) => {
                 setPrefill(prefillFromSound(s));
                 const kind = modelCategories.get(s.model);
                 navigate(browser ? "/library/" + (kind === "voice" ? "speech" : kind) : "/chat");
               }}
             />
-          ))}
+          )}
+          </LongList>
             </ul>
+          )}
+          {loadingMore && <Skeleton className="h-16 w-full" />}
+          {moreFailed && (
+            <Button variant="outline" size="sm" className="justify-self-center" onClick={loadMore}>
+              {shared.tryAgain}
+            </Button>
           )}
         </div>
       )}
@@ -561,7 +610,7 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
      */
     <div className="flex min-h-[calc(100svh-6rem)] flex-col gap-5">
       {project ? (
-        <CollectionHeader project={project} sounds={items} />
+        <CollectionHeader project={project} sounds={items} whole={!hasMore && !loadingMore && !moreFailed} />
       ) : (
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="max-w-2xl" data-tour="lib-header">
@@ -618,6 +667,7 @@ export function LibraryPage({ category }: { category?: LibraryCategory }) {
               a long line to read and a long way to the Generate button. */}
           <div className="mx-auto w-full max-w-3xl">
           {browser && !sessionModelsLoading && !composerModels?.length ? <BrowserModelUnavailable /> : <GenerateComposer
+            kind={category}
             settings={settings}
             onChange={patch}
             models={composerModels}

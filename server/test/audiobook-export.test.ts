@@ -219,6 +219,27 @@ describe("export", () => {
     expect(first.duration_s).toBeGreaterThan(30);
   });
 
+  it("keeps exported captions out of a pause", async () => {
+    const section = { ...manuscript.sections[0]!, paragraphs: ["One two three. [pause 5s] Four five six.", "The end came."] };
+    const book = await audiobooks(app.soundbox).createBookFromManuscript({ ...manuscript, sections: [section] });
+    voiceBook(book.id, 9);
+    const res = await call({
+      method: "POST",
+      url: `/api/audiobooks/${book.id}/exports`,
+      payload: { format: "wav", layout: "files", mastering: "none", include_cover: false, include_transcripts: true },
+    });
+    const done = await finished(book.id, res.json().id);
+    expect(done.status, done.error).toBe("done");
+    const dl = await call({ method: "GET", url: `/api/audiobooks/${book.id}/exports/${done.id}/download` });
+    const srt = zipFile(dl.rawPayload, "01_Chapter One.srt").toString();
+    const time = (text: string, end: boolean) => {
+      const [h, m, sec] = srt.split("\n\n").find((c) => c.includes(text))!.split("\n")[1]!.split(" --> ")[end ? 1 : 0]!.replace(",", ".").split(":").map(Number);
+      return h! * 3600 + m! * 60 + sec!;
+    };
+    expect(time("Four", false) - time("One two", true)).toBeCloseTo(5, 1);
+    expect(srt).not.toContain("[");
+  });
+
   it("refuses formats that need ffmpeg when it is missing, with the reason", async () => {
     if (HAS_FFMPEG) return; // covered by the real encode below
     const book = await audiobooks(app.soundbox).createBookFromManuscript(manuscript);
