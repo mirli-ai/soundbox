@@ -196,6 +196,7 @@ export const shellText = area("shell", {
       separate: "Stem separation",
       selftest: "Model self-test",
       design: "Voice design",
+      clean: "Speech clean-up",
     },
   },
 

@@ -1263,9 +1263,57 @@ export function pitchShift(audio: Audio, _sampleRate: number, semitones: number)
  */
 export function resampleAudio(audio: Audio, fromRate: number, toRate: number): Audio {
   if (fromRate === toRate) return audio;
-  const ratio = toRate / fromRate;
-  return audio.map((ch) => Float32Array.from(resample(Float64Array.from(ch), ratio)));
+  // Whole rates repeat the same few filters (160 of them from 44.1 to 48 kHz),
+  // so each is worked out once instead of for every sample. Odd rates from a
+  // broken header would need too much memory for that.
+  let [a, b] = [fromRate, toRate];
+  while (b) [a, b] = [b, a % b];
+  const [down, up] = [fromRate / a, toRate / a];
+  const taps = up * 2 * RESAMPLE_ZEROS * Math.max(1, fromRate / toRate);
+  if (Number.isInteger(down) && Number.isInteger(up) && taps <= 1_000_000) {
+    const filters = Array.from({ length: up }, (_, phase) => sincFilter(phase / up, toRate / fromRate));
+    // Rounded as `resample` and master.ts's `resampleFast` do, so the lengths agree.
+    return audio.map((ch) => resampleBy(ch, filters, down, up, Math.ceil(ch.length * (toRate / fromRate))));
+  }
+  return audio.map((ch) => Float32Array.from(resample(Float64Array.from(ch), toRate / fromRate)));
 }
+
+interface SincFilter {
+  /** The first input sample it takes, from the one at or before its place. */
+  from: number;
+  taps: Float64Array;
+}
+
+/** The filter `resample` uses `at` of the way between two input samples. */
+function sincFilter(at: number, ratio: number): SincFilter {
+  const cutoff = Math.min(1, ratio);
+  const halfWidth = RESAMPLE_ZEROS / cutoff;
+  const from = Math.ceil(at - halfWidth);
+  const taps = Float64Array.from({ length: Math.floor(at + halfWidth) - from + 1 }, (_, i) => {
+    const d = at - (from + i);
+    const r = d / halfWidth;
+    if (r <= -1 || r >= 1) return 0;
+    return cutoff * sinc(cutoff * d) * (besselI0(RESAMPLE_BETA * Math.sqrt(1 - r * r)) / besselI0(RESAMPLE_BETA));
+  });
+  const norm = taps.reduce((sum, v) => sum + v, 0);
+  return { from, taps: taps.map((v) => v / norm) };
+}
+
+function resampleBy(x: Float32Array, filters: SincFilter[], down: number, up: number, length: number): Float32Array {
+  const out = new Float32Array(length);
+  for (let i = 0; i < out.length; i++) {
+    const at = i * down;
+    const { from, taps } = filters[at % up]!;
+    const first = Math.floor(at / up) + from;
+    let sum = 0;
+    for (let k = Math.max(0, -first), end = Math.min(taps.length, x.length - first); k < end; k++) sum += taps[k]! * x[first + k]!;
+    out[i] = sum;
+  }
+  return out;
+}
+
+const RESAMPLE_ZEROS = 16;
+const RESAMPLE_BETA = 8.6;
 
 /**
  * Band-limited resampler: windowed-sinc interpolation with a Kaiser window.
@@ -1279,9 +1327,8 @@ function resample(x: Float64Array, ratio: number): Float64Array {
   if (Math.abs(ratio - 1) < 1e-12 || x.length === 0) return x.slice();
   const nOut = Math.ceil(x.length * ratio);
   const cutoff = Math.min(1.0, ratio);
-  const zeros = 16;
-  const halfWidth = zeros / cutoff;
-  const beta = 8.6;
+  const halfWidth = RESAMPLE_ZEROS / cutoff;
+  const beta = RESAMPLE_BETA;
   const i0beta = besselI0(beta);
   const out = new Float64Array(nOut);
   for (let i = 0; i < nOut; i++) {
