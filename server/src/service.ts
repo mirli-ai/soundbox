@@ -849,6 +849,9 @@ export class MirliService {
       }
     }
 
+    if (request.ending && info.category !== "music") {
+      throw new ModelError(`An ending needs a music model, and ${info.name} isn't one.`);
+    }
     if (request.ending && (request.loop || request.edit)) {
       throw new ModelError(
         `An ending works on a new render, so it cannot be combined with ${request.loop ? "Loop" : `"${request.edit}"`}.`,
@@ -998,13 +1001,14 @@ export class MirliService {
                   lyrics: info.supports.lyrics ? req.lyrics : null,
                   trackName: info.supports.lyrics ? req.track_name : null,
                   edit: editSpec,
-                  progress: reporter(handle, base, span, label),
+                  // Each pass after this one has its own share of the bar.
+                  progress: reporter(handle, base, long ? span * 0.3 : span, label),
                 });
             if (!long) return take;
             // The ending written at the maximum is not the one wanted.
             const keep = Math.round((info.max_duration_s - EXTEND_MARGIN_S) * take.sampleRate);
             const first = { audio: take.audio.map((ch) => ch.slice(0, keep)), sampleRate: take.sampleRate };
-            return await this.extendWindowed(model, info, { ...req, duration_s: renderS }, first, seed, handle);
+            return await this.extendWindowed(model, info, { ...req, duration_s: renderS }, first, seed, handle, { from: base + span * 0.3, span: span * 0.6 });
           } catch (exc) {
             if (exc instanceof ModelError || exc instanceof CancelledJob) throw exc;
             // Deviation: the Python ran the exception through
@@ -1870,6 +1874,8 @@ export class MirliService {
     source: { audio: dsp.Audio; sampleRate: number },
     seed: number | null,
     handle: JobHandle,
+    /** Its part of the progress bar. */
+    bar: { from: number; span: number } = { from: 0.3, span: 0.6 },
   ): Promise<{ audio: dsp.Audio; sampleRate: number }> {
     const rate = info.sample_rate;
     // Everything below works at the model's rate; the caller resamples the
@@ -1888,7 +1894,7 @@ export class MirliService {
         handle.checkCancelled();
         const label = `Extending — pass ${pass + 1} of ${passes}`;
         handle.phase("generating", label);
-        handle.progress(0.3 + (pass / passes) * 0.6, label);
+        handle.progress(bar.from + (pass / passes) * bar.span, label);
 
         // The tail, written where the CLI can read it. A fresh directory per
         // pass rather than one file rewritten, so a crashed pass cannot leave

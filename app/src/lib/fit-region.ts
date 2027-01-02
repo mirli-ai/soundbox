@@ -18,7 +18,7 @@ export function longestFit(model: Model | undefined): number {
 }
 
 export function canFit(settings: ComposerSettings, model: Model | undefined, region: Span | null): boolean {
-  if (!region || settings.edit || model?.browser_bytes) return false;
+  if (!region || settings.edit || model?.category !== "music" || model.browser_bytes) return false;
   const length = region.end - region.start;
   return length >= FIT_MIN_S && length <= longestFit(model);
 }

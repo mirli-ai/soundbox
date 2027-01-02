@@ -741,7 +741,9 @@ export function useGenerateSession({ hotkey = true }: GenerateSessionOptions = {
         negativePrompt: r.negative_prompt ?? "",
         lyrics: r.lyrics ?? "",
         trackName: r.track_name ?? "",
-        duration: r.duration_s,
+        // Fitted music can be longer than one render. Reused, it is a new
+        // prompt with the longest length there is.
+        duration: r.ending ? Math.min(r.duration_s, models?.find((m) => m.id === r.model)?.max_duration_s ?? r.duration_s) : r.duration_s,
         seed: r.seed ?? null,
         seedLocked: r.seed !== null && r.seed !== undefined,
         steps: r.steps ?? null,
@@ -756,7 +758,7 @@ export function useGenerateSession({ hotkey = true }: GenerateSessionOptions = {
       });
       document.getElementById("prompt")?.focus();
     },
-    [setSettings],
+    [setSettings, models],
   );
 
   const removeTurn = useSessionStore((s) => s.removeTurn);
@@ -772,7 +774,9 @@ export function useGenerateSession({ hotkey = true }: GenerateSessionOptions = {
       if (turn.request.edit) return;
       reuseTurn(turn);
       removeTurn(turn.id);
-      submitWith();
+      // Fitted music goes back to the region it was made for.
+      const { ending, duration_s } = turn.request;
+      submitWith(undefined, ending ? { insert: turn.insert, fitS: duration_s } : undefined);
     },
     [reuseTurn, removeTurn, submitWith],
   );

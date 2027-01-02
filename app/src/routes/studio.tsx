@@ -901,12 +901,15 @@ export function StudioEditor({
    */
   const insertSubmit = (): void => {
     if (!musicSession.canSubmit) return;
-    if (fitRegion && region && canFit(musicSession.settings, musicSession.model, region)) {
-      const fitS = Math.round((region.end - region.start) * 1000) / 1000;
-      const target = { startS: region.start, trackIndex: rackLane, durationS: fitS };
-      return musicSession.submitWith(undefined, { insert: insertTarget(target), fitS });
-    }
+    if (fitting) return insertFitted(undefined, rackLane);
     musicSession.submitWith(undefined, { insert: insertTarget() });
+  };
+
+  const fitting = fitRegion && canFit(musicSession.settings, musicSession.model, region);
+  const insertFitted = (overrides: Partial<ComposerSettings> | undefined, trackIndex: number): void => {
+    const fitS = Math.round((region!.end - region!.start) * 1000) / 1000;
+    const target = { startS: region!.start, trackIndex, durationS: fitS };
+    musicSession.submitWith(overrides, { insert: insertTarget(target), fitS });
   };
 
   /** Where a submission from this studio should land, captured now because
@@ -1583,6 +1586,10 @@ export function StudioEditor({
           // the timeline by the same route a typed prompt would take and
           // shows up in the history beside it. `submitWith` rather than
           // patch-then-submit: the latter renders the previous prompt.
+          if (fitting && action.start_s >= region!.start - 0.05 && action.start_s < region!.end) {
+            insertFitted({ prompt: action.prompt }, action.track_index);
+            break;
+          }
           insertGenerate(
             { prompt: action.prompt },
             { startS: action.start_s, trackIndex: action.track_index },

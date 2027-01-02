@@ -42,6 +42,26 @@ describe("fitEnding", () => {
     expect(frameCount(fitted)).toBe(15 * SR);
     expect(lastSound(fitted)).toBeGreaterThan(14.6);
   });
+  it("ends on time at a slow tempo, beat or not", () => {
+    for (const bpm of [40, 50, 60, 75, 90, 100, 120, 140]) {
+      for (const end of [16.1, 16.3, 16.55, 16.8, 17.1]) {
+        const n = 22 * SR;
+        const x = Float32Array.from({ length: n }, (_, i) => (i < end * SR ? 0.3 * Math.sin((2 * Math.PI * 220 * i) / SR) : 0));
+        const last = fitEnding([x], SR, 15, bpm)[0]!.findLastIndex((v) => Math.abs(v) > 1e-3) / SR;
+        expect([bpm, end, last > 14.3]).toEqual([bpm, end, true]);
+      }
+    }
+  });
+  it("keeps a hit at the front of a noise floor", () => {
+    const hit = Float32Array.from({ length: 10 * SR }, (_, i) => (i < SR ? 0.3 * Math.sin(i / 20) : 0.004 * Math.sin(i * 1.7)));
+    expect(Math.max(...fitEnding([hit], SR, 3)[0]!.subarray(0, SR))).toBeGreaterThan(0.29);
+  });
+  it("has enough to spare for a short region", () => {
+    for (const seconds of [3, 8, 20]) {
+      const render = endingRenderSeconds(seconds, 120);
+      expect(lastSound(fitEnding(take(render, render - 6.6), SR, seconds))).toBeGreaterThan(seconds - 0.5);
+    }
+  });
   it("is heard when it is shorter than a beat", () => {
     for (const seconds of [0.5, 0.8, 1]) {
       const [left] = fitEnding(take(3, 2.6), SR, seconds, 60);
@@ -103,12 +123,12 @@ describe("generating with an ending", () => {
     await app.close();
     await rm(dataDir, { recursive: true, force: true });
   });
-  function stub(extend = false) {
+  function stub(extend = false, category = "music") {
     asked.length = 0;
     vi.spyOn(svc.models, "get").mockReturnValue({
       loaded: true,
       describe: () => ({
-        name: "Stub", task: "gen", category: "music", family: "stub", sample_rate: SR, max_duration_s: 30,
+        name: "Stub", task: "gen", category, family: "stub", sample_rate: SR, max_duration_s: 30,
         supports: { extend },
       }),
       generate: async (_p: string, d: number, o: { edit?: { sourceDurationS: number } | null }) => {
@@ -149,5 +169,7 @@ describe("generating with an ending", () => {
       app.inject({ method: "POST", url: "/api/generate", payload: { model: "stub", prompt: "x", duration_s: 5, ending: true, ...extra } });
     expect((await post({ loop: true })).json().detail).toMatch(/cannot be combined with Loop/);
     expect((await post({ duration_s: 70 })).json().detail).toMatch(/at most 30s/);
+    stub(false, "sfx");
+    expect((await post({})).json().detail).toMatch(/needs a music model/);
   });
 });

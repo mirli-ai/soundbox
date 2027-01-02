@@ -638,7 +638,7 @@ export function MusicRequestForm({
             value={[Math.min(Math.max(fitting ? regionS : settings.duration, durationMin), durationMax)]}
             onValueChange={([v]) => patch({ duration: v })}
           />
-          {fit?.region && !edit && !model?.browser_bytes && (
+          {fit?.region && !edit && model?.category === "music" && !model.browser_bytes && (
             <div className="flex items-center justify-between gap-3">
               <Label htmlFor="fit-region" className="flex min-w-0 flex-col items-start gap-0.5">
                 {t.fitRegion}

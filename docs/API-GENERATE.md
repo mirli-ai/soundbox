@@ -71,7 +71,7 @@ model is loaded first, in the `loading` phase.
 | `cfg` | number | No | 0 to 30, and at most the model's `max_cfg`. Default: the model's |
 | `variations` | integer | No | 1 to 4 takes. Default 1 |
 | `loop` | boolean | No | Makes a seamless loop of about `duration_s`, which must be at least 2. Sets the sound's `loop_points`. Refused with `edit` or `separate`. Default false |
-| `ending` | boolean | No | Returns exactly `duration_s`, with the music's ending at the end: renders a few seconds more and takes the surplus off the front, in whole beats when the prompt names a tempo (`100 BPM`). On a model with `supports.extend`, `duration_s` may pass `max_duration_s`. Refused with `loop` or `edit`. Default false |
+| `ending` | boolean | No | Returns exactly `duration_s`, with the music's ending at the end: renders 7 seconds more and takes the surplus off the front, in whole beats when the prompt names a tempo (`100 BPM`) and the ending still lands on the end. Within 7 seconds of `max_duration_s` there is less to spare, so the music can stop early. Music models only. On a model with `supports.extend`, `duration_s` may pass `max_duration_s`. Refused with `loop` or `edit`. Default false |
 | `tags` | string[] | No | Trimmed, lower-cased and de-duplicated; first 20 kept |
 | `lyrics` | string | No | Up to 4,000 characters, for models with `supports.lyrics` (ACE-Step) |
 | `track_name` | string | No | Up to 200 characters |

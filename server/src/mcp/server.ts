@@ -1190,7 +1190,7 @@ const GENERATE_INPUT = {
     .optional()
     .describe(
       "Return exactly `duration_s` seconds with the music's ending at the end, to fit a gap or a scene. " +
-        "A tempo in the prompt (\"100 BPM\") keeps the first beat on the start.",
+        "Needs a music model. A tempo in the prompt (\"100 BPM\") keeps the first beat on the start where it can.",
     ),
   tags: z.array(z.string()).optional().describe("Library tags."),
   lyrics: z
@@ -1750,15 +1750,20 @@ export function buildMcp(
           // models out of reach (it is unloaded then, but a render may still
           // be finishing on it).
           let modelId = model ?? (svc.capabilities.local_models ? svc.models.resident : null);
+          // Only a music model writes an ending.
+          const fits = (e: ModelInfo): boolean => !ending || e.category === "music";
+          if (!model && modelId && !fits(svc.models.get(modelId).describe())) modelId = null;
           if (modelId === null || modelId === undefined) {
             const models = await svc.listModels();
             // Never a metered model by default: those cost the user money.
             const ready = models.filter(
-              (e) => !e.metered && (e.status === "installed" || e.status === "loaded"),
+              (e) => !e.metered && (e.status === "installed" || e.status === "loaded") && fits(e),
             );
             if (!ready.length) {
               throw new Error(
-                models.some((e) => e.metered)
+                ending
+                  ? "No music model is installed, and `ending` needs one. mirli.list_models lists them."
+                  : models.some((e) => e.metered)
                   ? "No free model is installed, and metered models (charged per render) are " +
                     "never picked by default. Pass one as `model`; mirli.list_models lists them."
                   : "No local model is installed yet. Open the Mirli app and download " +

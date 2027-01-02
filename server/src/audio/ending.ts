@@ -7,8 +7,8 @@
  * to length therefore leaves a gap, or loses the ending.
  *
  * So the take is rendered longer than asked, its real end is found, and the
- * surplus comes off the *front*. A prompt that names a tempo loses whole beats,
- * so the first beat stays on the start.
+ * surplus comes off the *front*. When the prompt names a tempo it loses whole
+ * beats, as long as the ending still lands within a fraction of a second.
  *
  * Pure DSP on samples in memory: no model, no files.
  */
@@ -21,12 +21,17 @@ const BLOCK_S = 0.05;
 const ENDED_DB = 28;
 /** Kept past that point, faded, for the last of the decay. */
 const TAIL_S = 0.3;
+/** Rendered on top of what was asked: the earliest stop measured, and a bit.
+ *  It was as early in short takes as in long ones. */
+const SPARE_S = 7;
+/** A front this much louder than what stays is the sound itself, such as one
+ *  hit over a noise floor. */
+const FRONT_DB = 20;
 
 /** How long to render to get `seconds` with an ending, as far as `maxSeconds`
  *  allows. */
 export function endingRenderSeconds(seconds: number, maxSeconds: number): number {
-  const spare = Math.min(7, Math.max(2, seconds * 0.25));
-  return Math.max(seconds, Math.min(maxSeconds, Math.round((seconds + spare) * 10) / 10));
+  return Math.max(seconds, Math.min(maxSeconds, Math.round((seconds + SPARE_S) * 10) / 10));
 }
 
 /** The tempo a prompt names, or null. */
@@ -59,14 +64,26 @@ export function fitEnding(audio: Audio, sampleRate: number, seconds: number, bpm
   let cut = Math.max(0, end - want);
   if (cut > 0 && bpm) {
     const beat = (60 / bpm) * sampleRate;
-    const onBeat = Math.round(Math.ceil(cut / beat - 1e-6) * beat);
-    // Shorter than a beat or two, the cut beat would take the sound with it.
-    if (end - onBeat >= want / 2) cut = onBeat;
+    const later = Math.round(Math.ceil(cut / beat - 1e-6) * beat);
+    const earlier = Math.round(Math.floor(cut / beat) * beat);
+    // A little silence at the end, or a little of the decay gone. Any more, as
+    // at a slow tempo, and the ending matters more than the beat.
+    if (later - cut <= tail * sampleRate) cut = later;
+    else if (cut - earlier <= (tail * sampleRate * 2) / 3) cut = earlier;
+  }
+  if (cut > 0) {
+    const db = (from: number, to: number): number => {
+      const part = levels.slice(Math.floor(from / block), Math.max(Math.floor(from / block) + 1, Math.round(to / block)));
+      return 10 * Math.log10(part.reduce((sum, v) => sum + 10 ** (v / 10), 0) / Math.max(1, part.length) + 1e-12);
+    };
+    if (db(0, cut) - db(cut, Math.min(end, cut + want)) > FRONT_DB) cut = 0;
   }
   const stop = Math.min(want, end - cut);
   // Still playing at the last moment of the take: it never got to an ending.
   const unfinished = last >= levels.length - 2;
-  const fadeOut = Math.min(stop, Math.round((unfinished ? Math.max(tail, Math.min(1.5, seconds * 0.1)) : tail) * sampleRate));
+  const decay = tail - Math.max(0, end - cut - want) / sampleRate;
+  const fadeS = unfinished || decay <= 0 ? Math.max(tail, Math.min(1.5, seconds * 0.1)) : decay;
+  const fadeOut = Math.min(stop, Math.round(fadeS * sampleRate));
   const fadeIn = cut > 0 ? Math.min(stop, Math.round(0.01 * sampleRate)) : 0;
   return audio.map((channel) => {
     const out = new Float32Array(want);
