@@ -56,7 +56,7 @@ const developers: Messages["developers"] = {
         when: "La machine Windows 10/11 x64 ou macOS (Apple silicon ou Intel) d'une personne.",
         steps: [
           "Téléchargez l'installateur adapté à la machine depuis https://mirli.app/download/ (la dernière release GitHub : un `x64-setup.exe`, un `aarch64.dmg` ou un `x64.dmg`) et lancez-le. L'application embarque son propre Node et son serveur.",
-          "Les builds ne sont pas encore signés, donc le premier lancement affiche SmartScreen (Windows) ou Gatekeeper (macOS). Un agent ne peut pas franchir cet écran ; demandez à la personne de confirmer.",
+          "L'installateur Windows n'est pas encore signé, donc le premier lancement affiche SmartScreen. Un agent ne peut pas franchir cet écran ; demandez à la personne de confirmer. L'application macOS est signée et notariée.",
           "Une fois l'application ouverte, le serveur répond sur `127.0.0.1:17494` :",
         ],
       },
