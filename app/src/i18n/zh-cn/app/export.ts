@@ -51,6 +51,12 @@ const exporting: TranslationOf<typeof exportText> = {
     mastering: "正在处理母带",
     failed: "母带处理失败",
     open: "打开母带",
+    format: "格式",
+    video: "视频",
+    region: "标记的范围",
+    audio: "音频",
+    readingSound: "正在读取声音",
+    withoutOriginal: "不含原声",
     character: "音色",
     characters: {
       warm: "温暖",
