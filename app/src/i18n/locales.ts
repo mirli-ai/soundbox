@@ -79,6 +79,8 @@ export const TRANSLATED_PATHS = [
   "/developers",
   "/press",
   "/download",
+  "/voices/design",
+  "/sfx/loops",
 ] as const;
 
 const TRANSLATED = new Set<string>(TRANSLATED_PATHS);

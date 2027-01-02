@@ -79,8 +79,15 @@ let sounding: HTMLAudioElement | null = null;
  * One `<audio>` element for a page. Nothing is fetched until something plays;
  * the playhead is read every animation frame while playing (not from the
  * 4 Hz `timeupdate`), which is what lets the scrubber move smoothly.
+ *
+ * A clip that ends starts the next one, round and round. `advance: false`
+ * stops there instead, for clips played one at a time without a dock.
  */
-export function useSiteAudio(queue: SiteTrack[], initialId?: string): SiteAudio {
+export function useSiteAudio(
+  queue: SiteTrack[],
+  initialId?: string,
+  { advance = true }: { advance?: boolean } = {},
+): SiteAudio {
   const audioRef = useRef<HTMLAudioElement>(null);
   const loaded = useRef<string | null>(null);
   const dragging = useRef(false);
@@ -178,7 +185,7 @@ export function useSiteAudio(queue: SiteTrack[], initialId?: string): SiteAudio 
         onLoadedMetadata={(e) => setLoadedDuration(e.currentTarget.duration || 0)}
         onEnded={() => {
           setPlaying(false);
-          if (queue.length > 1) step(1);
+          if (advance && queue.length > 1) step(1);
         }}
       />
     ),

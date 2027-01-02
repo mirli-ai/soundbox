@@ -29,7 +29,7 @@ import { SiteHeader } from "./site-header";
 if (typeof window !== "undefined") preferBackground("liquid");
 
 /** /sfx, /music and /voices: pages that draw their own panels and dock a player. */
-function drawsOwnPanel(pathname: string): boolean {
+export function drawsOwnPanel(pathname: string): boolean {
   return /^\/(sfx|music|voices)(\/|$)/.test(pathname);
 }
 
