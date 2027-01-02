@@ -808,7 +808,7 @@ const stemLevels = z
 
 export const stemMixSchema = z.object({ stems: stemLevels });
 
-export const FIT_KINDS = ["start"] as const;
+export const FIT_KINDS = ["start", "end"] as const;
 
 export const generateRequestSchema = z.object({
   model: z.string(),
@@ -836,7 +836,8 @@ export const generateRequestSchema = z.object({
   /** Make the take repeat with no audible seam (audio/loop.ts). */
   loop: z.boolean().nullish(),
   /** Make the sound exactly `duration_s` long. "start" begins on its first
-   *  sound (audio/fitStart.ts). */
+   *  sound (audio/fitStart.ts); "end" puts the music's ending at the end
+   *  (audio/ending.ts). */
   fit: z.enum(FIT_KINDS).nullish(),
   tags: z.array(z.string()).default([]).transform(normalizeTags),
   session_id: z.string().nullish(),

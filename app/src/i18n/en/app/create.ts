@@ -276,6 +276,8 @@ export const createText = area("create", {
     fitRegion: "Fit to marked region",
     /** Under it, when the region is longer than the model can fill: "Longest: 3:00". */
     fitLongest: "Longest: {length}",
+    /** The same, when it is too short: "Shortest: 0.5s". */
+    fitShortest: "Shortest: {seconds}s",
 
     /** Tracks here are stems: vocals, drums, bass and so on. */
     split: "Split into tracks",

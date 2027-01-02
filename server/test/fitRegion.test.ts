@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { canFit, fitLength, longestFit } from "../../app/src/lib/fit-region.js";
+import { canFit, fitLength } from "../../app/src/lib/fit-region.js";
 
 type Args = Parameters<typeof canFit>;
 const settings = (edit: string | null = null) => ({ edit }) as Args[0];
@@ -16,9 +16,12 @@ describe("canFit", () => {
     ["the longest the model makes", model(), span(0, 10), true],
     ["too long", model(), span(0, 10.1), false],
     ["too long, though the model can extend", model({ supports: { extend: true } }), span(0, 11), false],
+    ["half a second, though it computes as less", model(), span(1.8, 2.3), true],
+    ["the longest, though it computes as more", model({ max_duration_s: 0.7 }), span(0.1, 0.8), true],
     ["too short", model(), span(1, 1.4), false],
     ["no region", model(), null, false],
-    ["music", model({ category: "music" }), span(3, 5), false],
+    ["music", model({ category: "music" }), span(3, 5), true],
+    ["a voice", model({ category: "voice" }), span(3, 5), false],
     ["a model in the browser", model({ browser_bytes: 1 }), span(3, 5), false],
     ["no model", undefined, span(3, 5), false],
   ])("%s", (_name, m, region, can) => {
@@ -28,10 +31,6 @@ describe("canFit", () => {
   it("not while another sound is being edited", () => {
     expect(canFit(settings("extend"), model(), span(3, 5))).toBe(false);
   });
-});
-
-it("gives music that can extend five minutes", () => {
-  expect(longestFit(model({ category: "music", supports: { extend: true } }))).toBe(300);
 });
 
 describe("fitLength", () => {

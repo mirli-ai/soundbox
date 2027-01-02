@@ -414,7 +414,7 @@ export function StudioEditor({
   const videoExport = useVideoExport(storyId, story.data?.title ?? "", picture.video);
   /** The span marked on the timeline's ruler, for exporting just that. */
   const [region, setRegion] = useState<Region | null>(null);
-  /** New sound effects are made to fit the region and land on it. */
+  /** New sounds are made to fit the region and land on it. */
   const [fitRegion, setFitRegion] = useState(false);
   const fit = { region, on: fitRegion, onChange: setFitRegion };
 
@@ -851,7 +851,7 @@ export function StudioEditor({
   // No page-wide Cmd/Ctrl+Enter here: in the studio those keys belong to the
   // script and the chat, and a global one quietly started a generation from
   // whatever prompt the composer last held, which never landed anywhere.
-  const musicSession = useGenerateSession({ hotkey: false });
+  const musicSession = useGenerateSession({ hotkey: false, fit });
   const promptKind = usePromptKind({ ...musicSession, shown: isShown("insert") });
   const soundModels = useMemo(
     () => (musicSession.models ?? []).filter((m) => m.category !== "voice" && isReady(m)),
@@ -898,7 +898,7 @@ export function StudioEditor({
       cfg: preferred.defaults.cfg ?? null,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only the model list or the selected model should retrigger this, not every settings patch
-  }, [soundModels, musicSession.model]);
+  }, [soundModels, musicSession.model, musicSession.settings.modelId]);
 
   /**
    * Submit, and drop the result straight onto the timeline once it resolves
@@ -913,7 +913,9 @@ export function StudioEditor({
     const fitS = fitLength(musicSession.settings, promptKind.model, fit);
     if (region && fitS !== null) {
       const target = { startS: region.start, trackIndex: rackLane, durationS: fitS };
-      return musicSession.submitWith(undefined, { insert: insertTarget(target), fitS });
+      // Music is fitted to its ending, other sounds to their first moment.
+      const kind = promptKind.kind === "music" ? "end" : "start";
+      return musicSession.submitWith(undefined, { insert: insertTarget(target), fit: { kind, seconds: fitS } });
     }
     musicSession.submitWith(undefined, { insert: insertTarget() });
   };
@@ -1590,6 +1592,8 @@ export function StudioEditor({
           // the timeline by the same route a typed prompt would take and
           // shows up in the history beside it. `submitWith` rather than
           // patch-then-submit: the latter renders the previous prompt.
+          // Not fitted to the region, whatever the switch says: it names its
+          // own place, and it may be a door slam.
           insertGenerate(
             { prompt: action.prompt },
             { startS: action.start_s, trackIndex: action.track_index },
@@ -2131,6 +2135,7 @@ export function StudioEditor({
           estimateS={musicSession.estimateS}
           estimateNote={musicSession.estimateNote}
           submitLabel="Generate & insert"
+          fit={fit}
           canSeparate={Boolean(models.data?.some((m) => m.task === "sep"))}
         />
       </TabsContent>

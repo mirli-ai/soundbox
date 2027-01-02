@@ -55,6 +55,7 @@ to follow [Semantic Versioning](https://semver.org/).
 - The website has pages for describing a voice and for seamless loops, each with real takes to play, in all 13 languages.
 - The website has pages for mastering a song and mixing its stems. Switch masters while the song plays, or turn the vocals down.
 - The website has a page for exporting sounds to Godot, Unity, Unreal, the web and mobile, with packs to download. The speech API page shows how to point an app written for ElevenLabs at Mirli.
+- Fit music to a scene: mark a region in the studio and turn on **Fit to marked region** in the **Prompt** panel. The music starts at the region's start and its ending lands on the region's end. Close to a model's longest length it can end a few seconds early. Also `fit: "end"` in the API and `mirli.generate`.
 - Studio stories export captions of their spoken lines as SRT or VTT, with speaker names on or off. `mirli.export_story` takes `captions` too.
 - Download models where huggingface.co is blocked: set **Download mirror** in Settings, or `HF_ENDPOINT`. Files from a mirror are checked against checksums that ship with Mirli, and your Hugging Face token is never sent to one.
 - The create panel, the assistant chat, Voice Lab, Agents, audiobooks, Listen, Calls, the Console and the Studio's script, MIDI, timeline, effects, history and video panels are in Simplified Chinese too. **Settings > Interface** says when a language is only partly translated.
@@ -113,6 +114,7 @@ to follow [Semantic Versioning](https://semver.org/).
 - **Settings > Performance > Compute device** works. Models ran on the graphics card whatever you chose. If you set it to CPU before, it now applies. A change made during a model download takes effect when the download finishes. When the graphics card runs out of memory, the card offers **Use the processor**.
 - Speech to text from ElevenLabs' Python SDK no longer fails with `entity_detection is not supported`.
 - New sounds no longer land on a muted track in the studio.
+- On touch screens, **Find a tempo** in the studio opens when tapped. It added a marker instead.
 - Searching the website's sound effects lists matching sounds first, and a collection only when its name fits the search. Sounds named for what you searched come first, so "doors" opens with doors, not a stairwell. "Boxes" and "knives" find a box and a knife.
 - When the prompt assistant can't be reached, takes too long, refuses the request or returns an error, the message says so instead of blaming Hugging Face.
 - In Mirli Web, the analytics notice is at the top of the page and no longer covers the **Load model** button.
