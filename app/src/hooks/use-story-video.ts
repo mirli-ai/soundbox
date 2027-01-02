@@ -51,7 +51,8 @@ export function useStoryVideo(storyId: string, history: EditHistory): StoryVideo
   const video = picture.data?.video ?? null;
   const markers = picture.data?.markers ?? [];
   const [uploading, setUploading] = useState<number | null>(null);
-  const [unpacking, setUnpacking] = useState(false);
+  /** Videos whose sound is being read. Replacing one mid-read makes it two. */
+  const [reading, setReading] = useState<readonly string[]>([]);
 
   // The same key as the clip edits, so a story event that lands while one of
   // these is in flight does not refetch over it (see `useStoryEvents`).
@@ -206,7 +207,7 @@ export function useStoryVideo(storyId: string, history: EditHistory): StoryVideo
   useEffect(() => {
     if (!pending || tried.current.has(pending.id)) return;
     tried.current.add(pending.id);
-    setUnpacking(true);
+    setReading((ids) => [...ids, pending.id]);
     void (async () => {
       try {
         const { videoSound } = await import("@/lib/video-file");
@@ -217,7 +218,7 @@ export function useStoryVideo(storyId: string, history: EditHistory): StoryVideo
         if (error instanceof ApiError && (error.status === 409 || error.status === 404)) return;
         say(error, "Could not read the video's sound");
       } finally {
-        setUnpacking(false);
+        setReading((ids) => ids.filter((id) => id !== pending.id));
         void qc.invalidateQueries({ queryKey: qk.story(storyId) });
         void qc.invalidateQueries({ queryKey: ["sounds"] });
       }
@@ -228,7 +229,7 @@ export function useStoryVideo(storyId: string, history: EditHistory): StoryVideo
     video,
     markers,
     uploading,
-    unpacking,
+    unpacking: video ? reading.includes(video.id) : false,
     attach,
     remove,
     addMarker,

@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { StoryMarker, StoryVideo } from "@/lib/api";
 import { FilmIcon, FlagIcon, PlusIcon, Trash2Icon } from "@/lib/icons";
-import { lruSet, stillTimes } from "@/lib/filmstrip";
+import { lruSet, lruTouch, stillTimes } from "@/lib/filmstrip";
 import { cn } from "@/lib/utils";
 
 export const FILMSTRIP_HEIGHT = 48;
@@ -77,7 +77,10 @@ export function Filmstrip({
   // each still, and the reader would start over every time.
   const shown = tiles.map((t) => t.at_s).join(",");
   useEffect(() => {
-    const times = shown ? shown.split(",").map(Number).filter((at) => !stills.current.has(at)) : [];
+    const onScreen = shown ? shown.split(",").map(Number) : [];
+    // What is on screen outlives what was scrolled past.
+    lruTouch(stills.current, onScreen);
+    const times = onScreen.filter((at) => !stills.current.has(at));
     if (times.length === 0) return;
     const stop = new AbortController();
     // A moment's rest first: a fling or a zoom passes dozens of spans that

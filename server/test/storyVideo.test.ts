@@ -6,7 +6,7 @@
  */
 
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { mkdtemp, readFile, readdir, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -395,6 +395,17 @@ describe("cleaning up", () => {
     expect(existsSync(path)).toBe(false);
   });
 
+  it("dates a video added by path from now, so a sweep can't take it mid-attach", async () => {
+    const path = join(dataDir, "old.webm");
+    await writeFile(path, await readFile(SILENT));
+    const old = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
+    await utimes(path, old, old);
+    const id = newStory();
+    const { video } = await storyVideos(svc).attachPath(id, path);
+    const kept = storyVideos(svc).file(id, video!.id)!.path;
+    expect(Date.now() - statSync(kept).mtimeMs).toBeLessThan(60_000);
+  });
+
   it("sweeps what has been off for a day, and nothing else", async () => {
     const id = newStory();
     const gone = (await upload(id)).json().video;
@@ -458,7 +469,7 @@ describe("agent tools", () => {
     expect(storyVideos(svc).picture(id).markers).toEqual([]);
 
     if (attached.video.audio === "pending") {
-      await expect(call("mirli.export_video", { story_id: id })).rejects.toThrow("sound isn't on the timeline");
+      await expect(call("mirli.export_video", { story_id: id })).rejects.toThrow(/sound isn't on the timeline.*without_original/);
       expect((await addSound(id, storyVideos(svc).picture(id).video!.id)).statusCode).toBe(201);
     }
     const made = data(await call("mirli.export_video", { story_id: id }));

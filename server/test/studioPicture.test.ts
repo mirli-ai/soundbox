@@ -5,7 +5,7 @@
 
 import { describe, expect, it, vi } from "vitest";
 
-import { lruSet, stillTimes } from "@/lib/filmstrip";
+import { lruSet, lruTouch, stillTimes } from "@/lib/filmstrip";
 import { correction, heardAt } from "@/lib/story-clock";
 
 describe("filmstrip", () => {
@@ -40,6 +40,13 @@ describe("filmstrip", () => {
     lruSet(map, 3, "again", 2, (v) => dropped.push(v));
     expect([...map]).toEqual([[2, "v2"], [3, "again"]]);
     expect(dropped).toEqual(["v1", "v3"]);
+  });
+
+  it("drops what is not on screen first", () => {
+    const map = new Map([[1, "a"], [2, "b"]]);
+    lruTouch(map, [1, 9]);
+    lruSet(map, 3, "c", 2, () => {});
+    expect([...map.keys()]).toEqual([1, 3]);
   });
 });
 

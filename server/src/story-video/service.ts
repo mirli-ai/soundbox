@@ -10,7 +10,7 @@
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createWriteStream, mkdirSync } from "node:fs";
-import { copyFile, mkdtemp, readdir, rename, rm, stat, statfs } from "node:fs/promises";
+import { copyFile, mkdtemp, readdir, rename, rm, stat, statfs, utimes } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, extname, join, parse } from "node:path";
 import { type Readable, Transform } from "node:stream";
@@ -187,6 +187,9 @@ export class StoryVideoService {
     await this.attach(storyId, parse(source).name, async (target) => {
       await this.checkDisk(this.dir, (await stat(source)).size);
       await copyFile(source, target);
+      // The copy keeps the source's date, and the sweep goes by it.
+      const now = new Date();
+      await utimes(target, now, now);
     });
     await this.extractAudio(storyId);
     return this.picture(storyId);
@@ -464,7 +467,7 @@ export class StoryVideoService {
       throw new ModelError("That region has no picture in it.");
     }
     if (row.has_audio && row.audio_sound_id === null && !options.withoutOriginal) {
-      throw new ModelError("The video's own sound isn't on the timeline yet. Open the story in the studio to add it.");
+      throw new ModelError("The video's own sound isn't on the timeline yet. Open the story in the studio to add it, or set without_original to export without it.");
     }
     exportExt(row.codec); // refuses a picture that can't be exported before any work
     const title = fileStem(this.svc.getStory(storyId)!.title);

@@ -39,6 +39,16 @@ export function stillTimes({
   return out;
 }
 
+/** Mark entries of a map used as a cache as in use, so they are dropped last. */
+export function lruTouch<K, V>(map: Map<K, V>, keys: readonly K[]): void {
+  for (const key of keys) {
+    const value = map.get(key);
+    if (value === undefined) continue;
+    map.delete(key);
+    map.set(key, value);
+  }
+}
+
 /** Add to a map used as a cache, dropping the oldest past `limit`. */
 export function lruSet<K, V>(map: Map<K, V>, key: K, value: V, limit: number, drop: (value: V) => void): void {
   const old = map.get(key);
