@@ -70,6 +70,10 @@ export interface SiteAudio {
   element: ReactNode;
 }
 
+/** The element sounding now. A page can have two players (a preview and a
+ *  list); starting one pauses the other. */
+let sounding: HTMLAudioElement | null = null;
+
 /**
  * One `<audio>` element for a page. Nothing is fetched until something plays;
  * the playhead is read every animation frame while playing (not from the
@@ -161,7 +165,11 @@ export function useSiteAudio(queue: SiteTrack[], initialId?: string): SiteAudio 
       <audio
         ref={audioRef}
         preload="none"
-        onPlay={() => setPlaying(true)}
+        onPlay={(e) => {
+          if (sounding !== e.currentTarget) sounding?.pause();
+          sounding = e.currentTarget;
+          setPlaying(true);
+        }}
         onPause={() => setPlaying(false)}
         onTimeUpdate={(e) => {
           if (!dragging.current) setTime(e.currentTarget.currentTime);

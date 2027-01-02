@@ -1,0 +1,43 @@
+import { expect, it } from "vitest";
+import built from "../../app/src/content/sfx/library-search.json";
+import sounds from "../../app/src/content/sfx/library-sounds.json";
+import { buildLibrarySearch, searchLibrary, type LibrarySearchIndex } from "../../app/src/content/sfx/library-search";
+import type { LibrarySound } from "../../app/src/content/sfx/library";
+import { matchesWords, queryWords, startsWords } from "../../app/src/lib/match-words";
+
+const SOUNDS = sounds as unknown as Record<string, LibrarySound[]>;
+const INDEX = built as unknown as LibrarySearchIndex;
+
+it("matches every word in any order", () => {
+  expect(matchesWords("Wooden door, hard slam", queryWords("slam DOOR"))).toBe(true);
+  expect(matchesWords("Wooden door, hard knock", queryWords("door slam"))).toBe(false);
+  expect(matchesWords("Sci-fi laser", queryWords("sci fi"))).toBe(true);
+  expect(matchesWords("anything", queryWords("  “” "))).toBe(true);
+  expect(startsWords("Train passing", ["rain"])).toBe(false);
+});
+
+it("keeps the search index in step with the sound list", () => {
+  expect(INDEX).toEqual(buildLibrarySearch(SOUNDS));
+});
+
+it("finds sounds by title, prompt and group, closest titles first", () => {
+  const slams = searchLibrary(INDEX, queryWords("door slam"));
+  expect(slams.length).toBeGreaterThan(3);
+  expect(slams[0].title).toMatch(/door slam/i);
+  const rain = searchLibrary(INDEX, queryWords("rain"));
+  expect(rain[0].title).toMatch(/\brain/i);
+  expect(searchLibrary(INDEX, queryWords("zzqx"))).toEqual([]);
+  expect(searchLibrary(INDEX, [])).toEqual([]);
+});
+
+it("points each result at the sound's own file and group", () => {
+  const all = Object.values(SOUNDS).flat();
+  const first = new Map(all.map((s) => [s.takes[0].key, s]));
+  // Every title has a letter in one of these, so this is the whole library.
+  const hits = new Map(["a", "e", "i", "o", "u", "y"].flatMap((v) => searchLibrary(INDEX, [v])).map((h) => [h.key, h]));
+  expect(hits.size).toBe(all.length);
+  for (const [key, h] of hits) {
+    expect(first.get(key)?.title).toBe(h.title);
+    expect(first.get(key)?.group).toBe(h.group);
+  }
+});
