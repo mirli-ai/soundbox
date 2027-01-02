@@ -30,6 +30,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { api, type StoryTrack } from "@/lib/api";
+import { getText } from "@/i18n/app";
+import { timelineText } from "@/i18n/en/app/timeline";
 import type { DeviceSpec, TrackDevices } from "@/lib/devices";
 import { qk, useTracks } from "@/lib/queries";
 
@@ -120,7 +122,7 @@ export function useTrackDevices(storyId: string): TrackDevicesApi {
     onError: (err, { lane, specs }) => {
       settle(lane, specs);
       void qc.invalidateQueries({ queryKey: qk.tracks(storyId) });
-      toast.error("Could not save the device rack", { description: err.message });
+      toast.error(getText(timelineText).rack.saveFailed, { description: err.message });
     },
   });
   const saveRef = useRef(save.mutate);
