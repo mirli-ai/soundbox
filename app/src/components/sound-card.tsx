@@ -56,6 +56,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useKeepRow } from "@/components/long-list";
 import { CleanDialog } from "@/components/clean-dialog";
 import { MasterDialog } from "@/components/master-dialog";
 import { AddToSetDialog } from "@/components/add-to-set-dialog";
@@ -222,6 +223,10 @@ export function SoundCard({
   const canExtend = Boolean(onEdit) && Boolean(models?.some((m) => m.task === "gen" && m.supports.extend));
   const canCover = Boolean(onEdit) && Boolean(models?.some((m) => m.task === "gen" && m.supports.cover));
   const [projectMenuOpen, setProjectMenuOpen] = useState(false);
+  useKeepRow(
+    sound.id,
+    renaming || downloading || opening || separating || stemPicker || studioDialog || cleanDialog || masterDialog || exporting || setDialog !== null || projectMenuOpen,
+  );
   /** The ··· menu, controlled so a right-click on a track row can open it. */
   const [moreOpen, setMoreOpen] = useState(false);
   const currentProject = projects?.find((p) => p.id === sound.effective_project_id);

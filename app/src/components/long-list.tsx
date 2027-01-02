@@ -5,8 +5,28 @@
  *
  * Every row sits in one flat array under its own key, so a row that changes
  * group, when a sound arrives above it, keeps its open menu or half-typed name.
+ * A row in the middle of something (`useKeepRow`) is drawn wherever it is.
  */
-import { Fragment, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { Fragment, createContext, useContext, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react";
+
+const KeptRows = createContext<Map<string, number> | null>(null);
+
+/** Keep this row's state while `busy`, however far it is scrolled away. */
+export function useKeepRow(id: string, busy: boolean): void {
+  const kept = useContext(KeptRows);
+  useEffect(() => {
+    if (!busy || !kept) return;
+    kept.set(id, (kept.get(id) ?? 0) + 1);
+    return () => {
+      const left = kept.get(id)! - 1;
+      if (left) kept.set(id, left);
+      else kept.delete(id);
+    };
+  }, [kept, id, busy]);
+}
+
+/** A row, and how far down the window its top is. */
+export type RowPlace = { id: string; top: number };
 
 const GROUP = 50;
 /** How far past the screen rows are drawn, so a scroll finds them there. */
@@ -16,6 +36,9 @@ export function LongList<T extends { id: string }>({
   items,
   rowHeight,
   onEnd,
+  start,
+  onPlace,
+  onNear,
   children,
 }: {
   items: T[];
@@ -23,13 +46,28 @@ export function LongList<T extends { id: string }>({
   rowHeight: number;
   /** Called when the end comes near, if there is more to load. */
   onEnd?: () => void;
+  /** Open with this row where it was. Read once, when the list appears. */
+  start?: RowPlace;
+  /** Called when scrolling pauses, with the first row in the window. */
+  onPlace?: (place: RowPlace) => void;
+  /** Called with the places of the rows drawn, as [first, last] of each group. */
+  onNear?: (drawn: [number, number][]) => void;
   children: (item: T, index: number) => ReactNode;
 }) {
   const groups = Math.ceil(items.length / GROUP);
   /** The mark that starts each group, and one after the last. */
   const marks = useRef(new Map<number, HTMLLIElement>());
-  const [near, setNear] = useState<ReadonlySet<number>>(() => new Set([0]));
+  const [{ startIndex, startTop }] = useState(() => ({
+    startIndex: start ? items.findIndex((item) => item.id === start.id) : -1,
+    startTop: start?.top ?? 0,
+  }));
+  const [near, setNear] = useState<ReadonlySet<number>>(() => new Set([Math.max(0, Math.floor(startIndex / GROUP))]));
+  const [kept] = useState(() => new Map<string, number>());
   const [measured, setMeasured] = useState<ReadonlyMap<number, { count: number; height: number }>>(() => new Map());
+
+  // Worked out for every drawing: a sound arriving above can move a busy row
+  // into a group that is a blank.
+  const busy = new Set(kept.size ? items.flatMap((item, i) => (kept.has(item.id) ? [Math.floor(i / GROUP)] : [])) : []);
 
   const onSeen = useEffectEvent((entries: IntersectionObserverEntry[]) => {
     const now = new Set(near);
@@ -39,7 +77,7 @@ export function LongList<T extends { id: string }>({
       const start = marks.current.get(g);
       const end = marks.current.get(g + 1);
       if (entry.isIntersecting) now.add(g);
-      else if (now.has(g) && start && end && !holdsFocus(start, end)) {
+      else if (now.has(g) && start && end && !busy.has(g) && !holdsFocus(start, end)) {
         // Measured while its rows are still there.
         heights.set(g, { count: countIn(items.length, g), height: end.offsetTop - start.offsetTop });
         now.delete(g);
@@ -59,6 +97,41 @@ export function LongList<T extends { id: string }>({
   useEffect(() => {
     if (atEnd) end();
   }, [atEnd, items.length]);
+
+  const tellNear = useEffectEvent(() => onNear?.([...near].map((g) => [g * GROUP, (g + 1) * GROUP - 1])));
+  useEffect(() => tellNear(), [near]);
+
+  const goToStart = useEffectEvent(() => {
+    const row = startIndex >= 0 && rowAt(marks.current.get(Math.floor(startIndex / GROUP)), startIndex % GROUP);
+    if (!row) return;
+    // The page scrolls in its panel on a wide window, and in the window on a narrow one.
+    for (const box of [document.querySelector('[data-slot="sidebar-inset"]'), window]) box?.scrollBy(0, row.getBoundingClientRect().top - startTop);
+  });
+  // After every effect of this page change, one of which scrolls to the top.
+  useEffect(() => queueMicrotask(() => goToStart()), []);
+
+  const tellPlace = useEffectEvent(() => {
+    for (const g of [...near].sort((a, b) => a - b)) {
+      const next = marks.current.get(g + 1);
+      if (!next || next.getBoundingClientRect().top < 0) continue;
+      for (let i = 0; i < countIn(items.length, g); i++) {
+        const top = rowAt(marks.current.get(g), i)?.getBoundingClientRect().top;
+        if (top !== undefined && top >= 0) return onPlace?.({ id: items[g * GROUP + i]!.id, top });
+      }
+    }
+  });
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onScroll = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => tellPlace(), 100);
+    };
+    document.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("scroll", onScroll, { capture: true });
+    };
+  }, []);
 
   // One element per row for as long as the list stays the same, so that
   // drawing another group doesn't draw the rows already there again.
@@ -92,17 +165,24 @@ export function LongList<T extends { id: string }>({
 
   const rows: ReactNode[] = [];
   for (let g = 0; g < groups; g++) {
-    const from = g * GROUP;
+    const first = g * GROUP;
     const count = countIn(items.length, g);
     const known = measured.get(g);
     const height = known?.count === count ? known.height : count * rowHeight;
     // It looks past its rows only as far as there are more, or it would make the page longer.
-    rows.push(mark(g, height + Math.min(AHEAD_PX, (items.length - from - count) * rowHeight)));
-    if (near.has(g)) for (let i = from; i < from + count; i++) rows.push(row(i));
+    rows.push(mark(g, height + Math.min(AHEAD_PX, (items.length - first - count) * rowHeight)));
+    if (near.has(g) || busy.has(g)) for (let i = first; i < first + count; i++) rows.push(row(i));
     else rows.push(<li key={`blank ${g}`} aria-hidden="true" style={{ height: height - 1 }} />);
   }
   rows.push(mark(groups));
-  return rows;
+  return <KeptRows value={kept}>{rows}</KeptRows>;
+}
+
+/** The nth row after a group's mark. */
+function rowAt(mark: Element | undefined, n: number): Element | null {
+  let row = mark?.nextElementSibling ?? null;
+  for (let i = 0; i < n && row; i++) row = row.nextElementSibling;
+  return row;
 }
 
 const countIn = (total: number, group: number) => Math.min(GROUP, total - group * GROUP);

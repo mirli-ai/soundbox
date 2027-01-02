@@ -9,12 +9,13 @@ const SpeechLibraryPage = lazy(() => import("@/routes/speech-library").then((m) 
 const ProjectsPage = lazy(() => import("@/routes/projects").then((m) => ({ default: m.ProjectsPage })));
 const TrashPage = lazy(() => import("@/routes/trash").then((m) => ({ default: m.TrashPage })));
 const SoundDetailPage = lazy(() => import("@/routes/sound-detail").then((m) => ({ default: m.SoundDetailPage })));
+/* The keys keep All and Music apart, so each one opens and is left on its own. */
 export const libraryRoutes = (
   <>
     <Route path="/create" element={<CreateRedirect />} />
-    <Route path="/library" element={<LibraryPage />} />
+    <Route path="/library" element={<LibraryPage key="all" />} />
     <Route path="/library/sfx" element={<SfxLibraryPage />} />
-    <Route path="/library/music" element={<LibraryPage category="music" />} />
+    <Route path="/library/music" element={<LibraryPage key="music" category="music" />} />
     <Route path="/library/speech" element={<SpeechLibraryPage />} />
     <Route path="/projects" element={<ProjectsPage />} />
     <Route path="/sounds/:id" element={<SoundDetailPage />} />
