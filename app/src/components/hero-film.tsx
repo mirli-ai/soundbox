@@ -37,8 +37,9 @@ export function HeroFilm() {
   }, []);
 
   return (
-    <div className="px-4 pt-4 sm:pt-6">
-      {/* Sized by the window's height as well as its width, so the whole film
+    <div className="relative z-10 px-4 pt-4 sm:pt-6">
+      {/* Stacked above the hero, whose background glow reaches up this far.
+          Sized by the window's height as well as its width, so the whole film
           and the start of the headline fit on the first screen. */}
       <video
         ref={ref}
@@ -49,7 +50,7 @@ export function HeroFilm() {
         playsInline
         poster={assetUrl("/media/posters/claude-first-frame.jpg")}
         aria-label={title}
-        className="border-border bg-dusk mx-auto block aspect-video w-full max-w-[max(20rem,calc(56svh*16/9))] rounded-md border"
+        className="border-border bg-dusk mx-auto block aspect-video w-full object-cover max-w-[max(20rem,calc(56svh*16/9))] rounded-md border"
       >
         <source src={assetUrl("/media/mirli-claude.mp4")} type="video/mp4" />
       </video>
