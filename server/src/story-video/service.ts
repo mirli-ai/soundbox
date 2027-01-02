@@ -262,7 +262,7 @@ export class StoryVideoService {
     this.store.claimAudio(videoId, sound.id);
     if (row.removed_at === null) {
       const lane = this.freeLane(storyId);
-      this.svc.createSegment(storyId, { sound_id: sound.id, track_index: lane, start_s: 0, text: "", kind: "line" });
+      this.svc.createSegment(storyId, { sound_id: sound.id, track_index: lane, start_s: 0, text: "", kind: "line", speaker: "Original sound" });
       this.svc.updateTrack(storyId, lane, { name: "Original sound" });
     }
     this.svc.stories.changed(storyId);

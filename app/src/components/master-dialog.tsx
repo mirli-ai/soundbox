@@ -17,6 +17,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { MasterSettings, Sound } from "@/lib/api";
+import { formatDuration } from "@/lib/format";
 import { Loader2Icon } from "@/lib/icons";
 import { forgetMasterRun, useMasterRuns } from "@/lib/master-jobs";
 import { MASTER_CHARACTERS, MASTER_LOUDNESS } from "@/lib/mastering";
@@ -141,13 +142,42 @@ export function MasterDialog({
 export function StoryExportDialog({
   open,
   onOpenChange,
+  video = false,
+  audio = true,
+  region = null,
   onExport,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Null exports the mix as it is. */
-  onExport: (mastering: MasterSettings | null) => void;
+  /** The story has a video, so the picture can be exported too. */
+  video?: boolean;
+  /** Something on the timeline makes a sound. */
+  audio?: boolean;
+  /** The span marked on the ruler, offered as a part of the video. */
+  region?: { start: number; end: number } | null;
+  /** Null mastering exports the mix as it is. */
+  onExport: (mastering: MasterSettings | null, what: "audio" | "video" | "region") => void;
 }) {
+  const [what, setWhat] = useState<"audio" | "video" | "region">("video");
+  const formats = [
+    ...(video
+      ? [
+          { id: "video" as const, label: "Video" },
+          ...(region
+            ? [
+                {
+                  id: "region" as const,
+                  label: "Marked region",
+                  hint: `${formatDuration(region.start)}–${formatDuration(region.end)}`,
+                },
+              ]
+            : []),
+        ]
+      : []),
+    ...(audio ? [{ id: "audio" as const, label: "Audio" }] : []),
+  ];
+  // The answer from last time may not be on offer any more.
+  const chosen = formats.find((f) => f.id === what)?.id ?? formats[0]?.id ?? "audio";
   const [character, setCharacter] = useState<MasterSettings["character"] | "none">("none");
   const [loudness, setLoudness] = useState(DEFAULTS.loudness);
   return (
@@ -156,6 +186,9 @@ export function StoryExportDialog({
         <DialogHeader>
           <DialogTitle>Export</DialogTitle>
         </DialogHeader>
+        {formats.length > 1 && (
+          <Choice label="Format" options={formats} value={chosen} onChange={setWhat} />
+        )}
         <Choice
           label="Master"
           options={[{ id: "none" as const, label: "Off" }, ...MASTER_CHARACTERS]}
@@ -173,7 +206,7 @@ export function StoryExportDialog({
             autoFocus
             onClick={() => {
               onOpenChange(false);
-              onExport(character === "none" ? null : { character, loudness });
+              onExport(character === "none" ? null : { character, loudness }, chosen);
             }}
           >
             Export

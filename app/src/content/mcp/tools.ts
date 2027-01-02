@@ -454,6 +454,63 @@ export const MCP_TOOLS: McpToolDoc[] = [
     ],
   },
 
+  /* -------------------------------------------------------------- video */
+  {
+    name: "mirli.attach_video",
+    title: "Attach a video",
+    blurb:
+      "Puts a video from this computer behind a story, so its sound can be made to fit. Story time is video time, and the video's own sound gets its own lane.",
+    group: "stories",
+    args: [
+      { name: "story_id", type: "string", required: true },
+      { name: "path", type: "string", required: true, note: "MP4, MOV, WebM or MKV, up to 15 minutes." },
+    ],
+  },
+  {
+    name: "mirli.get_video_frames",
+    title: "Look at the video",
+    blurb:
+      "Returns stills from the story's video as images, so an agent can see what happens and when. Uses ffmpeg if it is installed, or the studio if the story is open there.",
+    group: "stories",
+    args: [
+      { name: "story_id", type: "string", required: true },
+      { name: "times", type: "number[]", note: "Seconds into the video. Eight spread over all of it by default." },
+      { name: "width", type: "number", note: "Pixels wide. Default 640." },
+    ],
+  },
+  {
+    name: "mirli.add_markers",
+    title: "Add markers",
+    blurb: "Names moments on the timeline, such as a cut or a door closing. Clips snap to them in the studio.",
+    group: "stories",
+    args: [
+      { name: "story_id", type: "string", required: true },
+      { name: "markers", type: "object[]", required: true, note: "`at_s`, and optionally `name`." },
+    ],
+  },
+  {
+    name: "mirli.remove_marker",
+    title: "Remove a marker",
+    blurb: "Takes one marker off the timeline.",
+    group: "stories",
+    destructive: true,
+    args: [
+      { name: "story_id", type: "string", required: true },
+      { name: "marker_id", type: "string", required: true },
+    ],
+  },
+  {
+    name: "mirli.export_video",
+    title: "Export the video",
+    blurb: "Writes the video with the timeline as its sound. The picture is copied untouched.",
+    group: "stories",
+    slow: true,
+    args: [
+      { name: "story_id", type: "string", required: true },
+      { name: "mastering", type: "object", note: "`character` and `loudness`, as in master." },
+    ],
+  },
+
   /* -------------------------------------------------------- arrangement */
   {
     name: "mirli.open_in_studio",

@@ -34,6 +34,7 @@ import {
   Redo2Icon,
   RepeatIcon,
   CircleIcon,
+  FlagIcon,
   LayersIcon,
   EllipsisIcon,
   Loader2Icon,
@@ -56,6 +57,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { VoiceAvatar, useVoice } from "@/components/voice-avatar";
 import { LoadingVerb } from "@/components/loading-verb";
+import {
+  FILMSTRIP_HEIGHT,
+  Filmstrip,
+  MARKER_ROW_HEIGHT,
+  MarkerRow,
+} from "@/components/timeline-picture";
 import { usePlayerStore } from "@/lib/player-store";
 import { useRecorder } from "@/hooks/use-recorder";
 import { toast } from "sonner";
@@ -71,12 +78,24 @@ import { computeFades, fadeCurve } from "@/lib/fades";
 import { chainShapeChanged } from "@/lib/devices";
 import type { LaneChain } from "@/lib/device-chain";
 import type { DeviceSpec, TrackDevices } from "@/lib/devices";
-import type { EditKind, Sound, StorySegment, StoryTrack, TrackPatch } from "@/lib/api";
+import type {
+  EditKind,
+  Sound,
+  StoryMarker,
+  StorySegment,
+  StoryTrack,
+  StoryVideo,
+  TrackPatch,
+} from "@/lib/api";
+import { useStoryClock } from "@/lib/story-clock";
 import { ambientTap } from "@/lib/ambient/audio-bus";
 
 /** The story transport's handle in the global one-thing-plays-at-a-time
  *  store, so a clip's own player yields to it and vice versa. */
 const STORY_PLAYER_ID = "story-timeline";
+
+/** No markers, as one array: a fresh one every render would never be equal. */
+const NO_MARKERS: StoryMarker[] = [];
 
 /** Zoom bounds in pixels per second. The floor keeps a long story legible
  *  end-to-end; the ceiling is where a split becomes a precise gesture. */
@@ -502,6 +521,23 @@ export interface StoryTimelineProps {
    * bar.
    */
   toolbarHost?: HTMLElement | null;
+  /** The video this story is scored to, drawn as stills above the lanes. */
+  video?: StoryVideo | null;
+  onRemoveVideo?: () => void;
+  /** A dropped or picked file that has a picture. Without this, a video file
+   *  is imported as its sound. */
+  onVideoFile?: (file: File) => Promise<void>;
+  /** Named points in time. Dragged clips snap to them. */
+  markers?: StoryMarker[];
+  /** Absent where a timeline has no markers, which hides every control. */
+  markerEdits?: {
+    add: (at_s: number) => void;
+    move: (id: string, at_s: number) => void;
+    rename: (id: string, name: string) => void;
+    remove: (id: string) => void;
+  };
+  /** The marked span on the ruler, whether or not it is looping. */
+  onRegionChange?: (region: { start: number; end: number } | null) => void;
 }
 
 export function StoryTimeline({
@@ -551,7 +587,18 @@ export function StoryTimeline({
   onSelectionChange,
   recordRequest,
   toolbarHost,
+  video = null,
+  onRemoveVideo,
+  onVideoFile,
+  markers = NO_MARKERS,
+  markerEdits,
+  onRegionChange,
 }: StoryTimelineProps) {
+  // The rows above the lanes. Everything that turns a pointer's height into a
+  // lane has to allow for them.
+  const markerRow = markerEdits !== undefined && (video !== null || markers.length > 0);
+  const lanesTop =
+    RULER_HEIGHT + (video ? FILMSTRIP_HEIGHT : 0) + (markerRow ? MARKER_ROW_HEIGHT : 0);
   const [pxPerSecond, setPxPerSecond] = useState(DEFAULT_PPS);
   const [playhead, setPlayhead] = useState(0);
   // For play(), which starts from wherever the playhead is parked but must
@@ -601,6 +648,13 @@ export function StoryTimeline({
   ): Promise<void> => {
     setImporting(true);
     try {
+      if (onVideoFile && !file.type.startsWith("audio/") && !/\.(wav|mp3|m4a|flac|aac|oga|opus)$/i.test(file.name)) {
+        const { hasPicture } = await import("@/lib/video-file");
+        if (await hasPicture(file)) {
+          await onVideoFile(file);
+          return;
+        }
+      }
       const wav = await toWav(file, file.name);
       await onImported(wav, stemOf(file.name), at);
     } catch (error) {
@@ -760,8 +814,9 @@ export function StoryTimeline({
   const lanes = useMemo(() => lanesFor(segments, tracks), [segments, tracks]);
 
   const totalDuration = useMemo(
-    () => Math.max(10, ...segments.map((s) => s.start_s + estimateDuration(s))),
-    [segments],
+    () =>
+      Math.max(10, video?.duration_s ?? 0, ...segments.map((s) => s.start_s + estimateDuration(s))),
+    [segments, video],
   );
   /** A screen's worth of empty room past the end, so the last clip isn't
    *  pinned against the right edge with nowhere to drag it. */
@@ -892,6 +947,11 @@ export function StoryTimeline({
   const [looping, setLooping] = useState(false);
   const loopRef = useRef<{ start: number; end: number } | null>(null);
   loopRef.current = looping ? loop : null;
+  const regionRef = useRef(onRegionChange);
+  regionRef.current = onRegionChange;
+  useEffect(() => {
+    regionRef.current?.(loop !== null && loop.end - loop.start >= MIN_CLIP_S ? loop : null);
+  }, [loop]);
 
   /**
    * Everything a dragged clip can line up against, except itself.
@@ -905,6 +965,8 @@ export function StoryTimeline({
       // started, so every clip travelling with the gesture is excluded.
       const skip = typeof except === "string" ? new Set([except]) : except;
       const times = [0, playhead];
+      if (video) times.push(video.duration_s);
+      for (const marker of markers) if (!skip.has(marker.id)) times.push(marker.at_s);
       for (const segment of segments) {
         if (skip.has(segment.id)) continue;
         times.push(segment.start_s);
@@ -912,7 +974,7 @@ export function StoryTimeline({
       }
       return times;
     },
-    [segments, playhead],
+    [segments, playhead, markers, video],
   );
 
   const onEdgeDown = (
@@ -1202,6 +1264,8 @@ export function StoryTimeline({
     built: Map<number, DeviceSpec[]>;
   } | null>(null);
   const rafRef = useRef<number | null>(null);
+  const hasVideoRef = useRef(false);
+  hasVideoRef.current = video !== null;
   const buffersRef = useRef(new Map<string, AudioBuffer>());
 
   const stop = useCallback((): void => {
@@ -1217,6 +1281,7 @@ export function StoryTimeline({
       }
       void audio.ctx.close();
       audioRef.current = null;
+      useStoryClock.getState().setClock(null);
       usePlayerStore.getState().stop(STORY_PLAYER_ID);
     }
     if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
@@ -1227,7 +1292,8 @@ export function StoryTimeline({
   const play = useCallback(async (fromOverride?: number): Promise<void> => {
     stop();
     const audible = segments.filter((s) => !s.muted && s.sound?.file);
-    if (audible.length === 0) return;
+    // A picture plays in silence; an empty story has nothing to play.
+    if (audible.length === 0 && !hasVideoRef.current) return;
 
     // The story and a clip's own player would otherwise talk over each other:
     // claiming the global "now playing" id stops whatever single sound was
@@ -1404,9 +1470,15 @@ export function StoryTimeline({
     }
 
     void ctx.resume();
+    useStoryClock.getState().setClock({ ctx, from, base });
     setPlaying(true);
     const tick = (): void => {
       if (audioRef.current?.ctx !== ctx) return;
+      // A drag has the playhead, and the sound is paused under it.
+      if (scrubRef.current !== null) {
+        rafRef.current = requestAnimationFrame(tick);
+        return;
+      }
       const at = from + (ctx.currentTime - base);
       setPlayhead(Math.max(0, at));
       // Round the loop before the end of the story, and before anything else:
@@ -1451,6 +1523,7 @@ export function StoryTimeline({
   useEffect(
     () => () => {
       const wasPlaying = audioRef.current !== null;
+      useStoryClock.getState().setScrubbing(false);
       stop();
       if (wasPlaying) playingChangeRef.current?.(false);
     },
@@ -1579,6 +1652,13 @@ export function StoryTimeline({
         return;
       }
 
+      // Before mute, which is the same letter without Shift.
+      if (e.key.toLowerCase() === "m" && e.shiftKey && !mod && markerEdits) {
+        e.preventDefault();
+        if (!readOnly) markerEdits.add(round3(playheadRef.current));
+        return;
+      }
+
       if (readOnly) return; // an agent holds the story; reading still works
 
       if (mod && e.key.toLowerCase() === "a") {
@@ -1661,6 +1741,7 @@ export function StoryTimeline({
     onToggleMute,
     onSplit,
     onPaste,
+    markerEdits,
   ]);
 
   /* ---------------------------------------------------------------- render */
@@ -1674,10 +1755,19 @@ export function StoryTimeline({
    * pointer leaves the thin ruler strip — otherwise the playhead would stick
    * the moment your hand drifted a few pixels down into the lanes.
    */
-  const scrubRef = useRef<{ pointerId: number; left: number } | null>(null);
+  const scrubRef = useRef<{ pointerId: number; left: number; at: number } | null>(null);
 
-  const scrubTo = (clientX: number, left: number): void =>
-    setPlayhead(Math.max(0, (clientX - left) / pxPerSecond));
+  const scrubTo = (clientX: number, left: number): void => {
+    const at = Math.max(0, (clientX - left) / pxPerSecond);
+    if (scrubRef.current) scrubRef.current.at = at;
+    setPlayhead(at);
+  };
+
+  /** Put the playhead somewhere, and carry on from there if playing. */
+  const seekTo = (at: number): void => {
+    setPlayhead(at);
+    if (audioRef.current) void playRef.current?.(at);
+  };
 
   /** Shift-drag on the ruler marks a loop instead of moving the playhead —
    *  the same gesture, told apart by the modifier every editor uses for
@@ -1707,8 +1797,8 @@ export function StoryTimeline({
   }): Set<string> => {
     const startS = (box.left - GUTTER) / pxPerSecond;
     const endS = (box.left + box.width - GUTTER) / pxPerSecond;
-    const firstRow = Math.floor((box.top - RULER_HEIGHT) / LANE_HEIGHT);
-    const lastRow = Math.floor((box.top + box.height - RULER_HEIGHT) / LANE_HEIGHT);
+    const firstRow = Math.floor((box.top - lanesTop) / LANE_HEIGHT);
+    const lastRow = Math.floor((box.top + box.height - lanesTop) / LANE_HEIGHT);
     const hit = new Set<string>();
     for (const segment of segments) {
       const row = lanes.indexOf(segment.track_index);
@@ -1755,8 +1845,15 @@ export function StoryTimeline({
       state.active = true;
       // Hand the gesture over: whatever the press started as, it is a
       // selection now, and a playhead that keeps following would be moving
-      // for a reason the user has stopped expressing.
-      onScrubUp(event);
+      // for a reason the user has stopped expressing. Playback picks up where
+      // it was, not where the press landed.
+      if (scrubRef.current?.pointerId === event.pointerId) {
+        scrubRef.current = null;
+        useStoryClock.getState().setScrubbing(false);
+        void audioRef.current?.ctx.resume();
+      } else {
+        onScrubUp(event);
+      }
     }
     const rect = {
       left: Math.min(x, state.x0),
@@ -1795,7 +1892,9 @@ export function StoryTimeline({
       setLooping(true);
       return;
     }
-    scrubRef.current = { pointerId: event.pointerId, left };
+    scrubRef.current = { pointerId: event.pointerId, left, at: 0 };
+    useStoryClock.getState().setScrubbing(true);
+    void audioRef.current?.ctx.suspend();
     scrubTo(event.clientX, left);
   };
 
@@ -1827,8 +1926,13 @@ export function StoryTimeline({
       );
       return;
     }
-    if (scrubRef.current?.pointerId !== event.pointerId) return;
+    const held = scrubRef.current;
+    if (held === null || held.pointerId !== event.pointerId) return;
     scrubRef.current = null;
+    // Playing: start again from where it was let go. Before the picture hears
+    // the drag is over, so it never chases the sound that was left behind.
+    if (audioRef.current) void playRef.current?.(held.at);
+    useStoryClock.getState().setScrubbing(false);
   };
 
   /**
@@ -1907,7 +2011,7 @@ export function StoryTimeline({
         >
           {playing ? <SquareIcon /> : <PlayIcon />}
         </Button>
-        <span className="text-muted-foreground ml-1 font-(family-name:--font-log) text-xs tabular-nums">
+        <span className="text-muted-foreground ml-1 shrink-0 font-(family-name:--font-log) text-xs whitespace-nowrap tabular-nums">
           {formatDuration(playhead)} / {formatDuration(totalDuration)}
         </span>
 
@@ -1979,7 +2083,7 @@ export function StoryTimeline({
                     startS: playhead,
                     track: selected?.track_index ?? 0,
                     x: GUTTER + playhead * pxPerSecond,
-                    y: RULER_HEIGHT + LANE_HEIGHT,
+                    y: lanesTop + LANE_HEIGHT,
                   },
             )
           }
@@ -2006,6 +2110,14 @@ export function StoryTimeline({
             else setSplitArmed((a) => !a);
           }}
         />
+        {markerEdits && (
+          <ToolButton
+            label="Add a marker at the playhead (Shift+M)"
+            icon={<FlagIcon />}
+            disabled={readOnly}
+            onClick={() => markerEdits.add(round3(playhead))}
+          />
+        )}
         <ToolButton
           label="Duplicate the selected clip"
           icon={<CopyIcon />}
@@ -2113,6 +2225,19 @@ export function StoryTimeline({
         ref={scrollRef}
         className="relative min-h-0 flex-1 overflow-auto"
         tabIndex={0}
+        // A file let go anywhere that is not a lane: below them, or on the
+        // stills. Unhandled, the browser would open it over the studio.
+        onDragOver={(e) => {
+          if (!e.dataTransfer.types.includes("Files")) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = readOnly ? "none" : "copy";
+        }}
+        onDrop={(e) => {
+          const file = e.dataTransfer.files?.[0];
+          if (!file) return;
+          e.preventDefault();
+          if (!readOnly) void importFile(file, { start_s: 0, track_index: nextFreeTrack(segments) });
+        }}
         onKeyDown={(e) => {
           if (e.key === "Escape") {
             setSplitArmed(false);
@@ -2142,7 +2267,48 @@ export function StoryTimeline({
             onPointerUp={onScrubUp}
           />
 
+          {(video !== null || markerRow) && (
+            <div className="bg-card sticky z-20 shrink-0" style={{ top: RULER_HEIGHT }}>
+              {video && (
+                <Filmstrip
+                  key={video.id}
+                  video={video}
+                  pxPerSecond={pxPerSecond}
+                  gutter={GUTTER}
+                  scroller={scrollRef}
+                  readOnly={readOnly}
+                  onRemove={() => onRemoveVideo?.()}
+                  onPointerDown={onScrubDown}
+                  onPointerMove={onScrubMove}
+                  onPointerUp={onScrubUp}
+                />
+              )}
+              {markerRow && (
+                <MarkerRow
+                  markers={markers}
+                  pxPerSecond={pxPerSecond}
+                  gutter={GUTTER}
+                  readOnly={readOnly}
+                  snap={(at, id) => round3(snapTime(at, snapTargets(id), pxPerSecond, gridS))}
+                  onSeek={seekTo}
+                  onAdd={(at) => markerEdits.add(round3(at ?? playhead))}
+                  onMove={markerEdits.move}
+                  onRename={markerEdits.rename}
+                  onRemove={markerEdits.remove}
+                />
+              )}
+            </div>
+          )}
+
           <div className="relative min-h-0 flex-1">
+          {markers.map((marker) => (
+            <div
+              key={marker.id}
+              className="bg-foreground/15 pointer-events-none absolute inset-y-0 w-px"
+              style={{ left: GUTTER + marker.at_s * pxPerSecond }}
+              aria-hidden="true"
+            />
+          ))}
           {/* And down the lanes, faintly: what repeats is a span of the whole
               arrangement, not of the ruler. */}
           {looping && loop !== null && loop.end > loop.start && (
@@ -2202,13 +2368,14 @@ export function StoryTimeline({
                 // the browser before any of this runs, which reads as the
                 // timeline simply not accepting the sound.
                 onDragEnter={(e) => {
-                  if (readOnly || !isSoundDrag(e)) return;
+                  if (readOnly || !(isSoundDrag(e) || e.dataTransfer.types.includes("Files"))) return;
                   e.preventDefault();
                   if (dropLane !== lane) setDropLane(lane);
                 }}
                 onDragOver={(e) => {
-                  if (readOnly || !isSoundDrag(e)) return;
+                  if (readOnly || !(isSoundDrag(e) || e.dataTransfer.types.includes("Files"))) return;
                   e.preventDefault();
+                  e.stopPropagation();
                   e.dataTransfer.dropEffect = "copy";
                   if (dropLane !== lane) setDropLane(lane);
                 }}
@@ -2225,6 +2392,7 @@ export function StoryTimeline({
                     e.preventDefault();
                     e.stopPropagation();
                     setDropLane(null);
+                    if (readOnly) return;
                     const rect = e.currentTarget.getBoundingClientRect();
                     void importFile(file, {
                       start_s: round3(Math.max(0, (e.clientX - rect.left) / pxPerSecond)),
@@ -2354,7 +2522,7 @@ export function StoryTimeline({
               className="border-primary bg-primary/15 pointer-events-none absolute z-30 rounded-sm border"
               style={{
                 left: marquee.left,
-                top: marquee.top,
+                top: marquee.top - lanesTop,
                 width: marquee.width,
                 height: marquee.height,
               }}
@@ -2436,7 +2604,7 @@ export function StoryTimeline({
       <input
         ref={fileInputRef}
         type="file"
-        accept={AUDIO_ACCEPT}
+        accept={onVideoFile ? `${AUDIO_ACCEPT},video/*,.mov,.m4v,.mkv` : AUDIO_ACCEPT}
         className="hidden"
         onChange={(e) => {
           const file = e.target.files?.[0];
