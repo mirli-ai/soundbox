@@ -22,7 +22,9 @@
  * ducked and reverbed, which is a per-track decision.
  */
 
-import { KEY_NAMES, SCALE_NAMES } from "@/lib/pitch";
+import { getText } from "@/i18n/app";
+import { timelineText } from "@/i18n/en/app/timeline";
+import { KEY_NAMES } from "@/lib/pitch";
 
 export type DeviceKind =
   | "compressor"
@@ -93,16 +95,25 @@ export interface DeviceDescriptor {
   params: ParamDescriptor[];
 }
 
+/** The names, read when drawn so they follow the app's language. */
+const words = () => getText(timelineText).devices;
+
 export const DEVICES: Record<DeviceKind, DeviceDescriptor> = {
   compressor: {
-    name: "Compressor",
-    blurb: "Evens out a take that swings between a whisper and a shout.",
+    get name() {
+      return words().compressor.name;
+    },
+    get blurb() {
+      return words().compressor.blurb;
+    },
     params: [
-      { key: "threshold", label: "Thresh", min: -60, max: 0, step: 1, unit: "dB", control: "dial" },
-      { key: "ratio", label: "Ratio", min: 1, max: 20, step: 0.5, unit: ":1", control: "dial" },
+      { key: "threshold", get label() { return words().compressor.threshold; }, min: -60, max: 0, step: 1, unit: "dB", control: "dial" },
+      { key: "ratio", get label() { return words().compressor.ratio; }, min: 1, max: 20, step: 0.5, unit: ":1", control: "dial" },
       {
         key: "attack",
-        label: "Attack",
+        get label() {
+          return words().compressor.attack;
+        },
         min: 0.001,
         max: 0.3,
         step: 0.001,
@@ -114,7 +125,9 @@ export const DEVICES: Record<DeviceKind, DeviceDescriptor> = {
       },
       {
         key: "release",
-        label: "Release",
+        get label() {
+          return words().compressor.release;
+        },
         min: 0.01,
         max: 1,
         step: 0.01,
@@ -127,15 +140,21 @@ export const DEVICES: Record<DeviceKind, DeviceDescriptor> = {
     ],
   },
   eq: {
-    name: "EQ",
-    blurb: "Three bands: lift the body, cut the mud, open the top.",
+    get name() {
+      return words().eq.name;
+    },
+    get blurb() {
+      return words().eq.blurb;
+    },
     params: [
-      { key: "low", label: "Low", min: -24, max: 12, step: 0.5, unit: "dB", control: "dial" },
-      { key: "mid", label: "Mid", min: -24, max: 12, step: 0.5, unit: "dB", control: "dial" },
-      { key: "high", label: "High", min: -24, max: 12, step: 0.5, unit: "dB", control: "dial" },
+      { key: "low", get label() { return words().eq.low; }, min: -24, max: 12, step: 0.5, unit: "dB", control: "dial" },
+      { key: "mid", get label() { return words().eq.mid; }, min: -24, max: 12, step: 0.5, unit: "dB", control: "dial" },
+      { key: "high", get label() { return words().eq.high; }, min: -24, max: 12, step: 0.5, unit: "dB", control: "dial" },
       {
         key: "lowFrequency",
-        label: "Lo × Mid",
+        get label() {
+          return words().eq.lowFrequency;
+        },
         min: 80,
         max: 1000,
         step: 10,
@@ -145,7 +164,9 @@ export const DEVICES: Record<DeviceKind, DeviceDescriptor> = {
       },
       {
         key: "highFrequency",
-        label: "Mid × Hi",
+        get label() {
+          return words().eq.highFrequency;
+        },
         min: 1000,
         max: 10000,
         step: 100,
@@ -156,12 +177,18 @@ export const DEVICES: Record<DeviceKind, DeviceDescriptor> = {
     ],
   },
   reverb: {
-    name: "Reverb",
-    blurb: "Puts the line in a room instead of against a dry wall.",
+    get name() {
+      return words().reverb.name;
+    },
+    get blurb() {
+      return words().reverb.blurb;
+    },
     params: [
       {
         key: "decay",
-        label: "Decay",
+        get label() {
+          return words().reverb.decay;
+        },
         min: 0.1,
         max: 10,
         step: 0.1,
@@ -172,7 +199,9 @@ export const DEVICES: Record<DeviceKind, DeviceDescriptor> = {
       },
       {
         key: "preDelay",
-        label: "Pre",
+        get label() {
+          return words().reverb.preDelay;
+        },
         min: 0,
         max: 0.3,
         step: 0.005,
@@ -182,16 +211,22 @@ export const DEVICES: Record<DeviceKind, DeviceDescriptor> = {
         displayUnit: "ms",
         expensive: true,
       },
-      { key: "wet", label: "Mix", min: 0, max: 1, step: 0.01, unit: "", control: "slider" },
+      { key: "wet", get label() { return words().reverb.wet; }, min: 0, max: 1, step: 0.01, unit: "", control: "slider" },
     ],
   },
   delay: {
-    name: "Delay",
-    blurb: "Repeats, fed back on themselves. Depth for free, rhythm if you time it.",
+    get name() {
+      return words().delay.name;
+    },
+    get blurb() {
+      return words().delay.blurb;
+    },
     params: [
       {
         key: "delayTime",
-        label: "Time",
+        get label() {
+          return words().delay.delayTime;
+        },
         min: 0.01,
         max: 1,
         step: 0.01,
@@ -203,32 +238,44 @@ export const DEVICES: Record<DeviceKind, DeviceDescriptor> = {
       },
       {
         key: "feedback",
-        label: "Feedback",
+        get label() {
+          return words().delay.feedback;
+        },
         min: 0,
         max: 0.95,
         step: 0.01,
         unit: "",
         control: "dial",
       },
-      { key: "wet", label: "Mix", min: 0, max: 1, step: 0.01, unit: "", control: "slider" },
+      { key: "wet", get label() { return words().delay.wet; }, min: 0, max: 1, step: 0.01, unit: "", control: "slider" },
     ],
   },
   distortion: {
-    name: "Distortion",
-    blurb: "Grit, from a warm edge to a radio that has given up.",
+    get name() {
+      return words().distortion.name;
+    },
+    get blurb() {
+      return words().distortion.blurb;
+    },
     params: [
-      { key: "distortion", label: "Drive", min: 0, max: 1, step: 0.01, unit: "", control: "dial" },
-      { key: "wet", label: "Mix", min: 0, max: 1, step: 0.01, unit: "", control: "slider" },
+      { key: "distortion", get label() { return words().distortion.distortion; }, min: 0, max: 1, step: 0.01, unit: "", control: "dial" },
+      { key: "wet", get label() { return words().distortion.wet; }, min: 0, max: 1, step: 0.01, unit: "", control: "slider" },
     ],
   },
   gate: {
-    name: "Gate",
-    blurb: "Shuts the track between phrases, so room tone stops piling up.",
+    get name() {
+      return words().gate.name;
+    },
+    get blurb() {
+      return words().gate.blurb;
+    },
     params: [
-      { key: "threshold", label: "Thresh", min: -80, max: 0, step: 1, unit: "dB", control: "dial" },
+      { key: "threshold", get label() { return words().gate.threshold; }, min: -80, max: 0, step: 1, unit: "dB", control: "dial" },
       {
         key: "smoothing",
-        label: "Smooth",
+        get label() {
+          return words().gate.smoothing;
+        },
         min: 0.01,
         max: 0.5,
         step: 0.005,
@@ -240,19 +287,29 @@ export const DEVICES: Record<DeviceKind, DeviceDescriptor> = {
     ],
   },
   limiter: {
-    name: "Limiter",
-    blurb: "A ceiling nothing gets over. Last in the chain, or it is decoration.",
+    get name() {
+      return words().limiter.name;
+    },
+    get blurb() {
+      return words().limiter.blurb;
+    },
     params: [
-      { key: "threshold", label: "Ceiling", min: -24, max: 0, step: 0.5, unit: "dB", control: "dial" },
+      { key: "threshold", get label() { return words().limiter.threshold; }, min: -24, max: 0, step: 0.5, unit: "dB", control: "dial" },
     ],
   },
   autotune: {
-    name: "Autotune",
-    blurb: "Pulls a sung take onto the nearest note. Fast retune is the famous sound.",
+    get name() {
+      return words().autotune.name;
+    },
+    get blurb() {
+      return words().autotune.blurb;
+    },
     params: [
       {
         key: "tuneKey",
-        label: "Key",
+        get label() {
+          return words().autotune.tuneKey;
+        },
         min: 0,
         max: 11,
         step: 1,
@@ -262,13 +319,19 @@ export const DEVICES: Record<DeviceKind, DeviceDescriptor> = {
       },
       {
         key: "scale",
-        label: "Scale",
+        get label() {
+          return words().autotune.scale;
+        },
         min: 0,
         max: 2,
         step: 1,
         unit: "",
         control: "dial",
-        displayValues: SCALE_NAMES,
+        // In the order of `SCALES` in `pitch`.
+        get displayValues() {
+          const { chromatic, major, minor } = getText(timelineText).scales;
+          return [chromatic, major, minor];
+        },
       },
       {
         // The knob that decides whether this is a repair or an effect. Long
@@ -276,7 +339,9 @@ export const DEVICES: Record<DeviceKind, DeviceDescriptor> = {
         // at the bottom of the range the note is simply *there* on the
         // attack, which is the T-Pain setting.
         key: "retune",
-        label: "Retune",
+        get label() {
+          return words().autotune.retune;
+        },
         min: 0,
         max: 0.4,
         step: 0.005,
@@ -286,7 +351,7 @@ export const DEVICES: Record<DeviceKind, DeviceDescriptor> = {
         displayUnit: "ms",
         curve: 2,
       },
-      { key: "amount", label: "Amount", min: 0, max: 1, step: 0.01, unit: "", control: "slider" },
+      { key: "amount", get label() { return words().autotune.amount; }, min: 0, max: 1, step: 0.01, unit: "", control: "slider" },
     ],
   },
 };

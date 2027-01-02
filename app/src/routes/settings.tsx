@@ -12,6 +12,7 @@ import { AlertTriangleIcon, CheckCircle2Icon, CheckIcon, CopyIcon, EyeOffIcon, F
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { PronunciationPanel } from "@/components/audiobook/pronounce";
 import { Combobox } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -45,6 +46,7 @@ import {
   count,
   setLanguage,
   systemLocale,
+  useIsPartlyTranslated,
   useLanguageChoice,
   useText,
   type LanguageChoice,
@@ -265,6 +267,12 @@ function SoundGroup({ settings }: { settings: Settings }) {
           </Select>
         }
       />
+
+      <SettingRow id="pronunciation" stack>
+        <Embedded>
+          <PronunciationPanel bookId={null} />
+        </Embedded>
+      </SettingRow>
     </SettingsGroup>
   );
 }
@@ -810,6 +818,7 @@ function languageOptions(system: string) {
 function InterfaceGroup() {
   const t = useText(settingsText);
   const language = useLanguageChoice();
+  const partial = useIsPartlyTranslated();
   const keep = useUiPrefs((s) => s.sidebarKeepExpanded);
   const background = useUiPrefs((s) => s.background);
   const backgroundReactive = useUiPrefs((s) => s.backgroundReactive);
@@ -838,13 +847,16 @@ function InterfaceGroup() {
         modified={language !== "system"}
         onReset={() => changeLanguage("system")}
         control={
-          <Combobox
-            value={language}
-            onChange={(v) => changeLanguage(v as LanguageChoice)}
-            options={languageOptions(t.interface.languageSystem)}
-            aria-label={t.settings.language.label}
-            className="w-48 sm:w-56"
-          />
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            {partial && <span className="text-muted-foreground text-xs">{t.interface.languagePartial}</span>}
+            <Combobox
+              value={language}
+              onChange={(v) => changeLanguage(v as LanguageChoice)}
+              options={languageOptions(t.interface.languageSystem)}
+              aria-label={t.settings.language.label}
+              className="w-48 sm:w-56"
+            />
+          </div>
         }
       />
       <SettingRow

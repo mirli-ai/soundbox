@@ -20,9 +20,10 @@ The model endpoints return this object:
 | `hf_repo` | string | The Hugging Face repository of its weights. Empty for weights on disk |
 | `gated` | boolean | The repository is gated on Hugging Face |
 | `family` | string | audio.cpp's loader family, such as `stable_audio` |
-| `task` | string | The job it runs: `gen`, `tts`, `vc`, `sep` or `asr` |
+| `task` | string | The job it runs: `gen`, `tts`, `vc`, `sep`, `asr` or `align` |
 | `category` | string | `sfx`, `music`, `voice` or `utility` |
 | `params` | object[] | The knobs the family accepts: the keys `request_options` takes. Empty means the words and the voice are the only controls |
+| `performance_tags` | string[] | Text-to-speech models only: the [performance tags](./PERFORMANCE-TAGS.md) that can be written in a line, such as `pause` or `laugh` |
 | `voice_ids` | string[] | Built-in voice names. Empty when only a reference clip picks a voice |
 | `voice_attributes` | object | The documented [attributes](./API-VOICES.md#voice-attributes) of those voices, by voice id. Voices with none are left out |
 | `requires_voice_reference` | boolean | No default voice; reads only with a cloned one |

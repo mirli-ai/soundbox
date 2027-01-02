@@ -1,25 +1,25 @@
 # Vary a sound for a game
 
-A variation set is a group of takes of one sound, such as six footsteps, that a game plays at random so that it never
-sounds the same twice. Mirli makes the takes, groups them, and exports them with a file that sets up random playback in
+A variation set is a group of variations of one sound, such as six footsteps, that a game plays at random so that it never
+sounds the same twice. Mirli makes the variations, groups them, and exports them with a file that sets up random playback in
 Godot, Unity or Unreal.
 
-## Make variants
+## Make variations
 
-1. In the library, open a sound's **⋯** menu and select **Make variants…**.
+1. In the library, open a sound's **⋯** menu and select **Make variations…**.
 2. Set how many, and how far each may move in pitch, volume and tone.
-3. Click **Make 4 variants**.
+3. Click **Make 4 variations**.
 
-The variants are new sounds in your library, and a new set opens with them and the original. No model is used, so it
+The variations are new sounds in your library, and a new set opens with them and the original. No model is used, so it
 takes a moment. It works on sounds up to 60 seconds long.
 
 - **Pitch** changes the length too: higher is shorter.
 - **Volume** never goes above full level, so a loud sound mostly gets quieter.
 - **Tone** makes the sound brighter or darker above 3 kHz.
 
-## Group your own takes
+## Group your own sounds
 
-1. In the library, click **Select** and tick the takes.
+1. In the library, click **Select** and tick the sounds.
 2. Click **Add to set**.
 3. Name a new set, or pick one you have.
 4. Click **Add**.
@@ -28,11 +28,13 @@ takes a moment. It works on sounds up to 60 seconds long.
 
 ## Listen and adjust
 
-Open **Library > Sets** and pick a set. **Play next** plays one take the way a game would.
+Open **Library > Sets** and pick a set. **Play next** plays one sound the way a game would.
+
+![A set of six gravel footsteps, with its order, random pitch and random volume above the list](../site/public/product/app-variation-set.webp)
 
 | Setting | What it does |
 |---|---|
-| Order | **Random, no repeats** never plays one take twice in a row. **Random** may. **In order** goes through the list |
+| Order | **Random, no repeats** never plays one sound twice in a row. **Random** may. **In order** goes through the list |
 | Random pitch | Shifts each play up or down by up to this much |
 | Random volume | Spreads the plays over plus or minus this much. In Mirli and Unity the loudest is the file's own level, so nothing clips |
 
@@ -65,7 +67,7 @@ player to minus that amount, or a loud sound can clip. Keep the file beside the 
 
 Order, pitch and volume start as you set them in Mirli. The script only turns clips down, over the same range, because
 a volume above 1 [can clip](https://docs.unity.com/en-us/engine/current/script-reference/unityengine/audiosource/playoneshot).
-Pitch is set on the Audio Source, so it can also move a take that is still playing.
+Pitch is set on the Audio Source, so it can also move a sound that is still playing.
 
 To use Unity's own
 [Audio Random Container](https://docs.unity.com/en-us/engine/6000.0/manual/audio/random-container/ui) instead, pick

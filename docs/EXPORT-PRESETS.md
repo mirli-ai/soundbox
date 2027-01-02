@@ -18,8 +18,8 @@ The sounds in your library stay as they are.
 Each export writes one new folder in `exports/sounds/` in the [data directory](./INSTALL-CONFIG.md), named after the
 time and the preset. Mirli never deletes these folders; remove the ones you are done with.
 
-The library's **Export** button lists the sounds the page has loaded, up to 100. Over HTTP and MCP one export takes up
-to 500.
+One export takes up to 500 sounds, from the library, over HTTP and over MCP. On a longer list the library's button says
+**Export first 500**.
 
 ## Save your own preset
 
@@ -122,4 +122,4 @@ A [variation set](./VARIATION-SETS.md#export-a-set) adds `set`, with its name, `
 
 - [Export a variation set](./VARIATION-SETS.md#export-a-set) with a random-playback file for Godot, Unity or Unreal.
 - [Sound export endpoints](./API-SOUNDS.md#export-sounds) to export over HTTP.
-- [`mirli.export_sounds`](./MCP-SOUNDS.md#soundboxexport_sounds) to have an agent do it.
+- [`mirli.export_sounds`](./MCP-SOUNDS.md#mirliexport_sounds) to have an agent do it.

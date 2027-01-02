@@ -64,7 +64,7 @@ export function registerStories(app: FastifyInstance, svc: MirliService): void {
   app.get<StoryParams>("/api/stories/:story_id", async (request) => {
     const story = svc.getStory(request.params.story_id);
     if (story === null) throw new HttpError(404, "Story not found");
-    return story;
+    return { ...story, is_chapter: svc.isChapter(story.id) };
   });
 
   app.patch<StoryParams>("/api/stories/:story_id", async (request) => {
@@ -273,6 +273,7 @@ export function registerStories(app: FastifyInstance, svc: MirliService): void {
     "/api/stories/:story_id/segments/:segment_id/generate",
     async (request, reply) => {
       const body = segmentGenerateSchema.parse(request.body);
+      if (body.word_timings) await svc.requireAligner();
       const job = svc.submitSegmentGenerate(request.params.segment_id, body);
       return reply.code(202).send({ job_id: job.id });
     },

@@ -79,6 +79,10 @@ export const settingsText = area("settings", {
       /** "Auto" is the option `sound.numbersAuto`. */
       description: "Say numbers, dates, money and units as English words. Auto skips models that do it themselves.",
     },
+    pronunciation: {
+      label: "Pronunciation",
+      description: "How names and words are said, except in calls. A book's own rules come first.",
+    },
     device: {
       label: "Compute device",
       /** "Auto" is the option `performance.auto`. */
@@ -493,6 +497,8 @@ export const settingsText = area("settings", {
   interface: {
     /** First option of the language menu. {language} is the system's, in its own name. */
     languageSystem: "System ({language})",
+    /** Beside the language menu, while some pages in that language are still English. */
+    languagePartial: "Partly translated",
     languageFailed: "Could not change the language",
     /** What moves behind the panels. */
     backgrounds: {

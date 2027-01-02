@@ -11,7 +11,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 
 import { buildApp } from "../src/app.js";
 import { Config } from "../src/config.js";
-import { isEnglish, prepareSpeech } from "../src/speech/prepare.js";
+import { isEnglish, prepareSpeech, spokenLanguage } from "../src/speech/prepare.js";
 
 const prepare = (text: string, more: Partial<Parameters<typeof prepareSpeech>[1]> = {}) =>
   prepareSpeech(text, { family: "voxcpm2", readNumbers: "auto", ...more });
@@ -192,8 +192,139 @@ describe("every read goes through it", () => {
     expect(spoken().slice(-2)).toEqual(["Room 5.", "Room five."]);
   });
 
+  describe("the shared dictionary", () => {
+    const rule = (payload: Record<string, unknown>, at = "/api/pronunciations") =>
+      app.inject({ method: "POST", url: at, payload });
+    beforeAll(async () => {
+      expect((await rule({ term: "Siobhan", replacement: "shi-VAWN" })).statusCode).toBe(201);
+      await rule({ term: "3M", replacement: "three em" });
+      await rule({ term: "laughs", replacement: "WRONG" });
+    });
+
+    it("is used by every read, before numbers, and not inside stage directions", async () => {
+      const sound = await speak({ lines: [{ text: "[laughs] Siobhan was with 3M in 1984." }] });
+      const story = app.soundbox.createStory("Test");
+      const line = app.soundbox.createSegment(story.id, { text: "Siobhan." })!;
+      await app.soundbox.generateSegment(line.id, { model: MODEL, load_options: {} });
+      expect(spoken()).toEqual(["shi-VAWN was with three em in nineteen eighty-four.", "shi-VAWN."]);
+      expect(sound.prompt).toContain("Siobhan");
+      for await (const _ of app.soundbox.speakStream(
+        { model: MODEL, text: "Siobhan.", format: "pcm", request_options: {}, save: false, tags: [] },
+        new AbortController().signal,
+      ));
+      expect(vi.mocked(app.soundbox.models.get(MODEL).speakStream!).mock.calls[0]![0]).toBe("shi-VAWN.");
+    });
+
+    it("can be left out of one request, and works with numbers off", async () => {
+      await speak({ lines: [{ text: "Siobhan wants the 5 of them." }], use_dictionary: false });
+      await speak({ lines: [{ text: "Siobhan wants the 5 of them." }], read_numbers: "off" });
+      expect(spoken()).toEqual(["Siobhan wants the five of them.", "shi-VAWN wants the 5 of them."]);
+    });
+
+    it("matches a term that is markup itself", async () => {
+      await rule({ term: "[sic]", replacement: "as written" });
+      await speak({ lines: [{ text: "He wrote [sic] here, [laughs] again." }] });
+      expect(spoken()).toEqual(["He wrote as written here, again."]);
+    });
+
+    it("does not make the listening check fail a right read", async () => {
+      await rule({ term: "PR", replacement: "pull request" });
+      const transcribeOnCpu = vi.fn().mockResolvedValueOnce("Merge the pull request and close the pull request")
+        .mockResolvedValueOnce("Siobhan told Siobhan and Siobhan");
+      vi.spyOn(app.soundbox as never, "qaListener").mockResolvedValue({ id: "asr", model: { transcribeOnCpu } } as never);
+      await speak({ lines: [{ text: "Merge the PR and close the PR" }] });
+      await speak({ lines: [{ text: "Siobhan told Siobhan and Siobhan" }] });
+      expect(transcribeOnCpu).toHaveBeenCalledTimes(2);
+      expect(spoken()).toHaveLength(2);
+    });
+
+    it("plays a term on a model that needs no voice", async () => {
+      const info = { ...app.soundbox.models.get(MODEL).describe(), installed_deps: true };
+      vi.spyOn(app.soundbox, "listModels").mockResolvedValue([
+        { ...info, id: "clones", status: "loaded", requires_voice_reference: true },
+        { ...info, status: "installed" },
+      ] as never);
+      const res = await app.inject({ method: "POST", url: "/api/pronunciations/play", payload: { draft: { term: "Siobhan", replacement: "shi-VAWN" } } });
+      expect(res.json().job.request.model).toBe(MODEL);
+    });
+
+    it("gives way to a book's own rule, and is not applied twice", async () => {
+      await rule({ term: "VAWN", replacement: "TWICE", case_sensitive: true });
+      vi.spyOn(app.soundbox, "listModels").mockResolvedValue([
+        { ...app.soundbox.models.get(MODEL).describe(), status: "installed", installed_deps: true },
+      ]);
+      const played = await app.inject({
+        method: "POST",
+        url: "/api/pronunciations/play",
+        payload: { draft: { term: "Siobhan", replacement: "shi-VAWN", kind: "alias" } },
+      });
+      expect(played.statusCode, played.body).toBe(200);
+      await vi.waitFor(() => expect(spoken()).toEqual(["shi-VAWN"]));
+      vi.mocked(app.soundbox.models.get(MODEL).speak).mockClear();
+      await app.inject({ method: "POST", url: "/api/pronunciations/play", payload: { text: "[laughs] Siobhan." } });
+      await vi.waitFor(() => expect(spoken()).toEqual(["shi-VAWN."]));
+      const post = async (url: string, payload: Record<string, unknown>) => {
+        const res = await app.inject({ method: "POST", url, payload });
+        expect(res.statusCode, res.body).toBe(201);
+        return res.json();
+      };
+      const book = await post("/api/audiobooks", { title: "Book" });
+      const made = await post(`/api/audiobooks/${book.id}/chapters/from-text`, {
+        title: "One",
+        text: "[laughs] Siobhan met Siobhan's friend Aoife in the old town that day.",
+      });
+      await rule({ term: "Aoife", replacement: "EE-fa" }, `/api/audiobooks/${book.id}/pronunciations`);
+      const chapter = made.chapter ?? made;
+      const paragraphs = (await app.inject({ url: `/api/audiobooks/${book.id}/chapters/${chapter.id}/paragraphs` })).json();
+      const p = (paragraphs.paragraphs ?? paragraphs).find((x: { text: string }) => x.text.includes("Siobhan"));
+      vi.mocked(app.soundbox.models.get(MODEL).speak).mockClear();
+      const voiced = await app.inject({ method: "POST", url: `/api/audiobooks/${book.id}/paragraphs/${p.id}/generate`, payload: {} });
+      expect(voiced.statusCode, voiced.body).toBeLessThan(300);
+      await vi.waitFor(() => expect(spoken()).toEqual(["shi-VAWN met shi-VAWN's friend EE-fa in the old town that day."]));
+
+      // The same line read from the studio, or by speak_story.
+      await rule({ term: "Aoife", replacement: "AY-fa" });
+      vi.mocked(app.soundbox.models.get(MODEL).speak).mockClear();
+      await app.soundbox.generateSegment(p.id, { model: MODEL, load_options: {} });
+      expect(spoken()).toEqual(["shi-VAWN met shi-VAWN's friend EE-fa in the old town that day."]);
+    });
+  });
+
   it("refuses an unknown mode", async () => {
     const res = await app.inject({ method: "PATCH", url: "/api/settings", payload: { read_numbers: "loud" } });
     expect(res.statusCode).toBe(422);
   });
+});
+
+describe("the language a line is in", () => {
+  it.each([
+    ["Yes.", {}, "en"],
+    ["Yes.", { language: "auto", voiceLanguage: "German" }, "German"],
+    ["Yes.", { language: "fr-CA", voiceLanguage: "en" }, "fr-CA"],
+    ["Yes.", { textLanguage: "es" }, "es"],
+    ["Yes.", { textLanguage: "en" }, "en"],
+    ["こんにちは。", { voiceLanguage: "English" }, "ja"],
+    ["你好。", {}, "zh"],
+    ["你好。", { voiceLanguage: "Cantonese" }, "yue"],
+    ["안녕하세요.", {}, "ko"],
+    ["Привет.", {}, "ru"],
+    ["Привіт.", {}, null],
+    ["Добрий день", { voiceLanguage: "Ukrainian" }, "Ukrainian"],
+    ["Добър ден", { voiceLanguage: "bg-BG" }, "bg-BG"],
+    ["Привет.", { voiceLanguage: "German" }, "ru"],
+    ["Қайырлы таң", {}, null],
+    ["مرحبا iPhone", { voiceLanguage: "en" }, null],
+    ["The α particle", {}, "en"],
+    ["I love jalapeño tacos", { voiceLanguage: "en-US" }, "en"],
+    ["I love jalapeño tacos and they love me", {}, "en"],
+    ["Guten Morgen, wie geht es dir?", {}, "de"],
+    ["Bonjour, comment ça va?", { voiceLanguage: "English" }, "fr"],
+    ["Buenos días a todos", {}, "es"],
+    ["Ciao, grazie.", {}, "it"],
+    ["Bom dia, tudo bem?", {}, "pt"],
+    ["Het is niet ver van hier.", {}, "nl"],
+    ["Smith & Co.", { voiceLanguage: "en" }, "en"],
+    ["Que sera", {}, "fr"],
+    ["Op de la mer", {}, "es"],
+  ])("%s %o", (text, ctx, language) => expect(spokenLanguage(text, ctx)).toBe(language));
 });

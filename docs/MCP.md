@@ -27,12 +27,12 @@ This reference covers the transports and every tool. To connect a particular ass
 
 ## The tools
 
-There are sixty-four tools in eleven groups. Every name is prefixed `soundbox.`, which this table leaves off.
+There are sixty-five tools in eleven groups. Every name is prefixed `soundbox.`, which this table leaves off.
 
 | Group | Tools | Page |
 |---|---|---|
-| Sounds | `generate`, `separate`, `master`, `clean_speech`, `repair_sound`, `make_variants`, `list_variation_sets`, `save_variation_set`, `enhance_prompt`, `list_models`, `list_sounds`, `get_sound`, `find_similar_sounds`, `delete_sound`, `list_export_presets`, `export_sounds` | [Sound tools](./MCP-SOUNDS.md) |
-| Trash | `list_trash`, `restore_from_trash` | [Sound tools](./MCP-SOUNDS.md#soundboxlist_trash) |
+| Sounds | `generate`, `separate`, `master`, `clean_speech`, `repair_sound`, `make_variants`, `list_variation_sets`, `save_variation_set`, `enhance_prompt`, `list_models`, `list_sounds`, `get_sound`, `find_similar_sounds`, `delete_sound`, `list_export_presets`, `export_sounds`, `batch_sounds` | [Sound tools](./MCP-SOUNDS.md) |
+| Trash | `list_trash`, `restore_from_trash` | [Sound tools](./MCP-SOUNDS.md#mirlilist_trash) |
 | Voices | `list_voices`, `design_voice`, `speak` | [Voice and story tools](./MCP-STORIES.md#voices) |
 | Stories | `create_story`, `list_stories`, `get_story`, `add_lines`, `update_line`, `speak_story`, `delete_line`, `split_line`, `export_story` | [Voice and story tools](./MCP-STORIES.md#stories) |
 | Video | `attach_video`, `get_video_frames`, `add_markers`, `remove_marker`, `export_video` | [Voice and story tools](./MCP-STORIES.md#video) |
@@ -41,17 +41,17 @@ There are sixty-four tools in eleven groups. Every name is prefixed `soundbox.`,
 | Audiobooks | `create_audiobook`, `import_manuscript`, `list_audiobooks`, `get_audiobook`, `delete_audiobook`, `set_character_voice`, `add_pronunciation` | [Audiobook tools](./MCP-AUDIOBOOKS.md#books) |
 | Book text | `edit_paragraph`, `cast_paragraphs`, `lock_paragraphs`, `split_paragraph`, `merge_paragraphs`, `find_replace`, `add_chapter`, `edit_chapter`, `move_chapter`, `delete_chapter` | [Audiobook tools](./MCP-AUDIOBOOKS.md#paragraphs) |
 | Voicing and export | `render_audiobook`, `add_bed`, `master_and_export_audiobook` | [Audiobook tools](./MCP-AUDIOBOOKS.md#voicing-and-export) |
-| Documentation | `search_docs` | [Sound tools](./MCP-SOUNDS.md#soundboxsearch_docs) |
+| Documentation | `search_docs` | [Sound tools](./MCP-SOUNDS.md#mirlisearch_docs) |
 
-Fourteen of them wait on a render, a split or an export before they answer: `generate`, `separate`, `master`, `clean_speech`, `design_voice`, `speak`,
-`speak_story`, `export_story`, `export_video`, `export_sounds`, `open_in_studio`, `render_audiobook`,
+Fifteen of them wait on a render, a split or an export before they answer: `generate`, `separate`, `master`, `clean_speech`, `design_voice`, `speak`,
+`speak_story`, `export_story`, `export_video`, `export_sounds`, `batch_sounds`, `open_in_studio`, `render_audiobook`,
 `master_and_export_audiobook`, and `add_bed` with a prompt. They send [progress notifications](./MCP-CONNECT.md#progress-and-timeouts) while they wait.
 `delete_sound` and `delete_audiobook` move things to the trash, where `restore_from_trash` brings them back. Five
 remove something for good: `delete_line`, `remove_track`, `remove_marker`, `delete_chapter`, and `studio_apply` when it carries
 `delete_clip` with `allow_delete`.
 
 Every tool carries MCP annotations that clients use to decide when to ask before a call. Sixteen only read
-(`readOnlyHint`). Twenty-four add something new and change nothing already there (`destructiveHint: false`), such as
+(`readOnlyHint`). Twenty-five add something new and change nothing already there (`destructiveHint: false`), such as
 `generate`, `repair_sound` and `export_sounds`. The other twenty-four change or delete something that exists
 (`destructiveHint: true`). The table is `TOOL_ANNOTATIONS` in `server/src/mcp/server.ts`.
 

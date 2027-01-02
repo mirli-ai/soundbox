@@ -402,6 +402,8 @@ export class ModelManager {
   /** Called by a background ticker. Returns true if it unloaded something. */
   async maybeAutoUnload(idleMinutes: number): Promise<boolean> {
     if (idleMinutes <= 0 || this._resident === null) return false;
+    // A render can outlast the idle time on a slow computer. It counts from its end.
+    if (this.runtime.busy) this.touch();
     if (Date.now() - this.lastUsed < idleMinutes * 60_000) return false;
     await this.unload();
     return true;

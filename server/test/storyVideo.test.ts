@@ -9,7 +9,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
 import { mkdtemp, readFile, readdir, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -18,6 +18,7 @@ import type { FastifyInstance } from "fastify";
 import { ALL_FORMATS, EncodedPacketSink, FilePathSource, Input } from "mediabunny";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { revealCommand, revealInFileManager } from "../src/file-manager.js";
 import { buildApp } from "../src/app.js";
 import * as dsp from "../src/audio/dsp.js";
 import { Config } from "../src/config.js";
@@ -271,7 +272,46 @@ describe("markers", () => {
     expect((await post({ at_s: -1 })).statusCode).toBe(422);
     expect((await app.inject({ method: "PATCH", url, payload: {} })).statusCode).toBe(422);
     // Another story's marker is not this one's to change.
-    expect(storyVideos(svc).removeMarker(newStory(), early.id)).toBe(false);
+    expect(storyVideos(svc).removeMarkers(newStory(), [early.id])).toBe(false);
+  });
+
+  it("are added and deleted together", async () => {
+    const id = newStory();
+    const url = `/api/stories/${id}/markers`;
+    const res = await app.inject({ method: "POST", url, payload: { markers: [{ at_s: 2 }, { at_s: 1, name: "Cut 1" }] } });
+    expect(res.statusCode).toBe(201);
+    const ids = res.json().markers.map((m: { id: string }) => m.id);
+    expect(storyVideos(svc).picture(id).markers).toHaveLength(2);
+    expect((await app.inject({ method: "POST", url, payload: { markers: [] } })).statusCode).toBe(422);
+    expect((await app.inject({ method: "POST", url: `${url}/delete`, payload: { ids } })).statusCode).toBe(204);
+    expect(storyVideos(svc).picture(id).markers).toEqual([]);
+  });
+
+  it("refuses two with the same id", async () => {
+    const id = newStory();
+    const twin = { id: "0b0e9a52-3a53-4f0e-8a5e-0d3c5c0c9a11", at_s: 1 };
+    const res = await app.inject({ method: "POST", url: `/api/stories/${id}/markers`, payload: { markers: [twin, twin] } });
+    expect(res.statusCode).toBe(400);
+    expect(storyVideos(svc).picture(id).markers).toEqual([]);
+  });
+
+  it("go on the cuts an open studio finds", async () => {
+    const id = newStory();
+    const videos = storyVideos(svc);
+    await expect(videos.markCuts(id)).rejects.toThrow("no video");
+    await upload(id);
+    await expect(videos.markCuts(id)).rejects.toThrow("open in the studio");
+    videos.addMarkers(id, [{ at_s: 0.5, name: "Mine" }]);
+    const ask = vi.spyOn(svc.stories, "ask").mockResolvedValue([0.5, 1.25, 99, "x"]);
+    try {
+      expect((await videos.markCuts(id, 70)).map((m) => [m.at_s, m.name])).toEqual([[1.25, "Cut 1"]]);
+      expect(ask.mock.calls[0]!.slice(0, 3)).toEqual([id, "cuts", { video_id: videos.picture(id).video!.id, sensitivity: 70 }]);
+      // A second run carries on counting.
+      ask.mockResolvedValue([1.25, 1.75]);
+      expect((await videos.markCuts(id)).map((m) => [m.at_s, m.name])).toEqual([[1.75, "Cut 2"]]);
+    } finally {
+      ask.mockRestore();
+    }
   });
 });
 
@@ -298,6 +338,28 @@ describe("export", () => {
     expect(res.statusCode).toBe(200);
     expect(res.headers["content-disposition"]).toContain('filename="Scene one two.mp4"');
     expect(res.rawPayload).toEqual(await readFile(made.path));
+  });
+
+  it("keeps one in the exports folder when asked, and still serves it", async () => {
+    const id = newStory("Harbour");
+    await upload(id);
+    const made = (await run(id, { keep: true, without_original: true }))!;
+    expect(dirname(made.path)).toBe(join(svc.config.paths.root, "exports", "videos"));
+    expect(basename(made.path)).toMatch(/^Harbour [0-9a-f]{8}\.mp4$/);
+    expect((await app.inject(made.url)).rawPayload).toEqual(await readFile(made.path));
+    expect((await readdir(dirname(made.path))).filter((n) => n.endsWith(".part"))).toEqual([]);
+    // Another file that looks like one isn't served.
+    await writeFile(join(dirname(made.path), "Mine 12345678.mp4"), "x");
+    const other = made.url.replace(/[0-9a-f-]{36}\.mp4$/, "12345678-0000-0000-0000-000000000000.mp4");
+    expect((await app.inject(other)).statusCode).toBe(404);
+    expect((await app.inject({ method: "POST", url: `${other}/reveal`, headers: { "x-soundbox": "1" } })).statusCode).toBe(404);
+    await rm(made.path);
+    expect((await app.inject(made.url)).statusCode).toBe(404);
+  });
+
+  it("says so when there is no file manager", async () => {
+    await expect(revealInFileManager("x", ["mirli-no-such-program", []])).rejects.toMatchObject({ status: 501 });
+    expect(revealCommand("C:\\a, b\\c.mp4", "win32")[1]).toEqual(['/select,"C:\\a, b\\c.mp4"']);
   });
 
   it("pads a short soundtrack to the picture's length", async () => {
@@ -351,6 +413,7 @@ describe("export", () => {
     const stem = fileStem("a".repeat(79) + "🎬🎬");
     expect(stem).toBe("a".repeat(79) + "🎬");
     expect(() => encodeURIComponent(stem)).not.toThrow();
+    expect(Buffer.byteLength(fileStem("🎬".repeat(80)))).toBeLessThanOrEqual(220);
   });
 
   it("only serves names it made", async () => {

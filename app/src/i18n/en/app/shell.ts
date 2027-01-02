@@ -27,8 +27,9 @@ export const shellText = area("shell", {
     activity: "Activity",
     trash: "Trash",
     stemSplitter: "Stem splitter",
-    /** Groups of takes of one sound, for games. */
+    /** Groups of variations of one sound, for games. */
     variationSets: "Sets",
+    batch: "Batch",
     console: "Console",
     generate: "Generate",
     calls: "Calls",
@@ -197,6 +198,7 @@ export const shellText = area("shell", {
       selftest: "Model self-test",
       design: "Voice design",
       clean: "Speech clean-up",
+      batch: "Batch",
     },
   },
 
@@ -272,6 +274,7 @@ export const shellText = area("shell", {
       tools: "Go to Tools",
       calls: "Go to Calls",
       library: "Go to Library",
+      batch: "Go to Batch",
       sfx: "Go to SFX",
       music: "Go to Music",
       textToSpeech: "Go to Text to Speech",
@@ -378,7 +381,7 @@ export const shellText = area("shell", {
     },
     music: {
       label: "Music & SFX",
-      hint: "Describe a track or an effect, then arrange the takes.",
+      hint: "Describe a track or an effect, then arrange the results.",
     },
   },
 
@@ -451,7 +454,7 @@ export const shellText = area("shell", {
       sfx: { name: "Sound Effects", blurb: "Effects, foley and ambience from a prompt" },
       speech: { name: "Text to Speech", blurb: "Text read in any voice" },
       "script-builder": { name: "Script Builder", blurb: "Cast a script and lay it on a timeline" },
-      "music-builder": { name: "Music Builder", blurb: "Arrange takes, stems and effects on a timeline" },
+      "music-builder": { name: "Music Builder", blurb: "Arrange sounds, stems and effects on a timeline" },
       "clone-voice": { name: "Clone a Voice", blurb: "A new voice from a short recording" },
       audiobooks: { name: "Audiobooks", blurb: "A manuscript narrated chapter by chapter" },
       "convert-vocals": { name: "Convert Vocals", blurb: "A vocal re-sung in another voice" },

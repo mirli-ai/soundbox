@@ -297,10 +297,16 @@ export class StoryVideoStore {
     return this.marker(storyId, markerId);
   }
 
-  removeMarker(storyId: string, markerId: string): boolean {
-    const gone = this.prep("DELETE FROM story_markers WHERE id=? AND story_id=?").run(markerId, storyId).changes > 0;
-    if (gone) this.touch(storyId);
-    return gone;
+  /** How many of them were there to remove. */
+  removeMarkers(storyId: string, markerIds: string[]): number {
+    return this.conn.transaction(() => {
+      let gone = 0;
+      for (const id of markerIds) {
+        gone += this.prep("DELETE FROM story_markers WHERE id=? AND story_id=?").run(id, storyId).changes;
+      }
+      if (gone > 0) this.touch(storyId);
+      return gone;
+    })();
   }
 
   private touch(storyId: string): void {

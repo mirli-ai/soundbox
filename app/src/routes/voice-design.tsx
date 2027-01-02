@@ -175,7 +175,7 @@ export function VoiceDesignPage() {
           </p>
         ) : (
           <>
-            <div className="space-y-1.5">
+            <div className="space-y-1.5" data-tour="voice-description">
               <Label htmlFor="design-description">{t.description}</Label>
               <Textarea
                 id="design-description"
@@ -187,7 +187,7 @@ export function VoiceDesignPage() {
                 onChange={(e) => setDescription(e.target.value)}
               />
             </div>
-            <div className="space-y-1.5">
+            <div className="space-y-1.5" data-tour="voice-line">
               <Label htmlFor="design-line">{t.sampleLine}</Label>
               <Textarea
                 id="design-line"
@@ -199,7 +199,7 @@ export function VoiceDesignPage() {
             </div>
             <ModelPicker label={words.model} models={designers} value={model?.id ?? ""} onChange={setModelId} />
             <div className="flex justify-end">
-              <Button disabled={!description.trim() || running} onClick={generate}>
+              <Button data-tour="voice-generate" disabled={!description.trim() || running} onClick={generate}>
                 {running ? t.generating : count(t.generate, TAKES)}
               </Button>
             </div>

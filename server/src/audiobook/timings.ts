@@ -10,6 +10,7 @@
  */
 
 import { roundMs } from "../captions.js";
+import { stripTags } from "../speech/tags.js";
 import type { ParagraphTiming } from "./types.js";
 
 /** The fields of a paragraph (core's `Paragraph`) that timing needs. */
@@ -27,12 +28,12 @@ export interface TimedParagraph {
 /** Timings of every audible spoken paragraph, in file seconds, in order. */
 export function paragraphTimings(paragraphs: TimedParagraph[], offsetS = 0, fileDurationS?: number): ParagraphTiming[] {
   const out = paragraphs
-    .filter((p) => p.kind !== "pause" && !p.muted && p.sound_id && (p.duration_s ?? 0) > 0 && p.text.trim())
+    .filter((p) => p.kind !== "pause" && !p.muted && p.sound_id && (p.duration_s ?? 0) > 0 && stripTags(p.text).trim())
     .map((p) => ({
       segment_id: p.id,
       start_s: roundMs(Math.max(0, p.start_s + offsetS)),
       end_s: roundMs(Math.max(0, p.start_s + (p.duration_s ?? 0) + offsetS)),
-      text: p.text.trim(),
+      text: stripTags(p.text).trim(),
       character_id: p.character_id,
     }))
     .sort((a, b) => a.start_s - b.start_s);

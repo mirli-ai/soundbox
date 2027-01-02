@@ -2,8 +2,7 @@
  * Library routes: sounds, non-destructive edits and the tag index.
  */
 
-import { dirname, join } from "node:path";
-import { spawn } from "node:child_process";
+import { join } from "node:path";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 
@@ -15,23 +14,10 @@ import { masterPresets } from "../audio/music-master.js";
 import { SOUND_SORTS, UNSET, type UpdateSoundPatch } from "../db.js";
 import type { Source } from "../schemas.js";
 import { cleanSettingsSchema, masterSettingsSchema, soundEditRequestSchema, soundPatchSchema } from "../schemas.js";
+import { revealInFileManager } from "../file-manager.js";
 import type { MirliService } from "../service.js";
 import { trashItem } from "../trash.js";
 import { HttpError, boolQuery, enumQuery, intQuery, listQuery, permanent, strQuery } from "./helpers.js";
-
-/** Open the OS file manager with `path` selected, one spawn per platform.
- *  Mirli is local-only by design — the server and the browser hitting it
- *  always share a machine — so shelling out here is the same trust boundary
- *  as reading the file off disk in the first place. */
-export function revealInFileManager(path: string): void {
-  const child =
-    process.platform === "win32"
-      ? spawn("explorer.exe", [`/select,${path}`], { detached: true, stdio: "ignore" })
-      : process.platform === "darwin"
-        ? spawn("open", ["-R", path], { detached: true, stdio: "ignore" })
-        : spawn("xdg-open", [dirname(path)], { detached: true, stdio: "ignore" });
-  child.unref();
-}
 
 type IdParams = { Params: { sound_id: string } };
 
@@ -76,6 +62,14 @@ export function registerSounds(app: FastifyInstance, svc: MirliService): void {
     const sound = svc.getSound(request.params.sound_id);
     if (sound === null) throw new HttpError(404, "Sound not found");
     return sound;
+  });
+
+  /** When each word is said, for speech made with `word_timings`. */
+  app.get<IdParams>("/api/sounds/:sound_id/words", async (request) => {
+    if (svc.getSound(request.params.sound_id) === null) throw new HttpError(404, "Sound not found");
+    const words = svc.soundWords(request.params.sound_id);
+    if (words === null) throw new HttpError(404, "This sound has no word timings. Set word_timings when it is spoken.");
+    return words;
   });
 
   app.patch<IdParams>("/api/sounds/:sound_id", async (request) => {
@@ -191,7 +185,7 @@ export function registerSounds(app: FastifyInstance, svc: MirliService): void {
   app.post<IdParams>("/api/sounds/:sound_id/reveal", async (request, reply) => {
     const path = svc.absolutePath(request.params.sound_id);
     if (path === null) throw new HttpError(404, "Sound not found");
-    revealInFileManager(path);
+    await revealInFileManager(path);
     return reply.code(204).send();
   });
 

@@ -8,8 +8,8 @@
 import { getText } from "@/i18n/app";
 import { sharedText } from "@/i18n/en/app/shared";
 import { fmt } from "@/i18n/format";
-import type { ReactNode } from "react";
-import { ArrowUpDownIcon, ChevronDownIcon, XIcon } from "@/lib/icons";
+import type { ComponentProps, ReactNode } from "react";
+import { ArrowUpDownIcon, ChevronDownIcon, SlidersHorizontalIcon, XIcon } from "@/lib/icons";
 
 import {
   DropdownMenu,
@@ -81,10 +81,13 @@ export function SortMenu<T extends string>({
   value,
   options,
   onChange,
+  compact,
 }: {
   value: T;
   options: { value: T; label: string }[];
   onChange: (v: T) => void;
+  /** Only the icon, for a row with no room. The button keeps its full name. */
+  compact?: boolean;
 }) {
   const current = options.find((o) => o.value === value)?.label ?? value;
   return (
@@ -92,7 +95,7 @@ export function SortMenu<T extends string>({
       <DropdownMenuTrigger asChild>
         <button type="button" className={cn(PILL, PILL_OFF)} aria-label={fmt(getText(sharedText).changeSort, { current })}>
           <ArrowUpDownIcon aria-hidden="true" />
-          <span className="text-foreground">{current}</span>
+          {!compact && <span className="text-foreground">{current}</span>}
           <ChevronDownIcon aria-hidden="true" />
         </button>
       </DropdownMenuTrigger>
@@ -106,6 +109,33 @@ export function SortMenu<T extends string>({
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/** One button for a whole row of filters, where a phone has no room for them.
+ *  It is filled, with their number, while any is on. */
+export function FilterButton({
+  label,
+  count,
+  countLabel,
+  ...props
+}: {
+  label: string;
+  count: number;
+  /** What a screen reader says for the number. */
+  countLabel: string;
+} & ComponentProps<"button">) {
+  return (
+    <button type="button" className={cn(PILL, count > 0 ? PILL_ON : PILL_OFF)} {...props}>
+      <SlidersHorizontalIcon aria-hidden="true" />
+      {label}
+      {count > 0 && (
+        <>
+          <span className="readout" aria-hidden="true">{count}</span>
+          <span className="sr-only">{countLabel}</span>
+        </>
+      )}
+    </button>
   );
 }
 
@@ -161,13 +191,13 @@ export function ChoicePills<T extends string>({
 /** One chosen filter value, as a chip whose × clears only it. */
 export function FilterChip({ label, onClear }: { label: string; onClear: () => void }) {
   return (
-    <span className="bg-muted text-foreground inline-flex h-9 items-center gap-1 rounded-full pr-1 pl-3 text-sm">
-      {label}
+    <span className="bg-muted text-foreground inline-flex h-9 max-w-full items-center gap-1 rounded-full pr-1 pl-3 text-sm">
+      <span className="truncate" title={label}>{label}</span>
       <button
         type="button"
         onClick={onClear}
         aria-label={fmt(getText(sharedText).clearNamed, { label })}
-        className="text-muted-foreground hover:text-foreground hover:bg-background/60 rounded-full p-0.5"
+        className="text-muted-foreground hover:text-foreground hover:bg-background/60 shrink-0 rounded-full p-0.5"
       >
         <XIcon className="size-3" />
       </button>

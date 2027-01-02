@@ -11,10 +11,11 @@ import * as dsp from "../audio/dsp.js";
 import { masterSettingsSchema } from "../schemas.js";
 import type { MirliService } from "../service.js";
 import { MAX_VIDEO_BYTES, MAX_VIDEO_S } from "../story-video/media.js";
-import { AudioAlreadyInError, VideoTooLargeError, fileStem, storyVideos } from "../story-video/service.js";
+import { AudioAlreadyInError, MAX_MARKERS, VideoTooLargeError, fileStem, storyVideos } from "../story-video/service.js";
 import { disposition } from "./audiobook-export.js";
 import { send } from "./files.js";
 import { HttpError, strQuery } from "./helpers.js";
+import { revealInFileManager } from "../file-manager.js";
 
 type StoryParams = { Params: { story_id: string } };
 type VideoParams = { Params: { story_id: string; video_id: string } };
@@ -32,6 +33,8 @@ const markerCreateSchema = z.object({
   at_s: markerAtSchema,
   name: markerNameSchema.optional(),
 });
+const markersCreateSchema = z.object({ markers: z.array(markerCreateSchema).min(1).max(MAX_MARKERS) });
+const markersDeleteSchema = z.object({ ids: z.array(z.string()).min(1).max(MAX_MARKERS) });
 const markerPatchSchema = z
   .object({ at_s: markerAtSchema.optional(), name: markerNameSchema.min(1).optional() })
   .refine((p) => p.at_s !== undefined || p.name !== undefined, "Nothing to update");
@@ -40,6 +43,8 @@ const videoExportSchema = z.object({
   region: z.object({ from_s: z.number().min(0), to_s: z.number().min(0) }).nullish(),
   /** Export although the video's own sound is not on the timeline yet. */
   without_original: z.boolean().optional(),
+  /** Write a whole video to the exports folder, for good. */
+  keep: z.boolean().optional(),
 });
 
 export function registerStoryVideo(app: FastifyInstance, svc: MirliService): void {
@@ -132,8 +137,20 @@ export function registerStoryVideo(app: FastifyInstance, svc: MirliService): voi
 
   app.post<StoryParams>("/api/stories/:story_id/markers", async (request, reply) => {
     requireStory(request.params.story_id);
-    const [marker] = videos.addMarkers(request.params.story_id, [markerCreateSchema.parse(request.body ?? {})]);
+    const body = request.body ?? {};
+    if (typeof body === "object" && "markers" in body) {
+      const markers = videos.addMarkers(request.params.story_id, markersCreateSchema.parse(body).markers);
+      return reply.code(201).send({ markers });
+    }
+    const [marker] = videos.addMarkers(request.params.story_id, [markerCreateSchema.parse(body)]);
     return reply.code(201).send(marker);
+  });
+
+  /** Several at once, for undoing several added at once. */
+  app.post<StoryParams>("/api/stories/:story_id/markers/delete", async (request, reply) => {
+    requireStory(request.params.story_id);
+    videos.removeMarkers(request.params.story_id, markersDeleteSchema.parse(request.body ?? {}).ids);
+    return reply.code(204).send();
   });
 
   app.patch<MarkerParams>("/api/stories/:story_id/markers/:marker_id", async (request) => {
@@ -144,7 +161,7 @@ export function registerStoryVideo(app: FastifyInstance, svc: MirliService): voi
   });
 
   app.delete<MarkerParams>("/api/stories/:story_id/markers/:marker_id", async (request, reply) => {
-    if (!videos.removeMarker(request.params.story_id, request.params.marker_id)) throw new HttpError(404, "Marker not found");
+    if (!videos.removeMarkers(request.params.story_id, [request.params.marker_id])) throw new HttpError(404, "Marker not found");
     return reply.code(204).send();
   });
 
@@ -152,11 +169,13 @@ export function registerStoryVideo(app: FastifyInstance, svc: MirliService): voi
 
   app.post<StoryParams>("/api/stories/:story_id/video/export", async (request, reply) => {
     requireStory(request.params.story_id);
-    const { mastering, region, without_original } = videoExportSchema.parse(request.body ?? {});
+    const { mastering, region, without_original, keep } = videoExportSchema.parse(request.body ?? {});
     const job = videos.submitExport(request.params.story_id, {
       mastering: mastering ?? null,
       region: region ?? null,
       withoutOriginal: without_original,
+      // A region's sound is only half of its file: nothing to keep.
+      keep: keep && !region,
     });
     return reply.code(202).send({ job_id: job.id });
   });
@@ -170,6 +189,16 @@ export function registerStoryVideo(app: FastifyInstance, svc: MirliService): voi
       const ext = file.slice(file.lastIndexOf("."));
       const mime = ext === ".wav" ? "audio/wav" : ext === ".mov" ? "video/quicktime" : "video/mp4";
       return send(reply, path, mime, file, disposition(fileStem(svc.getStory(story_id)?.title ?? "") + ext));
+    },
+  );
+
+  app.post<{ Params: { story_id: string; file: string } }>(
+    "/api/stories/:story_id/video/exports/:file/reveal",
+    async (request, reply) => {
+      const path = await videos.exportFile(request.params.file);
+      if (path === null) throw new HttpError(404, "That export is gone. Export again.");
+      await revealInFileManager(path);
+      return reply.code(204).send();
     },
   );
 }

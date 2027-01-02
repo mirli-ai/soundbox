@@ -10,12 +10,13 @@
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createWriteStream, mkdirSync } from "node:fs";
-import { copyFile, mkdtemp, readdir, rename, rm, stat, statfs, utimes } from "node:fs/promises";
+import { copyFile, mkdtemp, readFile, readdir, rename, rm, stat, statfs, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, extname, join, parse } from "node:path";
 import { type Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
+import { ORIGINAL_SOUND } from "../duck-lanes.js";
 import * as dsp from "../audio/dsp.js";
 import { capture, detectFfmpeg } from "../audio/encode.js";
 import { resampleFast } from "../audio/master.js";
@@ -37,6 +38,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const DISK_RESERVE_BYTES = 512 * 1024 * 1024;
 export const MAX_MARKERS = 500;
 export const MAX_FRAMES = 12;
+/** Reading every frame of 15 minutes of video. */
+const SCAN_TIMEOUT_MS = 10 * 60_000;
 /** The highest lane the segment schema allows. */
 const MAX_LANE = 16;
 
@@ -97,8 +100,16 @@ export function storyVideos(svc: MirliService): StoryVideoService {
 export function fileStem(name: string): string {
   // eslint-disable-next-line no-control-regex
   const clean = name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").replace(/^[. ]+|[. ]+$/g, "");
-  // By character: half an emoji can't go in a header.
-  return [...clean].slice(0, 80).join("").trim() || "Video";
+  // By character, as half an emoji can't go in a header, up to 80 of them and
+  // what a file system takes: 255 bytes, with room for an id and an ending.
+  let out = "";
+  let bytes = 0;
+  for (const c of [...clean].slice(0, 80)) {
+    bytes += Buffer.byteLength(c);
+    if (bytes > 220) break;
+    out += c;
+  }
+  return out.trim() || "Video";
 }
 
 export class StoryVideoService {
@@ -112,7 +123,13 @@ export class StoryVideoService {
     return this.svc.config.paths.videos;
   }
 
-  /** Exports waiting to be downloaded. Swept after a day. */
+  /** Where an export goes to stay. */
+  private get keptDir(): string {
+    return join(this.svc.config.paths.root, "exports", "videos");
+  }
+
+  /** Exports waiting to be downloaded. Swept after a day. Also a note for each
+   *  kept one, `<id>.kept`, with its file's name. */
   private get exportsDir(): string {
     return join(this.svc.config.paths.cache, "video-exports");
   }
@@ -278,9 +295,9 @@ export class StoryVideoService {
   private placeAudio(storyId: string, soundId: string): void {
     const lane = this.freeLane(storyId);
     this.svc.createSegment(storyId, {
-      sound_id: soundId, track_index: lane, start_s: 0, text: "", kind: "line", speaker: "Original sound",
+      sound_id: soundId, track_index: lane, start_s: 0, text: "", kind: "line", speaker: ORIGINAL_SOUND,
     });
-    this.svc.updateTrack(storyId, lane, { name: "Original sound" });
+    this.svc.updateTrack(storyId, lane, { name: ORIGINAL_SOUND, speech: true });
   }
 
   /** The video's sound track turned out to be empty. */
@@ -337,6 +354,8 @@ export class StoryVideoService {
     this.requireStory(storyId);
     const existing = this.store.markers(storyId);
     if (existing.length + markers.length > MAX_MARKERS) throw new ModelError(`A story can have up to ${MAX_MARKERS} markers.`);
+    const given = markers.flatMap((m) => m.id ?? []);
+    if (new Set(given).size < given.length) throw new ModelError("Two markers have the same id.");
     const ids = new Set(existing.map((m) => m.id));
     let n = existing.length;
     const added = markers.map((m) => ({
@@ -355,10 +374,38 @@ export class StoryVideoService {
     return marker;
   }
 
-  removeMarker(storyId: string, markerId: string): boolean {
-    const gone = this.store.removeMarker(storyId, markerId);
+  /** True when any of them was there to remove. */
+  removeMarkers(storyId: string, markerIds: string[]): boolean {
+    const gone = this.store.removeMarkers(storyId, markerIds) > 0;
     if (gone) this.svc.stories.changed(storyId);
     return gone;
+  }
+
+  /**
+   * Put a marker on every cut in the picture. The studio reads the frames, so
+   * it has to be open. Cuts that already have a marker are left alone.
+   */
+  async markCuts(storyId: string, sensitivity = 50): Promise<StoryMarker[]> {
+    this.requireStory(storyId);
+    const row = this.store.current(storyId);
+    if (row === null) throw new ModelError("This story has no video.");
+    let reply: unknown;
+    try {
+      reply = await this.svc.stories.ask(storyId, "cuts", { video_id: row.id, sensitivity }, SCAN_TIMEOUT_MS);
+    } catch (exc) {
+      if (exc instanceof StudioNotOpenError) throw new ModelError("Finding cuts needs the story open in the studio.");
+      throw exc;
+    }
+    if (this.store.current(storyId)?.id !== row.id) throw new ModelError("The video changed meanwhile. Try again.");
+    const near = 0.5 / (row.fps ?? 25);
+    const marked = this.store.markers(storyId);
+    const cuts = (Array.isArray(reply) ? reply : []).filter(
+      (at): at is number =>
+        typeof at === "number" && at >= 0 && at <= row.duration_s && !marked.some((m) => Math.abs(m.at_s - at) <= near),
+    );
+    if (cuts.length === 0) return [];
+    const first = Math.max(0, ...marked.map((m) => Number(/^Cut (\d+)$/.exec(m.name)?.[1] ?? 0))) + 1;
+    return this.addMarkers(storyId, cuts.map((at, i) => ({ at_s: Math.round(at * 1000) / 1000, name: `Cut ${first + i}` })));
   }
 
   /* ---------------------------------------------------------------- frames */
@@ -497,7 +544,7 @@ export class StoryVideoService {
     handle.progress(0.05, "Mixing", "encoding");
     const soundtrack = await this.soundtrack(storyId, mastering, handle);
     const id = randomUUID();
-    const dir = keep ? join(this.svc.config.paths.root, "exports", "videos") : this.exportsDir;
+    const dir = keep ? this.keptDir : this.exportsDir;
     mkdirSync(dir, { recursive: true });
 
     if (region) {
@@ -511,13 +558,16 @@ export class StoryVideoService {
     }
 
     const ext = exportExt(row.codec);
-    const path = join(dir, keep ? `${title} ${id.slice(0, 8)}${ext}` : id + ext);
+    const name = keep ? `${title} ${id.slice(0, 8)}${ext}` : id + ext;
+    const path = join(dir, name);
+    // Under another name until it is whole: a crash leaves no broken video.
+    const part = join(dir, `${id}.part`);
     await this.checkDisk(dir, row.size_bytes);
     handle.progress(0.4, "Writing the video", "encoding");
     try {
       await muxVideo({
         source: join(this.dir, row.filename),
-        target: path,
+        target: part,
         codec: row.codec,
         durationS: row.duration_s,
         sizeBytes: row.size_bytes,
@@ -527,9 +577,14 @@ export class StoryVideoService {
           if (!handle.cancelled) handle.progress(0.4 + p * 0.6);
         },
       });
+      await rename(part, path);
     } catch (exc) {
-      await rm(path, { force: true }).catch(() => {});
+      await rm(part, { force: true }).catch(() => {});
       throw exc;
+    }
+    if (keep) {
+      mkdirSync(this.exportsDir, { recursive: true });
+      await writeFile(join(this.exportsDir, `${id}.kept`), name);
     }
     return { ...this.exported(storyId, id, "video", ext, title, (await stat(path)).size, row.duration_s), path };
   }
@@ -547,11 +602,15 @@ export class StoryVideoService {
     };
   }
 
-  /** An export waiting to be downloaded. Null for a name that isn't one. */
+  /** An export on this disk, waiting to be downloaded or kept. Null for a name that isn't one. */
   async exportFile(file: string): Promise<string | null> {
     if (!/^[0-9a-f-]{36}\.(mp4|mov|wav)$/.test(file)) return null;
     const path = join(this.exportsDir, file);
-    return (await stat(path).catch(() => null))?.isFile() ? path : null;
+    if ((await stat(path).catch(() => null))?.isFile()) return path;
+    const name = await readFile(join(this.exportsDir, `${file.slice(0, 36)}.kept`), "utf8").catch(() => null);
+    if (name === null || extname(name) !== extname(file)) return null;
+    const kept = join(this.keptDir, basename(name));
+    return (await stat(kept).catch(() => null))?.isFile() ? kept : null;
   }
 
   /* --------------------------------------------------------------- cleanup */
@@ -582,6 +641,7 @@ export class StoryVideoService {
   /** Also before every export: a server can run for weeks. */
   private async sweepExports(now = Date.now()): Promise<void> {
     await sweepDir(this.exportsDir, now - DAY_MS, () => true);
+    await sweepDir(this.keptDir, now - DAY_MS, (name) => name.endsWith(".part"));
   }
 }
 

@@ -17,6 +17,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 
+import { wordsIntl, getText, useText } from "@/i18n/app";
+import { singingText } from "@/i18n/en/app/singing";
+import { fmt } from "@/i18n/format";
 import { SiteCollectionHeader, SitePlayButton, SiteTrackList, SiteTrackRow } from "@/components/site/site-tracks";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,7 +37,7 @@ import { usePlayerStore } from "@/lib/player-store";
 import { useSounds, useTrainedVoices } from "@/lib/queries";
 import { SQUIRCLE_BOX } from "@/lib/squircle";
 import { cn } from "@/lib/utils";
-import { inScale, keyName, type Mode as KeyMode } from "@/lib/key-detect";
+import { inScale, keyLabel, keyName, type Mode as KeyMode } from "@/lib/key-detect";
 import { isBlackKey, noteName } from "@/lib/vocal-coach";
 
 /**
@@ -51,9 +54,10 @@ export function lengthFor(lyrics: string): { seconds: number; lines: number } {
   return { lines, seconds: Math.min(60, Math.max(20, Math.round((6 + lines * 5) / 5) * 5)) };
 }
 
-/** "Dec 2, 2026": US order, the month in words so it never reads as 2 December. */
+/** "Dec 2, 2026": in English always US order, the month in words so it never reads as 2 December. */
 export function shortDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  const intl = wordsIntl();
+  return new Date(iso).toLocaleDateString(intl.startsWith("en") ? "en-US" : intl, { month: "short", day: "numeric", year: "numeric" });
 }
 
 /** The voice's style prompt: its notes' "Style:" line. */
@@ -100,7 +104,7 @@ export function VoiceArt({ voice, className, letter = "text-6xl" }: { voice: Voi
 export function demoSound(voice: Voice): Sound {
   return {
     id: `demo-${voice.id}`,
-    name: `${voice.name}: demo`,
+    name: fmt(getText(singingText).page.demoName, { name: voice.name }),
     file: `/api/voices/${voice.id}/demo`,
     duration_s: 0,
     peaks: [],
@@ -169,6 +173,7 @@ function KeyPicker({
   onTonic: (pc: number) => void;
   onMode: (m: KeyMode) => void;
 }) {
+  const t = useText(singingText);
   const pc = (m: number) => ((m % 12) + 12) % 12;
   const low = centre - 12 - pc(centre);
   const notes = Array.from({ length: 25 }, (_, i) => low + i);
@@ -178,8 +183,8 @@ function KeyPicker({
   return (
     <div className="grid gap-2">
       <div className="flex items-center gap-3">
-        <span className="font-heading text-lg font-semibold">{keyName(tonic, mode)}</span>
-        <div className="bg-muted flex rounded-full p-0.5 text-xs font-medium" role="radiogroup" aria-label="Major or minor">
+        <span className="font-heading text-lg font-semibold">{keyLabel(tonic, mode)}</span>
+        <div className="bg-muted flex rounded-full p-0.5 text-xs font-medium" role="radiogroup" aria-label={t.page.majorOrMinor}>
           {(["major", "minor"] as const).map((m) => (
             <button
               key={m}
@@ -189,12 +194,12 @@ function KeyPicker({
               onClick={() => onMode(m)}
               className={cn("rounded-full px-3 py-1 capitalize", mode === m ? "bg-foreground text-background" : "text-muted-foreground")}
             >
-              {m}
+              {t.keys.modes[m]}
             </button>
           ))}
         </div>
       </div>
-      <div className="relative h-24 select-none" role="radiogroup" aria-label="Home note">
+      <div className="relative h-24 select-none" role="radiogroup" aria-label={t.page.homeNote}>
         {whites.map((m, i) => (
           <button
             key={m}
@@ -252,6 +257,8 @@ export function SingingVoicePage() {
 }
 
 function ArtistPage({ voice }: { voice: Voice }) {
+  const text = useText(singingText);
+  const t = text.page;
   const qc = useQueryClient();
   const navigate = useNavigate();
   const setVoiceKey = useConvertPrefs((s) => s.setVoiceKey);
@@ -266,7 +273,9 @@ function ArtistPage({ voice }: { voice: Voice }) {
     () => (sounds.data?.items ?? []).filter((s) => s.name.startsWith(prefix) && s.name.endsWith("(vocal)")),
     [sounds.data, prefix],
   );
-  const queue = useMemo(() => [...(hasDemo ? [demoSound(voice)] : []), ...songs], [hasDemo, voice, songs]);
+  // `text`: the demo is named in the language of the moment.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const queue = useMemo(() => [...(hasDemo ? [demoSound(voice)] : []), ...songs], [hasDemo, voice, songs, text]);
   const player = usePlay(queue);
   const first = queue[0];
 
@@ -304,13 +313,13 @@ function ArtistPage({ voice }: { voice: Voice }) {
       if (!res.ok || !body.id) throw new Error(body.detail ?? res.statusText);
       setJobId(body.id);
     } catch (err) {
-      toast.error("Couldn't start singing", { description: errorMessage(err) });
+      toast.error(t.startFailed, { description: errorMessage(err) });
     } finally {
       setStarting(false);
     }
   };
   useEffect(() => {
-    if (job?.status === "error") toast.error("Singing failed", { description: job.error ?? undefined });
+    if (job?.status === "error") toast.error(t.failed, { description: job.error ?? undefined });
     if (job?.status !== "done") return;
     void qc.invalidateQueries({ queryKey: ["sounds"] }).then(() => {
       const id = job.result?.["vocal_sound_id"] as string | undefined;
@@ -329,7 +338,7 @@ function ArtistPage({ voice }: { voice: Voice }) {
     .split("\n")
     .map((l) => l.trim())
     .find((l) => l && !/^\[.*\]$/.test(l));
-  const pendingTitle = `${firstLine ?? "New song"}…`;
+  const pendingTitle = `${firstLine ?? t.newSong}…`;
 
   const reSing = () => {
     setVoiceKey(`trained:${voice.id}`);
@@ -344,14 +353,14 @@ function ArtistPage({ voice }: { voice: Voice }) {
         kicker={
           <span className="inline-flex items-center gap-1.5">
             <MicVocalIcon className="size-3" aria-hidden="true" />
-            Singing voice
+            {t.kicker}
           </span>
         }
         title={voice.name}
         log={[
           genre,
-          centre ? `sings around ${centre}` : null,
-          voice.trained?.dataset_s ? `learned from ${formatClock(Math.round(voice.trained.dataset_s))} of singing` : null,
+          centre ? fmt(t.singsAround, { note: centre }) : null,
+          voice.trained?.dataset_s ? fmt(t.learnedFrom, { time: formatClock(Math.round(voice.trained.dataset_s)) }) : null,
         ]
           .filter(Boolean)
           .join(" · ")}
@@ -366,17 +375,17 @@ function ArtistPage({ voice }: { voice: Voice }) {
           />
         )}
         <Button size="sm" onClick={() => document.getElementById("sing-words")?.focus()}>
-          Hear {voice.name}
+          {fmt(t.hear, { name: voice.name })}
         </Button>
         <Button variant="outline" size="sm" asChild>
-          <Link to={`/voice/singing/${voice.id}/booth`}>Retrain</Link>
+          <Link to={`/voice/singing/${voice.id}/booth`}>{t.retrain}</Link>
         </Button>
       </SiteCollectionHeader>
 
       {/* The voice alone, in a key you pick. */}
       <section aria-labelledby="sing" className="pt-6">
         <h2 id="sing" className="font-display text-2xl leading-none font-extrabold uppercase">
-          Hear {voice.name}
+          {fmt(t.hear, { name: voice.name })}
         </h2>
         <div className="mt-5 grid gap-3">
           <KeyPicker centre={centreMidi} tonic={tonic} mode={mode} onTonic={setTonic} onMode={setMode} />
@@ -388,14 +397,14 @@ function ArtistPage({ voice }: { voice: Voice }) {
               if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void sing();
             }}
             rows={3}
-            placeholder="Words"
+            placeholder={t.words}
             className="text-base leading-relaxed"
-            aria-label="Words to sing"
+            aria-label={t.wordsToSing}
           />
           <div className="flex flex-wrap items-center gap-2">
-            <Input value={style} onChange={(e) => setStyle(e.target.value)} aria-label="Style" className="readout min-w-0 flex-1" />
-            <Button onClick={() => void sing()} disabled={!canSing} title="Hear it (Ctrl+Enter)">
-              {running ? "Singing…" : starting ? "Starting…" : "Hear it"}
+            <Input value={style} onChange={(e) => setStyle(e.target.value)} aria-label={t.style} className="readout min-w-0 flex-1" />
+            <Button onClick={() => void sing()} disabled={!canSing} title={t.hearItKeys}>
+              {running ? t.singing : starting ? text.starting : t.hearIt}
             </Button>
           </div>
         </div>
@@ -404,10 +413,10 @@ function ArtistPage({ voice }: { voice: Voice }) {
       {/* What it has sung. */}
       <section aria-labelledby="songs" className="pt-14">
         <h2 id="songs" className="font-display text-2xl leading-none font-extrabold uppercase">
-          Takes
+          {t.takes}
         </h2>
         {queue.length === 0 && !running ? (
-          <p className="text-muted-foreground mt-3 text-base">No takes yet</p>
+          <p className="text-muted-foreground mt-3 text-base">{t.noTakes}</p>
         ) : (
           <SiteTrackList className="mt-4">
             {running && job && (
@@ -419,7 +428,7 @@ function ArtistPage({ voice }: { voice: Voice }) {
                 </span>
                 <div className="min-w-0 space-y-1.5">
                   <p className="truncate text-[15px] font-semibold">{pendingTitle}</p>
-                  <p className="readout text-muted-foreground truncate">{job.message || "Starting"}…</p>
+                  <p className="readout text-muted-foreground truncate">{job.message ? fmt(t.working, { message: job.message }) : text.starting}</p>
                   <div className="bg-border h-px w-full overflow-hidden">
                     <div className="bg-signal h-px transition-[width] duration-(--duration-slow)" style={{ width: `${Math.round(job.progress * 100)}%` }} />
                   </div>
@@ -434,16 +443,16 @@ function ArtistPage({ voice }: { voice: Voice }) {
                     <VoiceArt voice={voice} letter="text-3xl" />
                   </span>
                 }
-                title={s.id.startsWith("demo-") ? "Demo" : s.name.slice(prefix.length).replace(/ \(vocal\)$/, "…")}
-                log={s.id.startsWith("demo-") ? `The song ${voice.name} came with` : shortDate(s.created_at)}
-                model={s.id.startsWith("demo-") ? "" : "Voice only"}
+                title={s.id.startsWith("demo-") ? t.demo : s.name.slice(prefix.length).replace(/ \(vocal\)$/, "…")}
+                log={s.id.startsWith("demo-") ? fmt(t.demoLog, { name: voice.name }) : shortDate(s.created_at)}
+                model={s.id.startsWith("demo-") ? "" : t.voiceOnly}
                 length={s.duration_s ? formatDuration(s.duration_s) : ""}
                 isCurrent={player.isCurrent(s.id)}
                 playing={player.isPlaying(s.id)}
                 onPlay={() => player.toggle(s)}
                 actions={
                   s.id.startsWith("demo-") ? undefined : (
-                    <Button variant="ghost" size="icon-sm" aria-label={`Details for ${s.name}`} title="Details" onClick={() => openDetails(s)}>
+                    <Button variant="ghost" size="icon-sm" aria-label={fmt(text.detailsFor, { name: s.name })} title={text.details} onClick={() => openDetails(s)}>
                       <PanelRightOpenIcon />
                     </Button>
                   )
@@ -457,10 +466,10 @@ function ArtistPage({ voice }: { voice: Voice }) {
       {/* The other way to use a voice. */}
       <section className="border-border/60 mt-14 flex flex-wrap items-center justify-between gap-4 border-t pt-8">
         <div className="min-w-0">
-          <p className="text-base font-semibold">Re-sing a recording</p>
+          <p className="text-base font-semibold">{t.reSing}</p>
         </div>
         <Button variant="outline" onClick={reSing}>
-          Re-sing it in this voice
+          {t.reSingInVoice}
           <ArrowRightIcon />
         </Button>
       </section>

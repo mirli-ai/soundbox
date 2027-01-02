@@ -619,13 +619,23 @@ function readPlain(text: string, british: boolean): string {
   return out.replaceAll(HOLD, "");
 }
 
-/** `text` with its numbers, dates, times, money and units written as English words. */
-export function readNumbers(text: string, options: ReadOptions = {}): string {
+/** Where the stage directions, markup and links are. */
+export function markupSpans(text: string): { start: number; end: number }[] {
+  return [...text.matchAll(PROTECTED)].map((m) => ({ start: m.index, end: m.index + m[0].length }));
+}
+
+/** Rewrite the words to be said, and leave the markup as it is. */
+function outsideMarkup(text: string, rewrite: (words: string) => string): string {
   let out = "";
   let from = 0;
-  for (const m of text.matchAll(PROTECTED)) {
-    out += readPlain(text.slice(from, m.index), options.british ?? false) + m[0];
-    from = m.index + m[0].length;
+  for (const { start, end } of markupSpans(text)) {
+    out += rewrite(text.slice(from, start)) + text.slice(start, end);
+    from = end;
   }
-  return out + readPlain(text.slice(from), options.british ?? false);
+  return out + rewrite(text.slice(from));
+}
+
+/** `text` with its numbers, dates, times, money and units written as English words. */
+export function readNumbers(text: string, options: ReadOptions = {}): string {
+  return outsideMarkup(text, (words) => readPlain(words, options.british ?? false));
 }

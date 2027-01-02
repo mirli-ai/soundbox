@@ -48,6 +48,7 @@ import {
   XIcon,
   ZoomInIcon,
   ZoomOutIcon,
+  FilmIcon,
 } from "@/lib/icons";
 
 import { Button } from "@/components/ui/button";
@@ -63,8 +64,19 @@ import {
   MARKER_ROW_HEIGHT,
   MarkerRow,
 } from "@/components/timeline-picture";
+import { DuckCurve, TrackDuckButton } from "@/components/track-duck";
+import { useDucking } from "@/hooks/use-ducking";
+import { DUCK_BLOCK_S, carriesSpeech } from "@/lib/duck";
+import { PHASE_LABEL } from "@/components/pending-sound-row";
+import { count, getText, useText } from "@/i18n/app";
+import { createText } from "@/i18n/en/app/create";
+import { sharedText } from "@/i18n/en/app/shared";
+import { timelineText } from "@/i18n/en/app/timeline";
+import { fmt } from "@/i18n/format";
 import { usePlayerStore } from "@/lib/player-store";
 import { useRecorder } from "@/hooks/use-recorder";
+import { VIDEO_ACCEPT } from "@/hooks/use-story-video";
+import { useToolOverflow } from "@/hooks/use-tool-overflow";
 import { toast } from "sonner";
 
 import { AUDIO_ACCEPT, stemOf, toWav } from "@/lib/audio-file";
@@ -74,7 +86,13 @@ import { cn } from "@/lib/utils";
 import { createLaneChain } from "@/lib/device-chain";
 import { currentSoundDrag, getSoundDrag, isSoundDrag } from "@/lib/dnd";
 import { ClipPicker } from "@/components/clip-picker";
-import { laneColor, laneIsFree, lanesFor, nextFreeTrack } from "@/lib/lanes";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { estimateDuration, laneColor, laneIsFree, lanesFor, nextFreeTrack, openLane } from "@/lib/lanes";
 import { computeFades, fadeCurve } from "@/lib/fades";
 import { chainShapeChanged } from "@/lib/devices";
 import type { LaneChain } from "@/lib/device-chain";
@@ -116,6 +134,8 @@ const BEATS_PER_BAR = 4;
  *  controls to be pressable rather than fiddly, which is the whole reason it
  *  stopped being a 44px number. */
 const GUTTER = 168;
+/** Markers closer than this are at the same time. */
+const SAME_MARKER_S = 0.01;
 /** How far the pointer has to travel before a press counts as a drag rather
  *  than a click. Without it, the pixel of jitter in a normal trackpad click
  *  commits a move — so selecting a clip would quietly nudge it out of place,
@@ -147,13 +167,29 @@ function laneGain(tracks: StoryTrack[], lane: number): number {
   return 10 ** ((track?.gain_db ?? 0) / 20);
 }
 
-/** A line that has been written but not yet spoken still needs a width, or the
- *  timeline rearranges itself the moment audio lands. Speech runs about
- *  0.4s/word; close enough to hold a place. */
-function estimateDuration(segment: StorySegment): number {
-  if (segment.duration_s) return segment.duration_s;
-  const words = segment.text.trim().split(/\s+/).filter(Boolean).length;
-  return Math.max(0.8, words * 0.4);
+/** Run the curves of lowered tracks from where playback is now. */
+function scheduleDucks(
+  audio: { ctx: AudioContext; ducks: Map<number, GainNode>; from: number; base: number },
+  curves: ReadonlyMap<number, Float32Array>,
+): void {
+  if (!Number.isFinite(audio.base)) return; // not started yet
+  const now = Math.max(audio.ctx.currentTime, audio.base);
+  const at = audio.from + (now - audio.base);
+  for (const [lane, { gain }] of audio.ducks) {
+    const playing = gain.value;
+    gain.cancelScheduledValues(0);
+    const rest = curves.get(lane)?.subarray(Math.floor(at / DUCK_BLOCK_S));
+    if (!rest || rest.length < 2) {
+      gain.setTargetAtTime(rest?.length ? 10 ** (rest[0]! / 20) : 1, now, 0.01);
+      continue;
+    }
+    const levels = Float32Array.from(rest, (db) => 10 ** (db / 20));
+    // Changed while it plays: over a few blocks, not in a jump that clicks.
+    if (audio.ctx.currentTime > audio.base) {
+      for (let i = 0; i < Math.min(5, levels.length); i++) levels[i] = playing + (levels[i]! - playing) * (i / 5);
+    }
+    gain.setValueCurveAtTime(levels, now, (levels.length - 1) * DUCK_BLOCK_S);
+  }
 }
 
 /** Ruler tick spacing that keeps labels ~80px apart at any zoom, chosen from
@@ -426,7 +462,7 @@ export interface StoryTimelineProps {
    * the page to open the real one — which is also the only version that
    * remembers your model, your history and your filters.
    */
-  onOpenPanel: (panel: "insert" | "library") => void;
+  onOpenPanel: (panel: "insert" | "library" | "video") => void;
   /** There is a Prompt panel to open. */
   canPrompt?: boolean;
   /** Fade a clip in or out, by dragging the handle in its top corner. */
@@ -530,15 +566,22 @@ export interface StoryTimelineProps {
   /** A dropped or picked file that has a picture. Without this, a video file
    *  is imported as its sound. */
   onVideoFile?: (file: File) => Promise<void>;
+  /** One is on its way already. */
+  videoUploading?: boolean;
   /** Named points in time. Dragged clips snap to them. */
   markers?: StoryMarker[];
   /** Absent where a timeline has no markers, which hides every control. */
   markerEdits?: {
-    add: (at_s: number) => void;
+    /** Returns the new marker's id. */
+    add: (at_s: number) => string;
     move: (id: string, at_s: number) => void;
     rename: (id: string, name: string) => void;
     remove: (id: string) => void;
+    /** Write music at a tempo found for the markers. */
+    setTempo?: (bpm: number) => void;
   };
+  /** Tracks can be lowered under speech here. */
+  canDuck?: boolean;
   /** The marked span on the ruler, whether or not it is looping. */
   onRegionChange?: (region: { start: number; end: number } | null) => void;
 }
@@ -594,12 +637,28 @@ export function StoryTimeline({
   video = null,
   onRemoveVideo,
   onVideoFile,
+  videoUploading = false,
   markers = NO_MARKERS,
   markerEdits,
+  canDuck = false,
   onRegionChange,
 }: StoryTimelineProps) {
+  const t = useText(timelineText);
   // The rows above the lanes. Everything that turns a pointer's height into a
   // lane has to allow for them.
+  const words = useText(createText).clips;
+  /** The marker whose name is being typed. */
+  const [naming, setNaming] = useState<string | null>(null);
+  /** A new marker is named straight away. One already there is named instead,
+   *  since two at one time can't be told apart. */
+  const addMarker = (at: number): void => {
+    const at_s = round3(at);
+    const there = markers.find((m) => Math.abs(m.at_s - at_s) < SAME_MARKER_S);
+    setNaming(there?.id ?? markerEdits?.add(at_s) ?? null);
+  };
+  /** Chosen in the More tools menu, and run once it has closed: it hands the
+   *  focus back then, which would take it from the new marker's name. */
+  const afterMenu = useRef<(() => void) | null>(null);
   const markerRow = markerEdits !== undefined && (video !== null || markers.length > 0);
   const lanesTop =
     RULER_HEIGHT + (video ? FILMSTRIP_HEIGHT : 0) + (markerRow ? MARKER_ROW_HEIGHT : 0);
@@ -637,6 +696,7 @@ export function StoryTimeline({
    *  which is modal and takes as long as the user takes. */
   const importAtRef = useRef<{ start_s: number; track_index: number } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const videoInputRef = useRef<HTMLInputElement>(null);
   const [importing, setImporting] = useState(false);
 
   /**
@@ -663,7 +723,7 @@ export function StoryTimeline({
       await onImported(wav, stemOf(file.name), at);
     } catch (error) {
       toast.error(
-        error instanceof Error ? error.message : `${file.name} could not be imported`,
+        error instanceof Error ? error.message : fmt(getText(timelineText).importFailed, { file: file.name }),
       );
     } finally {
       setImporting(false);
@@ -674,7 +734,7 @@ export function StoryTimeline({
   const startRecording = (): void => {
     recordAtRef.current = {
       start_s: round3(playhead),
-      track_index: nextFreeTrack(segments),
+      track_index: nextFreeTrack(segments, tracks),
     };
     void recorder.start();
   };
@@ -816,6 +876,17 @@ export function StoryTimeline({
 
   /** Which lanes exist — see `lanesFor`. */
   const lanes = useMemo(() => lanesFor(segments, tracks), [segments, tracks]);
+  /** The tracks another can be lowered under. */
+  const duckedBy = useMemo(
+    () =>
+      lanes.flatMap((lane) => {
+        const clips = segments.filter((s) => s.track_index === lane);
+        const track = tracks.find((t) => t.track_index === lane) ?? null;
+        if (clips.length === 0 || track?.duck) return [];
+        return [{ lane, name: track?.name ?? fmt(t.track.unnamed, { n: lane }), on: carriesSpeech(track, clips) }];
+      }),
+    [lanes, segments, tracks, t],
+  );
 
   const totalDuration = useMemo(
     () =>
@@ -1260,6 +1331,11 @@ export function StoryTimeline({
     /** One gain per lane, so mute, solo and volume can move while it plays
      *  instead of only taking effect on the next press of play. */
     trackGains: Map<number, GainNode>;
+    /** Per lane, the level a lowered track plays at under speech. */
+    ducks: Map<number, GainNode>;
+    /** Where time `from` of the story falls on the context's clock. */
+    from: number;
+    base: number;
     /** The insert chain feeding each lane's fader, and what the clips on that
      *  lane are actually connected to. */
     chains: Map<number, LaneChain>;
@@ -1312,7 +1388,8 @@ export function StoryTimeline({
     const trackGains = new Map<number, GainNode>();
     const chains = new Map<number, LaneChain>();
     const built = new Map<number, DeviceSpec[]>();
-    audioRef.current = { ctx, sources, trackGains, chains, built };
+    const ducks = new Map<number, GainNode>();
+    audioRef.current = { ctx, sources, trackGains, ducks, from: 0, base: Infinity, chains, built };
 
     /**
      * One fader and one insert chain per lane, created on first use and
@@ -1329,8 +1406,11 @@ export function StoryTimeline({
       if (!chain) {
         const fader = ctx.createGain();
         fader.gain.value = laneGain(tracksRef.current, lane);
-        fader.connect(ctx.destination);
-        if (ambient) fader.connect(ambient);
+        const duck = ctx.createGain();
+        fader.connect(duck);
+        duck.connect(ctx.destination);
+        if (ambient) duck.connect(ambient);
+        ducks.set(lane, duck);
         trackGains.set(lane, fader);
         const specs = devicesRef.current[lane] ?? [];
         chain = createLaneChain(ctx, fader, specs);
@@ -1348,6 +1428,7 @@ export function StoryTimeline({
     // can decode — is skipped and named, rather than failing the whole play
     // with nothing but silence to say so.
     const unplayable: string[] = [];
+    const ducked = duckingRef.current.ready();
     await Promise.all(
       audible.map(async (segment) => {
         const key = bufferKey(segment.sound!);
@@ -1357,15 +1438,18 @@ export function StoryTimeline({
           if (!response.ok) throw new Error(`HTTP ${response.status}`);
           buffersRef.current.set(key, await loopSafeDecoder(ctx, segment.sound!).decodeAudioData(await response.arrayBuffer()));
         } catch {
-          unplayable.push(segment.sound!.name || segment.speaker || "a clip");
+          unplayable.push(segment.sound!.name || segment.speaker || "");
         }
       }),
     );
     if (unplayable.length > 0) {
+      const words = getText(timelineText);
       toast.error(
-        unplayable.length === 1
-          ? `Couldn't load ${unplayable[0]} — playing without it`
-          : `Couldn't load ${unplayable.length} clips — playing without them`,
+        unplayable.length > 1
+          ? count(words.couldNotLoadMany, unplayable.length)
+          : unplayable[0]
+            ? fmt(words.couldNotLoad, { name: unplayable[0] })
+            : words.couldNotLoadUnnamed,
       );
     }
     // Stopped (or the segments changed) while we were decoding.
@@ -1375,7 +1459,7 @@ export function StoryTimeline({
     // impulse response by the time the first clip reaches it — otherwise the
     // opening line of a story plays dry and the rest does not.
     for (const segment of audible) laneNode(segment.track_index);
-    await Promise.all([...chains.values()].map((c) => c.ready));
+    await Promise.all([...[...chains.values()].map((c) => c.ready), ducked]);
     if (audioRef.current?.ctx !== ctx) return;
 
     // A loop restart passes where to start; everything else plays from
@@ -1473,6 +1557,9 @@ export function StoryTimeline({
       }
     }
 
+    audioRef.current.from = from;
+    audioRef.current.base = base;
+    scheduleDucks(audioRef.current, duckingRef.current.curves);
     void ctx.resume();
     useStoryClock.getState().setClock({ ctx, from, base });
     setPlaying(true);
@@ -1545,6 +1632,9 @@ export function StoryTimeline({
 
   // Read through a ref inside play(), which is a callback that must not be
   // rebuilt (and so restart the graph) every time a fader moves.
+  const ducking = useDucking(segments, tracks, laneGain, totalDuration);
+  const duckingRef = useRef(ducking);
+  duckingRef.current = ducking;
   const tracksRef = useRef(tracks);
   tracksRef.current = tracks;
   const devicesRef = useRef(devices);
@@ -1571,6 +1661,11 @@ export function StoryTimeline({
       audio.built.set(lane, next);
     }
   }, [devices]);
+
+  // The same for the tracks lowered under speech.
+  useEffect(() => {
+    if (audioRef.current) scheduleDucks(audioRef.current, ducking.curves);
+  }, [ducking.curves]);
 
   // Move the faders under a graph that is already running. A short ramp rather
   // than a jump: setting gain instantly on live audio clicks.
@@ -1663,7 +1758,7 @@ export function StoryTimeline({
       // Before mute, which is the same letter without Shift.
       if (e.key.toLowerCase() === "m" && e.shiftKey && !mod && markerEdits) {
         e.preventDefault();
-        if (!readOnly) markerEdits.add(round3(playheadRef.current));
+        if (!readOnly) addMarker(playheadRef.current);
         return;
       }
 
@@ -2017,18 +2112,188 @@ export function StoryTimeline({
   const timeTicks = Array.from(
     { length: Math.ceil(width / pxPerSecond / gridS) + 1 },
     (_, i) => {
-      const t = i * gridS;
-      return { t, label: formatDuration(t), major: true };
+      const at = i * gridS;
+      return { t: at, label: formatDuration(at), major: true };
     },
   );
 
+  /** The library, and the other ways to get a clip. */
+  const picker = (trigger?: React.ReactNode): React.ReactNode => (
+    <ClipPicker
+      trigger={trigger}
+      disabled={readOnly}
+      onPick={(sound) => {
+        // Beside what is selected when there is room, never on top of it.
+        const lane = selected?.track_index ?? 0;
+        // A line nobody has read yet takes the room it will need.
+        const taken = segments.map((s) => ({ ...s, duration_s: s.duration_s ?? estimateDuration(s) }));
+        onInsertSound(sound.id, {
+          start_s: round3(playhead),
+          track_index: openLane(taken, tracks, lane, playhead, Math.max(sound.duration_s, 0.05)),
+          name: sound.name,
+        });
+      }}
+      onImport={() => {
+        importAtRef.current = { start_s: round3(playhead), track_index: nextFreeTrack(segments, tracks) };
+        fileInputRef.current?.click();
+      }}
+      onGenerate={
+        canPrompt
+          ? () => {
+              // With a clip selected it would land on that one's start.
+              onSelect(null);
+              onOpenPanel("insert");
+            }
+          : undefined
+      }
+      onVoiceLine={() =>
+        setInsertAt({
+          startS: playhead,
+          track: selected?.track_index ?? 0,
+          x: GUTTER + playhead * pxPerSecond,
+          y: lanesTop + LANE_HEIGHT,
+        })
+      }
+    />
+  );
+
+  /** Everything after the +, in the order they are drawn. */
+  const tools: (ToolButtonProps & { id: ToolId; zoom?: boolean })[] = [
+    {
+      id: "split",
+      label: selected?.sound_id
+        ? t.toolbar.split
+        : t.toolbar.splitUnavailable,
+      icon: <ScissorsIcon />,
+      active: splitArmed,
+      disabled: !selected?.sound_id,
+      onClick: () => {
+        if (!selected?.sound_id) return;
+        // Splitting at the playhead is the precise gesture; arming for a
+        // click on the clip is the quick one. Offer whichever the
+        // playhead's position makes sensible.
+        const inside =
+          playhead > selected.start_s &&
+          playhead < selected.start_s + estimateDuration(selected);
+        if (inside) onSplit([{ id: selected.id, atS: playhead - selected.start_s }]);
+        else setSplitArmed((a) => !a);
+      },
+    },
+    ...(markerEdits
+      ? [
+          {
+            id: "marker" as const,
+            label: t.toolbar.addMarker,
+            icon: <FlagIcon />,
+            tour: "studio-marker",
+            disabled: readOnly,
+            onClick: () => addMarker(playhead),
+          },
+        ]
+      : []),
+    {
+      id: "duplicate",
+      label: t.toolbar.duplicate,
+      icon: <CopyIcon />,
+      disabled: !selected,
+      onClick: () => selected && onDuplicate([selected]),
+    },
+    {
+      id: "mute",
+      label: selected?.muted ? t.toolbar.unmute : t.toolbar.mute,
+      icon: selected?.muted ? <VolumeXIcon /> : <Volume2Icon />,
+      active: Boolean(selected?.muted),
+      disabled: !selected,
+      onClick: () => selected && onToggleMute(selected),
+    },
+    // One button, three situations. With a region marked it is a plain
+    // on/off. With none, the selected clip is the region you almost
+    // certainly meant — looping the thing you are working on is the whole
+    // reason to loop — and shift-dragging the ruler is still there for
+    // any other span.
+    {
+      id: "loop",
+      label:
+        loop !== null
+          ? looping
+            ? t.toolbar.stopLooping
+            : t.toolbar.loopRegion
+          : selected
+            ? t.toolbar.loopClip
+            : t.toolbar.loopUnavailable,
+      icon: <RepeatIcon />,
+      active: looping && loop !== null,
+      disabled: loop === null && !selected,
+      onClick: () => {
+        if (loop !== null) {
+          setLooping((on) => !on);
+          return;
+        }
+        if (!selected) return;
+        const length = selected.duration_s ?? estimateDuration(selected);
+        setLoop({ start: selected.start_s, end: selected.start_s + length });
+        setLooping(true);
+      },
+    },
+    {
+      id: "undo",
+      label: !canUndo
+        ? t.toolbar.nothingToUndo
+        : undoLabel
+          ? fmt(t.toolbar.undo, { edit: undoLabel })
+          : t.toolbar.undoLast,
+      icon: <Undo2Icon />,
+      disabled: !canUndo,
+      onClick: undo,
+    },
+    {
+      id: "redo",
+      label: canRedo ? t.toolbar.redo : t.toolbar.nothingToRedo,
+      icon: <Redo2Icon />,
+      disabled: !canRedo,
+      onClick: redo,
+    },
+    {
+      id: "delete",
+      label: t.toolbar.delete,
+      icon: <Trash2Icon />,
+      disabled: !selected,
+      onClick: () => selected && onDelete([selected.id]),
+    },
+    {
+      id: "zoom-out",
+      zoom: true,
+      label: t.toolbar.zoomOut,
+      icon: <ZoomOutIcon />,
+      disabled: pxPerSecond <= MIN_PPS,
+      onClick: () => zoom(1 / 1.5),
+    },
+    {
+      id: "zoom-in",
+      zoom: true,
+      label: t.toolbar.zoomIn,
+      icon: <ZoomInIcon />,
+      disabled: pxPerSecond >= MAX_PPS,
+      onClick: () => zoom(1.5),
+    },
+  ];
+  const [bar, setBar] = useState<HTMLElement | null>(null);
+  const [fixed, setFixed] = useState<HTMLElement | null>(null);
+  const room = useToolOverflow(toolbarHost ?? bar, fixed, tools.length, ZOOM_WORD_PX);
+  const shown = new Set(
+    TOOL_ORDER.filter((id) => tools.some((tool) => tool.id === id)).slice(0, room),
+  );
+  // Both zoom buttons or neither.
+  if (!shown.has("zoom-in")) shown.delete("zoom-out");
+
   const portaled = toolbarHost !== undefined;
   const toolbar = (
-      <div className={cn("flex items-center gap-1", portaled ? "min-w-0" : "px-3 py-2")}>
+      <div ref={setBar} className={cn("flex items-center gap-1", portaled ? "min-w-0 flex-1" : "px-3 py-2")}>
+        <div ref={setFixed} className="flex shrink-0 items-center gap-1">
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label={playing ? "Stop" : "Play"}
+          aria-label={playing ? t.toolbar.stop : t.toolbar.play}
           onClick={() => (playing ? stop() : void play())}
         >
           {playing ? <SquareIcon /> : <PlayIcon />}
@@ -2037,7 +2302,7 @@ export function StoryTimeline({
           {formatDuration(playhead)} / {formatDuration(totalDuration)}
         </span>
 
-        <Separator orientation="vertical" className="mx-2 h-5" />
+        <Separator orientation="vertical" className="mx-2 h-5 max-medium:hidden" />
 
         {/* Add lands wherever the playhead is parked, on the selected clip's
             track (or track 0). Parking the playhead is already how you say
@@ -2050,10 +2315,10 @@ export function StoryTimeline({
             recorder.error
               ? recorder.error
               : recorder.state === "recording"
-                ? `Stop recording (${formatDuration(recorder.seconds)})`
+                ? fmt(t.toolbar.stopRecording, { time: formatDuration(recorder.seconds) })
                 : saving
-                  ? "Saving the take…"
-                  : "Record onto a new track at the playhead"
+                  ? t.toolbar.savingTake
+                  : t.toolbar.record
           }
           icon={
             saving ? (
@@ -2073,7 +2338,7 @@ export function StoryTimeline({
         {importing && (
           <span className="text-muted-foreground flex items-center gap-1.5 text-xs">
             <Loader2Icon className="size-3 animate-spin" />
-            Importing…
+            {t.toolbar.importing}
           </span>
         )}
 
@@ -2093,154 +2358,62 @@ export function StoryTimeline({
           </span>
         )}
 
-        <ClipPicker
-          disabled={readOnly}
-          onPick={(sound) => {
-            // Beside what is selected when there is room, never on top of it.
-            const lane = selected?.track_index ?? 0;
-            // A line nobody has read yet takes the room it will need.
-            const taken = segments.map((s) => ({ ...s, duration_s: s.duration_s ?? estimateDuration(s) }));
-            const free = laneIsFree(taken, lane, playhead, Math.max(sound.duration_s, 0.05));
-            onInsertSound(sound.id, {
-              start_s: round3(playhead),
-              track_index: free ? lane : nextFreeTrack(segments, tracks),
-              name: sound.name,
-            });
-          }}
-          onImport={() => {
-            importAtRef.current = { start_s: round3(playhead), track_index: nextFreeTrack(segments, tracks) };
-            fileInputRef.current?.click();
-          }}
-          onGenerate={
-            canPrompt
-              ? () => {
-                  // With a clip selected it would land on that one's start.
-                  onSelect(null);
-                  onOpenPanel("insert");
-                }
-              : undefined
-          }
-          onVoiceLine={() =>
-            setInsertAt({
-              startS: playhead,
-              track: selected?.track_index ?? 0,
-              x: GUTTER + playhead * pxPerSecond,
-              y: lanesTop + LANE_HEIGHT,
-            })
-          }
-        />
+        {picker()}
 
-        <ToolButton
-          label={
-            selected?.sound_id
-              ? "Split the selected clip at the playhead"
-              : "Select a generated clip to split it"
-          }
-          icon={<ScissorsIcon />}
-          active={splitArmed}
-          disabled={!selected?.sound_id}
-          onClick={() => {
-            if (!selected?.sound_id) return;
-            // Splitting at the playhead is the precise gesture; arming for a
-            // click on the clip is the quick one. Offer whichever the
-            // playhead's position makes sensible.
-            const inside =
-              playhead > selected.start_s &&
-              playhead < selected.start_s + estimateDuration(selected);
-            if (inside) onSplit([{ id: selected.id, atS: playhead - selected.start_s }]);
-            else setSplitArmed((a) => !a);
-          }}
-        />
-        {markerEdits && (
-          <ToolButton
-            label="Add a marker at the playhead (Shift+M)"
-            icon={<FlagIcon />}
-            disabled={readOnly}
-            onClick={() => markerEdits.add(round3(playhead))}
-          />
+        </div>
+        {tools.filter((tool) => shown.has(tool.id) && !tool.zoom).map(({ id, ...tool }) => (
+          <ToolButton key={id} {...tool} />
+        ))}
+        {shown.size < tools.length && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="shrink-0"
+                aria-label={words.more}
+                title={words.more}
+                // Space opens the menu rather than playing the story.
+                onKeyDown={(e) => e.key === " " && e.stopPropagation()}
+              >
+                <EllipsisIcon />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="end"
+              className="w-max max-w-[min(22rem,calc(100vw-1.5rem))]"
+              // Space chooses the tool rather than playing the story.
+              onKeyDown={(e) => e.key === " " && e.stopPropagation()}
+              onCloseAutoFocus={(e) => {
+                if (!afterMenu.current) return;
+                e.preventDefault();
+                afterMenu.current();
+                afterMenu.current = null;
+              }}
+            >
+              {tools.filter((tool) => !shown.has(tool.id)).map((tool) => (
+                <DropdownMenuItem
+                  key={tool.id}
+                  disabled={tool.disabled}
+                  onSelect={(e) => {
+                    // Zooming is done a few steps at a time.
+                    if (tool.zoom) e.preventDefault();
+                    if (tool.id === "marker") afterMenu.current = tool.onClick;
+                    else tool.onClick();
+                  }}
+                >
+                  {tool.icon}
+                  {tool.label}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
         )}
-        <ToolButton
-          label="Duplicate the selected clip"
-          icon={<CopyIcon />}
-          disabled={!selected}
-          onClick={() => selected && onDuplicate([selected])}
-        />
-        <ToolButton
-          label={selected?.muted ? "Unmute the selected clip" : "Mute the selected clip"}
-          icon={selected?.muted ? <VolumeXIcon /> : <Volume2Icon />}
-          active={Boolean(selected?.muted)}
-          disabled={!selected}
-          onClick={() => selected && onToggleMute(selected)}
-        />
-        {/* One button, three situations. With a region marked it is a plain
-            on/off. With none, the selected clip is the region you almost
-            certainly meant — looping the thing you are working on is the whole
-            reason to loop — and shift-dragging the ruler is still there for
-            any other span. */}
-        <ToolButton
-          label={
-            loop !== null
-              ? looping
-                ? "Stop looping"
-                : "Loop the marked region"
-              : selected
-                ? "Loop the selected clip. Shift-drag the ruler for any other span."
-                : "Select a clip to loop it, or shift-drag the ruler to mark a span"
-          }
-          icon={<RepeatIcon />}
-          active={looping && loop !== null}
-          disabled={loop === null && !selected}
-          onClick={() => {
-            if (loop !== null) {
-              setLooping((on) => !on);
-              return;
-            }
-            if (!selected) return;
-            const length = selected.duration_s ?? estimateDuration(selected);
-            setLoop({ start: selected.start_s, end: selected.start_s + length });
-            setLooping(true);
-          }}
-        />
-        <ToolButton
-          label={canUndo ? `Undo ${undoLabel ?? "the last edit"}` : "Nothing to undo"}
-          icon={<Undo2Icon />}
-          disabled={!canUndo}
-          onClick={undo}
-        />
-        <ToolButton
-          label={canRedo ? "Redo" : "Nothing to redo"}
-          icon={<Redo2Icon />}
-          disabled={!canRedo}
-          onClick={redo}
-        />
-
-        <ToolButton
-          label="Delete the selected clip"
-          icon={<Trash2Icon />}
-          disabled={!selected}
-          onClick={() => selected && onDelete([selected.id])}
-        />
-
-        <div className="ml-auto flex items-center gap-1">
-          <span className="text-muted-foreground mr-1 text-xs">Zoom</span>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Zoom out"
-            disabled={pxPerSecond <= MIN_PPS}
-            onClick={() => zoom(1 / 1.5)}
-          >
-            <ZoomOutIcon />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Zoom in"
-            disabled={pxPerSecond >= MAX_PPS}
-            onClick={() => zoom(1.5)}
-          >
-            <ZoomInIcon />
-          </Button>
+        <div className="ml-auto flex shrink-0 items-center gap-1">
+          {shown.size === tools.length && <span className="text-muted-foreground mr-1 text-xs">{t.toolbar.zoom}</span>}
+          {tools.filter((tool) => shown.has(tool.id) && tool.zoom).map(({ id, ...tool }) => (
+            <ToolButton key={id} {...tool} />
+          ))}
         </div>
       </div>
   );
@@ -2257,13 +2430,14 @@ export function StoryTimeline({
 
       {splitArmed && (
         <p className="text-muted-foreground border-border border-t px-3 py-1.5 text-xs">
-          Click a generated clip where you want it cut. Press Escape to cancel.
+          {t.toolbar.splitArmed}
         </p>
       )}
 
       {/* ---------------------------------------------------------- lanes */}
       <div
         ref={scrollRef}
+        data-tour="studio-timeline"
         className="relative min-h-0 flex-1 overflow-auto"
         tabIndex={0}
         // A file let go anywhere that is not a lane: below them, or on the
@@ -2277,7 +2451,7 @@ export function StoryTimeline({
           const file = e.dataTransfer.files?.[0];
           if (!file) return;
           e.preventDefault();
-          if (!readOnly) void importFile(file, { start_s: 0, track_index: nextFreeTrack(segments) });
+          if (!readOnly) void importFile(file, { start_s: 0, track_index: nextFreeTrack(segments, tracks) });
         }}
         onKeyDown={(e) => {
           if (e.key === "Escape") {
@@ -2298,7 +2472,7 @@ export function StoryTimeline({
               playhead; shift-drag marks a loop. */}
           <TimelineRuler
             stick="top"
-            ariaLabel="Bar ruler"
+            ariaLabel={t.toolbar.barRuler}
             ticks={barMarks(width / pxPerSecond, pxPerSecond)}
             loop={loop}
             looping={looping}
@@ -2332,10 +2506,26 @@ export function StoryTimeline({
                   readOnly={readOnly}
                   snap={(at, id) => round3(snapTime(at, snapTargets(id), pxPerSecond, gridS))}
                   onSeek={seekTo}
-                  onAdd={(at) => markerEdits.add(round3(at ?? playhead))}
+                  onAdd={(at) => addMarker(at ?? playhead)}
+                  naming={naming}
+                  onNaming={setNaming}
                   onMove={markerEdits.move}
                   onRename={markerEdits.rename}
                   onRemove={markerEdits.remove}
+                  fps={video?.fps ?? null}
+                  durationS={width / pxPerSecond}
+                  onTempo={
+                    readOnly || !markerEdits.setTempo
+                      ? undefined
+                      : (bpm, start_s) => {
+                          // New music goes to the selected clip or the playhead,
+                          // and its beats only land if it starts where they count from.
+                          stop();
+                          selectOnly(null);
+                          seekTo(start_s);
+                          markerEdits.setTempo?.(bpm);
+                        }
+                  }
                 />
               )}
             </div>
@@ -2377,6 +2567,17 @@ export function StoryTimeline({
                 readOnly={readOnly}
                 onTrack={onTrack}
                 onRemove={onRemoveTrack}
+                duck={
+                  canDuck && segments.some((s) => s.track_index === lane) ? (
+                    <TrackDuckButton
+                      lane={lane}
+                      duck={tracks.find((t) => t.track_index === lane)?.duck ?? null}
+                      others={duckedBy.filter((other) => other.lane !== lane)}
+                      readOnly={readOnly}
+                      onTrack={onTrack}
+                    />
+                  ) : null
+                }
                 onMenu={
                   readOnly
                     ? undefined
@@ -2458,7 +2659,7 @@ export function StoryTimeline({
                   const free = laneIsFree(segments, lane, startS, Math.max(length, 0.05));
                   onInsertSound(soundId, {
                     start_s: startS,
-                    track_index: free ? lane : nextFreeTrack(segments),
+                    track_index: free ? lane : nextFreeTrack(segments, tracks),
                     // The drag carries the sound's name for exactly this: a
                     // dropped clip labelled "Empty line" looks like a failed
                     // drop rather than a placed sound.
@@ -2489,6 +2690,9 @@ export function StoryTimeline({
                 onPointerUp={onLanePointerUp}
                 onPointerCancel={onLanePointerUp}
               >
+                {ducking.curves.has(lane) && (
+                  <DuckCurve env={ducking.curves.get(lane)!} pxPerSecond={pxPerSecond} height={LANE_HEIGHT} />
+                )}
                 {segments
                   .filter((s) => (drag?.[s.id] ? drag[s.id]!.track : s.track_index) === lane)
                   .map((segment) => (
@@ -2585,14 +2789,14 @@ export function StoryTimeline({
             style={{ width: GUTTER }}
           >
             <PlusIcon className="size-3.5" />
-            Add track
+            {t.track.add}
           </button>
 
           </div>
 
           <TimelineRuler
             stick="bottom"
-            ariaLabel="Time ruler"
+            ariaLabel={t.toolbar.timeRuler}
             ticks={timeTicks}
             loop={loop}
             looping={looping}
@@ -2610,6 +2814,28 @@ export function StoryTimeline({
           />
         </div>
       </div>
+
+      {segments.length === 0 && pending.length === 0 && !readOnly && !importing && !videoUploading && recorder.state !== "recording" && (
+        <div
+          className="pointer-events-none absolute inset-x-0 bottom-8 z-40 flex flex-wrap items-center justify-center gap-2 px-3 [&>*]:pointer-events-auto [&>*]:bg-card"
+          style={{ top: lanesTop + LANE_HEIGHT * 2 }}
+          // Space presses the button rather than playing the story.
+          onKeyDown={(e) => e.key === " " && e.stopPropagation()}
+        >
+          {picker(
+            <Button variant="outline">
+              <PlusIcon />
+              {words.addSound}
+            </Button>,
+          )}
+          {onVideoFile && video === null && (
+            <Button variant="outline" onClick={() => videoInputRef.current?.click()}>
+              <FilmIcon />
+              {words.addVideo}
+            </Button>
+          )}
+        </div>
+      )}
 
       {clipMenu && (
         <ClipMenu
@@ -2655,6 +2881,21 @@ export function StoryTimeline({
           e.target.value = "";
           importAtRef.current = null;
           if (file && at) void importFile(file, at);
+        }}
+      />
+
+      <input
+        ref={videoInputRef}
+        type="file"
+        accept={VIDEO_ACCEPT}
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (!file) return;
+          // Its upload shows there.
+          onOpenPanel("video");
+          void onVideoFile?.(file);
         }}
       />
 
@@ -2814,6 +3055,7 @@ function ClipMenu({
     toStory: number;
   } | null;
 }) {
+  const t = useText(timelineText).clipMenu;
   if (segment === null) return null;
   const length = segment.duration_s ?? estimateDuration(segment);
   const inside = playhead > segment.start_s && playhead < segment.start_s + length;
@@ -2840,7 +3082,7 @@ function ClipMenu({
           onClick={run(onRegenerate)}
         >
           <MicIcon className="size-3.5" />
-          {segment.sound_id ? "Regenerate" : "Read this line"}
+          {segment.sound_id ? t.regenerate : t.read}
         </MenuRow>
         {/* A MIDI take kept its notes, so it can go back into the roll —
             which is the reason to keep them. First after Regenerate because
@@ -2848,7 +3090,7 @@ function ClipMenu({
         {onEditNotes && segment.midi && (
           <MenuRow onClick={run(() => onEditNotes(segment))}>
             <MusicIcon className="size-3.5" />
-            Edit notes
+            {t.editNotes}
           </MenuRow>
         )}
         <MenuRow
@@ -2856,7 +3098,7 @@ function ClipMenu({
           onClick={run(() => onSplit(playhead - segment.start_s))}
         >
           <ScissorsIcon className="size-3.5" />
-          Split at playhead
+          {t.split}
         </MenuRow>
         {/* The other cut. "Split at playhead" divides the clip in time; this
             divides it into what it is made of, and both belong on the gesture
@@ -2864,12 +3106,12 @@ function ClipMenu({
         {onSeparate && canSeparate && (
           <MenuRow disabled={!segment.sound_id} onClick={run(() => onSeparate(segment))}>
             <LayersIcon className="size-3.5" />
-            Split into stems…
+            {t.stems}
           </MenuRow>
         )}
         <MenuRow onClick={run(() => onDuplicate(segment))}>
           <CopyIcon className="size-3.5" />
-          Duplicate
+          {t.duplicate}
         </MenuRow>
         {onEditSound && segment.sound && (canExtend || canCover) && (
           <>
@@ -2877,13 +3119,13 @@ function ClipMenu({
             {canExtend && (
               <MenuRow onClick={run(() => onEditSound("extend", segment.sound!))}>
                 <ExpandIcon className="size-3.5" />
-                Extend this track
+                {t.extend}
               </MenuRow>
             )}
             {canCover && (
               <MenuRow onClick={run(() => onEditSound("cover", segment.sound!))}>
                 <RepeatIcon className="size-3.5" />
-                Cover in a new style
+                {t.cover}
               </MenuRow>
             )}
           </>
@@ -2899,18 +3141,21 @@ function ClipMenu({
           >
             <PaintbrushIcon className="size-3.5" />
             {repaintWindow && repaintWindow.toStory - repaintWindow.fromStory < (segment.duration_s ?? estimateDuration(segment)) - 0.05
-              ? `Repaint ${formatDuration(repaintWindow.fromStory)}–${formatDuration(repaintWindow.toStory)}`
-              : "Repaint this clip"}
+              ? fmt(t.repaintSpan, {
+                  from: formatDuration(repaintWindow.fromStory),
+                  to: formatDuration(repaintWindow.toStory),
+                })
+              : t.repaint}
           </MenuRow>
         )}
         <MenuRow onClick={run(() => onToggleMute(segment))}>
           {segment.muted ? <Volume2Icon className="size-3.5" /> : <VolumeXIcon className="size-3.5" />}
-          {segment.muted ? "Unmute" : "Mute"}
+          {segment.muted ? t.unmute : t.mute}
         </MenuRow>
         <div className="bg-border my-1 h-px" />
         <MenuRow destructive onClick={run(onDelete)}>
           <Trash2Icon className="size-3.5" />
-          Delete
+          {t.delete}
         </MenuRow>
       </div>
     </>
@@ -3028,6 +3273,7 @@ function LaneMenu({
   onPasteHere: () => void;
   onAddTrack: () => void;
 }) {
+  const t = useText(timelineText).laneMenu;
   const run = (fn: () => void) => () => {
     fn();
     onClose();
@@ -3045,13 +3291,13 @@ function LaneMenu({
         style={{ left: Math.max(8, at.x), top: Math.max(8, at.y) }}
       >
         <p className="text-muted-foreground px-2 py-1 font-(family-name:--font-log) text-[11px] tabular-nums">
-          {formatDuration(at.startS)} · track {at.track}
+          {fmt(t.place, { time: formatDuration(at.startS), track: at.track })}
         </p>
         <div className="bg-border my-1 h-px" />
 
         <MenuRow onClick={run(onVoiceLine)}>
           <MicIcon className="size-3.5" />
-          Create voice line
+          {t.voiceLine}
         </MenuRow>
         {/* Recording does not land here: a take goes onto a lane of its own at
             the playhead, because new audio on top of old audio is never what
@@ -3059,19 +3305,19 @@ function LaneMenu({
             for it. */}
         <MenuRow disabled={recording} onClick={run(onRecord)}>
           <CircleIcon className="size-3.5" />
-          {recording ? "Recording…" : "New recording"}
+          {recording ? t.recording : t.record}
         </MenuRow>
         <MenuRow onClick={run(onNewPrompt)}>
           <PlusIcon className="size-3.5" />
-          New prompt
+          {t.prompt}
         </MenuRow>
         <MenuRow onClick={run(onInsertSample)}>
           <CopyIcon className="size-3.5" />
-          Insert sample
+          {t.insert}
         </MenuRow>
         <MenuRow onClick={run(onImport)}>
           <UploadIcon className="size-3.5" />
-          Import from computer…
+          {t.import}
         </MenuRow>
 
         <div className="bg-border my-1 h-px" />
@@ -3079,16 +3325,16 @@ function LaneMenu({
         <MenuRow disabled={splittableCount === 0} onClick={run(onSplitAll)}>
           <ScissorsIcon className="size-3.5" />
           {splittableCount > 0
-            ? `Split all at playhead (${splittableCount})`
-            : "Split all at playhead"}
+            ? fmt(t.splitAllCount, { n: splittableCount })
+            : t.splitAll}
         </MenuRow>
         <MenuRow disabled={!canPaste} onClick={run(onPasteHere)}>
           <CopyIcon className="size-3.5" />
-          Paste here
+          {t.paste}
         </MenuRow>
         <MenuRow onClick={run(onAddTrack)}>
           <PlusIcon className="size-3.5" />
-          Add track
+          {t.addTrack}
         </MenuRow>
       </div>
     </>
@@ -3110,6 +3356,8 @@ function InsertPopover({
   onClose: () => void;
   onAdd: (text: string) => void;
 }) {
+  const t = useText(timelineText).laneMenu;
+  const shared = useText(sharedText);
   const [text, setText] = useState("");
 
   return (
@@ -3129,9 +3377,9 @@ function InsertPopover({
       >
         <div className="mb-2 flex items-center justify-between">
           <span className="text-muted-foreground font-(family-name:--font-log) text-[11px] tabular-nums">
-            {formatDuration(at.startS)} · track {at.track}
+            {fmt(t.place, { time: formatDuration(at.startS), track: at.track })}
           </span>
-          <Button variant="ghost" size="icon-sm" aria-label="Close" onClick={onClose}>
+          <Button variant="ghost" size="icon-sm" aria-label={shared.close} onClick={onClose}>
             <XIcon />
           </Button>
         </div>
@@ -3140,7 +3388,7 @@ function InsertPopover({
           autoFocus
           className="min-h-20"
           value={text}
-          placeholder="What does this line say?"
+          placeholder={t.linePlaceholder}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             // Enter commits, shift+Enter is a newline — this is a one-field
@@ -3153,7 +3401,7 @@ function InsertPopover({
         />
         <Button size="sm" className="mt-2 w-full" onClick={() => onAdd(text)}>
           <PlusIcon />
-          Add line here
+          {t.addLine}
         </Button>
       </div>
     </>
@@ -3177,6 +3425,7 @@ function TrackHead({
   readOnly,
   onTrack,
   onRemove,
+  duck,
   onMenu,
 }: {
   lane: number;
@@ -3187,10 +3436,13 @@ function TrackHead({
   readOnly: boolean;
   onTrack: (trackIndex: number, patch: TrackPatch) => void;
   onRemove: (trackIndex: number, clips: number) => void;
+  /** Its button for lowering it under speech. */
+  duck?: React.ReactNode;
   /** Opens the empty-lane menu at the playhead; the touch stand-in for a
    *  right-click on the lane. Absent when the story is read-only. */
   onMenu?: (lane: number, anchor: HTMLElement) => void;
 }) {
+  const t = useText(timelineText).track;
   const [editing, setEditing] = useState(false);
   const muted = track?.muted ?? false;
   const soloed = track?.soloed ?? false;
@@ -3226,7 +3478,7 @@ function TrackHead({
           <Input
             autoFocus
             defaultValue={track?.name ?? ""}
-            placeholder={`Track ${lane}`}
+            placeholder={fmt(t.unnamed, { n: lane })}
             className="h-5 px-1 text-xs"
             onBlur={(e) => {
               const name = e.target.value.trim();
@@ -3243,15 +3495,16 @@ function TrackHead({
             type="button"
             onClick={() => setEditing(true)}
             className="hover:text-foreground min-w-0 flex-1 truncate text-left text-xs"
-            title="Rename this track"
+            title={t.rename}
           >
             {track?.name ?? (
               <span className="text-muted-foreground">
-                {clips ? `Track ${lane}` : "empty"}
+                {clips ? fmt(t.unnamed, { n: lane }) : t.empty}
               </span>
             )}
           </button>
         )}
+        {duck}
       </div>
 
       <div className="flex items-center gap-1">
@@ -3259,7 +3512,7 @@ function TrackHead({
           variant={muted ? "secondary" : "ghost"}
           size="icon-sm"
           className="size-5 text-[10px] font-semibold"
-          aria-label={muted ? `Unmute track ${lane}` : `Mute track ${lane}`}
+          aria-label={fmt(muted ? t.unmute : t.mute, { n: lane })}
           aria-pressed={muted}
           onClick={() => onTrack(lane, { muted: !muted })}
         >
@@ -3269,7 +3522,7 @@ function TrackHead({
           variant={soloed ? "secondary" : "ghost"}
           size="icon-sm"
           className={cn("size-5 text-[10px] font-semibold", soloed && "text-primary")}
-          aria-label={soloed ? `Unsolo track ${lane}` : `Solo track ${lane}`}
+          aria-label={fmt(soloed ? t.unsolo : t.solo, { n: lane })}
           aria-pressed={soloed}
           onClick={() => onTrack(lane, { soloed: !soloed })}
         >
@@ -3283,7 +3536,7 @@ function TrackHead({
           max={6}
           step={1}
           value={gain}
-          aria-label={`Volume for track ${lane}`}
+          aria-label={fmt(t.volume, { n: lane })}
           className="accent-primary h-1 min-w-0 flex-1 cursor-pointer"
           onChange={(e) => onTrack(lane, { gain_db: Number(e.target.value) })}
         />
@@ -3295,7 +3548,7 @@ function TrackHead({
             variant="ghost"
             size="icon-sm"
             className="hidden size-5 pointer-coarse:inline-flex"
-            aria-label={`Track ${lane} actions`}
+            aria-label={fmt(t.actions, { n: lane })}
             onClick={(e) => onMenu(lane, e.currentTarget)}
           >
             <EllipsisIcon className="size-3" />
@@ -3306,7 +3559,7 @@ function TrackHead({
             variant="ghost"
             size="icon-sm"
             className="size-5 opacity-0 group-hover/track:opacity-100 focus-visible:opacity-100 no-hover:opacity-100"
-            aria-label={`Remove track ${lane}`}
+            aria-label={fmt(t.remove, { n: lane })}
             disabled={readOnly}
             onClick={() => onRemove(lane, clips)}
           >
@@ -3318,19 +3571,26 @@ function TrackHead({
   );
 }
 
-function ToolButton({
-  label,
-  icon,
-  active,
-  disabled,
-  onClick,
-}: {
+interface ToolButtonProps {
   label: string;
   icon: React.ReactNode;
   active?: boolean;
   disabled?: boolean;
+  /** Its `data-tour` name. */
+  tour?: string;
   onClick: () => void;
-}) {
+}
+
+/** The timeline's tools, the last to go into the menu first. */
+const TOOL_ORDER = [
+  "undo", "delete", "zoom-out", "zoom-in", "split", "redo", "marker", "duplicate", "mute", "loop",
+] as const;
+type ToolId = (typeof TOOL_ORDER)[number];
+
+/** The word beside the zoom buttons, shown when everything fits. */
+const ZOOM_WORD_PX = 56;
+
+function ToolButton({ label, icon, active, disabled, tour, onClick }: ToolButtonProps) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -3341,6 +3601,7 @@ function ToolButton({
             variant={active ? "secondary" : "ghost"}
             size="icon-sm"
             aria-label={label}
+            data-tour={tour}
             disabled={disabled}
             onClick={onClick}
           >
@@ -3409,6 +3670,7 @@ function Clip({
   onEdgeUp: (e: React.PointerEvent) => void;
   onContextMenu: (e: React.MouseEvent) => void;
 }) {
+  const t = useText(timelineText).clip;
   const duration = durationS ?? estimateDuration(segment);
   const width = Math.max(8, duration * pxPerSecond);
   const generated = Boolean(segment.sound_id);
@@ -3423,7 +3685,7 @@ function Clip({
     <div
       role="button"
       tabIndex={0}
-      aria-label={`${segment.speaker ?? "Line"}: ${segment.text.slice(0, 40) || "empty"}`}
+      aria-label={fmt(t.named, { speaker: segment.speaker ?? t.line, text: segment.text.slice(0, 40) || t.noText })}
       className={cn(
         "absolute top-1.5 bottom-1.5 overflow-hidden rounded-md border select-none",
         // A finger dragging a clip moves the clip, as a mouse does; without
@@ -3464,7 +3726,7 @@ function Clip({
       {selected && (
         <button
           type="button"
-          aria-label="Clip actions"
+          aria-label={t.actions}
           className="bg-background/85 border-border text-foreground absolute top-1/2 right-3 z-30 hidden size-8 -translate-y-1/2 items-center justify-center rounded-full border shadow-sm after:absolute after:-inset-1.5 pointer-coarse:flex"
           onPointerDown={(e) => e.stopPropagation()}
           onDoubleClick={(e) => e.stopPropagation()}
@@ -3505,7 +3767,7 @@ function Clip({
               key={edge}
               role="slider"
               tabIndex={-1}
-              aria-label={edge === "in" ? "Fade in" : "Fade out"}
+              aria-label={edge === "in" ? t.fadeIn : t.fadeOut}
               aria-valuemin={0}
               aria-valuenow={edge === "in" ? fadeInS : fadeOutS}
               aria-valuetext={`${(edge === "in" ? fadeInS : fadeOutS).toFixed(2)} s`}
@@ -3531,7 +3793,7 @@ function Clip({
             <div
               key={edge}
               role="separator"
-              aria-label={edge === "start" ? "Trim the start" : "Trim the end"}
+              aria-label={edge === "start" ? t.trimStart : t.trimEnd}
               className={cn(
                 "hover:bg-primary/60 absolute inset-y-0 z-10 w-1.5 cursor-ew-resize touch-none",
                 edge === "start" ? "left-0" : "right-0",
@@ -3550,12 +3812,19 @@ function Clip({
       {segment.sound?.peaks?.length ? (
         <Waveform peaks={clipPeaks(segment, segment.sound)} width={width} color={laneColor(lane, 0.85)} />
       ) : null}
-      <div className="absolute inset-x-0 top-0 flex items-center gap-1 px-1.5 py-0.5">
-        {voice && width > 36 && (
+      {/* Clear of the fade handles in the corners, when there are any. A narrow
+          clip's name runs under the second one, or there'd be no room for it. */}
+      <div
+        className={cn(
+          "absolute inset-x-0 top-0 flex items-center gap-1 py-0.5",
+          width > 72 ? "px-5" : width > 36 ? "pr-1.5 pl-5" : "px-1.5",
+        )}
+      >
+        {voice && width > 72 && (
           <VoiceAvatar voice={voice} className="size-3 rounded-full" />
         )}
         <span className="truncate text-[10px] font-medium">
-          {segment.speaker || segment.text.slice(0, 24) || "Empty line"}
+          {segment.speaker || segment.text.slice(0, 24) || t.emptyLine}
         </span>
         {segment.muted && <VolumeXIcon className="size-2.5 shrink-0" aria-hidden="true" />}
       </div>
@@ -3589,12 +3858,14 @@ function PendingClipView({
   lane: number;
   pxPerSecond: number;
 }) {
+  const t = useText(timelineText).clip;
+  const prompt = clip.label.slice(0, 60);
   const width = Math.max(8, clip.duration_s * pxPerSecond);
   return (
     <div
       role="status"
       aria-busy="true"
-      aria-label={`Generating: ${clip.label.slice(0, 60) || "sound"}`}
+      aria-label={prompt ? fmt(t.generating, { prompt }) : t.generatingSound}
       className="pointer-events-none absolute top-1.5 bottom-1.5 overflow-hidden rounded-md border border-transparent select-none"
       style={{ left: clip.start_s * pxPerSecond, width, background: laneColor(lane, 0.12) }}
     >
@@ -3602,7 +3873,7 @@ function PendingClipView({
       <div className="flex h-full min-w-0 flex-col justify-between px-2 py-1">
         <p className="text-foreground/80 truncate text-[11px] leading-tight">{clip.label}</p>
         <p className="text-muted-foreground truncate text-[10px] tabular-nums">
-          {clip.phase && clip.phase !== "Queued" ? <LoadingVerb /> : (clip.phase ?? "Queued")}
+          {clip.phase && clip.phase !== PHASE_LABEL.queued ? <LoadingVerb /> : PHASE_LABEL.queued}
           {clip.progress > 0 ? ` · ${Math.round(clip.progress * 100)}%` : ""}
         </p>
       </div>

@@ -1,5 +1,7 @@
 # Arrange clips on the timeline
 
+When the timeline is narrow, tools without room on its toolbar are under **More tools**.
+
 ![The Timeline panel with five lanes of clips and two dialogue clips selected](../site/public/docs/studio/timeline.webp)
 
 ## Select clips
@@ -70,7 +72,7 @@ Deleting a clip takes it off the timeline only; its sound stays in your library.
 
 1. Click the ruler to put the playhead on the moment.
 2. On the timeline toolbar, click the flag, or press <kbd>Shift</kbd>+<kbd>M</kbd>.
-3. Optional: double-click the marker to name it.
+3. Enter a name and press <kbd>Enter</kbd>, or press <kbd>Escape</kbd> to keep the one it has.
 
 Clips snap to markers as you drag them. See [Score a video](./STUDIO-VIDEO.md#mark-a-moment).
 

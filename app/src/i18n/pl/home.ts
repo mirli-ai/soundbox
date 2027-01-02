@@ -2,10 +2,9 @@ import type { Messages } from "../en";
 
 const home: Messages["home"] = {
   seo: {
-    title:
-      "Mirli: darmowa lokalna alternatywa dla ElevenLabs i Suno do efektów dźwiękowych, muzyki i głosów AI",
+    title: "Mirli | Darmowa muzyka, efekty dźwiękowe i głosy z AI",
     description:
-      "Darmowa alternatywa open source dla ElevenLabs i Suno, działająca na twoim własnym GPU: efekty dźwiękowe AI, muzyka z tekstem, synteza mowy i klonowanie głosu. Bez konta i bez kredytów, działa offline, z serwerem MCP dla Claude Code i Cursor.",
+      "Twórz muzykę, efekty dźwiękowe i mowę z AI w przeglądarce lub aplikacji. Darmowa alternatywa open source dla ElevenLabs i Suno, bez konta.",
   },
   hero: {
     title: "Twórz muzykę, efekty dźwiękowe i głosy z AI",
@@ -76,7 +75,7 @@ const home: Messages["home"] = {
       gpu: {
         question: "Czy potrzebuję GPU?",
         answer:
-          "Kilka GB VRAM wystarcza na zweryfikowane modele, a MiniMax Music 3 potrzebuje około 10 GB. Bez dedykowanego GPU też działa, tylko wolno: klip, który na GPU zajmuje sekundy, na CPU zajmuje minuty.",
+          "8 GB VRAM wystarcza na ACE-Step 1.5 Turbo, a MiniMax Music 3 potrzebuje około 10 GB. Bez dedykowanego GPU też działa, tylko wolno: klip, który na GPU zajmuje sekundy, na CPU zajmuje minuty.",
       },
       offline: {
         question: "Czy działa offline?",

@@ -64,6 +64,8 @@ export type Capabilities = Record<CapabilityKey, boolean> & {
    */
   setup: "full" | "simple";
   setup_locked: boolean;
+  /** What `reveal` opens on this computer, for the menu item's name. */
+  file_manager: "finder" | "explorer" | "other";
 };
 
 /** Off when sandboxed: each touches the machine underneath. */
@@ -122,6 +124,7 @@ export function capabilitiesFromEnv(env: NodeJS.ProcessEnv = process.env): Capab
     settings_locked: [] as string[],
     setup: "full",
     setup_locked: false,
+    file_manager: process.platform === "darwin" ? "finder" : process.platform === "win32" ? "explorer" : "other",
   } as Capabilities;
   for (const key of CAPABILITY_KEYS) {
     caps[key] = !(sandboxed && HOST_CAPABILITIES.includes(key)) && !disabled.has(key);
@@ -200,6 +203,7 @@ export const GUARDED_ROUTES: Record<string, CapabilityKey> = {
   "POST /api/mcp/skills/install": "skills_install",
   "POST /api/sounds/:sound_id/reveal": "reveal",
   "POST /api/sound-exports/:id/reveal": "reveal",
+  "POST /api/stories/:story_id/video/exports/:file/reveal": "reveal",
   "POST /api/update/check": "updates",
   "GET /api/logs": "logs",
 };
@@ -310,6 +314,7 @@ export const UNGUARDED_ROUTES: readonly string[] = [
   "GET /api/audiobooks/:id/pronunciations/export.pls",
   "GET /api/audiobooks/:id/pronunciations/export.txt",
   "GET /api/pronunciations",
+  "POST /api/pronunciations/play",
   "POST /api/pronunciations",
   "POST /api/pronunciations/reorder",
   "POST /api/pronunciations/import",
@@ -338,6 +343,8 @@ export const UNGUARDED_ROUTES: readonly string[] = [
   "PUT /api/export-presets/:id",
   "DELETE /api/export-presets/:id",
   "POST /api/sound-exports",
+  // A folder is refused in the handler, which checks `filesystem`.
+  "POST /api/batch",
   "GET /api/sound-exports/:id/download",
   "GET /api/auth/status",
   "POST /api/auth/login",
@@ -380,6 +387,7 @@ export const UNGUARDED_ROUTES: readonly string[] = [
   "POST /api/sounds/upload",
   "GET /api/sounds/:sound_id",
   "GET /api/sounds/:sound_id/similar",
+  "GET /api/sounds/:sound_id/words",
   "PATCH /api/sounds/:sound_id",
   "DELETE /api/sounds/:sound_id",
   "POST /api/sounds/:sound_id/edit",
@@ -413,6 +421,7 @@ export const UNGUARDED_ROUTES: readonly string[] = [
   "POST /api/stories/:story_id/video/export",
   "GET /api/stories/:story_id/video/exports/:file",
   "POST /api/stories/:story_id/markers",
+  "POST /api/stories/:story_id/markers/delete",
   "PATCH /api/stories/:story_id/markers/:marker_id",
   "DELETE /api/stories/:story_id/markers/:marker_id",
   "GET /api/stories/:story_id/tracks",
@@ -509,6 +518,7 @@ export const UNGUARDED_ROUTES: readonly string[] = [
   "GET /v1/models",
   "GET /v1/audio/voices",
   "POST /elevenlabs/v1/text-to-speech/:voice_id",
+  "POST /elevenlabs/v1/text-to-speech/:voice_id/with-timestamps",
   "POST /elevenlabs/v1/text-to-speech/:voice_id/stream",
   "GET /elevenlabs/v1/text-to-speech/:voice_id/stream-input",
   "POST /elevenlabs/v1/sound-generation",

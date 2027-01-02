@@ -11,6 +11,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { DownloadIcon, Trash2Icon } from "@/lib/icons";
 import { toast } from "sonner";
 
+import { getText, useText } from "@/i18n/app";
+import { midiText } from "@/i18n/en/app/midi";
+import { fmt } from "@/i18n/format";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -38,19 +41,15 @@ export function InstrumentSamplesDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const t = useText(midiText).samples;
   const { data: instruments, error } = useInstruments();
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Sampled instruments</DialogTitle>
-          <DialogDescription>
-            Real orchestral recordings for the dry take, from VSCO 2 Community
-            Edition by Versilian Studios (CC0, free for any use). The cover pass
-            keeps the notes better from a real instrument than from the synth.
-            Each one is a separate download.
-          </DialogDescription>
+          <DialogTitle>{t.title}</DialogTitle>
+          <DialogDescription>{t.description}</DialogDescription>
         </DialogHeader>
         {error ? (
           <p className="text-destructive text-sm">{error.message}</p>
@@ -67,6 +66,7 @@ export function InstrumentSamplesDialog({
 }
 
 function InstrumentRow({ instrument }: { instrument: InstrumentInfo }) {
+  const t = useText(midiText).samples;
   const qc = useQueryClient();
   const download = useInstrumentDownload();
   const remove = useInstrumentDelete();
@@ -76,8 +76,10 @@ function InstrumentRow({ instrument }: { instrument: InstrumentInfo }) {
   useEffect(() => {
     if (!job) return;
     if (job.status === "done" || job.status === "error" || job.status === "cancelled") {
-      if (job.status === "error") toast.error(job.error ?? `${instrument.label} did not download`);
-      if (job.status === "done") toast.success(`${instrument.label} samples installed`);
+      const text = getText(midiText).samples;
+      const name = { instrument: instrument.label };
+      if (job.status === "error") toast.error(job.error ?? fmt(text.downloadFailed, name));
+      if (job.status === "done") toast.success(fmt(text.installed, name));
       forgetInstrument(instrument.id);
       setJobId(null);
       void qc.invalidateQueries({ queryKey: qk.instruments });
@@ -89,13 +91,13 @@ function InstrumentRow({ instrument }: { instrument: InstrumentInfo }) {
       <div className="min-w-0 flex-1">
         <div className="text-sm font-medium">{instrument.label}</div>
         <div className="text-muted-foreground text-xs capitalize">
-          {instrument.family} · {formatBytes(instrument.size_bytes)}
+          {(t.families as Record<string, string>)[instrument.family] ?? instrument.family} · {formatBytes(instrument.size_bytes)}
         </div>
         {active && (
           <div className="mt-1 flex items-center gap-2">
             <Progress value={Math.round((job?.progress ?? 0) * 100)} className="h-1.5 max-w-40" />
             <span className="text-muted-foreground text-[0.7rem] tabular-nums">
-              {job?.message ?? "Starting…"}
+              {job?.message ?? t.starting}
             </span>
           </div>
         )}
@@ -109,10 +111,10 @@ function InstrumentRow({ instrument }: { instrument: InstrumentInfo }) {
             forgetInstrument(instrument.id);
             remove.mutate(instrument.id);
           }}
-          aria-label={`Remove ${instrument.label}`}
+          aria-label={fmt(t.removeNamed, { instrument: instrument.label })}
         >
           <Trash2Icon />
-          Remove
+          {t.remove}
         </Button>
       ) : (
         <Button
@@ -124,7 +126,7 @@ function InstrumentRow({ instrument }: { instrument: InstrumentInfo }) {
           }
         >
           <DownloadIcon />
-          {active ? "Downloading…" : "Download"}
+          {active ? t.downloading : t.download}
         </Button>
       )}
     </li>

@@ -2,7 +2,7 @@ import type { createText } from "../../en/app/create";
 import type { TranslationOf } from "../../messages";
 
 const create: TranslationOf<typeof createText> = {
-  estimateMeasured: { other: "根据此模型最近的运行测得，按 {count} 个版本计算。" },
+  estimateMeasured: { other: "根据此模型最近的运行测得，按 {count} 个变体计算。" },
 
   composer: {
     pill: "{label}：",
@@ -37,6 +37,7 @@ const create: TranslationOf<typeof createText> = {
     scriptPlaceholder: "想让这个声音说什么？",
     synthPlaceholder: "试试 bright chime、deep boom 或 laser zap",
     promptPlaceholder: "沉重的木门砰然关上，房间无混响，近距离收音",
+    musicPlaceholder: "90 BPM 的 boom bap，复古颗粒感的 Rhodes 和弦，黑胶噪声",
     synthSwitch: "会将你的提示词匹配到九种音效之一。<switch>切换到 Stable Audio 以生成其他音频</switch>",
     synthOnly: "会将你的提示词匹配到九种音效之一。生成其他音频需要支持 WebGPU 的浏览器或 Mirli 桌面版。",
 
@@ -100,11 +101,11 @@ const create: TranslationOf<typeof createText> = {
     samplingSteps: "采样步数",
     stepsHint: "步数越多，细节越丰富，等待也越久。留空则使用此模型的默认值（{steps}）。",
 
-    cfg: "CFG 强度",
-    cfgNamed: "CFG 强度：{cfg}。更改引导强度。",
-    cfgHint: "模型遵循提示词的严格程度。过高时效果会变得生硬。",
+    cfg: "引导强度",
+    cfgNamed: "引导强度：{cfg}。点击更改。",
+    cfgHint: "模型遵循提示词的严格程度（CFG）。过高时效果会变得生硬。",
     cfgLimit:
-      "{model} 是蒸馏模型，针对 CFG {cfg} 调校。超过 {max} 后输出会退化为噪声，因此 Mirli 不会以更高的值渲染。",
+      "{model} 是蒸馏模型，针对引导强度 {cfg} 调校。超过 {max} 后输出会退化为噪声，因此 Mirli 不会以更高的值渲染。",
 
     negativePrompt: "负面提示词",
     avoiding: "已设置",
@@ -159,7 +160,7 @@ const create: TranslationOf<typeof createText> = {
     pickModel: "请先选择模型。",
     switchTo: "切换到 {model}",
     sameLength: "与原曲时长相同",
-    stopEditing: "停止编辑此版本",
+    stopEditing: "停止编辑此曲目",
     coverStrength: "贴近原曲",
 
     lyrics: "歌词",
@@ -255,8 +256,8 @@ const create: TranslationOf<typeof createText> = {
     noProject: "无项目",
 
     quantity: "数量：",
-    fewer: "减少一个版本",
-    more: "增加一个版本",
+    fewer: "减少一个变体",
+    more: "增加一个变体",
     create: "创作",
     queueAnother: "再加入队列",
     cancel: "取消此渲染",
@@ -271,6 +272,24 @@ const create: TranslationOf<typeof createText> = {
     popOutTitle: "在新窗口中打开",
     close: "关闭“{panel}”",
     panels: "面板",
+  },
+
+  clips: {
+    add: "在播放头处添加片段",
+    sounds: "音频",
+    search: "搜索作品库",
+    shown: "{shown}/{total}",
+    loading: "正在加载…",
+    loadFailed: "无法加载作品库",
+    none: "还没有音频",
+    import: "导入",
+    generate: "生成",
+    voiceLine: "语音台词",
+    addSound: "添加音频",
+    addVideo: "添加视频",
+    videoBusy: "正在添加另一个视频",
+    more: "更多工具",
+    count: { other: "{count} 个片段" },
   },
 };
 

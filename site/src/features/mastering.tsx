@@ -27,7 +27,7 @@ export function MasteringPage() {
     <FeaturePage
       path="/music/mastering"
       copy={t}
-      docs="/docs/library-editing#master-a-song"
+      docs="/docs/library-master"
       links={[
         { to: "/music/stems", label: t.links.stems },
         { to: "/music", label: t.links.music },

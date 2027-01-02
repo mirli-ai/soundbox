@@ -5,14 +5,14 @@ saved story and need nothing open. The open-studio tools work on a live studio t
 
 | Tool | Description |
 |---|---|
-| [`mirli.open_in_studio`](#soundboxopen_in_studio) | Lay a sound out on a new timeline |
-| [`mirli.mix_track`](#soundboxmix_track) | Name, mute, solo or set the level of a lane |
-| [`mirli.remove_track`](#soundboxremove_track) | Delete a lane and its clips |
-| [`mirli.add_device`](#soundboxadd_device) | Add a device to a lane's rack |
-| [`mirli.set_device`](#soundboxset_device) | Change or bypass a device |
-| [`mirli.remove_device`](#soundboxremove_device) | Remove a device |
-| [`mirli.studio_context`](#soundboxstudio_context) | Read the open studio |
-| [`mirli.studio_apply`](#soundboxstudio_apply) | Edit the open studio |
+| [`mirli.open_in_studio`](#mirliopen_in_studio) | Lay a sound out on a new timeline |
+| [`mirli.mix_track`](#mirlimix_track) | Name, mute, solo or set the level of a lane |
+| [`mirli.remove_track`](#mirliremove_track) | Delete a lane and its clips |
+| [`mirli.add_device`](#mirliadd_device) | Add a device to a lane's rack |
+| [`mirli.set_device`](#mirliset_device) | Change or bypass a device |
+| [`mirli.remove_device`](#mirliremove_device) | Remove a device |
+| [`mirli.studio_context`](#mirlistudio_context) | Read the open studio |
+| [`mirli.studio_apply`](#mirlistudio_apply) | Edit the open studio |
 
 `track_index` runs from −16 to 16 on every tool. An unknown `story_id` fails with `No story with id <STORY_ID>`.
 
@@ -46,6 +46,8 @@ soloed lanes are heard.
 | `name` | string or null | No | The lane's name, up to 80 characters |
 | `muted`, `soloed` | boolean | No | |
 | `gain_db` | number | No | −40 to 24 |
+| `duck` | object or null | No | Turns the lane down while a speech lane is heard: `depth_db`, `hold_ms` and `threshold_db`. `{}` is 12 dB |
+| `speech` | boolean or null | No | Whether lanes with `duck` go down under this one. `null`: when its clips are spoken |
 
 **Result:** the lane's settings and `open_in_studio`.
 

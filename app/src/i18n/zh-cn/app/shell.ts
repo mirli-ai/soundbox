@@ -24,6 +24,7 @@ const shell: TranslationOf<typeof shellText> = {
     trash: "回收站",
     stemSplitter: "分轨拆分",
     variationSets: "变体组",
+    batch: "批量处理",
     console: "控制台",
     generate: "生成",
     calls: "通话",
@@ -152,6 +153,7 @@ const shell: TranslationOf<typeof shellText> = {
       selftest: "模型自检",
       design: "声音设计",
       clean: "语音清理",
+      batch: "批量处理",
     },
   },
 
@@ -213,6 +215,7 @@ const shell: TranslationOf<typeof shellText> = {
       tools: "前往工具",
       calls: "前往通话",
       library: "前往作品库",
+      batch: "前往批量处理",
       sfx: "前往音效",
       music: "前往音乐",
       textToSpeech: "前往文本转语音",
@@ -311,7 +314,7 @@ const shell: TranslationOf<typeof shellText> = {
     },
     music: {
       label: "音乐与音效",
-      hint: "描述一首曲目或一个音效，然后编排生成的版本。",
+      hint: "描述一首曲目或一个音效，然后编排生成的结果。",
     },
   },
 
@@ -369,7 +372,7 @@ const shell: TranslationOf<typeof shellText> = {
       sfx: { name: "音效", blurb: "用提示词生成音效、拟音和环境音" },
       speech: { name: "文本转语音", blurb: "用任意声音朗读文本" },
       "script-builder": { name: "剧本编辑器", blurb: "为剧本分配声音，并编排到时间线上" },
-      "music-builder": { name: "音乐编辑器", blurb: "在时间线上编排版本、分轨和效果" },
+      "music-builder": { name: "音乐编辑器", blurb: "在时间线上编排声音、分轨和效果" },
       "clone-voice": { name: "克隆声音", blurb: "用一小段录音创建新声音" },
       audiobooks: { name: "有声书", blurb: "逐章朗读书稿" },
       "convert-vocals": { name: "人声转换", blurb: "用另一个声音重新演唱人声" },

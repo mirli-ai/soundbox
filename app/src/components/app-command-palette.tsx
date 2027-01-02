@@ -57,6 +57,7 @@ const PAGES: Page[] = [
   { key: "tools", to: "/tools" },
   ...(CALLS_ENABLED ? ([{ key: "calls", to: "/calls" }] satisfies Page[]) : []),
   { key: "library", to: "/library" },
+  { key: "batch", to: "/library/batch" },
   { key: "sfx", to: "/library/sfx" },
   { key: "music", to: "/library/music" },
   { key: "textToSpeech", to: "/library/speech" },

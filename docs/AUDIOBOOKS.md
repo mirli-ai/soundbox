@@ -108,6 +108,9 @@ narrator plus a voice per character) in the book's settings.
   own delivery controls (the same ones the studio offers for that model
   family). Under **Advanced** it can be read on a different model, for a
   line the voice's model gets wrong.
+- **Pauses and sounds in a paragraph.** While you edit a paragraph, the **[ ]**
+  button adds `[pause]`, `[laugh]` and other
+  [performance tags](./PERFORMANCE-TAGS.md). They are not shown in captions.
 
 ## The timeline
 
@@ -186,8 +189,9 @@ places, invented words.
   case-sensitive and whole-word.
 - Mirli suggests terms from the text, and plays a term in its sentence so you
   can hear the rule work.
-- Rules can be imported from and exported to `.pls` files. Rules shared by
-  every book live in the global dictionary.
+- Rules can be imported from and exported to `.pls` files. The rules
+  under **All speech** are shared with everything else Mirli reads, except calls. A book's
+  own rules come first.
 
 Paragraphs a new rule affects are marked **stale**, so you can re-voice only
 those.

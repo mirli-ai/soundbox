@@ -348,6 +348,29 @@ describe("in the library", { timeout: 120_000 }, () => {
   const wavs = async () => (await readdir(join(dir, "sounds"))).filter((f) => f.endsWith(".wav")).sort();
   const soundCount = () => svc.db.listSounds({ limit: 500 })[1];
 
+  it.each([null, { character: "warm", loudness: "low" } as const])(
+    "keeps nothing when cancelled while the file is written (master: %o)",
+    async (mastering) => {
+      const story = svc.createStory("Called off");
+      svc.createSegment(story.id, { sound_id: source.id, text: "" } as Parameters<typeof svc.createSegment>[1]);
+      const files = async () => await readdir(join(dir, "exports", "sounds")).catch(() => []);
+      const before = [soundCount(), await wavs(), await files()];
+      const exporter = await import("../src/soundExport/index.js");
+      const real = exporter.exportSounds;
+      const spy = vi.spyOn(exporter, "exportSounds").mockImplementation((...args) => {
+        svc.jobs.cancel(job.id);
+        return real(...args);
+      });
+      const job = svc.submitStoryExport(story.id, mastering, "wav");
+      try {
+        expect((await settled(job.id)).status).toBe("cancelled");
+      } finally {
+        spy.mockRestore();
+      }
+      expect([soundCount(), await wavs(), await files()]).toEqual(before);
+    },
+  );
+
   it("leaves no mix behind when a mastered export cannot be mastered", async () => {
     // Under the 0.4 s a loudness reading needs, so mastering throws.
     const blip = svc.importSound(song(0.2, -12), RATE, { name: "Blip", source: "import", normalize: false });

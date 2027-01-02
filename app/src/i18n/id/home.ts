@@ -2,10 +2,9 @@ import type { Messages } from "../en";
 
 const home: Messages["home"] = {
   seo: {
-    title:
-      "Mirli: alternatif ElevenLabs dan Suno yang gratis dan lokal untuk efek suara, musik, dan suara AI",
+    title: "Mirli | Musik, Efek Suara, dan Text-to-Speech AI Gratis",
     description:
-      "Alternatif ElevenLabs dan Suno yang gratis dan open source, berjalan di GPU Anda sendiri: efek suara AI, musik dengan lirik, text-to-speech, dan kloning suara. Tanpa akun, tanpa kredit, bisa offline, dengan server MCP untuk Claude Code dan Cursor.",
+      "Buat musik, efek suara, dan ucapan AI di browser atau aplikasi. Alternatif gratis dan open source untuk ElevenLabs dan Suno, tanpa akun.",
   },
   hero: {
     title: "Buat musik, efek suara, dan suara AI",
@@ -76,7 +75,7 @@ const home: Messages["home"] = {
       gpu: {
         question: "Apakah saya perlu GPU?",
         answer:
-          "VRAM beberapa GB sudah cukup untuk model yang terverifikasi, sedangkan MiniMax Music 3 butuh sekitar 10 GB. Tanpa GPU khusus, aplikasi tetap jalan tetapi lambat: klip yang butuh beberapa detik di GPU bisa makan waktu beberapa menit di CPU.",
+          "VRAM 8 GB sudah cukup untuk ACE-Step 1.5 Turbo, sedangkan MiniMax Music 3 butuh sekitar 10 GB. Tanpa GPU khusus, aplikasi tetap jalan tetapi lambat: klip yang butuh beberapa detik di GPU bisa makan waktu beberapa menit di CPU.",
       },
       offline: {
         question: "Bisakah dipakai offline?",

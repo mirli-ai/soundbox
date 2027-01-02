@@ -3,7 +3,7 @@ import built from "../../app/src/content/sfx/library-search.json";
 import sounds from "../../app/src/content/sfx/library-sounds.json";
 import { buildLibrarySearch, searchLibrary, type LibrarySearchIndex } from "../../app/src/content/sfx/library-search";
 import type { LibrarySound } from "../../app/src/content/sfx/library";
-import { matchesWords, queryWords, startsWords } from "../../app/src/lib/match-words";
+import { matchCollections, matchesWords, queryWords, startsWords, withoutLabel } from "../../app/src/lib/match-words";
 
 const SOUNDS = sounds as unknown as Record<string, LibrarySound[]>;
 const INDEX = built as unknown as LibrarySearchIndex;
@@ -40,6 +40,20 @@ it("does not match the category a sound is filed under", () => {
   expect(searchLibrary(index, queryWords("guns")).map((h) => h.id)).toEqual(["pistol-v1"]);
 });
 
+it("keeps a whole section when its name is typed from the start", () => {
+  const left = (query: string, label: string) => withoutLabel(queryWords(query), label);
+  expect(left("shot", "One-shots")).toEqual(["shot"]);
+  expect(left("one-shots", "One-shots")).toEqual([]);
+  expect(left("one shot", "One-shots")).toEqual([]);
+  expect(left("texture metal", "Textures")).toEqual(["metal"]);
+  expect(left("ambience rain", "Ambience")).toEqual(["rain"]);
+  expect(left("ambience rain", "Textures")).toEqual(["ambience", "rain"]);
+  expect(left("amb", "Ambience")).toEqual([]);
+  expect(left("metal textur", "Textures")).toEqual(["metal"]);
+  expect(left("one sh", "One-shots")).toEqual([]);
+  expect(left("sho", "One-shots")).toEqual(["sho"]);
+});
+
 it("points each result at the sound's own file and group", () => {
   const all = Object.values(SOUNDS).flat();
   const first = new Map(all.map((s) => [s.takes[0].key, s]));
@@ -50,4 +64,51 @@ it("points each result at the sound's own file and group", () => {
     expect(first.get(key)?.title).toBe(h.title);
     expect(first.get(key)?.group).toBe(h.group);
   }
+});
+
+it("lists a collection only when the search is about it", () => {
+  const rows = [
+    { slug: "door", texts: ["door", "door sliding glass door"] },
+    { slug: "wind", texts: ["wind", "wind gust slams a door"] },
+    { slug: "rain", texts: ["rain", "rain full thunderstorm heavy"] },
+    { slug: "train", texts: ["train", "train doors closing"] },
+    { slug: "footsteps", texts: ["footsteps", "footsteps boots on gravel"] },
+    { slug: "notification", texts: ["notification", "notification app doorbell"] },
+    { slug: "cartoon", texts: ["cartoon", "cartoon sad trombone"] },
+  ];
+  const find = (query: string, anySample = false) => matchCollections(rows, queryWords(query), anySample).map((r) => r.slug);
+  expect(find("door slam")).toEqual([]);
+  expect(find("door")).toEqual(["door"]);
+  expect(find("heavy rain")).toEqual(["rain"]);
+  expect(find("rain")).toEqual(["rain"]);
+  expect(find("steps")).toEqual(["footsteps"]);
+  expect(find("step")).toEqual(["footsteps"]);
+  // A plural finds the one word, and only as a whole word.
+  expect(find("doors")).toEqual(["door"]);
+  expect(find("rains")).toEqual(["rain"]);
+  expect(find("carts")).toEqual([]);
+  expect(find("cat")).toEqual([]);
+  // Only a collection has it, so a sample is enough.
+  expect(find("sad trombone")).toEqual([]);
+  expect(find("sad trombone", true)).toEqual(["cartoon"]);
+});
+
+it("marks sounds that only have the search inside another word", () => {
+  const loose = (query: string) => searchLibrary(INDEX, queryWords(query)).map((h) => h.loose ?? false);
+  const chest = loose("chest");
+  expect(chest.length).toBeGreaterThan(0);
+  expect(chest.every(Boolean)).toBe(true);
+  expect(loose("door slam")[0]).toBe(false);
+});
+
+it("puts what a sound is before words that happen to be in it", () => {
+  const first = (query: string, n = 20) => searchLibrary(INDEX, queryWords(query)).slice(0, n);
+  expect(first("doors").every((h) => h.sub === "doors" || /^(\w+ ){0,2}doors?\b/i.test(h.title))).toBe(true);
+  expect(first("step").every((h) => h.sub === "footsteps")).toBe(true);
+  expect(first("rain").every((h) => h.sub === "rain" || /^(\w+ ){0,2}rain\b/i.test(h.title))).toBe(true);
+  expect(first("cat", 3).every((h) => /^cat\b/i.test(h.title))).toBe(true);
+  expect(first("art", 3).some((h) => h.sub === "farts")).toBe(false);
+  expect(first("oat", 3).some((h) => h.sub === "boats")).toBe(false);
+  // A word in the variant counts for less: this one is about rain, not wind.
+  expect(first("heavy rain")[0].sub).toBe("rain");
 });

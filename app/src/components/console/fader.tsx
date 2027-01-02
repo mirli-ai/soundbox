@@ -6,6 +6,8 @@
  */
 
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useText } from "@/i18n/app";
+import { consoleText } from "@/i18n/en/app/console";
 import { cn } from "@/lib/utils";
 import { quantize } from "./math";
 
@@ -41,6 +43,7 @@ export function Fader({
   markFormat,
   className,
 }: FaderProps) {
+  const t = useText(consoleText).controls;
   const [dragging, setDragging] = useState(false);
   const trackRef = useRef<HTMLDivElement>(null);
   const range = Math.max(1e-9, max - min);
@@ -146,7 +149,7 @@ export function Fader({
         onPointerCancel={end}
         onDoubleClick={() => !disabled && defaultValue !== undefined && emit(defaultValue)}
         onKeyDown={onKeyDown}
-        title={defaultValue !== undefined ? "Drag · double-click to reset" : "Drag"}
+        title={defaultValue !== undefined ? t.dragReset : t.drag}
       >
         {/* ticks on both sides */}
         {Array.from({ length: ticks }, (_, i) => {

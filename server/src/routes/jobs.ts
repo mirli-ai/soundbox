@@ -45,6 +45,7 @@ export function registerJobs(app: FastifyInstance, svc: MirliService): void {
    *  dialogue is just several lines with different voices. */
   app.post("/api/speak", async (request, reply) => {
     const req = speakRequestSchema.parse(request.body);
+    if (req.word_timings) await svc.requireAligner();
     const job = svc.submitSpeak(req);
     return reply.code(202).send({ job_id: job.id });
   });

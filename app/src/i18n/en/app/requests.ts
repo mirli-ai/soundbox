@@ -66,7 +66,7 @@ export const requestsText = area("requests", {
   deleteSessionFailed: "Could not delete the session",
   deleteSoundFailed: "Could not delete the sound",
   deleteProjectFailed: "Could not delete the project",
-  /** A set is a group of takes of one sound that a game plays at random. */
+  /** A set is a group of variations of one sound that a game plays at random. */
   saveSetFailed: "Could not save the set",
   deleteSetFailed: "Could not delete the set",
   couldNotRestore: "Couldn't restore it",

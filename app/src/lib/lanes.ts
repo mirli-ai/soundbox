@@ -24,6 +24,8 @@
  * that all match.
  */
 
+import { pauseSeconds, stripTags } from "@/lib/speech-tags";
+
 // 75, not the evenly spaced 55: 55 is the beak yellow, which is reserved
 // for "sound is happening here".
 const LANE_HUES = [225, 17, 263, 75, 301, 93, 339, 131];
@@ -38,6 +40,9 @@ export function laneHue(lane: number): number {
 export function laneColor(lane: number, alpha = 1): string {
   return `oklch(var(--lane-l) var(--lane-c) ${laneHue(lane)} / ${alpha})`;
 }
+
+/** The highest lane the server takes. */
+const MAX_LANE = 16;
 
 /**
  * The lane a new piece of audio should land on: one below everything that
@@ -56,8 +61,25 @@ export function nextFreeTrack(
   tracks: readonly { track_index: number; muted?: boolean }[] = [],
 ): number {
   let lane = clips.reduce((highest, clip) => Math.max(highest, clip.track_index), -1) + 1;
-  while (tracks.some((t) => t.track_index === lane && t.muted)) lane += 1;
-  return lane;
+  const muted = (at: number): boolean => tracks.some((t) => t.track_index === at && t.muted);
+  while (muted(lane)) lane += 1;
+  if (lane <= MAX_LANE) return lane;
+  // No room below. An empty track further up, a muted one if need be, and at
+  // the very worst the last: a recording is worth more than its own track.
+  const empty = Array.from({ length: MAX_LANE + 1 }, (_, at) => at).filter((at) => !clips.some((c) => c.track_index === at));
+  return empty.find((at) => !muted(at)) ?? empty[0] ?? MAX_LANE;
+}
+
+/** `wanted` when it is heard and has room there, otherwise a lane of its own. */
+export function openLane(
+  clips: { track_index: number; start_s: number; duration_s?: number | null }[],
+  tracks: readonly { track_index: number; muted?: boolean }[],
+  wanted: number,
+  startS: number,
+  lengthS: number,
+): number {
+  const muted = tracks.some((t) => t.track_index === wanted && t.muted);
+  return wanted <= MAX_LANE && !muted && laneIsFree(clips, wanted, startS, lengthS) ? wanted : nextFreeTrack(clips, tracks);
 }
 
 /**
@@ -77,8 +99,17 @@ export function lanesFor(
 ): number[] {
   const used = [...clips.map((c) => c.track_index), ...tracks.map((t) => t.track_index)];
   const min = Math.min(0, ...used);
-  const max = Math.max(0, ...used) + 1;
+  const max = Math.min(MAX_LANE, Math.max(0, ...used) + 1);
   return Array.from({ length: max - min + 1 }, (_, i) => min + i);
+}
+
+/** How long a clip is. A line that has been written but not yet spoken still
+ *  needs a width, or the timeline rearranges itself the moment audio lands.
+ *  Speech runs about 0.4s/word; close enough to hold a place. */
+export function estimateDuration(clip: { text: string; duration_s?: number | null }): number {
+  if (clip.duration_s) return clip.duration_s;
+  const words = stripTags(clip.text).trim().split(/\s+/).filter(Boolean).length;
+  return Math.max(0.8, words * 0.4 + pauseSeconds(clip.text));
 }
 
 /** Whether anything already occupies `[startS, startS + lengthS)` on a lane. */

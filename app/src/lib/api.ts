@@ -55,11 +55,13 @@ export interface Capabilities {
   setup: SetupMode;
   /** The server can't run models itself, so the setup is always "simple". */
   setup_locked: boolean;
+  /** The file manager `reveal` opens. Absent from an older server. */
+  file_manager?: "finder" | "explorer" | "other";
 }
 
 export type SetupMode = "full" | "simple";
 
-export type CapabilityKey = Exclude<keyof Capabilities, "sandboxed" | "settings_locked" | "setup" | "setup_locked">;
+export type CapabilityKey = Exclude<keyof Capabilities, "sandboxed" | "settings_locked" | "setup" | "setup_locked" | "file_manager">;
 
 export const DESKTOP_CAPABILITIES: Capabilities = {
   sandboxed: false,
@@ -181,6 +183,9 @@ export interface Model {
    *  `model_params.json`. Empty is a real answer: it means the words and the
    *  voice are the only controls this model has. */
   params: ModelParam[];
+  /** The tags a line for this model can hold: "pause", "laugh", "whisper".
+   *  Absent on an older server. */
+  performance_tags?: string[];
   /** Which surface drives this model:
    *
    *    "gen" — prompt → audio; the Generate composer.
@@ -189,7 +194,7 @@ export interface Model {
    *    "vc"  — existing audio re-voiced; the Voice studio's convert action.
    *
    *  Only "gen" appears in the Generate composer's model picker. */
-  task: "gen" | "sep" | "tts" | "vc" | "asr";
+  task: "gen" | "sep" | "tts" | "vc" | "asr" | "align";
   /** Built-in voice names this model ships (for a "tts" model that has them),
    *  or empty when a reference clip is the only way to pick a voice. */
   voice_ids: string[];
@@ -1082,6 +1087,8 @@ export interface GenerateRequest {
   variations?: number;
   /** Make the take repeat with no audible seam. */
   loop?: boolean;
+  /** Exactly `duration_s` long. "start" begins on the first sound. */
+  fit?: "start";
   tags?: string[];
   /** Group this generation into an existing session. Omit and the server
    *  starts a new one titled from the prompt; the id comes back on the job's
@@ -1274,6 +1281,9 @@ export interface Story {
    *  story has no clips to guess from. Stories written before the split fall
    *  back to whatever `studio` guessed, server-side. */
   builder: StoryBuilder;
+  /** An audiobook chapter, whose music follows the book's own settings. Only
+   *  on a story read by itself. */
+  is_chapter?: boolean;
   /** Every clip's placement, for drawing the arrangement as a thumbnail. Only
    *  the list fills this in: a story you have opened has the real timeline
    *  beside it. Capped server-side, so a very long story previews its
@@ -1375,6 +1385,20 @@ export interface StoryTrack {
    *  an agent's change over MCP reaches the studio; heard on the timeline,
    *  not in the export mixdown. */
   devices: DeviceSpec[];
+  /** Turned down under speech, or null. */
+  duck: TrackDuck | null;
+  /** Whether tracks with `duck` go down under this one. Null: when its clips
+   *  are written lines or recordings. */
+  speech: boolean | null;
+}
+
+export interface TrackDuck {
+  /** How far the track drops. */
+  depth_db: number;
+  /** Pauses in the speech shorter than this keep it down. */
+  hold_ms: number;
+  /** Speech quieter than this is ignored. */
+  threshold_db: number;
 }
 
 export interface TrackPatch {
@@ -1384,6 +1408,8 @@ export interface TrackPatch {
   gain_db?: number;
   /** Replaces the whole chain; [] empties it. */
   devices?: DeviceSpec[];
+  duck?: TrackDuck | null;
+  speech?: boolean | null;
 }
 
 export interface SegmentCreate {
@@ -1472,7 +1498,9 @@ export type JobKind =
   | "install_trainer"
   | "sing"
   /** Takes of a voice from a written description. */
-  | "design";
+  | "design"
+  /** One set of changes to many sounds: see lib/batch.ts. */
+  | "batch";
 /** One unsaved take of a described voice, in a "design" job's `result.takes`. */
 export interface VoiceDesignTake {
   id: string;
@@ -2191,9 +2219,13 @@ export interface MirliApi {
    *  0:00, or null when there is nothing to decode. */
   addVideoSound(storyId: string, videoId: string, wav: Blob | null): Promise<StoryPicture>;
   addMarker(storyId: string, marker: { id?: string; at_s: number; name?: string }): Promise<StoryMarker>;
+  addMarkers(storyId: string, markers: { id?: string; at_s: number; name?: string }[]): Promise<StoryMarker[]>;
   updateMarker(storyId: string, markerId: string, patch: { at_s?: number; name?: string }): Promise<StoryMarker>;
   deleteMarker(storyId: string, markerId: string): Promise<void>;
+  deleteMarkers(storyId: string, markerIds: string[]): Promise<void>;
   exportVideo(storyId: string, req: VideoExportRequest): Promise<JobRef>;
+  /** Show an exported video in the computer's file manager. */
+  revealVideoExport(url: string): Promise<void>;
   /** The story's spoken lines as a caption file's text, timed to its export. */
   storyCaptions(
     storyId: string,
@@ -2387,6 +2419,9 @@ export interface StoryVideo {
   created_at: string;
 }
 
+/** The most markers a story can have. */
+export const MAX_MARKERS = 500;
+
 export interface StoryMarker {
   id: string;
   story_id: string;
@@ -2405,6 +2440,8 @@ export interface VideoExportRequest {
   region?: { from_s: number; to_s: number } | null;
   /** Export although the video's own sound is not on the timeline yet. */
   without_original?: boolean;
+  /** Write a whole video to the exports folder, for good. */
+  keep?: boolean;
 }
 
 /** A video export job's `result.export`. Null for a region nobody hears. */
@@ -2618,7 +2655,7 @@ export const httpApi: MirliApi = {
   /**
    * SSE first; on any EventSource error we tear it down and fall back to
    * polling `GET /api/jobs/{id}` every 750ms until the job reaches a terminal
-   * status.
+   * status. `onError` means that the server has no such job.
    */
   subscribeJob(id, onJob, onError) {
     let closed = false;
@@ -2645,7 +2682,10 @@ export const httpApi: MirliApi = {
           onJob(job);
           if (terminal(job)) stop();
         } catch (err) {
-          onError?.(err as Error);
+          // Out of reach for a moment is not over: ask again. A server that has
+          // restarted answers, and no longer knows the job.
+          if (closed || !(err instanceof ApiError) || err.status !== 404) return;
+          onError?.(err);
           stop();
         }
       };
@@ -2923,15 +2963,25 @@ export const httpApi: MirliApi = {
     ),
   addMarker: (storyId, marker) =>
     request<StoryMarker>(storyPath(storyId, "markers"), { method: "POST", body: JSON.stringify(marker) }),
+  addMarkers: async (storyId, markers) =>
+    (
+      await request<{ markers: StoryMarker[] }>(storyPath(storyId, "markers"), {
+        method: "POST",
+        body: JSON.stringify({ markers }),
+      })
+    ).markers,
   updateMarker: (storyId, markerId, patch) =>
     request<StoryMarker>(storyPath(storyId, `markers/${encodeURIComponent(markerId)}`), {
       method: "PATCH",
       body: JSON.stringify(patch),
     }),
+  deleteMarkers: (storyId, ids) =>
+    request<void>(storyPath(storyId, "markers/delete"), { method: "POST", body: JSON.stringify({ ids }) }),
   deleteMarker: (storyId, markerId) =>
     request<void>(storyPath(storyId, `markers/${encodeURIComponent(markerId)}`), { method: "DELETE" }),
   exportVideo: (storyId, req) =>
     request<JobRef>(storyPath(storyId, "video/export"), { method: "POST", body: JSON.stringify(req) }),
+  revealVideoExport: (url) => request<void>(`${url}/reveal`, { method: "POST" }),
 
   exportStory: (storyId, mastering = null, file) =>
     request<JobRef>(`/api/stories/${encodeURIComponent(storyId)}/export`, {

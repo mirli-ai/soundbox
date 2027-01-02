@@ -184,7 +184,7 @@ const developers: Messages["developers"] = {
     intro: "Lues dans le tableau de la <link>page des variables d'environnement</link> au moment du build.",
   },
   limits: [
-    { label: "GPU NVIDIA", value: "CUDA. Quelques Go de VRAM suffisent pour les modèles vérifiés ; MiniMax Music 3 demande environ 10 Go." },
+    { label: "GPU NVIDIA", value: "CUDA. 8 Go de VRAM suffisent pour ACE-Step 1.5 Turbo ; MiniMax Music 3 demande environ 10 Go." },
     { label: "Apple silicon", value: "Metal, avec des installateurs pour Apple silicon et Intel." },
     {
       label: "GPU AMD ou Intel",

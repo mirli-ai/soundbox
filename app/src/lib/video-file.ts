@@ -19,11 +19,15 @@ import {
   Output,
   QUALITY_HIGH,
   UrlSource,
+  VideoSampleSink,
   getFirstEncodableVideoCodec,
 } from "mediabunny";
 import { registerAacEncoder } from "@mediabunny/aac-encoder";
 
+import { getText } from "@/i18n/app";
+import { timelineText } from "@/i18n/en/app/timeline";
 import { encodeWav } from "@/lib/audio-file";
+import { ChangeMeter, toHsv, type FrameChange } from "@/lib/scene-cuts";
 
 const open = (source: BlobSource | UrlSource) => new Input({ source, formats: ALL_FORMATS });
 
@@ -108,7 +112,7 @@ export async function videoSound(url: string, durationS: number): Promise<Blob |
   try {
     const track = await input.getPrimaryAudioTrack();
     if (!track) return null;
-    if (!(await track.canDecode())) throw new Error("This browser can't read the video's sound.");
+    if (!(await track.canDecode())) throw new Error(getText(timelineText).video.cannotReadSound);
     let out: AudioBuffer | null = null;
     let peak = 0;
     for await (const { buffer, timestamp } of new AudioBufferSink(track).buffers()) {
@@ -173,6 +177,83 @@ export async function* videoStills(
   }
 }
 
+/** Give other work a turn. Not a timer: browsers hold those back for a
+ *  second or more in a tab that is out of sight. */
+function breathe(): Promise<void> {
+  return new Promise((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => {
+      port1.close();
+      resolve();
+    };
+    port2.postMessage(null);
+  });
+}
+
+/** Frames are compared at this size: enough to tell shots apart. */
+const SCAN = { width: 64, height: 36 };
+/** Drawn side by side and read back together, which is the slow part. */
+const SCAN_TILES = { across: 8, down: 8 };
+
+/**
+ * Look at every frame of a video for `findCuts`. Takes a while: about as long
+ * as decoding the whole picture.
+ */
+export async function scanFrames(
+  url: string,
+  onProgress: (progress: number) => void,
+  signal: AbortSignal,
+): Promise<FrameChange[]> {
+  const input = open(new UrlSource(url));
+  try {
+    const track = await input.getPrimaryVideoTrack();
+    if (!track || !(await track.canDecode())) throw new Error("This browser can't read the video.");
+    const duration = (await track.computeDuration()) || 1;
+    const meter = new ChangeMeter();
+    const { width, height } = SCAN;
+    const sheet = new OffscreenCanvas(width * SCAN_TILES.across, height * SCAN_TILES.down);
+    const ctx = sheet.getContext("2d", { alpha: false })!;
+    const tile = (i: number): [x: number, y: number] => [
+      (i % SCAN_TILES.across) * width,
+      Math.floor(i / SCAN_TILES.across) * height,
+    ];
+    let times: number[] = [];
+    const read = (): void => {
+      if (times.length === 0) return;
+      const all = ctx.getImageData(0, 0, sheet.width, sheet.height);
+      times.forEach((at_s, i) => {
+        const [x, y] = tile(i);
+        const rgba = new Uint8ClampedArray(width * height * 4);
+        for (let row = 0; row < height; row++) {
+          const from = ((y + row) * sheet.width + x) * 4;
+          rgba.set(all.data.subarray(from, from + width * 4), row * width * 4);
+        }
+        meter.add(at_s, toHsv(rgba));
+      });
+      times = [];
+    };
+    let told = 0;
+    for await (const sample of new VideoSampleSink(track).samples()) {
+      const at_s = sample.timestamp;
+      sample.draw(ctx, ...tile(times.length), width, height);
+      sample.close();
+      signal.throwIfAborted();
+      times.push(Math.max(0, at_s));
+      if (times.length === SCAN_TILES.across * SCAN_TILES.down) read();
+      if (performance.now() - told > 100) {
+        told = performance.now();
+        onProgress(Math.min(1, at_s / duration));
+        // Let the page draw and the playhead move.
+        await breathe();
+      }
+    }
+    read();
+    return meter.changes;
+  } finally {
+    input.dispose();
+  }
+}
+
 async function toJpeg(canvas: HTMLCanvasElement | OffscreenCanvas): Promise<Blob> {
   if (!(canvas instanceof HTMLCanvasElement)) {
     return await canvas.convertToBlob({ type: "image/jpeg", quality: 0.8 });
@@ -195,7 +276,7 @@ export async function toBase64(blob: Blob): Promise<string> {
 
 async function readWav(url: string): Promise<AudioBuffer> {
   const res = await fetch(url);
-  if (!res.ok) throw new Error("The mix could not be read.");
+  if (!res.ok) throw new Error(getText(timelineText).videoExport.mixFailed);
   const bytes = await res.arrayBuffer();
   // The rate in the file's header, so decoding doesn't resample it.
   const rate = new DataView(bytes).getUint32(24, true);
@@ -219,12 +300,12 @@ export async function exportRegion(
   const input = open(new UrlSource(videoUrl));
   try {
     const track = await input.getPrimaryVideoTrack();
-    if (!track || !(await track.canDecode())) throw new Error("This browser can't read the video.");
+    if (!track || !(await track.canDecode())) throw new Error(getText(timelineText).videoExport.cannotRead);
     // Encoders take even sizes only.
     const width = Math.max(2, (await track.getDisplayWidth()) & ~1);
     const height = Math.max(2, (await track.getDisplayHeight()) & ~1);
     const codec = await getFirstEncodableVideoCodec(["avc", "vp9", "av1"], { width, height });
-    if (!codec) throw new Error("This browser can't write video.");
+    if (!codec) throw new Error(getText(timelineText).videoExport.cannotWrite);
     const output = new Output({
       format: new Mp4OutputFormat({ fastStart: "in-memory" }),
       target: new BufferTarget(),
@@ -248,7 +329,7 @@ export async function exportRegion(
       composable: true,
       showWarnings: false,
     });
-    if (!picture.isValid) throw new Error("This video's picture can't be exported here.");
+    if (!picture.isValid) throw new Error(getText(timelineText).videoExport.cannotExport);
     picture.onProgress = onProgress;
     const source = sound ? new AudioBufferSource({ codec: "aac", bitrate: 256_000 }) : null;
     if (source) output.addAudioTrack(source);

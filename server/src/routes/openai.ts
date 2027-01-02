@@ -32,7 +32,7 @@ import { z, ZodError } from "zod";
 
 import * as dsp from "../audio/dsp.js";
 import { decodeAudio } from "../endpoints/client.js";
-import { CancelledJob, GpuBusy, ModelError, QueueFull, StreamUnsupported } from "../errors.js";
+import { EngineFault, CancelledJob, GpuBusy, ModelError, QueueFull, StreamUnsupported } from "../errors.js";
 import { buildFailure, classify } from "../failure.js";
 import { getLogger } from "../logging.js";
 import {
@@ -149,7 +149,8 @@ export function errorResponse(exc: unknown): { status: number; body: OpenAiError
   }
   if (exc instanceof ModelError) {
     const failure = buildFailure(exc);
-    return { status: 400, body: openAiError(400, failureMessage(failure), failure.topic ?? "model_error") };
+    const status = exc instanceof EngineFault ? 500 : 400;
+    return { status, body: openAiError(status, failureMessage(failure), failure.topic ?? "model_error") };
   }
   if (exc instanceof HttpError) {
     return { status: exc.status, body: openAiError(exc.status, exc.message) };
@@ -770,6 +771,10 @@ export interface SpeechRead {
   seed?: number | null;
   /** How numbers are read. Omit for the setting. */
   readNumbers?: ReadNumbers | null;
+  /** Find when each word is said, for a read through the queue. */
+  wordTimings?: boolean;
+  /** What language the caller says the text is, for its word timings. */
+  language?: string | null;
   /** Save a streamed read to the library. */
   keep: boolean;
   /** Who asked, for the sound's origin. */
@@ -834,6 +839,8 @@ export function queueSpeech(
       seed: read.seed ?? null,
       request_options: read.requestOptions,
       read_numbers: read.readNumbers,
+      word_timings: read.wordTimings,
+      text_language: read.language,
       origin: { source: "api", client_name: read.client },
     }),
   );

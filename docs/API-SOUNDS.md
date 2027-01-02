@@ -147,6 +147,13 @@ A successful response is `200 OK` with the [sound object](#sound-object).
 |---|---|
 | `404` | No sound has this id |
 
+## Get a sound's word timings
+
+`GET /api/sounds/<SOUND_ID>/words`
+
+Returns when each word of a read is said. See
+[Word timings](./API-SPEECH.md#word-timings).
+
 ## Find similar sounds
 
 `GET /api/sounds/<SOUND_ID>/similar`
@@ -484,6 +491,7 @@ A successful response is `204 No Content`.
 |---|---|
 | `403` | The server's capabilities turn `reveal` off |
 | `404` | No sound has this id |
+| `501` | The machine has no file manager |
 
 ## List tags
 
@@ -564,11 +572,11 @@ A [variation set](./VARIATION-SETS.md) is an ordered list of sounds and how a ga
 | `POST /api/variation-sets/<SET_ID>/sounds` | Adds `sound_ids` at the end |
 | `DELETE /api/variation-sets/<SET_ID>` | Deletes the set and keeps its sounds |
 
-### Make variants
+### Make variations
 
 `POST /api/sounds/<SOUND_ID>/variants`
 
-Makes variants of a sound up to 60 seconds long, without a model, and puts them in a set with it.
+Makes variations of a sound up to 60 seconds long, without a model, and puts them in a set with it.
 
 | Name | Type | Required | Description |
 |---|---|---|---|
@@ -576,7 +584,7 @@ Makes variants of a sound up to 60 seconds long, without a model, and puts them 
 | `pitch_semitones` | number | No | The most each may move, 0–12. Default 1 |
 | `volume_db` | number | No | The most each may move, 0–12. Default 2 |
 | `tone_db` | number | No | Brighter or darker above 3 kHz by up to this much, 0–12. Default 3 |
-| `seed` | integer | No | The same seed makes the same variants |
+| `seed` | integer | No | The same seed makes the same variations |
 | `set_id` | string | No | Add them to this set rather than a new one |
 
 A successful response is `201 Created` with the `set`, the `seed` and `variants`, each with its `sound` and the `change`
@@ -653,3 +661,57 @@ A successful response is `201 Created` with `id`, `folder` and `manifest_path`
 one file from it with `?file=<FILE>`.
 `POST /api/sound-exports/<EXPORT_ID>/reveal` opens it in the file manager on
 the server's machine, unless the server's capabilities turn `reveal` off.
+
+## Batch
+
+`POST /api/batch`
+
+Queues [the same changes to many sounds](./BATCH.md).
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `sound_ids` | string[] | One of the two | 1–500 sounds |
+| `folder` | string | One of the two | Full path of a folder on the server's machine. Takes the audio files directly in it, up to 500 |
+| `repair` | boolean | No | Repair clicks and clipped peaks. Default `false` |
+| `trim` | boolean | No | Cut silence from the start and end. Default `false` |
+| `loudness_lufs` | number or null | No | −40 to −5. Default `null`, which leaves the level alone |
+| `split` | object or null | No | Split into stems: `model` (default: an installed one) and `stems`, `{ "keep": ["vocals"], "rest": "discard" }` or with `"merge"`. Not with the three above |
+| `save` | `library`, `files` | No | New library sounds, or a new folder of files. Default `library` |
+| `preset_id` | string | With `files`, one of the two | An [export preset](#export-presets) |
+| `settings` | object | With `files`, one of the two | A preset's settings, for this batch only |
+
+```bash
+curl -X POST -H "Content-Type: application/json" \
+  -d '{"folder": "C:/game/raw", "trim": true, "loudness_lufs": -18, "save": "files", "preset_id": "godot"}' \
+  http://127.0.0.1:17494/api/batch
+```
+
+A successful response is `202 Accepted` with the [job](./API-JOBS.md#job-object). Its `result` is there from the start
+and fills in as the batch goes. It stays after a cancel. Get it from the job itself: the job list leaves it out.
+
+| Field | Type | Description |
+|---|---|---|
+| `items` | object[] | One for each sound, in order |
+| `sounds` | string[] | The ids of every new library sound |
+| `export` | object or null | `id` and `folder` of the files, which the [export](#export-sounds) download and reveal endpoints take |
+
+Each item has:
+
+| Field | Type | Description |
+|---|---|---|
+| `name`, `sound_id` | string | The sound, or the file's name and `null` |
+| `status` | string | `waiting`, `running`, `done`, `failed`, or `unchanged` when there was nothing to do |
+| `error` | string or null | Why it failed |
+| `sounds`, `files` | string[] | What it made: library ids, or file names in `folder` |
+| `repaired` | integer | Clicks and peaks repaired |
+| `trimmed_s` | number | Seconds cut |
+| `lufs` | number or null | Loudness afterwards, when `loudness_lufs` was set. `null` for a sound under half a second |
+
+The job ends as `done` even when some items failed.
+
+| Status | Cause |
+|---|---|
+| `400` | A sound doesn't exist, the folder can't be read, has no audio or has more than 500 files, no separation model is installed, or the format needs `ffmpeg` |
+| `403` | `folder` on a server whose `filesystem` capability is off |
+| `404` | The preset doesn't exist |
+| `422` | Nothing to do, or options that don't go together |

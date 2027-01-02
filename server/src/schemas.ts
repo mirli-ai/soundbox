@@ -10,6 +10,7 @@
  * server passes around.
  */
 
+import type { WordTime } from "./speech/words.js";
 import type { AudioQa } from "./audio/qa.js";
 import { z } from "zod";
 
@@ -217,6 +218,10 @@ export interface ModelInfo {
    *  `model_params.json` — see models/params.ts. Empty means the words and the
    *  voice are the only controls it has. */
   params: ModelParam[];
+  /** The performance tags a line for this model can hold, by Mirli's names
+   *  ("laugh", "whisper"). Others are taken out before it is read. "pause"
+   *  works on every speech model. Empty for a model that does not speak. */
+  performance_tags: string[];
   /** Which audio.cpp task drives this model, and therefore which UI it
    *  belongs to:
    *
@@ -227,7 +232,7 @@ export interface ModelInfo {
    *    "asr" — speech → text; fills in a voice clip's transcript.
    *
    *  Only "gen" appears in the Generate composer's model picker. */
-  task: "gen" | "sep" | "tts" | "vc" | "asr";
+  task: "gen" | "sep" | "tts" | "vc" | "asr" | "align";
   /** Built-in voice names this model ships (audio.cpp's `--voice-id`), or
    *  empty when the only way to pick a voice is a reference clip. */
   voice_ids: string[];
@@ -506,7 +511,9 @@ export interface Job {
     | "install_trainer"
     | "sing"
     /** Takes of a voice from a written description. */
-    | "design";
+    | "design"
+    /** One set of changes to many sounds (batch/). */
+    | "batch";
   status: JobStatus;
   phase: JobPhase;
   progress: number;
@@ -801,6 +808,8 @@ const stemLevels = z
 
 export const stemMixSchema = z.object({ stems: stemLevels });
 
+export const FIT_KINDS = ["start"] as const;
+
 export const generateRequestSchema = z.object({
   model: z.string(),
   prompt: z.string().min(1).max(2000),
@@ -826,6 +835,9 @@ export const generateRequestSchema = z.object({
   variations: z.number().int().min(1).max(4).default(1),
   /** Make the take repeat with no audible seam (audio/loop.ts). */
   loop: z.boolean().nullish(),
+  /** Make the sound exactly `duration_s` long. "start" begins on its first
+   *  sound (audio/fitStart.ts). */
+  fit: z.enum(FIT_KINDS).nullish(),
   tags: z.array(z.string()).default([]).transform(normalizeTags),
   session_id: z.string().nullish(),
   project_id: z.string().nullish(),
@@ -968,12 +980,28 @@ export const speakRequestSchema = z.object({
   request_options: requestOptionsSchema.default({}),
   /** Numbers, dates, money and units as words. Omit for the `read_numbers` setting. */
   read_numbers: z.enum(READ_NUMBERS).nullish(),
+  /** Apply the shared pronunciation dictionary. An audiobook has applied it already, with its own rules first. */
+  use_dictionary: z.boolean().nullish(),
+  /** Also find when each word is said, for `GET /api/sounds/:id/words`. */
+  word_timings: z.boolean().nullish(),
+  /** The language of the lines, for their word timings. Omit to work it out. */
+  text_language: z.string().max(40).nullish(),
   name: z.string().max(200).nullish(),
   tags: z.array(z.string()).default([]).transform(normalizeTags),
   session_id: z.string().nullish(),
   project_id: z.string().nullish(),
   origin: originSchema.nullish(),
 });
+
+/** When each word of a spoken sound is said. */
+export interface SoundWords {
+  words: (WordTime & {
+    /** The line of the script it is in, from 1. */
+    line: number;
+  })[];
+  /** Lines with no timings: too long, or not a language the aligner knows. */
+  untimed_lines: number[];
+}
 
 export type SpeakRequest = z.infer<typeof speakRequestSchema>;
 
@@ -996,6 +1024,8 @@ export const speakStreamRequestSchema = z.object({
   request_options: requestOptionsSchema.default({}),
   /** Numbers, dates, money and units as words. Omit for the `read_numbers` setting. */
   read_numbers: z.enum(READ_NUMBERS).nullish(),
+  /** Apply the shared pronunciation dictionary. An audiobook has applied it already, with its own rules first. */
+  use_dictionary: z.boolean().nullish(),
   save: z.boolean().default(false),
   name: z.string().max(200).nullish(),
   tags: z.array(z.string()).default([]).transform(normalizeTags),
@@ -1403,6 +1433,10 @@ export const segmentGenerateSchema = z.object({
   request_options: requestOptionsSchema.optional(),
   /** Numbers, dates, money and units as words. Omit for the `read_numbers` setting. */
   read_numbers: z.enum(READ_NUMBERS).nullish(),
+  /** Apply the shared pronunciation dictionary. An audiobook has applied it already, with its own rules first. */
+  use_dictionary: z.boolean().nullish(),
+  /** Also find when each word is said, for `GET /api/sounds/:id/words`. */
+  word_timings: z.boolean().nullish(),
   text: z.string().min(1).max(20000).optional(), // [audiobooks:voice] speak this instead of the line's text (pronunciation applied, or a selection)
 });
 
@@ -1430,7 +1464,22 @@ export interface StoryTrack {
   /** The track's insert chain, in order. Heard in the studio's playback and
    *  rendered into the export (see ./audio/rack.ts). See ./devices.ts. */
   devices: DeviceSpec[];
+  /** Turned down under speech, or null. See ./duck-lanes.ts. */
+  duck: TrackDuck | null;
+  /** Whether tracks with `duck` are turned down under this one. Null: when its
+   *  clips are written lines or recordings. */
+  speech: boolean | null;
 }
+
+export const trackDuckSchema = z.object({
+  /** How far the track drops. */
+  depth_db: z.number().min(1).max(40).default(12),
+  /** Pauses in the speech shorter than this keep it down. */
+  hold_ms: z.number().min(0).max(5000).default(400),
+  /** Speech quieter than this is ignored. */
+  threshold_db: z.number().min(-80).max(0).default(-45),
+});
+export type TrackDuck = z.infer<typeof trackDuckSchema>;
 
 /** One device as a client may send it. Loose on purpose — ids and knobs may
  *  be left out — because `normalizeChain` fills and clamps every chain before
@@ -1450,6 +1499,9 @@ export const trackPatchSchema = z.object({
   gain_db: z.number().min(-40).max(24).optional(),
   /** Replaces the whole chain; [] empties it. */
   devices: z.array(deviceInputSchema).max(MAX_DEVICES_PER_TRACK).optional(),
+  /** Null plays the track at its own level throughout. */
+  duck: trackDuckSchema.nullish(),
+  speech: z.boolean().nullish(),
 });
 
 export type TrackPatch = z.infer<typeof trackPatchSchema>;

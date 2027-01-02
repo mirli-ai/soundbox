@@ -11,13 +11,13 @@ If the story has a video, the same dialog can also save
 
 ## Export a story
 
-1. Optional: to keep the level exactly as you hear it, go to **Settings > Sound & files** and turn off
-   **Normalise loudness**.
+1. Optional: to keep the mix at its own level, go to **Settings > Sound & files** and turn off
+   **Normalise loudness**. The file is still turned down if its peaks would clip.
 2. In the studio header, click **Export**.
 3. Under **File**, select **WAV**, **MP3** or **OGG**. MP3 and OGG need [ffmpeg](https://ffmpeg.org) on the computer
    Mirli runs on.
 4. Optional: under **Master**, select **Warm**, **Balanced** or **Bright**, and then a loudness level. See
-   [Master a song](./LIBRARY-EDITING.md#master-a-song).
+   [Master a song](./LIBRARY-MASTER.md).
 5. Click **Export**. A progress card appears while the mix is made.
 6. When it is done, a row shows the file, named after the story, and its folder. Click **Show file** to open the
    folder, or **Download** to save a copy. The sound is in your library too, with a player below the row.

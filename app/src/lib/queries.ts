@@ -6,18 +6,21 @@ import { soundText } from "@/i18n/en/app/sound";
 import { fmt } from "@/i18n/format";
 import {
   useMutation,
+  useQueries,
   useQuery,
   useQueryClient,
   type QueryClient,
   type QueryKey,
   type UseQueryResult,
 } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { forgetStoryDevices } from "@/hooks/use-track-devices";
 import { followPlacement } from "@/lib/reading-order";
 import { followMasterJob } from "@/lib/master-jobs";
 import { useDock } from "@/lib/dock";
+import { useExportStore } from "@/lib/export-store";
 import { reversible, undoable, useHiddenFilter, useHiddenStore, type HiddenKind } from "@/lib/undo";
 import {
   api,
@@ -556,6 +559,55 @@ export function useSounds(query: SoundQuery, enabled = true): UseQueryResult<Sou
         return { ...page, items, total: page.total - (page.items.length - items.length) };
       }),
   });
+}
+
+const SOUNDS_PER_PAGE = 100;
+/** The most one list request returns, and the most an export or batch takes. */
+export const MAX_SOUNDS = 500;
+/** The most one variation set holds. */
+export const MAX_SET_SOUNDS = 200;
+
+/**
+ * A list of sounds that grows a page at a time. Each page is its own query, so
+ * a change to one sound refreshes them like any other list. A page past the
+ * first that fails is reported as `moreFailed`; the sounds before it stay.
+ */
+export function useSoundList(query: Omit<SoundQuery, "limit" | "offset">, enabled = true) {
+  const list = JSON.stringify(query);
+  // Kept with the list it counts for, so a new search starts at one page again.
+  const [loaded, setLoaded] = useState({ list, pages: 1 });
+  const pages = loaded.list === list ? loaded.pages : 1;
+  const hidden = useHiddenFilter("sound");
+  const results = useQueries({
+    queries: Array.from({ length: pages }, (_, i) => {
+      const page: SoundQuery = { ...query, limit: SOUNDS_PER_PAGE, offset: i * SOUNDS_PER_PAGE };
+      return { queryKey: qk.sounds(page), queryFn: () => api.listSounds(page), enabled };
+    }),
+    combine: combinePages,
+  });
+  const { all, first, last } = results;
+  const items = useMemo(() => (all && hidden ? hidden(all) : all), [all, hidden]);
+  const gone = (all?.length ?? 0) - (items?.length ?? 0);
+  const total = first.data ? first.data.total - gone : 0;
+  const hasMore = Boolean(last.data && last.data.items.length === SOUNDS_PER_PAGE && pages * SOUNDS_PER_PAGE < last.data.total);
+  return {
+    data: items && { items, total },
+    isLoading: first.isLoading,
+    isError: first.isError,
+    error: first.error,
+    hasMore,
+    loadingMore: pages > 1 && last.isFetching && !last.data,
+    moreFailed: pages > 1 && last.isError && !last.data,
+    loadMore: () => (last.data ? hasMore && setLoaded({ list, pages: pages + 1 }) : void last.refetch()),
+  };
+}
+
+function combinePages(results: UseQueryResult<SoundsPage>[]) {
+  const first = results[0]!;
+  // A sound can sit on two pages for a moment, while a change moves the list.
+  const seen = new Map<string, Sound>();
+  for (const page of results) for (const s of page.data?.items ?? []) if (!seen.has(s.id)) seen.set(s.id, s);
+  return { all: first.data && [...seen.values()], first, last: results.at(-1)! };
 }
 
 export function useSound(id: string | null): UseQueryResult<Sound> {
@@ -1496,7 +1548,7 @@ export function useUpdateTrack(storyId: string) {
           ...rows,
           {
             story_id: storyId, track_index: trackIndex,
-            name: null, muted: false, soloed: false, gain_db: 0, devices: [],
+            name: null, muted: false, soloed: false, gain_db: 0, devices: [], duck: null, speech: null,
             ...patch,
           },
         ];
@@ -1537,6 +1589,8 @@ export function useInsertTrack(storyId: string) {
 export function useExportStory(storyId: string) {
   return useMutation<JobRef, Error, { mastering: MasterSettings | null; file?: string }>({
     mutationFn: ({ mastering, file }) => api.exportStory(storyId, mastering, file),
+    // Here rather than at the call, which is forgotten when the studio closes.
+    onSuccess: (ref) => useExportStore.getState().track(storyId, ref.job_id),
     onError: fail(getText(requestsText).startExportFailed),
   });
 }

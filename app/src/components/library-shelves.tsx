@@ -49,6 +49,7 @@ export function LibraryKindChips({
           type="button"
           role="tab"
           aria-selected={value === kind}
+          data-tour={kind === "sets" ? "lib-sets" : undefined}
           onClick={() => (kind === "sets" ? navigate("/library/sets") : onChange(kind))}
           className={cn(
             "focus-visible:ring-ring/50 -mb-px border-b-2 pb-2 text-sm font-medium outline-none transition-colors focus-visible:ring-2",
@@ -205,7 +206,8 @@ export function LibraryShelves({
 }
 
 /** A project opened as a collection: cover, name, a log line and Play. */
-export function CollectionHeader({ project, sounds }: { project: Project; sounds: Sound[] }) {
+/** `whole`: `sounds` is the whole collection, so its length can be added up. */
+export function CollectionHeader({ project, sounds, whole }: { project: Project; sounds: Sound[]; whole: boolean }) {
   const t = useText(libraryText).shelves;
   const shared = useText(sharedText);
   const play = usePlayerStore((s) => s.play);
@@ -225,7 +227,7 @@ export function CollectionHeader({ project, sounds }: { project: Project; sounds
         </h1>
         <span className="readout text-muted-foreground">
           {countText(shared.sounds, project.sound_count)}
-          {total > 0 && ` · ${formatDuration(total)}`}
+          {whole && total > 0 && ` · ${formatDuration(total)}`}
         </span>
         <div className="flex items-center gap-2 pt-1">
           <Button

@@ -44,8 +44,9 @@ import type {
   SoundMastering,
   StorySegment,
 } from "../schemas.js";
-import { cleanSettingsSchema, masterSettingsSchema } from "../schemas.js";
+import { cleanSettingsSchema, FIT_KINDS, masterSettingsSchema, trackDuckSchema } from "../schemas.js";
 import type { MirliService } from "../service.js";
+import { leftOut, planSpeech } from "../speech/tags.js";
 import { storyCaptions } from "../story-captions.js";
 import { findSections } from "../llm/docs.js";
 import { markerAtSchema, markerNameSchema } from "../routes/story-video.js";
@@ -68,6 +69,7 @@ import { MAX_SIMILAR } from "../routes/similar.js";
 import { listTrash, restoreItem, TRASH_DAYS, trashItem } from "../trash.js";
 import { CHAPTER_KINDS } from "../audiobook/store.js";
 import type { ChapterKind } from "../audiobook/types.js";
+import { type BatchResult, batchSchema, batchShape, submitBatch } from "../batch/index.js";
 import { MAX_EXPORT_SOUNDS, exportSounds, listPresets, presetStore } from "../soundExport/index.js";
 import { ENGINES, engineOfPreset } from "../soundExport/engines.js";
 import { MAX_SET_SOUNDS, variationPlaybackSchema } from "../variations/store.js";
@@ -123,9 +125,14 @@ a line with no voice, or a voice with no model, gets a ready one. The result
 reports the models used, and \`notes\` says when a voice's model was not
 installed and the line was read on something else; pass that on to the user.
 
-How a line is *performed* is a separate lever from what it says, and it lives
-in flags rather than in the text: writing "(whispering)" into a line makes the
-model say the word "whispering". Pass \`delivery\` instead — on
+A moment inside a line is a tag in square brackets: "[pause 1s]", "[laugh]",
+"[sigh]". A pause works on every model. The others work only where
+mirli.list_models has them in the model's \`performance_tags\`; elsewhere they
+are taken out before the read and named in \`notes\`. Use only the listed tags:
+any other direction, "[angry]" or "(whispering)", is read aloud.
+
+How a whole line is *performed* is a separate lever, in flags rather than in
+the text. Pass \`delivery\` — on
 mirli.create_story for the whole script, on a line in mirli.add_lines, or
 on mirli.update_line for one exception. The names are per model family and
 mirli.list_models returns them as \`delivery\`; an unknown name is ignored
@@ -301,6 +308,9 @@ export interface ModelSummary {
    * own parameter table, not guessed — see models/params.ts.
    */
   delivery?: DeliveryOption[];
+  /** For a text-to-speech model, the tags a line can hold ("pause", "laugh",
+   *  "whisper"), written in square brackets. Any other is left out. */
+  performance_tags?: string[];
 }
 
 /** One knob, flattened for an agent: enough to choose a value without a
@@ -404,6 +414,7 @@ function summarise(info: ModelInfo): ModelSummary {
     gated: info.gated,
     supports: summariseSupports(info.supports),
     voice_design: info.voice_design ? true : undefined,
+    performance_tags: info.task === "tts" ? info.performance_tags : undefined,
     delivery:
       info.task === "tts" && info.params.length > 0
         ? info.params.map((p) => ({
@@ -531,15 +542,15 @@ export const MCP_TOOLS: McpToolInfo[] = [
       "List the sounds in the library most like one of them, nearest first. " +
       "It compares the audio itself (timbre, attack, decay, length, pulse), " +
       "not names or prompts, and needs no model. Check here before generating " +
-      "another take of something. `distance` is 0 for the same sound; nothing " +
+      "another variation of something. `distance` is 0 for the same sound; nothing " +
       "past 5 is listed. `pending` counts sounds not compared yet.",
     calls: 0,
   },
   {
     name: "mirli.make_variants",
-    title: "Make variants of a sound",
+    title: "Make variations of a sound",
     description:
-      "Make quick variants of a library sound (up to 60 s) with small random " +
+      "Make quick variations of a library sound (up to 60 s) with small random " +
       "changes of pitch, level and tone, without a model: five more footsteps " +
       "from one. Saves each as a new sound and puts them in a variation set " +
       "with the original. Export the set with mirli.export_sounds.",
@@ -549,7 +560,7 @@ export const MCP_TOOLS: McpToolInfo[] = [
     name: "mirli.list_variation_sets",
     title: "List variation sets",
     description:
-      "List the variation sets: takes of one sound that a game plays at " +
+      "List the variation sets: variations of one sound that a game plays at " +
       "random. Each has its sounds' ids in order, and how it plays.",
     calls: 0,
   },
@@ -593,6 +604,18 @@ export const MCP_TOOLS: McpToolInfo[] = [
     calls: 0,
   },
   {
+    name: "mirli.batch_sounds",
+    title: "Change many sounds at once",
+    description:
+      "Do the same to many library sounds, or to every audio file in a " +
+      "folder, in one job: repair clicks and clipping, trim silence, set the " +
+      "loudness, convert to an export preset's format, or split into stems. " +
+      "Saves new library sounds, or files in a new folder; the originals " +
+      "stay as they are. Reports each file, and one that fails does not stop " +
+      "the rest. Blocks until done.",
+    calls: 0,
+  },
+  {
     name: "mirli.list_voices",
     title: "List saved voices",
     description:
@@ -620,8 +643,9 @@ export const MCP_TOOLS: McpToolInfo[] = [
       "Read text aloud in a saved voice and save it to the library. One line " +
       "or several with different voices, each on its own voice's model " +
       "unless `model` overrides it. Blocks until the audio is on disk. " +
-      "`delivery` shapes the performance — never write stage directions into " +
-      "the text, they get read aloud. For anything you want to keep and " +
+      "`delivery` shapes the performance, and a tag in the text marks a moment: " +
+      "[pause 1s] on any model, [laugh] or [sigh] where the model's " +
+      "`performance_tags` has it. Any other stage direction is read aloud. For anything you want to keep and " +
       "arrange, build a story instead.",
     calls: 0,
   },
@@ -786,7 +810,8 @@ export const MCP_TOOLS: McpToolInfo[] = [
     title: "Add markers",
     description:
       "Put named markers on a story's timeline, for cues such as a cut, a " +
-      "door closing or a line's start. Clips snap to them in the studio.",
+      "door closing or a line's start. Clips snap to them in the studio. " +
+      "`at_cuts` finds the cuts in the story's video and marks each one.",
     calls: 0,
   },
   {
@@ -855,8 +880,8 @@ export const MCP_TOOLS: McpToolInfo[] = [
     description:
       "Say how a word should be read: an alias (respelling), or IPA or CMU " +
       "phonemes where the model supports them. Rules apply top to bottom and " +
-      "the first match wins. Paragraphs it changes are marked stale. Omit " +
-      "`book_id` for a rule every book uses.",
+      "the first match wins. Omit `book_id` for a rule all speech uses: reads, " +
+      "stories and every book. Book paragraphs it changes are marked stale.",
     calls: 0,
   },
   {
@@ -1056,6 +1081,7 @@ export const TOOL_ANNOTATIONS: Record<string, ToolAnnotations> = {
   "mirli.list_export_presets": READ_ONLY,
   // Writes a new folder; the sounds are untouched.
   "mirli.export_sounds": ADDS,
+  "mirli.batch_sounds": ADDS,
   "mirli.list_voices": READ_ONLY,
   "mirli.design_voice": ADDS,
   "mirli.speak": ADDS,
@@ -1162,13 +1188,20 @@ const GENERATE_INPUT = {
     .min(1)
     .max(4)
     .default(1)
-    .describe("How many different takes to generate."),
+    .describe("How many variations to generate."),
   loop: z
     .boolean()
     .optional()
     .describe(
       "Make a seamless loop, for ambience and textures: rain, wind, room tone, a hum. " +
         "`duration_s` must be at least 2. The WAV carries its loop points for game engines.",
+    ),
+  fit: z
+    .enum(FIT_KINDS)
+    .optional()
+    .describe(
+      "Make it exactly `duration_s` long, for a known stretch of a video. \"start\" begins on the " +
+        "first sound. Not with `loop`, `edit` or a speech model.",
     ),
   tags: z.array(z.string()).optional().describe("Library tags."),
   lyrics: z
@@ -1482,6 +1515,10 @@ const SPEAK_INPUT = {
   gap_s: z.number().min(0).max(5).optional().describe("Silence between lines. Default 0.4."),
   name: z.string().max(200).optional(),
   delivery: DELIVERY_INPUT.optional(),
+  word_timings: z
+    .boolean()
+    .optional()
+    .describe("Also return when each word is said, as `words`. Needs the Qwen3 Forced Aligner model, and takes a few seconds a line."),
 };
 
 const ADD_LINES_INPUT = {
@@ -1654,14 +1691,21 @@ async function ttsResolver(
 }
 
 /** What a multi-line read used, in a shape worth handing back: a count per
- *  model, and each fallback note once rather than once per line. */
-function modelsUsed(choices: TtsChoice[]): {
+ *  model, each fallback note once rather than once per line, and the tags
+ *  that were left out because the model cannot perform them. */
+function modelsUsed(svc: MirliService, choices: TtsChoice[], texts: string[]): {
   models: Record<string, number>;
   notes?: string[];
 } {
   const models: Record<string, number> = {};
   for (const c of choices) models[c.model] = (models[c.model] ?? 0) + 1;
   const notes = [...new Set(choices.flatMap((c) => (c.note ? [c.note] : [])))];
+  const left = new Map<string, Set<string>>();
+  choices.forEach((c, i) => {
+    const info = svc.models.get(c.model).describe();
+    for (const tag of leftOut(texts[i] ?? "", info.family)) left.set(info.name, (left.get(info.name) ?? new Set()).add(`[${tag}]`));
+  });
+  for (const [name, tags] of left) notes.push(`${name} can't perform ${[...tags].join(", ")}, so it was left out.`);
   return { models, notes: notes.length ? notes : undefined };
 }
 
@@ -1712,14 +1756,14 @@ export function buildMcp(
     },
     async (args, extra) => {
       const {
-        prompt, duration_s, model, negative_prompt, seed, variations, loop, tags, lyrics, track_name,
+        prompt, duration_s, model, negative_prompt, seed, variations, loop, fit, tags, lyrics, track_name,
         source_sound_id, edit, edit_options,
       } = args;
       return await track(
         extra,
         "mirli.generate",
         {
-          prompt, duration_s, model, negative_prompt, seed, variations, loop, tags, lyrics, track_name,
+          prompt, duration_s, model, negative_prompt, seed, variations, loop, fit, tags, lyrics, track_name,
           source_sound_id, edit, edit_options,
         },
         async (rec) => {
@@ -1728,8 +1772,10 @@ export function buildMcp(
           // models out of reach (it is unloaded then, but a render may still
           // be finishing on it).
           let modelId = model ?? (svc.capabilities.local_models ? svc.models.resident : null);
+          // Speech models refuse a fit, so one is never picked for it.
+          if (!model && fit && modelId && svc.models.get(modelId).describe().task !== "gen") modelId = null;
           if (modelId === null || modelId === undefined) {
-            const models = await svc.listModels();
+            const models = (await svc.listModels()).filter((e) => !fit || e.task === "gen");
             // Never a metered model by default: those cost the user money.
             const ready = models.filter(
               (e) => !e.metered && (e.status === "installed" || e.status === "loaded"),
@@ -1739,7 +1785,7 @@ export function buildMcp(
                 models.some((e) => e.metered)
                   ? "No free model is installed, and metered models (charged per render) are " +
                     "never picked by default. Pass one as `model`; mirli.list_models lists them."
-                  : "No local model is installed yet. Open the Mirli app and download " +
+                  : `No ${fit ? "sound or music" : "local"} model is installed yet. Open the Mirli app and download ` +
                     "one from the Models tab, or call mirli.list_models to see options.",
               );
             }
@@ -1756,6 +1802,7 @@ export function buildMcp(
             seed: seed ?? null,
             variations,
             loop: loop ?? false,
+            fit: fit ?? null,
             tags: tags ?? [],
             lyrics: lyrics ?? null,
             track_name: track_name ?? null,
@@ -2054,7 +2101,7 @@ export function buildMcp(
           (n, total) => progress.update(n / total, `${n} of ${total}`),
           set ? { set, engine: engine ?? engineOfPreset(preset) } : undefined,
         );
-        rec.setSounds(done.manifest.sounds.map((s) => s.id));
+        rec.setSounds(ids);
         return json({
           folder: done.folder,
           manifest_path: done.manifest_path,
@@ -2069,6 +2116,63 @@ export function buildMcp(
                 notes: done.manifest.set.notes,
               }
             : {}),
+        });
+      }),
+  );
+
+  mcp.registerTool(
+    "mirli.batch_sounds",
+    {
+      title: meta["mirli.batch_sounds"].title ?? undefined,
+      annotations: TOOL_ANNOTATIONS["mirli.batch_sounds"],
+      description: meta["mirli.batch_sounds"].description,
+      inputSchema: {
+        sound_ids: batchShape.sound_ids.describe("Library sounds. Send these or folder."),
+        folder: batchShape.folder.describe("Absolute path. Takes the audio files directly in it, not in folders inside it."),
+        repair: batchShape.repair.describe("Repair clicks and clipped peaks."),
+        trim: batchShape.trim.describe("Cut silence from the start and end."),
+        loudness_lufs: z
+          .number()
+          .min(-40)
+          .max(-5)
+          .optional()
+          .describe("Integrated loudness to bring each one to, e.g. -16. Sounds under 0.5 s get a -1 dB peak instead."),
+        split: z.boolean().default(false).describe("Split into stems. Can't be combined with the three above."),
+        stems: z.array(z.string().max(40)).max(16).optional().describe('With split: which stems to keep, e.g. ["vocals"].'),
+        preset: z
+          .string()
+          .optional()
+          .describe("Write files with this preset from mirli.list_export_presets, rather than new library sounds."),
+      },
+    },
+    async (args, extra) =>
+      await track(extra, "mirli.batch_sounds", args, async (rec) => {
+        const svc = getService();
+        if (args.folder !== undefined && !svc.capabilities.filesystem) {
+          throw new Error("This server does not read files from its own disk.");
+        }
+        const { preset, split, stems, ...steps } = args;
+        if (stems && !split) throw new Error("stems needs split.");
+        const parsed = batchSchema.safeParse({
+          ...steps,
+          split: split ? { stems: stems ? { keep: stems, rest: "discard" } : null } : null,
+          ...(preset === undefined ? {} : { save: "files", preset_id: preset }),
+        });
+        if (!parsed.success) throw new Error(parsed.error.issues.map((i) => i.message).join(". "));
+        const progress = new ProgressReporter(extra);
+        // A split of a few hundred songs takes hours.
+        const job = await awaitJob(svc, (await submitBatch(svc, parsed.data)).id, (j) => progress.job(j), 12 * 3600);
+        if (job.status === "error") throw new Error(job.error || "The batch failed.");
+        const result = job.result as unknown as BatchResult | null;
+        rec.setSounds(result?.sounds ?? []);
+        return json({
+          status: job.status,
+          folder: result?.export?.folder ?? null,
+          items: (result?.items ?? []).map(({ sounds, files, ...item }) => ({
+            ...item,
+            sounds: sounds.map((id) => ({ id, path: svc.absolutePath(id) })),
+            files: files.map((f) => join(result!.export!.folder, f)),
+          })),
         });
       }),
   );
@@ -2154,9 +2258,10 @@ export function buildMcp(
       description: meta["mirli.speak"].description,
       inputSchema: SPEAK_INPUT,
     },
-    async ({ lines, model, gap_s, name, delivery }, extra) =>
-      await track(extra, "mirli.speak", { lines, model, gap_s, name, delivery }, async (rec) => {
+    async ({ lines, model, gap_s, name, delivery, word_timings }, extra) =>
+      await track(extra, "mirli.speak", { lines, model, gap_s, name, delivery, word_timings }, async (rec) => {
         const svc = getService();
+        if (word_timings) await svc.requireAligner();
         const resolve = await ttsResolver(svc, model);
         const choices = lines.map((l) => resolve(l.voice_id));
         // The job's own model is the first line's: it is what a one-voice read
@@ -2179,6 +2284,7 @@ export function buildMcp(
       request_options: delivery ?? {},
             tags: [],
             name: name ?? null,
+            word_timings,
             origin: { source: "mcp" },
           }).id,
           (j) => progress.job(j),
@@ -2186,13 +2292,14 @@ export function buildMcp(
         if (job.status !== "done") throw new Error(job.error ?? "The read " + job.status);
         const ids = (job.result?.sounds as string[]) ?? [];
         rec.setSounds(ids);
-        const { models, notes } = modelsUsed(choices);
+        const { models, notes } = modelsUsed(svc, choices, lines.map((l) => l.text));
         return json(
           ids.map((id) => ({
             ...toResult(svc, svc.getSound(id)!),
             // `model` alone cannot say a dialogue was read on two families.
             models: Object.keys(models).length > 1 ? models : undefined,
             notes,
+            ...(word_timings ? svc.soundWords(id) : {}),
           })),
         );
       }),
@@ -2353,6 +2460,8 @@ export function buildMcp(
         // Resolved before reading anything, so a script with no usable model
         // fails now rather than after the first few lines have been read.
         const choices = todo.map((l) => resolve(l.voice_id));
+        // So does a line that splits into too many parts.
+        todo.forEach((l, i) => planSpeech(l.text, svc.models.get(choices[i]!.model).describe().family));
         if (choices[0]) rec.setModel(choices[0].model);
 
         return claiming(svc, story_id, "reading the script", async () => {
@@ -2373,7 +2482,7 @@ export function buildMcp(
           done.push(...((job.result?.sounds as string[]) ?? []));
         }
         rec.setSounds(done);
-        return json({ read: done.length, ...modelsUsed(choices), ...storySummary(svc, story_id) });
+        return json({ read: done.length, ...modelsUsed(svc, choices, todo.map((l) => l.text)), ...storySummary(svc, story_id) });
         });
       }),
   );
@@ -2489,12 +2598,21 @@ export function buildMcp(
         markers: z
           .array(z.object({ at_s: markerAtSchema, name: markerNameSchema.optional() }))
           .min(1)
-          .max(200),
+          .max(200)
+          .optional(),
+        at_cuts: z
+          .boolean()
+          .optional()
+          .describe("Mark every cut in the story's video. Needs the story open in the studio."),
+        sensitivity: z.number().min(0).max(100).optional().describe("With `at_cuts`: higher finds more. Default 50."),
       },
     },
-    async ({ story_id, markers }, extra) =>
-      await track(extra, "mirli.add_markers", { story_id, markers }, () => {
-        const added = storyVideos(getService()).addMarkers(story_id, markers);
+    async ({ story_id, markers, at_cuts, sensitivity }, extra) =>
+      await track(extra, "mirli.add_markers", { story_id, markers, at_cuts, sensitivity }, async () => {
+        if (!markers && !at_cuts) throw new Error("Pass `markers`, or `at_cuts`.");
+        const videos = storyVideos(getService());
+        const added = at_cuts ? await videos.markCuts(story_id, sensitivity) : [];
+        if (markers) added.push(...videos.addMarkers(story_id, markers));
         return json({ added: added.map(markerView) });
       }),
   );
@@ -2509,7 +2627,7 @@ export function buildMcp(
     },
     async ({ story_id, marker_id }, extra) =>
       await track(extra, "mirli.remove_marker", { story_id, marker_id }, () => {
-        if (!storyVideos(getService()).removeMarker(story_id, marker_id)) {
+        if (!storyVideos(getService()).removeMarkers(story_id, [marker_id])) {
           throw new Error(`No marker ${marker_id} in that story`);
         }
         return json({ removed: marker_id });
@@ -2743,6 +2861,16 @@ export function buildMcp(
           .optional()
           .describe("With any track soloed, only soloed tracks are heard."),
         gain_db: z.number().min(-40).max(24).optional(),
+        duck: trackDuckSchema
+          .nullish()
+          .describe(
+            "Turn this track down wherever a speech track is heard, for music under a voice. `{}` is 12 dB. " +
+              "`hold_ms` keeps it down through pauses. Null turns it off.",
+          ),
+        speech: z
+          .boolean()
+          .nullish()
+          .describe("Whether ducked tracks go down under this one. Null: when its clips are spoken lines or recordings."),
       },
     },
     async ({ story_id, track_index, ...patch }, extra) =>
@@ -3145,7 +3273,7 @@ export function buildMcp(
       annotations: TOOL_ANNOTATIONS["mirli.add_pronunciation"],
       description: meta["mirli.add_pronunciation"].description,
       inputSchema: {
-        book_id: z.string().optional().describe("Omit for a rule shared by every book."),
+        book_id: z.string().optional().describe("Omit for a rule all speech uses."),
         term: z.string().min(1).max(200).describe("The word or phrase as written."),
         replacement: z.string().min(1).max(500).describe("The respelling, or the phoneme string for ipa/cmu."),
         kind: z.enum(["alias", "ipa", "cmu"]).default("alias"),

@@ -642,7 +642,7 @@ const models: Model[] = [
     // invisible in a mock build for no reason but staleness.
     supports: { negative_prompt: false, seed: true, steps: true, cfg: true, lyrics: true, text: false, voice_reference: false, extend: true, cover: true, repaint: true },
     defaults: { duration_s: 10, steps: 8, cfg: 1.0 },
-    vram_estimate_mb: 4000,
+    vram_estimate_mb: 7300,
     max_cfg: 3.0,
     extras: ["audio-cpp"],
     // Installed in the fixture: it is the only model that can extend, cover
@@ -657,6 +657,7 @@ const models: Model[] = [
     id: "audiocpp-chatterbox",
     family: "chatterbox",
     name: "Chatterbox (audio.cpp)",
+    performance_tags: ["pause"],
     vendor: "Resemble AI",
     description:
       "Voice cloning from a reference clip. Its `exaggeration` knob is the one control here that measurably changes how a line is read.",
@@ -680,7 +681,7 @@ const models: Model[] = [
       text: true, voice_reference: true, extend: false, cover: false, repaint: false,
     },
     defaults: { duration_s: 0 },
-    vram_estimate_mb: 3000,
+    vram_estimate_mb: 3100,
     extras: ["audio-cpp"],
     status: "installed",
     installed_deps: true,
@@ -707,6 +708,7 @@ const models: Model[] = [
     id: "audiocpp-voxcpm2",
     family: "voxcpm2",
     name: "VoxCPM2 (audio.cpp)",
+    performance_tags: ["pause"],
     vendor: "OpenBMB",
     description: "Clones from a clip, and designs a voice from a written description.",
     license: {
@@ -732,7 +734,7 @@ const models: Model[] = [
       text: true, voice_reference: true, extend: false, cover: false, repaint: false,
     },
     defaults: { duration_s: 0 },
-    vram_estimate_mb: 5000,
+    vram_estimate_mb: 4400,
     extras: ["audio-cpp"],
     status: "installed",
     installed_deps: true,
@@ -804,7 +806,7 @@ const models: Model[] = [
       text: false, voice_reference: false, extend: false, cover: false, repaint: false,
     },
     defaults: { duration_s: 0 },
-    vram_estimate_mb: 2000,
+    vram_estimate_mb: 2900,
     extras: ["audio-cpp"],
     // Installed, so the clone page's auto-transcribe shows in a mock build.
     status: "installed",
@@ -1982,7 +1984,7 @@ const cancelled = new Set<string>();
  * start them stream progress and act on completion, so they still need a real
  * job to follow. `finish` runs at the end and returns the job's result.
  */
-function startMockJob(
+export function startMockJob(
   kind: Job["kind"],
   finish: () => { sounds: string[]; [key: string]: unknown },
   request: unknown = {},
@@ -2503,7 +2505,7 @@ async function runConvertJob(job: Job, req: ConvertRequest) {
   const voiceHz = voice?.kind === "trained" ? (voice.trained?.f0_median_hz ?? null) : null;
   const semitones =
     req.auto_octave && voiceHz ? Math.round(Math.log2(voiceHz / 220)) * 12 || 0 : (req.semitones ?? 0);
-  const shift = semitones ? ` ${semitones > 0 ? "+" : ""}${semitones} st` : "";
+  const shift = semitones ? ` ${semitones > 0 ? "+" : ""}${semitones} ${Math.abs(semitones) === 1 ? "semitone" : "semitones"}` : "";
   const seed = source._seed + 991;
   const peaks = synthPeaks(seed, source._shape);
   const id = nextId("snd");
@@ -3966,7 +3968,7 @@ export const mockApi: MirliApi = {
         });
       });
       levels?.forEach(({ gain_db, muted, soloed }, lane) => {
-        tracks.push({ story_id: story.id, track_index: lane, name: null, gain_db, muted, soloed, devices: [] });
+        tracks.push({ story_id: story.id, track_index: lane, name: null, gain_db, muted, soloed, devices: [], duck: null, speech: null });
       });
       return { sounds: lanes.map((l) => l.id), story_id: story.id };
     };
@@ -3992,7 +3994,7 @@ export const mockApi: MirliApi = {
     if (!track) {
       track = {
         story_id: storyId, track_index: trackIndex,
-        name: null, muted: false, soloed: false, gain_db: 0, devices: [],
+        name: null, muted: false, soloed: false, gain_db: 0, devices: [], duck: null, speech: null,
       };
       tracks.push(track);
     }
@@ -4109,12 +4111,20 @@ export const mockApi: MirliApi = {
     return { ...marker };
   },
 
+  async addMarkers(storyId, list): Promise<StoryMarker[]> {
+    return await Promise.all(list.map((marker) => this.addMarker(storyId, marker)));
+  },
+
   async updateMarker(storyId, markerId, patch): Promise<StoryMarker> {
     await wait(40);
     const marker = markers.find((m) => m.story_id === storyId && m.id === markerId);
     if (!marker) throw new ApiError("Marker not found", 404);
     Object.assign(marker, patch);
     return { ...marker };
+  },
+
+  async deleteMarkers(storyId, ids) {
+    await Promise.all(ids.map((id) => this.deleteMarker(storyId, id)));
   },
 
   async deleteMarker(storyId, markerId) {
@@ -4124,6 +4134,10 @@ export const mockApi: MirliApi = {
   },
 
   async exportVideo(): Promise<JobRef> {
+    throw new ApiError("Video export needs the Mirli app.", 501);
+  },
+
+  async revealVideoExport(): Promise<void> {
     throw new ApiError("Video export needs the Mirli app.", 501);
   },
 

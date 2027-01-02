@@ -134,8 +134,10 @@ Returns the file. Byte ranges are supported.
 | Request | Body | Response |
 |---|---|---|
 | `POST /api/stories/<STORY_ID>/markers` | `at_s`, and optionally `name` and `id` (a UUID) | `201 Created` with the marker |
+| `POST /api/stories/<STORY_ID>/markers` | `markers`: 1 to 500 of the same objects | `201 Created` with `markers` |
 | `PATCH /api/stories/<STORY_ID>/markers/<MARKER_ID>` | `at_s`, `name` or both | `200 OK` with the marker |
 | `DELETE /api/stories/<STORY_ID>/markers/<MARKER_ID>` | None | `204 No Content` |
+| `POST /api/stories/<STORY_ID>/markers/delete` | `ids`: 1 to 500 marker ids | `204 No Content` |
 
 `at_s` is from 0 to 86,400. `name` is up to 80 characters; without one the
 marker is numbered. A story can have up to 500 markers.
@@ -148,7 +150,7 @@ curl -X POST "http://127.0.0.1:17494/api/stories/<STORY_ID>/markers" \
 
 | Status | Cause |
 |---|---|
-| `400` | The story already has 500 markers |
+| `400` | The story would have more than 500 markers |
 | `404` | No such story or marker |
 | `422` | A field is missing or out of range |
 
@@ -166,6 +168,7 @@ lanes are left out, as in [Export a story](./API-STORIES.md#export-a-story).
 | `mastering` | object or null | No | `character` and `loudness`, as in [Master a sound](./API-SOUNDS.md#master-a-sound) |
 | `region` | object or null | No | `from_s` and `to_s`. The job then makes a WAV of that stretch of the mix and no video. The studio puts the picture to it |
 | `without_original` | boolean | No | Export although the video's `audio` is `pending`, so without its own sound. Default `false` |
+| `keep` | boolean | No | Write the video to `exports/videos` in the data folder, where it stays, and takes up space, until you delete it. Ignored with `region`. Default `false` |
 
 A successful response is `202 Accepted` with a `job_id`. The finished job's
 `result.export` is the file, or `null` for a region with nothing to hear:
@@ -173,7 +176,7 @@ A successful response is `202 Accepted` with a `job_id`. The finished job's
 | Field | Type | Description |
 |---|---|---|
 | `kind` | string | `video`, or `mix` for a region |
-| `url` | string | Where to download it. The file is kept for a day |
+| `url` | string | Where to download it. Without `keep`, the file is deleted after a day |
 | `file_name` | string | A suggested file name |
 | `size_bytes`, `duration_s` | number | Its size and length |
 | `path` | string | Where it is on the server's disk |
@@ -182,3 +185,23 @@ A successful response is `202 Accepted` with a `job_id`. The finished job's
 |---|---|
 | `400` | The story has no video, its `audio` is `pending`, or `region` holds none of it |
 | `404` | No story has this id |
+
+## Reveal an exported video
+
+`POST <URL>/reveal`, where `<URL>` is the export's `url`
+
+Opens the operating system's file manager on the server's machine, with the
+video selected.
+
+```bash
+curl -X POST -H 'X-Soundbox: 1' \
+  "http://127.0.0.1:17494/api/stories/<STORY_ID>/video/exports/<FILE>/reveal"
+```
+
+A successful response is `204 No Content`.
+
+| Status | Cause |
+|---|---|
+| `403` | The server's capabilities turn `reveal` off |
+| `404` | The file is gone |
+| `501` | The machine has no file manager |

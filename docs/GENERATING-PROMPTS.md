@@ -23,7 +23,7 @@ happening to it, and where the listener is.
   a muddle. Make two sounds and place them in the [studio](./STUDIO.md).
 - **Say how close it is.** "Close mic", "in the next room" and "far away" change
   the result as much as the sound does.
-- **Use the Negative prompt for what keeps creeping in.** If takes come back
+- **Use the Negative prompt for what keeps creeping in.** If sounds come back
   with music or a voice in them, enter "music, voice" in **Negative prompt**.
 
 ## Describe a music style
@@ -52,12 +52,13 @@ On the **Speech** tab and in studio scripts, every character is read:
 - **Use punctuation for timing.** Most models pause briefly at a comma and
   longer at a full stop, and lift the end of a question.
 - **Spell out what should be said.** "Doctor" usually reads more reliably than
-  "Dr." English [numbers, dates and units](./GENERATING-SPEECH.md#numbers-dates-and-units)
+  "Dr." English [numbers, dates and units](./PRONUNCIATION.md#numbers-dates-and-units)
   are written out for you.
 - **Keep each read to a sentence or a short paragraph.** Long passages are
   easier to fix one line at a time in a script.
-- **Put directions in the settings, not the text.** "(whispering)" is read
-  aloud. See [Control how a line is read](./VOICE-LAB-DELIVERY.md).
+- **Put directions in square brackets or in the settings.** "(whispering)" can
+  be read aloud. See [Add pauses and sounds to a line](./PERFORMANCE-TAGS.md)
+  and [Control how a line is read](./VOICE-LAB-DELIVERY.md).
 
 ## Rewrite a prompt with the prompt assistant
 
@@ -76,14 +77,14 @@ written for the model you picked. It is off by default.
 
 ## Fix a prompt that does not work
 
-**The take is silent, or nearly.** The model has nothing to go on: an abstract
+**The sound is silent, or nearly.** The model has nothing to go on: an abstract
 word, or a sound it never heard. Describe the physical sound instead.
 
-**Every take sounds the same and none is right.** Change the words, not the
+**Every variation sounds the same and none is right.** Change the words, not the
 seed. Rewrite the material, action or space, or try another model.
 
-**One take is close.** Lock its seed and change one word at a time. See
-[Refine a take with a locked seed](./GENERATING-SFX.md#refine-a-take-with-a-locked-seed).
+**One variation is close.** Lock its seed and change one word at a time. See
+[Refine a sound with a locked seed](./GENERATING-SFX.md#refine-a-sound-with-a-locked-seed).
 
 ## What's next
 

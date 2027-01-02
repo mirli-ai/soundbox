@@ -20,7 +20,7 @@ export const FREE: Faq = {
 export const GPU: Faq = {
   question: "Do I need a GPU?",
   answer:
-    "A few GB of VRAM covers the verified models, and MiniMax Music 3 wants about 10 GB. With no dedicated GPU it still works, slowly: a clip that takes seconds on a GPU takes minutes on the CPU.",
+    "8 GB of VRAM covers ACE-Step 1.5 Turbo, and MiniMax Music 3 wants about 10 GB. With no dedicated GPU it still works, slowly: a clip that takes seconds on a GPU takes minutes on the CPU.",
 };
 
 export const OFFLINE: Faq = {

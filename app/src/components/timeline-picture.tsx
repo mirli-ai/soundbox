@@ -6,6 +6,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { FindTempo } from "@/components/video-cues";
+import { useText } from "@/i18n/app";
+import { timelineText } from "@/i18n/en/app/timeline";
+import { fmt } from "@/i18n/format";
 import type { StoryMarker, StoryVideo } from "@/lib/api";
 import { FilmIcon, FlagIcon, PlusIcon, Trash2Icon } from "@/lib/icons";
 import { lruSet, lruTouch, stillTimes } from "@/lib/filmstrip";
@@ -55,6 +59,7 @@ export function Filmstrip({
   onPointerMove: (event: React.PointerEvent<HTMLDivElement>) => void;
   onPointerUp: (event: React.PointerEvent<HTMLDivElement>) => void;
 }) {
+  const t = useText(timelineText).video;
   const [from, to] = useVisibleSpan(scroller, gutter);
   const tile = Math.min(240, Math.max(20, Math.round((FILMSTRIP_HEIGHT * video.width) / video.height) || 85));
   const tiles = useMemo(
@@ -120,7 +125,7 @@ export function Filmstrip({
           variant="ghost"
           size="icon-sm"
           className="size-5 opacity-0 group-hover/film:opacity-100 focus-visible:opacity-100 no-hover:opacity-100"
-          aria-label="Remove the video"
+          aria-label={t.removeVideo}
           disabled={readOnly}
           onClick={onRemove}
         >
@@ -163,6 +168,8 @@ const DRAG_PX = 3;
 
 export function MarkerRow({
   markers,
+  fps,
+  durationS,
   pxPerSecond,
   gutter,
   readOnly,
@@ -172,8 +179,14 @@ export function MarkerRow({
   onMove,
   onRename,
   onRemove,
+  onTempo,
+  naming,
+  onNaming,
 }: {
   markers: StoryMarker[];
+  /** The video's frame rate, when there is one. */
+  fps: number | null;
+  durationS: number;
   pxPerSecond: number;
   gutter: number;
   readOnly: boolean;
@@ -185,10 +198,16 @@ export function MarkerRow({
   onMove: (id: string, at: number) => void;
   onRename: (id: string, name: string) => void;
   onRemove: (id: string) => void;
+  /** Write music at this tempo. Without it none is offered. */
+  onTempo?: (bpm: number, start_s: number) => void;
+  /** The marker whose name is being typed. */
+  naming: string | null;
+  onNaming: (id: string | null) => void;
 }) {
+  const [beat, setBeat] = useState<{ bpm: number; start_s: number } | null>(null);
+  const t = useText(timelineText).markers;
   const drag = useRef<{ id: string; pointerId: number; x: number; from: number; at: number; moved: boolean } | null>(null);
   const [dragging, setDragging] = useState<{ id: string; at: number } | null>(null);
-  const [editing, setEditing] = useState<string | null>(null);
 
   const finish = (e: React.PointerEvent, marker: StoryMarker): void => {
     const held = drag.current;
@@ -207,12 +226,15 @@ export function MarkerRow({
         style={{ width: gutter }}
       >
         <FlagIcon className="text-muted-foreground size-3.5 shrink-0" aria-hidden="true" />
-        <span className="text-muted-foreground min-w-0 flex-1 truncate text-[11px]">Markers</span>
+        <span className="text-muted-foreground min-w-0 flex-1 truncate text-[11px]">{t.title}</span>
+        {onTempo && markers.length > 0 && (
+          <FindTempo markers={markers} fps={fps} onPreview={setBeat} onUse={onTempo} />
+        )}
         <Button
           variant="ghost"
           size="icon-sm"
           className="size-4"
-          aria-label="Add a marker at the playhead"
+          aria-label={t.add}
           disabled={readOnly}
           onClick={() => onAdd(null)}
         >
@@ -226,6 +248,18 @@ export function MarkerRow({
           onAdd(Math.max(0, (e.clientX - e.currentTarget.getBoundingClientRect().left) / pxPerSecond));
         }}
       >
+        {beat && (
+          <div
+            className="text-primary/60 pointer-events-none absolute inset-y-0"
+            style={{
+              left: beat.start_s * pxPerSecond,
+              width: Math.max(0, durationS - beat.start_s) * pxPerSecond,
+              backgroundImage: "linear-gradient(to right, currentColor 1px, transparent 1px)",
+              backgroundSize: `${(60 / beat.bpm) * pxPerSecond}px 100%`,
+            }}
+            aria-hidden="true"
+          />
+        )}
         {markers.map((marker) => {
           const at = dragging?.id === marker.id ? dragging.at : marker.at_s;
           return (
@@ -235,16 +269,16 @@ export function MarkerRow({
               style={{ left: at * pxPerSecond }}
             >
               <span className="bg-foreground/60 h-full w-px shrink-0" aria-hidden="true" />
-              {editing === marker.id ? (
+              {naming === marker.id ? (
                 <input
                   autoFocus
-                  aria-label="Marker name"
+                  aria-label={t.name}
                   defaultValue={marker.name}
                   maxLength={80}
                   className="bg-background border-input h-4 w-28 rounded-r border px-1 text-[11px] outline-none"
                   onFocus={(e) => e.currentTarget.select()}
                   onBlur={(e) => {
-                    setEditing(null);
+                    onNaming(null);
                     const name = e.currentTarget.value.trim();
                     if (name && name !== marker.name) onRename(marker.id, name);
                   }}
@@ -285,12 +319,12 @@ export function MarkerRow({
                   }}
                   onPointerUp={(e) => finish(e, marker)}
                   onPointerCancel={(e) => finish(e, marker)}
-                  onDoubleClick={() => !readOnly && setEditing(marker.id)}
+                  onDoubleClick={() => !readOnly && onNaming(marker.id)}
                   onKeyDown={(e) => {
                     if (readOnly) return;
                     if (e.key === "Enter" || e.key === "F2") {
                       e.preventDefault();
-                      setEditing(marker.id);
+                      onNaming(marker.id);
                     }
                     if (e.key === "Delete" || e.key === "Backspace") {
                       e.preventDefault();
@@ -304,11 +338,11 @@ export function MarkerRow({
                   {marker.name}
                 </button>
               )}
-              {!readOnly && editing !== marker.id && (
+              {!readOnly && naming !== marker.id && (
                 <button
                   type="button"
-                  aria-label={`Delete ${marker.name}`}
-                  title="Delete"
+                  aria-label={fmt(t.deleteNamed, { name: marker.name })}
+                  title={t.delete}
                   className="text-muted-foreground hover:text-foreground hidden h-4 items-center px-0.5 group-hover/marker:flex no-hover:flex"
                   onClick={() => onRemove(marker.id)}
                 >

@@ -27,6 +27,7 @@ describe("capabilitiesFromEnv", () => {
     const caps = capabilitiesFromEnv({});
     for (const key of CAPABILITY_KEYS) expect(caps[key]).toBe(true);
     expect(caps).toMatchObject({ sandboxed: false, settings_locked: [] });
+    expect(caps.file_manager).toBe(({ darwin: "finder", win32: "explorer" } as Record<string, string>)[process.platform] ?? "other");
   });
 
   it("turns off everything that touches the host when sandboxed", () => {

@@ -43,7 +43,7 @@ export function createKindFor(pathname: string): Kind | null {
 /** The session's model belongs to whichever kind was used last; move it to
  *  one this kind can offer, as each page used to on its own. */
 function useModelForKind(kind: Kind) {
-  const session = useGenerateSession();
+  const session = useGenerateSession({ kind });
   const { models, model, patch } = session;
   const kindModels = useMemo(() => (models ?? []).filter((m) => m.category === kind), [models, kind]);
   useEffect(() => {
@@ -110,6 +110,7 @@ function SoundForm({ kind }: { kind: "sfx" | "voice" }) {
   return (
     <GenerateComposer
       panel
+      kind={kind}
       settings={s.settings}
       onChange={s.patch}
       models={s.kindModels}

@@ -44,7 +44,7 @@ export type StoryEvent =
  *   studio's own handlers, so they land on its undo stack like clicks.
  * - `frames`: stills from the story's video, decoded by the browser.
  */
-export type StudioOp = "context" | "apply" | "frames";
+export type StudioOp = "context" | "apply" | "frames" | "cuts";
 
 /** No studio has this story open, so there is nobody to ask. */
 export class StudioNotOpenError extends Error {}

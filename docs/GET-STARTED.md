@@ -93,7 +93,7 @@ Click the row to hear it. If a red card appears instead, its title says what wen
 ## Find the file
 
 1. In the row for the new sound, click **More actions** (**⋯**).
-2. Select **Open in Finder**. The menu uses this name on Windows and Linux too.
+2. Select **Open in File Explorer** on Windows, **Open in Finder** on a Mac, or **Open in file manager** on Linux.
 
    ![The More actions menu for the new sound, with Download, Open in Finder and Delete among its commands](../site/public/docs/start/sound-menu.webp)
 

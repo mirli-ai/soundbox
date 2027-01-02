@@ -20,6 +20,7 @@ import type { StorySegment } from "../../schemas.js";
 import { audiobooks, type Paragraph } from "../service.js";
 import type { Book, Chapter, ChapterKind, Character, ParagraphTiming } from "../types.js";
 import { listenStore, type Bookmark, type ListenProgress } from "./store.js";
+import { stripTags } from "../../speech/tags.js";
 
 /** ACX's retail sample limit, and what Spotify uses from a preview chapter. */
 export const SAMPLE_MAX_S = 5 * 60;
@@ -139,7 +140,7 @@ export function liveTimings(paragraphs: Paragraph[]): ParagraphTiming[] {
       segment_id: p.id,
       start_s: round(p.start_s),
       end_s: round(p.start_s + clipLength(p)),
-      text: p.text,
+      text: stripTags(p.text),
       character_id: p.character_id,
     }))
     .sort((a, b) => a.start_s - b.start_s);
@@ -179,7 +180,7 @@ export function buildChapter(
     const t = byId.get(p.id);
     return {
       segment_id: p.id,
-      text: p.text,
+      text: stripTags(p.text),
       start_s: t ? t.start_s : null,
       end_s: t ? t.end_s : null,
       character_id: p.character_id,

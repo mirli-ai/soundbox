@@ -16,7 +16,7 @@
  * hides rows that are already there.
  */
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import {
   Gamepad2Icon,
@@ -38,7 +38,8 @@ import { sampleAudioUrl } from "@/lib/sfx-sample";
 import { MarketingLink } from "@/components/marketing-link";
 import { SeoHead } from "@/components/seo-head";
 import { creatorHref } from "@/lib/marketing-links";
-import { matchesWords, queryWords, startsWords } from "@/lib/match-words";
+import { matchCollections, queryWords } from "@/lib/match-words";
+import { useUrlText } from "@/lib/url-query";
 import {
   GROUP_ORDER,
   SFX_CATEGORIES,
@@ -81,12 +82,11 @@ function categoryName(t: SfxMessages, category: SfxCategory): string {
 /**
  * What a row is matched against when someone types.
  *
- * Deliberately wider than the visible title: people search for the sound, not
- * for our name for the family that contains it. Someone after a door slam
- * should find the door collection by typing "slam", which means the sample
- * titles and prompts have to be searchable even though they are not rendered
- * here. The strings are already in the bundle, so the index costs nothing
- * beyond the concatenation.
+ * The sample titles and prompts are in it as well as the collection's names, so
+ * "heavy rain" finds Rain by a sound inside it, and a sound that only a
+ * collection has can still be found. `matchCollections` decides which count.
+ * The strings are already in the bundle, so the index costs nothing beyond the
+ * concatenation.
  *
  * One text per sample, each with the collection's names: "door slam" has to
  * find both words on one sound, not "door" on one and "slam" on another.
@@ -183,7 +183,7 @@ export function SfxHubPage() {
   const m = useMessages();
   const t = m.sfx;
   const plural = usePlural();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useUrlText();
 
   // Indexed once. The taxonomy is a module constant, so there is nothing here
   // that can change between renders — recomputing the haystack on every
@@ -213,18 +213,13 @@ export function SfxHubPage() {
 
   const needle = query.trim();
   const sounds = useLibrarySearch(query);
+  const noSounds = !sounds.loading && sounds.hits.every((h) => h.loose);
   const matches = useMemo(
     () => {
       const words = queryWords(needle);
-      if (!words.length) return indexed;
-      // A sample has to start its words the same way, or "door" finds every
-      // sound recorded outdoors. Part of a collection's own name is enough:
-      // "steps" finds Footsteps. Looser only when that finds nothing.
-      const close = indexed.filter(({ texts: [head, ...samples] }) =>
-        matchesWords(head, words) || samples.some((text) => startsWords(text, words)));
-      return close.length ? close : indexed.filter((row) => row.texts.some((text) => matchesWords(text, words)));
+      return words.length ? matchCollections(indexed, words, noSounds) : indexed;
     },
-    [indexed, needle],
+    [indexed, needle, noSounds],
   );
 
   const byGroup = useMemo(() => {
@@ -268,7 +263,7 @@ export function SfxHubPage() {
           <CollectionSearch query={query} onChange={setQuery} onFocus={sounds.warm} placeholder={t.search.placeholder} label={t.search.label} clear={t.search.clear} />
           <p className="readout text-muted-foreground break-all" aria-live="polite">
             {needle
-              ? fmt(t.search.matches, {
+              ? (matches.length > 0 || sounds.failed) && fmt(t.search.matches, {
                   matches: matches.length,
                   total: indexed.length,
                   query: query.trim(),
@@ -298,6 +293,8 @@ export function SfxHubPage() {
             })}
           </p>
         )}
+
+        <LibraryResults query={query} hits={sounds.hits} title={t.rail.soundLibrary} />
 
         {GROUP_ORDER.map((group) => {
           const items = byGroup.get(group) ?? [];
@@ -329,8 +326,6 @@ export function SfxHubPage() {
             </div>
           );
         })}
-
-        <LibraryResults query={query} hits={sounds.hits} title={t.rail.soundLibrary} />
 
         <section className="border-border/60 mt-10 flex flex-wrap items-center justify-between gap-4 border-t pt-8">
           <p className="text-base">

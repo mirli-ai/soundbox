@@ -45,6 +45,7 @@ import {
 import type { RenderOptions, RenderRunDetail } from "./render-store.js";
 import type { TakeOrigin } from "./takes-store.js";
 import type { RenderScope } from "./types.js";
+import { leftOut } from "../speech/tags.js";
 
 export interface VoiceChoice {
   model: string;
@@ -118,11 +119,11 @@ export class RenderService {
 
   /* --------------------------------------------------------- one paragraph */
 
-  async chooseVoice(p: BookParagraph, bookId: string): Promise<VoiceChoice> {
+  async chooseVoice(p: BookParagraph, bookId: string | null): Promise<VoiceChoice> {
     const notes: string[] = [];
-    const book = this.book.getBook(bookId);
+    const book = bookId === null ? null : this.book.getBook(bookId);
     const character = p.character_id ? this.book.getCharacter(p.character_id) : null;
-    const voiceId = p.voice_id ?? this.book.voiceFor(bookId, p.character_id) ?? null;
+    const voiceId = p.voice_id ?? (bookId === null ? null : this.book.voiceFor(bookId, p.character_id)) ?? null;
     const voice = voiceId ? this.svc.getVoice(voiceId) : null;
     const models = await this.svc.listModels();
     const ready = models.filter((m) => m.task === "tts" && (m.status === "loaded" || m.status === "installed"));
@@ -144,9 +145,11 @@ export class RenderService {
     if (!ready.length) throw new ModelError("No text-to-speech model is installed. Download one from the Models page.");
     // Never fall back onto a model that may charge per render: that has to
     // be chosen, by the voice or the paragraph.
-    const free = ready.filter((m) => !m.metered);
+    // Nor, with no voice, onto one that only clones and has nothing to copy.
+    const free = ready.filter((m) => !m.metered && (voiceId !== null || !m.requires_voice_reference));
     if (!free.length) {
-      throw new ModelError("Only metered models are ready. Give this voice a model in Voice Lab, or pick one for the paragraph under Advanced.");
+      if (bookId === null) throw new ModelError("No model here can read this without a voice. Download one, such as Kokoro, from the Models page.");
+      throw new ModelError("Only metered models, or models that need a voice to copy, are ready. Give this voice a model in Voice Lab, or pick one for the paragraph under Advanced.");
     }
     return { model: (free.find((m) => m.status === "loaded") ?? free[0]!).id, voice_id: voiceId, source: "fallback", notes };
   }
@@ -191,6 +194,11 @@ export class RenderService {
         return { text: said.text, voice_id: c.voice_id, model: c.model };
       });
     }
+    for (const said of parts ?? [{ text: pr.text, model: choice.model }]) {
+      const info = this.svc.models.get(said.model).describe();
+      const left = leftOut(said.text, info.family);
+      if (left.length) pr.warnings.push(`${info.name} can't do ${left.map((t) => `[${t}]`).join(", ")}, so it was left out.`);
+    }
     const spokenText = parts ? parts.map((x) => x.text).join(" ") : pr.text;
     const seed = opts.seed === undefined ? randomInt(0, 2 ** 31 - 1) : opts.seed;
     const origin = opts.origin ?? "generate";
@@ -208,7 +216,7 @@ export class RenderService {
         const t0 = performance.now();
         const seg = await this.svc.generateSegment(
           segmentId,
-          { model: choice.model, seed, load_options: {}, text: spokenText },
+          { model: choice.model, seed, load_options: {}, text: spokenText, use_dictionary: false },
           handle,
           parts,
         );
@@ -246,6 +254,7 @@ export class RenderService {
     return qcClip(audio, sampleRate, text, {
       charsPerS: rate && rate.samples >= 5 ? rate.chars_per_s : undefined,
       transcript,
+      family: this.svc.models.get(model).describe().family,
     });
   }
 

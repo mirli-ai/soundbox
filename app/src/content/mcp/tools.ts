@@ -105,8 +105,9 @@ export const MCP_TOOLS: McpToolDoc[] = [
       { name: "model", type: "string", note: "Defaults to whichever model is already loaded." },
       { name: "negative_prompt", type: "string", note: "Ignored by models that lack it." },
       { name: "seed", type: "integer", note: "For reproducibility." },
-      { name: "variations", type: "integer", note: "1–4 takes of the same idea, default 1." },
+      { name: "variations", type: "integer", note: "1–4 variations of the same idea, default 1." },
       { name: "loop", type: "boolean", note: "Make a seamless loop: rain, wind, room tone. Needs duration_s of at least 2." },
+      { name: "fit", type: '"start"', note: "Exactly duration_s long, from the first sound: for a known stretch of a video." },
       { name: "tags", type: "string[]", note: "Library tags." },
       {
         name: "lyrics",
@@ -243,7 +244,7 @@ export const MCP_TOOLS: McpToolDoc[] = [
   },
   {
     name: "mirli.make_variants",
-    title: "Make variants of a sound",
+    title: "Make variations of a sound",
     blurb:
       "Copies of a sound with small random changes of pitch, level and tone, made without a model. Each is a new sound, and they go into a variation set with the original.",
     group: "sounds",
@@ -253,14 +254,14 @@ export const MCP_TOOLS: McpToolDoc[] = [
       { name: "pitch_semitones", type: "number", note: "The most each may move, up or down. Default 1." },
       { name: "volume_db", type: "number", note: "The most each may move, up or down. Default 2." },
       { name: "tone_db", type: "number", note: "Brighter or darker by up to this much. Default 3." },
-      { name: "seed", type: "number", note: "The same seed makes the same variants." },
+      { name: "seed", type: "number", note: "The same seed makes the same variations." },
       { name: "set_id", type: "string", note: "Add them to this set rather than a new one." },
     ],
   },
   {
     name: "mirli.list_variation_sets",
     title: "List variation sets",
-    blurb: "Groups of takes that a game plays at random, each with its sounds in order and how it plays.",
+    blurb: "Groups of variations that a game plays at random, each with its sounds in order and how it plays.",
     group: "sounds",
     args: [],
   },
@@ -292,6 +293,23 @@ export const MCP_TOOLS: McpToolDoc[] = [
     blurb: "The file formats export_sounds can write: Godot, Unity, Unreal, web and mobile, plus your own presets.",
     group: "sounds",
     args: [],
+  },
+  {
+    name: "mirli.batch_sounds",
+    title: "Change many sounds at once",
+    blurb:
+      "Repairs, trims, levels, converts or splits many library sounds, or the audio files in a folder, in one job. Reports each file, and the originals stay as they are.",
+    group: "sounds",
+    args: [
+      { name: "sound_ids", type: "string[]", note: "Required without folder." },
+      { name: "folder", type: "string", note: "Absolute path. Folders inside it are not read." },
+      { name: "repair", type: "boolean", note: "Clicks and clipped peaks." },
+      { name: "trim", type: "boolean", note: "Silence at the start and end." },
+      { name: "loudness_lufs", type: "number", note: "-40 to -5." },
+      { name: "split", type: "boolean", note: "Into stems. Not with the three above." },
+      { name: "stems", type: "string[]", note: "With split: which to keep." },
+      { name: "preset", type: "string", note: "Write files with this export preset, rather than new library sounds." },
+    ],
   },
   {
     name: "mirli.export_sounds",
@@ -384,7 +402,7 @@ export const MCP_TOOLS: McpToolDoc[] = [
       {
         name: "delivery",
         type: "Record<string, string>",
-        note: "How to read it, by this model's own option names. Never write stage directions into the text; they get read aloud.",
+        note: "How to read it, by this model's own option names. A pause or a laugh inside the line is a tag in the text, such as [pause 1s] or [laugh]; list_models says which each model performs.",
       },
     ],
   },
@@ -549,7 +567,9 @@ export const MCP_TOOLS: McpToolDoc[] = [
     group: "stories",
     args: [
       { name: "story_id", type: "string", required: true },
-      { name: "markers", type: "object[]", required: true, note: "`at_s`, and optionally `name`." },
+      { name: "markers", type: "object[]", note: "`at_s`, and optionally `name`." },
+      { name: "at_cuts", type: "boolean", note: "Mark every cut in the story's video." },
+      { name: "sensitivity", type: "number", note: "With `at_cuts`, 0 to 100. Default 50." },
     ],
   },
   {
@@ -610,6 +630,8 @@ export const MCP_TOOLS: McpToolDoc[] = [
       { name: "muted", type: "boolean" },
       { name: "soloed", type: "boolean", note: "With any track soloed, only soloed tracks are heard." },
       { name: "gain_db", type: "number", note: "−40 to 24." },
+      { name: "duck", type: "object | null", note: "Turn the lane down under speech. `{}` is 12 dB." },
+      { name: "speech", type: "boolean | null", note: "Whether ducked lanes go down under this one." },
     ],
   },
   {
@@ -774,7 +796,7 @@ export const MCP_TOOLS: McpToolDoc[] = [
       { name: "term", type: "string", required: true },
       { name: "replacement", type: "string", required: true },
       { name: "kind", type: '"alias" | "ipa" | "cmu"' },
-      { name: "book_id", type: "string", note: "Omit for a rule every book uses." },
+      { name: "book_id", type: "string", note: "Omit for a rule all speech except calls uses." },
     ],
   },
   {

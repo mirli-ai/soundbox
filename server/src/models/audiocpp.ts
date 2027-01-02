@@ -19,6 +19,7 @@
  *     MIRLI_AUDIOCPP_BACKEND=cuda     # optional; default auto-detects
  */
 
+import type { WordTime } from "../speech/words.js";
 import { spawn, type ChildProcessByStdio } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { mkdtemp, readdir, readFile, rm, stat, mkdir } from "node:fs/promises";
@@ -30,12 +31,13 @@ import { fileURLToPath } from "node:url";
 import { applyFades, decodeWav, frameCount, readWav, type Audio } from "../audio/dsp.js";
 import { getLogger } from "../logging.js";
 import {
+  GENERATE_TIMEOUT_S,
   speechBody,
   type StreamSpeechEvent,
   type StreamTaskEvent,
   type TaskResult,
 } from "./audiocppRuntime.js";
-import { defaultDataDir, getConfig } from "../config.js";
+import { defaultDataDir, getConfig, type DeviceChoice } from "../config.js";
 import {
   assertDiskSpace,
   DownloadError,
@@ -45,7 +47,8 @@ import {
   TransferRate,
 } from "../download.js";
 import { checkArgs, checkExecutable } from "../childProcess.js";
-import { CancelledJob, ModelError, StreamUnsupported } from "../errors.js";
+import { CancelledJob, ModelError, LostConnection, RenderTimeout, StreamUnsupported } from "../errors.js";
+import { classify } from "../failure.js";
 import {
   envProxyInForce,
   explainInstallerError,
@@ -69,6 +72,7 @@ import { BIN_ENV, binaryOverride, detectBackend, findBinary, isManagedPath, runt
 import { describeVersion, meetsMinimum, normalizeVersion, type RuntimeVersion } from "./audiocppVersion.js";
 import { knownStreamingFamilies, refreshStreamingFamilies } from "./audiocppModes.js";
 import { explainEspeakFailure, withEspeakEnv } from "./espeak.js";
+import { tagsFor } from "../speech/tags.js";
 import { paramsFor } from "./params.js";
 import type { SpeakOptions, StreamChunk } from "./types.js";
 import { envVar } from "../env.js";
@@ -88,9 +92,6 @@ export { BIN_ENV, findBinary };
 export const EXTRA = "audio-cpp";
 
 export const BACKEND_ENV = "MIRLI_AUDIOCPP_BACKEND";
-
-/** How long one generate may run before we assume the child is wedged. */
-export const GENERATE_TIMEOUT_S = 1800.0;
 
 /** The job a progress callback belongs to, so a running child can be killed
  *  when the job is cancelled. Same contract the Python side exposed by hanging
@@ -255,7 +256,7 @@ export interface ModelSpec {
    *  The gen/tts split matters beyond the flag name: a gen model reads --text
    *  as "what the sound is like" and needs a duration, while a tts model reads
    *  it as "the words", and its length falls out of the script. */
-  task: "gen" | "sep" | "tts" | "vc" | "asr";
+  task: "gen" | "sep" | "tts" | "vc" | "asr" | "align";
   /**
    * The literal `--task` value to send the binary, when it differs from
    * `task` above. `task` picks the Model *method* (speak() vs convert()) and
@@ -374,7 +375,7 @@ interface RawEntry {
   supports?: Partial<ModelSupports>;
   max_cfg?: number | null;
   gated?: boolean;
-  task?: "gen" | "sep" | "tts" | "vc" | "asr";
+  task?: "gen" | "sep" | "tts" | "vc" | "asr" | "align";
   cli_task?: string;
   voice_ids?: string[];
   requires_voice_reference?: boolean;
@@ -798,16 +799,32 @@ async function isFile(path: string): Promise<boolean> {
   }
 }
 
+let computeDevice: DeviceChoice = "auto";
+
+/** Apply the Compute device setting. A model already loaded moves with its next request. */
+export function setComputeDevice(choice: DeviceChoice): void {
+  computeDevice = choice;
+}
+
 /**
- * Which ggml backend to ask for. An explicit override wins; otherwise
- * best-effort detection (see audiocppBinary.detectBackend, which documents the
- * deviation from the Python's torch-based probe). Never fails: a wrong guess
- * costs speed, an exception costs the generation.
+ * Which ggml backend to ask for. `MIRLI_AUDIOCPP_BACKEND` wins, then the
+ * Compute device setting; otherwise best-effort detection (see
+ * audiocppBinary.detectBackend, which documents the deviation from the
+ * Python's torch-based probe). Never fails: a wrong guess costs speed, an
+ * exception costs the generation. A GPU this machine doesn't have falls back
+ * to what it does.
  */
 export function backend(): string {
-  const override = (envVar(BACKEND_ENV) ?? "").trim();
-  if (override) return override;
-  return detectBackend();
+  return computeDevice === "cpu" && !envBackend() ? "cpu" : gpuBackend();
+}
+
+/** The best backend this machine has, whatever Compute device says. For calls, which need a GPU. */
+export function gpuBackend(): string {
+  return envBackend() || detectBackend();
+}
+
+function envBackend(): string {
+  return (envVar(BACKEND_ENV) ?? "").trim();
 }
 
 /* -------------------------------------------------------------- progress */
@@ -1035,7 +1052,7 @@ export interface PackageInstaller {
   ): Promise<AsyncGenerator<StreamSpeechEvent> | null>;
   /** Whether `id` is loaded in the server process running now. False once
    *  the process it was loaded into has exited or been replaced. */
-  isResident?(id: string): boolean;
+  isResident?(id: string, backend: string | null): boolean;
 }
 
 /**
@@ -1145,6 +1162,7 @@ export class AudioCppModel {
       gated: s.gated,
       family: s.family,
       params: paramsFor(s.family),
+      performance_tags: s.task === "tts" ? ["pause", ...tagsFor(s.family)] : [],
       task: s.task,
       voice_ids: [...s.voice_ids],
       voice_attributes: presetAttributesFor(s.id, s.voice_ids),
@@ -1678,7 +1696,7 @@ export class AudioCppModel {
     // cancelled, idle-stopped, or replaced because the models folder changed —
     // and a fresh one knows nothing of it. Load again rather than send a
     // request that can only come back "unknown model id".
-    if (installer.isResident && !installer.isResident(this.residentId)) {
+    if (installer.isResident && !installer.isResident(this.residentId, backend())) {
       progress?.(0.02, `Reloading ${this.spec.name}`);
       await this.makeResident(this.model);
       if (!this.residentId) return null;
@@ -1702,9 +1720,13 @@ export class AudioCppModel {
       // not start fresh answers that it never heard of this id. A cancel kills
       // the process too, but that is the user's answer, not a fault.
       if (exc instanceof CancelledJob) throw exc;
+      // Running it again would take as long, or run out of the same memory.
+      if (exc instanceof RenderTimeout || /^(gpu_oom|host_memory)$/.test(classify(exc) ?? "")) throw exc;
       const lost =
+        exc instanceof LostConnection ||
         /unknown model id/i.test(String(exc)) ||
-        (installer.isResident !== undefined && !installer.isResident(this.residentId));
+        // An answer is no sign of it, even if the device was changed since.
+        (!(exc instanceof ModelError) && installer.isResident !== undefined && !installer.isResident(this.residentId, backend()));
       if (!lost) throw exc;
       process.stderr.write(`${this.spec.id}: audio.cpp lost the model, reloading — ${String(exc)}
 `);
@@ -1927,7 +1949,7 @@ export class AudioCppModel {
     options: GenerateOptions = {},
   ): Promise<Awaited<ReturnType<typeof readWav>>> {
     if (this.spec.task !== "gen") {
-      const method = { sep: "separate()", tts: "speak()", vc: "convert()", asr: "transcribe()" }[this.spec.task];
+      const method = { sep: "separate()", tts: "speak()", vc: "convert()", asr: "transcribe()", align: "alignOnCpu()" }[this.spec.task];
       throw new ModelError(
         `${this.spec.name} is a --task ${this.spec.task} model; use ${method}, not generate().`,
       );
@@ -2122,7 +2144,7 @@ export class AudioCppModel {
     if (!this.loaded) await this.load();
     const weights = this.model!;
     const streamId = `${this.spec.id}::stream`;
-    if (this.streamResidentId === null || (installer.isResident && !installer.isResident(streamId))) {
+    if (this.streamResidentId === null || (installer.isResident && !installer.isResident(streamId, backend()))) {
       try {
         const ok = await installer.loadModel(
           {
@@ -2388,7 +2410,7 @@ export class AudioCppModel {
         // connection is the runtime dying under the request: audiocpp_server
         // 0.6.1 crashes (0xC0000005) on a 200 s RVC conversion that 100 s
         // and the CLI both handle, so the CLI gets the job.
-        if (exc instanceof CancelledJob || exc instanceof ModelError) throw exc;
+        if (exc instanceof CancelledJob || (exc instanceof ModelError && !(exc instanceof LostConnection))) throw exc;
         log.warning(`${this.spec.id}: audio.cpp server failed (${String(exc)}); converting with the CLI`);
       }
       if (served?.audio) return decodeAudio(served.audio);
@@ -2441,7 +2463,7 @@ export class AudioCppModel {
     options: { progress?: ProgressFn } = {},
   ): Promise<{ stemName: string; audio: Awaited<ReturnType<typeof readWav>> }[]> {
     if (this.spec.task !== "sep") {
-      const method = { gen: "generate()", tts: "speak()", vc: "convert()", asr: "transcribe()" }[this.spec.task];
+      const method = { gen: "generate()", tts: "speak()", vc: "convert()", asr: "transcribe()", align: "alignOnCpu()" }[this.spec.task];
       throw new ModelError(
         `${this.spec.name} is a --task ${this.spec.task} model; use ${method}, not separate().`,
       );
@@ -2544,12 +2566,37 @@ export class AudioCppModel {
     }
   }
 
+  async alignOnCpu(wavPath: string, text: string, language: string, progress?: ProgressFn): Promise<WordTime[] | null> {
+    if (this.spec.task !== "align") return null;
+    const weights = await this.weightsFile();
+    const binary = await findBinary();
+    if (weights === null || binary === null) return null;
+    const tmp = await mkdtemp(join(tmpdir(), "soundbox-audiocpp-align-"));
+    try {
+      const wordsOut = join(tmp, "words.json");
+      await runChild(
+        binary,
+        programArgs(
+          binary,
+          [binary, "--task", "align", "--family", this.spec.family, "--model", weights,
+            "--backend", "cpu", "--audio", wavPath, "--text", text, "--language", language, "--words-out", wordsOut],
+          this.spec.session_options,
+        ),
+        progress,
+        600,
+      );
+      return alignedWords(await readFile(wordsOut, "utf8"));
+    } finally {
+      await rm(tmp, { recursive: true, force: true }).catch(() => {});
+    }
+  }
+
   async transcribe(
     wavPath: string,
     options: { language?: string | null; progress?: ProgressFn } = {},
   ): Promise<Transcript> {
     if (this.spec.task !== "asr") {
-      const method = { gen: "generate()", sep: "separate()", tts: "speak()", vc: "convert()" }[this.spec.task];
+      const method = { gen: "generate()", sep: "separate()", tts: "speak()", vc: "convert()", align: "alignOnCpu()" }[this.spec.task];
       throw new ModelError(
         `${this.spec.name} is a --task ${this.spec.task} model; use ${method}, not transcribe().`,
       );
@@ -2784,7 +2831,7 @@ export function runChild(
       rejectStart(`Could not run audio.cpp: ${exc}`, { error: exc });
     });
 
-    child.on("close", (code) => {
+    child.on("close", (code, signal) => {
       stopTimers();
       if (buffer) onLine(buffer);
       const tail = recent.slice(-20).join("\n");
@@ -2792,7 +2839,7 @@ export function runChild(
       if (code !== 0) {
         const espeak = explainEspeakFailure(tail);
         if (espeak !== null) return reject(new ModelError(`${espeak}\n\n${tail}`));
-        return rejectStart(`audio.cpp exited with code ${code}.\n\n${tail}`, { code });
+        return rejectStart(`audio.cpp exited with ${signal ? `signal ${signal}` : `code ${code}`}.\n\n${tail}`, { code });
       }
       resolve(tail);
     });
@@ -2915,6 +2962,15 @@ const ASR_LANGUAGES: Readonly<Record<string, string>> = Object.freeze({
   fil: "fil", filipino: "fil", fa: "fa", persian: "fa", el: "el", greek: "el",
   hu: "hu", hungarian: "hu", mk: "mk", macedonian: "mk", ro: "ro", romanian: "ro",
 });
+
+/** audio.cpp's `--words-out` for a 16 kHz clip, in seconds. Exported for tests. */
+export function alignedWords(json: string): WordTime[] {
+  const list = JSON.parse(json) as { word?: unknown; start_sample?: unknown; end_sample?: unknown }[];
+  if (!Array.isArray(list)) throw new ModelError("audio.cpp wrote no word timings.");
+  return list
+    .filter((w) => typeof w.word === "string" && Number.isFinite(w.start_sample) && Number.isFinite(w.end_sample))
+    .map((w) => ({ word: w.word as string, start_s: (w.start_sample as number) / 16000, end_s: (w.end_sample as number) / 16000 }));
+}
 
 /** Every language code a transcription can be given. */
 export function asrLanguages(): string[] {

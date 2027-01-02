@@ -8,7 +8,7 @@
 ## Generate a sound or music into the story
 
 1. In the **Panels** menu, select **Prompt**.
-2. In the **Prompt** panel, select a model in the **Model** list.
+2. In the **Prompt** panel, select **Music** or **SFX**, and then a model.
 3. Describe the sound or music you want. For how to write a prompt each model understands, see
    [Generating](./GENERATING.md).
 4. Optional: to choose the lane, click a clip on that lane first. The sound goes onto that lane if the stretch it
@@ -24,7 +24,7 @@ playing.
 ## Add a sound from your library
 
 1. Put the playhead where the sound should start.
-2. On the timeline toolbar, click **+**.
+2. On the timeline toolbar, click **+**. On an empty timeline, you can also click **Add a sound**.
 3. Search for the sound, and then click it. From the keyboard, use the arrow keys and <kbd>Enter</kbd>.
 
 The sound goes on the selected clip's track if that stretch is free, and onto a new track if not. Below the list,

@@ -41,6 +41,9 @@ import {
 } from "@/lib/icons";
 import { toast } from "sonner";
 
+import { count, useText } from "@/i18n/app";
+import { midiText } from "@/i18n/en/app/midi";
+import { fmt, rich } from "@/i18n/format";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
@@ -106,6 +109,7 @@ const ROLL_PX_PER_S = 64;
 const ROW_PX = 7;
 
 function TakeStrip({ notes, recording }: { notes: MidiNote[]; recording: boolean }) {
+  const t = useText(midiText).panel;
   const scroller = useRef<HTMLDivElement>(null);
   const duration = notesDuration(notes);
 
@@ -120,7 +124,7 @@ function TakeStrip({ notes, recording }: { notes: MidiNote[]; recording: boolean
   if (!notes.length) {
     return (
       <div className="border-border/70 text-muted-foreground flex h-28 items-center justify-center rounded-lg border border-dashed text-xs">
-        {recording ? "Listening — play something" : "No notes yet"}
+        {recording ? t.listening : t.noNotes}
       </div>
     );
   }
@@ -147,7 +151,7 @@ function TakeStrip({ notes, recording }: { notes: MidiNote[]; recording: boolean
         {notes.map((n, i) => (
           <div
             key={`${n.note}-${n.start_s}-${i}`}
-            title={`${noteLabel(n.note)} · ${n.duration_s.toFixed(2)}s`}
+            title={fmt(t.noteLength, { note: noteLabel(n.note), seconds: n.duration_s.toFixed(2) })}
             className="bg-primary/80 absolute rounded-[2px]"
             style={{
               left: n.start_s * ROLL_PX_PER_S + 4,
@@ -178,6 +182,8 @@ export function MidiPanel({
   canCover = false,
   onPlace,
 }: MidiPanelProps) {
+  const text = useText(midiText);
+  const t = text.panel;
   // The take, the instrument and what to ask a model for all live in the
   // store, because the piano roll is a second view of exactly those — see
   // `midi-store.ts`. Only this panel's own furniture is local state.
@@ -400,10 +406,13 @@ export function MidiPanel({
       const parsed = parseMidiFile(await file.arrayBuffer());
       setNotes(parsed);
       toast.success(
-        `${parsed.length} ${parsed.length === 1 ? "note" : "notes"}, ${formatDuration(notesDuration(parsed))} — ${file.name}`,
+        count(t.imported, parsed.length, {
+          length: formatDuration(notesDuration(parsed)),
+          file: file.name,
+        }),
       );
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "That file could not be read");
+      toast.error(error instanceof Error ? error.message : t.importFailed);
     }
   };
 
@@ -554,7 +563,7 @@ export function MidiPanel({
       {/* ------------------------------------------------------- the controls */}
       <div className="flex flex-wrap items-end gap-2">
         <div className="grid gap-1">
-          <Label className="text-muted-foreground text-[0.7rem]">Quantise to</Label>
+          <Label className="text-muted-foreground text-[0.7rem]">{t.quantiseTo}</Label>
           <Select value={grid} onValueChange={setGrid} disabled={disabled}>
             <SelectTrigger size="sm" className="w-28">
               <SelectValue />
@@ -578,7 +587,7 @@ export function MidiPanel({
           onClick={() => quantizeNotes(Number(grid))}
         >
           <MagnetIcon />
-          Quantise
+          {t.quantise}
         </Button>
 
         <Button
@@ -588,7 +597,7 @@ export function MidiPanel({
           onClick={() => (recording ? stopRecording() : startRecording())}
         >
           {recording ? <SquareIcon /> : <CircleIcon />}
-          {recording ? `Stop · ${elapsed.toFixed(1)}s` : "Record"}
+          {recording ? fmt(t.stopRecording, { seconds: elapsed.toFixed(1) }) : t.record}
         </Button>
 
         <Button
@@ -598,7 +607,7 @@ export function MidiPanel({
           onClick={() => (previewing ? stopPreview() : preview())}
         >
           {previewing ? <SquareIcon /> : <PlayIcon />}
-          {previewing ? "Stop" : "Preview"}
+          {previewing ? t.stop : t.preview}
         </Button>
 
         <Button
@@ -611,7 +620,7 @@ export function MidiPanel({
           }}
         >
           <Trash2Icon />
-          Clear
+          {t.clear}
         </Button>
 
         <Button
@@ -621,7 +630,7 @@ export function MidiPanel({
           onClick={() => fileInput.current?.click()}
         >
           <UploadIcon />
-          Import
+          {t.import}
         </Button>
         <input
           ref={fileInput}
@@ -642,12 +651,12 @@ export function MidiPanel({
           // Not gated on readOnly: saving a copy changes nothing here.
           disabled={!notes.length || recording}
           onClick={() => {
-            const count = exportTake();
-            if (count) toast.success(`Saved take.mid — ${count} ${count === 1 ? "note" : "notes"}`);
+            const saved = exportTake();
+            if (saved) toast.success(count(text.saved, saved));
           }}
         >
           <DownloadIcon />
-          Export
+          {t.export}
         </Button>
 
       </div>
@@ -671,7 +680,7 @@ export function MidiPanel({
           <Button
             size="icon-xs"
             variant="outline"
-            aria-label="Octave down"
+            aria-label={t.octaveDown}
             disabled={octave <= 0}
             onClick={() => setOctave((o) => Math.max(0, o - 1))}
           >
@@ -683,7 +692,7 @@ export function MidiPanel({
           <Button
             size="icon-xs"
             variant="outline"
-            aria-label="Octave up"
+            aria-label={t.octaveUp}
             disabled={octave >= 7}
             onClick={() => setOctave((o) => Math.min(7, o + 1))}
           >
@@ -695,7 +704,7 @@ export function MidiPanel({
         {midi.state === "unsupported" ? (
           <span className="text-muted-foreground flex items-center gap-1 text-xs">
             <KeyboardIcon className="size-3" aria-hidden="true" />
-            No Web MIDI here — play on screen
+            {t.unsupported}
           </span>
         ) : midi.state === "granted" ? (
           midi.inputs.length ? (
@@ -707,28 +716,23 @@ export function MidiPanel({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All MIDI inputs</SelectItem>
+                <SelectItem value="all">{t.allInputs}</SelectItem>
                 {midi.inputs.map((port) => (
                   <SelectItem key={port.id} value={port.id}>
-                    {port.name}
+                    {port.name || text.unnamedInput}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           ) : (
-            <span className="text-muted-foreground text-xs">
-              Connected — no MIDI devices found
-            </span>
+            <span className="text-muted-foreground text-xs">{t.noDevices}</span>
           )
         ) : midi.blocked ? (
           // No button. Chrome rejects `requestMIDIAccess` for a blocked origin
           // without prompting, so "Retry" was a control that could not
           // possibly work — the only way back is the site setting, and saying
           // so is more use than offering the click again.
-          <span className="text-muted-foreground text-xs">
-            Blocked for this site — allow MIDI devices in the padlock menu in
-            the address bar, then reload.
-          </span>
+          <span className="text-muted-foreground text-xs">{t.blocked}</span>
         ) : (
           <Button
             size="sm"
@@ -738,10 +742,10 @@ export function MidiPanel({
           >
             <PlugIcon />
             {midi.state === "connecting"
-              ? "Connecting…"
+              ? t.connecting
               : midi.state === "denied"
-                ? "Retry MIDI"
-                : "Connect MIDI"}
+                ? t.retry
+                : t.connect}
           </Button>
         )}
         {midi.error && !midi.blocked && (
@@ -759,7 +763,7 @@ export function MidiPanel({
           }}
         >
           <SlidersHorizontalIcon />
-          Mapping
+          {t.mapping}
         </Button>
       </div>
 
@@ -775,7 +779,7 @@ export function MidiPanel({
       <div
         tabIndex={0}
         role="application"
-        aria-label="On-screen keyboard — click a key, or focus this and use your computer keyboard"
+        aria-label={t.keyboard}
         onKeyDown={onKeyDown}
         onKeyUp={onKeyUp}
         className="focus-visible:ring-ring/50 relative h-24 touch-none rounded-lg outline-none focus-visible:ring-2"
@@ -825,11 +829,7 @@ export function MidiPanel({
       </div>
 
       <p className="text-muted-foreground text-xs">
-        The take is rendered dry and then covered, so the model is only ever
-        asked for the timbre — the notes are already right.{" "}
-        <span className="text-foreground">Generate instrument</span> places both
-        the dry take and the cover of it, on two lanes, so you can solo between
-        them. For the room, reach for the Reverb device rather than the prompt.
+        {rich(t.about, { action: (c) => <span className="text-foreground">{c}</span> })}
       </p>
     </div>
   );

@@ -23,7 +23,7 @@ import { catalogById } from "./models/audiocpp.js";
 import { HistoryStore } from "./history.js";
 import { AudiobookStore } from "./audiobook/store.js"; // [audiobooks:core]
 import { StoryVideoStore } from "./story-video/store.js";
-import { clipMidiSchema } from "./schemas.js";
+import { clipMidiSchema, trackDuckSchema } from "./schemas.js";
 import { VariationSetStore } from "./variations/store.js";
 import {
   NO_ATTRIBUTES,
@@ -41,12 +41,14 @@ import type {
   Session,
   LoopPoints,
   Sound,
+  SoundWords,
   Source,
   Story,
   StoryBuilder,
   StorySegment,
   StoryTrack,
   TimelineClip,
+  TrackDuck,
   TrackPatch,
   TagCount,
   TrainedVoiceInfo,
@@ -409,6 +411,8 @@ interface TrackRow {
   soloed: number;
   gain_db: number;
   devices: string | null;
+  duck: string | null;
+  speech: number | null;
 }
 
 interface VoiceRow {
@@ -464,12 +468,14 @@ export type SoundSort = (typeof SOUND_SORTS)[number];
 
 /** Each sort as SQL. Ties fall back to newest first so a page boundary never
  *  shuffles rows that share a length or a name. */
+// Each ends on the rowid: sounds saved in the same instant must keep one order,
+// or a list read page by page repeats some and misses others.
 const SOUND_ORDER: Record<SoundSort, string> = {
-  newest: "s.created_at DESC",
-  oldest: "s.created_at ASC",
-  longest: "s.duration_s DESC, s.created_at DESC",
-  shortest: "s.duration_s ASC, s.created_at DESC",
-  name: "s.name COLLATE NOCASE ASC, s.created_at DESC",
+  newest: "s.created_at DESC, s.rowid DESC",
+  oldest: "s.created_at ASC, s.rowid ASC",
+  longest: "s.duration_s DESC, s.created_at DESC, s.rowid DESC",
+  shortest: "s.duration_s ASC, s.created_at DESC, s.rowid DESC",
+  name: "s.name COLLATE NOCASE ASC, s.created_at DESC, s.rowid DESC",
 };
 
 export interface ListSoundsOptions {
@@ -617,6 +623,9 @@ export class Database {
       "ALTER TABLE sounds ADD COLUMN split_id TEXT",
       // Where a loop repeats, as JSON. Null for everything that is not one.
       "ALTER TABLE sounds ADD COLUMN loop_points TEXT",
+      // When each word is said, as JSON (SoundWords). Asked for on its own: a
+      // long read has thousands, and lists of sounds have no use for them.
+      "ALTER TABLE sounds ADD COLUMN words TEXT",
       "ALTER TABLE voices ADD COLUMN artwork TEXT",
       // A trained singing voice's state, as JSON (TrainedVoiceInfo). Null for
       // every other kind.
@@ -650,6 +659,9 @@ export class Database {
       // lanes are renumbered, which is what keeps a reverb on the part it was
       // put on.
       "ALTER TABLE story_tracks ADD COLUMN devices TEXT",
+      // Lowered under speech, as JSON, and whether the lane is speech.
+      "ALTER TABLE story_tracks ADD COLUMN duck TEXT",
+      "ALTER TABLE story_tracks ADD COLUMN speech INTEGER",
       // The notes a MIDI take was rendered from, as JSON (schemas.ts
       // `clipMidiSchema`). Null for every clip that is only audio, which is
       // every clip stored before takes kept their notes — so an old story
@@ -1577,6 +1589,14 @@ export class Database {
         fields.push("devices=?");
         params.push(patch.devices.length ? JSON.stringify(patch.devices) : null);
       }
+      if (patch.duck !== undefined) {
+        fields.push("duck=?");
+        params.push(patch.duck ? JSON.stringify(patch.duck) : null);
+      }
+      if (patch.speech !== undefined) {
+        fields.push("speech=?");
+        params.push(patch.speech === null ? null : patch.speech ? 1 : 0);
+      }
       if (fields.length) {
         params.push(storyId, trackIndex);
         this.prep(
@@ -1935,6 +1955,15 @@ export class Database {
   }
 
   /* ------------------------------------------------------------ sound writes */
+
+  setWords(soundId: string, words: SoundWords): void {
+    this.prep("UPDATE sounds SET words=? WHERE id=?").run(JSON.stringify(words), soundId);
+  }
+
+  getWords(soundId: string): SoundWords | null {
+    const row = this.prep("SELECT words FROM sounds WHERE id=?").get(soundId) as { words: string | null } | undefined;
+    return row?.words ? (JSON.parse(row.words) as SoundWords) : null;
+  }
 
   /** The loop lives in the file as well, so its size changes with it. */
   setLoopPoints(soundId: string, loop: LoopPoints | null, sizeBytes: number): void {
@@ -2434,7 +2463,18 @@ function rowToTrack(row: TrackRow): StoryTrack {
     soloed: row.soloed !== 0,
     gain_db: row.gain_db,
     devices: parseDevices(row.devices),
+    duck: parseDuck(row.duck),
+    speech: row.speech === null ? null : row.speech !== 0,
   };
+}
+
+function parseDuck(raw: string | null): TrackDuck | null {
+  if (!raw) return null;
+  try {
+    return trackDuckSchema.parse(JSON.parse(raw));
+  } catch {
+    return null;
+  }
 }
 
 /** A stored chain, or none. The server only ever writes normalised chains,

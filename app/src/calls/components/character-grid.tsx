@@ -2,6 +2,9 @@ import { Loader2, Plus } from "@/lib/icons";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
+import { useText } from "@/i18n/app";
+import { callsText } from "@/i18n/en/app/calls";
+import { fmt } from "@/i18n/format";
 import { cn } from "@/lib/utils";
 
 import { calls, type Character } from "../live-client";
@@ -36,6 +39,7 @@ export function CharacterGrid({ characters, selected, busyId, onPick, actions, n
   newTo?: string;
   compact?: boolean;
 }) {
+  const t = useText(callsText);
   return (
     <div className={cn("grid gap-3", compact ? "grid-cols-3 sm:grid-cols-4" : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4")}>
       {characters.map((c, i) => (
@@ -51,7 +55,7 @@ export function CharacterGrid({ characters, selected, busyId, onPick, actions, n
           <button
             type="button"
             aria-pressed={selected !== undefined ? c.id === selected : undefined}
-            aria-label={`Call ${c.name}`}
+            aria-label={fmt(t.callName, { name: c.name })}
             disabled={!!busyId}
             onClick={() => onPick(c)}
             className="relative block aspect-square w-full overflow-hidden bg-muted"
@@ -68,7 +72,7 @@ export function CharacterGrid({ characters, selected, busyId, onPick, actions, n
           <span className="flex items-center gap-1 px-3 py-2">
             <span className="mr-auto flex min-w-0 items-center gap-2 font-log text-xs text-muted-foreground">
               <span className={cn("size-1.5 shrink-0 rounded-full", c.id === selected ? "bg-signal" : "bg-border-strong")} />
-              <span className="truncate">No. {pad(i + 1)} · <b className="font-normal text-foreground">{c.name}</b></span>
+              <span className="truncate">{fmt(t.number, { number: pad(i + 1) })} · <b className="font-normal text-foreground">{c.name}</b></span>
             </span>
             {actions?.(c)}
           </span>
@@ -80,7 +84,7 @@ export function CharacterGrid({ characters, selected, busyId, onPick, actions, n
           data-testid="create-character-card"
           className="grid min-h-40 place-items-center rounded-lg border border-dashed border-border-strong/60 text-muted-foreground hover:border-foreground hover:text-foreground"
         >
-          <span className="grid justify-items-center gap-2 text-sm"><Plus className="size-6" /> New character</span>
+          <span className="grid justify-items-center gap-2 text-sm"><Plus className="size-6" /> {t.newCharacter}</span>
         </Link>
       ) : null}
     </div>

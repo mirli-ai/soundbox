@@ -9,7 +9,8 @@ To open the library, click **Library** in the sidebar.
 - To see one kind of sound, click the **All**, **Music**, **SFX** or **Speech**
   tab.
 - To search names, prompts and tags, enter text in the search box.
-- To narrow the list, use the **Tag** and **Model** filters.
+- To narrow the list, use the **Tag** and **Model** filters. On a phone, select **Filters** first.
+- To see older sounds, scroll down. The list loads more as you go.
 - To see only the sounds you starred, click **Favourites**.
 - To see only what an AI agent made for you, click **By agents**.
 
@@ -88,8 +89,8 @@ panel. Deleting a project keeps its sounds; they stay in the library, unfiled.
 
 ## Find the files on your computer
 
-- To show a sound's file, select **Open in Finder** in its row's **⋯** menu
-  (it opens File Explorer on Windows).
+- To show a sound's file, open its row's **⋯** menu and select **Open in File
+  Explorer** (**Open in Finder** on a Mac).
 - To see or change where new sounds are written, go to
   **Settings > Storage > Sounds folder**. **Browse** moves the folder, and your
   existing sounds move with it.
@@ -122,11 +123,11 @@ After 30 days an item is deleted for good, with its file.
 > Mirli names the story that uses it, so take the sound off that timeline
 > first. Deleting a sound for good never deletes a clip derived from it.
 
-## Spot a failed take
+## Spot a failed sound
 
 Mirli checks every render as it is saved: silence, clipping, a level that is
 too loud, and, for speech with a transcription model installed, words that
-don't match the script. A silent or clipped take is made once more with a new
+don't match the script. A silent or clipped sound is made once more with a new
 seed. If that one fails too, Mirli keeps it and labels it in the list.
 
 ![Two rows of the SFX list: Coin pickup, and Thunder crack with a red Clipped label and Repair before its model name](../site/public/docs/making/docs-making-quality.webp)
@@ -136,7 +137,8 @@ what the check found, then generate the sound again.
 
 A **Clipped** sound can also be mended: click **Repair** next to the label. A
 sound with many clicks is labelled **Clicks** and has the same button. The
-repaired version is checked and saved beside the original.
+repaired version is checked and saved beside the original. See
+[Clean up and repair a sound](./LIBRARY-CLEAN-UP.md).
 
 ## Back up your library
 
@@ -147,7 +149,8 @@ downloaded again.
 
 ## What's next
 
-- [Vary a sound for a game](./VARIATION-SETS.md): quick variants, and sets a game plays at random.
+- [Change many sounds at once](./BATCH.md): repair, trim, level, convert or split a selection or a folder.
+- [Vary a sound for a game](./VARIATION-SETS.md): quick variations, and sets a game plays at random.
 - [Edit a sound and split stems](./LIBRARY-EDITING.md).
 - Arrange your sounds on a timeline in the [studio](./STUDIO.md).
 - [Make sound effects](./GENERATING-SFX.md) or [make music](./GENERATING-MUSIC.md).

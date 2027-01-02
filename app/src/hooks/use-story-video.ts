@@ -18,8 +18,12 @@ import {
   type StoryVideo,
 } from "@/lib/api";
 import type { EditHistory } from "@/hooks/use-edit-history";
+import { getText } from "@/i18n/app";
+import { createText } from "@/i18n/en/app/create";
+import { timelineText } from "@/i18n/en/app/timeline";
 import { formatDuration } from "@/lib/format";
 import { qk } from "@/lib/queries";
+import { nextCutNumber } from "@/lib/scene-cuts";
 
 const byTime = (a: StoryMarker, b: StoryMarker): number => a.at_s - b.at_s;
 const say = (error: unknown, otherwise: string): void => {
@@ -38,7 +42,10 @@ export interface StoryVideoEdits {
   unpacking: boolean;
   attach: (file: File) => Promise<void>;
   remove: () => void;
-  addMarker: (at_s: number) => void;
+  /** Returns the new marker's id. */
+  addMarker: (at_s: number) => string;
+  /** One marker on each cut, as one step. */
+  markCuts: (times: number[]) => void;
   moveMarker: (id: string, at_s: number) => void;
   renameMarker: (id: string, name: string) => void;
   removeMarker: (id: string) => void;
@@ -83,14 +90,17 @@ export function useStoryVideo(storyId: string, history: EditHistory): StoryVideo
   };
 
   const show = (id: string) => () =>
-    void commit(() => api.restoreVideo(storyId, id), "Could not put the video back");
+    void commit(() => api.restoreVideo(storyId, id), getText(timelineText).video.restoreFailed);
   const takeOff = (): Promise<boolean> =>
-    commit(() => api.detachVideo(storyId), "Could not remove the video");
+    commit(() => api.detachVideo(storyId), getText(timelineText).video.removeFailed);
 
   const attach = async (file: File): Promise<void> => {
-    if (uploading !== null) return;
+    if (uploading !== null) {
+      toast.error(getText(createText).clips.videoBusy);
+      return;
+    }
     if (file.size > MAX_VIDEO_BYTES) {
-      toast.error("Videos can be up to 2 GB.");
+      toast.error(getText(timelineText).video.tooBig);
       return;
     }
     const before = video?.id ?? null;
@@ -98,7 +108,7 @@ export function useStoryVideo(storyId: string, history: EditHistory): StoryVideo
     try {
       const { canShow } = await import("@/lib/video-file");
       if (!(await canShow(file))) {
-        throw new Error("This browser can't play that video. Try an H.264 MP4.");
+        throw new Error(getText(timelineText).video.cannotPlayFile);
       }
       // Not a `write`: the studio holds its refetches while one of those runs,
       // and an upload can take minutes.
@@ -108,13 +118,13 @@ export function useStoryVideo(storyId: string, history: EditHistory): StoryVideo
       const after = next.video?.id;
       if (after) {
         history.push({
-          label: before ? "replace the video" : "add the video",
+          label: before ? getText(timelineText).edits.replaceVideo : getText(timelineText).edits.addVideo,
           undo: before ? show(before) : () => void takeOff(),
           redo: show(after),
         });
       }
     } catch (error) {
-      say(error, "Could not add the video");
+      say(error, getText(timelineText).video.addFailed);
     } finally {
       setUploading(null);
     }
@@ -124,35 +134,39 @@ export function useStoryVideo(storyId: string, history: EditHistory): StoryVideo
     if (!video) return;
     const { id } = video;
     void takeOff().then((done) => {
-      if (done) history.push({ label: "remove the video", undo: show(id), redo: () => void takeOff() });
+      if (done) history.push({ label: getText(timelineText).edits.removeVideo, undo: show(id), redo: () => void takeOff() });
     });
   };
 
   /* --------------------------------------------------------------- markers */
 
-  const put = (marker: StoryMarker): Promise<boolean> => {
+  const put = (...added: StoryMarker[]): Promise<boolean> => {
+    const ids = new Set(added.map((m) => m.id));
     patch((p) => ({
       ...p,
-      markers: [...p.markers.filter((m) => m.id !== marker.id), marker].sort(byTime),
+      markers: [...p.markers.filter((m) => !ids.has(m.id)), ...added].sort(byTime),
     }));
     return commit(
-      () => api.addMarker(storyId, { id: marker.id, at_s: marker.at_s, name: marker.name }),
-      "Could not add the marker",
+      () => api.addMarkers(storyId, added.map(({ id, at_s, name }) => ({ id, at_s, name }))),
+      added.length === 1 ? getText(timelineText).markers.addFailed : getText(timelineText).markers.addManyFailed,
     );
   };
-  const drop = (id: string): Promise<boolean> => {
-    patch((p) => ({ ...p, markers: p.markers.filter((m) => m.id !== id) }));
-    return commit(() => api.deleteMarker(storyId, id), "Could not delete the marker");
+  const drop = (...ids: string[]): Promise<boolean> => {
+    patch((p) => ({ ...p, markers: p.markers.filter((m) => !ids.includes(m.id)) }));
+    return commit(
+      () => api.deleteMarkers(storyId, ids),
+      ids.length === 1 ? getText(timelineText).markers.deleteFailed : getText(timelineText).markers.deleteManyFailed,
+    );
   };
   const edit = (id: string, change: { at_s?: number; name?: string }): Promise<boolean> => {
     patch((p) => ({
       ...p,
       markers: p.markers.map((m) => (m.id === id ? { ...m, ...change } : m)).sort(byTime),
     }));
-    return commit(() => api.updateMarker(storyId, id, change), "Could not change the marker");
+    return commit(() => api.updateMarker(storyId, id, change), getText(timelineText).markers.changeFailed);
   };
 
-  const addMarker = (at_s: number): void => {
+  const addMarker = (at_s: number): string => {
     const taken = new Set(markers.map((m) => m.name));
     let n = markers.length + 1;
     while (taken.has(`Marker ${n}`)) n++;
@@ -160,9 +174,28 @@ export function useStoryVideo(storyId: string, history: EditHistory): StoryVideo
     void put(marker).then((done) => {
       if (done) {
         history.push({
-          label: "add marker",
+          label: getText(timelineText).edits.addMarker,
           undo: () => void drop(marker.id),
           redo: () => void put(marker),
+        });
+      }
+    });
+    return marker.id;
+  };
+  const markCuts = (times: number[]): void => {
+    const first = nextCutNumber(markers.map((m) => m.name));
+    const added = times.map((at_s, i): StoryMarker => ({
+      id: crypto.randomUUID(),
+      story_id: storyId,
+      at_s: Math.round(at_s * 1000) / 1000,
+      name: `Cut ${first + i}`,
+    }));
+    void put(...added).then((done) => {
+      if (done) {
+        history.push({
+          label: getText(timelineText).edits.markCuts,
+          undo: () => void drop(...added.map((m) => m.id)),
+          redo: () => void put(...added),
         });
       }
     });
@@ -183,7 +216,7 @@ export function useStoryVideo(storyId: string, history: EditHistory): StoryVideo
     void drop(id).then((done) => {
       if (done) {
         history.push({
-          label: "delete marker",
+          label: getText(timelineText).edits.deleteMarker,
           undo: () => void put(marker),
           redo: () => void drop(id),
         });
@@ -216,7 +249,7 @@ export function useStoryVideo(storyId: string, history: EditHistory): StoryVideo
       } catch (error) {
         // Another tab got there first, or the video was taken off meanwhile.
         if (error instanceof ApiError && (error.status === 409 || error.status === 404)) return;
-        say(error, "Could not read the video's sound");
+        say(error, getText(timelineText).video.soundFailed);
       } finally {
         setReading((ids) => ids.filter((id) => id !== pending.id));
         void qc.invalidateQueries({ queryKey: qk.story(storyId) });
@@ -233,8 +266,9 @@ export function useStoryVideo(storyId: string, history: EditHistory): StoryVideo
     attach,
     remove,
     addMarker,
-    moveMarker: (id, at_s) => change("move marker", id, { at_s }),
-    renameMarker: (id, name) => change("rename marker", id, { name }),
+    markCuts,
+    moveMarker: (id, at_s) => change(getText(timelineText).edits.moveMarker, id, { at_s }),
+    renameMarker: (id, name) => change(getText(timelineText).edits.renameMarker, id, { name }),
     removeMarker,
   };
 }

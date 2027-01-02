@@ -142,22 +142,28 @@ import {
 import { StoryExportDialog } from "@/components/master-dialog";
 import { StoryFileRow } from "@/components/story-export";
 import type { ExportFormat, SoundExport } from "@/lib/sound-export";
-import { useText } from "@/i18n/app";
+import { count, useText } from "@/i18n/app";
+import { createText } from "@/i18n/en/app/create";
 import { exportText } from "@/i18n/en/app/export";
+import { shellText } from "@/i18n/en/app/shell";
 import { api } from "@/lib/api";
 import { toWav } from "@/lib/audio-file";
-import { laneIsFree, lanesFor, nextFreeTrack } from "@/lib/lanes";
+import { estimateDuration, lanesFor, nextFreeTrack, openLane } from "@/lib/lanes";
 import { MidiPanel } from "@/components/midi-panel";
 import type { CoverRequest } from "@/components/take-actions";
 import { takeNotes, useMidiStore } from "@/lib/midi-store";
 import type { TakeSource } from "@/lib/midi-store";
 import { PianoRoll, PianoRollTitle } from "@/components/piano-roll";
 import { ttsVoices, useGenerateSession } from "@/hooks/use-generate-session";
+import { usePromptKind, type PromptKind } from "@/hooks/use-prompt-kind";
+import { GenerateComposer } from "@/components/generate-composer";
 import { MusicRequestForm } from "@/components/music-request-form";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { clampDuration, preferredModel, useSessionStore } from "@/lib/session-store";
 import type { ComposerSettings, TurnInsert } from "@/lib/session-store";
 import { usePrefillStore } from "@/lib/generate-store";
 import { voiceReferenceError } from "@/lib/voice-reference";
+import { useExportStore } from "@/lib/export-store";
 import { useTransportStore } from "@/lib/transport-store";
 import { usePlayerStore } from "@/lib/player-store";
 import type {
@@ -177,6 +183,7 @@ import { useNarrow } from "@/hooks/use-narrow";
 import { useStoryVideo } from "@/hooks/use-story-video";
 import { PanelTabs } from "@/components/panel-tabs";
 import { VideoPanel, VideoPanelTools } from "@/components/video-panel";
+import { withTempo } from "@/lib/marker-tempo";
 import { VideoExportRow, useVideoExport, type Region } from "@/components/video-export";
 import {
   DEFAULT_REPAINT,
@@ -347,6 +354,8 @@ const OPENS_WITH: Record<StoryBuilder, string[]> = {
  */
 /** The handle a line auditioned from the script holds while it plays. */
 const AUDITION_PLAYER_ID = "studio-audition";
+/** How long the server waits for an agent's cuts. */
+const CUTS_TIMEOUT_MS = 10 * 60_000;
 
 const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 /** "⌘S" needs no separator and reads as one chord; "CtrlS" does not. */
@@ -783,7 +792,8 @@ export function StudioEditor({
     if (resizeRef.current?.pointerId === event.pointerId) resizeRef.current = null;
   };
   const [exportOpen, setExportOpen] = useState(false);
-  const [exportJobId, setExportJobId] = useState<string | null>(null);
+  const exportJobId = useExportStore((s) => s.jobs[storyId] ?? null);
+  const setExportJobId = (jobId: string | null): void => useExportStore.getState().track(storyId, jobId);
   const exportJob = useJobStream(exportJobId);
   const exportFile = (exportJob.job?.result?.file ?? null) as SoundExport | null;
 
@@ -838,6 +848,7 @@ export function StudioEditor({
   // script and the chat, and a global one quietly started a generation from
   // whatever prompt the composer last held, which never landed anywhere.
   const musicSession = useGenerateSession({ hotkey: false });
+  const promptKind = usePromptKind({ ...musicSession, shown: isShown("insert") });
   const soundModels = useMemo(
     () => (musicSession.models ?? []).filter((m) => m.category !== "voice" && isReady(m)),
     [musicSession.models],
@@ -872,6 +883,8 @@ export function StudioEditor({
   // one, same reasoning as the Music studio's own effect.
   useEffect(() => {
     if (!soundModels.length) return;
+    // A prompt being reused has just chosen its own.
+    if (useSessionStore.getState().settings.modelId !== musicSession.settings.modelId) return;
     if (musicSession.model && musicSession.model.category !== "voice") return;
     const preferred = preferredModel(soundModels)!;
     musicSession.patch({
@@ -892,7 +905,7 @@ export function StudioEditor({
    * "what sound" — it goes where you were already looking.
    */
   const insertSubmit = (): void => {
-    if (!musicSession.canSubmit) return;
+    if (promptKind.blocker) return;
     musicSession.submitWith(undefined, { insert: insertTarget() });
   };
 
@@ -954,7 +967,7 @@ export function StudioEditor({
       // and what the model made of it are the same performance, and stacking
       // them is what lets you solo between the two.
       const startS = Math.round(useTransportStore.getState().at * 1000) / 1000;
-      const lane = nextFreeTrack(lines);
+      const lane = nextFreeTrack(lines, tracks.data);
       const sound = await api.uploadSound(name, wav, "midi");
       // The notes go on both clips, so either one can be reopened in the roll
       // and the take rendered again — see `ClipMidi`.
@@ -1054,7 +1067,7 @@ export function StudioEditor({
           sound_id: sound.id,
           speaker: sound.name,
           start_s: anchor.start_s,
-          track_index: nextFreeTrack(live),
+          track_index: nextFreeTrack(live, tracks.data),
           midi: midi("dry"),
         });
       }
@@ -1143,7 +1156,10 @@ export function StudioEditor({
   // Place every turn aimed at this story once it settles. Claimed in the
   // store before anything else happens, so a re-render (or a second studio
   // for the same story) cannot place it twice.
+  const arranging = segments.isLoading || tracks.isLoading;
   useEffect(() => {
+    // Which lanes are taken or muted isn't known yet.
+    if (arranging) return;
     for (const turn of musicSession.turns) {
       const insert = turn.insert;
       if (!insert || insert.placed || insert.storyId !== storyId) continue;
@@ -1175,7 +1191,7 @@ export function StudioEditor({
         ...(segments.data ?? []).map((seg) => ({
           track_index: seg.track_index,
           start_s: seg.start_s,
-          duration_s: seg.duration_s ?? 0,
+          duration_s: estimateDuration(seg),
         })),
         ...landingRef.current,
       ];
@@ -1223,15 +1239,13 @@ export function StudioEditor({
           insert.durationS !== undefined && i === 0
             ? Math.min(insert.durationS, sound.duration_s)
             : sound.duration_s;
-        // The lane you were looking at, if the take fits there; otherwise
+        // The lane you were looking at, if it is heard and the take fits; otherwise
         // a lane of its own. New audio never lands on top of old audio —
         // see `nextFreeTrack` — and two quick generations at the same
         // playhead would otherwise crossfade into each other.
-        const wanted = i === 0 ? insert.trackIndex : nextFreeTrack(occupied);
-        const lane = Math.min(
-          16,
-          laneIsFree(occupied, wanted, insert.startS, length) ? wanted : nextFreeTrack(occupied),
-        );
+        const rows = tracks.data ?? [];
+        const lane =
+          i === 0 ? openLane(occupied, rows, insert.trackIndex, insert.startS, length) : nextFreeTrack(occupied, rows);
         const landing = { track_index: lane, start_s: insert.startS, duration_s: length };
         occupied.push(landing);
         landingRef.current.push(landing);
@@ -1252,7 +1266,7 @@ export function StudioEditor({
           });
       });
     }
-  }, [musicSession.turns, storyId, createSegment, updateSegment, history, segments.data]);
+  }, [musicSession.turns, storyId, createSegment, updateSegment, history, segments.data, tracks.data, arranging]);
 
   /**
    * The clips being generated for this story, drawn on the lanes they will
@@ -1616,14 +1630,21 @@ export function StudioEditor({
     context: studioContext,
     apply: applyStudioActions,
     showPanel,
-    videoUrl: picture.video?.url ?? null,
+    video: picture.video,
   });
   bridgeRef.current = {
     context: studioContext,
     apply: applyStudioActions,
     showPanel,
-    videoUrl: picture.video?.url ?? null,
+    video: picture.video,
   };
+  /** Ends an agent's look through the video when it or the studio goes. */
+  const scanStop = useRef(new AbortController());
+  useEffect(() => {
+    const stop = new AbortController();
+    scanStop.current = stop;
+    return () => stop.abort(new Error("The video changed, or the studio was closed."));
+  }, [storyId, picture.video?.id]);
   const lendStudio = useStudioBridge((s) => s.lend);
   const reclaimStudio = useStudioBridge((s) => s.reclaim);
   useEffect(() => {
@@ -1633,7 +1654,7 @@ export function StudioEditor({
       apply: (actions, summary) => bridgeRef.current.apply(actions, summary),
       showPanel: (id) => bridgeRef.current.showPanel(id, true),
       frames: async (times, width) => {
-        const url = bridgeRef.current.videoUrl;
+        const url = bridgeRef.current.video?.url;
         if (!url) return [];
         const { toBase64, videoStills } = await import("@/lib/video-file");
         const out: { at_s: number; jpeg: string }[] = [];
@@ -1641,6 +1662,25 @@ export function StudioEditor({
           out.push({ at_s: still.at_s, jpeg: await toBase64(still.jpeg) });
         }
         return out;
+      },
+      cuts: async (videoId, sensitivity) => {
+        const { video } = bridgeRef.current;
+        if (video?.id !== videoId) throw new Error("The studio hasn't loaded this video yet. Try again in a moment.");
+        const [{ scanVideo }, { findCuts }] = await Promise.all([import("@/lib/video-scan"), import("@/lib/scene-cuts")]);
+        // Ends with the studio, or once the server has given up. By hand:
+        // AbortSignal.any is missing from older macOS web views.
+        const studio = scanStop.current.signal;
+        const stop = new AbortController();
+        const end = (): void => stop.abort(studio.reason);
+        studio.addEventListener("abort", end);
+        const timer = window.setTimeout(() => stop.abort(new Error("Reading the video took too long.")), CUTS_TIMEOUT_MS);
+        if (studio.aborted) end();
+        try {
+          return findCuts(await scanVideo(video, () => {}, stop.signal), sensitivity);
+        } finally {
+          studio.removeEventListener("abort", end);
+          window.clearTimeout(timer);
+        }
       },
     });
     return () => reclaimStudio(storyId);
@@ -2013,20 +2053,29 @@ export function StudioEditor({
       videoExport.start(mastering, what === "region" ? region : null);
       return;
     }
-    exportStory.mutate({ mastering, file }, { onSuccess: (ref) => setExportJobId(ref.job_id) });
+    exportStory.mutate({ mastering, file });
   };
 
-  const exportWords = useText(exportText).master;
+  const exportWords = useText(exportText);
+  const clipWords = useText(createText).clips;
+  const kindWords = useText(shellText).createPanel;
   const qc = useQueryClient();
   const exportStatus = exportJob.job?.status;
+  // The server restarted since and no longer knows the job.
+  const exportLost = exportJob.error !== null && exportJob.job === null;
   useEffect(() => {
-    if (exportStatus !== "done") return;
+    if (exportLost) useExportStore.getState().track(storyId, null);
+  }, [exportLost, storyId]);
+  useEffect(() => {
+    if (exportStatus !== "done" || exportJobId === null) return;
+    if (useExportStore.getState().announced.has(exportJobId)) return;
+    useExportStore.getState().announce(exportJobId);
     const failed = exportJob.job?.result?.file_error;
-    if (typeof failed === "string") toast.error(exportWords.fileFailed, { description: failed });
-    else toast.success("Exported");
+    if (typeof failed === "string") toast.error(exportWords.master.fileFailed, { description: failed });
+    else toast.success(exportWords.dialog.exported);
     void qc.invalidateQueries({ queryKey: ["sounds"] });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per export
-  }, [exportStatus, qc]);
+  }, [exportStatus, exportJobId, qc]);
 
   if (story.isLoading) {
     return <div className="flex-1 p-4"><Skeleton className="h-full rounded-xl" /></div>;
@@ -2042,28 +2091,80 @@ export function StudioEditor({
   /** The Prompt panel's form. One element, drawn as the left column's tab,
    *  as a card on the canvas, or in a window of its own. */
   const insertForm = (
-                <MusicRequestForm
-                  settings={musicSession.settings}
-                  patch={musicSession.patch}
-                  model={musicSession.model}
-                  models={soundModels}
-                  modelsLoading={musicSession.modelsLoading}
-                  llmEnabled={musicSession.llmEnabled}
-                  enhance={musicSession.enhance}
-                  enhancing={musicSession.enhancing}
-                  enhanceError={musicSession.enhanceError}
-                  writeLyrics={musicSession.writeLyrics}
-                  writingLyrics={musicSession.writingLyrics}
-                  lyricsError={musicSession.lyricsError}
-                  running={musicSession.running}
-                  canSubmit={musicSession.canSubmit}
-                  submit={insertSubmit}
-                  cancelCurrent={musicSession.cancelCurrent}
-                  estimateS={musicSession.estimateS}
-                  estimateNote={musicSession.estimateNote}
-                  submitLabel="Generate & insert"
-                  canSeparate={Boolean(models.data?.some((m) => m.task === "sep"))}
-                />
+      <Tabs
+        value={promptKind.kind}
+        onValueChange={(kind) => promptKind.setKind(kind as PromptKind)}
+        className="min-h-full gap-3"
+      >
+        <TabsList aria-label={kindWords.kind} className="w-full">
+          <TabsTrigger value="music">{kindWords.kinds.music}</TabsTrigger>
+          <TabsTrigger value="sfx">{kindWords.kinds.sfx}</TabsTrigger>
+        </TabsList>
+      <TabsContent value="music" tabIndex={-1}>
+        <MusicRequestForm
+          settings={musicSession.settings}
+          patch={musicSession.patch}
+          model={promptKind.model}
+          models={promptKind.models}
+          modelsLoading={musicSession.modelsLoading}
+          llmEnabled={musicSession.llmEnabled}
+          enhance={musicSession.enhance}
+          enhancing={musicSession.enhancing}
+          enhanceError={musicSession.enhanceError}
+          writeLyrics={() => musicSession.writeLyrics(promptKind.keepLyrics)}
+          writingLyrics={musicSession.writingLyrics}
+          lyricsError={musicSession.lyricsError}
+          running={musicSession.running}
+          canSubmit={promptKind.blocker === null}
+          blocker={promptKind.blocker}
+          submit={insertSubmit}
+          cancelCurrent={musicSession.cancelCurrent}
+          estimateS={musicSession.estimateS}
+          estimateNote={musicSession.estimateNote}
+          submitLabel="Generate & insert"
+          canSeparate={Boolean(models.data?.some((m) => m.task === "sep"))}
+        />
+      </TabsContent>
+      <TabsContent value="sfx" tabIndex={-1} className="flex flex-col data-[state=inactive]:hidden">
+        <GenerateComposer
+          panel
+          embedded
+          kind="sfx"
+          settings={musicSession.settings}
+          onChange={musicSession.patch}
+          models={promptKind.models}
+          modelsLoading={musicSession.modelsLoading}
+          model={promptKind.model}
+          running={musicSession.running}
+          job={musicSession.job}
+          blocker={promptKind.blocker}
+          onSubmit={insertSubmit}
+          submitLabel="Generate & insert"
+          onCancel={musicSession.cancelCurrent}
+          estimateS={musicSession.estimateS}
+          estimateNote={musicSession.estimateNote}
+          voices={[]}
+          voiceId={null}
+          onChangeVoice={() => {}}
+          enhance={{
+            enabled: musicSession.llmEnabled,
+            pending: musicSession.enhancing,
+            error: musicSession.enhanceError,
+            variations: musicSession.enhanceVariations,
+            canUndo: musicSession.canUndoEnhance,
+            run: musicSession.enhance,
+            apply: musicSession.applyVariation,
+            undo: musicSession.undoEnhance,
+          }}
+          lyricsAssist={{
+            enabled: musicSession.llmEnabled,
+            pending: musicSession.writingLyrics,
+            error: musicSession.lyricsError,
+            write: musicSession.writeLyrics,
+          }}
+        />
+      </TabsContent>
+    </Tabs>
   );
 
   /**
@@ -2116,6 +2217,10 @@ export function StudioEditor({
                         segments={lines}
                         voices={usableVoices}
                         model={scriptModel}
+                        modelFor={(line) => {
+                          const id = modelForVoice(line.voice_id);
+                          return ttsModels.find((m) => m.id === id);
+                        }}
                         selectedId={selectedId}
                         onSelect={setSelectedId}
                         onPatch={(id, patch) => updateSegment.mutate({ id, patch })}
@@ -2165,8 +2270,7 @@ export function StudioEditor({
                   <div className="flex min-w-0 items-baseline gap-2">
                     <span className="text-xs font-medium">Timeline</span>
                     <span className="text-muted-foreground truncate text-xs">
-                      {lines.length} line{lines.length === 1 ? "" : "s"}
-                      {generated < lines.length ? `, ${generated} voiced` : ""}
+                      {count(clipWords.count, lines.length)}
                     </span>
                   </div>
                 ),
@@ -2214,14 +2318,20 @@ export function StudioEditor({
             video={picture.video}
             onRemoveVideo={picture.remove}
             onVideoFile={picture.attach}
+            videoUploading={picture.uploading !== null}
             markers={picture.markers}
             markerEdits={{
               add: picture.addMarker,
               move: picture.moveMarker,
               rename: picture.renameMarker,
               remove: picture.removeMarker,
+              setTempo: (bpm) => {
+                promptKind.setMusicPrompt((prompt) => withTempo(prompt, bpm));
+                openPanelFocused("insert");
+              },
             }}
             onRegionChange={setRegion}
+            canDuck={!story.data.is_chapter}
             onOpenPanel={openPanelFocused}
             canPrompt
             onSelectionChange={setSelectedIds}
@@ -2273,7 +2383,11 @@ export function StudioEditor({
             // No confirm: the audio stays in the library and undo puts the
             // lane back with its clips (`timelineEdits.removeTrack`).
             onRemoveTrack={(trackIndex) => removeTrack(trackIndex)}
-            onEditSound={(kind, sound) => musicSession.startEdit(kind, sound)}
+            onEditSound={(kind, sound) => {
+              musicSession.startEdit(kind, sound);
+              // Again, for when the form came with it.
+              requestAnimationFrame(() => document.getElementById("prompt")?.focus());
+            }}
             canExtend={canExtendSound}
             canCover={canCoverSound}
             onSeparateClip={setStemTarget}
@@ -2425,6 +2539,9 @@ export function StudioEditor({
                 title: <span className="text-xs font-medium">Video</span>,
                 trailing: picture.video && (
                   <VideoPanelTools
+                    video={picture.video}
+                    markers={picture.markers}
+                    onMarkCuts={picture.markCuts}
                     onFile={(file) => void picture.attach(file)}
                     onRemove={picture.remove}
                     disabled={agent.active || picture.uploading !== null}
@@ -2658,6 +2775,7 @@ export function StudioEditor({
               script, and the model comes with it. */}
           <Button
             size="sm"
+            data-tour="studio-export"
             disabled={
               agent.active ||
               (generated === 0 && !picture.video) ||

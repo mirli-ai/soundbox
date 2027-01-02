@@ -2,9 +2,9 @@ import type { Messages } from "../en";
 
 const home: Messages["home"] = {
   seo: {
-    title: "Mirli：免费的本地 ElevenLabs 和 Suno 替代品，用 AI 生成音效、音乐和语音",
+    title: "Mirli | 免费的 AI 音乐、音效和语音生成",
     description:
-      "免费开源的 ElevenLabs 和 Suno 替代品，在你自己的 GPU 上运行：AI 音效、带歌词的音乐、文本转语音和声音克隆。无需账号，没有点数，可离线使用，并为 Claude Code 和 Cursor 提供 MCP 服务器。",
+      "在浏览器或应用中用 AI 生成音乐、音效和语音。免费开源的 ElevenLabs 和 Suno 替代品，无需账号。",
   },
   hero: {
     title: "用 AI 创作音乐、音效和语音",
@@ -75,7 +75,7 @@ const home: Messages["home"] = {
       gpu: {
         question: "需要 GPU 吗？",
         answer:
-          "几 GB 显存就能跑已验证的模型，MiniMax Music 3 需要约 10 GB。没有独立显卡也能用，只是很慢：在 GPU 上几秒钟的音频，在 CPU 上要几分钟。",
+          "8 GB 显存就能跑 ACE-Step 1.5 Turbo，MiniMax Music 3 需要约 10 GB。没有独立显卡也能用，只是很慢：在 GPU 上几秒钟的音频，在 CPU 上要几分钟。",
       },
       offline: {
         question: "能离线使用吗？",
